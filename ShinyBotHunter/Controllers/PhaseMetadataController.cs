@@ -125,9 +125,7 @@ namespace ShinyBotHunter.Controllers
                         Reason = share?.Reason,
                         HiddenNow = PhaseInfoService.HiddenNow(only, onFile, r.Times, timeOfDay)
                     };
-                }).ToList(),
-                HiddenUntil = PhaseInfoService.HiddenUntil(rows.Select(r =>
-                    (pokemonMetadataService.RowName(r.Pokemon.SpeciesId, r.Pokemon.RequireSpecificForm ? r.Pokemon.FormCode : null), r.Times)), timeOfDay)
+                }).ToList()
             };
         }
 
