@@ -150,11 +150,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
     })
   }
 
-  // The rows' shares follow the bot's clock and the hunt ending, which push nothing, so they are also read on the rate poll's interval
+  // The bot's clock, the hunt ending, and an attach, detach or edit of the rows made in another window push nothing, so every milestone,
+  // with a location or not, is read again on the rate poll's interval
   useEffect(() => {
     if (!config) return
     const timer = setInterval(
-      () => rereadMilestones(config.apiUrl, subscriptionsRef.current.filter((sub) => sub.location !== null)),
+      () => rereadMilestones(config.apiUrl, subscriptionsRef.current),
       config.encounterRatePollingIntervalMs ?? 60000
     )
     return () => clearInterval(timer)
