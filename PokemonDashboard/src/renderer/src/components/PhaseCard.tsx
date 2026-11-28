@@ -188,12 +188,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
           <span>
             Encounters: <span data-testid="phase-encounter-count" className="text-white font-semibold">{totalPhaseEncounters.toLocaleString()}</span>
           </span>
-          <span>
-            Phase: <span className="text-white font-semibold">{phaseCount !== null ? phaseCount.toLocaleString() : '—'}</span>
-          </span>
-          <span>
-            Rate: <span className="text-white font-semibold">{encounterRate !== null ? `${encounterRate.toFixed(2)}/hr` : '—'}</span>
-          </span>
           {totalPhaseShiny > 0 && (
             <span className="shiny-glow font-semibold">✨ {totalPhaseShiny}</span>
           )}
@@ -305,6 +299,22 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
             </tbody>
           </table>
         )}
+      </div>
+
+      {/* Footer: phase count + encounter rate */}
+      <div className="flex items-center justify-end gap-4 px-3 py-1.5 border-t border-card-border bg-card-header/50 flex-shrink-0">
+        <span className="text-xs text-slate-400">
+          Phase:{' '}
+          <span className="text-white font-semibold">
+            {phaseCount !== null ? phaseCount.toLocaleString() : '—'}
+          </span>
+        </span>
+        <span className="text-xs text-slate-400">
+          Rate:{' '}
+          <span className="text-white font-semibold">
+            {encounterRate !== null ? `${encounterRate.toFixed(2)}/hr` : '—'}
+          </span>
+        </span>
       </div>
     </div>
   )
