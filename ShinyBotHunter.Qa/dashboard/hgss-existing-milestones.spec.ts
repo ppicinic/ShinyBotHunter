@@ -122,8 +122,9 @@ test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt
     const encounters = log.filter((l) => ENCOUNTER.test(l)).length
     await expect.poll(() => rowsFor(HANDLE, ROUTE32_PHASE, runStart).length, { message: `"${encounters} rows under ${ROUTE32_PHASE}"`, timeout: 10_000, intervals: [1000] })
       .toBe(encounters)
+    // The card counts every row the file has under the milestone, an earlier run of this scenario included.
     await expect.poll(async () => Number((await fixed.getByTestId('phase-encounter-count').innerText()).replace(/,/g, '')),
-      { message: '"which its fixed card counts"', timeout: 2 * MINUTE, intervals: [2000] }).toBe(encounters)
+      { message: '"which its fixed card counts"', timeout: 2 * MINUTE, intervals: [2000] }).toBe(rowsFor(HANDLE, ROUTE32_PHASE, "2000-01-01T00:00:00Z").length)
     await expect(fixed.getByTestId('time-pill'), '"no time-pill" with no location').toHaveCount(0)
     await expect(fixed.getByTestId('row-share'), '"no row-share" with no location').toHaveCount(0)
     await shotAll('04-counted', pages)

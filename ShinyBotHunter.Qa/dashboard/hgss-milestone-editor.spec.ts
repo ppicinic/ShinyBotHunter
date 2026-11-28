@@ -213,7 +213,7 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
       .toEqual(Object.keys(MARKERS).map((n) => `${n} ${n === 'Ledyba' ? 1 : 0}`).sort())
     await shotAll('06-ticks-archive', pages)
 
-    // (e) The fixed card on HG-Edit: the markers in HeartGold's scope, Ledyba with none; not live; no share, no hidden row.
+    // (e) The fixed card on HG-Edit: the markers in HeartGold's scope, SoulSilver's rows not drawn; not live; no share, no hidden row.
     expect((await subscribe({ game: 'HGSS', phase: SAVED, gameName: HG })).status, `subscribe ${SAVED} for ${HG}`).toBe(200)
     const card = await cardWindow(app, `HGSS — ${SAVED} (${HG})`)
     pages.card = card
@@ -221,11 +221,14 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     const info = await phaseInfo('HGSS', SAVED, HG)
     expect(info.status, `GET phaseinfo ${SAVED} ${HG}`).toBe(200)
     const pokemon = info.json.phaseInfo.pokemon as { name: string; speciesId: number }[]
-    const expected = pokemon.map((p) => `${p.name}: ${(heartGold.get(p.speciesId) ?? []).join(',')}`)
+    // A row only SoulSilver has here (Ledyba, Weedle, Kakuna) is not drawn on a HeartGold file's card (#637); a hand-added row is.
+    const bothVersions = new Set((await seedRows(ROUTE30, 'LivingDex')).map((r) => r.speciesId))
+    const drawn = pokemon.filter((p) => heartGold.has(p.speciesId) || !bothVersions.has(p.speciesId))
+    const expected = drawn.map((p) => `${p.name}: ${(heartGold.get(p.speciesId) ?? []).join(',')}`)
     const cardRows = (): Promise<string[]> => card.locator('tbody tr:not([data-testid="hidden-summary"])').evaluateAll((trs) => trs.map((tr) =>
       `${(tr.querySelectorAll('td')[1].querySelector('span')?.textContent ?? '').trim()}: ${Array.from(tr.querySelectorAll('[data-testid="time-pill"]')).map((s) => (s.textContent ?? '').trim()).join(',')}`))
     await expect.poll(cardRows, { message: '"each row\'s time-pill texts equal the editor\'s markers in HeartGold scope"', timeout: MINUTE }).toEqual(expected)
-    expect(expected, '"Ledyba has none"').toContain(`${pokemon.find((p) => p.speciesId === LEDYBA)!.name}: `)
+    expect(drawn.map((p) => p.speciesId), '"Ledyba, a SoulSilver row, is not drawn"').not.toContain(LEDYBA)
     await expect(card.locator('.card-header').getByText('not live', { exact: true }), '"the header shows not live"').toBeVisible()
     await expect(card.getByTestId('row-share'), '"no row-share"').toHaveCount(0)
     await expect(card.getByTestId('hidden-summary'), '"no hidden-summary"').toHaveCount(0)
