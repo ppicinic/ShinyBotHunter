@@ -24,18 +24,17 @@ const TABLE: Record<string, Record<number, number>> = {
   Night: { 194: 0.35, 19: 0.3, 69: 0.2, 179: 0.1, 41: 0.05 }
 }
 // The Living dex rows of both versions also hold SoulSilver's Ekans (23): on a HeartGold file a row only the other version
-// has gets no share and is hidden now at every time (PhaseInfoService.HiddenNow), never drawn and never in the summary.
+// has gets no share and is hidden now at every time (PhaseInfoService.HiddenNow), never drawn.
 const EKANS = 23
 // MilestoneRows.Reason for a species with no slot at that time: Wooper 194 (night), Hoppip 187 (morning, day), Zubat 41
 // (morning, night); the radio's species never have a share (FR-30).
 const REASON: Record<number, string> = { 194: 'night only', 187: 'morning and day only', 41: 'morning and night only' }
 const SOUND: Record<number, string> = { 293: 'needs Hoenn Sound', 264: 'needs Hoenn Sound', 418: 'needs Sinnoh Sound', 399: 'needs Sinnoh Sound' }
-// PhaseInfoService.Times on HeartGold: the rows not met now (hiddenNow), and the card's summary of them: the next time any of
-// them is met, and their names.
-const HIDDEN: Record<string, { species: number[]; next: string }> = {
-  Morning: { species: [194], next: 'night' },
-  Day: { species: [41, 194], next: 'night' },
-  Night: { species: [187], next: 'morning' }
+// PhaseInfoService.Times on HeartGold: the rows not met now (hiddenNow), which the card does not draw.
+const HIDDEN: Record<string, { species: number[] }> = {
+  Morning: { species: [194] },
+  Day: { species: [41, 194] },
+  Night: { species: [187] }
 }
 const NAMES: Record<number, string> = { 194: 'wooper', 187: 'hoppip', 41: 'zubat', 69: 'bellsprout' }
 const CASES = {
@@ -46,8 +45,8 @@ const CASES = {
 const DECIDE = /\[Orchestrator\] State: DecideOverworldAction\s*$/
 const FOE = /(\S+), isShiny: (True|False)\s*$/
 const CARD_POLL = 150_000
-// A species' row on the card; the hidden rows' summary row also names species.
-const SPECIES_ROW = 'tbody tr:not([data-testid="hidden-summary"])'
+// A species' row on the card
+const SPECIES_ROW = 'tbody tr'
 
 const count = (pattern: RegExp): number => backendLog().filter((l) => pattern.test(l)).length
 
@@ -130,28 +129,29 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
       await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }), `${NAMES[species]} (${REASON[species]}) still on the card`)
         .toHaveCount(0, { timeout: CARD_POLL })
     }
-    // The card has re-read the rows past the boundary (the shares above): the hidden rows' summary, and no "not live" while hunting.
-    const summary = (await fixed.getByTestId('hidden-summary').innerText()).trim()
-    step(`hidden summary: ${summary}`)
-    const hidden = /^(\d+) more at\s*(morning|day|night): (.+)$/i.exec(summary)
-    expect(hidden, `the hidden summary "${summary}"`).not.toBeNull()
-    const names = HIDDEN[c.after].species.map((s) => NAMES[s]).sort()
-    expect([Number(hidden![1]), hidden![2].toLowerCase(), hidden![3].toLowerCase().split(', ').sort()], 'the hidden rows: their count, next time and names')
-      .toEqual([names.length, HIDDEN[c.after].next, names])
+    // The card has re-read the rows past the boundary (the shares above): the rows hidden now are not drawn, and the card
+    // has no summary row, no time pill and no "not live".
+    for (const species of HIDDEN[c.after].species) {
+      await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }), `${NAMES[species]}, hidden now, drawn on the card`).toHaveCount(0)
+    }
     await expect(fixed.locator(SPECIES_ROW, { hasText: /ekans/i }), 'SoulSilver\'s Ekans drawn on a HeartGold file').toHaveCount(0)
-    await expect(fixed.getByText(/^not live/), '"not live" on the card while hunting').toHaveCount(0)
+    expect([await fixed.getByTestId('hidden-summary').count(), await fixed.getByTestId('time-pill').count(), await fixed.getByText(/not live/).count()],
+      'the summary row, time pills and "not live" on the card').toEqual([0, 0, 0])
     await shotAll('02-after', pages)
 
     if (VARIANT !== '20') {
       await cancelEventAndBot(card, async () => {
-        await expect(fixed.getByText(`not live (last seen ${c.after.toLowerCase()})`, { exact: true }), 'not live after the event').toBeVisible({ timeout: CARD_POLL })
+        await expect.poll(async () => (await read(MILESTONE)).live, { timeout: 10_000, intervals: [1000] }).toBe(false)
+        await expect(fixed.getByTestId('row-share'), 'the card keeps its shares after the event').not.toHaveCount(0, { timeout: CARD_POLL })
+        await expect(fixed.getByText(/not live/), '"not live" on the card after the event').toHaveCount(0)
       })
     } else {
       // 4. The event ended: not live, last seen at night, the plain night shares (FR-28).
       await cancelEvent(card)
       await expect.poll(async () => (await read(MILESTONE)).live, { timeout: 10_000, intervals: [1000] }).toBe(false)
       expectTime(await read(MILESTONE), 'Night', 'not live')
-      await expect(fixed.getByText('not live (last seen night)', { exact: true })).toBeVisible({ timeout: CARD_POLL })
+      await expect(fixed.getByTestId('row-share'), 'the card keeps its shares after the event').not.toHaveCount(0, { timeout: CARD_POLL })
+      await expect(fixed.getByText(/not live/), '"not live" on the card after the event').toHaveCount(0)
 
       // 5. The night rod card: Cherrygrove City's Good Rod with Staryu (NightFishing at night), not live (FR-32).
       expect((await putMilestone({ game: 'HGSS', name: ROD, location: '67-goodrod', gameFiles: [HANDLE], archived: false })).status, `${ROD} saved`).toBe(200)
@@ -162,7 +162,7 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
       const rodWindow = await windowByTitle(frame.app!, ROD_CARD, MINUTE)
       pages.rod = rodWindow
       await expect(rodWindow.locator('tbody tr', { hasText: /staryu/i }).getByTestId('row-share')).toHaveText('10.0 %', { timeout: CARD_POLL })
-      await expect(rodWindow.getByText('not live (last seen night)', { exact: true })).toBeVisible({ timeout: CARD_POLL })
+      await expect(rodWindow.getByText(/not live/), '"not live" on the rod card').toHaveCount(0)
       await shotAll('03-not-live', pages)
 
       // 6. The backend alone, shut down the documented way and started again with the dashboard open: nothing seen (FR-28).
@@ -174,8 +174,8 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
       const fresh = await read(MILESTONE)
       expect([fresh.live, fresh.timeOfDay, fresh.survive], 'the rows after the restart').toEqual([false, null, null])
       expect(fresh.rows.every((r) => r.share === null), 'a share after the restart').toBe(true)
-      await expect(fixed.getByText('not live', { exact: true }), 'the card not live with no time seen').toBeVisible({ timeout: CARD_POLL })
-      await expect(fixed.getByTestId('row-share'), 'a share on the card after the restart').toHaveCount(0)
+      await expect(fixed.getByTestId('row-share'), 'a share on the card after the restart').toHaveCount(0, { timeout: CARD_POLL })
+      await expect(fixed.getByText(/not live/), '"not live" on the card after the restart').toHaveCount(0)
       await shotAll('04-restarted', pages)
     }
     expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak').toBe(true)

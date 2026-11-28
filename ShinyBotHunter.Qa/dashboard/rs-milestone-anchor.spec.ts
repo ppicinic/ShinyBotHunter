@@ -144,14 +144,14 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
     const listed = (pick.json.milestones as { name: string }[]).map((m) => m.name)
     expect(listed, `"picker(0) lists ${QA_ROUTE101} and the stored ${STORED}"`).toEqual(expect.arrayContaining([QA_ROUTE101, STORED]))
 
-    // QA Route 101's card before Run: 45, 45 and 10, not live, no time pill.
+    // QA Route 101's card before Run: 45, 45 and 10, not live at the endpoint, no "not live" and no time pill on the card.
     const idle = await route101()
     expectShares(idle, 'before Run')
     expect(idle.live, 'before Run: live').toBe(false)
     await expect.poll(async () => (await readCard(cardPage)).rows.map((r) => `${r.name} ${r.share}`), { message: '"45, 45 and 10" on the card before Run', timeout: MINUTE })
       .toEqual(drawnShares(idle))
     const before = await readCard(cardPage)
-    expect(before.header, '"not live" before Run').toContain('not live')
+    expect(before.header, '"no not live" on the card before Run').not.toContain('not live')
     expect(before.pills, '"no time-pill" on RS').toBe(0)
     await shotAll('02-before-run', pages)
 
@@ -164,10 +164,10 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
     const live = await route101()
     expectShares(live, 'hunting')
     expect([live.live, live.survive], '"the card live at 45/45/10 (no Repel)": live and the survive share').toEqual([true, 1])
-    await expect.poll(async () => (await readCard(cardPage)).header, { message: '"the card live": no "not live"', timeout: 2 * MINUTE, intervals: [2000] })
-      .not.toContain('not live')
+    await expect.poll(async () => (await readCard(cardPage)).rows.map((r) => `${r.name} ${r.share}`), { message: '"live at 45/45/10" on the card', timeout: 2 * MINUTE, intervals: [2000] })
+      .toEqual(drawnShares(live))
     const hunting = await readCard(cardPage)
-    expect(hunting.rows.map((r) => `${r.name} ${r.share}`), '"live at 45/45/10" on the card').toEqual(drawnShares(live))
+    expect(hunting.header, '"the card live": no "not live"').not.toContain('not live')
     expect(hunting.pills, '"no time-pill" on RS while live').toBe(0)
     await shotAll('03-hunting', pages)
 

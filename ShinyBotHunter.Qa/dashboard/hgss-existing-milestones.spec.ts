@@ -141,8 +141,8 @@ test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
     expect(hunt.slice(1).map(String), '"ANCHOR_HUNT Route 32 · grass: hunting from the anchor ..., run up-down ±1 (set on this file)"')
       .toEqual(['Route 32 · grass', ...SAVE_TILE.map(String), 'run up-down ±1', 'set on this file'])
-    await expect.poll(async () => [await fixed.getByTestId('time-pill').count() > 0, await fixed.getByTestId('row-share').count() > 0],
-      { message: '"the card now shows time-pill and row-share"', timeout: 3 * MINUTE, intervals: [2000] }).toEqual([true, true])
+    await expect.poll(async () => [await fixed.getByTestId('time-pill').count(), await fixed.getByTestId('row-share').count() > 0],
+      { message: '"the card now shows row-share and no time-pill"', timeout: 3 * MINUTE, intervals: [2000] }).toEqual([0, true])
     await shotAll('05-anchored', pages)
     // Clear and Detach need no free field.
     await cancelEventAndBot(card, async () => {
