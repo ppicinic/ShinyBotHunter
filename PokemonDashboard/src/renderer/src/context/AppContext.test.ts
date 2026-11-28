@@ -172,4 +172,25 @@ describe('applyReread', () => {
 
     expect(rows.map((r) => [r.key, r.name])).toEqual([['unown-b', 'Unown (B)']])
   })
+
+  it('gives a milestone with no location the location an attach made', () => {
+    const before: SubscriptionState = {
+      ...sub('M', 'A'),
+      phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Pidgey', 16)], isStatic: false, location: null, gameFiles: [], archived: false },
+      rowNames: ['Pidgey']
+    }
+    const location = { rows: [{ key: '#16', version: null, times: ['Morning', 'Day'], share: 1, hiddenNow: false }], hiddenUntil: {} }
+    const response = {
+      phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Pidgey', 16)], isStatic: false },
+      rowNames: ['Pidgey'],
+      data: { gameSpecificResponse: {} },
+      live: true,
+      timeOfDay: 'Day',
+      location
+    } as unknown as PhaseInfoResponse
+
+    const [after] = applyReread([before], sub('M', 'A'), response)
+
+    expect(after.location).toEqual(location)
+  })
 })
