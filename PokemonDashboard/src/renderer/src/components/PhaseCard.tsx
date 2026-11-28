@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, PlanTime, SubscriptionState } from '../types/api'
+import type { GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, SubscriptionState } from '../types/api'
 import { useAppContext } from '../context/AppContext'
 import * as api from '../services/apiClient'
 import { PokemonSprite } from './PokemonSprite'
@@ -25,25 +25,8 @@ interface CardRow {
   encountersHere: number
   encountersOnFile: number
   missed: number
-  // From the location's row at the same position; null and empty without a location
+  // From the location's row at the same position; null without a location
   share: number | null
-  times: PlanTime[]
-}
-
-// The time-of-day pills; "all day" follows the theme's neutrals and border
-const PILL_COLORS: Record<PlanTime | 'All', string> = {
-  Morning: 'text-amber-300 border-amber-300/40',
-  Day: 'text-sky-300 border-sky-300/40',
-  Night: 'text-violet-300 border-violet-300/40',
-  All: 'text-slate-400 border-card-border'
-}
-
-function TimePill({ time }: { time: PlanTime | 'All' }): JSX.Element {
-  return (
-    <span data-testid="time-pill" className={`ml-1 text-xs px-1 rounded border ${PILL_COLORS[time]}`}>
-      {time === 'All' ? 'all day' : time.toLowerCase()}
-    </span>
-  )
 }
 
 // A row hidden now is not drawn, nor one at a zero share (Repel blocks it): only what can be met now shows
@@ -87,8 +70,7 @@ export function phaseCardRows(
       encountersHere: phaseCounts?.encounters ?? 0,
       encountersOnFile: totalCounts?.encounters ?? 0,
       missed: shiniesMissed,
-      share: at?.share ?? null,
-      times: at?.times ?? []
+      share: at?.share ?? null
     }]
   })
 }
@@ -100,7 +82,7 @@ interface PhaseCardProps {
 
 export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.Element {
   const { config, connectionState } = useAppContext()
-  const { game, phase, gameName, encounterData, phaseInfo, rowNames, location, live, timeOfDay, notFound } = subscription
+  const { game, phase, gameName, encounterData, phaseInfo, rowNames, location, notFound } = subscription
 
   // When gameName is set, use the game-file-specific response; otherwise use the game-level response
   const scopedData: GameEncounterResponseBase | null | undefined = gameName
@@ -113,10 +95,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
   const phaseCount = phaseData?.phaseCount ?? null
 
   const rows: CardRow[] = phaseCardRows(phaseInfo?.pokemon ?? [], rowNames, phaseData, scopedData, location)
-  // Ruby and Sapphire, and a location met all day, carry no pills: only a location with a timed row has them
-  const timed = location?.rows.some((r) => r.times.length === 1 || r.times.length === 2) ?? false
-  // The rows hidden now, by the next time they can be met, in the response's order
-  const hiddenGroups = Object.entries(location?.hiddenUntil ?? {}) as [PlanTime, string[]][]
 
   // The phase card sizes its rows to the space available rather than scrolling: the whole point is
   // to see every milestone pokemon at a glance. Sprites shrink with the rows but only within
@@ -127,7 +105,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
   const SPRITE_MAX = 96
   const bodyRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLTableSectionElement>(null)
-  const summaryRef = useRef<HTMLTableRowElement>(null)
   const [rowHeight, setRowHeight] = useState<number | null>(null)
 
   useLayoutEffect(() => {
@@ -137,16 +114,14 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
       return
     }
     const measure = (): void => {
-      const available = body.clientHeight - (headRef.current?.offsetHeight ?? 0) - (summaryRef.current?.offsetHeight ?? 0)
+      const available = body.clientHeight - (headRef.current?.offsetHeight ?? 0)
       setRowHeight(Math.max(ROW_MIN, Math.floor(available / rows.length)))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(body)
-    // The summary row grows when its names wrap to another line
-    if (summaryRef.current) observer.observe(summaryRef.current)
     return () => observer.disconnect()
-  }, [rows.length, hiddenGroups.length])
+  }, [rows.length])
 
   // Leave room for the row's own vertical padding so sprites never force a row taller than its slot.
   const spriteSize = rowHeight === null
@@ -191,9 +166,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
           {totalPhaseShiny > 0 && (
             <span className="shiny-glow font-semibold">✨ {totalPhaseShiny}</span>
           )}
-          {gameName !== null && location !== null && !live && (
-            <span>{timeOfDay === null ? 'not live' : `not live (last seen ${timeOfDay.toLowerCase()})`}</span>
-          )}
           {windowChrome && (
             <>
               <span className={`status-dot ${connectionState}`} />
@@ -224,7 +196,7 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ key, name, sprite, genderSymbol, amount: amountRequired, caught: shiniesCaught, encountersHere, encountersOnFile, missed: shiniesMissed, share, times }) => {
+              {rows.map(({ key, name, sprite, genderSymbol, amount: amountRequired, caught: shiniesCaught, encountersHere, encountersOnFile, missed: shiniesMissed, share }) => {
                 // Amount 0 means "track this pokemon's encounters but don't require it". Without the
                 // guard, 0 >= 0 marks the row complete and shows a meaningless "0/0".
                 const isTrackedOnly = amountRequired === 0
@@ -251,7 +223,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
                       {isComplete && (
                         <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-green-700/50 text-green-300">✓</span>
                       )}
-                      {timed && (times.length === 3 ? <TimePill time="All" /> : times.map((t) => <TimePill key={t} time={t} />))}
                       {share !== null && (
                         <div data-testid="row-share" className="text-xs text-slate-400">{(share * 100).toFixed(1)} %</div>
                       )}
@@ -284,18 +255,6 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
                   </tr>
                 )
               })}
-              {hiddenGroups.length > 0 && (
-                <tr ref={summaryRef} data-testid="hidden-summary">
-                  <td colSpan={5} className="py-0.5 text-center text-xs text-slate-500">
-                    {hiddenGroups.map(([time, names], i) => (
-                      <span key={time}>
-                        {i > 0 && ' · '}
-                        {names.length} more at<TimePill time={time} />: {names.join(', ')}
-                      </span>
-                    ))}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         )}

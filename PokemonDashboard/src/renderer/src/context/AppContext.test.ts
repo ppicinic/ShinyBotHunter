@@ -12,14 +12,12 @@ function sub(phase: string, gameName: string | null, withData = false): Subscrip
     phaseInfo: null,
     rowNames: [],
     location: null,
-    live: false,
-    timeOfDay: null,
     notFound: false
   }
 }
 
 function located(phase: string, gameName: string): SubscriptionState {
-  return { ...sub(phase, gameName), location: { rows: [], hiddenUntil: {} } }
+  return { ...sub(phase, gameName), location: { rows: [] } }
 }
 
 describe('syncSubscriptions', () => {
@@ -125,22 +123,18 @@ describe('applyReread', () => {
           { key: '#16', version: null, times: ['Morning', 'Day'], share: 0.5, hiddenNow: false },
           { key: '#19', version: null, times: ['Morning', 'Day', 'Night'], share: 0.3, hiddenNow: false },
           { key: '#161', version: null, times: ['Morning', 'Day'], share: 0.2, hiddenNow: false }
-        ],
-        hiddenUntil: {}
+        ]
       }
     }
     const response = {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Sentret', 161), pokemon('Pidgey', 16)], isStatic: false },
       rowNames: ['Sentret', 'Pidgey'],
       data: { gameSpecificResponse: {} },
-      live: true,
-      timeOfDay: 'Day',
       location: {
         rows: [
           { key: '#161', times: ['Morning', 'Day'], share: 0.25, hiddenNow: false },
           { key: '#16', times: ['Morning', 'Day'], share: 0.75, hiddenNow: false }
-        ],
-        hiddenUntil: {}
+        ]
       }
     } as unknown as PhaseInfoResponse
 
@@ -162,8 +156,6 @@ describe('applyReread', () => {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [unown('b')], isStatic: false },
       rowNames: ['Unown (B)'],
       data: { gameSpecificResponse: {} },
-      live: true,
-      timeOfDay: 'Day',
       location: null
     } as unknown as PhaseInfoResponse
 
@@ -179,13 +171,11 @@ describe('applyReread', () => {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Pidgey', 16)], isStatic: false, location: null, gameFiles: [], archived: false },
       rowNames: ['Pidgey']
     }
-    const location = { rows: [{ key: '#16', version: null, times: ['Morning', 'Day'], share: 1, hiddenNow: false }], hiddenUntil: {} }
+    const location = { rows: [{ key: '#16', version: null, times: ['Morning', 'Day'], share: 1, hiddenNow: false }] }
     const response = {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Pidgey', 16)], isStatic: false },
       rowNames: ['Pidgey'],
       data: { gameSpecificResponse: {} },
-      live: true,
-      timeOfDay: 'Day',
       location
     } as unknown as PhaseInfoResponse
 

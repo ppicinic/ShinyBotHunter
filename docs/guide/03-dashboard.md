@@ -160,7 +160,7 @@ A milestone with no location shows both columns empty.
 
 On a game file of one version, a row only the other version has at that place is not a target and does not hold the milestone back.
 
-The milestone remembers its place: that gives its hunt an anchor to start from, and its counts window the shares and the time-of-day pills (see [Watch the counts](#watch-the-counts)).
+The milestone remembers its place: that gives its hunt an anchor to start from, and its counts window the shares (see [Watch the counts](#watch-the-counts)).
 
 ### From nothing
 
@@ -174,7 +174,7 @@ The milestone remembers its place: that gives its hunt an anchor to start from, 
 4. Click **+ Add** for another row. The cross at the end of a row removes it.
 5. Click **Save Milestone**.
 
-A milestone made this way has no location: it is hunted where your character stands, and its counts window shows no shares and no pills. You can [attach it to a location](#game-files-archived-and-the-location) once it is saved.
+A milestone made this way has no location: it is hunted where your character stands, and its counts window shows no shares. You can [attach it to a location](#game-files-archived-and-the-location) once it is saved.
 
 ### After Save
 
@@ -246,17 +246,16 @@ The window's header shows the game file (or the game), the milestone and **Encou
 A window with a game file, on a milestone with a location, shows more:
 
 - **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.8 %`, for the in-game time of day, the Repel and the lead.
-- **The time-of-day pills**, beside the name, when some Pokémon of the place can be met at some times of day only: `morning`, `day`, `night`, or `all day`. Ruby and Sapphire have no clock, so their windows have none.
-- **Only the Pokémon you can meet right now have a row.** One that is out at another time of day is named in one dim last row instead, by the next time it can be met, such as `2 more at night: Hoothoot, Spinarak`; with two times it reads `<n> more at <time>: <names> · <n> more at <time>: <names>`. One blocked by the Repel or only heard on the radio has no row and is not in that last row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
+- **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel or only heard on the radio has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
 - A Pokémon only the other version has at that place has a row with no share.
 
 **Encounters**, **Phase** and **Rate** still count every Pokémon of the milestone. The shares are read again at each encounter and on the counts windows' polling interval (a minute by default), so during a hunt they change at the first encounter after 4:00, 10:00 or 20:00 in-game, within one polling interval, with no move. On HeartGold and SoulSilver, for the first encounter after a launch the bot has not yet read the Repel, so the shares are shown as if there were none, and the window cannot tell you so. Ruby and Sapphire have no clock, so their shares change with the Repel and the lead only, and they are live from the first encounter.
 
-With no hunt running on the game file, the header says `not live (last seen night)`, and the shares and the rows shown are those for the time of day the file was last seen in, with no Repel and no lead. It says just `not live` on Ruby and Sapphire, which have no clock, and on a file the bot has not seen since it started. On such a file, a place whose Pokémon depend on the time of day shows every Pokémon and no shares.
+With no hunt running on the game file, the shares and the rows shown are those for the time of day the file was last seen in, with no Repel and no lead; nothing on the window says the hunt has stopped. On a file the bot has not seen since it started, a place whose Pokémon depend on the time of day shows every Pokémon and no shares.
 
 - A headbutt place shows no shares, and every Pokémon.
-- A window with no game file shows the pills and every Pokémon, with no shares and no `not live`.
-- A milestone with no location, or a game file whose version the bot does not know, shows only the rows: no share, no pill, no last row and no `not live`.
+- A window with no game file shows every Pokémon, with no shares.
+- A milestone with no location, or a game file whose version the bot does not know, shows only the rows, with no shares.
 
 There are two kinds of counts window:
 

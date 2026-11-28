@@ -163,10 +163,6 @@ export interface PhaseInfoResponse {
   // The card's name of each phaseInfo.pokemon row, in the same order: "Unown (A)" for a letter row
   rowNames: string[]
   data: GameEncounterResponse
-  // False when no hunt runs on the file
-  live: boolean
-  // The time of day the file was last seen in; null without a file or when never seen since the backend started
-  timeOfDay: PlanTime | null
   // Null for a milestone with no location, or a file whose ROM version is not known
   location: MilestoneLocation | null
   // The location the editor offers to attach a milestone with none to; null when it has one or there is no suggestion
@@ -185,8 +181,6 @@ export interface MilestoneLocation {
     share: number | null
     hiddenNow: boolean
   }[]
-  // The names of the rows hidden now, by the next time they can be met
-  hiddenUntil: Partial<Record<PlanTime, string[]>>
 }
 
 // A row of GET /api/milestones/{game}/locations/{locationId}/seed: the row to save, plus the only version it is met in
@@ -208,8 +202,6 @@ export interface SubscriptionState {
   phaseInfo: PhaseInfo | null
   rowNames: string[]
   location: MilestoneLocation | null
-  live: boolean
-  timeOfDay: PlanTime | null
   // The endpoint does not know the milestone, so the card says so instead of loading forever
   notFound: boolean
 }

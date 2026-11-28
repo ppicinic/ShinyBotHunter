@@ -33,11 +33,9 @@ const VERSION: Record<string, string> = {
 const LEDYBA = 165
 
 type EditorRow = { name: string; formCode: string; markers: string[]; version: string; amount: number }
-type SeedRow = { speciesId: number; name: string; formCode: string; hasFemaleForm: boolean; amount: number; times: string[] }
+type SeedRow = { speciesId: number; name: string; formCode: string; hasFemaleForm: boolean; amount: number }
 
 const sorted = (xs: string[]): string[] => [...xs].sort()
-// The editor's and the card's marker for a row's times (PhaseEditorTab markerLabels; PhaseCard TimePill).
-const labels = (times: string[]): string[] => (times.length === 3 ? ['all day'] : times.map((t) => t.toLowerCase()))
 
 /** The editor's Pokémon table, read from the DOM: the name and form inputs, the When pills, the Version cell, the amount. */
 function editorRows(admin: Page): Promise<EditorRow[]> {
@@ -213,23 +211,23 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
       .toEqual(Object.keys(MARKERS).map((n) => `${n} ${n === 'Ledyba' ? 1 : 0}`).sort())
     await shotAll('06-ticks-archive', pages)
 
-    // (e) The fixed card on HG-Edit: the markers in HeartGold's scope, SoulSilver's rows not drawn; not live; no share, no hidden row.
+    // (e) The fixed card on HG-Edit: HeartGold's rows, SoulSilver's rows not drawn; no time pill, no "not live", no share, no hidden row.
     expect((await subscribe({ game: 'HGSS', phase: SAVED, gameName: HG })).status, `subscribe ${SAVED} for ${HG}`).toBe(200)
     const card = await cardWindow(app, `HGSS — ${SAVED} (${HG})`)
     pages.card = card
-    const heartGold = new Map((await seedRows(ROUTE30, 'LivingDex', 'HeartGold')).map((r) => [r.speciesId, labels(r.times)]))
+    const heartGold = new Set((await seedRows(ROUTE30, 'LivingDex', 'HeartGold')).map((r) => r.speciesId))
     const info = await phaseInfo('HGSS', SAVED, HG)
     expect(info.status, `GET phaseinfo ${SAVED} ${HG}`).toBe(200)
     const pokemon = info.json.phaseInfo.pokemon as { name: string; speciesId: number }[]
     // A row only SoulSilver has here (Ledyba, Weedle, Kakuna) is not drawn on a HeartGold file's card (#637); a hand-added row is.
     const bothVersions = new Set((await seedRows(ROUTE30, 'LivingDex')).map((r) => r.speciesId))
     const drawn = pokemon.filter((p) => heartGold.has(p.speciesId) || !bothVersions.has(p.speciesId))
-    const expected = drawn.map((p) => `${p.name}: ${(heartGold.get(p.speciesId) ?? []).join(',')}`)
-    const cardRows = (): Promise<string[]> => card.locator('tbody tr:not([data-testid="hidden-summary"])').evaluateAll((trs) => trs.map((tr) =>
-      `${(tr.querySelectorAll('td')[1].querySelector('span')?.textContent ?? '').trim()}: ${Array.from(tr.querySelectorAll('[data-testid="time-pill"]')).map((s) => (s.textContent ?? '').trim()).join(',')}`))
-    await expect.poll(cardRows, { message: '"each row\'s time-pill texts equal the editor\'s markers in HeartGold scope"', timeout: MINUTE }).toEqual(expected)
+    const cardRows = (): Promise<string[]> => card.locator('tbody tr').evaluateAll((trs) => trs.map((tr) =>
+      (tr.querySelectorAll('td')[1].querySelector('span')?.textContent ?? '').trim()))
+    await expect.poll(cardRows, { message: '"the card draws HeartGold\'s rows"', timeout: MINUTE }).toEqual(drawn.map((p) => p.name))
+    await expect(card.getByTestId('time-pill'), '"no time-pill"').toHaveCount(0)
     expect(drawn.map((p) => p.speciesId), '"Ledyba, a SoulSilver row, is not drawn"').not.toContain(LEDYBA)
-    await expect(card.locator('.card-header').getByText('not live', { exact: true }), '"the header shows not live"').toBeVisible()
+    await expect(card.getByText(/not live/), '"no not live"').toHaveCount(0)
     await expect(card.getByTestId('row-share'), '"no row-share"').toHaveCount(0)
     await expect(card.getByTestId('hidden-summary'), '"no hidden-summary"').toHaveCount(0)
     await shotAll('07-card', pages)
