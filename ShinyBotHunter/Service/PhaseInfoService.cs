@@ -233,22 +233,6 @@ namespace ShinyBotHunter.Service
         internal static bool HiddenNow(RomVersion? only, RomVersion? version, SlotCondition[] times, SlotCondition? now)
             => (version is not null && only is not null && only != version) || (now is { } t && times.Length > 0 && !times.Contains(t));
 
-        // The rows not meetable now, grouped by the next time each can be met, in order from now; empty when now is not known.
-        // A row with Times [] (not in the slots) or all three is never hidden. Form rows of one species give its name once.
-        internal static Dictionary<SlotCondition, List<string>> HiddenUntil(IEnumerable<(string Name, SlotCondition[] Times)> rows, SlotCondition? now)
-        {
-            if (now is not { } time)
-            {
-                return new();
-            }
-            int at = Array.IndexOf(DayTimes, time);
-            SlotCondition[] next = [DayTimes[(at + 1) % 3], DayTimes[(at + 2) % 3]];
-            var hidden = rows.Where(r => r.Times.Length > 0 && !r.Times.Contains(time)).ToList();
-            return next.Select(t => (Time: t, Names: hidden.Where(r => next.First(r.Times.Contains) == t).Select(r => r.Name).Distinct().ToList()))
-                .Where(g => g.Names.Count > 0)
-                .ToDictionary(g => g.Time, g => g.Names);
-        }
-
         // A location's species as milestone rows, in slot order of the first included version, then any new ones from the second.
         // Amounts are the preset's for the included versions, applied to each species: its form entries, else its any-form
         // entry, else one any-form row at 0.

@@ -236,53 +236,16 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(PhaseInfoService.Times([rod], Pidgey));
         }
 
-        [Theory]
-        [InlineData(SlotCondition.Morning)]
-        [InlineData(SlotCondition.Day)]
-        [InlineData(SlotCondition.Night)]
-        public void HiddenUntil_Route30_AtMorningDayNight(SlotCondition now)
-        {
-            var metadata = Metadata();
-            var milestone = Hgss[RomVersion.SoulSilver].Single(m => m.Id == "34-land");
-            // SoulSilver's Route 30 rows, plus Caterpie, a row added by hand that is in no SoulSilver slot.
-            var rows = milestone.Slots.Select(s => s.Species).Append(Caterpie).Distinct()
-                .Select(s => (Name: metadata.RowName(s, null), Times: PhaseInfoService.Times([milestone], s))).ToList();
-
-            var hidden = PhaseInfoService.HiddenUntil(rows, now);
-
-            Dictionary<SlotCondition, List<string>> expected = now switch
-            {
-                SlotCondition.Morning => new() { [Night] = ["Rattata", "Hoothoot"] },
-                SlotCondition.Day => new() { [Night] = ["Rattata", "Hoothoot"], [Morning] = ["Ledyba"] },
-                _ => new() { [Morning] = ["Ledyba", "Weedle", "Kakuna", "Pidgey"] }
-            };
-            Assert.Equal(expected.Keys, hidden.Keys);
-            Assert.All(expected, e => Assert.Equal(e.Value.Order(), hidden[e.Key].Order()));
-        }
-
-        [Fact]
-        public void HiddenUntil_TimeNotKnown_Empty()
-        {
-            Assert.Empty(PhaseInfoService.HiddenUntil([("Hoothoot", [Night])], null));
-        }
-
-        [Fact]
-        public void HiddenUntil_FormRowsOfOneSpecies_NameOnce()
-        {
-            Assert.Equal(["Rattata"], PhaseInfoService.HiddenUntil([("Rattata", [Night]), ("Rattata", [Night])], Day)[Night]);
-        }
-
         // The card's Route 32 rows as PhaseMetadataController.LocationRows builds them, for a milestone made from game data at
         // "Both versions": read for a file of this version, or, with null, the editor's read over both versions' slots.
-        private static (List<string> HiddenNow, Dictionary<SlotCondition, List<string>> HiddenUntil) Route32Card(RomVersion? version, SlotCondition now)
+        private static List<string> Route32Card(RomVersion? version, SlotCondition now)
         {
             var metadata = Metadata();
             var at = PhaseInfoService.At(Hgss, "36-land");
             IEnumerable<Milestone> scope = version is { } v ? [at[v]] : at.Values;
             var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, metadata)
                 .Select(r => (Name: metadata.RowName(r.Entry.Species, null), Only: r.Version, Times: PhaseInfoService.Times(scope, r.Entry.Species))).ToList();
-            return (rows.Where(r => PhaseInfoService.HiddenNow(r.Only, version, r.Times, now)).Select(r => r.Name).ToList(),
-                PhaseInfoService.HiddenUntil(rows.Select(r => (r.Name, r.Times)), now));
+            return rows.Where(r => PhaseInfoService.HiddenNow(r.Only, version, r.Times, now)).Select(r => r.Name).ToList();
         }
 
         [Theory]
@@ -292,27 +255,22 @@ namespace ShinyBotHunter.Tests
         public void Route32Card_HeartGoldFile_SoulSilversEkansHiddenAndNeverComesBack(SlotCondition now)
         {
             // Today's rows hidden by the time of day, the same on the editor's read and on each version's file.
-            (List<string> HiddenNow, Dictionary<SlotCondition, List<string>> HiddenUntil) byTime = now switch
+            List<string> byTime = now switch
             {
-                SlotCondition.Morning => (["Wooper"], new() { [Night] = ["Wooper"] }),
-                SlotCondition.Day => (["Zubat", "Wooper"], new() { [Night] = ["Zubat", "Wooper"] }),
-                _ => (["Hoppip"], new() { [Morning] = ["Hoppip"] })
+                SlotCondition.Morning => ["Wooper"],
+                SlotCondition.Day => ["Zubat", "Wooper"],
+                _ => ["Hoppip"]
             };
             // SoulSilver's Route 32 has Rattata in the morning and day only.
-            (List<string> HiddenNow, Dictionary<SlotCondition, List<string>> HiddenUntil) soulSilver = now == Night
-                ? (["Rattata", "Hoppip"], new() { [Morning] = ["Rattata", "Hoppip"] })
-                : byTime;
+            List<string> soulSilver = now == Night ? ["Rattata", "Hoppip"] : byTime;
 
             var heartGold = Route32Card(RomVersion.HeartGold, now);
             var editor = Route32Card(null, now);
             var onSoulSilver = Route32Card(RomVersion.SoulSilver, now);
 
-            Assert.Equal([.. byTime.HiddenNow, "Ekans"], heartGold.HiddenNow);
-            Assert.Equal(byTime.HiddenUntil, heartGold.HiddenUntil);
-            Assert.Equal(byTime.HiddenNow, editor.HiddenNow);
-            Assert.Equal(byTime.HiddenUntil, editor.HiddenUntil);
-            Assert.Equal(soulSilver.HiddenNow, onSoulSilver.HiddenNow);
-            Assert.Equal(soulSilver.HiddenUntil, onSoulSilver.HiddenUntil);
+            Assert.Equal([.. byTime, "Ekans"], heartGold);
+            Assert.Equal(byTime, editor);
+            Assert.Equal(soulSilver, onSoulSilver);
         }
 
         [Fact]
