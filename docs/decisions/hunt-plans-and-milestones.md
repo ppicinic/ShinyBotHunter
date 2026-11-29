@@ -242,3 +242,19 @@ The card's header holds the game file, the milestone, Encounters and the shiny c
 - Stands: the share under the name, a row not meetable now not drawn, a row only the other version has not drawn (#639), an Unown letter row named `Unown (A)` (#634).
 - The backend's `HiddenUntil` is deleted (#648). `live`, `timeOfDay`, `hiddenNow` and the location rows' `times` remain on `phaseinfo`; the editor reads `times`.
 - From the end-of-feature QA (#642, PR #643): an open card re-reads every open milestone on the polling interval, with or without a location, so "Attach to a location" reaches an open card within one interval.
+
+## 2026-11-29: a plan saves at the anchor for the soft-reset hunts; a follow-up feature
+
+Status: Accepted, not built
+Date: 2026-11-29 (owner)
+
+### Context
+The rework left one question to the owner: "may a plan save the game by itself when it arrives at an egg step? Without it the egg hunt's reset undoes the wild step's levels and Pickup items." Until it was answered, the eggs were not plan steps.
+
+### Decision
+The owner, to the orchestrator, 2026-11-29: "Yeah we should save at the anchor for eggs and static encounters. The exception is togepi cause its a story progression so its forced. But primo egg slugma should be consolidated with dppt trio as a static encounter. We can manually create 4 milestone data for that and we set the anchors since we know them saving on the anchor at the start since it requires soft reset. This can be a followup feature. What we have for now might be fine."
+
+### Consequences
+- Nothing is built in the hunt plans feature (epic #508); it ships with Wild Encounter and Wait as the only plan steps.
+- The follow-up feature starts as its own feature doc, written with the owner. The orchestrator's reading of his words, to be confirmed there: the Primo egg (Slugma) hunt is handled as a static encounter with the Sinjoh Ruins trio (Dialga, Palkia, Giratina); those four get hand-written milestone data with known anchors; a plan step for one of them saves on its anchor at the start, because the hunt soft resets; Togepi's egg is the exception and is not part of it.
+- #614 (the research on plan steps of other hunt types) is the follow-up's first task, not this feature's.
