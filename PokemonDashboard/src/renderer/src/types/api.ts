@@ -141,6 +141,8 @@ export interface PhasePokemonInfo {
   // Derived server-side: lets a male form be told apart from a genderless one, which the form code
   // alone cannot express (only ";f" is ever appended).
   hasFemaleForm: boolean
+  // Not drawn on the counts card; false when stored without it
+  hidden: boolean
 }
 
 export interface PhaseInfo {

@@ -562,6 +562,13 @@ export const seed = (game: Game, location: string, preset: Preset, version?: Ver
   rest('GET', `milestones/${game}/locations/${q(location)}/seed?preset=${preset}${version ? `&version=${version}` : ''}`)
 
 /**
+ * A seed's rows without the Male and Female rows #653 added after an HGSS species with two looks: one row a species (Unown one a
+ * letter), as the seed gave at None and Living dex before, which the fixtures were written against.
+ */
+export const anyFormRows = <R extends MilestoneRow & { hasFemaleForm: boolean }>(rows: R[]): R[] =>
+  rows.filter((r) => !(r.hasFemaleForm && r.requireSpecificForm))
+
+/**
  * Records a saved milestone as this run's, for the teardown to delete; fails at once if a milestone of that game and name
  * exists that this run did not make, so the owner's milestone is never overwritten or deleted. For one a scenario saves
  * through the editor, before its Save.
@@ -576,7 +583,7 @@ export function claimMilestone(game: Game, name: string): void {
 
 /**
  * Saves a milestone through updatePhaseInfo, claimed first. Without `pokemon` its rows are the location's seed at `preset`
- * (Living dex by default), for both versions.
+ * (Living dex by default), for both versions, any-form rows only (anyFormRows).
  */
 export async function putMilestone({ game, name, location, gameFiles, archived, pokemon, preset = 'LivingDex' }: {
   game: Game; name: string; location: string | null; gameFiles: string[]; archived: boolean; pokemon?: MilestoneRow[]; preset?: Preset
@@ -586,7 +593,7 @@ export async function putMilestone({ game, name, location, gameFiles, archived, 
   if (!rows) {
     const seeded = await seed(game, location!, preset)
     expect(seeded.status, `the seed of ${location} at ${preset}`).toBe(200)
-    rows = (seeded.json.rows as MilestoneRow[]).map(({ name: n, speciesId, amount, formCode, requireSpecificForm }) => ({ name: n, speciesId, amount, formCode, requireSpecificForm }))
+    rows = anyFormRows(seeded.json.rows).map(({ name: n, speciesId, amount, formCode, requireSpecificForm }) => ({ name: n, speciesId, amount, formCode, requireSpecificForm }))
   }
   return rest('POST', `updatePhaseInfo/${game}/${q(name)}`, { gameName: game, name, pokemon: rows, isStatic: false, location, gameFiles, archived })
 }

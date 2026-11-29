@@ -108,7 +108,7 @@ describe('milestonesToReread', () => {
 
 describe('applyReread', () => {
   function pokemon(name: string, speciesId: number): PhasePokemonInfo {
-    return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false }
+    return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false, hidden: false }
   }
 
   it('leaves every share on its own species after a row is removed and the rest reordered', () => {

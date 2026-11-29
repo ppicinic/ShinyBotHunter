@@ -9,7 +9,7 @@ function counts(encounters: number, shinyEncounters: number, shiniesCaught: numb
 }
 
 function pokemon(name: string, speciesId: number): PhasePokemonInfo {
-  return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false }
+  return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false, hidden: false }
 }
 
 function card(rows: PhasePokemonInfo[], location: MilestoneLocation | null, encounterData: GameEncounterResponse | null = null): string {
@@ -99,14 +99,31 @@ describe('PhaseCard', () => {
 
     expect([html.includes('Rattata'), html.includes('Pidgey')]).toEqual([false, true])
   })
+
+  it('a hidden row is not drawn and Encounters and Phase are unchanged', () => {
+    const encounterData = {
+      gameSpecificResponse: {
+        'HG-QA': {
+          pokemonEncounters: { '#16': counts(12, 0, 0), '#19': counts(30, 0, 0) },
+          phaseEncounters: { 'Route 30': { phaseCount: 9, allPokemonCounts: counts(25, 0, 0), pokemonEncounters: { '#16': counts(5, 0, 0), '#19': counts(20, 0, 0) } } }
+        }
+      }
+    } as unknown as GameEncounterResponse
+
+    const html = card([pokemon('Pidgey', 16), { ...pokemon('Rattata', 19), hidden: true }], null, encounterData)
+
+    expect([html.includes('Pidgey'), html.includes('Rattata')]).toEqual([true, false])
+    expect(header(html)).toMatch(/phase-encounter-count"[^>]*>25</)
+    expect(footer(html)).toMatch(/Phase: <span[^>]*>9<\/span>/)
+  })
 })
 
 describe('phaseCardRows', () => {
   it("a stored phase's rows are today's", () => {
     const pokemon: PhasePokemonInfo[] = [
-      { name: 'Spinarak', speciesId: 167, amount: 2, formCode: 'spinarak', requireSpecificForm: false, hasFemaleForm: false },
-      { name: 'Bidoof', speciesId: 399, amount: 1, formCode: 'bidoof;f', requireSpecificForm: true, hasFemaleForm: true },
-      { name: 'Bidoof', speciesId: 399, amount: 0, formCode: 'bidoof', requireSpecificForm: true, hasFemaleForm: true }
+      { name: 'Spinarak', speciesId: 167, amount: 2, formCode: 'spinarak', requireSpecificForm: false, hasFemaleForm: false, hidden: false },
+      { name: 'Bidoof', speciesId: 399, amount: 1, formCode: 'bidoof;f', requireSpecificForm: true, hasFemaleForm: true, hidden: false },
+      { name: 'Bidoof', speciesId: 399, amount: 0, formCode: 'bidoof', requireSpecificForm: true, hasFemaleForm: true, hidden: false }
     ]
     const phaseData = { pokemonEncounters: { '#167': counts(4, 0, 0), 'bidoof;f': counts(2, 0, 0) } } as unknown as PhaseEncounterResponse
     const scopedData = {
@@ -138,6 +155,22 @@ describe('phaseCardRows', () => {
     const result = phaseCardRows([pokemon('Pidgey', 16), pokemon('Hoothoot', 163), pokemon('Rattata', 19), pokemon('Spearow', 21)], ['Pidgey', 'Hoothoot', 'Rattata', 'Spearow'], undefined, undefined, location)
 
     expect(result.map((r) => r.key)).toEqual(['#16', '#21'])
+  })
+
+  it('drops a row the operator hid, with or without a location', () => {
+    const rows = [pokemon('Pidgey', 16), { ...pokemon('Hoothoot', 163), hidden: true }, pokemon('Rattata', 19)]
+    const location = { rows: [at('#16', ['Morning', 'Day'], 0.4), at('#163', ['Night'], 0.2), at('#19', ['Morning', 'Day', 'Night'], 0.3)] }
+
+    expect(phaseCardRows(rows, ['Pidgey', 'Hoothoot', 'Rattata'], undefined, undefined, null).map((r) => r.key)).toEqual(['#16', '#19'])
+    expect(phaseCardRows(rows, ['Pidgey', 'Hoothoot', 'Rattata'], undefined, undefined, location).map((r) => [r.key, r.share])).toEqual([['#16', 0.4], ['#19', 0.3]])
+  })
+
+  it("marks a two-look species' any-form, Male and Female rows '', ♂, ♀", () => {
+    const zubat = (formCode: string, requireSpecificForm: boolean): PhasePokemonInfo => ({ ...pokemon('Zubat', 41), formCode, requireSpecificForm, hasFemaleForm: true })
+
+    const result = phaseCardRows([zubat('zubat', false), zubat('zubat', true), zubat('zubat;f', true)], ['Zubat', 'Zubat', 'Zubat'], undefined, undefined, null)
+
+    expect(result.map((r) => [r.key, r.genderSymbol])).toEqual([['#41', ''], ['zubat', '♂'], ['zubat;f', '♀']])
   })
 
   it('keeps every row without a location', () => {

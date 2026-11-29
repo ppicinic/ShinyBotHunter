@@ -11,7 +11,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { emuHawkRunning, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, CLEARING, clockConfig, launchHgss, milestoneMessages, PLAN_PICK, PLAN_STALE,
-  putMilestone, putPlan, readClock, rowsFor, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan,
+  putMilestone, putPlan, readClock, rowsFor, saveOf, anyFormRows, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan,
   subscribe, teardown, variant, WILD, writeLeadExtension, type Frame, type MilestoneRow, type Plan
 } from './milestones'
 import { dashboardState } from './rs-wild'
@@ -43,7 +43,7 @@ test(`hgss-plan-ending ${which}: a plan whose one step is complete ${which === '
     // QA Done: the location's seed rows, every amount 0.
     const seeded = await seed('HGSS', '36-land', 'None')
     expect(seeded.status, 'the seed of 36-land').toBe(200)
-    const pokemon = (seeded.json.rows as MilestoneRow[]).map(({ name, speciesId, formCode, requireSpecificForm }) => ({ name, speciesId, amount: 0, formCode, requireSpecificForm }))
+    const pokemon = (anyFormRows(seeded.json.rows) as MilestoneRow[]).map(({ name, speciesId, formCode, requireSpecificForm }) => ({ name, speciesId, amount: 0, formCode, requireSpecificForm }))
     expect((await putMilestone({ game: 'HGSS', name: DONE, location: '36-land', gameFiles: [HANDLE], archived: false, pokemon })).status, `${DONE} saved`).toBe(200)
     expect((await putPlan('HGSS', PLAN)).status, 'PUT plan').toBe(204)
     expect((await subscribe({ game: 'HGSS', phase: DONE, gameName: HANDLE, followsHunt: true })).status, 'the follows card').toBeLessThan(300)
