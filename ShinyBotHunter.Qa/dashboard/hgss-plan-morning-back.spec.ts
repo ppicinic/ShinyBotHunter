@@ -38,10 +38,10 @@ const R30_MACRO = /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/
 const hhmm = (c: Clock): string => `${WEEKDAYS[c.weekday]} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`
 const count = (pattern: RegExp): number => backendLog().filter((l) => pattern.test(l)).length
 const fields = (pattern: RegExp, line: string): string[] => pattern.exec(line)!.slice(1)
-/** The Run lines logged after `line`. */
+/** The Run lines logged after the last `line` (both arrivals log the same text). */
 function runsAfter(line: string): RegExpExecArray[] {
   const log = backendLog()
-  return log.slice(log.indexOf(line)).filter((l) => RUN_FROM.test(l)).map((l) => RUN_FROM.exec(l)!)
+  return log.slice(log.lastIndexOf(line)).filter((l) => RUN_FROM.test(l)).map((l) => RUN_FROM.exec(l)!)
 }
 
 test('hgss-plan-morning-back: QA Route 30 in the morning, back to QA Route 32 at the first decision past 10:00', async () => {
