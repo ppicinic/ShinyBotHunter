@@ -12,6 +12,7 @@ namespace ShinyBotHunter.Scripts.Milestones
     // the decomp's zone events. The longest straight run whose middle tile reaches a Pokémon Center and back wins, left
     // and right before up and down at equal length, and among equal runs the cheapest to the Pokémon Center. Under three
     // tiles it is a spin on the cheapest tile. With no HM first, and only when nothing is reached, with every HM.
+    // A surf milestone's spot is found by the same rule on its water tiles, with Surf only first instead of no HM.
     // A headbutt tree's stand (FR-21) is a tile beside the tree, on a free or grass tile and reached with no HM; it has
     // no fallback to every HM.
     public class HgssAnchorFinder
@@ -34,11 +35,11 @@ namespace ShinyBotHunter.Scripts.Milestones
         }
 
         // The milestone's maps as game map id, internal name and whether the map is on the overworld (matrix 0).
-        public async Task<Anchor?> FindAsync(IReadOnlyList<(int Id, string Internal, bool Overworld)> milestoneMaps, bool grass)
+        public async Task<Anchor?> FindAsync(IReadOnlyList<(int Id, string Internal, bool Overworld)> milestoneMaps, byte kind)
         {
-            byte kind = grass ? Constant.MAP_Grass : Constant.MAP_Free;
             var tiles = milestoneMaps.Select(m => (m.Id, Tiles(m.Id, m.Internal, m.Overworld, kind))).ToList();
-            return await FindAsync(tiles, new Capability()) ?? await FindAsync(tiles, new Capability { CapabilityMask = 0xFF });
+            var first = kind == Constant.MAP_Surf ? new Capability { CanSurf = true } : new Capability();
+            return await FindAsync(tiles, first) ?? await FindAsync(tiles, new Capability { CapabilityMask = 0xFF });
         }
 
         // Each tree of one headbutt map with the stand beside it that is cheapest to a Pokémon Center and reached back from

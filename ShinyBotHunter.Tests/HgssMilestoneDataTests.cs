@@ -81,16 +81,45 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void LandAnchors_LieOnTheirKind()
+        public async Task Route32Surf_Anchor()
+        {
+            var anchor = Find(RomVersion.HeartGold, "36-surf").Anchor!;
+            var maps = new MapService(DataDirectory);
+            var pointers = new HgssPointerService();
+            var pathfinding = new PathfindingService(maps, new GraphService(DataDirectory), pointers.TrainerX, pointers.TrainerY, pointers.Anchor, pointers.MapIdOffset);
+
+            var toCenter = await pathfinding.FindClosestPokemonCenter(anchor.Map, anchor.X, anchor.Y, new Capability { CanSurf = true }, (byte)Direction.Down);
+            Assert.NotNull(toCenter);
+            var center = toCenter.Last().Node;
+            var back = await pathfinding.FindNodePath(center.MapId, center.X, center.Y, anchor.Map, anchor.X, anchor.Y, new Capability { CanSurf = true }, (byte)Direction.Down, startInternalId: true);
+
+            Assert.Equal(new Anchor(36, 471, 376, 0, 14), anchor);
+            Assert.Equal(new Anchor(36, 471, 376, 0, 14), Find(RomVersion.SoulSilver, "36-surf").Anchor);
+            Assert.NotNull(back);
+            Assert.Null(await pathfinding.FindClosestPokemonCenter(anchor.Map, anchor.X, anchor.Y, new Capability(), (byte)Direction.Down));
+        }
+
+        [Fact]
+        public void SurfAnchors_Counts()
+        {
+            var surf = Load()[RomVersion.HeartGold].Where(m => m.Modality == Modality.Surf).ToList();
+
+            Assert.Equal(53, surf.Count(m => m.Anchor is not null));
+            Assert.Equal(["47-surf", "177-surf", "181-surf", "243-surf", "253-surf", "279-surf", "449-surf", "456-surf", "459-surf", "513-surf"],
+                surf.Where(m => m.Anchor is null).Select(m => m.Id));
+        }
+
+        [Fact]
+        public void Anchors_LieOnTheirKind()
         {
             var versions = Load();
             var maps = new MapService(DataDirectory);
 
-            foreach (var milestone in versions[RomVersion.HeartGold].Where(m => m.Modality == Modality.Land && m.Anchor is not null))
+            foreach (var milestone in versions[RomVersion.HeartGold].Where(m => m.Modality is Modality.Land or Modality.Surf && m.Anchor is not null))
             {
                 var anchor = milestone.Anchor!;
                 Assert.Contains(anchor.Map, milestone.Maps);
-                byte kind = milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free;
+                byte kind = milestone.Modality == Modality.Surf ? Constant.MAP_Surf : milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free;
                 var map = maps.GetMap(anchor.Map);
                 for (int dx = -anchor.XRange; dx <= anchor.XRange; dx++)
                 {

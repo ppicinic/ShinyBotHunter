@@ -116,9 +116,10 @@ namespace ShinyBotHunter.Scripts.Milestones
 
             var finder = new HgssAnchorFinder(decompDir, maps, pathfinding, owners);
             var anchors = new Dictionary<List<Entry>, Anchor?>();
-            foreach (var group in groups.Where(g => g[0].Modality == Modality.Land))
+            foreach (var group in groups.Where(g => g[0].Modality is Modality.Land or Modality.Surf))
             {
-                anchors[group] = await finder.FindAsync(group.Select(e => (e.Header.Id, e.Header.Internal, e.Header.Overworld)).ToList(), group.Any(e => e.HasGrass));
+                byte kind = group[0].Modality == Modality.Surf ? Constant.MAP_Surf : group.Any(e => e.HasGrass) ? Constant.MAP_Grass : Constant.MAP_Free;
+                anchors[group] = await finder.FindAsync(group.Select(e => (e.Header.Id, e.Header.Internal, e.Header.Overworld)).ToList(), kind);
             }
             var stood = new Dictionary<List<Entry>, HeadbuttTree[]>();
             foreach (var group in groups.Where(g => g[0].Modality == Modality.Headbutt))
@@ -155,11 +156,15 @@ namespace ShinyBotHunter.Scripts.Milestones
                 .Where(e => e.Modality == Modality.Land && !e.HasGrass && (e.Header.Overworld || e.Header.Mapsec.Contains("FOREST")))
                 .Select(e => $"{e.Header.Id} {e.Header.Internal}");
             Console.WriteLine($"Land without grass on an overworld or forest map: {string.Join(", ", caves)}");
-            Console.WriteLine($"Land anchors: run left-right {anchors.Values.Count(a => a?.XRange > 0)}, run up-down {anchors.Values.Count(a => a?.YRange > 0)}, "
-                + $"spin {anchors.Values.Count(a => a is { XRange: 0, YRange: 0 })}, none {anchors.Values.Count(a => a is null)}");
-            foreach (var (group, anchor) in anchors.Where(a => a.Value is null or { XRange: 0, YRange: 0 }))
+            foreach (var modality in new[] { Modality.Land, Modality.Surf })
             {
-                Console.WriteLine($"  {group[0].Header.Id}-land {group[0].Header.Internal}: {(anchor is null ? "none" : $"spin at {anchor.Map} ({anchor.X}, {anchor.Y})")}");
+                var found = anchors.Where(a => a.Key[0].Modality == modality).ToList();
+                Console.WriteLine($"{modality} anchors: run left-right {found.Count(a => a.Value?.XRange > 0)}, run up-down {found.Count(a => a.Value?.YRange > 0)}, "
+                    + $"spin {found.Count(a => a.Value is { XRange: 0, YRange: 0 })}, none {found.Count(a => a.Value is null)}");
+                foreach (var (group, anchor) in found.Where(a => a.Value is null or { XRange: 0, YRange: 0 }))
+                {
+                    Console.WriteLine($"  {group[0].Header.Id}-{modality.ToString().ToLowerInvariant()} {group[0].Header.Internal}: {(anchor is null ? "none" : $"spin at {anchor.Map} ({anchor.X}, {anchor.Y})")}");
+                }
             }
             var standless = stood.Where(t => t.Value.All(tree => tree.Anchor is null)).Select(t => $"{t.Key[0].Header.Id} {t.Key[0].Header.Internal}");
             Console.WriteLine($"Headbutt stands: {stood.Values.Sum(t => t.Count(tree => tree.Anchor is not null))} of {stood.Values.Sum(t => t.Length)} trees; "
