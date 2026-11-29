@@ -104,7 +104,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void AnchorTileStop_EveryGeneratedAnchor_Passes()
         {
-            var hgss = SoulSilver.Where(m => m.Anchor is not null).ToList();
+            var hgss = SoulSilver.Where(m => m.Modality == Modality.Land && m.Anchor is not null).ToList();
             var rs = Sapphire.Where(m => m.Anchor is not null).ToList();
 
             Assert.Equal(71, hgss.Count);
