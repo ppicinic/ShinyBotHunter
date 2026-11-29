@@ -1,7 +1,7 @@
 # System Architecture Overview
 
 Status: Draft
-Last updated: 2026-11-27
+Last updated: 2026-11-29
 Related: [Engineering principles](../engineering-principles.md), [Code review 2026-10](../reviews/2026-10-code-review.md), [Improvement plan](../plans/2026-10-cleanup-and-hardening.md)
 
 ## 1. What the system does
@@ -299,5 +299,5 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, `MultiShinyHunterEv
 - 2026-11-27: the `Plans` collection replacing `HuntPlans`, `plans/steps`, `plans/{game}/{name}`, the Plan registry entry and `PlanChoices` (#618, epic #508).
 - 2026-11-27: `PlanEvent` and the orchestrator's `endsHere` hook replace `HuntPlanRun` (#619, epic #508).
 - 2026-11-27: the Plan Editor tab; a follows-the-hunt window follows a plan's steps (#620, epic #508).
-- 2026-11-28: `phaseinfo`'s `hiddenUntil` deleted with the card's hidden-now row (#647); the card re-reads every open milestone on its interval (#642).
 - 2026-11-27: `phaseinfo`'s `rowNames` (#633) and a row only the other version has hidden on a file's card (#637); the `species/{game}` route deleted (#622, epic #508).
+- 2026-11-28: `phaseinfo`'s `hiddenUntil` deleted with the card's hidden-now row (#647); the card re-reads every open milestone on its interval (#642).

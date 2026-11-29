@@ -1,6 +1,6 @@
 # Milestone builder rework: milestones are made from the game data, not listed from it
 
-Status: Implemented on `feature/hunt-plans-milestones` by R1 to R7, R10 and R11 (2026-11-27), awaiting the end-of-feature QA. The requirement rows, As built, What diverged and Evidence are in the [feature doc](hunt-plans-and-milestone-builder.md); this doc keeps the owner's words, the defaults and the task split. Agreed in outline, 2026-11-27; the owner: "this matches. the mock is missing some config options, but i think the jist is there. you can get started."
+Status: Implemented on `feature/hunt-plans-milestones` by R1 to R7, R10 and R11 (2026-11-27); the end-of-feature QA ran on 2026-11-28 and 2026-11-29 (the feature doc's Evidence, "The rework"). The requirement rows, As built, What diverged and Evidence are in the [feature doc](hunt-plans-and-milestone-builder.md); this doc keeps the owner's words, the defaults and the task split. Agreed in outline, 2026-11-27; the owner: "this matches. the mock is missing some config options, but i think the jist is there. you can get started."
 Reworks part of [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md) (epic #508, PR #611 not merged).
 
 ## Why
@@ -93,6 +93,8 @@ Asked of nobody yet; built as written unless he says otherwise.
 10. Saved plans in the old shape are dropped: only local data has any.
 11. The seeded read-only milestones can be ticked, archived and attached.
 12. "Plan" is HGSS only, and Ruby and Sapphire cards carry no markers: they have no clock.
+
+    **Corrected 2026-11-28** by the owner: no counts card carries markers now; the Milestone Editor's markers are the ones Ruby and Sapphire lack. See the decision [2026-11-28: the counts card, corrected by the owner](../decisions/hunt-plans-and-milestones.md#2026-11-28-the-counts-card-corrected-by-the-owner).
 
 Open, his: may a plan save the game by itself when it arrives at an egg step? Without it the egg hunt's reset undoes the wild step's levels and Pickup items.
 

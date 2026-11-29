@@ -241,7 +241,7 @@ A plan is saved per game and shared by every HeartGold and SoulSilver game file.
 
 A counts window opens for that milestone, and it is listed under **Active Subscriptions**. The window shows one row per Pokémon in the milestone, with the columns **Name**, **Milestone Encounters**, **Game Encounters** and **Shinies Caught**. A row at amount 0 reads `tracked` beside its catches. Its counts are read again at each encounter. A row for one Unown letter is named with its letter, such as `Unown (A)`; every other row shows the Pokémon's name, and a row for its female or male form adds ♀ or ♂ after the name. The Milestone Editor shows and saves the plain name. If the bot knows no milestone by that name, the window says `Milestone "NAME" was not found.`
 
-The window's header shows the game file (or the game), the milestone and **Encounters** (every encounter filed under the milestone). Its footer shows **Phase** and **Rate** (encounters an hour), with `—` until there is a number.
+The window's header shows the game file (or the game), the milestone, **Encounters** (every encounter filed under the milestone) and, once there is one, the number of shinies met under it (✨). Its footer shows **Phase** and **Rate** (encounters an hour), with `—` until there is a number.
 
 A window with a game file, on a milestone with a location, shows more:
 

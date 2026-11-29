@@ -1,7 +1,7 @@
 # Spec: hunt plans and the milestone builder
 
-Status: Implemented on `feature/hunt-plans-milestones` (2026-11-25, epic #508); reworked there by the [milestone builder rework](milestone-builder-rework.md) (2026-11-27), which awaits the end-of-feature QA. See "As built", "What diverged" and "Evidence".
-Last updated: 2026-11-27
+Status: Implemented on `feature/hunt-plans-milestones` (2026-11-25, epic #508); reworked there by the [milestone builder rework](milestone-builder-rework.md) (2026-11-27), whose end-of-feature QA ran on 2026-11-28 and 2026-11-29 (Evidence, "The rework"). See "As built", "What diverged" and "Evidence".
+Last updated: 2026-11-29
 Owner: Phil
 Related: [research: the time mover](../research/time-mover.md) (the clock, the walk, the dashboard window), [research: the milestone builder](../research/milestone-builder.md) (the data, the encounter rule, the memory reads, the anchors, the name mapping), [headbutt research](../research/headbutt.md), [pathfinder spec](pathfinder-maps-flags-hms.md)
 
@@ -443,7 +443,7 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 
 **The rework (2026-11-27).** Nothing below was run for this close-out; the results are the orchestrator's end-of-feature QA run of 2026-11-28 and 2026-11-29 on the feature branch. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/`, named `<stamp>-hgss-route33-dashboard`.
 
-**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. On `2414825`: `rs-wild-refusals` passed, `20261129-005459`; `hgss-sign-walk` passed, `20261129-005544`; `hgss-navigate-heal-return` passed, `20261129-005746`; `hgss-heal-variants` 6, 7 and 8 passed, `20261129-005954`, `20261129-010136`, `20261129-010311`; `hgss-static-dialga` passed, `20261129-010513`; `hgss-static-giratina` passed, `20261129-011433`. `dashboard-themes` (`20261128-213106-dashboard-themes`, on `92a5de8`): every theme check passed; its last step, a screenshot comparison of the Midnight theme with the look before this feature, differs for the Admin and milestone windows, which is this feature's intended change, so it is recorded as an expected difference, not a pass. Speed, on `2414825`: `hgss-wild-speed` passed, `20261129-071539`: Run 193.0 encounters an hour against the bar of 189 (63 rows after the first over 1156.5 s; a shiny Typhlosion lead), and Spin 168.9 an hour, reported only, as the scenario defines it; on the earlier tips Run was 192.5 (`4261d14`) and 193.1 (`bd96858`), Spin 176.7 and 175.1. `rs-wild-speed` passed, `20261129-075734`: Spin 265.9 and Run 270.1 an hour against the floor of 265 (target 270), every measured encounter fled cleanly; on the earlier tips Spin was 268.5 and 270.5, Run 268.9 and 268.7.
+**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. On `2414825`: `rs-wild-refusals` passed, `20261129-005459`; `hgss-sign-walk` passed, `20261129-005544`; `hgss-navigate-heal-return` passed, `20261129-005746`; `hgss-heal-variants` 6, 7 and 8 passed, `20261129-005954`, `20261129-010136`, `20261129-010311`; `hgss-static-dialga` passed, `20261129-010513`; `hgss-static-giratina` passed, `20261129-011433`. `dashboard-themes` (`20261128-213106-dashboard-themes`, on `92a5de8`): every theme check passed; its last step, a screenshot comparison of the Midnight theme with the look before this feature, differs for the Admin and milestone windows, which is this feature's intended change, so it is recorded as an expected difference, not a pass. Speed, on `2414825`: `hgss-wild-speed` passed, `20261129-071539`: Run 193.0 encounters an hour against the bar of 189 (63 rows after the first over 1156.5 s; a shiny Typhlosion lead), and Spin 168.9 an hour, reported only, as the scenario defines it; on the earlier tips Run was 192.5 (`4261d14`) and 193.1 (`bd96858`), Spin 176.7 and 175.1. `rs-wild-speed` passed, `20261129-075734`: Spin 265.9 and Run 270.1 an hour against the floor of 265 (target 270), every measured encounter fled cleanly; on the earlier tips Spin was 268.5 and 270.5, Run 268.9 and 268.7. NFR-1: HGSS Spin measured 168.9 encounters an hour on `2414825`, against 176.7 and 175.1 in the two earlier passes. Spin has no bar (the bar of 189 is Run's, which measured 193.0), the sample is 55 encounters, and whether the difference is spread or a fall is not established. Open, the owner's (Open questions).
 
 **The rework's scenarios.**
 
@@ -478,7 +478,7 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 | `hgss-plan-wait` | | `20261128-224026` | `e07cd6d` | Pass; the idle in-game hour turned over. |
 | `hgss-plan-pickup-switch` | | `20261128-235604` | `bdff6b1` | Pass. |
 
-The runs on `92a5de8`, `e07cd6d` and `bdff6b1` were not repeated on `2414825`, because the commits between them change only the counts card, its re-read interval, two scenario checks and dead backend code; every scenario that reads the card was repeated on `2414825`.
+The commits between `92a5de8` and `2414825` change the counts card (#645, which also changed four scenarios, all rerun), its re-read interval (#643), two scenario checks (#646) and dead backend code (#648). Every scenario that asserts the card's rows, shares or header counts was repeated on `2414825`: `hgss-milestone-editor`, `hgss-existing-milestones`, `rs-milestone-anchor` (both variants), `rs-rates-repel`, `hgss-rates-repel` (both) and `hgss-rates-clock` (all three). Not repeated: `hgss-headbutt-anchor`, which asserts only that the card has no `row-share` (run on `92a5de8`), and `hgss-plan-night` and `hgss-plan-weekday`, which read only the follows window's card title (run on `e07cd6d` and `bdff6b1`); #645 changed neither.
 
 Found by the run and fixed in the feature: an open card never re-read after "Attach to a location" (#642, PR #643); three scenario checks corrected (#646, and #649 in `hgss-plan-morning-back`); the counts card corrected by the owner (#644, PR #645; #647, PR #648).
 
@@ -511,6 +511,7 @@ Open, the owner's:
 
   **Answered 2026-11-26** (the owner: "Leave as is"): nothing is built; see the [decision](../decisions/hunt-plans-and-milestones.md).
 - 2026-11-27, from the [rework](milestone-builder-rework.md), in its words: "may a plan save the game by itself when it arrives at an egg step? Without it the egg hunt's reset undoes the wild step's levels and Pickup items." Until it is answered, the eggs are not plan steps.
+- 2026-11-29, NFR-1: HGSS Spin measured 168.9 encounters an hour on `2414825`, against 176.7 and 175.1 in the two earlier passes. Spin has no bar (the bar of 189 is Run's, which measured 193.0), the sample is 55 encounters, and whether the difference is spread or a fall is not established. Whether it is accepted is the owner's.
 
 ## Not proved by the spikes
 
