@@ -34,7 +34,7 @@ A sixth tab, **Dev Mode**, appears only when macro recording is switched on in t
 4. Optional: tick **Sound On** to hear the game (see [Turn the sound on](#turn-the-sound-on)).
 5. Click **Start**.
 
-You see a green message `Started "Launch Bot"` beside the box, and a new entry under **Active Emulators**: a number such as `#1`, then its name (once a hunt is started, the hunt's milestone, such as `Route 30 · grass`, or its plan, such as `Plan Johto`, which reads `Plan Johto: Route 30 · grass` once the plan has picked a step, or `Plan Johto: Wait`). When nothing is running, **Active Emulators** reads "No active emulators."
+You see a green message `Started "Launch Bot"` beside the box, and a new entry under **Active Emulators**: a number such as `#1`, then its name (once a hunt is started, the hunt's milestone, such as `Route 30 - Grass`, or its plan, such as `Plan Johto`, which reads `Plan Johto: Route 30 - Grass` once the plan has picked a step, or `Plan Johto: Wait`). When nothing is running, **Active Emulators** reads "No active emulators."
 
 **Launch Bot + Continue** works the same way. After the emulator opens, it waits about four seconds, then presses Continue on the game's menu for you, so the game loads your save. Its entry under **Active Emulators** only appears once the game has loaded and you are standing in the field, so nothing reads the game before then.
 
@@ -138,7 +138,7 @@ Every milestone is one you save here. There are two ways to start one, and both 
 ### From the game's data
 
 1. Click **New from game data**. It is greyed out until the game's places have loaded.
-2. In **Location**, pick the wild place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **OldRod**, **GoodRod**, **SuperRod**, **RockSmash**, **Headbutt**), each named like `Route 30 · grass`. It starts at the first one.
+2. In **Location**, pick the wild place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`. It starts at the first one.
 3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, or **Ruby only** and **Sapphire only**. It starts at **Both versions**.
 4. In **Preset**, pick how the amounts are filled. It starts at **Living dex**:
    - **None (all 0)**: every amount is 0.
@@ -199,7 +199,7 @@ Both are saved with **Save Milestone**. A **Wild Encounter** Start, or a plan's 
 
 Above the rows, a saved milestone shows its location:
 
-- `Location: Route 30 · grass`, with **Detach**, which takes the location away.
+- `Location: Route 30 - Grass`, with **Detach**, which takes the location away.
 - `Location: none. No anchor, no shares, no markers.`, with a list of the game's places and **Attach to a location**. For some milestones made before the bot had the game's data, such as `1-4 Route 30`, the bot suggests a place: it is picked already and reads `(suggested)`. Otherwise pick one; the list starts on "Pick a location...".
 
 **Attach to a location** and **Detach** are saved at once. They change no row and no amount, and they keep any changes to the rows you have not saved yet.

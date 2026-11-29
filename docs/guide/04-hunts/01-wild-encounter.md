@@ -20,7 +20,7 @@ There are two actions for it on the dashboard:
 2. **Your character standing on the tile you want to hunt from,** unless the milestone has an anchor: then the bot walks to the anchor first, from wherever your character stands (see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor)). The bot remembers that tile as home when the hunt starts. It walks back there after every trip to heal, and again before the hunt finishes.
 3. **For walking back and forth (Encounter Type Run):** room to walk in a straight line from that tile, the same number of tiles each way. The bot paces left and right, or up and down, centred on where you stand.
 4. **For turning on the spot (Encounter Type Spin):** nothing extra. The bot turns through the four directions without leaving the tile.
-5. **For headbutting a tree (Encounter Type Headbutt):** stand on foot facing a headbutt tree, not on a bike or surfing, and have a Pokémon in your party that knows Headbutt. At a milestone whose location is a headbutt place, such as one made from `Azalea Town · headbutt`, the bot walks to a tree that gives the Pokémon the milestone's own rows still want on this game file and faces it (see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor)), so you need not stand anywhere. When there is no such tree it can reach without field moves (always at Route 1, Route 45, Pallet Town, Route 21 and Mt. Silver Cave, and at some places for some trainer IDs and amounts), the card shows no anchor and you stand facing a tree as before. At a milestone with no location, or one whose anchor you set, stand facing a tree as before. Every headbutt checks that there is a tree in front of you.
+5. **For headbutting a tree (Encounter Type Headbutt):** stand on foot facing a headbutt tree, not on a bike or surfing, and have a Pokémon in your party that knows Headbutt. At a milestone whose location is a headbutt place, such as one made from `Azalea Town - Headbutt`, the bot walks to a tree that gives the Pokémon the milestone's own rows still want on this game file and faces it (see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor)), so you need not stand anywhere. When there is no such tree it can reach without field moves (always at Route 1, Route 45, Pallet Town, Route 21 and Mt. Silver Cave, and at some places for some trainer IDs and amounts), the card shows no anchor and you stand facing a tree as before. At a milestone with no location, or one whose anchor you set, stand facing a tree as before. Every headbutt checks that there is a tree in front of you.
    If no Pokémon in your party knows Headbutt, the Headbutt choice is greyed out with "No Pokémon in your party knows Headbutt." after it. If it shows "The party could not be read; try again once the game is in the field." instead, get the game into the field, then start and cancel any hunt, or press the reload button beside Battler (shown when Train Type is Switch). Either makes the dashboard read your party again.
 6. **If the bot will fight (any Train Type other than None):** the Pokémon that does the fighting needs damaging moves with at least 3 PP between them, and more than a quarter of its HP. That is the Pokémon in your first party slot, or in Switch training the Pokémon in the Battler slot.
 
@@ -46,7 +46,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 
 | What it means | Field on the dashboard |
 |---|---|
-| The milestone the encounters are filed under. With Target Type PhaseTarget or ShinyTarget, it is also the list of shiny Pokémon the hunt is trying to complete. It is a milestone you saved in the [Milestone Editor](../03-dashboard.md#make-a-milestone). One made from the game's data, such as from `Route 30 · grass`, has a location: its Pokémon came from the game's own tables, but its amounts are its own. A milestone at a surf, rod or rock smash place reads `(no hunt yet)` and Run is refused at it. A grass or cave milestone is hunted with Run or Spin, a headbutt milestone with Headbutt. A milestone with an anchor is hunted from it; see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor). Run is refused with `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` when the milestone was archived, or its game files changed, after you picked it. The list is on [the dashboard page](../03-dashboard.md#the-milestone-field). | Milestone |
+| The milestone the encounters are filed under. With Target Type PhaseTarget or ShinyTarget, it is also the list of shiny Pokémon the hunt is trying to complete. It is a milestone you saved in the [Milestone Editor](../03-dashboard.md#make-a-milestone). One made from the game's data, such as from `Route 30 - Grass`, has a location: its Pokémon came from the game's own tables, but its amounts are its own. A milestone at a surf, rod or rock smash place reads `(no hunt yet)` and Run is refused at it. A grass or cave milestone is hunted with Run or Spin, a headbutt milestone with Headbutt. A milestone with an anchor is hunted from it; see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor). Run is refused with `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` when the milestone was archived, or its game files changed, after you picked it. The list is on [the dashboard page](../03-dashboard.md#the-milestone-field). | Milestone |
 | What counts as found. **PhaseTarget**: a shiny Pokémon the milestone still needs, counting only the ones caught in this game file. **ShinyTarget**: any shiny Pokémon. **NoTarget**: nothing is ever found, so the hunt is only for training and needs a Train Type other than None. With PhaseTarget and ShinyTarget, the hunt also ends once the milestone is complete. | Target Type |
 | How to meet wild Pokémon. **Run**: walk back and forth in a straight line. **Spin**: turn on the spot. **Headbutt**: headbutt the tree you are facing. | Encounter Type |
 | How many tiles to walk each way from home, left and right (X Range) or up and down (Y Range). Shown only for Run. Fill in exactly one of the two, with a number above 0, and leave the other at 0. At a milestone with an anchor, the anchor decides Run or Spin and the range instead, but these must still be filled in correctly. | X Range, Y Range |
@@ -103,13 +103,13 @@ You make a plan in the Admin window's **Plan Editor** tab; [Make a plan](../03-d
 1. On an idle HeartGold or SoulSilver card, pick **Plan**.
 2. In **Plan**, pick the saved plan.
 3. Press **Run**.
-   The card names the hunt `Plan Johto`, then `Plan Johto: Route 30 · grass` once it has picked a step (the step's milestone), or `Plan Johto: Wait`.
+   The card names the hunt `Plan Johto`, then `Plan Johto: Route 30 - Grass` once it has picked a step (the step's milestone), or `Plan Johto: Wait`.
 
 If this game file has a **Follows the hunt** window (see [Watch the counts](../03-dashboard.md#watch-the-counts)), it moves to each step's milestone as the step starts.
 
 ### Which step runs
 
-The plan reads the game's clock and picks the first rule, from the top, whose **When** and **Days** both match, or the default when none does. The game's time of day is morning 4:00 to 10:00, day 10:00 to 20:00, night 20:00 to 4:00. The backend's window shows each pick as `[Plan] Johto: Friday 21h picks Route 30 · grass`, or `... picks Wait`.
+The plan reads the game's clock and picks the first rule, from the top, whose **When** and **Days** both match, or the default when none does. The game's time of day is morning 4:00 to 10:00, day 10:00 to 20:00, night 20:00 to 4:00. The backend's window shows each pick as `[Plan] Johto: Friday 21h picks Route 30 - Grass`, or `... picks Wait`.
 
 - **A switch happens only between encounters.** The plan asks again at each decision of the step's hunt: after a battle, at the hunt's start (after any walk to its anchor), and after a heal trip comes back, before the next heal trip or Pickup visit. When the clock now picks another step, the hunt ends there and the next step starts. A battle, a heal trip or a walk in progress is never cut short, and a hunt waiting for you (a shiny, a fainted Pokémon, a trainer) stays on its step until you press **Resume**.
 - **Pickup items are not taken at a switch.** The Pickup visit comes after that decision, so the items found in the last battle before a switch stay held until the next Pickup step's visit.
@@ -128,7 +128,7 @@ The plan reads the game's clock and picks the first rule, from the top, whose **
 
 ### When Run is refused
 
-Each step is checked when you press **Run**, as its own Wild Encounter would be, with what the game shows at that moment. A refusal names the step: every Wild Encounter refusal on this page comes with `Rule <n>: ` or `The default: ` in front, for example `Rule 2: Route 30 · headbutt is not hunted with Run.` or `The default: Route 32 · grass is not ticked for <game file>.` Wait steps are not checked.
+Each step is checked when you press **Run**, as its own Wild Encounter would be, with what the game shows at that moment. A refusal names the step: every Wild Encounter refusal on this page comes with `Rule <n>: ` or `The default: ` in front, for example `Rule 2: Route 30 - Headbutt is not hunted with Run.` or `The default: Route 32 - Grass is not ticked for <game file>.` Wait steps are not checked.
 
 | You see | It means |
 |---|---|
@@ -251,11 +251,11 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **It means** one of the ranges is below 0.
 **Do** use 0 or a number above it.
 
-**You see** Run refused with "Route 30 · grass: the anchor (550, 304) is not grass." with the milestone's name, the anchor's tile, and `grass` or `cave`.
+**You see** Run refused with "Route 30 - Grass: the anchor (550, 304) is not Grass." with the milestone's name, the anchor's tile, and `Grass` or `Cave`.
 **It means** the milestone's anchor is not a tile of the milestone's grass, or of its cave floor, on the game's own map, so the milestone's Pokémon would not appear there. It is checked when you press Run, before any walk. Usually it is an anchor you set while standing on a path. Milestones with no location are not checked.
 **Do** stand your character in the milestone's grass and press **Set anchor here** again, or press **Clear** to go back to the generated anchor.
 
-**You see** Run refused with "Route 30 · grass is not hunted with Headbutt.", "Route 30 · headbutt is not hunted with Run." or the same with Spin.
+**You see** Run refused with "Route 30 - Grass is not hunted with Headbutt.", "Route 30 - Headbutt is not hunted with Run." or the same with Spin.
 **It means** Headbutt was picked at a grass or cave milestone, or Run or Spin at a headbutt milestone.
 **Do** pick Run or Spin at a grass or cave milestone, and Headbutt at a headbutt one.
 
@@ -263,7 +263,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **It means** the game was not in the free field when you pressed it, or the range is one Run would refuse. Nothing was stored.
 **Do** close the menu or message, or fix the range, and press **Set anchor here** again.
 
-**You see** the bot waiting, and the backend's window shows `[Orchestrator] Route 30 · grass: no path to the anchor (547, 304).` with the milestone's name and the anchor's tile, after a `[Navigator] No path back to start from map=<map> (<x>,<y>) -- completing in place` line that says where your character stood.
+**You see** the bot waiting, and the backend's window shows `[Orchestrator] Route 30 - Grass: no path to the anchor (547, 304).` with the milestone's name and the anchor's tile, after a `[Navigator] No path back to start from map=<map> (<x>,<y>) -- completing in place` line that says where your character stood.
 **It means** at the start of the hunt, or of a plan's step, the bot found no way from where your character stood to the anchor without field moves. The hunt does not finish there: it waits, and nothing was hunted. Run does not check this beforehand.
 **Do** cancel the hunt, walk your character nearer the anchor (onto its map, or anywhere the bot can walk from without field moves), and press **Run** again. Or stand where you want to hunt and press **Set anchor here**.
 

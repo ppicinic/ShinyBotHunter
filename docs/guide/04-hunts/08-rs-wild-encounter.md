@@ -21,7 +21,7 @@ Every button press is checked against the game's memory before the next one.
 4. **Poké Balls**, for you to catch with.
 5. **For Encounter Type Run: the Running Shoes.** The bot holds B for the whole walk, so your character runs. Without the shoes it walks, which checks for an encounter half as often.
 6. **Every menu and message closed.**
-7. **A milestone of the game file**: one you saved for the game RS in the [Milestone Editor](../03-dashboard.md#make-a-milestone), made from the game's data, such as from `Route 101 · grass`, or from nothing.
+7. **A milestone of the game file**: one you saved for the game RS in the [Milestone Editor](../03-dashboard.md#make-a-milestone), made from the game's data, such as from `Route 101 - Grass`, or from nothing.
 8. **To train (Train Type Standard or Switch):** a US Ruby or Sapphire ROM, and a Pokémon Center your character can walk to from the start tile without any HM. The bot uses no Cut, Surf, Strength, Rock Smash, Waterfall or Dive. Every trainer on the way must already be beaten: the bot stops at any trainer who has not been. The fighting Pokémon needs more than a quarter of its HP and at least 3 PP across its damaging moves; otherwise the bot heals first.
 
 ## Start a hunt
@@ -68,7 +68,7 @@ What is different on Ruby and Sapphire:
 - **The walk to the anchor** is the walk to a Pokémon Center (see [When it heals](#when-it-heals)): planned over Hoenn's maps from where your character stands, run with B held, with no HM, running from every wild battle on the way. A trainer who has not been beaten stops it, as on a heal trip. It needs no train type.
 - **24 of the 46 grass and cave locations** come with a generated anchor, which a milestone made from one of them has. The others have none until you set one.
 - **Route 111's generated anchor is in the desert,** which needs the Go-Goggles. What the walk does there, with and without them, has not been checked on the emulator yet.
-- **Run checks the anchor's tile** against the game's map before any walk. Every grass and cave milestone needs a tile that starts wild battles, so the sentence for a cave milestone ends `is not cave.`
+- **Run checks the anchor's tile** against the game's map before any walk. Every grass and cave milestone needs a tile that starts wild battles, so the sentence for a cave milestone ends `is not Cave.`
 
 ## Spin and Run
 
@@ -239,7 +239,7 @@ Text in `code` is quoted exactly as the bot shows it; a word in angle brackets, 
 **It means** a greyed-out choice was sent anyway, for example from outside the dashboard.
 **Do** pick a choice that is not greyed out.
 
-**You see** Run refused with "<milestone>: the anchor (<x>, <y>) is not grass." or the same ending `is not cave.`
+**You see** Run refused with "<milestone>: the anchor (<x>, <y>) is not Grass." or the same ending `is not Cave.`
 **It means** the milestone's anchor is not a tile that starts wild battles on the game's map. It is checked when you press Run, before any walk. Usually it is an anchor you set while standing off the grass. Milestones with no location are not checked.
 **Do** stand your character in the milestone's grass and press **Set anchor here** again, or press **Clear** to go back to the generated anchor.
 
