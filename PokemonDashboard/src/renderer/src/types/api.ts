@@ -240,6 +240,8 @@ export interface LocationOption {
   id: string
   name: string
   modality: Modality
+  // The first version's generated spot, identical across versions today; null with none
+  anchor: Anchor | null
 }
 
 // Matches C# Anchor (Milestone.cs): a tile on game map `map`, run left-right xRange or up-down yRange tiles each way, or with both 0 a spin.
