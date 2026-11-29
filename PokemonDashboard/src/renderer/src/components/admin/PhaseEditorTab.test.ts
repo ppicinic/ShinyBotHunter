@@ -83,8 +83,8 @@ describe('draftRows', () => {
 
 describe('savePayload', () => {
   it('a milestone from game data saves the draft\'s rows and its location', () => {
-    const payload = savePayload(phase(''), draft([seed('Pidgey', 16, 3)], { location: '35-land' }), 'HGSS', 'Route 31 · grass')
-    expect(payload.name).toBe('Route 31 · grass')
+    const payload = savePayload(phase(''), draft([seed('Pidgey', 16, 3)], { location: '35-land' }), 'HGSS', 'Route 31 - Grass')
+    expect(payload.name).toBe('Route 31 - Grass')
     expect(payload.location).toBe('35-land')
     expect(payload.pokemon.map((p) => p.formCode)).toEqual(['pidgey'])
   })
@@ -117,9 +117,9 @@ describe('markerLabels', () => {
 
 describe('byModality', () => {
   it('groups the locations by modality in the server\'s order', () => {
-    const route29 = { id: '33-land', name: 'Route 29 · grass', modality: 'Land' as const }
-    const route30 = { id: '34-land', name: 'Route 30 · grass', modality: 'Land' as const }
-    const tree = { id: '34-headbutt', name: 'Route 30 · headbutt', modality: 'Headbutt' as const }
+    const route29 = { id: '33-land', name: 'Route 29 - Grass', modality: 'Land' as const }
+    const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const }
+    const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const }
     expect(byModality([route29, route30, tree])).toEqual([['Land', [route29, route30]], ['Headbutt', [tree]]])
   })
 })
@@ -130,7 +130,7 @@ describe('nameTaken', () => {
   })
 
   it('is false for a free name', () => {
-    expect(nameTaken([phase('1-4 Route 30')], 'Route 30 · grass')).toBe(false)
+    expect(nameTaken([phase('1-4 Route 30')], 'Route 30 - Grass')).toBe(false)
   })
 })
 
