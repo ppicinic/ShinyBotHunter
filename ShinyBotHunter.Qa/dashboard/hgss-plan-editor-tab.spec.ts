@@ -54,7 +54,7 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect([rs.status, rs.text], 'PUT an RS plan').toEqual([400, 'RS has no in-game clock, so it has no plans.'])
 
     // The tab mounts on its click and reads the metadata then, so after the fixtures.
-    const metadata = (await (await fetch(`${API}/metadata`)).json()) as { games: Record<string, { phases: { name: string; archived: boolean }[] }> }
+    const metadata = (await (await fetch(`${API}/metadata`)).json()) as { games: Record<string, { phases: { name: string; archived: boolean; location: string | null }[] }> }
     const offered = metadata.games.HGSS.phases.filter((p) => !p.archived).map((p) => p.name).sort()
     await admin.getByRole('button', { name: 'Plan Editor', exact: true }).click()
     const tab = (id: string): Locator => admin.getByTestId(id)
@@ -79,18 +79,27 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect(await values(deflt.getByTestId('plan-step-action')), '"the action select offers Wild Encounter and Wait only"').toEqual(['Wild Encounter', 'Wait'])
     await shotAll('01-new-plan', pages)
 
-    // A new plan: rule 1 Night, Wild Encounter QA Route 30, PhaseTarget, Run, y 1; the default QA Route 32, Spin, Standard 30, Pickup.
+    // A pick fills Encounter Type and the range from the milestone's generated spot (A-5): Route 30 - Grass runs up-down 6,
+    // Route 32 - Grass up-down 7.
+    const expectFill = async (scope: Locator, what: string, y: string): Promise<void> => {
+      await expect(field(scope, 'EncounterType').locator('select'), `${what}: the filled Encounter Type`).toHaveValue('Run')
+      await expect(field(scope, 'xRange').locator('input'), `${what}: the filled X range`).toHaveValue('0')
+      await expect(field(scope, 'yRange').locator('input'), `${what}: the filled Y range`).toHaveValue(y)
+    }
+
+    // A new plan: rule 1 Night, Wild Encounter QA Route 30, PhaseTarget, Run, y 1 (edited); the default QA Route 32 as filled,
+    // Standard 30, Pickup.
     await tab('plan-name').fill(PLAN)
     await tab('plan-add-rule').click()
     await rule(1).getByTestId('plan-time-Night').click()
     await expect(rule(1).getByTestId('plan-time-Night')).toHaveAttribute('aria-pressed', 'true')
     await milestone(rule(1)).selectOption(R30)
+    await expectFill(rule(1), `rule 1 on ${R30}`, '6')
     await field(rule(1), 'TargetType').locator('select').selectOption('PhaseTarget')
-    await field(rule(1), 'EncounterType').locator('select').selectOption('Run')
     await field(rule(1), 'yRange').locator('input').fill('1')
     await milestone(deflt).selectOption(R32)
+    await expectFill(deflt, `the default on ${R32}`, '7')
     await field(deflt, 'TargetType').locator('select').selectOption('PhaseTarget')
-    await field(deflt, 'EncounterType').locator('select').selectOption('Spin')
     await field(deflt, 'TrainType').locator('select').selectOption('Standard')
     await field(deflt, 'TargetLevel').locator('input').fill('30')
     const pickup = field(deflt, 'Pickup').locator('input[type="checkbox"]')
@@ -109,8 +118,8 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect([r1.times, r1.weekdays], '"the rule is { times: [Night], weekdays: [] }"').toEqual([['Night'], []])
     expect([r1.arguments.eventName, setFields(r1.arguments)], 'the rule\'s step').toEqual(['Wild Encounter',
       { phaseName: R30, targetType: 'PhaseTarget', encounterType: 'Run', xRange: 0, yRange: 1, trainType: 'None' }])
-    expect([first.json.default.eventName, setFields(first.json.default)], '"the default has no xRange or yRange"').toEqual(['Wild Encounter',
-      { phaseName: R32, targetType: 'PhaseTarget', encounterType: 'Spin', trainType: 'Standard', targetLevel: 30, pickup: true }])
+    expect([first.json.default.eventName, setFields(first.json.default)], '"the unedited default stores no encounter type or range"').toEqual(['Wild Encounter',
+      { phaseName: R32, targetType: 'PhaseTarget', trainType: 'Standard', targetLevel: 30, pickup: true }])
 
     // The taken name: a new plan named as a saved one cannot be saved.
     await select.selectOption('')
@@ -128,7 +137,7 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     await expect(field(rule(1), 'EncounterType').locator('select')).toHaveValue('Run')
     await expect(field(rule(1), 'yRange').locator('input')).toHaveValue('1')
     await expect(milestone(deflt), 'the default\'s milestone as saved').toHaveValue(R32)
-    await expect(field(deflt, 'EncounterType').locator('select')).toHaveValue('Spin')
+    await expectFill(deflt, 'the default reselected, stored with no encounter type', '7')
     await expect(field(deflt, 'TrainType').locator('select')).toHaveValue('Standard')
     await expect(field(deflt, 'TargetLevel').locator('input')).toHaveValue('30')
     await expect(pickup, 'Pickup as saved').toBeChecked()
@@ -180,10 +189,13 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     await expect.poll(async () => (await stored('HGSS', RENAMED)).status, { message: '"Delete with Yes: gone"', timeout: 30_000 }).toBe(404)
     await shotAll('05-deleted', pages)
 
-    // The red refusals: a rule with no encounter type, and any plan on RS.
+    // The red refusals: a rule with no encounter type on a milestone with no location (one at a location fills and may leave it
+    // out), and any plan on RS.
+    const unlocated = metadata.games.HGSS.phases.find((p) => !p.archived && p.location === null)
+    expect(unlocated, 'an HGSS milestone with no location').toBeDefined()
     await tab('plan-name').fill(BAD)
     await tab('plan-add-rule').click()
-    await milestone(rule(1)).selectOption(R30)
+    await milestone(rule(1)).selectOption(unlocated!.name)
     await field(rule(1), 'TargetType').locator('select').selectOption('PhaseTarget')
     await save.click()
     await expect(tab('plan-error'), 'the refusal of a rule with no EncounterType').toHaveText('Rule 1: Wild Encounter needs EncounterType.', { timeout: 30_000 })
