@@ -6,7 +6,7 @@ import { Y_ADDR } from './headbutt'
 import { backendLog, CRASHED, MINUTE, settings } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
-  saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
+  anyFormRows, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
   writeLeadExtension, type Frame, type MilestoneRow, type Plan
 } from './milestones'
 
@@ -85,7 +85,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     // QA Route 32 at Route 32 - Grass, ticked for this file: the four day species at `amount`, from the location's seed.
     const seeded = await seed('HGSS', '36-land', 'None')
     expect(seeded.status, 'the seed of 36-land').toBe(200)
-    const rows = (amount: number): MilestoneRow[] => (seeded.json.rows as MilestoneRow[]).filter((r) => GOAL.includes(r.speciesId))
+    const rows = (amount: number): MilestoneRow[] => (anyFormRows(seeded.json.rows) as MilestoneRow[]).filter((r) => GOAL.includes(r.speciesId))
       .map(({ name, speciesId, formCode, requireSpecificForm }) => ({ name, speciesId, amount, formCode, requireSpecificForm }))
     expect(rows(1).map((r) => r.speciesId).sort(), 'one seed row for each day species').toEqual([...GOAL].sort())
     const milestone = (amount: number): ReturnType<typeof putMilestone> =>
