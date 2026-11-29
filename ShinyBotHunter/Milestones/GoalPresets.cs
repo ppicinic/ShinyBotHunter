@@ -35,20 +35,24 @@ namespace ShinyBotHunter.Milestones
             {
                 GoalPreset.None => [],
 
-                // Unown is one of each letter, not its line's size (Decided).
+                // Unown is one of each letter, not its line's size (Decided). A species with two looks also has its male form at the
+                // number of its family with two looks; its female form is at 0, so it has no entry.
                 GoalPreset.LivingDex => species.SelectMany(s => s == Unown
                     ? Enumerable.Range(0, UnownLetters).Select(i => new GoalEntry(Unown, metadata.GetFormCode(Unown, 0, i), 1))
-                    : [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count)]).ToList(),
+                    : TwoLooks(version, s, metadata)
+                        ? [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count),
+                           new GoalEntry(s, metadata.GetFormCode(s, Male, 0), Family(tree, s, maxSpecies).Count(f => TwoLooks(version, f, metadata)))]
+                        : [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count)]).ToList(),
 
                 // Ruby and Sapphire have no female preset (Decided).
                 GoalPreset.FemaleForms when version is RomVersion.Ruby or RomVersion.Sapphire
                     => throw new ArgumentException($"{version} has no female forms preset"),
 
                 // The female form at the number of its family that have a female form, the male form a row at 0.
-                GoalPreset.FemaleForms => species.Where(s => metadata.GetPokemonMetadata(s).HasFemaleForm).SelectMany(s => new[]
+                GoalPreset.FemaleForms => species.Where(s => TwoLooks(version, s, metadata)).SelectMany(s => new[]
                 {
                     new GoalEntry(s, metadata.GetFormCode(s, Female, 0),
-                        Family(tree, s, maxSpecies).Count(f => metadata.GetPokemonMetadata(f).HasFemaleForm)),
+                        Family(tree, s, maxSpecies).Count(f => TwoLooks(version, f, metadata))),
                     new GoalEntry(s, metadata.GetFormCode(s, Male, 0), 0)
                 }).ToList(),
 
@@ -58,6 +62,29 @@ namespace ShinyBotHunter.Milestones
                 _ => throw new ArgumentOutOfRangeException(nameof(preset), preset, null)
             };
         }
+
+        // One seeded species' rows at the preset's amounts, each with whether it is hidden on the card: Unown's 28 letters under Living
+        // dex, else the any-form row, followed for a species with two looks by its male and female rows. Under Female forms the
+        // any-form row of a species with two looks is hidden; under Version exclusives every male and female row is.
+        internal static IEnumerable<(GoalEntry Entry, bool Hidden)> Rows(GoalPreset preset, RomVersion version, int species,
+            IReadOnlyDictionary<string, int> amounts, PokemonMetadataService metadata)
+        {
+            var twoLooks = TwoLooks(version, species, metadata);
+            IEnumerable<string?> codes = preset == GoalPreset.LivingDex && species == Unown
+                ? Enumerable.Range(0, UnownLetters).Select(i => metadata.GetFormCode(Unown, 0, i))
+                : twoLooks ? [null, metadata.GetFormCode((ushort)species, Male, 0), metadata.GetFormCode((ushort)species, Female, 0)] : [null];
+            return codes.Select(code => new GoalEntry(species, code, amounts.GetValueOrDefault(code ?? CacheLoadRequest.SpeciesKey(species))))
+                .Select(e => (e, preset switch
+                {
+                    GoalPreset.FemaleForms => e.FormCode is null && twoLooks,
+                    GoalPreset.VersionExclusives => e.FormCode is not null,
+                    _ => false
+                })).ToList();
+        }
+
+        // A male and a female look: HGSS only, as the metadata's HasFemaleForm does not depend on the game.
+        private static bool TwoLooks(RomVersion version, int species, PokemonMetadataService metadata)
+            => version is RomVersion.HeartGold or RomVersion.SoulSilver && metadata.GetPokemonMetadata(species).HasFemaleForm;
 
         // The species' whole evolution family within the version's dex: back to the base, then every evolution forward.
         private static List<ushort> Family(EvolutionTree tree, ushort species, int maxSpecies)
