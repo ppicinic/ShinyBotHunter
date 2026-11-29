@@ -1,5 +1,5 @@
 // hgss-milestone-editor (docs/specs/milestone-builder-rework.md, model 1 to 7 and defaults 1, 2, 5; #621 R8a): a milestone
-// made from the game data end to end. The Milestone Editor with no emulator: New from game data on Route 30 · grass, the
+// made from the game data end to end. The Milestone Editor with no emulator: New from game data on Route 30 - Grass, the
 // version filter and its marks, the When markers, the presets (a typed amount kept), Ruins of Alph's 28 Unown rows, the
 // Save and the taken name, the game-file ticks and Archived read back from Mongo; the milestone's fixed card; then the
 // launch list of two copies at the title screen. Run line: `npx playwright test hgss-milestone-editor`.
@@ -13,9 +13,9 @@ import { API, MINUTE } from './static'
 
 const HG = 'HG-Edit'
 const SS = 'SS-Edit'
-// Route 30 · grass and Ruins of Alph (underground hall), in Data/HGSS/milestones.json.gz.
+// Route 30 - Grass and Ruins of Alph (underground hall), in Data/HGSS/milestones.json.gz.
 const ROUTE30 = '34-land'
-const ROUTE30_NAME = 'Route 30 · grass'
+const ROUTE30_NAME = 'Route 30 - Grass'
 const ALPH = '315-land'
 const SAVED = 'QA Edit Route 30'
 const ARCHIVED = 'QA Edit Archived'
@@ -101,7 +101,7 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
       await locationSelect.selectOption(location)
     }
 
-    // (a) New from game data on Route 30 · grass: the prefilled name, 13 rows for both versions with their marks and markers.
+    // (a) New from game data on Route 30 - Grass: the prefilled name, 13 rows for both versions with their marks and markers.
     await openEditor()
     await startDraft(ROUTE30)
     await expect(nameInput, '"the name is prefilled"').toHaveValue(ROUTE30_NAME)

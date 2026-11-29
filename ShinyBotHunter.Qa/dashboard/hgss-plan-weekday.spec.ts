@@ -4,8 +4,8 @@
 // midnight the rule does not match and the default's step hunts; at the first decision past midnight the weekday and the hour
 // have rolled together (research R2), the rule matches and its step walks to its anchor. One launch shows a weekday rule
 // matching and not matching.
-// `hg` (the default): HeartGold from the save's tile on Route 32, (474, 294): default QA Route 32 (Route 32 · grass), Friday ->
-// QA Route 30 (Route 30 · grass). QA Route 32's anchor is set on the save's tile, so Thursday hunts there with no walk: the
+// `hg` (the default): HeartGold from the save's tile on Route 32, (474, 294): default QA Route 32 (Route 32 - Grass), Friday ->
+// QA Route 30 (Route 30 - Grass). QA Route 32's anchor is set on the save's tile, so Thursday hunts there with no walk: the
 // walk south to its generated anchor meets a story trigger.
 // `ss`: SoulSilver from the qa-ss-route30 save's tile on Route 30, (556, 374): the two milestones swapped, so the default is the
 // route the save stands on (default QA Route 30, Friday -> QA Route 32). Without the save it fails at once naming the missing file.
@@ -36,7 +36,7 @@ import { dashboardState } from './rs-wild'
 import { API, backendLog, hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
 
 const which = variant(['hg', 'ss'] as const)
-// The generated anchors (milestones.json.gz, both versions): Route 32 · grass (458, 339) up-down ±7, Route 30 · grass
+// The generated anchors (milestones.json.gz, both versions): Route 32 - Grass (458, 339) up-down ±7, Route 30 - Grass
 // (547, 304) up-down ±6.
 const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '458', '339'], macro: /^M\.Up\.332\.\d+(:\S+)?;M\.Down\.346\.\d+$/ }
 const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '547', '304'], macro: /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/ }

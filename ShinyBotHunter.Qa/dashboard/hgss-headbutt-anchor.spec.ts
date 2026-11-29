@@ -12,7 +12,7 @@ import {
 // milestone, reached going north from the save's tile on Route 32. Not Route 32's own stand to the south: that walk meets a
 // one-time story NPC ("Wait up! What's the hurry?", script 3) at (475, 305), which the navigator does not handle. The
 // Violet City stand no longer exercises the walk with no Rock Smash (B1h-c, #572), so that check has no emulator scenario now.
-// On the saved milestone QA Violet Headbutt at Violet City · headbutt, Living dex (#621 R8b1).
+// On the saved milestone QA Violet Headbutt at Violet City - Headbutt, Living dex (#621 R8b1).
 const HANDLE = 'HG-Headbutt2'
 const MILESTONE = 'QA Violet Headbutt'
 const CARD = `HGSS — ${MILESTONE} (${HANDLE})`
@@ -58,7 +58,7 @@ test('HGSS headbutt anchor: the trainer ID picks Violet City\'s stand, the walk 
     expect([trainer[1], trainer[2]], 'the trainer ID line').toEqual(TRAINER)
     step(`trainer ID ${trainer[3]}`)
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Violet City · headbutt', ...STAND, 'headbutt', 'generated'])
+    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Violet City - Headbutt', ...STAND, 'headbutt', 'generated'])
 
     // 3. The walk ends on the stand; three cycles with a battle each. A fourth
     // FR-11 line means the third battle's foe was logged (a cycle's line comes before its battle), as hgss-headbutt waits.

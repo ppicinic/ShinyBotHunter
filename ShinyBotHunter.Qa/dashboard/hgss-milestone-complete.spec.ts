@@ -82,7 +82,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     step(`cheat copied to ${CHEAT_TARGET}`)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
-    // QA Route 32 at Route 32 · grass, ticked for this file: the four day species at `amount`, from the location's seed.
+    // QA Route 32 at Route 32 - Grass, ticked for this file: the four day species at `amount`, from the location's seed.
     const seeded = await seed('HGSS', '36-land', 'None')
     expect(seeded.status, 'the seed of 36-land').toBe(200)
     const rows = (amount: number): MilestoneRow[] => (seeded.json.rows as MilestoneRow[]).filter((r) => GOAL.includes(r.speciesId))

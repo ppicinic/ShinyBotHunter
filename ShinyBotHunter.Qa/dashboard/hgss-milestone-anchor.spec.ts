@@ -8,7 +8,7 @@ import {
 } from './milestones'
 
 // #525 Q1c, row hgss-milestone-anchor (FR-23, FR-38; B2a's battle on a walk and heal trip back to the anchor), on the saved
-// milestone QA Route 30 at Route 30 · grass (#621 R8b1).
+// milestone QA Route 30 at Route 30 - Grass (#621 R8b1).
 const HANDLE = 'HG-Anchor'
 const ROUTE30 = '34-land'
 const MILESTONE = 'QA Route 30'
@@ -36,7 +36,7 @@ function checkWarps(lines: string[], what: string): void {
   })
 }
 
-test('HGSS milestone anchor: Route 30 · grass from Route 32 walks through the gatehouse, heals, returns to (547, 304) and runs up-down', async () => {
+test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the gatehouse, heals, returns to (547, 304) and runs up-down', async () => {
   test.setTimeout(30 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
@@ -55,7 +55,7 @@ test('HGSS milestone anchor: Route 30 · grass from Route 32 walks through the g
     // 1. The hunt from the generated anchor, in train mode so the lead at 1 HP takes a heal trip once there.
     const runStart = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', yRange: 1, train: { type: 'Standard', targetLevel: 10 } })
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 · grass', '34', '547', '304', 'run up-down ±6', 'generated'])
+    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±6', 'generated'])
 
     // 2. The walk to the anchor through Violet City and the gatehouse; arrival.
     const arrival = await seen(CLEARING, 1, 15 * MINUTE)

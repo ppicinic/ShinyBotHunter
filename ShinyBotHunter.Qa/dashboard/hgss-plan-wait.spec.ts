@@ -1,6 +1,6 @@
 // hgss-plan-wait (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #621 R8c2): a Wait step, and the
 // in-game hour turning over while the player stands idle in the field, which R5 left to QA. Plan QA Wait: rule Morning ->
-// Wait, default QA Route 32 (Route 32 · grass, Living dex, its anchor set on the save's tile on Route 32, (474, 294)), a Wild
+// Wait, default QA Route 32 (Route 32 - Grass, Living dex, its anchor set on the save's tile on Route 32, (474, 294)), a Wild
 // Encounter step (PhaseTarget, Run, y 1), started through Bot Control's Plan action at 09:56 on a Monday. The morning picks
 // Wait: nothing is pressed and the clock is polled every 60 s; the first poll past 10:00 picks the default, whose step starts
 // on the tile and facing read before Run (nothing moved the player) and hunts there.

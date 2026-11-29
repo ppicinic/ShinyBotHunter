@@ -1,6 +1,6 @@
 // hgss-plan-ending (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2): what a
 // plan does when its one step is done. Plan QA Ending: a default only, a Wild Encounter step (PhaseTarget, Run, y 1) on QA Done
-// (Route 32 · grass with every amount 0, so complete from the start), its anchor set on the save's tile on Route 32,
+// (Route 32 - Grass with every amount 0, so complete from the start), its anchor set on the save's tile on Route 32,
 // (474, 294), started through Bot Control's Plan action at noon on a Sunday from that tile.
 // `end` (the default), endWhenComplete true: the step is Complete at its first decision, then the plan is Complete. No message.
 // `runs-on`, endWhenComplete false: after the step's Complete nothing is open, so the plan Waits: it presses nothing for 90 s,

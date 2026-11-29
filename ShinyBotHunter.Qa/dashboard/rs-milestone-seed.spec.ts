@@ -7,7 +7,7 @@ import { shotAll, step } from './driver'
 import { assertLocalStores, claimMilestone, milestoneDoc, seed, shutdown, startFrame, teardown, type Frame } from './milestones'
 import { MINUTE } from './static'
 
-// Route 102 · grass, in Data/RS/milestones.json.gz: Seedot only on Ruby, Lotad only on Sapphire.
+// Route 102 - Grass, in Data/RS/milestones.json.gz: Seedot only on Ruby, Lotad only on Sapphire.
 const ROUTE102 = '17-land'
 const NAME = 'QA RS Route 102'
 const SHARED = ['Zigzagoon', 'Wurmple', 'Poochyena', 'Ralts', 'Surskit']

@@ -73,7 +73,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
 
     // (b) The headbutt stand Azalea Town gets from this file's 32-bit trainer ID (2318286077 % 10 = 7: tree 3, the cheapest
     // tree of all, a common one; it faces Up, which the picker does not carry).
-    expect((await entry(AZALEA)).anchor, 'Azalea Town · headbutt\'s stand').toMatchObject({ map: 74, x: 407, y: 456 })
+    expect((await entry(AZALEA)).anchor, 'Azalea Town - Headbutt\'s stand').toMatchObject({ map: 74, x: 407, y: 456 })
 
     // (c) The Togepi, Primo and Static forms list milestones with no location only; a Chained Encounter leg lists both kinds.
     const all = await entries()
@@ -92,10 +92,10 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     await shotAll('01-forms', pages)
 
     // (d) FR-15a and the type rule.
-    await expect(startWild(card, { phase: SURF, mode: 'Run', yRange: 1 })).rejects.toThrow('Route 32 · surf: no hunt yet.')
+    await expect(startWild(card, { phase: SURF, mode: 'Run', yRange: 1 })).rejects.toThrow('Route 32 - Surf: no hunt yet.')
     expect(idleStates, 'an event started after no hunt yet').toContain(await state())
-    await refused({ PhaseName: ROUTE32, EncounterType: 'Headbutt' }, 'Route 32 · grass is not hunted with Headbutt.')
-    await refused({ PhaseName: HEADBUTT, EncounterType: 'Run', yRange: 1 }, 'Route 32 · headbutt is not hunted with Run.')
+    await refused({ PhaseName: ROUTE32, EncounterType: 'Headbutt' }, 'Route 32 - Grass is not hunted with Headbutt.')
+    await refused({ PhaseName: HEADBUTT, EncounterType: 'Run', yRange: 1 }, 'Route 32 - Headbutt is not hunted with Run.')
 
     // (e) FR-22 and FR-24: Repel so these steps start no battle; up two tiles of grass, left three onto bare ground.
     await writeRepel(250)
@@ -111,7 +111,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     await anchorLine.getByRole('button', { name: 'Set anchor here', exact: true }).click()
     await expect(anchorLine).toContainText('Anchor: map 36 (471, 292), run up-down ±1, set on this file', { timeout: 10_000 })
     const returning = count(RETURNING)
-    await expect(startWild(card, { phase: ROUTE32, mode: 'Run', yRange: 1 })).rejects.toThrow('Route 32 · grass: the anchor (471, 292) is not grass.')
+    await expect(startWild(card, { phase: ROUTE32, mode: 'Run', yRange: 1 })).rejects.toThrow('Route 32 - Grass: the anchor (471, 292) is not Grass.')
     expect(idleStates, 'an event started after the bad anchor').toContain(await state())
     expect(count(RETURNING), 'a walk after the bad anchor').toBe(returning)
     await anchorLine.getByRole('button', { name: 'Clear', exact: true }).click()
