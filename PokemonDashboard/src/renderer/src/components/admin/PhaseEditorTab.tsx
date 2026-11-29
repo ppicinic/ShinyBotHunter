@@ -74,13 +74,15 @@ export interface Draft {
   seed: SeedRow[]
   // Amounts typed by hand, by row key
   edited: Record<string, number>
+  // Hide ticks changed by hand, by row key
+  editedHide: Record<string, boolean>
   // Keys of seed rows removed by hand
   removed: string[]
   // Rows added by hand, drawn after the seed rows
   added: PhasePokemonInfo[]
 }
 
-// The rows to show and save: the seed rows not removed, at the typed amount if any, then the added rows.
+// The rows to show and save: the seed rows not removed, at the typed amount and Hide tick if any, then the added rows.
 export function draftRows(draft: Draft): PhasePokemonInfo[] {
   const seeded = draft.seed
     .filter((r) => !draft.removed.includes(rowKey(r)))
@@ -91,7 +93,7 @@ export function draftRows(draft: Draft): PhasePokemonInfo[] {
       formCode: r.formCode,
       requireSpecificForm: r.requireSpecificForm,
       hasFemaleForm: r.hasFemaleForm,
-      hidden: r.hidden
+      hidden: draft.editedHide[rowKey(r)] ?? r.hidden
     }))
   return [...seeded, ...draft.added]
 }
@@ -314,7 +316,7 @@ export function PhaseEditorTab(): JSX.Element {
 
   // A new location starts the draft over, its name prefilled; the version and preset stay.
   const startDraft = (location: LocationOption): void => {
-    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, removed: [], added: [] }))
+    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, editedHide: {}, removed: [], added: [] }))
     setNewPhaseName(location.name)
   }
 
@@ -430,11 +432,12 @@ export function PhaseEditorTab(): JSX.Element {
           const key = rowKey(r)
           return {
             key,
-            pokemon: { ...r, amount: draft.edited[key] ?? r.amount },
+            pokemon: { ...r, amount: draft.edited[key] ?? r.amount, hidden: draft.editedHide[key] ?? r.hidden },
             mark: r,
             seeded: true,
             patch: (patch) => {
               if (patch.amount !== undefined) setDraft((d) => d && { ...d, edited: { ...d.edited, [key]: patch.amount! } })
+              if (patch.hidden !== undefined) setDraft((d) => d && { ...d, editedHide: { ...d.editedHide, [key]: patch.hidden! } })
             },
             remove: () => setDraft((d) => d && { ...d, removed: [...d.removed, key] })
           }

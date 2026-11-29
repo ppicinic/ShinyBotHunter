@@ -24,25 +24,33 @@ describe('versionsOf', () => {
   })
 })
 
-function seed(name: string, speciesId: number, amount: number, version: RomVersion | null = null, formCode?: string): SeedRow {
+function seed(name: string, speciesId: number, amount: number, version: RomVersion | null = null, formCode?: string, hidden = false, hasFemaleForm = false): SeedRow {
   return {
     name,
     speciesId,
     amount,
     formCode: formCode ?? name.toLowerCase(),
     requireSpecificForm: formCode !== undefined,
-    hasFemaleForm: false,
-    hidden: false,
+    hasFemaleForm,
+    hidden,
     version,
     times: ['Morning', 'Day']
   }
 }
 
 function draft(rows: SeedRow[], patch: Partial<Draft> = {}): Draft {
-  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, removed: [], added: [], ...patch }
+  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, removed: [], added: [], ...patch }
 }
 
 const amounts = (d: Draft): [string, number][] => draftRows(d).map((r) => [r.formCode, r.amount])
+const ticks = (d: Draft): boolean[] => draftRows(d).map((r) => r.hidden)
+
+// Zubat's any-form, Male and Female rows (keys '#41', 'zubat', 'zubat;f'), at amounts and Hide ticks
+const zubat = (amount: [number, number, number], hidden: [boolean, boolean, boolean], version: RomVersion | null = null): SeedRow[] => [
+  seed('Zubat', 41, amount[0], version, undefined, hidden[0], true),
+  seed('Zubat', 41, amount[1], version, 'zubat', hidden[1], true),
+  seed('Zubat', 41, amount[2], version, 'zubat;f', hidden[2], true)
+]
 
 describe('draftRows', () => {
   it('takes the seed\'s amounts', () => {
@@ -75,6 +83,24 @@ describe('draftRows', () => {
     expect(amounts({ ...d, seed: [seed('Pidgey', 16, 0)] })).toEqual([['pidgey', 0], ['sentret', 1]])
   })
 
+  it("takes the seed's Hide ticks", () => {
+    expect(ticks(draft(zubat([0, 0, 2], [true, false, false])))).toEqual([true, false, false])
+  })
+
+  it('a Hide tick changed by hand survives a change of preset and of version', () => {
+    const living = draft(zubat([3, 2, 0], [false, false, false]), { editedHide: { 'zubat;f': true } })
+    const female = { ...living, preset: 'FemaleForms' as const, seed: zubat([0, 0, 2], [true, false, false]) }
+    expect(ticks(female)).toEqual([true, false, true])
+    const heartGold = { ...female, version: 'HeartGold' as const, seed: [seed('Pidgey', 16, 0)] }
+    expect(ticks({ ...heartGold, version: null, seed: zubat([0, 0, 2], [true, false, false]) })).toEqual([true, false, true])
+  })
+
+  it("the any-form, Male and Female rows of one species are edited apart", () => {
+    const d = draft(zubat([3, 2, 0], [false, false, false]), { edited: { zubat: 4 }, editedHide: { '#41': true } })
+    expect(amounts(d)).toEqual([['zubat', 3], ['zubat', 4], ['zubat;f', 0]])
+    expect(ticks(d)).toEqual([true, false, false])
+  })
+
   it('drops version and times from each row', () => {
     const [row] = draftRows(draft([seed('Weedle', 13, 3, 'SoulSilver')]))
     expect('version' in row).toBe(false)
@@ -90,8 +116,13 @@ describe('savePayload', () => {
     expect(payload.pokemon.map((p) => p.formCode)).toEqual(['pidgey'])
   })
 
+  it('a milestone from game data saves its Hide ticks', () => {
+    const payload = savePayload(phase(''), draft(zubat([0, 0, 0], [false, true, true]), { editedHide: { zubat: false } }), 'HGSS', 'Route 32 - Grass')
+    expect(payload.pokemon.map((p) => p.hidden)).toEqual([false, false, true])
+  })
+
   it('a saved milestone saves its form rows, location, game files and archived', () => {
-    const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false, hidden: false }
+    const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false, hidden: true }
     const form = { ...phase('1-4 Route 30'), pokemon: [pidgey], location: '34-land', gameFiles: ['HG-1'], archived: true }
     expect(savePayload(form, null, 'HGSS', '1-4 Route 30')).toEqual(form)
   })
