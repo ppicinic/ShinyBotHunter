@@ -443,7 +443,7 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 
 **The rework (2026-11-27).** Nothing below was run for this close-out; the results are the orchestrator's end-of-feature QA run of 2026-11-28 and 2026-11-29 on the feature branch. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/`, named `<stamp>-hgss-route33-dashboard`.
 
-**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. On `2414825`: `rs-wild-refusals` passed, `20261129-005459`; `hgss-sign-walk` passed, `20261129-005544`; `hgss-navigate-heal-return` passed, `20261129-005746`; `hgss-heal-variants` 6, 7 and 8 passed, `20261129-005954`, `20261129-010136`, `20261129-010311`; `hgss-static-dialga` passed, `20261129-010513`; `hgss-static-giratina` passed, `20261129-011433`. `dashboard-themes` (`20261128-213106-dashboard-themes`, on `92a5de8`): every theme check passed; its last step, a screenshot comparison of the Midnight theme with the look before this feature, differs for the Admin and milestone windows, which is this feature's intended change, so it is recorded as an expected difference, not a pass. Speed: `hgss-wild-speed` [QA: pending]; `rs-wild-speed` [QA: pending].
+**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. On `2414825`: `rs-wild-refusals` passed, `20261129-005459`; `hgss-sign-walk` passed, `20261129-005544`; `hgss-navigate-heal-return` passed, `20261129-005746`; `hgss-heal-variants` 6, 7 and 8 passed, `20261129-005954`, `20261129-010136`, `20261129-010311`; `hgss-static-dialga` passed, `20261129-010513`; `hgss-static-giratina` passed, `20261129-011433`. `dashboard-themes` (`20261128-213106-dashboard-themes`, on `92a5de8`): every theme check passed; its last step, a screenshot comparison of the Midnight theme with the look before this feature, differs for the Admin and milestone windows, which is this feature's intended change, so it is recorded as an expected difference, not a pass. Speed, on `2414825`: `hgss-wild-speed` passed, `20261129-071539`: Run 193.0 encounters an hour against the bar of 189 (63 rows after the first over 1156.5 s; a shiny Typhlosion lead), and Spin 168.9 an hour, reported only, as the scenario defines it; on the earlier tips Run was 192.5 (`4261d14`) and 193.1 (`bd96858`), Spin 176.7 and 175.1. `rs-wild-speed` passed, `20261129-075734`: Spin 265.9 and Run 270.1 an hour against the floor of 265 (target 270), every measured encounter fled cleanly; on the earlier tips Spin was 268.5 and 270.5, Run 268.9 and 268.7.
 
 **The rework's scenarios.**
 
@@ -470,7 +470,7 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 | `hgss-milestone-complete` | `plan` | `20261128-220602` | `92a5de8` | Pass. |
 | `hgss-plan-night` | `night` | `20261128-225020` | `bdff6b1` | Pass. |
 | `hgss-plan-night` | `start-on-rule` | `20261128-223753` | `e07cd6d` | Pass. |
-| `hgss-plan-morning-back` | | [QA: pending] | [QA: pending] | [QA: pending] |
+| `hgss-plan-morning-back` | | `20261129-065450` | `2414825` | Pass, 20.8 min, with #649's one-line fix as a local edit. Not evidence: `20261128-233507` failed on the scenario's own check (#649) with the bot's walk back correct, and `20261129-004126` was void (a GPU crash closed the emulator). |
 | `hgss-plan-weekday` | `hg` | `20261128-230604` | `bdff6b1` | Pass. |
 | `hgss-plan-weekday` | `ss` | `20261128-231844` | `bdff6b1` | Pass; the trainer stop checked. |
 | `hgss-plan-ending` | `end` | `20261128-223452` | `e07cd6d` | Pass. |
@@ -480,7 +480,7 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 
 The runs on `92a5de8`, `e07cd6d` and `bdff6b1` were not repeated on `2414825`, because the commits between them change only the counts card, its re-read interval, two scenario checks and dead backend code; every scenario that reads the card was repeated on `2414825`.
 
-Found by the run and fixed in the feature: an open card never re-read after "Attach to a location" (#642, PR #643); two scenario checks corrected (#646); the counts card corrected by the owner (#644, PR #645; #647, PR #648).
+Found by the run and fixed in the feature: an open card never re-read after "Attach to a location" (#642, PR #643); three scenario checks corrected (#646, and #649 in `hgss-plan-morning-back`); the counts card corrected by the owner (#644, PR #645; #647, PR #648).
 
 **Not verified on the emulator, the rework.**
 
@@ -617,7 +617,7 @@ Ruby and Sapphire beyond one anchor (their tables and rule are from the decomp a
   - R11 (#637, PR #639): a row only the other version has is not drawn on a game file's card, the orchestrator's default for the owner to correct.
 - 2026-11-27, close-out of the rework (#622): status line, Summary, Decided, Task split, As built, What diverged 19 to 32, the QA table, Evidence and the open questions brought to the rework's tip. The Evidence rows wait for the end-of-feature QA.
 - **2026-11-28, the owner on the counts card.** His words, to the orchestrator: "why is the encounters phase and rate at the header now. i didn't say to remove the footer. i just said to remove that new thing you added from the fotoer." and "you also added these time of day labels and more at night, I dont need that shit. i just want the current active encounter rates and current visible pokemon for the current time." FR-27, FR-28 and FR-41 are rewritten: the footer keeps Phase and Rate; the markers, the hidden-now row, the header counts and "not live" are off the card (#645, #648). FR-42a gains the re-read on the interval (#643). Recorded in the decisions doc.
-- 2026-11-29, close-out (#622): the Evidence of the rework written in from the end-of-feature run; `hgss-plan-morning-back` and the speed runs are still to come.
+- 2026-11-29, close-out (#622): the Evidence of the rework written in from the end-of-feature run, `hgss-plan-morning-back` and the two speed runs included.
 
 ## Appendix: the maps and their names
 
