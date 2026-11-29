@@ -1,7 +1,7 @@
 // rs-milestone-seed (docs/specs/milestone-builder-rework.md, model 1 to 3, 7 and default 12; #621 R8a): no emulator, the
 // backend and the dashboard only. The Milestone Editor on Ruby and Sapphire: no Female forms preset (in the select and from
 // the seed route), Route 102's rows for both versions and each, their version marks, the Version exclusives amounts, no When
-// marker on any row, and the Save read back from Mongo. Run line: `npx playwright test rs-milestone-seed`.
+// marker on any row, the Hide column with any-form rows only and none hidden (H-7), and the Save read back from Mongo. Run line: `npx playwright test rs-milestone-seed`.
 import { expect, test, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import { assertLocalStores, claimMilestone, milestoneDoc, seed, shutdown, startFrame, teardown, type Frame } from './milestones'
@@ -13,16 +13,18 @@ const NAME = 'QA RS Route 102'
 const SHARED = ['Zigzagoon', 'Wurmple', 'Poochyena', 'Ralts', 'Surskit']
 const VERSION: Record<string, string> = { Seedot: 'Ruby', Lotad: 'Sapphire' }
 
-type EditorRow = { name: string; markers: string[]; version: string; amount: number }
+type EditorRow = { name: string; requireForm: boolean; markers: string[]; version: string; amount: number; hidden: boolean }
 
-/** The editor's Pokémon table, read from the DOM: the name input, the When pills, the Version cell, the amount. */
+/** The editor's Pokémon table, read from the DOM: the name input and Require form, the When pills, the Version cell, the amount, Hide. */
 function editorRows(admin: Page): Promise<EditorRow[]> {
   return admin.locator('table:has(th:text-is("Version")) tbody tr').evaluateAll((trs) => trs.map((tr) => {
     const td = tr.querySelectorAll('td')
     return {
       name: (td[0].querySelector('input[type="text"]') as HTMLInputElement).value,
+      requireForm: (td[0].querySelector('input[type="checkbox"]') as HTMLInputElement).checked,
       markers: Array.from(td[1].querySelectorAll('span')).map((s) => (s.textContent ?? '').trim()),
-      version: (td[2].textContent ?? '').trim(), amount: Number((td[3].querySelector('input') as HTMLInputElement).value)
+      version: (td[2].textContent ?? '').trim(), amount: Number((td[3].querySelector('input') as HTMLInputElement).value),
+      hidden: (td[4].querySelector('input') as HTMLInputElement).checked
     }
   }))
 }
@@ -40,6 +42,7 @@ test('rs-milestone-seed: no Female forms on RS, Route 102 for both versions and 
       await expect.poll(async () => (await editorRows(admin)).length, { message: what, timeout: 30_000 }).toBe(n)
       const rows = await editorRows(admin)
       expect(rows.filter((r) => r.markers.length > 0), `"no RS row has a When marker" (default 12): ${what}`).toEqual([])
+      expect(rows.filter((r) => r.requireForm || r.hidden), `"every RS row is an any-form row, not hidden" (H-7): ${what}`).toEqual([])
       return rows
     }
 
@@ -55,6 +58,8 @@ test('rs-milestone-seed: no Female forms on RS, Route 102 for both versions and 
     await admin.locator(`select:has(option[value="${ROUTE102}"])`).selectOption(ROUTE102)
     expect(await presetSelect.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value)), '"None, Living dex and Version exclusives: no Female forms"')
       .toEqual(['None', 'LivingDex', 'VersionExclusives'])
+
+    await expect(admin.locator('table:has(th:text-is("Version")) th:text-is("Hide")'), '"the table has one Hide column"').toHaveCount(1)
 
     // Route 102: seven rows for both versions (five shared, Seedot and Lotad marked), six for each version.
     const both = await rowsShown(7, '"Both versions gives 7 rows"')
@@ -87,6 +92,7 @@ test('rs-milestone-seed: no Female forms on RS, Route 102 for both versions and 
     const doc = milestoneDoc('RS', NAME)
     expect(doc?.Location, `${NAME}: Location`).toBe(ROUTE102)
     expect(amounts(doc.Pokemon.map((p: { Name: string; Amount: number }) => ({ name: p.Name, amount: p.Amount }))), `${NAME}: the stored rows`).toEqual(amounts(exclusives))
+    expect(doc.Pokemon.filter((p: object) => 'Hidden' in p), `${NAME}: "no stored row has a Hidden key"`).toEqual([])
     await shotAll('03-saved', pages)
     await shutdown(frame, admin)
   } finally {
