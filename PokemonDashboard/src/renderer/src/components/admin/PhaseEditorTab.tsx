@@ -90,7 +90,8 @@ export function draftRows(draft: Draft): PhasePokemonInfo[] {
       amount: draft.edited[rowKey(r)] ?? r.amount,
       formCode: r.formCode,
       requireSpecificForm: r.requireSpecificForm,
-      hasFemaleForm: r.hasFemaleForm
+      hasFemaleForm: r.hasFemaleForm,
+      hidden: r.hidden
     }))
   return [...seeded, ...draft.added]
 }
@@ -126,7 +127,8 @@ const EMPTY_POKEMON = (): PhasePokemonInfo => ({
   amount: 1,
   formCode: '',
   hasFemaleForm: false,
-  requireSpecificForm: false
+  requireSpecificForm: false,
+  hidden: false
 })
 
 const EMPTY_PHASE = (gameName: string, phaseName: string): PhaseInfo => ({

@@ -32,6 +32,7 @@ function seed(name: string, speciesId: number, amount: number, version: RomVersi
     formCode: formCode ?? name.toLowerCase(),
     requireSpecificForm: formCode !== undefined,
     hasFemaleForm: false,
+    hidden: false,
     version,
     times: ['Morning', 'Day']
   }
@@ -68,7 +69,7 @@ describe('draftRows', () => {
   })
 
   it('rows added by hand come after the seed rows and survive a reseed', () => {
-    const added = { name: 'Sentret', speciesId: 161, amount: 1, formCode: 'sentret', requireSpecificForm: false, hasFemaleForm: false }
+    const added = { name: 'Sentret', speciesId: 161, amount: 1, formCode: 'sentret', requireSpecificForm: false, hasFemaleForm: false, hidden: false }
     const d = draft([seed('Pidgey', 16, 3)], { added: [added] })
     expect(amounts(d)).toEqual([['pidgey', 3], ['sentret', 1]])
     expect(amounts({ ...d, seed: [seed('Pidgey', 16, 0)] })).toEqual([['pidgey', 0], ['sentret', 1]])
@@ -90,7 +91,7 @@ describe('savePayload', () => {
   })
 
   it('a saved milestone saves its form rows, location, game files and archived', () => {
-    const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false }
+    const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false, hidden: false }
     const form = { ...phase('1-4 Route 30'), pokemon: [pidgey], location: '34-land', gameFiles: ['HG-1'], archived: true }
     expect(savePayload(form, null, 'HGSS', '1-4 Route 30')).toEqual(form)
   })

@@ -29,7 +29,7 @@ interface CardRow {
   share: number | null
 }
 
-// A row hidden now is not drawn, nor one at a zero share (Repel blocks it): only what can be met now shows
+// A row hidden now is not drawn, nor one at a zero share (Repel blocks it), nor one the operator hid: only what can be met now shows
 export function phaseCardRows(
   pokemon: PhasePokemonInfo[],
   rowNames: string[],
@@ -38,6 +38,7 @@ export function phaseCardRows(
   location: MilestoneLocation | null
 ): CardRow[] {
   return pokemon.flatMap((pkmn, i) => {
+    if (pkmn.hidden) return []
     const at = location?.rows[i]
     if (at && (at.hiddenNow || at.share === 0)) return []
     // A row that pins a form counts only that form (male and female, or Unown's 28,
