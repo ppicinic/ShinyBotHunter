@@ -96,7 +96,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void AnchorTileStop_NotOfTheKind_StopsWithSentence()
         {
-            Assert.Equal("Route 30 · grass: the anchor (550, 304) is not grass.",
+            Assert.Equal("Route 30 - Grass: the anchor (550, 304) is not Grass.",
                 BotService.AnchorTileStop(Route30, new Anchor(34, 550, 304, 0, 6), HgssMaps, Hgss.LandTileKind!(Route30)));
         }
 
@@ -121,7 +121,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.False(meteorFalls.HasGrass);
             Assert.Null(BotService.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Rs.LandTileKind!(meteorFalls)));
-            Assert.Equal("Meteor Falls 1F 1R · cave: the anchor (27, 17) is not cave.",
+            Assert.Equal("Meteor Falls 1F 1R - Cave: the anchor (27, 17) is not Cave.",
                 BotService.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Hgss.LandTileKind!(meteorFalls)));
             Assert.Equal(Constant.MAP_Grass, Rs.LandTileKind!(meteorFalls));
         }
@@ -155,9 +155,9 @@ namespace ShinyBotHunter.Tests
         {
             var headbutt = SoulSilver.Single(m => m.Id == "34-headbutt");
 
-            Assert.Equal("Route 30 · grass is not hunted with Headbutt.", BotService.EncounterTypeRefusal(Route30, EncounterType.Headbutt));
-            Assert.Equal("Route 30 · headbutt is not hunted with Run.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Run));
-            Assert.Equal("Route 30 · headbutt is not hunted with Spin.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Spin));
+            Assert.Equal("Route 30 - Grass is not hunted with Headbutt.", BotService.EncounterTypeRefusal(Route30, EncounterType.Headbutt));
+            Assert.Equal("Route 30 - Headbutt is not hunted with Run.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Run));
+            Assert.Equal("Route 30 - Headbutt is not hunted with Spin.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Spin));
             Assert.Null(BotService.EncounterTypeRefusal(Route30, EncounterType.Run));
             Assert.Null(BotService.EncounterTypeRefusal(headbutt, EncounterType.Headbutt));
             // A custom phase has no kind, so any type hunts it.
@@ -206,7 +206,7 @@ namespace ShinyBotHunter.Tests
             var state = new GameState();
             state.State.Push(top);
 
-            Assert.Equal(goesOn, OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 · grass"));
+            Assert.Equal(goesOn, OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass"));
             Assert.Equal([top], state.State);
         }
 
@@ -221,7 +221,7 @@ namespace ShinyBotHunter.Tests
             Console.SetOut(output);
             try
             {
-                Assert.False(OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 · grass"));
+                Assert.False(OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass"));
             }
             finally
             {
@@ -229,7 +229,7 @@ namespace ShinyBotHunter.Tests
             }
 
             Assert.Equal([EventState.Waiting], state.State);
-            Assert.Contains("Route 30 · grass: no path to the anchor (547, 304).", output.ToString());
+            Assert.Contains("Route 30 - Grass: no path to the anchor (547, 304).", output.ToString());
         }
 
         // FR-21 (#567). Two regular trees: for a trainer ID ending in 0, tree 0 gives the common table and tree 1 the rare one
