@@ -1,6 +1,6 @@
 # Milestone Editor: every row from the game, a Hide tick, plainer labels, and a launch form that fills itself
 
-Status: Draft for the owner's review, 2026-11-29. Not built. No code before his explicit go-ahead.
+Status: Agreed by the owner on 2026-11-29 ("Go ahead"); in progress as tasks H1 to H7 under epic #508.
 Last updated: 2026-11-29
 Adds to [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md) (epic #508, PR #611 not merged) and its [rework](milestone-builder-rework.md).
 Mock: [milestone-editor-hidden-rows-mock.html](milestone-editor-hidden-rows-mock.html), agreed by the owner on 2026-11-29 ("mock is right").
@@ -80,6 +80,19 @@ A species with one look whose family has a member with two (Onix, with Steelix) 
 | A-5 | Bot Control fills from the game file's spot (its replacement if it has one). The Plan Editor has no game file, so it fills from the generated spot; a plan step stores Encounter Type and ranges only when they differ from that fill, so at Start a file's own replacement spot and a headbutt tree chosen by trainer ID still apply to an unedited step. |
 | A-6 | The Plan Editor receives, for each milestone it lists, what it needs for the fill (the location's kind and generated spot). No new store; one read added to an existing route or one new read-only route, named in the plan. |
 
+## Surf hunting spots (added 2026-11-29)
+
+The owner, 2026-11-29, on the 63 HGSS surf locations that have no hunting spot: "Surf is obvious its the same as grass. It can be done if we consider the surf capability on pathfinding." "Surf works on hgss if it wasnt fucked up". "Assume it works and add the anchors. Even if it doesn't work that doesnt mean the anchors are wrong."
+
+| # | Requirement |
+|---|---|
+| S-1 | `--generatemilestoneshgss` gives each HGSS surf location a generated hunting spot on a water tile of its map, by the rule land spots use (a tile of the location's own kind with a range to run in, clear of trainers' sight, with a round trip to a Pokémon Center), with Surf allowed in the route search. A location with no such tile has none, and the count with and without is recorded. |
+| S-2 | Walking across water is assumed to work as the HGSS navigator has it; it is not rebuilt here. The first emulator run that crosses water is the check, and a failure there is a navigator bug, not a reason to remove the spots. |
+| S-3 | A surf location with a spot is hunted by Run or Spin like a land one: Start no longer refuses it as "no hunt yet", walks to the spot and hunts there. Start refuses, in one sentence, when the party cannot Surf. A surf location without a spot is refused as today. |
+| S-4 | Ruby and Sapphire, the rods and Rock Smash are unchanged. |
+
+Tasks: **H6** generates the spots and commits the regenerated data (the generator under `Scripts/Milestones/`, `Data/HGSS/milestones.json.gz`, their tests); no dependency. **H7** is S-3 (`Service/BotService.cs`, `Milestones/Milestone.cs`, tests, one scenario that walks to a surf spot and hunts); it depends on H4 and H6. End QA adds that one scenario.
+
 ## Non-functional
 
 - NF-1: Encounters an hour do not fall (feature doc, NFR-1). A-4 changes which range a hunt uses only when the operator typed a different one.
@@ -135,3 +148,4 @@ None blocking. The owner's answers to the defaults above are welcome before or d
 ## Changelog
 
 - 2026-11-29: Drafted from the owner's requests of the same day and the agreed mock.
+- 2026-11-29: Surf hunting spots added (S-1 to S-4, tasks H6 and H7), on the owner's word.
