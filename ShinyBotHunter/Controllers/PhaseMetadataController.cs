@@ -139,7 +139,8 @@ namespace ShinyBotHunter.Controllers
             return Ok(await phaseInfoService.AddOrUpdatePhaseInfoAsync(phaseInfo));
         }
 
-        // The editor's location dropdown: one entry per id across the game's versions.
+        // The editor's location dropdown: one entry per id across the game's versions. Anchor is the first version's generated
+        // spot, which is identical across versions today; the Plan Editor fills a step from it (A-6).
         [HttpGet("milestones/{game}/locations")]
         public ActionResult GetLocations(string game)
         {
@@ -149,7 +150,7 @@ namespace ShinyBotHunter.Controllers
                 return NotFound();
             }
             return Ok(milestones.Values.SelectMany(v => v).DistinctBy(m => m.Id).OrderBy(m => m.Modality).ThenBy(m => m.Name)
-                .Select(m => new { m.Id, m.Name, m.Modality }));
+                .Select(m => new { m.Id, m.Name, m.Modality, m.Anchor }));
         }
 
         // "New from game data": the location's rows at the preset's amounts, for the version filter (both when left out). Stores nothing.
@@ -241,7 +242,8 @@ namespace ShinyBotHunter.Controllers
         {
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
-            if (PlanError(plan, gameProfiles.Get(flavor).Capabilities) is { } error)
+            var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null).Select(p => p.Name).ToHashSet();
+            if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located) is { } error)
             {
                 return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = error, ContentType = "text/plain" };
             }
@@ -294,7 +296,9 @@ namespace ShinyBotHunter.Controllers
 
         // PUT plans is the boundary for a plan: every step is a step action, with only its action's parameters, each where its
         // condition holds, and every required one. The rules are checked first, then the default; the first refusal is returned.
-        internal static string? PlanError(Plan plan, GameCapabilities caps)
+        // A step on a milestone in located, the game's milestones with a location, may leave out EncounterType: Start then hunts
+        // it with the location's values (A-4).
+        internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located)
         {
             if (!caps.HasHuntPlans)
             {
@@ -306,15 +310,15 @@ namespace ShinyBotHunter.Controllers
             }
             for (int i = 0; i < plan.Rules.Count; i++)
             {
-                if (StepError(plan.Rules[i].Arguments, $"Rule {i + 1}") is { } error)
+                if (StepError(plan.Rules[i].Arguments, $"Rule {i + 1}", located) is { } error)
                 {
                     return error;
                 }
             }
-            return StepError(plan.Default, "The default");
+            return StepError(plan.Default, "The default", located);
         }
 
-        private static string? StepError(NewEventArguments? body, string step)
+        private static string? StepError(NewEventArguments? body, string step, IReadOnlySet<string> located)
         {
             if (string.IsNullOrWhiteSpace(body?.EventName))
             {
@@ -362,7 +366,8 @@ namespace ShinyBotHunter.Controllers
                     return $"{step}: {cp.Name} applies only when {cp.Condition.Name} is not {cp.Condition.Value}.";
                 }
             }
-            if ((schema.RequiredParameters ?? []).FirstOrDefault(name => !set.ContainsKey(name)) is { } missing)
+            bool atALocation = body.PhaseName is { } phase && located.Contains(phase);
+            if ((schema.RequiredParameters ?? []).FirstOrDefault(name => !set.ContainsKey(name) && !(atALocation && name == nameof(NewEventArguments.EncounterType))) is { } missing)
             {
                 return $"{step}: {action} needs {missing}.";
             }

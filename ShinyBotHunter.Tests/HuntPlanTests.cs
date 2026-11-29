@@ -156,7 +156,7 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameCapabilities Hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService()).Capabilities;
 
-        private static string? Error(Plan plan) => PhaseMetadataController.PlanError(plan, Hgss);
+        private static string? Error(Plan plan) => PhaseMetadataController.PlanError(plan, Hgss, new HashSet<string> { "1-4 Route 30" });
 
         private static string? RuleError(NewEventArguments rule) => Error(Steps(WaitStep(), Step([], [], rule)));
 
@@ -245,6 +245,26 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("The default: Wild Encounter needs PhaseName.", Error(Steps(noMilestone)));
         }
 
+        // A-4: a step on a milestone with a location may leave out its type; Start hunts it with the location's values.
+        [Fact]
+        public void PlanError_NoTypeAtALocation_IsNull()
+        {
+            var noType = Wild("1-4 Route 30");
+            noType.EncounterType = null;
+
+            Assert.Null(Error(Steps(noType, Step([], [], noType))));
+        }
+
+        [Fact]
+        public void PlanError_RangeWithoutType_Refused()
+        {
+            var rangeOnly = Wild("1-4 Route 30");
+            rangeOnly.EncounterType = null;
+            rangeOnly.yRange = 1;
+
+            Assert.Equal("Rule 1: yRange applies only when EncounterType is Run.", RuleError(rangeOnly));
+        }
+
         [Fact]
         public void PlanError_MalformedRules_Refused()
         {
@@ -261,7 +281,7 @@ namespace ShinyBotHunter.Tests
         {
             var rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).Capabilities;
 
-            Assert.Equal("RS has no in-game clock, so it has no plans.", PhaseMetadataController.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs));
+            Assert.Equal("RS has no in-game clock, so it has no plans.", PhaseMetadataController.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs, new HashSet<string>()));
         }
 
         // The in-use check reads only the entry's event, bot and name, so the event never runs.

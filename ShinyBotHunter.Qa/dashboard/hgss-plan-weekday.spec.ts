@@ -1,6 +1,6 @@
 // hgss-plan-weekday (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2): C3b's
 // midnight check, through Bot Control's Plan action. Plan QA Friday: a default, and a rule for Friday at any time, each a Wild
-// Encounter step (PhaseTarget, Run, y 1) on a Living dex milestone ticked for the file; started at 23:50 on a Thursday. Before
+// Encounter step (PhaseTarget, no type, so hunted with its location's values) on a Living dex milestone ticked for the file; started at 23:50 on a Thursday. Before
 // midnight the rule does not match and the default's step hunts; at the first decision past midnight the weekday and the hour
 // have rolled together (research R2), the rule matches and its step walks to its anchor. One launch shows a weekday rule
 // matching and not matching.
@@ -56,7 +56,7 @@ const CASES: Record<typeof which, { handle: string; rom: string; save: string; b
   }
 }
 const run = CASES[which]
-const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget', encounterType: 'Run', yRange: 1 })
+const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget' })
 const PLAN: Plan = { name: 'QA Friday', rules: [{ times: [], weekdays: ['Friday'], arguments: stepOf(run.after.name) }], default: stepOf(run.before.name), endWhenComplete: false }
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\)/
 const BATTLE = /, isShiny: (True|False)\s*$/

@@ -137,7 +137,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     // and the hunt parks (never Complete). Its card is the one this run records.
     expect((await subscribe({ game: 'HGSS', phase: ROUTE47, gameName: HANDLE })).status, `subscribe ${ROUTE47} for ${HANDLE}`).toBe(200)
     const route47Card = await cardWindow(frame.app!, `HGSS — ${ROUTE47} (${HANDLE})`)
-    await startWild(card, { phase: ROUTE47, mode: 'Run', yRange: 1 })
+    await startWild(card, { phase: ROUTE47, mode: 'Run', xRange: 2, yRange: 0 })
     await seen(NO_PATH_BACK, 1, MINUTE, { waiting: true })
     const noPath = NO_PATH.exec((await seen(NO_PATH, 1, MINUTE, { waiting: true })).line)!
     expect(noPath.slice(1, 4), 'the no-path line').toEqual([ROUTE47, '131', '367'])

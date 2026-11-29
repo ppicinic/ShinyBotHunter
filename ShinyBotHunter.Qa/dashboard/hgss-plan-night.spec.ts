@@ -1,6 +1,6 @@
 // hgss-plan-night (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2): a plan
 // started through Bot Control's Plan action. Plan QA Night: rule Night -> QA Route 30 (Route 30 - Grass), default QA Route 32
-// (Route 32 - Grass), each a Wild Encounter step (PhaseTarget, Run, y 1), both milestones Living dex and ticked for HG-Plan,
+// (Route 32 - Grass), each a Wild Encounter step (PhaseTarget, no type, so hunted with its location's values), both milestones Living dex and ticked for HG-Plan,
 // from the save's tile on Route 32, (474, 294).
 // `night` (the default), 19:48 on a Sunday: a 2-encounter hunt at the stored Route 33 where the bot stands, then the plan: QA
 // Route 32 from its anchor set on the save's tile (the walk south to the generated anchor meets a story trigger) until the
@@ -30,7 +30,7 @@ const ROUTE33 = 'Route 33'
 const R30_NIGHT = ['167', '19', '163']
 const R30_DAY = ['16', '10', '11']
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget', encounterType: 'Run', yRange: 1 })
+const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget' })
 const PLAN: Plan = { name: 'QA Night', rules: [{ times: ['Night'], weekdays: [], arguments: stepOf(R30.name) }], default: stepOf(R32.name), endWhenComplete: false }
 const IN_USE = 'QA Night is in use by the hunt on bot #0; cancel that hunt first.'
 // windowContracts.ts phaseWindowTitle for a follows-the-hunt card.

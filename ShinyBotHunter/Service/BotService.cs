@@ -350,9 +350,19 @@ namespace ShinyBotHunter.Service
             {
                 lead = await WildRefusalAsync(bot);
             }
-            PokemonState? party = await RefuseFromFreshPartyAsync(bot, args.EncounterType == EncounterType.Headbutt, args.Pickup == true);
-            EventLeg leg = ValidateAndBuildLeg(args.ToLeg(), bot.GameFileName, bot.GameFlavor);
-            var gameFile = await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName);
+            // A-4: a step with no type at a location is hunted with the location's values; a sent type is used as given, ranges
+            // included. A new leg, not the stored body, which PlanEvent keys on by reference. Filled before the party check, so a
+            // headbutt location still gets its Headbutt-move check; the file is read first only then, as a sent type reads it after.
+            NewEventLegArguments asked = args.ToLeg();
+            GameFile? gameFile = null;
+            if (asked.EncounterType is null && generated is not null)
+            {
+                gameFile = await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName);
+                (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, gameFile, asked.PhaseName!);
+            }
+            PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
+            gameFile ??= await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName);
             var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, gameFile, [(leg.PhaseName, generated)], party);
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, gameFile, trainerId, caught);
             return (leg, anchor, lead);
@@ -512,7 +522,6 @@ namespace ShinyBotHunter.Service
             }
             if (anchor is not null)
             {
-                leg = leg with { EncounterParams = AnchorLeg(leg.EncounterParams, anchor.Anchor) };
                 Console.WriteLine($"[BotService] {generated?.Name ?? leg.PhaseName}: hunting from the anchor map {anchor.Anchor.Map} ({anchor.Anchor.X}, {anchor.Anchor.Y}), "
                     + $"{HowHunted(leg.EncounterParams)} ({(gameFile.Anchors.Any(a => a.Milestone == leg.PhaseName) ? "set on this file" : "generated")})");
             }
@@ -1068,11 +1077,19 @@ namespace ShinyBotHunter.Service
         internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
             => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
 
-        // The anchor decides Run or Spin and the range over the form's choice; Headbutt is left as asked. The anchor's ranges
-        // passed the leg's range rules where they were made, by the generator or by SetAnchorAsync.
-        internal static EncounterParams AnchorLeg(EncounterParams encounter, Anchor anchor) => encounter.type == EncounterType.Headbutt
-            ? encounter
-            : new EncounterParams(anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.YRange, anchor.XRange);
+        // A-4: the type and ranges a step with no type is hunted with at its location. Headbutt for a headbutt one; else the file's
+        // replacement or the generated land anchor, Spin when both its ranges are 0, else Run with them. A land anchor needs no
+        // trainer ID. The anchor's ranges passed the leg's range rules where they were made, by the generator or SetAnchorAsync.
+        internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone generated, GameFile gameFile, string milestone)
+        {
+            if (generated.Modality == Modality.Headbutt)
+            {
+                return (EncounterType.Headbutt, 0, 0);
+            }
+            Anchor anchor = gameFile.AnchorFor(milestone, generated, null, [])?.Anchor
+                ?? throw new ArgumentException($"{generated.Name}: no hunting spot on this file; choose Run or Spin.");
+            return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
+        }
 
         private static string HowHunted(EncounterParams encounter) => encounter switch
         {
