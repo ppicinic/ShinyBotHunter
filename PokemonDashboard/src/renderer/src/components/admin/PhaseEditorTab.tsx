@@ -121,6 +121,8 @@ const PILL_COLORS: Record<string, string> = {
 
 const INPUT = 'bg-card-border text-white text-xs rounded px-2 py-1 border border-slate-600 focus:outline-none focus:border-indigo-500 placeholder-slate-500 disabled:opacity-50'
 const SELECT = 'bg-card-border text-white text-sm rounded px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-indigo-500'
+// A hidden row's name and form code are greyed, as in the mock; important, as Tailwind emits INPUT's text-white after slate.
+const hiddenText = (row: EditorRow): string => (row.pokemon.hidden ? '!text-slate-500' : '')
 const BUTTON = 'text-xs px-2 py-1 rounded border border-slate-600 text-slate-300 hover:text-white disabled:opacity-50'
 
 const EMPTY_POKEMON = (): PhasePokemonInfo => ({
@@ -530,7 +532,7 @@ export function PhaseEditorTab(): JSX.Element {
                   <option key={p} value={p}>{PRESET_LABELS[p]}</option>
                 ))}
               </select>
-              <span className="text-xs text-slate-500">Fills the amounts. An amount you typed yourself is kept.</span>
+              <span className="text-xs text-slate-500">Fills the amounts and the Hide ticks. One you changed yourself is kept.</span>
             </div>
           </div>
         )}
@@ -613,6 +615,7 @@ export function PhaseEditorTab(): JSX.Element {
                   {/* 0 is meaningful: the pokemon is tracked in the phase stats but not required,
                       so it never blocks the milestone and the bot never stops for it. */}
                   <th className="font-normal pb-1 w-16">Amount</th>
+                  <th className="font-normal pb-1 w-16 text-center">Hide</th>
                   <th />
                 </tr>
               </thead>
@@ -626,7 +629,7 @@ export function PhaseEditorTab(): JSX.Element {
                         onChange={(e) => row.patch({ name: e.target.value })}
                         placeholder="e.g. Rattata"
                         disabled={isReadOnly || row.seeded}
-                        className={`w-full ${INPUT}`}
+                        className={`w-full ${INPUT} ${hiddenText(row)}`}
                       />
                       <div className="flex gap-2 items-center">
                         <input
@@ -635,7 +638,7 @@ export function PhaseEditorTab(): JSX.Element {
                           onChange={(e) => row.patch({ formCode: e.target.value })}
                           placeholder="form code, e.g. rattata (optional)"
                           disabled={isReadOnly || row.seeded}
-                          className={`flex-1 min-w-0 ${INPUT}`}
+                          className={`flex-1 min-w-0 ${INPUT} ${hiddenText(row)}`}
                         />
                         <label className="flex items-center gap-1 text-slate-400 select-none">
                           <input
@@ -665,6 +668,15 @@ export function PhaseEditorTab(): JSX.Element {
                         className={`w-full ${INPUT}`}
                       />
                     </td>
+                    <td className="py-1 pr-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={row.pokemon.hidden}
+                        onChange={(e) => row.patch({ hidden: e.target.checked })}
+                        disabled={isReadOnly}
+                        className="accent-indigo-500 disabled:opacity-50"
+                      />
+                    </td>
                     <td className="py-1">
                       {!isReadOnly && (
                         <button
@@ -681,7 +693,7 @@ export function PhaseEditorTab(): JSX.Element {
               </tbody>
             </table>
           )}
-          <p className="mt-1 text-xs text-slate-500">Amount 0: shown and counted, never a target.</p>
+          <p className="mt-1 text-xs text-slate-500">Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.</p>
 
           <div className="pt-3 space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Game files</h3>
