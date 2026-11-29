@@ -513,6 +513,8 @@ Open, the owner's:
 - 2026-11-27, from the [rework](milestone-builder-rework.md), in its words: "may a plan save the game by itself when it arrives at an egg step? Without it the egg hunt's reset undoes the wild step's levels and Pickup items." Until it is answered, the eggs are not plan steps.
 - 2026-11-29, NFR-1: HGSS Spin measured 168.9 encounters an hour on `2414825`, against 176.7 and 175.1 in the two earlier passes. Spin has no bar (the bar of 189 is Run's, which measured 193.0), the sample is 55 encounters, and whether the difference is spread or a fall is not established. Whether it is accepted is the owner's.
 
+  **Answered 2026-11-29** (the owner: "The speed runs are fine"): accepted; nothing is rerun.
+
 ## Not proved by the spikes
 
 Ruby and Sapphire beyond one anchor (their tables and rule are from the decomp and their Repel address from its layout; five anchors were generated and Route 101's was hunted on Sapphire); SoulSilver on the emulator; the ability rules on the emulator; anchors other than Route 30's; reachability and trainer sight in the anchor choice; the radio sound in memory; the 4:00 boundary and weekday rules; a plan across a route needing an HM. The research docs list each.
