@@ -234,22 +234,19 @@ namespace ShinyBotHunter.Service
             => (version is not null && only is not null && only != version) || (now is { } t && times.Length > 0 && !times.Contains(t));
 
         // A location's species as milestone rows, in slot order of the first included version, then any new ones from the second.
-        // Amounts are the preset's for the included versions, applied to each species: its form entries, else its any-form
-        // entry, else one any-form row at 0.
-        internal static List<(GoalEntry Entry, RomVersion? Version, SlotCondition[] Times)> Seed(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones,
+        // Each species' rows (GoalPresets.Rows) take the preset's amounts for the included versions, 0 where it has none, and
+        // whether the row is hidden on the card.
+        internal static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> Seed(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones,
             string locationId, IReadOnlyList<RomVersion> versions, GoalPreset preset, PokemonMetadataService metadata)
         {
             var at = At(milestones, locationId);
             var included = versions.Where(at.ContainsKey).Select(v => at[v]).ToList();
-            var entries = versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToList();
+            var amounts = versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToDictionary(e => e.Key, e => e.Amount);
             return included.SelectMany(m => m.Slots).Select(s => s.Species).Distinct().SelectMany(species =>
             {
-                var mine = entries.Where(e => e.Species == species).ToList();
-                var forms = mine.Where(e => e.FormCode is not null).ToList();
-                IEnumerable<GoalEntry> rows = forms.Count > 0 ? forms : [mine.SingleOrDefault() ?? new GoalEntry(species, null, 0)];
                 var version = OnlyVersion(milestones, at, species);
                 var times = Times(included, species);
-                return rows.Select(e => (e, version, times));
+                return GoalPresets.Rows(preset, versions[0], species, amounts, metadata).Select(r => (r.Entry, r.Hidden, version, times));
             }).ToList();
         }
 
@@ -311,6 +308,8 @@ namespace ShinyBotHunter.Service
         public int Amount { get; set; } = 0;
         public string FormCode { get; set; } = "";
         public bool RequireSpecificForm { get; set; } = false;
+        // Not drawn on the counts card (H-1); a row stored without it reads false, and false is not written, so no stored document changes.
+        [BsonIgnoreIfDefault] public bool Hidden { get; set; }
 
         /// <summary>
         /// Whether this species has a distinct female form. Derived from pokemon metadata and filled in

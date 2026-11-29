@@ -74,6 +74,10 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, AnyForm(entries, Onix));
             Assert.Equal(8, AnyForm(entries, Eevee));
             Assert.Equal(2, AnyForm(entries, Aipom));
+            Assert.Contains(new GoalEntry(Zubat, "zubat", 2), entries);
+            Assert.Contains(new GoalEntry(Golbat, "golbat", 2), entries);
+            Assert.DoesNotContain(entries, e => (e.Species == Crobat || e.Species == Onix) && e.FormCode is not null);
+            Assert.DoesNotContain(entries, e => e.FormCode?.EndsWith(";f") == true);
         }
 
         [Fact]
@@ -88,6 +92,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, AnyForm(entries, Aipom));
             Assert.Equal(2, AnyForm(entries, Onix));
             Assert.Equal(3, AnyForm(entries, Zubat));
+            Assert.All(entries.Where(e => e.FormCode is not null), e => Assert.Equal(Unown, e.Species));
         }
 
         [Fact]

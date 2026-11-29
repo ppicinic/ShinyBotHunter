@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
+using System.Text.Json;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
@@ -10,11 +11,11 @@ namespace ShinyBotHunter.Tests
     public class MilestoneLocationTests
     {
         private const int Caterpie = 10, Metapod = 11, Weedle = 13, Kakuna = 14, Pidgey = 16, Rattata = 19, Hoothoot = 163, Ledyba = 165;
-        private const int Spinarak = 167, Unown = 201, Linoone = 264, Whismur = 293, Bidoof = 399, Buizel = 418;
+        private const int Spinarak = 167, Unown = 201, Linoone = 264, Whismur = 293, Bidoof = 399, Buizel = 418, Zubat = 41, Onix = 95;
         private const SlotCondition Morning = SlotCondition.Morning, Day = SlotCondition.Day, Night = SlotCondition.Night;
 
-        // The species with a female form in the families on Route 30 (production's PokemonMetadata, read-only export, 2026-11-25).
-        private static readonly HashSet<int> HasFemaleForm = [19, 20, 165, 166, 399, 400, 418, 419];
+        // The species with a female form in the families on Route 30, Zubat's and Onix's (production's PokemonMetadata, read-only export, 2026-11-25).
+        private static readonly HashSet<int> HasFemaleForm = [19, 20, 41, 42, 165, 166, 208, 399, 400, 418, 419];
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
@@ -38,8 +39,14 @@ namespace ShinyBotHunter.Tests
 
         private static RomVersion[] Versions(RomVersion? version) => version is { } v ? [v] : [RomVersion.HeartGold, RomVersion.SoulSilver];
 
-        private static List<(GoalEntry Entry, RomVersion? Version, SlotCondition[] Times)> Route30(GoalPreset preset, RomVersion? version = null)
+        private static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> Route30(GoalPreset preset, RomVersion? version = null)
             => PhaseInfoService.Seed(Hgss, "34-land", Versions(version), preset, Metadata());
+
+        private static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> AnyForm(
+            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows) => rows.Where(r => r.Entry.FormCode is null).ToList();
+
+        private static List<(GoalEntry Entry, bool Hidden)> RowsOf(List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows, int species)
+            => rows.Where(r => r.Entry.Species == species).Select(r => (r.Entry, r.Hidden)).ToList();
 
         private static HashSet<int> SlotSpecies(RomVersion version) => Hgss[version].Single(m => m.Id == "34-land").Slots.Select(s => s.Species).ToHashSet();
 
@@ -57,6 +64,37 @@ namespace ShinyBotHunter.Tests
             Assert.All(phases, p => Assert.Empty(p.GameFiles));
             Assert.All(phases, p => Assert.False(p.Archived));
             Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
+            Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.False(r.Hidden));
+        }
+
+        [Fact]
+        public void Milestone_BsonRoundTrip_KeepsHiddenRow()
+        {
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.Pokemon[0].Hidden = true;
+
+            var document = phase.ToBsonDocument();
+            var loaded = BsonSerializer.Deserialize<PhaseInfo>(document);
+
+            Assert.True(loaded.Pokemon[0].Hidden);
+            Assert.All(loaded.Pokemon.Skip(1), r => Assert.False(r.Hidden));
+            Assert.True(document["Pokemon"][0].AsBsonDocument.Contains("Hidden"));
+            Assert.False(document["Pokemon"][1].AsBsonDocument.Contains("Hidden"));
+        }
+
+        [Fact]
+        public void PhaseInfo_WebJsonRoundTrip_KeepsHidden()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.Pokemon[0].Hidden = true;
+
+            var json = JsonSerializer.Serialize(phase, options);
+            var loaded = JsonSerializer.Deserialize<PhaseInfo>(json, options)!;
+
+            Assert.Contains("\"hidden\":true", json);
+            Assert.True(loaded.Pokemon[0].Hidden);
+            Assert.All(loaded.Pokemon.Skip(1), r => Assert.False(r.Hidden));
         }
 
         [Fact]
@@ -109,7 +147,7 @@ namespace ShinyBotHunter.Tests
                 RomVersion.SoulSilver => soulSilver,
                 _ => heartGold.Union(soulSilver).ToHashSet()
             };
-            Assert.Equal(expected.Order(), rows.Select(r => r.Entry.Species).Order());
+            Assert.Equal(expected.Order(), AnyForm(rows).Select(r => r.Entry.Species).Order());
             // Marked against both versions whatever the filter.
             Assert.All(rows, r => Assert.Equal(
                 !soulSilver.Contains(r.Entry.Species) ? RomVersion.HeartGold : !heartGold.Contains(r.Entry.Species) ? RomVersion.SoulSilver : (RomVersion?)null,
@@ -127,13 +165,13 @@ namespace ShinyBotHunter.Tests
         public void Seed_Route30Grass_InSlotOrder_FirstVersionThenNewOnes()
         {
             Assert.Equal([Pidgey, Caterpie, Metapod, Spinarak, Rattata, Hoothoot, Whismur, Linoone, Buizel, Bidoof, Ledyba, Weedle, Kakuna],
-                Route30(GoalPreset.None).Select(r => r.Entry.Species));
+                AnyForm(Route30(GoalPreset.None)).Select(r => r.Entry.Species));
         }
 
         [Fact]
         public void Seed_Route30Grass_Times()
         {
-            var rows = Route30(GoalPreset.None);
+            var rows = AnyForm(Route30(GoalPreset.None));
             SlotCondition[] TimesOf(int species) => rows.Single(r => r.Entry.Species == species).Times;
 
             Assert.Equal([Night], TimesOf(Hoothoot));
@@ -148,8 +186,8 @@ namespace ShinyBotHunter.Tests
             var rows = Route30(GoalPreset.None);
 
             Assert.All(rows, r => Assert.Equal(0, r.Entry.Amount));
-            Assert.All(rows, r => Assert.Null(r.Entry.FormCode));
-            Assert.Equal(rows.Count, rows.Select(r => r.Entry.Species).Distinct().Count());
+            Assert.All(rows, r => Assert.False(r.Hidden));
+            Assert.All(rows.GroupBy(r => r.Entry.Species), g => Assert.Single(g, r => r.Entry.FormCode is null));
         }
 
         [Fact]
@@ -169,12 +207,62 @@ namespace ShinyBotHunter.Tests
         public void Seed_Route30Grass_FemaleForms_FemaleAtFamilyCount_MaleAtZero()
         {
             var rows = Route30(GoalPreset.FemaleForms);
-            List<GoalEntry> EntriesOf(int species) => rows.Where(r => r.Entry.Species == species).Select(r => r.Entry).ToList();
 
-            Assert.Equal([new GoalEntry(Rattata, "rattata;f", 2), new GoalEntry(Rattata, "rattata", 0)], EntriesOf(Rattata));
-            Assert.Equal([new GoalEntry(Ledyba, "ledyba;f", 2), new GoalEntry(Ledyba, "ledyba", 0)], EntriesOf(Ledyba));
-            Assert.Equal([new GoalEntry(Pidgey, null, 0)], EntriesOf(Pidgey));
-            Assert.Equal([new GoalEntry(Hoothoot, null, 0)], EntriesOf(Hoothoot));
+            Assert.Equal([(new GoalEntry(Rattata, null, 0), true), (new GoalEntry(Rattata, "rattata", 0), false), (new GoalEntry(Rattata, "rattata;f", 2), false)],
+                RowsOf(rows, Rattata));
+            Assert.Equal([(new GoalEntry(Ledyba, null, 0), true), (new GoalEntry(Ledyba, "ledyba", 0), false), (new GoalEntry(Ledyba, "ledyba;f", 2), false)],
+                RowsOf(rows, Ledyba));
+            Assert.Equal([(new GoalEntry(Pidgey, null, 0), false)], RowsOf(rows, Pidgey));
+            Assert.Equal([(new GoalEntry(Hoothoot, null, 0), false)], RowsOf(rows, Hoothoot));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None, 0, false, 0, false, 0, false)]
+        [InlineData(GoalPreset.LivingDex, 3, false, 2, false, 0, false)]
+        [InlineData(GoalPreset.FemaleForms, 0, true, 0, false, 2, false)]
+        [InlineData(GoalPreset.VersionExclusives, 0, false, 0, true, 0, true)]
+        public void Seed_Route32_Zubat_PresetTable(GoalPreset preset, int any, bool anyHidden, int male, bool maleHidden, int female, bool femaleHidden)
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), preset, Metadata());
+
+            Assert.Equal([(new GoalEntry(Zubat, null, any), anyHidden), (new GoalEntry(Zubat, "zubat", male), maleHidden), (new GoalEntry(Zubat, "zubat;f", female), femaleHidden)],
+                RowsOf(rows, Zubat));
+        }
+
+        [Fact]
+        public void Seed_Route32_Zubat_ThreeDistinctKeys()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.Equal(["#41", "zubat", "zubat;f"], RowsOf(rows, Zubat).Select(r => r.Entry.Key));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None)]
+        [InlineData(GoalPreset.LivingDex)]
+        [InlineData(GoalPreset.FemaleForms)]
+        [InlineData(GoalPreset.VersionExclusives)]
+        public void Seed_Route30Grass_OneLook_AnyFormOnly(GoalPreset preset)
+        {
+            var pidgey = Assert.Single(RowsOf(Route30(preset), Pidgey));
+
+            Assert.Null(pidgey.Entry.FormCode);
+            Assert.False(pidgey.Hidden);
+            if (preset == GoalPreset.FemaleForms)
+            {
+                Assert.Equal(0, pidgey.Entry.Amount);
+            }
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.LivingDex, 2)]
+        [InlineData(GoalPreset.FemaleForms, 0)]
+        public void Seed_Onix_AnyFormOnlyAtFamilySize(GoalPreset preset, int amount)
+        {
+            // Union Cave 1F; Steelix has a female form, Onix has not.
+            var rows = PhaseInfoService.Seed(Hgss, "99-land", Versions(null), preset, Metadata());
+
+            Assert.Equal([(new GoalEntry(Onix, null, amount), false)], RowsOf(rows, Onix));
         }
 
         [Theory]
@@ -188,9 +276,14 @@ namespace ShinyBotHunter.Tests
 
             var rows = Route30(GoalPreset.VersionExclusives, version);
 
-            Assert.All(rows, r => Assert.Equal(exclusives.Contains(r.Entry.Species) ? 1 : 0, r.Entry.Amount));
+            Assert.All(AnyForm(rows), r => Assert.Equal(exclusives.Contains(r.Entry.Species) ? 1 : 0, r.Entry.Amount));
+            Assert.All(AnyForm(rows), r => Assert.False(r.Hidden));
             Assert.Contains(rows, r => r.Entry.Amount == 1);
             Assert.Contains(rows, r => r.Entry.Amount == 0);
+            var forms = rows.Where(r => r.Entry.FormCode is not null).ToList();
+            Assert.Contains(forms, r => r.Entry.Species == Rattata);
+            Assert.All(forms, r => Assert.Equal(0, r.Entry.Amount));
+            Assert.All(forms, r => Assert.True(r.Hidden));
         }
 
         [Fact]
@@ -202,6 +295,33 @@ namespace ShinyBotHunter.Tests
             Assert.All(rows, r => Assert.Equal(Unown, r.Entry.Species));
             Assert.All(rows, r => Assert.Equal(1, r.Entry.Amount));
             Assert.Equal(28, rows.Select(r => r.Entry.FormCode).Distinct().Count());
+            Assert.All(rows, r => Assert.False(r.Hidden));
+        }
+
+        [Fact]
+        public void Seed_RuinsOfAlph_None_OneAnyFormUnown()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "315-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.Equal([(new GoalEntry(Unown, null, 0), false)], RowsOf(rows, Unown));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None)]
+        [InlineData(GoalPreset.LivingDex)]
+        [InlineData(GoalPreset.VersionExclusives)]
+        public void Seed_Rs_AnyFormOnly(GoalPreset preset)
+        {
+            // Granite Cave 1F.
+            var rows = PhaseInfoService.Seed(Rs, "6151-land", [RomVersion.Ruby, RomVersion.Sapphire], preset, Metadata());
+
+            Assert.All(rows, r => Assert.Null(r.Entry.FormCode));
+            Assert.All(rows, r => Assert.False(r.Hidden));
+            var zubat = Assert.Single(RowsOf(rows, Zubat));
+            if (preset == GoalPreset.LivingDex)
+            {
+                Assert.Equal(3, zubat.Entry.Amount);
+            }
         }
 
         [Fact]
@@ -243,7 +363,7 @@ namespace ShinyBotHunter.Tests
             var metadata = Metadata();
             var at = PhaseInfoService.At(Hgss, "36-land");
             IEnumerable<Milestone> scope = version is { } v ? [at[v]] : at.Values;
-            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, metadata)
+            var rows = AnyForm(PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, metadata))
                 .Select(r => (Name: metadata.RowName(r.Entry.Species, null), Only: r.Version, Times: PhaseInfoService.Times(scope, r.Entry.Species))).ToList();
             return rows.Where(r => PhaseInfoService.HiddenNow(r.Only, version, r.Times, now)).Select(r => r.Name).ToList();
         }

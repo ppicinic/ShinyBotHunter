@@ -165,7 +165,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return BadRequest($"{v} is not a version of {game}");
             }
-            List<(GoalEntry Entry, RomVersion? Version, SlotCondition[] Times)> rows;
+            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows;
             try
             {
                 rows = PhaseInfoService.Seed(milestones, locationId, version is { } only ? [only] : milestones.Keys.ToList(), preset, pokemonMetadataService);
@@ -190,6 +190,7 @@ namespace ShinyBotHunter.Controllers
                         RequireSpecificForm = r.Entry.FormCode is not null,
                         metadata.HasFemaleForm,
                         r.Entry.Amount,
+                        r.Hidden,
                         r.Version,
                         r.Times
                     };
