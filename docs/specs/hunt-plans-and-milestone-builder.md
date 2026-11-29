@@ -511,6 +511,8 @@ Open, the owner's:
 
   **Answered 2026-11-26** (the owner: "Leave as is"): nothing is built; see the [decision](../decisions/hunt-plans-and-milestones.md).
 - 2026-11-27, from the [rework](milestone-builder-rework.md), in its words: "may a plan save the game by itself when it arrives at an egg step? Without it the egg hunt's reset undoes the wild step's levels and Pickup items." Until it is answered, the eggs are not plan steps.
+
+  **Answered 2026-11-29** (the owner): yes, a save at the anchor for eggs and static encounters, Togepi excepted, as a follow-up feature; nothing is built here. See the [decision](../decisions/hunt-plans-and-milestones.md#2026-11-29-a-plan-saves-at-the-anchor-for-the-soft-reset-hunts-a-follow-up-feature).
 - 2026-11-29, NFR-1: HGSS Spin measured 168.9 encounters an hour on `2414825`, against 176.7 and 175.1 in the two earlier passes. Spin has no bar (the bar of 189 is Run's, which measured 193.0), the sample is 55 encounters, and whether the difference is spread or a fall is not established. Whether it is accepted is the owner's.
 
   **Answered 2026-11-29** (the owner: "The speed runs are fine"): accepted; nothing is rerun.
