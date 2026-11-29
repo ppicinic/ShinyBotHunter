@@ -311,6 +311,8 @@ namespace ShinyBotHunter.Service
         public int Amount { get; set; } = 0;
         public string FormCode { get; set; } = "";
         public bool RequireSpecificForm { get; set; } = false;
+        // Not drawn on the counts card (H-1); a row stored without it reads false, and false is not written, so no stored document changes.
+        [BsonIgnoreIfDefault] public bool Hidden { get; set; }
 
         /// <summary>
         /// Whether this species has a distinct female form. Derived from pokemon metadata and filled in
