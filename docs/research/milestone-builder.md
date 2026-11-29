@@ -160,6 +160,43 @@ Five headbutt milestones have no stand and are hunted where the bot stands: `9-h
 
 **The file:** 1,334,134 bytes of JSON, 86,229 gzipped (B1h-c, #572; B1h's was 1,348,604 and 88,788). Generation took 1 min 53 s. Apart from the trees' `Anchor`, `Facing` and `Cost`, every milestone, slot, tree tile and land anchor is unchanged (398 per version, the same ids).
 
+### Generated surf spots (2026-11-29)
+
+`--generatemilestoneshgss` (H6, #659) now writes an `Anchor` on each surf milestone too, the same in both versions. It is data only: Start still refuses a surf milestone "no hunt yet" until H7.
+
+- **The tiles.** Water (kind 4, `MAP_Surf`) on the milestone's maps, on the overworld only in the cells the map owns, with every trainer's sight and the tile below every sign taken out, as for land. Whirlpool (kind 9) and waterfall (kind 13) tiles are not candidates. Every water body of the map is a candidate, since the game rolls one table for every water tile of the map the player is on.
+- **The rule.** The land rule unchanged (longest run, left and right first, cheapest to a Pokémon Center, middle tile with range `(L-1)/2`, a spin under 3), with Surf only first instead of no HM, then every HM. No water tile is reached without Surf, so the no-HM pass would find nothing.
+- **Route 32** (`36-surf`) is (471, 376), up-down, range 14, reached with Surf only.
+
+**Counts** (63 surf milestones): run left-right 28, run up-down 25, spin 0, none 10. With Surf only, 50; with every HM, 3 more.
+
+**Found only with more than Surf** (H7's Start check must ask for the extra HM, not only Surf):
+
+| Milestone | Spot | What the round trip needs besides Surf |
+|---|---|---|
+| 91-surf Route 19 | (1204, 488), up-down, range 18 | Strength |
+| 121-surf Whirl Islands 1F | (18, 52), left-right, range 5 | Whirlpool |
+| 251-surf Mt. Mortar 2F | (14, 52), left-right, range 6 | Waterfall |
+
+Each was tried with Surf plus one other HM in turn; only the one listed gives the round trip.
+
+**No spot**, with what the map data and the committed `graph.bin` do (every HM):
+
+| Milestone | Why |
+|---|---|
+| 459-surf Mt. Silver Cave (upper mountainside), (Moltres chamber), 2F and 3F | No water tile in the map data on any of the four maps. |
+| 177-surf Slowpoke Well B1F, 181-surf B2F | No water tile reaches a Pokémon Center, as for their land milestones. |
+| 279-surf Cliff Edge Gate | No water tile reaches a Pokémon Center. |
+| 449-surf Mt. Moon (Square), 513-surf Mt. Moon (Square, Clefairy event) | No water tile (20 each) reaches a Pokémon Center. |
+| 47-surf Route 45 | 30 of its 453 water tiles reach a Pokémon Center, none is reached back from it. |
+| 243-surf Whirl Islands B2F | 97 of 1,151 reach one, none is reached back. |
+| 253-surf Dragon's Den | 904 of 908 reach one, none is reached back. |
+| 456-surf Seafoam Islands B4F | 161 of 459 reach one, none is reached back, as for its land milestone. |
+
+No water tile of these is in a trainer's sight or below a sign, so every one is a graph or map-data gap, recorded and not fixed (S-2).
+
+**The file:** 1,338,856 bytes of JSON, 87,436 gzipped (from 1,334,134 and 86,229). Generation took 1 min 35 s (1 min 31 s for the unchanged generator on the same machine). With every surf `Anchor` set back to null the decompressed file equals the one before, so every land anchor, tree stand, facing, cost, slot and id is unchanged.
+
 ## The existing names
 
 Production's 20 phases, read (not written) on 2026-11-24. The suffix is the game file: none for `Pokemon SoulSilver` (living dex), `b` for `Pokemon SoulSilver2` (females), `c` for `Pokemon HeartGold` (version exclusives). The number is the owner's order.
