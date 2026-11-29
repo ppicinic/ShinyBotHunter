@@ -27,6 +27,8 @@ There is one kind of milestone: a saved one, as the Milestone Editor makes today
 6. **The launch form lists saved milestones only**: those ticked for the bot's game file and not archived. The 398 locations per version are never listed there.
 7. **Time-of-day markers.** Each row on the counts card and in the editor carries a marker for when the species can be met: morning, day, night, or none when it is there all day. Rows not meetable now stay hidden on the card as decided on 2026-11-25, and the card says how many are hidden and when they return ("2 more at night").
 
+   **Corrected 2026-11-28** by the owner: the counts card has no time-of-day markers, no hidden-now row, no header counts and no "not live"; Phase and Rate stay in its footer. See the decision [2026-11-28: the counts card, corrected by the owner](../decisions/hunt-plans-and-milestones.md#2026-11-28-the-counts-card-corrected-by-the-owner). The markers are in the Milestone Editor only.
+
 A milestone made from game data remembers which location it came from. That is what keeps the anchor, the shares under the names, the markers and the Start checks working without the owner entering anything.
 
 ## What goes away
@@ -73,6 +75,8 @@ His words: "I wanted to remove the footer and have the encounter rate be below t
 - The share is under the Pokémon's name (as #603 built for generated milestones), now for every milestone with a location.
 - The footer is removed. Built as the orchestrator's default, for him to correct: the phase count and encounters per hour move to the card's header; the rows hidden now are one dim last row of the table ("2 more at night: Hoothoot, Spinarak"); "not live" joins the header.
 
+**Corrected 2026-11-28** by the owner: the counts card has no time-of-day markers, no hidden-now row, no header counts and no "not live"; Phase and Rate stay in its footer. See the decision [2026-11-28: the counts card, corrected by the owner](../decisions/hunt-plans-and-milestones.md#2026-11-28-the-counts-card-corrected-by-the-owner).
+
 ## Defaults the orchestrator chose, for the owner to correct
 
 Asked of nobody yet; built as written unless he says otherwise.
@@ -107,6 +111,8 @@ Open, his: may a plan save the game by itself when it arrives at an egg step? Wi
 | R8 QA scenarios for the rework | #621 | L | R2, R3; the plan scenarios after R6b and R7 |
 | R9 docs: the guide, the architecture doc, decisions, the feature doc's requirement rows | #622 | S | all others |
 
+2026-11-28: R4's card was corrected by the owner after the end-of-feature QA (#644, #647); see the note under "The counts card".
+
 R1 and R5 start at once. After R1: R2, R4 and R6a have disjoint files. `types/api.ts` and `apiClient.ts` go R4, then R3, then R7. Between R1 and R3 the dashboard calls endpoints that are gone; nothing is QA'd until R1 to R4 are in.
 
 ## Changelog
@@ -114,3 +120,4 @@ R1 and R5 start at once. After R1: R2, R4 and R6a have disjoint files. `types/ap
 - 2026-11-27: agreed in outline with the owner, with the answers, the plan redefinition, the counts card and the defaults above.
 - 2026-11-27: R1 to R7 merged on the feature branch (#623, #626, #624, #627, #625, #628, #629), then R10 (#633, PR #634: the card's `Unown (A)` again) and R11 (#637, PR #639: a row only the other version has is not drawn on a file's card), both orchestrator tasks outside the split above. R5 (#614) Part 1 is reduced to one reading taken at the end-of-feature QA. R8 (#621) is merged, R8c2 (#640, the plan-run scenarios) last.
 - 2026-11-27, R9 (#622): the status line and the answer to the Open item above. The feature doc's requirement rows, As built, What diverged and Evidence, the decisions and the guide are brought to the rework there.
+- 2026-11-28, R9 (#622): the owner's correction of the counts card noted at item 7, under "The counts card" and at the task split.

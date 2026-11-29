@@ -87,6 +87,8 @@ From the owner, 2026-11-27 (the [rework](milestone-builder-rework.md); decisions
 - A plan is a list of whole hunts with time rules, in its own tab, and "Plan" is one more action in Bot Control.
 - The counts card has time-of-day markers, a row naming what is hidden now, its counts in the header and no footer.
 
+From the owner, 2026-11-28 ([decision](../decisions/hunt-plans-and-milestones.md#2026-11-28-the-counts-card-corrected-by-the-owner)): the counts card keeps its footer with Phase and Rate, and shows only the Pokémon that can be met now with their shares; the markers, the hidden-now row, the header counts and "not live" are withdrawn.
+
 ## Requirements
 
 ### Milestones from the game
@@ -149,8 +151,8 @@ From the owner, 2026-11-27 (the [rework](milestone-builder-rework.md); decisions
 | FR-25b | RS. No lead ability changes which species appears. Stench and Illuminate change only how often an encounter comes and are not part of the share. | Must | Unit test: the shares are the same for every lead ability. |
 | FR-26 | The inputs are read from memory while a hunt runs, never entered: the in-game time of day; the Repel counter; the lead's ability, level and egg flag, and the level of the first member that has not fainted and is not an egg (the Repel level). | Must | QA: the rate changes when the Repel counter is written. |
 | FR-26a | RS. The Repel counter is save variable `0x4021` at `gSaveBlock1 + 0x1382` (`u16`), from the decomp's layout; it is confirmed on the emulator before B3r's plan is approved. The Repel level is taken from the party read the bot already makes. | Must | The emulator round in the research doc; QA: `rs-rates-repel`. |
-| FR-27 | For a milestone with a location, on a game file, the card shows each row's expected share now under the Pokémon's name, and a time-of-day pill by the name (morning, day, night, or all day) where some row of the location is met at some times only. A row not meetable at this time of day, a row at a zero share now (blocked by Repel, a radio sound) and a row only the other version has are not drawn; the rows not meetable now are named in one dim last row, by the next time they can be met ("2 more at night: Hoothoot, Spinarak"). A row for one Unown letter is named with its letter, `Unown (A)`; every other row shows the species name, a female or male form row with ♀ or ♂. (Changed 2026-11-25, see the changelog: the share is drawn under the Pokémon's name, not in a Share column; a row at a zero share is not drawn; the survive share is not shown.) (changed 2026-11-27, see the changelog; before that only a generated milestone had shares, with no pills and no last row, and a row only the other version has was drawn with no share). | Must | Unit tests `HiddenUntil_Route30_AtMorningDayNight`, `Route32Card_HeartGoldFile_SoulSilversEkansHiddenAndNeverComesBack`, `RowNames_LetterRowsNameTheLetterAndAnyFormRowsThePlainName`; dashboard tests in `PhaseCard.test.ts`; QA: `hgss-rates-clock`, `hgss-rates-repel`, `rs-rates-repel`. |
-| FR-28 | With no hunt running on the game file, the card shows the shares and rows for the time of day the file was last seen in, with no Repel and no lead effect, and its header says `not live (last seen <time>)`; `not live` alone on Ruby and Sapphire and on a file not seen since the backend started, where a location whose slots depend on the time of day has no shares and every row (changed 2026-11-27, see the changelog; before that the not-live mark was in the footer, with "Shares: not seen since the backend started" for a file not seen). | Should | Unit tests `Shares_NotLive_LastSeenHourNoRepelNoLead`, `Shares_NeverSeen_TimedSlots_Null`; dashboard tests in `PhaseCard.test.ts`; QA: `hgss-rates-clock`. |
+| FR-27 | For a milestone with a location, on a game file, the card shows each row's expected share now under the Pokémon's name. A row not meetable at this time of day, a row at a zero share now (blocked by Repel, a radio sound) and a row only the other version has are not drawn; a row not meetable now is drawn again when its time comes. A row for one Unown letter is named with its letter, `Unown (A)`; every other row shows the species name, a female or male form row with ♀ or ♂. (Changed 2026-11-25, see the changelog: the share is drawn under the Pokémon's name, not in a Share column; a row at a zero share is not drawn; the survive share is not shown.) (changed 2026-11-27, see the changelog; before that only a generated milestone had shares, with no pills and no last row, and a row only the other version has was drawn with no share) (changed 2026-11-28, see the changelog; before that the card also drew a time-of-day pill by each name and one dim last row naming the rows not meetable now). | Must | Unit tests `Route32Card_HeartGoldFile_SoulSilversEkansHiddenAndNeverComesBack`, `RowNames_LetterRowsNameTheLetterAndAnyFormRowsThePlainName`; dashboard tests in `PhaseCard.test.ts`; QA: `hgss-rates-clock`, `hgss-rates-repel`, `rs-rates-repel`. |
+| FR-28 | With no hunt running on the game file, the card shows the shares and rows for the time of day the file was last seen in, with no Repel and no lead effect; nothing on the card says the hunt has stopped. On a file not seen since the backend started, a location whose slots depend on the time of day has no shares and every row (changed 2026-11-27, see the changelog; before that the not-live mark was in the footer, with "Shares: not seen since the backend started" for a file not seen) (changed 2026-11-28, see the changelog; before that the header said `not live (last seen <time>)`, or `not live`). | Should | Unit tests `Shares_NotLive_LastSeenHourNoRepelNoLead`, `Shares_NeverSeen_TimedSlots_Null`; dashboard tests in `PhaseCard.test.ts`; QA: `hgss-rates-clock`. |
 | FR-29 | A Spin hunt is expected never to run a Repel out. A Run hunt and a plan's walk do spend steps: when "Repel's effect wore off..." comes up during a hunt, the bot closes it with A, confirmed by the field being free, and carries on. | Should | QA: the counter is unchanged across thirty spins; the message is closed on a Run hunt. |
 | FR-30 | The radio sounds are a condition a row can have and a rate input, but the playing sound is not read: a milestone's sound rows are shown as "needs Hoenn Sound" and counted as off. | Should | Unit test. |
 
@@ -201,16 +203,16 @@ The spike's workaround (one more step in the last walked direction when the walk
 | FR-39c | Existing subscriptions are fixed cards and are read as stored (FR-42). The operator adds a follows-the-hunt card from the dashboard configuration, where a fixed card is added today. | Must | QA: `hgss-existing-unchanged`. |
 | FR-39a | A phase window is painted while another window covers it, so a capture of it never shows a blank or stale card. | Must | QA: a swap with the window fully covered, captured, shows the new milestone. |
 | FR-40 | A change of milestone replaces the follows-the-hunt card's milestone in the dashboard configuration in one push; a game file with no such card gets no push and no window. | Must | Unit test. |
-| FR-41 | The window re-reads the in-game time of day from the bot's state, so its rows, its last row and its shares change at the first encounter after 4:00, 10:00 and 20:00 in-game without a move. Its header shows the encounters, the phase count, the encounters per hour and not live; there is no footer. (Changed 2026-11-25, see the changelog: a row is left out rather than dimmed.) (changed 2026-11-27, see the changelog; before that the phase count and the rate were in a footer). | Must | Dashboard test "draws the phase count, the rate and not live in the header"; QA: `hgss-rates-clock`. |
+| FR-41 | The window re-reads the in-game time of day from the bot's state, so its rows and its shares change at the first encounter after 4:00, 10:00 and 20:00 in-game without a move. Its header shows the encounters and the shiny count; its footer shows the phase count and the encounters per hour. (Changed 2026-11-25, see the changelog: a row is left out rather than dimmed.) (changed 2026-11-27, see the changelog; before that the phase count and the rate were in a footer) (changed 2026-11-28, see the changelog; before that the header also showed the phase count, the rate and not live, and there was no footer). | Must | Dashboard test 'draws the phase count and the rate in the footer and no "not live" anywhere'; QA: `hgss-rates-clock`. |
 
 ### Existing milestones and the backfill
 
 | ID | Requirement | Priority | Verified by |
 |---|---|---|---|
 | FR-42 | A redeploy changes no stored data. Every existing phase is a custom milestone and behaves exactly as it does today: its species, amounts, form rows, counts, windows and targets, on both games. Nothing is migrated at start-up. | Must | Unit test: production's 20 phases, loaded as stored, give the same rows and targets before and after. QA: every existing scenario unchanged. |
-| FR-42a | The existing phase documents are read as stored; their schema gains FR-7's three optional fields, which a document without them reads as none. The Milestone Editor keeps editing them. An existing milestone's card has no share, pill or last row until it is attached to a location (FR-7c) (changed 2026-11-27, see the changelog; before that the schema did not change, and a note was to show where a generated milestone showed a share). | Must | Unit test `StoredMilestones_WithoutNewFields_ReadAsToday`; QA: `hgss-existing-milestones`. |
+| FR-42a | The existing phase documents are read as stored; their schema gains FR-7's three optional fields, which a document without them reads as none. The Milestone Editor keeps editing them. An existing milestone's card has no share until it is attached to a location (FR-7c), and an open card shows it within one polling interval of the attach (changed 2026-11-27, see the changelog; before that the schema did not change, and a note was to show where a generated milestone showed a share) (changed 2026-11-28, see the changelog; before that the card also had no pill or last row before an attach, and an open card was not re-read after one). | Must | Unit test `StoredMilestones_WithoutNewFields_ReadAsToday`; QA: `hgss-existing-milestones`. |
 | FR-43 | Backfill is Attach to a location in the Milestone Editor: one action on one saved milestone, for every game file. The mapping in the research doc ("The existing names") is the preselected suggestion and can be overridden. Only the milestone's location is written; its rows and the encounter log are not rewritten (changed 2026-11-27, see the changelog; before that it was a link per existing milestone and game file to a generated milestone, stored on the file). | Must | Unit tests `WithLocation_AttachThenDetach_ChangesNoRowOrAmount`, `Suggestion_ProductionNames_MatchTheResearchTable`; QA: `hgss-existing-milestones`. |
-| FR-44 | After an attach the milestone keeps its name, so its counts are the encounters and catches logged under it, as before; it gains its location's anchor, shares, pills and Start checks, and Detach removes them (changed 2026-11-27, see the changelog; before that after a link the generated milestone's counts included those logged under the linked name, and the linked name left the picker). | Must | QA: `hgss-existing-milestones`. |
+| FR-44 | After an attach the milestone keeps its name, so its counts are the encounters and catches logged under it, as before; it gains its location's anchor, shares and Start checks, and Detach removes them (changed 2026-11-27, see the changelog; before that after a link the generated milestone's counts included those logged under the linked name, and the linked name left the picker) (changed 2026-11-28, see the changelog; before that it also gained the card's time-of-day pills). | Must | QA: `hgss-existing-milestones`. |
 | FR-44a | New encounters and catches are logged under the saved milestone's name, attached or not (changed 2026-11-27, see the changelog; before that after a link they were logged under the generated milestone's id). | Must | By design. |
 | FR-45 | Nothing is copied: a milestone's amounts are its own (changed 2026-11-27, see the changelog; before that the link offered to copy the phase's amounts into the file's goal). | Must | By design. |
 | FR-46 | Hunts and the dashboard treat every saved milestone alike. One with no location has no slots and no expected shares, and no anchor unless the operator sets one from where the bot stands (FR-22); without one it is hunted from where the bot stands, and it can be a plan's step (changed 2026-11-27, see the changelog; before that a custom milestone's amounts were its own, not a goal's, and without an anchor it could not be a plan's destination). | Must | QA: `hgss-existing-milestones`. |
@@ -239,11 +241,11 @@ New scenarios, on a copy of `hgss.qa-route32` unless said; the emulator's DS clo
 | `rs-milestone-seed` | new | No emulator: no Female forms on RS, Route 102 for both versions and each, Version exclusives, no When marker, Save (FR-7a, FR-7b, FR-8). |
 | `hgss-existing-milestones` | `hgss-existing-unchanged`, `hgss-backfill` | Production's phases read as stored (FR-42, FR-42a), Attach and Detach (FR-7c, FR-43, FR-44), a hunt with no location, then from a set anchor (FR-22, FR-46), the seeded Starters. |
 | `hgss-milestone-refusals` | `hgss-plan-refused`, `hgss-milestone-bad-anchor` | FR-7d's not ticked, FR-15, FR-15a, the wrong type, FR-24, FR-35's park at the walk, the all-complete ending, the egg and static forms' lists. |
-| `rs-milestone-anchor` | `rs-milestone-anchor`, `rs-milestone-rows` | `anchor`: no Plan action on RS, the launch list, Route 101's shares 45, 45 and 10 with no pill, the walk to the generated anchor (4, 2) and a spin; `no-route`: Route 110's no-route line and Waiting. |
+| `rs-milestone-anchor` | `rs-milestone-anchor`, `rs-milestone-rows` | `anchor`: no Plan action on RS, the launch list, Route 101's shares 45, 45 and 10, the walk to the generated anchor (4, 2) and a spin; `no-route`: Route 110's no-route line and Waiting. |
 | `rs-rates-repel` | `rs-rates-repel` | FR-26a and FR-29 on RS, on a saved milestone with a location. |
 | `hgss-milestone-anchor` | `hgss-milestone-anchor` | FR-23 and FR-38 on a saved milestone at Route 30 · grass. |
 | `hgss-rates-repel` | `hgss-rates-repel` | FR-26, FR-27, FR-29: `run`, `spin`. |
-| `hgss-rates-clock` | `hgss-rates-clock` | FR-27, FR-28, FR-30, FR-32, FR-41: `20`, `4`, `10`: the rows, the last row and the not-live header across a boundary; a row only the other version has never drawn. |
+| `hgss-rates-clock` | `hgss-rates-clock` | FR-27, FR-28, FR-30, FR-32, FR-41: `20`, `4`, `10`: the rows and shares across a boundary; a row only the other version has never drawn. |
 | `hgss-plan-editor-tab` | `hgss-plan-editor` | FR-37, FR-37a, FR-37b: the Plan Editor, with no emulator. |
 | `hgss-plan-refusals` | new | FR-31, FR-31c and FR-7d in a step, and FR-37a's refused saves. |
 | `hgss-plan-ending` | `hgss-plan-ending` | FR-31b: `end`, `runs-on`. |
@@ -296,14 +298,15 @@ Implemented on `feature/hunt-plans-milestones`, epic #508, 2026-11-25. The requi
 
 ### After the rework (2026-11-27)
 
-- `PhaseInfo` gains `Location`, `GameFiles` and `Archived` (`Service/PhaseInfoService.cs:316-320`), read as none on a document without them; attach and detach go through `SetLocationAsync` (`:124-140`); the seed, the times, the version mark and the rows hidden now are `PhaseInfoService.Seed`, `Times`, `OnlyVersion`, `HiddenNow` and `HiddenUntil` (`:209-264`).
+- `PhaseInfo` gains `Location`, `GameFiles` and `Archived` (`Service/PhaseInfoService.cs:316-320`), read as none on a document without them; attach and detach go through `SetLocationAsync` (`:124-140`); the seed, the times, the version mark and the rows hidden now are `PhaseInfoService.Seed`, `Times`, `OnlyVersion`, `HiddenNow` and `HiddenUntil` (`:209-264`). `HiddenUntil` is deleted (replaced 2026-11-28, #648).
 - `GameFile` (`Milestones/Goal.cs:9-27`) holds only `Anchors`, keyed by the saved name; a pre-rework document's other fields are ignored on load.
 - The rows that count on a file, `MilestoneRows.Counted` (`Milestones/MilestoneRows.cs:12-19`), feed `PhaseTarget` (`BotEvents/Target/PhaseTarget.cs:25`), completion (`OrchestratorEvent.cs:327-338`) and the launch list (`MilestonePicker.List`, `MilestonePicker.cs:18-26`).
 - A Wild Encounter Start's refusals and anchor are `BotService.BuildWildLegAsync` (`Service/BotService.cs:319-359`), shared with each plan step, with `OffFileRefusal` (`:1087-1091`).
 - The routes: `phaseinfo`'s one shape with `rowNames` and `location` (`Controllers/PhaseMetadataController.cs:60-132`), the locations, seed, attach and detach (`:145-216`), the plans (`:226-287`) and `PlanError` (`:298-371`).
 - `Plan` and `PlanStep` (`Milestones/HuntPlan.cs:8-37`) in `Plans` (`MongoHuntPlanDao.cs:16`); the Plan entry (`Games/EventRegistry.cs:83-86`) and `PlanChoices` (`:96-97`); `BotService.StartPlanAsync` (`BotService.cs:363-384`); `PlanEvent` (`BotEvents/PlanEvent.cs`) and the orchestrator's `endsHere` hook (`OrchestratorEvent.cs:464-470`).
 - The milestone message comes only from `OrchestratorEvent.UpdateMilestoneState` (`:312-325`).
-- The dashboard: the Milestone Editor (`PhaseEditorTab.tsx`), the Plan Editor tab (`PlanEditorTab.tsx`; `AdminCard.tsx:15-21`), the launch list (`ActionParamFields.tsx`, `launchMilestones`), the counts card (`PhaseCard.tsx`: the row names `:82`, the pills `:117`, `:260`, the last row `:294-299`, the header `:201`).
+- The dashboard: the Milestone Editor (`PhaseEditorTab.tsx`), the Plan Editor tab (`PlanEditorTab.tsx`; `AdminCard.tsx:15-21`), the launch list (`ActionParamFields.tsx`, `launchMilestones`), the counts card (`PhaseCard.tsx`: the row names `:82`, the pills `:117`, `:260`, the last row `:294-299`, the header `:201`) (replaced 2026-11-28).
+- After the owner's correction (2026-11-28, #645, #648): the counts card (`PhaseCard.tsx`) draws the rows that can be met now with their shares (`:42`, `:226-227`), the header's Encounters and shiny count (`:157-168`) and the footer's Phase and Rate (`:264-274`); the Milestone Editor keeps the markers (`PhaseEditorTab.tsx:424`, `:648`); an open card re-reads every open milestone on its interval (`AppContext.tsx:157-158`, #643).
 - One new test seam, `PlanEvent`'s internal constructor (#628). No package, project or ApiHawk change; `Plans` replaces `HuntPlans`, and `PhaseInfos` gains three fields.
 
 ### As built on 2026-11-25 and 2026-11-26
@@ -362,6 +365,7 @@ After the rework (2026-11-27). Items 10 to 13 and 16 describe the plan's run and
 30. The location dropdown's groups are the backend's modalities, so grass and cave are one "Land" group (`PhaseEditorTab.tsx:43-48`, `:163-169`).
 31. FR-33: Pickup items are not collected at a switch; the hook comes before the Pickup visit, and the next decision of a Pickup step collects them (`OrchestratorEvent.cs:464-482`).
 32. FR-34: a step complete in a run is skipped until the next Start, even if its amounts are raised meanwhile (`PlanEvent.cs:37-38`, `:84-92`).
+33. FR-27, FR-28, FR-41 (2026-11-28): the owner corrected the card after the end-of-feature QA; the footer is back with Phase and Rate, and the markers, the hidden-now row and "not live" are off the card (#645, #648).
 
 ## Evidence
 
@@ -437,52 +441,54 @@ The pass ran on the feature tip, whose bot code is that of `bd96858`; the stamps
 - Whether a counts card with more rows than fit scrolls: the 28-row Unown card shows 15 rows at 640 by 520.
 - The headbutt walk with no Rock Smash (B1h-c, #572): `hgss-headbutt-anchor` moved to Violet City (#606), whose stand does not exercise it.
 
-**The rework (2026-11-27).** Nothing below was run for this close-out; the orchestrator runs the end-of-feature QA on the feature tip and fills in each placeholder.
+**The rework (2026-11-27).** Nothing below was run for this close-out; the results are the orchestrator's end-of-feature QA run of 2026-11-28 and 2026-11-29 on the feature branch. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/`, named `<stamp>-hgss-route33-dashboard`.
 
-**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. [QA: pending]
+**The regression pass on the rework's tip.** The orchestrator reruns `hgss-wild-speed`, `rs-wild-speed`, `hgss-navigate-heal-return`, `hgss-heal-variants`, `hgss-sign-walk`, `hgss-static-giratina`, `hgss-static-dialga`, `rs-wild-refusals` and `dashboard-themes`. On `2414825`: `rs-wild-refusals` passed, `20261129-005459`; `hgss-sign-walk` passed, `20261129-005544`; `hgss-navigate-heal-return` passed, `20261129-005746`; `hgss-heal-variants` 6, 7 and 8 passed, `20261129-005954`, `20261129-010136`, `20261129-010311`; `hgss-static-dialga` passed, `20261129-010513`; `hgss-static-giratina` passed, `20261129-011433`. `dashboard-themes` (`20261128-213106-dashboard-themes`, on `92a5de8`): every theme check passed; its last step, a screenshot comparison of the Midnight theme with the look before this feature, differs for the Admin and milestone windows, which is this feature's intended change, so it is recorded as an expected difference, not a pass. Speed: `hgss-wild-speed` [QA: pending]; `rs-wild-speed` [QA: pending].
 
 **The rework's scenarios.**
 
-| Scenario | Variant | Run folder | Result |
-|---|---|---|---|
-| `hgss-milestone-editor` | | [QA: pending] | [QA: pending] |
-| `rs-milestone-seed` | | [QA: pending] | [QA: pending] |
-| `hgss-existing-milestones` | | [QA: pending] | [QA: pending] |
-| `hgss-milestone-refusals` | | [QA: pending] | [QA: pending] |
-| `rs-milestone-anchor` | `anchor` | [QA: pending] | [QA: pending] |
-| `rs-milestone-anchor` | `no-route` | [QA: pending] | [QA: pending] |
-| `rs-rates-repel` | | [QA: pending] | [QA: pending] |
-| `hgss-milestone-anchor` | | [QA: pending] | [QA: pending] |
-| `hgss-rates-repel` | `run` | [QA: pending] | [QA: pending] |
-| `hgss-rates-repel` | `spin` | [QA: pending] | [QA: pending] |
-| `hgss-rates-clock` | `20` | [QA: pending] | [QA: pending] |
-| `hgss-rates-clock` | `4` | [QA: pending] | [QA: pending] |
-| `hgss-rates-clock` | `10` | [QA: pending] | [QA: pending] |
-| `hgss-plan-editor-tab` | | [QA: pending] | [QA: pending] |
-| `hgss-plan-refusals` | | [QA: pending] | [QA: pending] |
-| `hgss-anchor-repel-walk` | | [QA: pending] | [QA: pending] |
-| `hgss-headbutt-anchor` | | [QA: pending] | [QA: pending] |
-| `hgss-milestone-complete` | `no-plan` | [QA: pending] | [QA: pending] |
-| `hgss-milestone-complete` | `plan` | [QA: pending] | [QA: pending] |
-| `hgss-plan-night` | `night` | [QA: pending] | [QA: pending] |
-| `hgss-plan-night` | `start-on-rule` | [QA: pending] | [QA: pending] |
-| `hgss-plan-morning-back` | | [QA: pending] | [QA: pending] |
-| `hgss-plan-weekday` | `hg` | [QA: pending] | [QA: pending] |
-| `hgss-plan-weekday` | `ss` | [QA: pending] | [QA: pending] |
-| `hgss-plan-ending` | `end` | [QA: pending] | [QA: pending] |
-| `hgss-plan-ending` | `runs-on` | [QA: pending] | [QA: pending] |
-| `hgss-plan-wait` | | [QA: pending] | [QA: pending] |
-| `hgss-plan-pickup-switch` | | [QA: pending] | [QA: pending] |
+| Scenario | Variant | Run folder | Tip | Result |
+|---|---|---|---|---|
+| `hgss-milestone-editor` | | `20261129-000506` | `2414825` | Pass. |
+| `rs-milestone-seed` | | `20261128-213436` | `92a5de8` | Pass. |
+| `hgss-existing-milestones` | | `20261129-000610` | `2414825` | Pass. |
+| `hgss-milestone-refusals` | | `20261128-214121` | `92a5de8` | Pass. |
+| `rs-milestone-anchor` | `anchor` | `20261129-000858` | `2414825` | Pass. |
+| `rs-milestone-anchor` | `no-route` | `20261129-001052` | `2414825` | Pass. |
+| `rs-rates-repel` | | `20261129-001133` | `2414825` | Pass. |
+| `hgss-milestone-anchor` | | `20261128-214752` | `92a5de8` | Pass. |
+| `hgss-rates-repel` | `run` | `20261129-001248` | `2414825` | Pass. |
+| `hgss-rates-repel` | `spin` | `20261129-001707` | `2414825` | Pass. |
+| `hgss-rates-clock` | `20` | `20261129-001921` | `2414825` | Pass. |
+| `hgss-rates-clock` | `4` | `20261129-002636` | `2414825` | Pass. |
+| `hgss-rates-clock` | `10` | `20261129-003349` | `2414825` | Pass. |
+| `hgss-plan-editor-tab` | | `20261128-213412` | `92a5de8` | Pass. |
+| `hgss-plan-refusals` | | `20261128-214213` | `92a5de8` | Pass. |
+| `hgss-anchor-repel-walk` | | `20261128-220008` | `92a5de8` | Pass. |
+| `hgss-headbutt-anchor` | | `20261128-220148` | `92a5de8` | Pass. |
+| `hgss-milestone-complete` | `no-plan` | `20261128-220413` | `92a5de8` | Pass. |
+| `hgss-milestone-complete` | `plan` | `20261128-220602` | `92a5de8` | Pass. |
+| `hgss-plan-night` | `night` | `20261128-225020` | `bdff6b1` | Pass. |
+| `hgss-plan-night` | `start-on-rule` | `20261128-223753` | `e07cd6d` | Pass. |
+| `hgss-plan-morning-back` | | [QA: pending] | [QA: pending] | [QA: pending] |
+| `hgss-plan-weekday` | `hg` | `20261128-230604` | `bdff6b1` | Pass. |
+| `hgss-plan-weekday` | `ss` | `20261128-231844` | `bdff6b1` | Pass; the trainer stop checked. |
+| `hgss-plan-ending` | `end` | `20261128-223452` | `e07cd6d` | Pass. |
+| `hgss-plan-ending` | `runs-on` | `20261128-223538` | `e07cd6d` | Pass. |
+| `hgss-plan-wait` | | `20261128-224026` | `e07cd6d` | Pass; the idle in-game hour turned over. |
+| `hgss-plan-pickup-switch` | | `20261128-235604` | `bdff6b1` | Pass. |
+
+The runs on `92a5de8`, `e07cd6d` and `bdff6b1` were not repeated on `2414825`, because the commits between them change only the counts card, its re-read interval, two scenario checks and dead backend code; every scenario that reads the card was repeated on `2414825`.
+
+Found by the run and fixed in the feature: an open card never re-read after "Attach to a location" (#642, PR #643); two scenario checks corrected (#646); the counts card corrected by the owner (#644, PR #645; #647, PR #648).
 
 **Not verified on the emulator, the rework.**
 
-- The counts card's pills and header in every theme: no reworked scenario changes the theme.
+- The counts card's shares in every theme: no reworked scenario changes the theme.
 - An Unown letter row's name on a card, `Unown (A)` (#634): no scenario asserts it.
-- The plan runner (`PlanEvent`, the `endsHere` hook, Wait) has never run on an emulator before this QA pass; it is covered by unit tests only until the pass fills the rows above.
 - A late seed response in the Milestone Editor, when the preset or the version is changed quickly.
 - A game file whose ROM version is not known: its card draws as one with no location, and Start skips the archived and unticked check (What diverged, 20 and 24).
 - An edit in the Plan Editor while a Save or Rename is in flight (What diverged, 29).
-- [QA: pending]
 
 ## Open questions
 
@@ -610,6 +616,8 @@ Ruby and Sapphire beyond one anchor (their tables and rule are from the decomp a
   - R10 (#633, PR #634): the card names an Unown letter row `Unown (A)` again, from `rowNames`.
   - R11 (#637, PR #639): a row only the other version has is not drawn on a game file's card, the orchestrator's default for the owner to correct.
 - 2026-11-27, close-out of the rework (#622): status line, Summary, Decided, Task split, As built, What diverged 19 to 32, the QA table, Evidence and the open questions brought to the rework's tip. The Evidence rows wait for the end-of-feature QA.
+- **2026-11-28, the owner on the counts card.** His words, to the orchestrator: "why is the encounters phase and rate at the header now. i didn't say to remove the footer. i just said to remove that new thing you added from the fotoer." and "you also added these time of day labels and more at night, I dont need that shit. i just want the current active encounter rates and current visible pokemon for the current time." FR-27, FR-28 and FR-41 are rewritten: the footer keeps Phase and Rate; the markers, the hidden-now row, the header counts and "not live" are off the card (#645, #648). FR-42a gains the re-read on the interval (#643). Recorded in the decisions doc.
+- 2026-11-29, close-out (#622): the Evidence of the rework written in from the end-of-feature run; `hgss-plan-morning-back` and the speed runs are still to come.
 
 ## Appendix: the maps and their names
 

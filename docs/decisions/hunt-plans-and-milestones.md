@@ -204,7 +204,7 @@ A plan is a list of steps. A step is a whole hunt as Bot Control's form defines 
 
 ## The counts card: markers, the hidden-now row, counts in the header, no footer
 
-Status: Accepted
+Status: Partly superseded by [2026-11-28: the counts card, corrected by the owner](#2026-11-28-the-counts-card-corrected-by-the-owner) (2026-11-28): the markers on the card, the hidden-now row, the header counts and "not live" are withdrawn
 Date: 2026-11-27 (owner)
 
 ### Context
@@ -217,3 +217,28 @@ Each row carries a marker for when it can be met (morning, day, night, or all da
 - It refines "The counts card shows only what can be met now, the share under the name". Its consequence that a card for a file not seen since the backend started draws every row still holds for a location whose slots depend on the time of day, drawn with no shares, except a row only the other version has.
 - A row for one Unown letter is named `Unown (A)` on the card again (#634), as "A form row is named "Species (Form)"" decided, where only Unown gets a form name; every other row shows the species name, a female or male form row with its symbol, and the Milestone Editor shows and saves the plain name.
 - A row only the other version has at the location is not drawn on a game file's card, nor named in the hidden row (#639); the Milestone Editor still shows it. The orchestrator's default, for the owner to correct.
+
+---
+
+## 2026-11-28: the counts card, corrected by the owner
+
+Status: Accepted
+Date: 2026-11-28 (owner)
+
+### Context
+The card as built for "The counts card: markers, the hidden-now row, counts in the header, no footer" (R4, #616) moved Phase and Rate to the header, put time-of-day markers on the rows, named the rows hidden now in a dim last row and showed "not live". The owner, to the orchestrator, 2026-11-28:
+
+- "why is the encounters phase and rate at the header now. i didn't say to remove the footer. i just said to remove that new thing you added from the fotoer."
+- "you also added these time of day labels and more at night, I dont need that shit. i just want the current active encounter rates and current visible pokemon for the current time."
+- Of the proposed mock: "the proposed mock is what i want."
+
+### Decision
+The card's header holds the game file, the milestone, Encounters and the shiny count. Its rows are only the Pokémon that can be met now, each with its current share under the name; a row that cannot be met now is not drawn and appears when its time comes. The footer holds Phase and Rate, as before this feature (#644, PR #645; #647, PR #648).
+
+### Consequences
+- Withdrawn: the orchestrator's default that removed the footer and moved Phase and Rate to the header; the time-of-day markers on the card; the hidden-now row ("2 more at night: ..."); "not live". The shares note is not back in the footer.
+- Nothing on the card tells a running hunt from a stopped one; the card keeps the rows and shares of the time of day it last saw.
+- The time-of-day markers stay in the Milestone Editor's rows (`PhaseEditorTab.tsx:424`, `:648`).
+- Stands: the share under the name, a row not meetable now not drawn, a row only the other version has not drawn (#639), an Unown letter row named `Unown (A)` (#634).
+- The backend's `HiddenUntil` is deleted (#648). `live`, `timeOfDay`, `hiddenNow` and the location rows' `times` remain on `phaseinfo`; the editor reads `times`.
+- From the end-of-feature QA (#642, PR #643): an open card re-reads every open milestone on the polling interval, with or without a location, so "Attach to a location" reaches an open card within one interval.
