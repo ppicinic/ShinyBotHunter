@@ -126,28 +126,45 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Constant.MAP_Grass, Rs.LandTileKind!(meteorFalls));
         }
 
+        // A-4: a step with no type is hunted with its location's values.
         [Fact]
-        public void AnchorLeg_RunUpDown()
+        public void LocationValues_GeneratedRun()
         {
-            Assert.Equal(new EncounterParams(EncounterType.Run, yRange: 6), BotService.AnchorLeg(new EncounterParams(EncounterType.Spin), new Anchor(34, 547, 304, 0, 6)));
+            Assert.Equal((EncounterType.Run, 0, 6), BotService.LocationValues(Route30, new GameFile { Id = "file" }, "1-4 Route 30"));
         }
 
         [Fact]
-        public void AnchorLeg_RunLeftRight()
+        public void LocationValues_FileReplacementWins()
         {
-            Assert.Equal(new EncounterParams(EncounterType.Run, xRange: 3), BotService.AnchorLeg(new EncounterParams(EncounterType.Run, 2, 0), new Anchor(34, 547, 304, 3, 0)));
+            var file = new GameFile { Id = "file", Anchors = [new MilestoneAnchor("1-4 Route 30", new Anchor(34, 474, 294, 0, 1), Direction.Up)] };
+
+            Assert.Equal((EncounterType.Run, 0, 1), BotService.LocationValues(Route30, file, "1-4 Route 30"));
         }
 
         [Fact]
-        public void AnchorLeg_Spin()
+        public void LocationValues_SpinSpot()
         {
-            Assert.Equal(new EncounterParams(EncounterType.Spin), BotService.AnchorLeg(new EncounterParams(EncounterType.Run, 4, 0), new Anchor(16, 4, 2, 0, 0)));
+            var spinSpot = Sapphire.Single(m => m.Id == "16-land");
+
+            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(spinSpot, new GameFile { Id = "file" }, "Route 101"));
         }
 
         [Fact]
-        public void AnchorLeg_HeadbuttUnchanged()
+        public void LocationValues_Headbutt()
         {
-            Assert.Equal(new EncounterParams(EncounterType.Headbutt), BotService.AnchorLeg(new EncounterParams(EncounterType.Headbutt), new Anchor(34, 547, 304, 0, 6)));
+            var headbutt = SoulSilver.Single(m => m.Id == "34-headbutt");
+
+            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, new GameFile { Id = "file" }, "1-4 Route 30 Headbutt"));
+        }
+
+        [Fact]
+        public void LocationValues_NoSpot_Refused()
+        {
+            var noSpot = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
+
+            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, new GameFile { Id = "file" }, "my milestone"));
+
+            Assert.Equal($"{noSpot.Name}: no hunting spot on this file; choose Run or Spin.", ex.Message);
         }
 
         [Fact]
