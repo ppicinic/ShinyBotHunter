@@ -44,7 +44,7 @@ test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed
     await writeRepel(STEPS)
     await shotAll('01-launched', pages)
 
-    await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 1 })
+    await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 6 })
     // The Start walks from the save's tile to the generated anchor.
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
     expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±6', 'generated'])

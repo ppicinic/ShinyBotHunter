@@ -1,7 +1,7 @@
 // hgss-plan-morning-back (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2):
 // a Start just before a time boundary and off the rule's anchor, through Bot Control's Plan action. Plan QA Morning: rule
 // Morning -> QA Route 30 (Route 30 - Grass), default QA Route 32 (Route 32 - Grass), each a Wild Encounter step (PhaseTarget,
-// Run, y 1), both Living dex and ticked for HG-Plan2, from the save's tile on Route 32, (474, 294), at 09:42 on a Monday.
+// no type, so hunted with its location's values), both Living dex and ticked for HG-Plan2, from the save's tile on Route 32, (474, 294), at 09:42 on a Monday.
 // QA Route 32's anchor is set on the save's tile first: the walk to its generated anchor, which comes south from Violet City,
 // meets a story trigger. The morning picks QA Route 30, whose step walks there; the first decision past 10:00 picks the
 // default, whose step walks back to (474, 294) and hunts Route 32's day species.
@@ -25,7 +25,7 @@ const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '547', '304']
 const R30_MORNING_DAY = ['16', '10', '11']
 const R32_DAY = ['69', '19', '179', '187']
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget', encounterType: 'Run', yRange: 1 })
+const stepOf = (phaseName: string): Record<string, unknown> => ({ eventName: WILD, phaseName, targetType: 'PhaseTarget' })
 const PLAN: Plan = { name: 'QA Morning', rules: [{ times: ['Morning'], weekdays: [], arguments: stepOf(R30.name) }], default: stepOf(R32.name), endWhenComplete: false }
 const FOLLOWS_TITLE = `HGSS — ${HANDLE}`
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\)/

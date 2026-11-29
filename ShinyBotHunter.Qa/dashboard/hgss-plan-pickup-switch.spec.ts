@@ -25,7 +25,7 @@ const FLEE = 'QA R33 flee'
 const PICKUP = 'QA R33 pickup'
 const PICKUP_SLOTS = [2, 3, 4, 5, 6]
 const stepOf = (phaseName: string, extra: Record<string, unknown> = {}): Record<string, unknown> =>
-  ({ eventName: WILD, phaseName, targetType: 'PhaseTarget', encounterType: 'Run', xRange: 3, ...extra })
+  ({ eventName: WILD, phaseName, targetType: 'PhaseTarget', ...extra })
 const PLAN: Plan = {
   name: 'QA Pickup', rules: [{ times: ['Morning'], weekdays: [], arguments: stepOf(FLEE, { trainType: 'None' }) }],
   default: stepOf(PICKUP, { trainType: 'Standard', targetLevel: 100, pickup: true }), endWhenComplete: false
