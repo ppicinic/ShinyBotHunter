@@ -4,7 +4,7 @@
 // - `anchor` (the default): no Plan action on RS and the RS plan refusal; the Sapphire picker; QA Route 101's fixed card at
 //   45, 45 and 10 before Run, with no time pill; the walk to the generated anchor (4, 2) and a spin there, five fled
 //   encounters, the card live.
-// - `no-route`: QA Route 110, at Route 110 · grass, is not reachable on foot from Route 101: the RS navigator's no-route line
+// - `no-route`: QA Route 110, at Route 110 - Grass, is not reachable on foot from Route 101: the RS navigator's no-route line
 //   and Waiting.
 // Run lines: `npx playwright test rs-milestone-anchor`; `$env:QA_RS_VARIANT = "no-route"; npx playwright test rs-milestone-anchor`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -22,12 +22,12 @@ import { backendLog, MINUTE, shutdown, startFrame } from './static'
 
 const ROM = 'SA-Wild'
 const VARIANT = variant(['anchor', 'no-route'] as const)
-// The fixtures, at Sapphire's Route 101 · grass and Route 110 · grass (Data/RS/milestones.json.gz), and the QA database's
+// The fixtures, at Sapphire's Route 101 - Grass and Route 110 - Grass (Data/RS/milestones.json.gz), and the QA database's
 // stored Route 101, which has no location.
 const QA_ROUTE101 = 'QA Route 101'
-const ROUTE101_NAME = 'Route 101 · grass'
+const ROUTE101_NAME = 'Route 101 - Grass'
 const QA_ROUTE110 = 'QA Route 110'
-const ROUTE110_NAME = 'Route 110 · grass'
+const ROUTE110_NAME = 'Route 110 - Grass'
 const STORED = 'Route 101'
 // Route 101's slot weights: Wurmple 20 + 10 + 10 + 5, Zigzagoon the same, Poochyena 4 + 4 + 1 + 1.
 const SHARES = [[265, 0.45], [263, 0.45], [261, 0.1]] as const
@@ -35,9 +35,6 @@ const PLAN_REFUSAL = 'Plan needs HasHuntPlans, which RS does not have.'
 // RsNavigatorEvent.WalkToAsync, with no route to the anchor.
 const NO_ROUTE = /\[Navigator\] stopped: No route back to the start tile (.+) from (.+)\.(.*)$/
 const ENCOUNTERS = 5
-
-// backend.log is written in the console's code page, so a milestone name's middle dot is matched by any one or two characters.
-const logged = (name: string): RegExp => new RegExp(`^${name.replace('·', '.{1,2}')}$`)
 
 // GET phaseinfo for the file: the saved rows, and at the location each row's share (in the rows' order) and the survive share.
 type Rows = { rows: { species: number; name: string; share: number | null }[]; survive: number | null; live: boolean }
@@ -116,7 +113,7 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
     if (VARIANT === 'no-route') {
       const runStart = await runRs(card, QA_ROUTE110)
       const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-      expect(hunt[1], `"hunting from the anchor" of ${ROUTE110_NAME}`).toMatch(logged(ROUTE110_NAME))
+      expect(hunt[1], `"hunting from the anchor" of ${ROUTE110_NAME}`).toBe(ROUTE110_NAME)
       expect(hunt.slice(2, 6), `"hunting from the anchor" of ${ROUTE110_NAME}: map, tile and how`).toEqual(['25', '14', '97', 'spin'])
       step(`no-route sentence: ${(await seen(NO_ROUTE, 1, 2 * MINUTE, { waiting: true })).line.trim()}`)
       await expect.poll(async () => (await dashboardState())?.eventState, { message: '"Waiting, no Complete"', timeout: MINUTE, intervals: [1000] })
@@ -158,7 +155,7 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
     // The hunt: the walk to (4, 2), a spin there, five fled encounters.
     const runStart = await runRs(card, QA_ROUTE101)
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt[1], '"hunting from the anchor": the location').toMatch(logged(ROUTE101_NAME))
+    expect(hunt[1], '"hunting from the anchor": the location').toBe(ROUTE101_NAME)
     expect(hunt.slice(2, 7), '"hunting from the anchor map 16 (4, 2)"').toEqual(['16', '4', '2', 'spin', 'generated'])
     await seen(OVER, ENCOUNTERS, 10 * MINUTE)
     const live = await route101()

@@ -36,7 +36,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new Dictionary<int, int> { [Caterpie] = 50, [Pidgey] = 40, [Metapod] = 10 }, Shares(route30, SlotCondition.Morning));
             Assert.Equal(new Dictionary<int, int> { [Pidgey] = 50, [Caterpie] = 35, [Metapod] = 15 }, Shares(route30, SlotCondition.Day));
             Assert.Equal(new Dictionary<int, int> { [Rattata] = 40, [Spinarak] = 30, [Hoothoot] = 30 }, Shares(route30, SlotCondition.Night));
-            Assert.Equal("Route 30 · grass", route30.Name);
+            Assert.Equal("Route 30 - Grass", route30.Name);
         }
 
         [Fact]
@@ -218,7 +218,7 @@ namespace ShinyBotHunter.Tests
 
             var tower = land.Single(m => m.Id == "332-land");
             Assert.Equal(bellTower, tower.Maps);
-            Assert.Equal("Bell Tower · cave", tower.Name);
+            Assert.Equal("Bell Tower - Cave", tower.Name);
             Assert.Single(land, m => m.Maps.Intersect(bellTower).Any());
         }
 

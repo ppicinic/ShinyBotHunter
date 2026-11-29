@@ -9,7 +9,7 @@ import {
 } from './milestones'
 
 // #525 Q1c, row hgss-rates-clock (FR-27, FR-28, FR-30, FR-32, FR-41; B4b and B4c), on the saved milestone QA Route 32 at
-// Route 32 · grass (#621 R8b1). The card's rows change at the first decision past a time-of-day boundary, with no move;
+// Route 32 - Grass (#621 R8b1). The card's rows change at the first decision past a time-of-day boundary, with no move;
 // `20` also checks the not-live card, the night rod card (QA Good Rod at 67-goodrod, a card only) and a restart.
 const VARIANT = variant(['20', '4', '10'] as const)
 const HANDLE = 'HG-Clock'

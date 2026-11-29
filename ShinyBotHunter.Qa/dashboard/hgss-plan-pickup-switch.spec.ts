@@ -1,9 +1,9 @@
 // hgss-plan-pickup-switch (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #621 R8c2): a plan
 // switching from a flee step to a training step with Pickup at a time boundary, and a follows card moving with it. On
 // HG-PlanPickup (hgss.qa-pickup-held: Route 33 path tile (460, 472) facing Down, Typhlosion Lv 37 leading, five Aipom with
-// Pickup in slots 2 to 6, each holding an item) at 09:54 on a Monday. Plan QA Pickup: rule Morning -> QA R33 flee (Route 33 ·
-// grass, PhaseTarget, Run, no training), default QA R33 pickup (Route 33 · grass, PhaseTarget, Run, Standard to 100, Pickup),
-// both Living dex and ticked for the file, started through Bot Control's Plan action. Each step walks to Route 33 · grass's
+// Pickup in slots 2 to 6, each holding an item) at 09:54 on a Monday. Plan QA Pickup: rule Morning -> QA R33 flee (Route 33 -
+// Grass, PhaseTarget, Run, no training), default QA R33 pickup (Route 33 - Grass, PhaseTarget, Run, Standard to 100, Pickup),
+// both Living dex and ticked for the file, started through Bot Control's Plan action. Each step walks to Route 33 - Grass's
 // generated anchor (460, 473) at its Init. The flee step's decisions visit no Pickup; the first decision past 10:00 ends its
 // hunt between battles, and the pickup step's first decision takes the five items in slot order before any encounter. The
 // switch takes nothing: the items are collected by the next Pickup step's decision.
@@ -30,7 +30,7 @@ const PLAN: Plan = {
   name: 'QA Pickup', rules: [{ times: ['Morning'], weekdays: [], arguments: stepOf(FLEE, { trainType: 'None' }) }],
   default: stepOf(PICKUP, { trainType: 'Standard', targetLevel: 100, pickup: true }), endWhenComplete: false
 }
-// Route 33 · grass's generated anchor (milestones.json.gz, 37-land): (460, 473), run left-right ±6.
+// Route 33 - Grass's generated anchor (milestones.json.gz, 37-land): (460, 473), run left-right ±6.
 const ANCHOR = ['37', '460', '473']
 const R33_MACRO = /^M\.Right\.466\.\d+(:\S+)?;M\.Left\.454\.\d+$/
 // HG Route 33 in the morning: Hoppip, Rattata, Spearow, Zubat; by day: Hoppip, Rattata, Spearow.
@@ -75,7 +75,7 @@ test('hgss-plan-pickup-switch: flee to train with Pickup at 10:00, the items tak
     const runStart = await startPlan(card, PLAN.name)
     const anchors = (): string[][] => backendLog().filter((l) => ANCHOR_HUNT.test(l)).map((l) => fields(ANCHOR_HUNT, l))
     await expect.poll(() => anchors().length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
-    expect(anchors(), 'the steps\' anchor lines at Start').toEqual([0, 1].map(() => ['Route 33 · grass', ...ANCHOR, 'run left-right ±6', 'generated']))
+    expect(anchors(), 'the steps\' anchor lines at Start').toEqual([0, 1].map(() => ['Route 33 - Grass', ...ANCHOR, 'run left-right ±6', 'generated']))
     expect(fields(PLAN_PICK, (await seen(PLAN_PICK, 1, MINUTE)).line), 'the morning pick').toEqual([PLAN.name, 'Monday', '9', FLEE])
     expect(fields(START_TILE, (await seen(START_TILE, 1, MINUTE)).line), 'the flee step\'s start tile').toEqual(['37', '460', '472', 'Down'])
     const from1 = RUN_FROM.exec((await seen(RUN_FROM, 1, 2 * MINUTE)).line)!

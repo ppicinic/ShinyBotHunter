@@ -10,7 +10,7 @@ import {
 } from './milestones'
 
 // #525 Q1c, row hgss-rates-repel (FR-26, FR-27, FR-29; B4a to B4c). `run`: the Repel counter through a Run hunt and its
-// close; `spin`: the counter unchanged across 90 s of turning. On the saved milestone QA Route 32 at Route 32 · grass (#621 R8b1).
+// close; `spin`: the counter unchanged across 90 s of turning. On the saved milestone QA Route 32 at Route 32 - Grass (#621 R8b1).
 const VARIANT = variant(['run', 'spin'] as const)
 const HANDLE = 'HG-Repel'
 const MILESTONE = 'QA Route 32'

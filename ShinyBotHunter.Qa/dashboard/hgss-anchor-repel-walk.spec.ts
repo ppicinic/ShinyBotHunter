@@ -1,6 +1,6 @@
 // hgss-anchor-repel-walk (docs/specs/hunt-plans-and-milestone-builder.md, QA; #525 Q1b, plan scenario 10; #621 R8b1): C5
 // (#562) and its expected result from the 2026-11-25 addition, on a plain Wild Encounter, since a plan step walks with the
-// same Init anchor walk (R6b). The saved milestone QA Route 30 at Route 30 · grass, hunted from the save's tile on Route 32,
+// same Init anchor walk (R6b). The saved milestone QA Route 30 at Route 30 - Grass, hunted from the save's tile on Route 32,
 // (474, 294), at noon, with the Repel counter written to 8 steps (QA_REPEL_STEPS overrides it) with the bot idle: "Repel's
 // effect wore off..." comes up during the walk to the generated anchor, is closed with one A, and the walk carries on to
 // Route 30's anchor (547, 304) with no park.
@@ -47,7 +47,7 @@ test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed
     await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 1 })
     // The Start walks from the save's tile to the generated anchor.
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 · grass', '34', '547', '304', 'run up-down ±6', 'generated'])
+    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±6', 'generated'])
 
     // The box, seen by the navigator at a segment's end or from the stall path, then the one close.
     await seen(NAV_REPEL, 1, 5 * MINUTE)

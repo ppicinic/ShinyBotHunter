@@ -47,7 +47,7 @@ namespace ShinyBotHunter.Tests
                 var loaded = MilestoneFile.Load(directory);
 
                 Assert.Equal(
-                    ["Route 30 · grass", "Route 30 · old rod", "Dark Cave (Route 31 side) · cave", "Bell Tower · cave"],
+                    ["Route 30 - Grass", "Route 30 - Old Rod", "Dark Cave (Route 31 side) - Cave", "Bell Tower - Cave"],
                     loaded[RomVersion.HeartGold].Select(m => m.Name));
                 Assert.Equal(new Slot(0, 16, 3, 3, 20, SlotCondition.Morning), loaded[RomVersion.HeartGold][0].Slots[0]);
             }
@@ -70,8 +70,8 @@ namespace ShinyBotHunter.Tests
 
                 Assert.Equal(["34-land", "34-oldrod", "176-land", "332-land"], a.Select(m => m.Id));
                 Assert.Equal(a.Select(m => m.Id), b.Select(m => m.Id));
-                Assert.Equal("Route Thirty · grass", b[0].Name);
-                Assert.Equal("Tin Tower · cave", b[3].Name);
+                Assert.Equal("Route Thirty - Grass", b[0].Name);
+                Assert.Equal("Tin Tower - Cave", b[3].Name);
                 Assert.NotEqual(a[0].Name, b[0].Name);
             }
             finally

@@ -161,7 +161,7 @@ function LocationSelect({ value, onChange, locations, suggested, placeholder }: 
     <select value={value} onChange={(e) => onChange(e.target.value)} className={`flex-1 min-w-0 ${SELECT}`}>
       {placeholder && <option value="">{placeholder}</option>}
       {byModality(locations).map(([modality, group]) => (
-        <optgroup key={modality} label={modality}>
+        <optgroup key={modality} label={modality.replace(/\B([A-Z])/g, ' $1')}>
           {group.map((l) => (
             <option key={l.id} value={l.id}>{l.id === suggested ? `${l.name} (suggested)` : l.name}</option>
           ))}

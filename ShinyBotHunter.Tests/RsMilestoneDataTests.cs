@@ -40,7 +40,7 @@ namespace ShinyBotHunter.Tests
                 var route101 = Find(version, "16-land");
 
                 Assert.Equal(new Dictionary<int, int> { [Wurmple] = 45, [Zigzagoon] = 45, [Poochyena] = 10 }, Shares(route101));
-                Assert.Equal("Route 101 · grass", route101.Name);
+                Assert.Equal("Route 101 - Grass", route101.Name);
             }
         }
 
@@ -79,7 +79,7 @@ namespace ShinyBotHunter.Tests
 
             var milestone = Find(RomVersion.Ruby, "6151-land");
 
-            Assert.Equal("Granite Cave 1F · cave", milestone.Name);
+            Assert.Equal("Granite Cave 1F - Cave", milestone.Name);
             Assert.Equal(new Anchor(6151, 37, 11, 0, 0), milestone.Anchor);
             Assert.Equal(Constant.MAP_Grass, maps.GetMap(6151, true)[11, 37]);
         }
@@ -205,16 +205,16 @@ namespace ShinyBotHunter.Tests
 
             var cavern = land.Single(m => m.Id == "6172-land");
             Assert.Equal(seafloor, cavern.Maps);
-            Assert.Equal("Seafloor Cavern · cave", cavern.Name);
+            Assert.Equal("Seafloor Cavern - Cave", cavern.Name);
             Assert.Single(land, m => m.Maps.Intersect(seafloor).Any());
         }
 
         [Fact]
         public void LandWord_FromTheMapType()
         {
-            Assert.Equal("Route 111 · grass", Find(RomVersion.Ruby, "26-land").Name);
-            Assert.Equal("New Mauville Inside · cave", Find(RomVersion.Ruby, "6197-land").Name);
-            Assert.Equal("Mt. Pyre 1F, 2F and 3F · cave", Find(RomVersion.Ruby, "6159-land").Name);
+            Assert.Equal("Route 111 - Grass", Find(RomVersion.Ruby, "26-land").Name);
+            Assert.Equal("New Mauville Inside - Cave", Find(RomVersion.Ruby, "6197-land").Name);
+            Assert.Equal("Mt. Pyre 1F, 2F and 3F - Cave", Find(RomVersion.Ruby, "6159-land").Name);
         }
 
         [Fact]

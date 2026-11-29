@@ -304,7 +304,7 @@ namespace ShinyBotHunter.Tests
             state.State.Push(EventState.ReturnToStart);
             state.State.Push(EventState.Waiting);
 
-            bool goesOn = OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 · grass");
+            bool goesOn = OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass");
 
             Assert.Equal(stoppedForTrainer, goesOn);
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
@@ -743,7 +743,7 @@ namespace ShinyBotHunter.Tests
         {
             List<string> sent = [];
 
-            bool result = await OrchestratorEvent.TellIfCompleteAsync(told, complete, () => "Route 30 · grass is complete on fake.nds.",
+            bool result = await OrchestratorEvent.TellIfCompleteAsync(told, complete, () => "Route 30 - Grass is complete on fake.nds.",
                 s => { sent.Add(s); return Task.CompletedTask; });
 
             Assert.Equal(toldAfter, result);
@@ -757,7 +757,7 @@ namespace ShinyBotHunter.Tests
         {
             List<string> sent = [];
             Func<string, Task> tell = s => { sent.Add(s); return Task.CompletedTask; };
-            Func<string> sentence = () => "Route 30 · grass is complete on fake.nds.";
+            Func<string> sentence = () => "Route 30 - Grass is complete on fake.nds.";
 
             bool? stepA = await OrchestratorEvent.TellIfCompleteAsync(null, false, sentence, tell);
             stepA = await OrchestratorEvent.TellIfCompleteAsync(stepA, true, sentence, tell);
@@ -771,7 +771,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Tell_SendThrows_TheHuntGoesOn()
         {
-            await OrchestratorEvent.TellAsync(_ => throw new System.Threading.Channels.ChannelClosedException(), "Route 30 · grass is complete on fake.nds.");
+            await OrchestratorEvent.TellAsync(_ => throw new System.Threading.Channels.ChannelClosedException(), "Route 30 - Grass is complete on fake.nds.");
         }
     }
 }

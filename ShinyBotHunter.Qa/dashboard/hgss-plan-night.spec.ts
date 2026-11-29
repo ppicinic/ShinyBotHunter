@@ -1,6 +1,6 @@
 // hgss-plan-night (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2): a plan
-// started through Bot Control's Plan action. Plan QA Night: rule Night -> QA Route 30 (Route 30 · grass), default QA Route 32
-// (Route 32 · grass), each a Wild Encounter step (PhaseTarget, Run, y 1), both milestones Living dex and ticked for HG-Plan,
+// started through Bot Control's Plan action. Plan QA Night: rule Night -> QA Route 30 (Route 30 - Grass), default QA Route 32
+// (Route 32 - Grass), each a Wild Encounter step (PhaseTarget, Run, y 1), both milestones Living dex and ticked for HG-Plan,
 // from the save's tile on Route 32, (474, 294).
 // `night` (the default), 19:48 on a Sunday: a 2-encounter hunt at the stored Route 33 where the bot stands, then the plan: QA
 // Route 32 from its anchor set on the save's tile (the walk south to the generated anchor meets a story trigger) until the
@@ -114,7 +114,7 @@ test(`hgss-plan-night ${which}: three milestones in one follows window, the swit
       // One anchor line per step at Start, the rule's first.
       await expect.poll(() => anchorLines(logAtRun).length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
       expect(anchorLines(logAtRun), 'the anchor lines at Start').toEqual([
-        ['Route 30 · grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 · grass', ...R32.at, 'run up-down ±1', 'set on this file']
+        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', ...R32.at, 'run up-down ±1', 'set on this file']
       ])
       expect(fields(PLAN_PICK, (await seen(PLAN_PICK, 1, MINUTE)).line), 'the first pick').toEqual([PLAN.name, WEEKDAYS[runClock.weekday], '19', R32.name])
       expect(fields(START_TILE, (await seen(START_TILE, tilesBefore + 1, MINUTE)).line).slice(0, 3), 'the first step\'s start tile').toEqual(R32.at)
@@ -207,7 +207,7 @@ test(`hgss-plan-night ${which}: three milestones in one follows window, the swit
       const runStart = await startPlan(card, PLAN.name)
       await expect.poll(() => anchorLines(0).length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
       expect(anchorLines(0), 'the anchor lines at Start').toEqual([
-        ['Route 30 · grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 · grass', '36', '458', '339', 'run up-down ±7', 'generated']
+        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', '36', '458', '339', 'run up-down ±7', 'generated']
       ])
       // The first pick before any walk: the rule's step, whose Init captures the save's tile and walks from it.
       const pick = await seen(PLAN_PICK, 1, MINUTE)

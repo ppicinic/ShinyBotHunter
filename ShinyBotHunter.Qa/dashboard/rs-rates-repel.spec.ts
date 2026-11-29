@@ -1,6 +1,6 @@
 // rs-rates-repel (docs/specs/hunt-plans-and-milestone-builder.md, QA row rs-rates-repel; FR-26a, FR-29 on RS; #525 Q1d;
 // reworked for a saved milestone with a location, #621 R8b2), on SA-Wild (Sapphire rev 2) with the pristine rs.qa-route101 save
-// and rs-wild.ts's frame. QA Route 101, Living dex at Route 101 · grass and ticked for SA-Wild. With the bot idle the lead's
+// and rs-wild.ts's frame. QA Route 101, Living dex at Route 101 - Grass and ticked for SA-Wild. With the bot idle the lead's
 // level is written to 4 and the Repel counter to 30: every Route 101 slot (Lv 2 or 3) is cancelled, so the endpoint gives all
 // three rows "blocked by Repel" and live, and the card draws none of them. A Run hunt from an anchor set on the start tile (y range 1) closes "REPEL's effect wore off" with
 // one A and carries on (PR #592); then a battle, and the card back at 45, 45 and 10. Run line: `npx playwright test rs-rates-repel`.
@@ -18,15 +18,15 @@ import { backendLog, MINUTE, shutdown, startFrame } from './static'
 
 const ROM = 'SA-Wild'
 const ROUTE101 = 'QA Route 101'
-const ROUTE101_NAME = 'Route 101 · grass'
+const ROUTE101_NAME = 'Route 101 - Grass'
 // Above every Route 101 slot's Lv 2 or 3, so the game's Repel and RsRates cancel them all.
 const LEAD_LEVEL = 4
 const REPEL_STEPS = 30
 // Route 101's slot weights: Wurmple 20 + 10 + 10 + 5, Zigzagoon the same, Poochyena 4 + 4 + 1 + 1.
 const SHARES = [[265, 0.45], [263, 0.45], [261, 0.1]] as const
 const BLOCKED = 'blocked by Repel'
-// backend.log is written in the console's code page, so the middle dot and the ± are matched by any one or two characters.
-const logged = (text: string): RegExp => new RegExp(`^${text.replace('·', '.{1,2}').replace('±', '.{1,2}')}$`)
+// backend.log is written in the console's code page, so the ± is matched by any one or two characters.
+const logged = (text: string): RegExp => new RegExp(`^${text.replace('±', '.{1,2}')}$`)
 
 type MilestoneRow = { species: number; name: string; share: number | null; reason: string | null }
 type Rows = { rows: MilestoneRow[]; survive: number | null; live: boolean }
@@ -62,7 +62,7 @@ async function readCard(page: Page): Promise<CardView> {
 // The card for a server answer (PhaseCard): a row at a zero share is not drawn, the others with their share under the name.
 const drawn = (r: Rows): string[] => r.rows.filter((x) => x.share !== 0).map((x) => `${x.name.toLowerCase()} ${((x.share ?? 0) * 100).toFixed(1)} %`)
 
-/** The RS card's one form: Route 101 · grass, ShinyTarget, Run with y range 1, then Run; returns the click's ISO time. */
+/** The RS card's one form: Route 101 - Grass, ShinyTarget, Run with y range 1, then Run; returns the click's ISO time. */
 async function runRs(card: Locator): Promise<string> {
   const select = card.getByTestId('param-PhaseName').locator('select')
   await expect(select.locator(`option[value="${ROUTE101}"]`), `${ROUTE101} is not offered`).toBeAttached({ timeout: 30_000 })

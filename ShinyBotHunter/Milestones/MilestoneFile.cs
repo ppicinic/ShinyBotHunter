@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Milestones
 
             return versions.ToDictionary(
                 v => v.Key,
-                v => (IReadOnlyList<Milestone>)v.Value.Select(m => m with { Name = $"{Place(m, names)} · {Word(m)}" }).ToList());
+                v => (IReadOnlyList<Milestone>)v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList());
         }
 
         // A merged milestone is named only from Groups, so a missing group entry is an error, not its first floor's name.
@@ -34,13 +34,13 @@ namespace ShinyBotHunter.Milestones
 
         internal static string Word(Milestone milestone) => milestone.Modality switch
         {
-            Modality.Land => milestone.HasGrass ? "grass" : "cave",
-            Modality.Surf => "surf",
-            Modality.OldRod => "old rod",
-            Modality.GoodRod => "good rod",
-            Modality.SuperRod => "super rod",
-            Modality.RockSmash => "rock smash",
-            Modality.Headbutt => "headbutt",
+            Modality.Land => milestone.HasGrass ? "Grass" : "Cave",
+            Modality.Surf => "Surf",
+            Modality.OldRod => "Old Rod",
+            Modality.GoodRod => "Good Rod",
+            Modality.SuperRod => "Super Rod",
+            Modality.RockSmash => "Rock Smash",
+            Modality.Headbutt => "Headbutt",
             _ => throw new ArgumentOutOfRangeException(nameof(milestone), milestone.Modality, null)
         };
     }

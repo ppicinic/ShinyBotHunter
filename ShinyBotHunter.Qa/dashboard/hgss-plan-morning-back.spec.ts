@@ -1,6 +1,6 @@
 // hgss-plan-morning-back (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #525 Q1b, #621 R8c2):
 // a Start just before a time boundary and off the rule's anchor, through Bot Control's Plan action. Plan QA Morning: rule
-// Morning -> QA Route 30 (Route 30 · grass), default QA Route 32 (Route 32 · grass), each a Wild Encounter step (PhaseTarget,
+// Morning -> QA Route 30 (Route 30 - Grass), default QA Route 32 (Route 32 - Grass), each a Wild Encounter step (PhaseTarget,
 // Run, y 1), both Living dex and ticked for HG-Plan2, from the save's tile on Route 32, (474, 294), at 09:42 on a Monday.
 // QA Route 32's anchor is set on the save's tile first: the walk to its generated anchor, which comes south from Violet City,
 // meets a story trigger. The morning picks QA Route 30, whose step walks there; the first decision past 10:00 picks the

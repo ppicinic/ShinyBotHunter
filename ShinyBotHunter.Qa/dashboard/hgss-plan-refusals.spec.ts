@@ -35,11 +35,11 @@ const STARTS: { name: string; rules: ReturnType<typeof ruleOf>[]; default: Recor
   },
   {
     name: 'QA Refuse Surf', rules: [ruleOf(step33({ phaseName: SURF }))], default: WAIT,
-    sentence: 'Rule 1: Route 32 · surf: no hunt yet.'
+    sentence: 'Rule 1: Route 32 - Surf: no hunt yet.'
   },
   {
     name: 'QA Refuse Headbutt', rules: [ruleOf({ eventName: WILD, phaseName: R33, targetType: 'PhaseTarget', encounterType: 'Headbutt' })], default: WAIT,
-    sentence: 'Rule 1: Route 33 · grass is not hunted with Headbutt.'
+    sentence: 'Rule 1: Route 33 - Grass is not hunted with Headbutt.'
   },
   { name: 'QA Refuse Archived', rules: [ruleOf(step33({ phaseName: ARCHIVED }))], default: WAIT, sentence: `Rule 1: ${ARCHIVED} is archived.` },
   { name: 'QA Refuse Unticked', rules: [ruleOf(step33({ phaseName: UNTICKED }))], default: WAIT, sentence: `Rule 1: ${UNTICKED} is not ticked for ${HANDLE}.` }
