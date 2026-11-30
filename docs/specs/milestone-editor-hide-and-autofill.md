@@ -93,6 +93,26 @@ The owner, 2026-11-29, on the 63 HGSS surf locations that have no hunting spot: 
 
 Tasks: **H6** generates the spots and commits the regenerated data (the generator under `Scripts/Milestones/`, `Data/HGSS/milestones.json.gz`, their tests); no dependency. **H7** is S-3 (`Service/BotService.cs`, `Milestones/Milestone.cs`, tests, one scenario that walks to a surf spot and hunts); it depends on H4 and H6. End QA adds that one scenario.
 
+## Sound entries in the game data (added 2026-11-29)
+
+The owner, 2026-11-29, on how Hoenn Sound and Sinnoh Sound are handled: "sound species I think should be its own game data entry in its own section (unsure if sound applies to more than grass) but probably something like Route 32 - Grass - Sinnoh Sound". On reading whether the radio is playing: "this is something we can add later, but the game data entries should be now."
+
+From the generated data: all 90 HGSS land locations (49 grass, 41 cave) have Hoenn Sound and Sinnoh Sound slots, and no other kind of location has any. In 89 of the 90 the sound species are in no other slot of the location.
+
+| # | Requirement |
+|---|---|
+| N-1 | The HGSS game data gains, for each land location, a Hoenn Sound entry and a Sinnoh Sound entry: "<place> - <Kind> - Hoenn Sound", "<place> - <Kind> - Sinnoh Sound" (180 entries per version). An entry's table is the location's table with that sound playing: slots 2 to 5 are the two sound species, the other slots follow the time of day as on the plain entry. |
+| N-2 | The location dropdown lists the sound entries in their own section, after the plain ones, never mixed into Land. |
+| N-3 | The plain entry no longer carries the sound species: "New from game data" does not seed them there, and its shares are computed with no sound, as today. |
+| N-4 | A milestone at a sound entry seeds that entry's species, and its shares on the card are computed with that sound on. Attaching a milestone to a sound entry is the operator saying the radio is tuned; the bot does not tune the radio and does not read whether a sound is playing. Both are a later feature. The guide says so in one sentence where the sound entries are described. |
+| N-5 | A sound entry is hunted exactly as its plain entry is: the same generated hunting spot, the same fill of Encounter Type and ranges, the same refusals. A land location with no spot has sound entries with no spot. |
+| N-6 | A saved milestone already attached to a plain entry is not changed. Rows for sound species it already holds stay as rows; on the card they are drawn with no share, as a species the location does not have is today. |
+| N-7 | Ruby and Sapphire, and the other kinds of location, are unchanged. |
+
+Not known, and not needed for the entries: whether a tuned sound keeps playing through a run of encounters and a walk to the spot. It is the first reading of the later radio feature.
+
+Tasks: **H9** is N-1 to N-7 (the generator and the regenerated data, the location's identity and name, the rates with a sound on, the dropdown section, tests, the seed and editor scenarios). The plan fixes the files and proposes a split if it passes the tripwire.
+
 ## Non-functional
 
 - NF-1: Encounters an hour do not fall (feature doc, NFR-1). A-4 changes which range a hunt uses only when the operator typed a different one.
@@ -149,3 +169,4 @@ None blocking. The owner's answers to the defaults above are welcome before or d
 
 - 2026-11-29: Drafted from the owner's requests of the same day and the agreed mock.
 - 2026-11-29: Surf hunting spots added (S-1 to S-4, tasks H6 and H7), on the owner's word.
+- 2026-11-29: Sound entries in the game data added (N-1 to N-7, task H9), on the owner's word.
