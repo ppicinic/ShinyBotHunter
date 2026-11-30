@@ -159,6 +159,25 @@ export interface PhaseInfo {
   // Set on this milestone, used on every game file before the generated spot; null or absent when none. Written only by the
   // anchor routes: a Save keeps the stored one whatever it posts.
   anchor?: MilestoneAnchor | null
+  // At a headbutt location, the tree chosen per game file; null or absent when none. Written only by the tree routes.
+  trees?: TreeChoice[] | null
+}
+
+// Matches C# TreeChoice (Goal.cs): tree is the 0-based index in the location's tree list, shown as tree + 1.
+export interface TreeChoice {
+  gameFile: string
+  tree: number
+}
+
+// GET /api/milestones/{game}/{name}/trees?pos=N, a row of TreeOption (HeadbuttTrees.cs) with the species by name: the trees
+// with a stand, useful first. kind is null for a tree that gives no Pokémon on this file, and species is then empty.
+export interface TreeOption {
+  tree: number
+  kind: 'CommonTree' | 'RareTree' | 'SecretTree' | null
+  species: string[]
+  stand: Anchor
+  facing: MilestoneAnchor['facing']
+  useful: boolean
 }
 
 // Returned by GET /api/phaseinfo/{game}/{phase}[/{gameFileName}]
@@ -273,8 +292,12 @@ export interface PickerMilestone {
   complete: boolean
   // Where the hunt starts on this file; null is hunted where the bot stands.
   anchor: Anchor | null
-  // True when the anchor is set on this milestone, false when it is the generated one.
+  // True when the anchor is set on this milestone, false when it is the generated one; at a headbutt location, true when
+  // the tree is chosen for this file.
   anchorSet: boolean
+  // At a headbutt location the tree in use, chosen or automatic (0-based); null elsewhere, and with no trainer ID read and
+  // none chosen. A chosen tree with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
+  tree?: number | null
 }
 
 export interface BotMilestones {

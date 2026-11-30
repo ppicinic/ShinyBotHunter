@@ -704,8 +704,9 @@ export const rowsFor = (handle: string, milestone: string, sinceIso: string): Ro
 // and when a Wait's poll picks a step; and the Wait parked when the clock has not moved.
 export const PLAN_PICK = /\[Plan\] (.+?): (\w+) (\d+)h picks (.+?)\s*$/
 export const PLAN_STALE = /\[Plan\] (.+?): the in-game clock stayed at (\w+) (\d+)h for (\d+) minutes; waiting for Resume\./
-// BotService, at Start with an anchor (FR-23): `set on this milestone` or `generated` at the end.
-export const ANCHOR_HUNT = /\[BotService\] (.+?): hunting from the anchor map (\d+) \((\d+), (\d+)\), (.*) \((set on this milestone|generated)\)\s*$/
+// BotService, at Start with an anchor (FR-23): `set on this milestone`, `chosen for this file` (a headbutt tree, E-11) or
+// `generated` at the end.
+export const ANCHOR_HUNT = /\[BotService\] (.+?): hunting from the anchor map (\d+) \((\d+), (\d+)\), (.*) \((set on this milestone|chosen for this file|generated)\)\s*$/
 // OrchestratorEvent at Init: where the hunt starts, after any walk to the anchor.
 export const START_TILE = /\[Orchestrator\] Start tile captured: map=(\d+) \((-?\d+),(-?\d+)\) facing=(\w+)/
 // BotService, a headbutt milestone's trainer ID (B1h).

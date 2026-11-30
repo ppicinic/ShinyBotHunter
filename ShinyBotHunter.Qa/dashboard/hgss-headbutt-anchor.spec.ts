@@ -1,11 +1,11 @@
 import * as fs from 'fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import { parseFr11 } from './headbutt'
 import { API, backendLog, MINUTE, readTile } from './static'
 import {
-  ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, launchHgss, phaseInfo, putMilestone, rowsFor, saveOf, seen, shutdown,
-  stageCopy, startFrame, startWild, subscribe, teardown, teachMove, TRAINER_ID, writeLeadExtension, type Frame
+  ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, launchHgss, milestoneDoc, phaseInfo, putMilestone, rowsFor, saveOf, seen,
+  shutdown, stageCopy, startFrame, startWild, subscribe, teardown, teachMove, TRAINER_ID, WILD, writeLeadExtension, type Frame
 } from './milestones'
 
 // #525 Q1c: FR-21 in a hunt (B1h-b checks 1, 3 and 6) and a headbutt card with no share, at Violet City's headbutt
@@ -13,6 +13,8 @@ import {
 // one-time story NPC ("Wait up! What's the hurry?", script 3) at (475, 305), which the navigator does not handle. The
 // Violet City stand no longer exercises the walk with no Rock Smash (B1h-c, #572), so that check has no emulator scenario now.
 // On the saved milestone QA Violet Headbutt at Violet City - Headbutt, Living dex (#621 R8b1).
+// #678 E-9 to E-12: the Milestone Editor lists bot #0's trees, Pick saves Violet City's tree for the file, Bot Control's line
+// and a Start use it with no trainer ID read, and Clear, with no bot running, gives the automatic choice back.
 const HANDLE = 'HG-Headbutt2'
 const MILESTONE = 'QA Violet Headbutt'
 const CARD = `HGSS — ${MILESTONE} (${HANDLE})`
@@ -26,11 +28,43 @@ const SPECIES = ['163', '204', '102']
 const FR11 = /\[Headbutt\] start=script/
 const HEADBUTT_SCRIPT = 10014
 const MOVE_HEADBUTT = 29
+const NONE_CHOSEN = "No tree chosen: each game file's tree is chosen at Start from its trainer ID."
 
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 
-test('HGSS headbutt anchor: the trainer ID picks Violet City\'s stand, the walk there, three headbutt battles', async () => {
-  test.setTimeout(25 * MINUTE)
+// RAM-only set-up with the bot idle: full HP, and Headbutt in the lead Metapod's empty fourth move slot (no QA save on this
+// PC has a Headbutt user). The cached party read is dropped and the page reloaded, so the form offers Headbutt.
+async function teachHeadbutt(admin: Page): Promise<void> {
+  await writeLeadExtension({ hp: 30 })
+  await teachMove(1, 3, MOVE_HEADBUTT, 15)
+  expect((await fetch(`${API}/bot/getParty/0`)).ok, 'the party reload').toBe(true)
+  await admin.reload()
+  await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+}
+
+// The Milestone Editor on the milestone; returns its Anchor section.
+async function openEditor(admin: Page): Promise<Locator> {
+  await admin.getByRole('button', { name: 'Milestone Editor', exact: true }).click()
+  const selects = admin.getByRole('heading', { name: 'Select Milestone', exact: true }).locator('xpath=following-sibling::div[1]').locator('select')
+  await selects.first().selectOption('HGSS')
+  await selects.nth(1).selectOption(MILESTONE)
+  const section = admin.getByTestId('editor-anchor')
+  await expect(section, `${MILESTONE}'s Anchor section`).toBeVisible({ timeout: 30_000 })
+  return section
+}
+
+// Bot Control's anchor line on the Wild Encounter form with the milestone picked, without a Run.
+async function anchorLine(card: Locator): Promise<Locator> {
+  await card.page().getByRole('button', { name: 'Bot Control', exact: true }).click()
+  await card.getByRole('button', { name: WILD, exact: true }).click()
+  const select = card.getByTestId('param-PhaseName').locator('select').last()
+  await expect(select.locator(`option[value="${MILESTONE}"]`), `${MILESTONE} is not offered`).toBeAttached({ timeout: 30_000 })
+  await select.selectOption(MILESTONE)
+  return card.getByTestId('milestone-anchor')
+}
+
+test('HGSS headbutt anchor: a picked tree, then the trainer ID picks Violet City\'s stand, the walk there, three headbutt battles', async () => {
+  test.setTimeout(45 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
   try {
@@ -40,29 +74,88 @@ test('HGSS headbutt anchor: the trainer ID picks Violet City\'s stand, the walk 
     expect((await subscribe({ game: 'HGSS', phase: MILESTONE, gameName: HANDLE })).status, 'the fixed card').toBeLessThan(300)
     const fixed: Page = await cardWindow(frame.app!, CARD)
     const pages = { admin, card: fixed }
-    const card = await launchHgss(admin, HANDLE)
+    let card = await launchHgss(admin, HANDLE)
     expect(await readTile(), 'not the save\'s start tile').toEqual({ map: 36, x: 474, y: 294, facing: 'up' })
 
-    // 1. RAM-only set-up with the bot idle: full HP, and Headbutt in the lead Metapod's empty fourth move slot (no QA save on
-    // this PC has a Headbutt user). The cached party read is dropped and the page reloaded, so the form offers Headbutt.
-    await writeLeadExtension({ hp: 30 })
-    await teachMove(1, 3, MOVE_HEADBUTT, 15)
-    expect((await fetch(`${API}/bot/getParty/0`)).ok, 'the party reload').toBe(true)
-    await admin.reload()
-    await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+    // 1. The set-up; the party must hold Headbutt before the tree list is read.
+    await teachHeadbutt(admin)
 
-    // 2. Start: the trainer ID line, then the hunt from the generated stand.
+    // 2. The Milestone Editor (E-9, E-10): no Run, Spin or Set anchor here; bot #0's trees from its trainer ID, Violet City's
+    // stand useful and ahead of every not useful tree; Pick saves it for the file, and Bot Control's line names it.
+    let section = await openEditor(admin)
+    await expect(section).toContainText(NONE_CHOSEN)
+    await expect(section.getByRole('radio'), 'a Run or Spin choice at a headbutt location').toHaveCount(0)
+    await expect(section.getByRole('button', { name: 'Set anchor here', exact: true }), 'Set anchor here at a headbutt location').toHaveCount(0)
+    const idsListed = count(TRAINER_ID)
+    await section.locator('select').selectOption('0')
+    const rows = section.getByTestId('tree-row')
+    await expect(rows.first(), 'the tree list').toBeVisible({ timeout: 30_000 })
+    const listed = TRAINER_ID.exec((await seen(TRAINER_ID, idsListed + 1, MINUTE)).line)!
+    expect([listed[1], listed[2]], 'the tree list\'s trainer ID line').toEqual(TRAINER)
+    const cells = async (id: string): Promise<string[]> => (await rows.getByTestId(id).allTextContents()).map((t) => t.trim())
+    const [numbers, kinds, stands] = [await cells('tree-number'), await cells('tree-kind'), await cells('tree-stand')]
+    step(`trees: ${numbers.map((n, i) => `${n} ${kinds[i]} ${stands[i]}`).join('; ')}`)
+    const at = stands.indexOf(`(${STAND[1]}, ${STAND[2]}) facing Down`)
+    expect(at, `no tree stood on from (${STAND[1]}, ${STAND[2]}) facing Down`).toBeGreaterThanOrEqual(0)
+    expect(kinds[at], 'Violet City\'s stand').not.toContain('not useful')
+    const firstUseless = kinds.findIndex((k) => k.includes('not useful'))
+    expect(firstUseless < 0 ? [] : kinds.slice(firstUseless).filter((k) => !k.includes('not useful')), 'a useful tree after a not useful one').toEqual([])
+    const tree = Number(numbers[at])
+    await rows.nth(at).getByRole('button', { name: 'Pick', exact: true }).click()
+    await expect(section).toContainText(`Trees chosen: ${HANDLE} tree ${tree}`, { timeout: 10_000 })
+    await expect(section).toContainText(`Saved. Tree ${tree} for ${HANDLE}.`)
+    await expect(rows.nth(at), 'the picked row').toContainText(`chosen for ${HANDLE}`)
+    await expect(rows.nth(at).getByRole('button', { name: 'Clear', exact: true }), 'the picked row\'s Clear').toBeVisible()
+    expect(milestoneDoc('HGSS', MILESTONE)?.Trees, `${MILESTONE}'s stored Trees after the Pick`).toEqual([{ GameFile: HANDLE, Tree: tree - 1 }])
+    const standLine = `Anchor: map ${STAND[0]} (${STAND[1]}, ${STAND[2]}), headbutt, tree ${tree}`
+    await expect(await anchorLine(card), "Bot Control's line after the Pick").toHaveText(`${standLine}, chosen for this file`, { timeout: 10_000 })
+    await shotAll('01-tree-picked', pages)
+
+    // 3. A Start from the chosen tree (E-11): no trainer ID read, the walk to its stand, a headbutt battle.
+    const idsChosen = count(TRAINER_ID)
+    const fr11Chosen = count(FR11)
+    await startWild(card, { phase: MILESTONE, mode: 'Headbutt' })
+    const chosen = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
+    expect(chosen.slice(1, 7), 'the anchor line of the chosen tree').toEqual(['Violet City - Headbutt', ...STAND, 'headbutt', 'chosen for this file'])
+    expect((await seen(CLEARING, 1, 15 * MINUTE)).line, 'the walk to the chosen stand').toMatch(/arrived back at start/)
+    await seen(FR11, fr11Chosen + 1, 8 * MINUTE)
+    const first = parseFr11(backendLog().filter((l) => FR11.test(l))[fr11Chosen])!
+    step(`chosen tree, cycle 1: start=script ${first.script} presses=${first.presses} end=${first.end} return=${first.ret}`)
+    expect(first.script, 'the chosen tree\'s cycle ran another script').toBe(HEADBUTT_SCRIPT)
+    expect(first.end, 'the chosen tree at (497, 279) gave no Pokémon').toBe('battle')
+    expect(count(TRAINER_ID), 'a trainer ID read at a Start from a chosen tree').toBe(idsChosen)
+    await shotAll('02-chosen-tree-start', pages)
+    await cancelEventAndBot(card)
+
+    // 4. Clear with no bot running (E-10): the stored choice's own Clear; no Trees element is left.
+    section = await openEditor(admin)
+    await expect(section).toContainText(`Trees chosen: ${HANDLE} tree ${tree}`)
+    await section.getByRole('button', { name: `Clear ${HANDLE}`, exact: true }).click()
+    await expect(section).toContainText(NONE_CHOSEN, { timeout: 10_000 })
+    await expect(section).toContainText(`Cleared. ${HANDLE}'s tree is chosen at Start from its trainer ID.`)
+    expect(milestoneDoc('HGSS', MILESTONE)?.Trees ?? null, `${MILESTONE}'s stored Trees after the Clear`).toBeNull()
+
+    // 5. From the save's tile again, set up as in 1; Bot Control's line gives the automatic choice, the same tree for this ID.
+    card = await launchHgss(admin, HANDLE)
+    expect(await readTile(), 'not the save\'s start tile after the relaunch').toEqual({ map: 36, x: 474, y: 294, facing: 'up' })
+    await teachHeadbutt(admin)
+    await expect(await anchorLine(card), "Bot Control's line after the Clear").toHaveText(`${standLine}, automatic`, { timeout: 10_000 })
+
+    // 6. Start: the trainer ID line, then the hunt from the generated stand.
+    const idsBefore = count(TRAINER_ID)
+    const huntsBefore = count(ANCHOR_HUNT)
+    const arrivalsBefore = count(CLEARING)
     const fr11Before = count(FR11)
     const runStart = await startWild(card, { phase: MILESTONE, mode: 'Headbutt' })
-    const trainer = TRAINER_ID.exec((await seen(TRAINER_ID, 1, MINUTE)).line)!
+    const trainer = TRAINER_ID.exec((await seen(TRAINER_ID, idsBefore + 1, MINUTE)).line)!
     expect([trainer[1], trainer[2]], 'the trainer ID line').toEqual(TRAINER)
     step(`trainer ID ${trainer[3]}`)
-    const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
+    const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, huntsBefore + 1, MINUTE)).line)!
     expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Violet City - Headbutt', ...STAND, 'headbutt', 'generated'])
 
-    // 3. The walk ends on the stand; three cycles with a battle each. A fourth
+    // 7. The walk ends on the stand; three cycles with a battle each. A fourth
     // FR-11 line means the third battle's foe was logged (a cycle's line comes before its battle), as hgss-headbutt waits.
-    const arrival = await seen(CLEARING, 1, 15 * MINUTE)
+    const arrival = await seen(CLEARING, arrivalsBefore + 1, 15 * MINUTE)
     expect(arrival.line, 'the walk to the stand').toMatch(/arrived back at start/)
     await seen(FR11, fr11Before + 4, 8 * MINUTE)
     const cycles = backendLog().filter((l) => FR11.test(l)).slice(fr11Before, fr11Before + 3).map((l) => parseFr11(l)!)
@@ -73,15 +166,15 @@ test('HGSS headbutt anchor: the trainer ID picks Violet City\'s stand, the walk 
     }
     // The first return is made on the stand itself: none when the walk ended facing the tree, otherwise a turn, no step.
     expect(cycles[0].ret, 'the first return took a step off the stand').toMatch(/^(none|(re)?built from \(497,278,\w+\))$/)
-    await shotAll('01-three-cycles', pages)
+    await shotAll('03-three-cycles', pages)
     await cancelEventAndBot(card)
 
-    // 4. The headbutt card: no share under a name; the endpoint gives no shares for a headbutt milestone (MilestoneRows.Shares).
+    // 8. The headbutt card: no share under a name; the endpoint gives no shares for a headbutt milestone (MilestoneRows.Shares).
     const { json } = await phaseInfo('HGSS', MILESTONE, HANDLE)
     expect(json.location, `${MILESTONE} on ${HANDLE}: no location rows`).not.toBeNull()
     expect([json.location.survive, json.location.rows.every((r: { share: number | null }) => r.share === null)], 'shares on a headbutt milestone').toEqual([null, true])
     await expect(fixed.getByTestId('row-share'), 'a share on the headbutt card').toHaveCount(0)
-    await shotAll('02-card', pages)
+    await shotAll('04-card', pages)
 
     expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
     await shutdown(frame, admin)

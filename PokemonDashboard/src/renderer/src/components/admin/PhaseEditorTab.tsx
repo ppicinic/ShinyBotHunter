@@ -16,7 +16,9 @@ import type {
   PhasePokemonInfo,
   PlanTime,
   RomVersion,
-  SeedRow
+  SeedRow,
+  TreeChoice,
+  TreeOption
 } from '../../types/api'
 
 // Ruby and Sapphire have no female forms preset.
@@ -100,6 +102,29 @@ export function botsOf(state: BotDashboardState, game: string): { pos: number; n
 }
 
 const ANCHOR_HINT = 'Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it.'
+
+// The headbutt Anchor section's line: the tree chosen for each game file, by number, or the automatic choice.
+export function treeLine(trees: TreeChoice[] | null | undefined): string {
+  return trees?.length
+    ? `Trees chosen: ${trees.map((t) => `${t.gameFile} tree ${t.tree + 1}`).join('; ')}`
+    : "No tree chosen: each game file's tree is chosen at Start from its trainer ID."
+}
+
+const KIND_LABELS: Record<NonNullable<TreeOption['kind']>, string> = { CommonTree: 'Common', RareTree: 'Rare', SecretTree: 'Secret' }
+
+// A tree list row's cells: its number, its kind on the bot's file (marked when it holds none of the rows still short), the
+// species that kind gives, and the stand.
+export function treeRow(t: TreeOption): { tree: string; kind: string; species: string; stand: string } {
+  const kind = t.kind ? KIND_LABELS[t.kind] : 'no Pokémon'
+  return {
+    tree: String(t.tree + 1),
+    kind: t.useful ? kind : `${kind}, not useful`,
+    species: t.species.join(', '),
+    stand: `(${t.stand.x}, ${t.stand.y}) facing ${t.facing}`
+  }
+}
+
+const TREE_HINT = "Lists the selected bot's trees from its trainer ID. Nothing is pressed. A pick is saved on the milestone at once, for that bot's game file only."
 
 // The count key the backend uses for a row.
 function rowKey(p: PhasePokemonInfo): string {
@@ -250,14 +275,17 @@ export function PhaseEditorTab(): JSX.Element {
   const [attachChoice, setAttachChoice] = useState('')
   const [loadingPhase, setLoadingPhase] = useState(false)
   const [saving, setSaving] = useState(false)
-  // The Anchor section. Set and Clear are disabled while a Save is in flight and Save while either is, so a Set never lands
-  // between a Save's read and write of the milestone (PhaseInfoService's phaseInfos comment).
+  // The Anchor section. Set, Pick and Clear are disabled while a Save or one of them is in flight and Save while any of them
+  // is, so none lands between a Save's read and write of the milestone, and one Pick or Clear runs at a time, since
+  // SetTreeAsync reads the choices, awaits Mongo and writes them back (PhaseInfoService's phaseInfos comment).
   const [bots, setBots] = useState<BotDashboardState>({})
   const [anchorBot, setAnchorBot] = useState('')
   const [anchorHow, setAnchorHow] = useState<AnchorHow>('leftRight')
   const [anchorRange, setAnchorRange] = useState(3)
   const [anchoring, setAnchoring] = useState(false)
-  // Replaces the hint after a Set or Clear; null shows the hint
+  // At a headbutt location, the chosen bot's game file and its trees; null until read
+  const [treeList, setTreeList] = useState<{ gameFileName: string; trees: TreeOption[] } | null>(null)
+  // Replaces the hint after a Set, Pick or Clear, or a refused tree list; null shows the hint
   const [anchorMsg, setAnchorMsg] = useState<{ msg: string; isError: boolean } | null>(null)
   const [feedback, setFeedback] = useState<{ msg: string; isError: boolean } | null>(null)
 
@@ -420,7 +448,8 @@ export function PhaseEditorTab(): JSX.Element {
       if (!reread.ok) throw new Error(`Server returned ${reread.status}`)
       const data = await reread.json() as PhaseInfoResponse
       if (!openForm.current || !sameMilestone(openForm.current, data.phaseInfo)) return
-      setForm((prev) => prev && { ...prev, location: data.phaseInfo.location })
+      // The backend keeps the anchor and drops the tree choices when the location changes; both are taken from the reread.
+      setForm((prev) => prev && { ...prev, location: data.phaseInfo.location, anchor: data.phaseInfo.anchor, trees: data.phaseInfo.trees })
       showLocation(data)
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Failed to change the location', true)
@@ -451,6 +480,34 @@ export function PhaseEditorTab(): JSX.Element {
       })
     } catch (err) {
       if (stillOpen()) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to save the anchor', isError: true })
+    } finally {
+      setAnchoring(false)
+    }
+  }
+
+  // Pick and Clear save the file's tree at once and change only form.trees, as handleAnchor changes form.anchor.
+  const handleTree = async (gameFile: string, tree: number | null): Promise<void> => {
+    const game = selectedGame
+    const name = selectedPhase
+    const stillOpen = (): boolean => !!openForm.current && openForm.current.gameName === game && openForm.current.name === name
+    setAnchoring(true)
+    setAnchorMsg(null)
+    try {
+      const r = tree !== null
+        ? await api.pickTree(apiUrl, game, name, gameFile, tree)
+        : await api.clearTree(apiUrl, game, name, gameFile)
+      if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
+      if (!stillOpen()) return
+      setForm((prev) => prev && {
+        ...prev,
+        trees: [...(prev.trees ?? []).filter((c) => c.gameFile !== gameFile), ...(tree !== null ? [{ gameFile, tree }] : [])]
+      })
+      setAnchorMsg({
+        msg: tree !== null ? `Saved. Tree ${tree + 1} for ${gameFile}.` : `Cleared. ${gameFile}'s tree is chosen at Start from its trainer ID.`,
+        isError: false
+      })
+    } catch (err) {
+      if (stillOpen()) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to save the tree', isError: true })
     } finally {
       setAnchoring(false)
     }
@@ -532,6 +589,28 @@ export function PhaseEditorTab(): JSX.Element {
   const gameBots = botsOf(bots, selectedGame)
   // A bot that has closed since it was chosen is no longer offered.
   const botChoice = gameBots.some((b) => String(b.pos) === anchorBot) ? anchorBot : ''
+  const headbutt = !isNewPhase && location?.modality === 'Headbutt'
+  const treeLocation = form?.location
+
+  // E-9: at a headbutt location, the chosen bot's trees, read again for each milestone, location and bot; a slow answer for
+  // an earlier choice is dropped.
+  useEffect(() => {
+    setTreeList(null)
+    if (!apiUrl || !headbutt || botChoice === '') return
+    let current = true
+    setAnchorMsg(null)
+    api.getTrees(apiUrl, selectedGame, selectedPhase, Number(botChoice))
+      .then(async (r) => {
+        if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
+        return r.json()
+      })
+      .then((data: { gameFileName: string; trees: TreeOption[] }) => { if (current) setTreeList(data) })
+      .catch((err) => { if (current) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to read the trees', isError: true }) })
+    return () => { current = false }
+  }, [apiUrl, selectedGame, selectedPhase, treeLocation, headbutt, botChoice])
+  // The file's choice, marked in the list; every other stored choice gets its own Clear, so it can be cleared without its bot.
+  const chosenHere = treeList ? form?.trees?.find((c) => c.gameFile === treeList.gameFileName)?.tree : undefined
+  const unlisted = (form?.trees ?? []).filter((c) => c.gameFile !== treeList?.gameFileName || !treeList.trees.some((t) => t.tree === c.tree))
 
   // Each row's markers and version mark: a draft's from its seed, a saved milestone's looked up by key, since adding or
   // removing rows shifts positions.
@@ -808,23 +887,38 @@ export function PhaseEditorTab(): JSX.Element {
           {!isNewPhase && (
             <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
-              {location?.modality === 'Headbutt' ? (
-                <p className="text-xs text-slate-400">No tree chosen: each game file&apos;s tree is chosen at Start from its trainer ID.</p>
-              ) : (
-                <>
-                  {anchorLines(form.anchor ?? null, location?.anchor ?? null, location?.modality ?? null).map((line, i) => (
-                    <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
+              {headbutt ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs text-slate-300">{treeLine(form.trees)}</p>
+                  {unlisted.map((c) => (
+                    <span key={c.gameFile} className="flex items-center gap-2">
+                      {/* The listed file's choice is missing from its list only when its tree has no stand any more. */}
+                      {c.gameFile === treeList?.gameFileName && (
+                        <span className="text-xs text-amber-400">{`${c.gameFile} tree ${c.tree + 1}: no stand any more; choose a tree again.`}</span>
+                      )}
+                      <button onClick={() => handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
+                        {`Clear ${c.gameFile}`}
+                      </button>
+                    </span>
                   ))}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-2 text-xs text-slate-500">
-                      Bot
-                      <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
-                        <option value="">Select an active bot...</option>
-                        {gameBots.map((b) => (
-                          <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
-                        ))}
-                      </select>
-                    </label>
+                </div>
+              ) : (
+                anchorLines(form.anchor ?? null, location?.anchor ?? null, location?.modality ?? null).map((line, i) => (
+                  <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
+                ))
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-xs text-slate-500">
+                  Bot
+                  <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
+                    <option value="">Select an active bot...</option>
+                    {gameBots.map((b) => (
+                      <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
+                    ))}
+                  </select>
+                </label>
+                {!headbutt && (
+                  <>
                     {([['leftRight', 'Run left-right'], ['upDown', 'Run up-down'], ['spin', 'Spin']] as const).map(([how, label]) => (
                       <label key={how} className="flex items-center gap-1 text-xs text-slate-300">
                         <input
@@ -860,10 +954,46 @@ export function PhaseEditorTab(): JSX.Element {
                         Clear
                       </button>
                     )}
-                  </div>
-                  <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? ANCHOR_HINT}</p>
-                </>
+                  </>
+                )}
+              </div>
+              {treeList && (
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-slate-500">
+                      <th className="font-normal pb-1 w-12">Tree</th>
+                      <th className="font-normal pb-1">Kind</th>
+                      <th className="font-normal pb-1">Pokémon</th>
+                      <th className="font-normal pb-1">Stand</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {treeList.trees.map((t) => {
+                      const cells = treeRow(t)
+                      return (
+                        <tr key={t.tree} data-testid="tree-row" className={`border-t border-slate-700/40 ${t.useful ? 'text-slate-300' : 'text-slate-500'}`}>
+                          <td data-testid="tree-number" className="py-1 pr-2">{cells.tree}</td>
+                          <td data-testid="tree-kind" className="py-1 pr-2">{cells.kind}</td>
+                          <td className="py-1 pr-2">{cells.species}</td>
+                          <td data-testid="tree-stand" className="py-1 pr-2">{cells.stand}</td>
+                          <td className="py-1 text-right whitespace-nowrap">
+                            {t.tree === chosenHere ? (
+                              <>
+                                <span className="mr-2">{`chosen for ${treeList.gameFileName}`}</span>
+                                <button onClick={() => handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
+                              </>
+                            ) : (
+                              <button onClick={() => handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               )}
+              <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? (headbutt ? TREE_HINT : ANCHOR_HINT)}</p>
             </div>
           )}
 

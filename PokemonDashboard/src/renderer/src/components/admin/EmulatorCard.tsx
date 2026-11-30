@@ -1,10 +1,24 @@
 import React from 'react'
 import type { Dispatch } from 'react'
-import type { BotMilestones, EventArgumentOptions, PartySlotInfo } from '../../types/api'
+import type { BotMilestones, EventArgumentOptions, PartySlotInfo, PickerMilestone } from '../../types/api'
 import { requiredParamsFilled } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
 import { anchorHunt } from './PhaseEditorTab'
+
+// The Wild Encounter form's anchor line. At a headbutt location it names the file's tree, chosen in the Milestone Editor or
+// automatic (E-12); a chosen tree with no stand any more has no anchor.
+function anchorLine(m: PickerMilestone): string {
+  const tile = m.anchor && `map ${m.anchor.map} (${m.anchor.x}, ${m.anchor.y})`
+  if (m.modality === 'Headbutt' && m.tree != null) {
+    return tile
+      ? `Anchor: ${tile}, headbutt, tree ${m.tree + 1}, ${m.anchorSet ? 'chosen for this file' : 'automatic'}`
+      : `Tree ${m.tree + 1} chosen for this file has no stand; choose a tree again in the Milestone Editor.`
+  }
+  return m.anchor
+    ? `Anchor: ${tile}, ${anchorHunt(m.anchor, m.modality)}, ${m.anchorSet ? 'set on this milestone' : 'generated'}`
+    : 'No anchor: hunted where the bot stands'
+}
 
 export function EmulatorCard({
   pos,
@@ -172,9 +186,7 @@ export function EmulatorCard({
                 )}
                 {anchorMilestone && (
                   <div data-testid="milestone-anchor" className="text-xs text-slate-400">
-                    {anchorMilestone.anchor
-                      ? `Anchor: map ${anchorMilestone.anchor.map} (${anchorMilestone.anchor.x}, ${anchorMilestone.anchor.y}), ${anchorHunt(anchorMilestone.anchor, anchorMilestone.modality)}, ${anchorMilestone.anchorSet ? 'set on this milestone' : 'generated'}`
-                      : 'No anchor: hunted where the bot stands'}
+                    {anchorLine(anchorMilestone)}
                   </div>
                 )}
               </div>
