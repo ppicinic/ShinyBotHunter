@@ -254,19 +254,18 @@ describe('treeRow', () => {
     tree: 3, kind: 'RareTree', species: ['Hoothoot', 'Exeggcute'], stand: { map: 73, x: 497, y: 278, xRange: 0, yRange: 0 }, facing: 'Down', useful: true
   }
 
-  it('the number, the kind, the species and the stand', () => {
-    expect(treeRow(rare, null)).toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down')
-    expect(treeRow({ ...rare, kind: 'CommonTree' }, null)).toBe('Tree 4 · Common · Hoothoot, Exeggcute · stand (497, 278) facing Down')
-    expect(treeRow({ ...rare, kind: 'SecretTree' }, null)).toBe('Tree 4 · Secret · Hoothoot, Exeggcute · stand (497, 278) facing Down')
+  it('the number from 1, the kind, the species and the stand', () => {
+    expect(treeRow(rare)).toEqual({ tree: '4', kind: 'Rare', species: 'Hoothoot, Exeggcute', stand: '(497, 278) facing Down' })
+    expect(treeRow({ ...rare, kind: 'CommonTree' }).kind).toBe('Common')
+    expect(treeRow({ ...rare, kind: 'SecretTree' }).kind).toBe('Secret')
   })
 
   it('a tree that gives nothing has no species', () => {
-    expect(treeRow({ ...rare, kind: null, species: [], useful: false }, null)).toBe('Tree 4 · no Pokémon · stand (497, 278) facing Down · not useful')
+    expect(treeRow({ ...rare, kind: null, species: [], useful: false }))
+      .toEqual({ tree: '4', kind: 'no Pokémon, not useful', species: '', stand: '(497, 278) facing Down' })
   })
 
-  it('marked not useful, and chosen for the file', () => {
-    expect(treeRow({ ...rare, useful: false }, null)).toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down · not useful')
-    expect(treeRow({ ...rare, useful: false }, 'HG-Headbutt2'))
-      .toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down · not useful · chosen for HG-Headbutt2')
+  it('the kind marked not useful', () => {
+    expect(treeRow({ ...rare, useful: false }).kind).toBe('Rare, not useful')
   })
 })

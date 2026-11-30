@@ -112,14 +112,16 @@ export function treeLine(trees: TreeChoice[] | null | undefined): string {
 
 const KIND_LABELS: Record<NonNullable<TreeOption['kind']>, string> = { CommonTree: 'Common', RareTree: 'Rare', SecretTree: 'Secret' }
 
-// A tree list row: its number, its kind on the bot's file, the species that kind gives, and the stand; marked when it holds
-// none of the rows still short, and when it is the one chosen for the file.
-export function treeRow(t: TreeOption, chosenFor: string | null): string {
-  const parts = [`Tree ${t.tree + 1}`, t.kind ? KIND_LABELS[t.kind] : 'no Pokémon', ...(t.species.length ? [t.species.join(', ')] : []),
-    `stand (${t.stand.x}, ${t.stand.y}) facing ${t.facing}`]
-  if (!t.useful) parts.push('not useful')
-  if (chosenFor) parts.push(`chosen for ${chosenFor}`)
-  return parts.join(' · ')
+// A tree list row's cells: its number, its kind on the bot's file (marked when it holds none of the rows still short), the
+// species that kind gives, and the stand.
+export function treeRow(t: TreeOption): { tree: string; kind: string; species: string; stand: string } {
+  const kind = t.kind ? KIND_LABELS[t.kind] : 'no Pokémon'
+  return {
+    tree: String(t.tree + 1),
+    kind: t.useful ? kind : `${kind}, not useful`,
+    species: t.species.join(', '),
+    stand: `(${t.stand.x}, ${t.stand.y}) facing ${t.facing}`
+  }
 }
 
 const TREE_HINT = "Lists the selected bot's trees from its trainer ID. Nothing is pressed. A pick is saved on the milestone at once, for that bot's game file only."
@@ -446,7 +448,8 @@ export function PhaseEditorTab(): JSX.Element {
       if (!reread.ok) throw new Error(`Server returned ${reread.status}`)
       const data = await reread.json() as PhaseInfoResponse
       if (!openForm.current || !sameMilestone(openForm.current, data.phaseInfo)) return
-      setForm((prev) => prev && { ...prev, location: data.phaseInfo.location })
+      // The backend keeps the anchor and drops the tree choices when the location changes; both are taken from the reread.
+      setForm((prev) => prev && { ...prev, location: data.phaseInfo.location, anchor: data.phaseInfo.anchor, trees: data.phaseInfo.trees })
       showLocation(data)
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Failed to change the location', true)
@@ -587,9 +590,10 @@ export function PhaseEditorTab(): JSX.Element {
   // A bot that has closed since it was chosen is no longer offered.
   const botChoice = gameBots.some((b) => String(b.pos) === anchorBot) ? anchorBot : ''
   const headbutt = !isNewPhase && location?.modality === 'Headbutt'
+  const treeLocation = form?.location
 
-  // E-9: at a headbutt location, the chosen bot's trees, read again for each milestone and bot; a slow answer for an earlier
-  // choice is dropped.
+  // E-9: at a headbutt location, the chosen bot's trees, read again for each milestone, location and bot; a slow answer for
+  // an earlier choice is dropped.
   useEffect(() => {
     setTreeList(null)
     if (!apiUrl || !headbutt || botChoice === '') return
@@ -603,7 +607,7 @@ export function PhaseEditorTab(): JSX.Element {
       .then((data: { gameFileName: string; trees: TreeOption[] }) => { if (current) setTreeList(data) })
       .catch((err) => { if (current) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to read the trees', isError: true }) })
     return () => { current = false }
-  }, [apiUrl, selectedGame, selectedPhase, headbutt, botChoice])
+  }, [apiUrl, selectedGame, selectedPhase, treeLocation, headbutt, botChoice])
   // The file's choice, marked in the list; every other stored choice gets its own Clear, so it can be cleared without its bot.
   const chosenHere = treeList ? form?.trees?.find((c) => c.gameFile === treeList.gameFileName)?.tree : undefined
   const unlisted = (form?.trees ?? []).filter((c) => c.gameFile !== treeList?.gameFileName || !treeList.trees.some((t) => t.tree === c.tree))
@@ -887,9 +891,15 @@ export function PhaseEditorTab(): JSX.Element {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-xs text-slate-300">{treeLine(form.trees)}</p>
                   {unlisted.map((c) => (
-                    <button key={c.gameFile} onClick={() => handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
-                      {`Clear ${c.gameFile}`}
-                    </button>
+                    <span key={c.gameFile} className="flex items-center gap-2">
+                      {/* The listed file's choice is missing from its list only when its tree has no stand any more. */}
+                      {c.gameFile === treeList?.gameFileName && (
+                        <span className="text-xs text-amber-400">{`${c.gameFile} tree ${c.tree + 1}: no stand any more; choose a tree again.`}</span>
+                      )}
+                      <button onClick={() => handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
+                        {`Clear ${c.gameFile}`}
+                      </button>
+                    </span>
                   ))}
                 </div>
               ) : (
@@ -949,19 +959,37 @@ export function PhaseEditorTab(): JSX.Element {
               </div>
               {treeList && (
                 <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-slate-500">
+                      <th className="font-normal pb-1 w-12">Tree</th>
+                      <th className="font-normal pb-1">Kind</th>
+                      <th className="font-normal pb-1">Pokémon</th>
+                      <th className="font-normal pb-1">Stand</th>
+                      <th />
+                    </tr>
+                  </thead>
                   <tbody>
-                    {treeList.trees.map((t) => (
-                      <tr key={t.tree} data-testid="tree-row" className={`border-t border-slate-700/40 ${t.useful ? 'text-slate-300' : 'text-slate-500'}`}>
-                        <td className="py-1 pr-2">{treeRow(t, t.tree === chosenHere ? treeList.gameFileName : null)}</td>
-                        <td className="py-1 w-16 text-right">
-                          {t.tree === chosenHere ? (
-                            <button onClick={() => handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
-                          ) : (
-                            <button onClick={() => handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {treeList.trees.map((t) => {
+                      const cells = treeRow(t)
+                      return (
+                        <tr key={t.tree} data-testid="tree-row" className={`border-t border-slate-700/40 ${t.useful ? 'text-slate-300' : 'text-slate-500'}`}>
+                          <td data-testid="tree-number" className="py-1 pr-2">{cells.tree}</td>
+                          <td data-testid="tree-kind" className="py-1 pr-2">{cells.kind}</td>
+                          <td className="py-1 pr-2">{cells.species}</td>
+                          <td data-testid="tree-stand" className="py-1 pr-2">{cells.stand}</td>
+                          <td className="py-1 text-right whitespace-nowrap">
+                            {t.tree === chosenHere ? (
+                              <>
+                                <span className="mr-2">{`chosen for ${treeList.gameFileName}`}</span>
+                                <button onClick={() => handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
+                              </>
+                            ) : (
+                              <button onClick={() => handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               )}
