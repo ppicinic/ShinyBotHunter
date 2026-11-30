@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
@@ -215,6 +216,27 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult> DetachLocationAsync(string game, string name)
             => await phaseInfoService.SetLocationAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
+        // E-3: the milestone's anchor from where the bot at pos stands, saved at once; a refusal is its sentence alone, with the
+        // same mapping as BotController.StartAction.
+        [HttpPut("milestones/{game}/{name}/anchor")]
+        public async Task<ActionResult<MilestoneAnchor>> SetAnchorAsync(string game, string name, [FromQuery] int pos, [FromQuery] EncounterType encounterType,
+            [FromQuery] int xRange, [FromQuery] int yRange)
+        {
+            try
+            {
+                return await botService.SetAnchorAsync(pos, Enum.Parse<GameFlavor>(game), name, encounterType, xRange, yRange) is { } anchor ? Ok(anchor) : NotFound();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
+            }
+        }
+
+        // E-4: needs no bot.
+        [HttpDelete("milestones/{game}/{name}/anchor")]
+        public async Task<ActionResult> ClearAnchorAsync(string game, string name)
+            => await phaseInfoService.SetAnchorAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
+
         [HttpGet("phaseinfo/encounterRate/{game}/{phase}/{gameFileName?}")]
         public async Task<ActionResult<double>> GetEncounterRate(string game, string phase, string? gameFileName)
         {
@@ -242,7 +264,7 @@ namespace ShinyBotHunter.Controllers
         {
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
-            var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null).Select(p => p.Name).ToHashSet();
+            var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
             if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located) is { } error)
             {
                 return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = error, ContentType = "text/plain" };
@@ -296,8 +318,8 @@ namespace ShinyBotHunter.Controllers
 
         // PUT plans is the boundary for a plan: every step is a step action, with only its action's parameters, each where its
         // condition holds, and every required one. The rules are checked first, then the default; the first refusal is returned.
-        // A step on a milestone in located, the game's milestones with a location, may leave out EncounterType: Start then hunts
-        // it with the location's values (A-4).
+        // A step on a milestone in located, the game's milestones with a location or an anchor set, may leave out EncounterType:
+        // Start then hunts it with the location's values (A-4, E-5).
         internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located)
         {
             if (!caps.HasHuntPlans)

@@ -4,28 +4,6 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {
-    // One game file's replacement anchors, one document per file in GameFiles. A document written before the rework also holds
-    // its goal and picker fields; they are ignored on load, so nothing stored is migrated (FR-42).
-    [BsonIgnoreExtraElements]
-    public class GameFile
-    {
-        // The game file name the bot logs as GameFileName.
-        [BsonId]
-        public string Id { get; set; } = "";
-        // The owner's replacement anchors (FR-22), keyed by the saved milestone's name.
-        public List<MilestoneAnchor> Anchors { get; set; } = new List<MilestoneAnchor>();
-
-        // FR-21 to FR-23: the file's replacement, else the generated land anchor with the facing the bot has, else for a headbutt
-        // milestone with the trainer ID the file's tree for the species still wanted, else null, which is hunted where the bot stands.
-        // Only wanted species the milestone's slots have choose the tree, so hand-added ones alone leave the cheapest tree.
-        public MilestoneAnchor? AnchorFor(string milestone, Milestone? generated, uint? trainerId, IEnumerable<int> wanted)
-            => Anchors.FirstOrDefault(a => a.Milestone == milestone)
-                ?? (generated?.Anchor is { } anchor ? new MilestoneAnchor(milestone, anchor, Direction.None) : null)
-                ?? (generated is { Modality: Modality.Headbutt } && trainerId is { } id
-                    ? HeadbuttTrees.AnchorFor(generated, id, wanted.Where(s => generated.Slots.Any(x => x.Species == s)).ToHashSet())
-                    : null);
-    }
-
     // A wanted species in any form (FormCode null) or in one form, at Amount; an amount of 0 is a row that is never a target.
     public record GoalEntry(int Species, string? FormCode, int Amount)
     {
@@ -34,8 +12,17 @@ namespace ShinyBotHunter.Milestones
         public string Key => FormCode ?? CacheLoadRequest.SpeciesKey(Species);
     }
 
-    // A milestone's replacement anchor on one file (FR-22). A list entry rather than a dictionary because a milestone name can
-    // hold a "." and a dictionary key would become a Mongo field name. Facing is the one the player had when it was set; None
-    // keeps the facing the bot has at Start.
-    public record MilestoneAnchor(string Milestone, Anchor Anchor, Direction Facing);
+    // A saved milestone's own anchor (E-1), stored on its PhaseInfo, or a generated spot or headbutt stand. Facing is the one the
+    // player had when it was set; None keeps the facing the bot has at Start.
+    public record MilestoneAnchor(Anchor Anchor, Direction Facing)
+    {
+        // E-5, FR-21 and FR-23: at a headbutt location, with the trainer ID, the file's tree for the species still wanted, and a set
+        // anchor is not used there (E-9); elsewhere the milestone's set anchor, else the generated spot with the facing the bot
+        // has; else null, which is hunted where the bot stands. Only wanted species the milestone's slots have choose the tree, so
+        // hand-added ones alone leave the cheapest tree.
+        public static MilestoneAnchor? For(MilestoneAnchor? set, Milestone? generated, uint? trainerId, IEnumerable<int> wanted)
+            => generated is { Modality: Modality.Headbutt }
+                ? trainerId is { } id ? HeadbuttTrees.AnchorFor(generated, id, wanted.Where(s => generated.Slots.Any(x => x.Species == s)).ToHashSet()) : null
+                : set ?? (generated?.Anchor is { } anchor ? new MilestoneAnchor(anchor, Direction.None) : null);
+    }
 }

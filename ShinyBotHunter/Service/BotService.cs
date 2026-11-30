@@ -352,19 +352,24 @@ namespace ShinyBotHunter.Service
             }
             // A-4: a step with no type at a location is hunted with the location's values; a sent type is used as given, ranges
             // included. A new leg, not the stored body, which PlanEvent keys on by reference. Filled before the party check, so a
-            // headbutt location still gets its Headbutt-move check; the file is read first only then, as a sent type reads it after.
+            // headbutt location still gets its Headbutt-move check. E-5: so is a step at a milestone with an anchor set and no location.
+            // The milestone's anchor is read first only then, as a sent type reads it after.
             NewEventLegArguments asked = args.ToLeg();
-            GameFile? gameFile = null;
-            if (asked.EncounterType is null && generated is not null)
+            bool typeSent = asked.EncounterType is not null;
+            MilestoneAnchor? SetOnTheMilestone() => args.PhaseName is { } name ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, name)?.Anchor : null;
+            MilestoneAnchor? set = typeSent ? null : SetOnTheMilestone();
+            if (!typeSent && (generated is not null || set is not null))
             {
-                gameFile = await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName);
-                (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, gameFile, asked.PhaseName!);
+                (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
             EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
-            gameFile ??= await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName);
-            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, gameFile, [(leg.PhaseName, generated)], party);
-            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, gameFile, trainerId, caught);
+            if (typeSent)
+            {
+                set = SetOnTheMilestone();
+            }
+            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, [generated], party);
+            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, trainerId, caught);
             return (leg, anchor, lead);
         }
 
@@ -507,14 +512,14 @@ namespace ShinyBotHunter.Service
                 : null;
 
         // FR-24 and FR-23 for one validated leg on the file: the leg hunted from its anchor, and the anchor, or null.
-        private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, GameFile gameFile,
+        private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, MilestoneAnchor? set,
             uint? trainerId, IReadOnlyList<CaughtPokemon> caught)
         {
             // A location comes only from a saved milestone (Located), so there is one whenever generated is set.
             IEnumerable<int> wanted = generated is null ? [] : MilestoneRows.Wanted(MilestoneRows.Counted(
                 provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, leg.PhaseName)!, bot.Profile.Milestones,
                 romInfoService.GetByHandle(bot.GameFileName)?.Version), caught.Where(c => c.GameFileName == bot.GameFileName));
-            MilestoneAnchor? anchor = gameFile.AnchorFor(leg.PhaseName, generated, trainerId, wanted);
+            MilestoneAnchor? anchor = MilestoneAnchor.For(set, generated, trainerId, wanted);
             if (anchor is not null && generated is { Modality: Modality.Land }
                 && AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
             {
@@ -523,7 +528,7 @@ namespace ShinyBotHunter.Service
             if (anchor is not null)
             {
                 Console.WriteLine($"[BotService] {generated?.Name ?? leg.PhaseName}: hunting from the anchor map {anchor.Anchor.Map} ({anchor.Anchor.X}, {anchor.Anchor.Y}), "
-                    + $"{HowHunted(leg.EncounterParams)} ({(gameFile.Anchors.Any(a => a.Milestone == leg.PhaseName) ? "set on this file" : "generated")})");
+                    + $"{HowHunted(leg.EncounterParams)} ({(ReferenceEquals(anchor, set) ? "set on this milestone" : "generated")})");
             }
             else if (generated is { Modality: Modality.Headbutt })
             {
@@ -534,17 +539,16 @@ namespace ShinyBotHunter.Service
 
         internal const string TrainerIdUnreadable = "The trainer ID could not be read; start the hunt once the game is in the field.";
 
-        // FR-21 and FR-42: the trainer ID and the catches are read only when a leg's saved milestone is at a headbutt location
-        // with no replacement under its name on the file. One with no location has no generated milestone, so it reads nothing new.
-        internal static bool NeedsTrainerId(IEnumerable<(string Milestone, Milestone? Generated)> legs, GameFile gameFile)
-            => legs.Any(l => l.Generated is { Modality: Modality.Headbutt } && gameFile.Anchors.All(a => a.Milestone != l.Milestone));
+        // FR-21 and FR-42: the trainer ID and the catches are read only when a leg's saved milestone is at a headbutt location,
+        // where a set anchor is not used (E-9). One with no location has no generated milestone, so it reads nothing new.
+        internal static bool NeedsTrainerId(IEnumerable<Milestone?> legs) => legs.Any(l => l is { Modality: Modality.Headbutt });
 
         // The ID is a local of this Start, never kept. The party is the one the Headbutt check read, which a headbutt leg
         // always has.
-        private async Task<(uint? TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot, GameFile gameFile,
-            IEnumerable<(string Milestone, Milestone? Generated)> legs, PokemonState? party)
+        private async Task<(uint? TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot,
+            IEnumerable<Milestone?> legs, PokemonState? party)
         {
-            if (!NeedsTrainerId(legs, gameFile))
+            if (!NeedsTrainerId(legs))
             {
                 return (null, []);
             }
@@ -1077,17 +1081,18 @@ namespace ShinyBotHunter.Service
         internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
             => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
 
-        // A-4: the type and ranges a step with no type is hunted with at its location. Headbutt for a headbutt one; else the file's
-        // replacement or the generated land anchor, Spin when both its ranges are 0, else Run with them. A land anchor needs no
-        // trainer ID. The anchor's ranges passed the leg's range rules where they were made, by the generator or SetAnchorAsync.
-        internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone generated, GameFile gameFile, string milestone)
+        // A-4 and E-5: the type and ranges a step with no type is hunted with at its location, or at a milestone with an anchor set
+        // and no location. Headbutt for a headbutt location; else the milestone's set anchor or the generated land anchor, Spin
+        // when both its ranges are 0, else Run with them. A land anchor needs no trainer ID. The anchor's ranges passed the leg's
+        // range rules where they were made, by the generator or AnchorRefusal.
+        internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {
-            if (generated.Modality == Modality.Headbutt)
+            if (generated is { Modality: Modality.Headbutt })
             {
                 return (EncounterType.Headbutt, 0, 0);
             }
-            Anchor anchor = gameFile.AnchorFor(milestone, generated, null, [])?.Anchor
-                ?? throw new ArgumentException($"{generated.Name}: no hunting spot on this file; choose Run or Spin.");
+            Anchor anchor = MilestoneAnchor.For(set, generated, null, [])?.Anchor
+                ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
             return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
         }
 
@@ -1122,31 +1127,30 @@ namespace ShinyBotHunter.Service
                 ? await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
                 : null;
             var list = MilestonePicker.List(provider.GetRequiredService<PhaseInfoService>().GetAllPhases([bot.GameFlavor])[bot.GameFlavor],
-                profiles.Get(bot.GameFlavor).Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version,
-                await provider.GetRequiredService<MongoGameFileDao>().LoadAsync(bot.GameFileName),
+                profiles.Get(bot.GameFlavor).Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version, bot.GameFileName,
                 await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor), trainerId);
             return new BotMilestones(bot.GameFileName, list);
         }
 
-        // FR-22: the milestone's anchor on the bot's game file becomes where the bot stands and how it faces, hunted with the
-        // form's range under the leg's range rules. Reads only; nothing is pressed.
-        public async Task<MilestoneAnchor> SetAnchorAsync(int pos, string milestone, int xRange, int yRange)
+        // E-3: the milestone's anchor becomes where the bot stands and how it faces, for every game file, hunted with the editor's
+        // type and range (Spin stores ranges 0 and 0). Reads only; nothing is pressed. Null for an unknown milestone.
+        public async Task<MilestoneAnchor?> SetAnchorAsync(int pos, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
         {
             if (GetBotAt(pos) is not { } bot)
             {
                 throw new ArgumentException($"There is no bot at position: {pos}");
             }
-            if (!bot.Profile.Capabilities.HasOverworldNavigation)
+            var phaseInfos = provider.GetRequiredService<PhaseInfoService>();
+            if (phaseInfos.GetPhaseInfo(game, name) is not { } phase)
             {
-                throw new ArgumentException($"{bot.GameFlavor} cannot walk to an anchor.");
+                return null;
             }
-            if (xRange < 0 || yRange < 0)
+            Modality? modality = phase.Location is { } location && profiles.Get(game).Milestones is { } milestones
+                ? PhaseInfoService.At(milestones, location).Values.FirstOrDefault()?.Modality
+                : null;
+            if (AnchorRefusal(pos, bot.GameFlavor, bot.Profile.Capabilities, game, name, modality, type, xRange, yRange) is { } refusal)
             {
-                throw new ArgumentException($"X and Y range must be non-negative values");
-            }
-            if (xRange > 0 && yRange > 0)
-            {
-                throw new ArgumentException($"Only x or y range must be supplied, not both.");
+                throw new ArgumentException(refusal);
             }
             if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
             {
@@ -1154,18 +1158,41 @@ namespace ShinyBotHunter.Service
             }
             int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-            var anchor = new MilestoneAnchor(milestone, new Anchor(map, x, y, xRange, yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
-            await provider.GetRequiredService<MongoGameFileDao>().SetAnchorAsync(bot.GameFileName, anchor);
-            return anchor;
+            bool spin = type == EncounterType.Spin;
+            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
+            return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
         }
 
-        public async Task ClearAnchorAsync(int pos, string milestone)
+        // E-3's refusals after the bot is found, in order; a run's ranges under the leg's own range rules. modality is the
+        // milestone's location's on any version of its game, or null with no location.
+        internal static string? AnchorRefusal(int pos, GameFlavor botGame, GameCapabilities caps, GameFlavor game, string name, Modality? modality,
+            EncounterType type, int xRange, int yRange)
         {
-            if (GetBotAt(pos) is not { } bot)
+            if (botGame != game)
             {
-                throw new ArgumentException($"There is no bot at position: {pos}");
+                return $"Bot #{pos} plays {botGame}; {name} is a {game} milestone.";
             }
-            await provider.GetRequiredService<MongoGameFileDao>().ClearAnchorAsync(bot.GameFileName, milestone);
+            if (modality == Modality.Headbutt)
+            {
+                return $"{name} is at a headbutt location; pick a tree instead.";
+            }
+            if (!caps.HasOverworldNavigation)
+            {
+                return $"{botGame} cannot walk to an anchor.";
+            }
+            if (type == EncounterType.Spin)
+            {
+                return null;
+            }
+            if (xRange < 0 || yRange < 0)
+            {
+                return "X and Y range must be non-negative values";
+            }
+            if (xRange == 0 && yRange == 0)
+            {
+                return "A x or y range must be supplied for Run Encounter Event";
+            }
+            return xRange > 0 && yRange > 0 ? "Only x or y range must be supplied, not both." : null;
         }
 
         /// <summary>

@@ -20,7 +20,7 @@ namespace ShinyBotHunter.Service
         private PokemonMetadataService metadataService;
         // Guards phaseInfos and gamePhases after startup. Held only around dictionary reads, writes and the GetAllPhases copy, never across an await.
         private readonly object phasesLock = new();
-        // Filled by InitAsync before the host serves requests or starts bots (single-threaded by construction); after that, written by AddOrUpdatePhaseInfoAsync and SetLocationAsync (dashboard requests) and read by requests, bot loops and the notification pipeline, only under phasesLock.
+        // Filled by InitAsync before the host serves requests or starts bots (single-threaded by construction); after that, written by AddOrUpdatePhaseInfoAsync, SetLocationAsync and SetAnchorAsync (dashboard requests; the editor disables Set and Clear while a Save is in flight, so a Set never lands between a Save's Find and ReplaceOne) and read by requests, bot loops and the notification pipeline, only under phasesLock.
         private readonly Dictionary<GamePhase, PhaseInfo> phaseInfos = new Dictionary<GamePhase, PhaseInfo>();
         // Same as phaseInfos: filled by InitAsync before the host starts, then read and written only under phasesLock. A name is added here only in the same critical section that adds its phaseInfos entry.
         private readonly Dictionary<GameFlavor, List<string>> gamePhases = new Dictionary<GameFlavor, List<string>>();
@@ -79,6 +79,8 @@ namespace ShinyBotHunter.Service
             var builder = Builders<PhaseInfo>.Filter;
             var filter = builder.Eq(x => x.Name, phaseInfo.Name) & builder.Eq(x => x.GameName, phaseInfo.GameName);
             var phaseInfosDb = await phaseInfoCollection.Find(filter).FirstOrDefaultAsync();
+            // E-3: only the anchor routes write the anchor, so a Save keeps the stored one and a new milestone has none.
+            phaseInfo.Anchor = phaseInfosDb?.Anchor;
             if (phaseInfosDb is null)
             {
                 phaseInfo.Id = Guid.NewGuid();
@@ -139,6 +141,25 @@ namespace ShinyBotHunter.Service
             return true;
         }
 
+        // Writes only Anchor; cleared, the element is removed, so the document reads as never set. False for an unknown milestone.
+        public async Task<bool> SetAnchorAsync(GameFlavor game, string name, MilestoneAnchor? anchor)
+        {
+            var key = new GamePhase(game, name, null);
+            if (GetPhaseInfo(game, name) is null)
+            {
+                return false;
+            }
+            var builder = Builders<PhaseInfo>.Filter;
+            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
+                anchor is null ? Builders<PhaseInfo>.Update.Unset(x => x.Anchor) : Builders<PhaseInfo>.Update.Set(x => x.Anchor, anchor));
+            lock (phasesLock)
+            {
+                // Re-read under the lock, as SetLocationAsync does.
+                phaseInfos[key] = WithAnchor(phaseInfos[key], anchor);
+            }
+            return true;
+        }
+
         // A copy with Location replaced; the cached instance is shared with concurrent readers, so it is never written in place.
         internal static PhaseInfo WithLocation(PhaseInfo phaseInfo, string? location) => new()
         {
@@ -149,8 +170,17 @@ namespace ShinyBotHunter.Service
             IsStatic = phaseInfo.IsStatic,
             Location = location,
             GameFiles = phaseInfo.GameFiles,
-            Archived = phaseInfo.Archived
+            Archived = phaseInfo.Archived,
+            Anchor = phaseInfo.Anchor
         };
+
+        // A copy with Anchor replaced, for the same reason.
+        internal static PhaseInfo WithAnchor(PhaseInfo phaseInfo, MilestoneAnchor? anchor)
+        {
+            var copy = WithLocation(phaseInfo, phaseInfo.Location);
+            copy.Anchor = anchor;
+            return copy;
+        }
 
         public Dictionary<GameFlavor, PhaseInfo[]> GetAllPhases(IEnumerable<GameFlavor> games)
         {
@@ -299,6 +329,8 @@ namespace ShinyBotHunter.Service
         public List<string> GameFiles { get; set; } = new();
         // Hidden from the launch form only.
         public bool Archived { get; set; }
+        // E-1: the anchor set on this milestone, for every game file; null when none is set, and then not written (FR-42).
+        [BsonIgnoreIfNull] public MilestoneAnchor? Anchor { get; set; }
     }
 
     public class PhasePokemonInfo
