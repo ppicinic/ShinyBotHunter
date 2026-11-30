@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { PhaseInfo, RomVersion, SeedRow } from '../../types/api'
+import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow } from '../../types/api'
 import type { Draft } from './PhaseEditorTab'
-import { byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, toggleFile, versionsOf } from './PhaseEditorTab'
+import {
+  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, toggleFile, versionsOf
+} from './PhaseEditorTab'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -185,5 +187,51 @@ describe('toggleFile', () => {
   it('ticking adds the file, unticking removes it, others are kept', () => {
     expect(toggleFile(['HG-1'], 'HG-2', true)).toEqual(['HG-1', 'HG-2'])
     expect(toggleFile(['HG-1', 'HG-2'], 'HG-1', false)).toEqual(['HG-2'])
+  })
+})
+
+describe('anchorLines', () => {
+  // Route 30 - Grass's generated spot, and an anchor set on the milestone from where a bot stood.
+  const generated = { map: 34, x: 547, y: 304, xRange: 0, yRange: 6 }
+  const set = { anchor: { map: 34, x: 552, y: 311, xRange: 3, yRange: 0 }, facing: 'Down' as const }
+
+  it('names a set anchor, and the generated spot as not used', () => {
+    expect(anchorLines(set, generated, 'Land')).toEqual([
+      'Anchor: map 34 (552, 311), facing Down, run left-right ±3, set on this milestone',
+      'Generated: map 34 (547, 304), run up-down ±6 (not used while one is set)'
+    ])
+  })
+
+  it('a set anchor with no generated spot has one line', () => {
+    expect(anchorLines({ ...set, anchor: { ...set.anchor, xRange: 0 } }, null, null)).toEqual(['Anchor: map 34 (552, 311), facing Down, spin, set on this milestone'])
+  })
+
+  it('the generated spot when none is set', () => {
+    expect(anchorLines(null, generated, 'Land')).toEqual(['Anchor: map 34 (547, 304), run up-down ±6, generated'])
+  })
+
+  it('neither: hunted where the bot stands', () => {
+    expect(anchorLines(null, null, null)).toEqual(['No anchor: hunted where the bot stands'])
+  })
+})
+
+describe('anchorRequest', () => {
+  it('a run on the chosen axis with the range, a spin with none', () => {
+    expect(anchorRequest('leftRight', 3)).toEqual({ type: 'Run', xRange: 3, yRange: 0 })
+    expect(anchorRequest('upDown', 1)).toEqual({ type: 'Run', xRange: 0, yRange: 1 })
+    expect(anchorRequest('spin', 3)).toEqual({ type: 'Spin', xRange: 0, yRange: 0 })
+  })
+})
+
+describe('botsOf', () => {
+  it("the milestone's game's bots, mid-hunt included, by position", () => {
+    const state: BotDashboardState = {
+      2: { name: 'HG-Route32', eventState: 'Running', gameFlavor: 'HGSS' },
+      0: { name: 'Pokemon HeartGold', eventState: 'Waiting', gameFlavor: 'HGSS' },
+      1: { name: 'Ruby', eventState: 'Waiting', gameFlavor: 'RS' }
+    }
+
+    expect(botsOf(state, 'HGSS')).toEqual([{ pos: 0, name: 'Pokemon HeartGold' }, { pos: 2, name: 'HG-Route32' }])
+    expect(botsOf(state, 'RS')).toEqual([{ pos: 1, name: 'Ruby' }])
   })
 })

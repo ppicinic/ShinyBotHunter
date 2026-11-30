@@ -4,9 +4,11 @@ import * as api from '../../services/apiClient'
 import type {
   AdminMetadata,
   Anchor,
+  BotDashboardState,
   GameRomInfo,
   GoalPreset,
   LocationOption,
+  MilestoneAnchor,
   MilestoneLocation,
   Modality,
   PhaseInfo,
@@ -67,6 +69,37 @@ export function anchorHunt(anchor: Anchor, modality: Modality | null): string {
   if (anchor.yRange > 0) return `run up-down ±${anchor.yRange}`
   return 'spin'
 }
+
+const tile = (a: Anchor): string => `map ${a.map} (${a.x}, ${a.y})`
+
+// The Anchor section's line, and with one set the generated spot it replaces, named as not used.
+export function anchorLines(set: MilestoneAnchor | null, generated: Anchor | null, modality: Modality | null): string[] {
+  if (set) {
+    const lines = [`Anchor: ${tile(set.anchor)}, facing ${set.facing}, ${anchorHunt(set.anchor, modality)}, set on this milestone`]
+    if (generated) lines.push(`Generated: ${tile(generated)}, ${anchorHunt(generated, modality)} (not used while one is set)`)
+    return lines
+  }
+  return [generated ? `Anchor: ${tile(generated)}, ${anchorHunt(generated, modality)}, generated` : 'No anchor: hunted where the bot stands']
+}
+
+type AnchorHow = 'leftRight' | 'upDown' | 'spin'
+
+// The Set anchor here query: a run on one axis with the range, or a spin with none.
+export function anchorRequest(how: AnchorHow, range: number): { type: 'Run' | 'Spin'; xRange: number; yRange: number } {
+  if (how === 'leftRight') return { type: 'Run', xRange: range, yRange: 0 }
+  if (how === 'upDown') return { type: 'Run', xRange: 0, yRange: range }
+  return { type: 'Spin', xRange: 0, yRange: 0 }
+}
+
+// The bot dropdown: every active bot playing the milestone's game, mid-hunt included, by position.
+export function botsOf(state: BotDashboardState, game: string): { pos: number; name: string }[] {
+  return Object.entries(state)
+    .filter(([, s]) => s.gameFlavor === game)
+    .map(([pos, s]) => ({ pos: Number(pos), name: s.name }))
+    .sort((a, b) => a.pos - b.pos)
+}
+
+const ANCHOR_HINT = 'Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it.'
 
 // The count key the backend uses for a row.
 function rowKey(p: PhasePokemonInfo): string {
@@ -191,7 +224,7 @@ function LocationSelect({ value, onChange, locations, suggested, placeholder }: 
 }
 
 export function PhaseEditorTab(): JSX.Element {
-  const { config } = useAppContext()
+  const { config, signalR } = useAppContext()
   const apiUrl = config?.apiUrl ?? ''
 
   // ── selection state ──────────────────────────────────────────
@@ -217,6 +250,15 @@ export function PhaseEditorTab(): JSX.Element {
   const [attachChoice, setAttachChoice] = useState('')
   const [loadingPhase, setLoadingPhase] = useState(false)
   const [saving, setSaving] = useState(false)
+  // The Anchor section. Set and Clear are disabled while a Save is in flight and Save while either is, so a Set never lands
+  // between a Save's read and write of the milestone (PhaseInfoService's phaseInfos comment).
+  const [bots, setBots] = useState<BotDashboardState>({})
+  const [anchorBot, setAnchorBot] = useState('')
+  const [anchorHow, setAnchorHow] = useState<AnchorHow>('leftRight')
+  const [anchorRange, setAnchorRange] = useState(3)
+  const [anchoring, setAnchoring] = useState(false)
+  // Replaces the hint after a Set or Clear; null shows the hint
+  const [anchorMsg, setAnchorMsg] = useState<{ msg: string; isError: boolean } | null>(null)
   const [feedback, setFeedback] = useState<{ msg: string; isError: boolean } | null>(null)
 
   const showFeedback = (msg: string, isError = false): void => {
@@ -248,6 +290,23 @@ export function PhaseEditorTab(): JSX.Element {
       .then((data: GameRomInfo[]) => setRoms(data))
       .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the game files', true))
   }, [apiUrl])
+
+  // The bots the Anchor section offers, kept current as Bot Control keeps its cards
+  useEffect(() => {
+    if (!apiUrl) return
+    api.getDashboardState(apiUrl)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Server returned ${r.status} for the bots`)
+        return r.json()
+      })
+      .then((data: BotDashboardState) => setBots(data))
+      .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the bots', true))
+  }, [apiUrl])
+
+  useEffect(() => {
+    if (!signalR) return
+    return signalR.onDashboardState((state: BotDashboardState) => setBots(state))
+  }, [signalR])
 
   // The game's locations, for "New from game data" and for attaching
   useEffect(() => {
@@ -309,6 +368,8 @@ export function PhaseEditorTab(): JSX.Element {
     setIsNewPhase(false)
     setNewPhaseName('')
     setDraft(null)
+    setAnchorBot('')
+    setAnchorMsg(null)
   }
 
   const handleSelectPhase = (phase: string): void => {
@@ -317,6 +378,7 @@ export function PhaseEditorTab(): JSX.Element {
     setNewPhaseName('')
     setDraft(null)
     setFeedback(null)
+    setAnchorMsg(null)
   }
 
   const handleNewPhase = (): void => {
@@ -361,6 +423,34 @@ export function PhaseEditorTab(): JSX.Element {
       showLocation(data)
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Failed to change the location', true)
+    }
+  }
+
+  // Set and Clear save at once and change only form.anchor, so unsaved edits stay; applied only while the same milestone is open.
+  const handleAnchor = async (pos: number | null, hasSpot: boolean): Promise<void> => {
+    const game = selectedGame
+    const name = selectedPhase
+    const { type, xRange, yRange } = anchorRequest(anchorHow, anchorRange)
+    setAnchoring(true)
+    setAnchorMsg(null)
+    try {
+      const r = pos !== null
+        ? await api.setAnchor(apiUrl, game, name, pos, type, xRange, yRange)
+        : await api.clearAnchor(apiUrl, game, name)
+      if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
+      const anchor = pos !== null ? await r.json() as MilestoneAnchor : null
+      if (!openForm.current || openForm.current.gameName !== game || openForm.current.name !== name) return
+      setForm((prev) => prev && { ...prev, anchor })
+      setAnchorMsg({
+        msg: pos !== null
+          ? `Saved. Read from bot #${pos}; nothing was pressed.`
+          : hasSpot ? 'Cleared. The generated spot is used again.' : 'Cleared. Hunted where the bot stands.',
+        isError: false
+      })
+    } catch (err) {
+      setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to save the anchor', isError: true })
+    } finally {
+      setAnchoring(false)
     }
   }
 
@@ -436,6 +526,10 @@ export function PhaseEditorTab(): JSX.Element {
   const isReadOnly = !isNewPhase && (selectedPhaseInfo?.isStatic ?? form?.isStatic ?? false)
   const gameRoms = roms.filter((r) => r.flavor === selectedGame)
   const locationName = (id: string): string => locations.find((l) => l.id === id)?.name ?? id
+  const location = locations.find((l) => l.id === form?.location)
+  const gameBots = botsOf(bots, selectedGame)
+  // A bot that has closed since it was chosen is no longer offered.
+  const botChoice = gameBots.some((b) => String(b.pos) === anchorBot) ? anchorBot : ''
 
   // Each row's markers and version mark: a draft's from its seed, a saved milestone's looked up by key, since adding or
   // removing rows shifts positions.
@@ -708,6 +802,66 @@ export function PhaseEditorTab(): JSX.Element {
           )}
           <p className="mt-1 text-xs text-slate-500">Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.</p>
 
+          {/* E-8: a new milestone has no Anchor section until its first Save. */}
+          {!isNewPhase && (
+            <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
+              {location?.modality === 'Headbutt' ? (
+                <p className="text-xs text-slate-400">No tree chosen: each game file&apos;s tree is chosen at Start from its trainer ID.</p>
+              ) : (
+                <>
+                  {anchorLines(form.anchor ?? null, location?.anchor ?? null, location?.modality ?? null).map((line, i) => (
+                    <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
+                  ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
+                      <option value="">Select an active bot...</option>
+                      {gameBots.map((b) => (
+                        <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
+                      ))}
+                    </select>
+                    {([['leftRight', 'Run left-right'], ['upDown', 'Run up-down'], ['spin', 'Spin']] as const).map(([how, label]) => (
+                      <label key={how} className="flex items-center gap-1 text-xs text-slate-300">
+                        <input
+                          type="radio"
+                          name="anchor-how"
+                          checked={anchorHow === how}
+                          onChange={() => setAnchorHow(how)}
+                          className="accent-indigo-500"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                    <label className="flex items-center gap-1 text-xs text-slate-500">
+                      Range
+                      <input
+                        type="number"
+                        min={1}
+                        value={anchorRange}
+                        onChange={(e) => setAnchorRange(Number(e.target.value))}
+                        disabled={anchorHow === 'spin'}
+                        className={`w-14 ${INPUT}`}
+                      />
+                    </label>
+                    <button
+                      onClick={() => handleAnchor(Number(botChoice), !!location?.anchor)}
+                      disabled={botChoice === '' || anchoring || saving}
+                      className={BUTTON}
+                    >
+                      Set anchor here
+                    </button>
+                    {form.anchor && (
+                      <button onClick={() => handleAnchor(null, !!location?.anchor)} disabled={anchoring || saving} className={BUTTON}>
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? ANCHOR_HINT}</p>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="pt-3 space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Game files</h3>
             <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -739,7 +893,7 @@ export function PhaseEditorTab(): JSX.Element {
           <div className="pt-2">
             <button
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || anchoring}
               className="w-full px-3 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors font-medium"
             >
               {saving ? 'Saving...' : 'Save Milestone'}
