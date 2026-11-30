@@ -238,9 +238,9 @@ describe('botsOf', () => {
 })
 
 describe('treeLine', () => {
-  it('none chosen: chosen at Start from the trainer ID', () => {
-    expect(treeLine(undefined)).toBe("No tree chosen: each game file's tree is chosen at Start from its trainer ID.")
-    expect(treeLine([])).toBe("No tree chosen: each game file's tree is chosen at Start from its trainer ID.")
+  it('none chosen: Start headbutts the tree the bot is facing', () => {
+    expect(treeLine(undefined)).toBe('No tree chosen: on each game file, Start headbutts the tree the bot is facing.')
+    expect(treeLine([])).toBe('No tree chosen: on each game file, Start headbutts the tree the bot is facing.')
   })
 
   it('each file with its tree, numbered from 1', () => {

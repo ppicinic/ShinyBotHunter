@@ -25,7 +25,7 @@ const SAVE_TILE = [36, 474, 294]
 const NO_PATH_BACK = /\[Navigator\] No path back to start from /
 const RETURNING = /\[Navigator\] Returning to start/
 
-type Entry = { name: string; modality: string | null; huntable: boolean; complete: boolean; anchor: { map: number; x: number; y: number } | null; anchorSet: boolean }
+type Entry = { name: string; modality: string | null; huntable: boolean; complete: boolean; anchor: { map: number; x: number; y: number } | null; anchorSet: boolean; tree: number | null }
 const entries = async (): Promise<Entry[]> => (await picker(0)).json.milestones
 const entry = async (name: string): Promise<Entry> => (await entries()).find((e) => e.name === name)!
 const state = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.eventState
@@ -81,9 +81,8 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     expect((await entries()).map((e) => e.name), `${UNTICKED} is listed on ${HANDLE}`).not.toContain(UNTICKED)
     await refused({ PhaseName: UNTICKED, EncounterType: 'Run', yRange: 1 }, `${UNTICKED} is not ticked for ${HANDLE}.`)
 
-    // (b) The headbutt stand Azalea Town gets from this file's 32-bit trainer ID (2318286077 % 10 = 7: tree 3, the cheapest
-    // tree of all, a common one; it faces Up, which the picker does not carry).
-    expect((await entry(AZALEA)).anchor, 'Azalea Town - Headbutt\'s stand').toMatchObject({ map: 74, x: 407, y: 456 })
+    // (b) No tree is chosen for this file at Azalea Town - Headbutt, and the picker reads no trainer ID: no anchor, no tree.
+    expect(await entry(AZALEA), 'Azalea Town - Headbutt with no tree chosen').toMatchObject({ anchor: null, anchorSet: false, tree: null })
 
     // (c) The Togepi, Primo and Static forms list milestones with no location only; a Chained Encounter leg lists both kinds.
     const all = await entries()

@@ -103,11 +103,11 @@ export function botsOf(state: BotDashboardState, game: string): { pos: number; n
 
 const ANCHOR_HINT = 'Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it.'
 
-// The headbutt Anchor section's line: the tree chosen for each game file, by number, or the automatic choice.
+// The headbutt Anchor section's line: the tree chosen for each game file, by number, or the tree the bot faces at Start.
 export function treeLine(trees: TreeChoice[] | null | undefined): string {
   return trees?.length
     ? `Trees chosen: ${trees.map((t) => `${t.gameFile} tree ${t.tree + 1}`).join('; ')}`
-    : "No tree chosen: each game file's tree is chosen at Start from its trainer ID."
+    : 'No tree chosen: on each game file, Start headbutts the tree the bot is facing.'
 }
 
 const KIND_LABELS: Record<NonNullable<TreeOption['kind']>, string> = { CommonTree: 'Common', RareTree: 'Rare', SecretTree: 'Secret' }
@@ -503,7 +503,7 @@ export function PhaseEditorTab(): JSX.Element {
         trees: [...(prev.trees ?? []).filter((c) => c.gameFile !== gameFile), ...(tree !== null ? [{ gameFile, tree }] : [])]
       })
       setAnchorMsg({
-        msg: tree !== null ? `Saved. Tree ${tree + 1} for ${gameFile}.` : `Cleared. ${gameFile}'s tree is chosen at Start from its trainer ID.`,
+        msg: tree !== null ? `Saved. Tree ${tree + 1} for ${gameFile}.` : `Cleared. ${gameFile} headbutts the tree its bot is facing at Start.`,
         isError: false
       })
     } catch (err) {

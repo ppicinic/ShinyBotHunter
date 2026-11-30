@@ -53,7 +53,7 @@ export function formOf(plan: Plan, steps: EventArgumentOptions[], milestones: Pi
 }
 
 // A step whose encounter type and ranges all equal its fill stores none of the three, so Start hunts it with the file's own spot
-// (a replacement, or a headbutt tree by trainer ID); any one edited stores all three.
+// (a replacement, or at a headbutt location, the file's chosen tree); any one edited stores all three.
 export function planBody(form: PlanForm, game: GameFlavor, steps: EventArgumentOptions[], milestones: PickerMilestone[]): Plan {
   const args = (s: StepForm): StepArguments => {
     const body = stepArguments(schemaOf(steps, s.action), s.params)
