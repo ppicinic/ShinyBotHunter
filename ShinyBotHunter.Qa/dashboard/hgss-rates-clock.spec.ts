@@ -119,7 +119,7 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
     expectTime(after, c.after, 'after the boundary')
     // The card draws only the species met now, each with its share under its name (PhaseCard).
     for (const species of c.live) {
-      const share = `${(TABLE[c.after][species] * 100).toFixed(1)} %`
+      const share = `${(TABLE[c.after][species] * 100).toFixed(2)} %`
       await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }).getByTestId('row-share'), `${NAMES[species]} on the card at ${share}`)
         .toHaveText(share, { timeout: CARD_POLL })
     }
@@ -169,7 +169,7 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
       expect(rod.rows.find((r) => r.species === 120)?.share, 'Staryu\'s share at night').toBeCloseTo(0.1, 3)
       const rodWindow = await windowByTitle(frame.app!, ROD_CARD, MINUTE)
       pages.rod = rodWindow
-      await expect(rodWindow.locator('tbody tr', { hasText: /staryu/i }).getByTestId('row-share')).toHaveText('10.0 %', { timeout: CARD_POLL })
+      await expect(rodWindow.locator('tbody tr', { hasText: /staryu/i }).getByTestId('row-share')).toHaveText('10.00 %', { timeout: CARD_POLL })
       await expect(rodWindow.getByText(/not live/), '"not live" on the rod card').toHaveCount(0)
       await shotAll('03-not-live', pages)
 

@@ -67,7 +67,7 @@ async function readCard(page: Page): Promise<CardView> {
   })
 }
 // The share under each name for a server row (PhaseCard); a row at a zero share is not drawn.
-const drawnShares = (r: Rows): string[] => r.rows.filter((x) => x.share !== 0).map((x) => `${x.name.toLowerCase()} ${((x.share ?? 0) * 100).toFixed(1)} %`)
+const drawnShares = (r: Rows): string[] => r.rows.filter((x) => x.share !== 0).map((x) => `${x.name.toLowerCase()} ${((x.share ?? 0) * 100).toFixed(2)} %`)
 
 /** The RS card's one form: the milestone, ShinyTarget and the mode, then Run; returns the click's ISO time. */
 async function runRs(card: Locator, milestone: string): Promise<string> {

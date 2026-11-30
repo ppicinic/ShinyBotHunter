@@ -60,7 +60,7 @@ async function readCard(page: Page): Promise<CardView> {
   })
 }
 // The card for a server answer (PhaseCard): a row at a zero share is not drawn, the others with their share under the name.
-const drawn = (r: Rows): string[] => r.rows.filter((x) => x.share !== 0).map((x) => `${x.name.toLowerCase()} ${((x.share ?? 0) * 100).toFixed(1)} %`)
+const drawn = (r: Rows): string[] => r.rows.filter((x) => x.share !== 0).map((x) => `${x.name.toLowerCase()} ${((x.share ?? 0) * 100).toFixed(2)} %`)
 
 /** The RS card's one form: Route 101 - Grass, ShinyTarget, Run with y range 1, then Run; returns the click's ISO time. */
 async function runRs(card: Locator): Promise<string> {
