@@ -128,6 +128,27 @@ Today's rule (research doc, "Generated land anchors"): the longest run wins, lef
 
 Task **H10**: the generator's rule, the regenerated `milestones.json.gz`, the tests that pin spots and counts, the scenarios that assert a generated spot's tile, range or walk, and the research doc.
 
+## Set anchor in the Milestone Editor (added 2026-11-29)
+
+The owner, 2026-11-29: "Set anchor is clunky in bot control. it should be in milestone editor. in milestone editor i should be able to select an active bot and click set anchor there and permenantly set it to the milestone. this should only save to milestone not the raw game data to consume from." Of the mock ([milestone-anchor-in-editor-mock.html](milestone-anchor-in-editor-mock.html)): "move it to the bottom below the pokemon list." then "yes, spec it".
+
+Today an operator-set anchor is stored per game file (`GameFiles`, keyed by the milestone's name) and is set from Bot Control's emulator card with the Wild Encounter form's type and range.
+
+| # | Requirement |
+|---|---|
+| E-1 | A saved milestone can hold an anchor of its own: map, tile, facing, and how it is hunted (run left-right, run up-down or spin, with the range). It is a field of the stored milestone, absent when none is set; no migration. The generated game data is only read. |
+| E-2 | The Milestone Editor shows an **Anchor** section on a saved milestone, below the Pokémon list and its hint line and above Game files: the line "Anchor: map N (x, y), <how>" with "set on this milestone" or "generated", or "No anchor: hunted where the bot stands"; a dropdown of the active bots of the milestone's game; the choice Run left-right, Run up-down or Spin, with a range for a run; **Set anchor here**; and **Clear** while one is set. With one set, the generated spot is still named on a second line as not used. |
+| E-3 | Set anchor here reads where the chosen bot stands and how it faces and presses nothing. It saves on the milestone at once, not with Save Milestone. It is refused, in one sentence each, when the bot is not standing in the field, when the bot's game is not the milestone's, when the game cannot walk to an anchor, and when a run has no range. |
+| E-4 | Clear removes the milestone's anchor at once; the generated spot applies again, or none. |
+| E-5 | The milestone's anchor applies on every game file that hunts the milestone. Start uses it before the generated spot, with or without a location, and at a headbutt location in place of the tree chosen by trainer ID. Everything that reads "the milestone's spot" follows: the walk, the fill of Encounter Type and ranges in Bot Control and in the Plan Editor (which can now show the set anchor, since it no longer depends on a game file), and the anchor line in Bot Control. |
+| E-6 | Bot Control keeps its anchor line and loses its Set anchor here and Clear buttons. |
+| E-7 | The per-game-file anchor store is deleted with its routes, DAO code and collection use (AGENTS rule 7). An anchor already set on a file locally is not carried over; the scenarios that set one set it on the milestone instead. |
+| E-8 | A new milestone that is not saved yet has no Anchor section; it appears after the first Save, as "Attach to a location" does. |
+
+Defaults the orchestrator chose, for the owner to correct: one anchor per milestone for every game file, headbutt included (E-5); an immediate save (E-3); the direction and range chosen in the editor (E-2); a milestone with no location can have one (E-5); no carry-over of file anchors (E-7).
+
+Task **H11**: E-1 to E-8. The plan fixes the files and proposes a split if it passes the tripwire.
+
 ## Non-functional
 
 - NF-1: Encounters an hour do not fall (feature doc, NFR-1). A-4 changes which range a hunt uses only when the operator typed a different one.
@@ -186,3 +207,4 @@ None blocking. The owner's answers to the defaults above are welcome before or d
 - 2026-11-29: Surf hunting spots added (S-1 to S-4, tasks H6 and H7), on the owner's word.
 - 2026-11-29: Sound entries in the game data added (N-1 to N-7, task H9), on the owner's word.
 - 2026-11-29: The hunting spot rule changed to left-right first, then nearest (R-1 to R-4, task H10), on the owner's word.
+- 2026-11-29: Set anchor moves to the Milestone Editor and the anchor is stored on the milestone (E-1 to E-8, task H11), on the owner's word.

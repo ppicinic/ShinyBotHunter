@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set anchor in the Milestone Editor (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11131a;color:#e2e8f0;font:12px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+.about{max-width:1080px;margin:0 0 12px;color:#94a3b8}
+.about b{color:#e2e8f0}
+.new{font-size:10px;color:#4ade80;border:1px solid #1f5a36;border-radius:4px;padding:0 5px;margin-left:4px;text-transform:none;letter-spacing:0;font-weight:400;white-space:nowrap}
+.gone{font-size:10px;color:#f87171;border:1px solid #6b2424;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.win{max-width:1080px;background:#1f2330;border:1px solid #3b4252;border-radius:6px;overflow:hidden;margin-bottom:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(90deg,#e9c46a,#f3d57c 30%,#c8932a 60%,#e2b755);color:#1f1a0a;font-size:14px;letter-spacing:.06em}
+.conn{background:#8a6a1a;color:#f8ecc4;border-radius:5px;padding:4px 12px;font-size:12px;letter-spacing:0}
+.conn i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid #3b4252}
+.tabs span{padding:10px 14px;font-size:14px;color:#94a3b8;font-weight:600}
+.tabs span.on{color:#fff;border-bottom:2px solid #b8860b}
+.body{padding:12px}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 8px}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type=text],input[type=number]{background:#000;color:#fff;border:1px solid #4b5563;border-radius:4px;padding:5px 8px;font:inherit}
+select.main{font-size:14px;padding:7px 8px}
+.btn{background:transparent;border:1px solid #4b5563;color:#e2e8f0;border-radius:4px;padding:6px 9px;font:inherit;cursor:pointer}
+.btn:disabled{opacity:.4}
+.sm{padding:2px 7px;color:#94a3b8;border-color:#475569}
+.dim{color:#94a3b8}
+.hint{color:#64748b}
+.box{border:1px solid #1f5a36;border-radius:6px;padding:8px 10px;margin-top:8px}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th{text-align:left;color:#64748b;font-weight:400;padding:0 8px 4px 0}
+tr.r{border-top:1px solid rgba(71,85,105,.4)}
+td{padding:4px 8px 4px 0;vertical-align:top}
+td input[type=text]{width:100%}
+.amt{width:56px}
+.card{background:#171a25;border-radius:6px;padding:10px 12px}
+.pill{display:inline-block;background:#000;border-radius:4px;padding:3px 8px;margin-right:4px}
+.pill.on{background:#8a6410}
+.err{color:#f87171}
+.notes{max-width:1080px;color:#94a3b8}
+.notes li{margin-bottom:5px}
+input[type=radio],input[type=checkbox]{accent-color:#b8860b}
+</style>
+</head>
+<body>
+<p class="about"><b>Mock, not built.</b> The Milestone Editor and Bot Control as they are today, with only the anchor change asked for on 2026-11-29. Additions are marked <span class="new">new</span>, removals <span class="gone">removed</span>. The pieces in the green box react: pick a bot, click Set anchor here, Clear.</p>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span>Bot Control</span><span class="on">Milestone Editor</span><span>Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>Select Milestone</h3>
+    <div class="flex">
+      <select class="main"><option>HGSS</option></select>
+      <select class="main" style="flex:1"><option>Route 30 - Grass</option></select>
+      <button class="btn">New from game data</button><button class="btn">New empty</button>
+    </div>
+    <div class="flex" style="margin-top:8px"><span style="flex:1;color:#cbd5e1">Location: Route 30 - Grass</span><button class="btn">Detach</button></div>
+
+    <div class="flex" style="justify-content:space-between;margin:14px 0 4px"><h3 style="margin:0">Pokémon</h3><button class="btn" style="background:#8a6410;border:0;padding:4px 8px">+ Add</button></div>
+    <table>
+      <thead><tr><th>Pokémon</th><th>When</th><th>Version</th><th style="width:64px">Amount</th><th style="width:48px">Hide</th><th></th></tr></thead>
+      <tbody>
+        <tr class="r"><td><input type="text" value="Pidgey"></td><td></td><td><span class="hint">both</span></td><td><input type="number" class="amt" value="3"></td><td><input type="checkbox"></td><td class="err">✕</td></tr>
+        <tr class="r"><td><input type="text" value="Rattata"></td><td></td><td><span class="hint">both</span></td><td><input type="number" class="amt" value="2"></td><td><input type="checkbox"></td><td class="err">✕</td></tr>
+      </tbody>
+    </table>
+    <p class="hint" style="margin:4px 0 0">Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.</p>
+
+    <div class="box">
+      <div class="flex" style="justify-content:space-between"><h3 style="margin:0">Anchor <span class="new">new section</span></h3></div>
+      <div id="line" class="dim" style="margin:6px 0"></div>
+      <div class="flex">
+        <span class="hint" style="width:60px">Bot</span>
+        <select id="bot"><option value="">Select an active bot...</option><option value="0">#0 HG-Route32</option><option value="1">#1 Pokemon HeartGold</option></select>
+        <label class="dim"><input type="radio" name="how" value="x" checked> Run left-right</label>
+        <label class="dim"><input type="radio" name="how" value="y"> Run up-down</label>
+        <label class="dim"><input type="radio" name="how" value="spin"> Spin</label>
+        <span class="hint">Range</span><input id="range" type="number" min="1" value="3" class="amt">
+        <button id="set" class="btn" disabled>Set anchor here</button>
+        <button id="clear" class="btn" style="display:none">Clear</button>
+      </div>
+      <div id="msg" class="hint" style="margin-top:6px">Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it.</div>
+    </div>
+
+
+    <h3 style="margin-top:14px">Game files</h3>
+    <div class="flex" style="gap:12px;color:#cbd5e1"><label><input type="checkbox"> HG-Route32</label><label><input type="checkbox"> Pokemon HeartGold</label></div>
+    <p class="hint" style="margin:4px 0">None ticked: offered on every game file.</p>
+    <label style="color:#cbd5e1"><input type="checkbox"> Archived: hide from the launch form</label>
+    <button class="btn" style="width:100%;background:#8a6410;border:0;padding:9px;font-weight:600;font-size:14px;margin-top:8px">Save Milestone</button>
+  </div>
+</div>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span class="on">Bot Control</span><span>Milestone Editor</span><span>Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>Active Emulators</h3>
+    <div class="card">
+      <div class="flex" style="justify-content:space-between"><span><span class="hint">#0</span>&nbsp; HG-Route32</span><span class="err">Cancel</span></div>
+      <div style="margin:8px 0"><span class="pill on">Wild Encounter</span><span class="pill">Chained Encounter</span><span class="pill">HGSS Togepi Egg</span><span class="pill">HGSS Primo Egg</span><span class="pill">HGSS Static Encounter</span><span class="pill">Plan</span></div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:90px">Milestone</span><select style="flex:1"><option>Route 30 - Grass</option></select></div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:90px">Encounter Type</span><select style="flex:1"><option>Run</option></select></div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:90px">X Range</span><input type="text" id="bcx" value="0" style="flex:1"></div>
+      <div class="flex" style="margin-bottom:8px"><span class="hint" style="width:90px">Y Range</span><input type="text" id="bcy" value="6" style="flex:1"></div>
+      <div class="flex"><span id="bcline" class="dim" style="flex:1"></span>
+        <button class="btn sm" disabled>Set anchor here</button><span class="gone">removed</span>
+        <button class="btn sm" disabled>Clear</button><span class="gone">removed</span></div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Bot Control keeps the anchor line, so you can see where the hunt will start, and the form still fills from it. Setting and clearing move to the Milestone Editor.</p>
+  </div>
+</div>
+
+<ul class="notes">
+  <li><b>Stored on the milestone.</b> The anchor becomes a field of the saved milestone, next to its rows and location. The generated game data is only read, never written. Today's anchor is stored per game file; that store goes away.</li>
+  <li><b>One anchor for every game file.</b> Because it is on the milestone, every game file that hunts this milestone starts from it. At a headbutt location it replaces the tree chosen by trainer ID on all of them.</li>
+  <li><b>Works with or without a location.</b> A milestone with no location, or at a location with no generated spot, can be given one this way.</li>
+  <li><b>Clear</b> goes back to the generated spot, or to "hunted where the bot stands" when there is none.</li>
+  <li><b>Refusals, as today:</b> the bot must be standing in the field; the game must be one the bot can walk in. New: the bot's game must be the milestone's game.</li>
+</ul>
+
+<script>
+const gen = 'map 34 (547, 304), run up-down ±6'
+let set = null
+const $ = (id) => document.getElementById(id)
+function how(){ const v = document.querySelector('input[name=how]:checked').value; const r = +$('range').value || 0
+  return v === 'spin' ? 'spin' : `run ${v === 'x' ? 'left-right' : 'up-down'} ±${r}` }
+function draw(){
+  $('line').innerHTML = set
+    ? `Anchor: ${set} <span class="new">set on this milestone</span><br><span class="hint">Generated: ${gen} (not used while one is set)</span>`
+    : `Anchor: ${gen}, generated`
+  $('bcline').textContent = set ? `Anchor: ${set}, set on the milestone` : `Anchor: ${gen}, generated`
+  $('clear').style.display = set ? '' : 'none'
+  $('set').disabled = $('bot').value === ''
+  $('range').disabled = document.querySelector('input[name=how]:checked').value === 'spin'
+  const m = set ? /±(\d+)/.exec(set) : /±(\d+)/.exec(gen)
+  const lr = (set ?? gen).includes('left-right'); const spin = (set ?? gen).includes('spin')
+  $('bcx').value = spin ? 0 : lr ? m[1] : 0; $('bcy').value = spin ? 0 : lr ? 0 : m[1]
+}
+$('bot').onchange = draw
+document.querySelectorAll('input[name=how]').forEach((r) => r.onchange = draw)
+$('set').onclick = () => { const b = $('bot').value; set = `map 34 (${b === '0' ? '552, 311' : '540, 299'}), facing Down, ${how()}`
+  $('msg').textContent = `Saved. Read from bot #${b}; nothing was pressed.`; draw() }
+$('clear').onclick = () => { set = null; $('msg').textContent = 'Cleared. The generated spot is used again.'; draw() }
+draw()
+</script>
+</body>
+</html>
