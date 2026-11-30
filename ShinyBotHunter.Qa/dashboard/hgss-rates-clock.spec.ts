@@ -106,7 +106,7 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
     // 2. The hunt from where the bot stands (anchor set here on grass), so the first decision comes before the boundary.
     const set = await setAnchorHere(0, MILESTONE, 0, 1)
     expect(set.status, `Set anchor here: ${set.text}`).toBe(200)
-    const runStart = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', yRange: 1 })
+    const runStart = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', xRange: 0, yRange: 1 })
     await expect.poll(async () => { const s = await read(MILESTONE); return s.live && s.timeOfDay }, { timeout: 2 * MINUTE, intervals: [2000] }).toBe(c.before)
     expectTime(await read(MILESTONE), c.before, 'before the boundary')
     await shotAll('01-before', pages)

@@ -222,13 +222,13 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     }
     await shotAll('05b-hoenn-sound', pages)
 
-    // (c) Save: every Rattata row removed, Ditto added, Pidgey's Hide ticked, renamed; nothing stored before Save; the taken name refused.
+    // (c) Save: every Caterpie row removed, Ditto added, Pidgey's Hide ticked, renamed; nothing stored before Save; the taken name refused.
     await locationSelect.selectOption(ROUTE30)
     await rowsShown(livingDex.length, 'Route 30 again')
-    const rattatas = async (): Promise<number> => (await editorRows(admin)).filter((r) => r.name === 'Rattata').length
-    for (let n = await rattatas(); n > 0; n--) {
-      await (await rowOf('Rattata')).getByTitle('Remove', { exact: true }).click()
-      await expect.poll(rattatas, { message: `"${n - 1} Rattata rows left"`, timeout: 30_000 }).toBe(n - 1)
+    const caterpies = async (): Promise<number> => (await editorRows(admin)).filter((r) => r.name === 'Caterpie').length
+    for (let n = await caterpies(); n > 0; n--) {
+      await (await rowOf('Caterpie')).getByTitle('Remove', { exact: true }).click()
+      await expect.poll(caterpies, { message: `"${n - 1} Caterpie rows left"`, timeout: 30_000 }).toBe(n - 1)
     }
     await admin.getByRole('button', { name: '+ Add', exact: true }).click()
     await table.last().locator('input[type="text"]').first().fill('Ditto')
@@ -240,8 +240,8 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await savedNew(SAVED)
     const doc = milestoneDoc('HGSS', SAVED)
     expect(doc?.Location, `${SAVED}: Location`).toBe(ROUTE30)
-    expect(doc.Pokemon.map((p: { Name: string }) => p.Name), `${SAVED}: "Ditto and no Rattata"`).toContain('Ditto')
-    expect(doc.Pokemon.map((p: { Name: string }) => p.Name), `${SAVED}: "no Rattata"`).not.toContain('Rattata')
+    expect(doc.Pokemon.map((p: { Name: string }) => p.Name), `${SAVED}: "Ditto and no Caterpie"`).toContain('Ditto')
+    expect(doc.Pokemon.map((p: { Name: string }) => p.Name), `${SAVED}: "no Caterpie"`).not.toContain('Caterpie')
     // False is not written (FR-42): only the ticked row has the key.
     expect(doc.Pokemon.filter((p: object) => 'Hidden' in p).map((p: { Name: string; Hidden: boolean }) => `${p.Name} ${p.Hidden}`), `${SAVED}: "Pidgey Hidden, no other row with the key"`)
       .toEqual(['Pidgey true'])

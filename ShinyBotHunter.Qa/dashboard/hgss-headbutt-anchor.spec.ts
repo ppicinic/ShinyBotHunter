@@ -145,6 +145,7 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     expect(milestoneDoc('HGSS', MILESTONE)?.Trees ?? null, `${MILESTONE}'s stored Trees after the Clear`).toBeNull()
 
     // 5. From the save's tile again, set up as in 1; Bot Control's line says no tree is chosen.
+    await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
     card = await launchHgss(admin, HANDLE)
     expect(await readTile(), 'not the save\'s start tile after the relaunch').toEqual({ map: 36, x: 474, y: 294, facing: 'up' })
     await teachHeadbutt(admin)

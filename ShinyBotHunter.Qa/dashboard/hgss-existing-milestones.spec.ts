@@ -109,7 +109,7 @@ test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt
     pages.card = fixed
     await shotAll('02-launched', pages)
 
-    const runStart = await startWild(card, { phase: ROUTE32_PHASE, target: 'ShinyTarget', mode: 'Run', yRange: 1 })
+    const runStart = await startWild(card, { phase: ROUTE32_PHASE, target: 'ShinyTarget', mode: 'Run', xRange: 0, yRange: 1 })
     const tile = START_TILE.exec((await seen(START_TILE, 1, MINUTE)).line)!
     expect([Number(tile[1]), Number(tile[2]), Number(tile[3])], '"START_TILE map=36 (474,294)"').toEqual(SAVE_TILE)
     await seen(ENCOUNTER, 3, 10 * MINUTE)
@@ -137,7 +137,7 @@ test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt
     const set = await setAnchorHere(0, ROUTE32_PHASE, 0, 1)
     expect(set.status, 'Set anchor here (0, 1)').toBe(200)
     expect([set.json.anchor.map, set.json.anchor.x, set.json.anchor.y], '"the anchor (474, 294)", the save\'s tile').toEqual(SAVE_TILE)
-    await startWild(card, { phase: ROUTE32_PHASE, target: 'ShinyTarget', mode: 'Run', yRange: 1 })
+    await startWild(card, { phase: ROUTE32_PHASE, target: 'ShinyTarget', mode: 'Run', xRange: 0, yRange: 1 })
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
     expect(hunt.slice(1).map(String), '"ANCHOR_HUNT Route 32 - Grass: hunting from the anchor ..., run up-down ±1 (set on this milestone)"')
       .toEqual(['Route 32 - Grass', ...SAVE_TILE.map(String), 'run up-down ±1', 'set on this milestone'])
