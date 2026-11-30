@@ -109,7 +109,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     // story trigger); two encounters there, then the patch armed.
     const set = await setAnchorHere(0, ROUTE32, 0, 1)
     expect(set.status, `Set anchor here: ${set.text}`).toBe(200)
-    const runStart = VARIANT === 'plan' ? await startPlan(card, PLAN.name) : await startWild(card, { phase: ROUTE32, mode: 'Run', yRange: 1 })
+    const runStart = VARIANT === 'plan' ? await startPlan(card, PLAN.name) : await startWild(card, { phase: ROUTE32, mode: 'Run', xRange: 0, yRange: 1 })
     await seen(RUN_FROM, 1, 15 * MINUTE)
     const runAt = backendLog().findIndex((l) => RUN_FROM.test(l))
     await expect.poll(() => count(FOE, runAt), { timeout: 10 * MINUTE, intervals: [2000] }).toBeGreaterThanOrEqual(2)

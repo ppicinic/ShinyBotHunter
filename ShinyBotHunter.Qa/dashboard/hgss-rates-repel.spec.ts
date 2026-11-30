@@ -85,7 +85,7 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       const steps = Number(process.env.QA_REPEL_STEPS ?? 120)
       await writeRepel(steps)
       const decided = count(DECIDE)
-      const runStart = await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 1 })
+      const runStart = await startWild(card, { phase: MILESTONE, mode: 'Run', xRange: 0, yRange: 1 })
       const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
       expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'run up-down ±1', 'set on this milestone'])
 
