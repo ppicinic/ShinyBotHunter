@@ -23,44 +23,32 @@ namespace ShinyBotHunter.Tests
         private static Slot Slot(int species, SlotCondition condition) => new(0, species, 1, 1, 100, condition);
 
         [Fact]
-        public void KindAt_AzaleaTree2_NoneForTheFullId_RareForTheVisibleHalf()
+        public void Kind_AzaleaTree2_NoneForTheFullId_RareForTheVisibleHalf()
         {
             Assert.Equal(2318286077u, OwnersId);
-            Assert.Null(HeadbuttTrees.KindAt(Azalea(), 414, 455, OwnersId));
-            Assert.Equal(SlotCondition.RareTree, HeadbuttTrees.KindAt(Azalea(), 414, 455, VisibleHalf));
+            Assert.Null(HeadbuttTrees.Kind(Azalea(), 2, OwnersId));
+            Assert.Equal(SlotCondition.RareTree, HeadbuttTrees.Kind(Azalea(), 2, VisibleHalf));
         }
 
         [Fact]
-        public void KindAt_AzaleaTree0_CommonForTheOwnersFile()
+        public void Kind_AzaleaTree0_CommonForTheOwnersFile()
         {
-            Assert.Equal(SlotCondition.CommonTree, HeadbuttTrees.KindAt(Azalea(), 426, 465, OwnersId));
-            Assert.Equal(SlotCondition.CommonTree, HeadbuttTrees.KindAt(Azalea(), 427, 465, OwnersId));
-        }
-
-        [Fact]
-        public void KindAt_TileNotInTheList_None()
-        {
-            var azalea = Azalea();
-
-            for (uint digit = 0; digit < 10; digit++)
-            {
-                Assert.Null(HeadbuttTrees.KindAt(azalea, 425, 465, digit));
-            }
+            Assert.Equal(SlotCondition.CommonTree, HeadbuttTrees.Kind(Azalea(), 0, OwnersId));
         }
 
         [Fact]
         public void Kind_SmallMaps_ReadTheirOwnTables()
         {
             var one = Hand([], (false, null));
-            Assert.Equal(SlotCondition.RareTree, HeadbuttTrees.KindAt(one, 0, 0, 1));
-            Assert.Equal(SlotCondition.CommonTree, HeadbuttTrees.KindAt(one, 0, 0, 10));
+            Assert.Equal(SlotCondition.RareTree, HeadbuttTrees.Kind(one, 0, 1));
+            Assert.Equal(SlotCondition.CommonTree, HeadbuttTrees.Kind(one, 0, 10));
 
             var three = Hand([], (false, null), (false, null), (false, null));
-            Assert.Equal(new SlotCondition?[] { SlotCondition.CommonTree, SlotCondition.RareTree, null }, Enumerable.Range(0, 3).Select(x => HeadbuttTrees.KindAt(three, x, 0, 0)));
+            Assert.Equal(new SlotCondition?[] { SlotCondition.CommonTree, SlotCondition.RareTree, null }, Enumerable.Range(0, 3).Select(i => HeadbuttTrees.Kind(three, i, 0)));
 
             var four = Hand([], (false, null), (false, null), (false, null), (false, null));
             Assert.Equal(new SlotCondition?[] { SlotCondition.CommonTree, SlotCondition.RareTree, SlotCondition.RareTree, null },
-                Enumerable.Range(0, 4).Select(x => HeadbuttTrees.KindAt(four, x, 0, 13)));
+                Enumerable.Range(0, 4).Select(i => HeadbuttTrees.Kind(four, i, 13)));
         }
 
         [Fact]
@@ -70,8 +58,41 @@ namespace ShinyBotHunter.Tests
 
             for (uint digit = 0; digit < 10; digit++)
             {
-                Assert.Equal(SlotCondition.SecretTree, HeadbuttTrees.KindAt(milestone, 2, 0, digit));
+                Assert.Equal(SlotCondition.SecretTree, HeadbuttTrees.Kind(milestone, 2, digit));
             }
+        }
+
+        // Tree 0 of 74-headbutt has tiles (426, 465) and (427, 465); the owner's save headbutts it from (426, 464) facing Down.
+        [Fact]
+        public void Faced_AzaleaTree0_FromTheOwnersTile()
+        {
+            Assert.Equal(0, HeadbuttTrees.Faced(Azalea(), 74, 426, 464, Direction.Down));
+            Assert.Equal(0, HeadbuttTrees.Faced(Azalea(), 74, 427, 464, Direction.Down));
+        }
+
+        // (425, 465) is in no tree's list: the hgss-headbutt-dead-tree tile.
+        [Fact]
+        public void Faced_DeadTreeTile_Null()
+        {
+            Assert.Null(HeadbuttTrees.Faced(Azalea(), 74, 425, 464, Direction.Down));
+        }
+
+        [Fact]
+        public void Faced_OtherMap_Null()
+        {
+            Assert.Null(HeadbuttTrees.Faced(Azalea(), 73, 426, 464, Direction.Down));
+        }
+
+        [Fact]
+        public void Faced_EachDirection_AndATreeWithNoStand()
+        {
+            var milestone = new Milestone([1], Modality.Headbutt, false, [], [new HeadbuttTree(false, [[5, 5]])]);
+
+            Assert.Equal(0, HeadbuttTrees.Faced(milestone, 1, 5, 6, Direction.Up));
+            Assert.Equal(0, HeadbuttTrees.Faced(milestone, 1, 5, 4, Direction.Down));
+            Assert.Equal(0, HeadbuttTrees.Faced(milestone, 1, 6, 5, Direction.Left));
+            Assert.Equal(0, HeadbuttTrees.Faced(milestone, 1, 4, 5, Direction.Right));
+            Assert.Null(HeadbuttTrees.Faced(milestone, 1, 5, 6, Direction.Down));
         }
 
         [Fact]
