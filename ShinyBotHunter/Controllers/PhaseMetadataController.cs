@@ -237,6 +237,63 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult> ClearAnchorAsync(string game, string name)
             => await phaseInfoService.SetAnchorAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
+        // E-9: the headbutt milestone's trees for the game file of the bot at pos, read as Start reads them; species by name.
+        [HttpGet("milestones/{game}/{name}/trees")]
+        public async Task<ActionResult> GetTreesAsync(string game, string name, [FromQuery] int pos)
+        {
+            try
+            {
+                if (await botService.TreeOptionsAsync(pos, Enum.Parse<GameFlavor>(game), name) is not { } options)
+                {
+                    return NotFound();
+                }
+                return Ok(new
+                {
+                    options.GameFileName,
+                    Trees = options.Trees.Select(t => new
+                    {
+                        t.Tree,
+                        t.Kind,
+                        Species = t.Species.Select(s => pokemonMetadataService.GetPokemonMetadata(s).PokemonName),
+                        t.Stand,
+                        t.Facing,
+                        t.Useful
+                    })
+                });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
+            }
+        }
+
+        // E-10: the tree, by its index in the location's list, saved for the game file at once; needs no bot. The location is read
+        // on the game's first version, as SetAnchorAsync reads its modality.
+        [HttpPut("milestones/{game}/{name}/tree")]
+        public async Task<ActionResult> PickTreeAsync(string game, string name, [FromQuery] string gameFile, [FromQuery] int tree)
+        {
+            var flavor = Enum.Parse<GameFlavor>(game);
+            if (phaseInfoService.GetPhaseInfo(flavor, name) is not { } phase)
+            {
+                return NotFound();
+            }
+            if (phase.Location is not { } location || gameProfiles.Get(flavor).Milestones is not { } milestones
+                || PhaseInfoService.At(milestones, location).Values.FirstOrDefault() is not { Modality: Modality.Headbutt } generated)
+            {
+                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{name} is not at a headbutt location.", ContentType = "text/plain" };
+            }
+            if (generated.Trees.ElementAtOrDefault(tree)?.Anchor is null)
+            {
+                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{generated.Name}: tree {tree + 1} has no stand.", ContentType = "text/plain" };
+            }
+            return await phaseInfoService.SetTreeAsync(flavor, name, gameFile, tree) ? NoContent() : NotFound();
+        }
+
+        // E-10: needs no bot, so a file's choice can be cleared while its bot is not running.
+        [HttpDelete("milestones/{game}/{name}/tree")]
+        public async Task<ActionResult> ClearTreeAsync(string game, string name, [FromQuery] string gameFile)
+            => await phaseInfoService.SetTreeAsync(Enum.Parse<GameFlavor>(game), name, gameFile, null) ? NoContent() : NotFound();
+
         [HttpGet("phaseinfo/encounterRate/{game}/{phase}/{gameFileName?}")]
         public async Task<ActionResult<double>> GetEncounterRate(string game, string phase, string? gameFileName)
         {

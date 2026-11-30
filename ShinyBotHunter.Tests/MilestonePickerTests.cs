@@ -210,6 +210,29 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(entry.Anchor);
             Assert.Equal((HeadbuttTrees.AnchorFor(azalea, ownersId, new HashSet<int> { heracross })!.Anchor, false), (entry.Anchor, entry.AnchorSet));
             Assert.Equal((null, false), (noId.Anchor, noId.AnchorSet));
+            Assert.Equal((3, (int?)null), (entry.Tree, noId.Tree));
+        }
+
+        // E-12: the tree chosen for this file is in use there, and marked chosen, whether an ID was read or not; another file keeps
+        // the automatic tree.
+        [Fact]
+        public void List_HeadbuttMilestone_ChosenTreeForThisFileOnly()
+        {
+            const int heracross = 214;
+            const uint ownersId = 2318286077;
+            var azalea = Hgss[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
+            int useless = HeadbuttTrees.Options(azalea, ownersId, new HashSet<int> { heracross }).Last().Tree;
+            PhaseInfo[] phases = [PhaseInfoService.WithTrees(Located("2-3c Azalea Town Headbutt", "74-headbutt", Row("Heracross", heracross, 1)),
+                [new TreeChoice(File, useless)])];
+
+            var chosen = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], ownersId));
+            var noId = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], null));
+            var otherFile = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, "HG-Headbutt", [], ownersId));
+
+            Assert.Equal((azalea.Trees[useless].Anchor, true, useless), (chosen.Anchor, chosen.AnchorSet, chosen.Tree));
+            Assert.Equal(chosen, noId);
+            Assert.Equal((HeadbuttTrees.AnchorFor(azalea, ownersId, new HashSet<int> { heracross })!.Anchor, false, 3),
+                (otherFile.Anchor, otherFile.AnchorSet, otherFile.Tree));
         }
 
         [Fact]

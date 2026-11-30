@@ -20,13 +20,17 @@ namespace ShinyBotHunter.Milestones
     // player had when it was set; None keeps the facing the bot has at Start.
     public record MilestoneAnchor(Anchor Anchor, Direction Facing)
     {
-        // E-5, FR-21 and FR-23: at a headbutt location, with the trainer ID, the file's tree for the species still wanted, and a set
-        // anchor is not used there (E-9); elsewhere the milestone's set anchor, else the generated spot with the facing the bot
-        // has; else null, which is hunted where the bot stands. Only wanted species the milestone's slots have choose the tree, so
-        // hand-added ones alone leave the cheapest tree.
-        public static MilestoneAnchor? For(MilestoneAnchor? set, Milestone? generated, uint? trainerId, IEnumerable<int> wanted)
+        // E-5, FR-21 and FR-23: at a headbutt location, the stand of the tree chosen for the file even when its species are no
+        // longer wanted (E-11), else with the trainer ID the file's tree for the species still wanted, and a set anchor is not used
+        // there (E-9); elsewhere the milestone's set anchor, else the generated spot with the facing the bot has; else null, which
+        // is hunted where the bot stands. A chosen tree left without a stand by a data change is refused, never replaced.
+        public static MilestoneAnchor? For(MilestoneAnchor? set, TreeChoice? chosen, Milestone? generated, uint? trainerId, IEnumerable<int> wanted)
             => generated is { Modality: Modality.Headbutt }
-                ? trainerId is { } id ? HeadbuttTrees.AnchorFor(generated, id, wanted.Where(s => generated.Slots.Any(x => x.Species == s)).ToHashSet()) : null
+                ? chosen is { } c
+                    ? generated.Trees.ElementAtOrDefault(c.Tree)?.Anchor is null
+                        ? throw new InvalidOperationException($"{generated.Name}: tree {c.Tree + 1} chosen for {c.GameFile} has no stand; choose another in the Milestone Editor.")
+                        : HeadbuttTrees.Stand(generated, c.Tree)
+                    : trainerId is { } id ? HeadbuttTrees.AnchorFor(generated, id, wanted.ToHashSet()) : null
                 : set ?? (generated?.Anchor is { } anchor ? new MilestoneAnchor(anchor, Direction.None) : null);
     }
 }
