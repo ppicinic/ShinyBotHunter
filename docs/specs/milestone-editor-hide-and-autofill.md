@@ -113,6 +113,21 @@ Not known, and not needed for the entries: whether a tuned sound keeps playing t
 
 Tasks: **H9** is N-1 to N-7 (the generator and the regenerated data, the location's identity and name, the rates with a sound on, the dropdown section, tests, the seed and editor scenarios). The plan fixes the files and proposes a split if it passes the tripwire.
 
+## The hunting spot rule: left-right first, then nearest (added 2026-11-29)
+
+The owner, 2026-11-29, trying the build: "something is wrong with the anchor points. route 30 has a 3 x range but the anchor set is Y. we should be prefer X as it lags less, there is also an option much closer to the pokemon center. a shorter x range closer to the pokemon center beats a longer x range or a y range."
+
+Today's rule (research doc, "Generated land anchors"): the longest run wins, left-right before up-down only at equal length, and the route cost to a Pokémon Center only breaks ties inside the longest group. So Route 30 is an up-down run of range 6 at (547, 304) and Route 32 an up-down run of range 7.
+
+| # | Requirement |
+|---|---|
+| R-1 | A generated hunting spot is chosen in this order: a left-right run before any up-down run; among left-right runs, the one whose middle tile is cheapest to a Pokémon Center and back, whatever its length; a longer run only breaks a tie in cost. Up-down runs are used only where the location has no left-right run that qualifies, and are chosen the same way. A spin spot only where there is no run at all, as today. |
+| R-2 | A run qualifies as today: on the location's own tiles of its kind, clear of trainers' sight and signs, with the round trip to a Pokémon Center. The shortest left-right run that qualifies is range 3 (seven tiles), the range the owner hunts with by hand and the speed bar was measured at; where a location has no left-right run of range 3 or more, a shorter left-right run (range 1 or 2) still comes before an up-down run. The spot's range is the run's own, as today. |
+| R-3 | The rule is the same for land and surf spots on HGSS. Headbutt stands, Ruby and Sapphire spots and a spot set by hand with "Set anchor here" are unchanged. |
+| R-4 | The data is regenerated. The research doc records how many spots moved, how many changed direction, and Route 30's and Route 32's new spots with their cost to the Pokémon Center before and after. |
+
+Task **H10**: the generator's rule, the regenerated `milestones.json.gz`, the tests that pin spots and counts, the scenarios that assert a generated spot's tile, range or walk, and the research doc.
+
 ## Non-functional
 
 - NF-1: Encounters an hour do not fall (feature doc, NFR-1). A-4 changes which range a hunt uses only when the operator typed a different one.
@@ -170,3 +185,4 @@ None blocking. The owner's answers to the defaults above are welcome before or d
 - 2026-11-29: Drafted from the owner's requests of the same day and the agreed mock.
 - 2026-11-29: Surf hunting spots added (S-1 to S-4, tasks H6 and H7), on the owner's word.
 - 2026-11-29: Sound entries in the game data added (N-1 to N-7, task H9), on the owner's word.
+- 2026-11-29: The hunting spot rule changed to left-right first, then nearest (R-1 to R-4, task H10), on the owner's word.
