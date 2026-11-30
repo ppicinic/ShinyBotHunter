@@ -389,6 +389,7 @@ export function PhaseEditorTab(): JSX.Element {
     setDraft(null)
     setSavedLocation(null)
     setFeedback(null)
+    setAnchorMsg(null)
   }
 
   // A new location starts the draft over, its name prefilled; the version and preset stay.
@@ -431,6 +432,7 @@ export function PhaseEditorTab(): JSX.Element {
     const game = selectedGame
     const name = selectedPhase
     const { type, xRange, yRange } = anchorRequest(anchorHow, anchorRange)
+    const stillOpen = (): boolean => !!openForm.current && openForm.current.gameName === game && openForm.current.name === name
     setAnchoring(true)
     setAnchorMsg(null)
     try {
@@ -439,7 +441,7 @@ export function PhaseEditorTab(): JSX.Element {
         : await api.clearAnchor(apiUrl, game, name)
       if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
       const anchor = pos !== null ? await r.json() as MilestoneAnchor : null
-      if (!openForm.current || openForm.current.gameName !== game || openForm.current.name !== name) return
+      if (!stillOpen()) return
       setForm((prev) => prev && { ...prev, anchor })
       setAnchorMsg({
         msg: pos !== null
@@ -448,7 +450,7 @@ export function PhaseEditorTab(): JSX.Element {
         isError: false
       })
     } catch (err) {
-      setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to save the anchor', isError: true })
+      if (stillOpen()) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to save the anchor', isError: true })
     } finally {
       setAnchoring(false)
     }
@@ -814,12 +816,15 @@ export function PhaseEditorTab(): JSX.Element {
                     <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
                   ))}
                   <div className="flex flex-wrap items-center gap-2">
-                    <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
-                      <option value="">Select an active bot...</option>
-                      {gameBots.map((b) => (
-                        <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
-                      ))}
-                    </select>
+                    <label className="flex items-center gap-2 text-xs text-slate-500">
+                      Bot
+                      <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
+                        <option value="">Select an active bot...</option>
+                        {gameBots.map((b) => (
+                          <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
+                        ))}
+                      </select>
+                    </label>
                     {([['leftRight', 'Run left-right'], ['upDown', 'Run up-down'], ['spin', 'Spin']] as const).map(([how, label]) => (
                       <label key={how} className="flex items-center gap-1 text-xs text-slate-300">
                         <input
