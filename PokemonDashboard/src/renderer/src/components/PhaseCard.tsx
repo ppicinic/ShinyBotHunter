@@ -225,7 +225,7 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
                         <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-green-700/50 text-green-300">✓</span>
                       )}
                       {share !== null && (
-                        <div data-testid="row-share" className="text-xs text-slate-400">{(share * 100).toFixed(1)} %</div>
+                        <div data-testid="row-share" className="text-xs text-slate-400">{(share * 100).toFixed(2)} %</div>
                       )}
                     </td>
 

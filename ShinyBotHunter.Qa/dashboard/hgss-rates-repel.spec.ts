@@ -116,7 +116,7 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       expect(blocked.live, 'not live while hunting').toBe(true)
       // On the card the blocked species are not drawn and the rest show their rescaled share under the name (PhaseCard).
       await expect(fixed.locator('tbody tr', { hasText: /wooper/i }).getByTestId('row-share'), 'Wooper rescaled on the card')
-        .toHaveText(`${(BLOCKED[194] * 100).toFixed(1)} %`, { timeout: CARD_POLL })
+        .toHaveText(`${(BLOCKED[194] * 100).toFixed(2)} %`, { timeout: CARD_POLL })
       await expect(fixed.locator('tbody tr', { hasText: /rattata|zubat/i }), 'Rattata or Zubat on the card while blocked by Repel').toHaveCount(0)
       await shotAll('01-blocked-by-repel', pages)
 
@@ -134,7 +134,7 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       expect(after.reason[19], 'Rattata\'s reason after the close').toBeNull()
       // The card shows it at its next poll: Rattata drawn again at the plain night share.
       await expect(fixed.locator('tbody tr', { hasText: /rattata/i }).getByTestId('row-share'), 'Rattata back on the card after the close')
-        .toHaveText(`${(NIGHT[19] * 100).toFixed(1)} %`, { timeout: CARD_POLL })
+        .toHaveText(`${(NIGHT[19] * 100).toFixed(2)} %`, { timeout: CARD_POLL })
       await shotAll('02-after-the-close', pages)
 
       // 5. The counter is 0 with the bot idle; the logs.
