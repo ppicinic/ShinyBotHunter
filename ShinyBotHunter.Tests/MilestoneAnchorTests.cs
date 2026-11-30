@@ -104,7 +104,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void AnchorTileStop_EveryGeneratedAnchor_Passes()
         {
-            var hgss = SoulSilver.Where(m => m.Modality == Modality.Land && m.Anchor is not null).ToList();
+            var hgss = SoulSilver.Where(m => m.Modality == Modality.Land && m.Sound is null && m.Anchor is not null).ToList();
             var rs = Sapphire.Where(m => m.Anchor is not null).ToList();
 
             Assert.Equal(71, hgss.Count);
@@ -164,6 +164,25 @@ namespace ShinyBotHunter.Tests
 
             var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, new GameFile { Id = "file" }, "my milestone"));
 
+            Assert.Equal($"{noSpot.Name}: no hunting spot on this file; choose Run or Spin.", ex.Message);
+        }
+
+        // N-5: a sound entry is hunted at its plain entry's spot, with the same fill and refusals.
+        [Fact]
+        public void SoundEntry_HuntedAsItsPlainEntry()
+        {
+            var route32 = SoulSilver.Single(m => m.Id == "36-land");
+            var sound = SoulSilver.Single(m => m.Id == "36-land-hoennsound");
+            var replacement = new MilestoneAnchor("m", new Anchor(36, 460, 340, 0, 2), Direction.Up);
+            var noSpot = SoulSilver.First(m => m.Sound == SlotCondition.HoennSound && m.Anchor is null);
+
+            Assert.Equal((EncounterType.Run, 0, 7), BotService.LocationValues(sound, new GameFile(), "m"));
+            Assert.Equal(BotService.LocationValues(route32, new GameFile(), "m"), BotService.LocationValues(sound, new GameFile(), "m"));
+            Assert.Equal(replacement, new GameFile { Id = "file", Anchors = [replacement] }.AnchorFor("m", sound, null, []));
+            Assert.Null(BotService.NoHuntYet(sound));
+            Assert.NotNull(BotService.EncounterTypeRefusal(sound, EncounterType.Headbutt));
+            Assert.Null(BotService.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
+            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, new GameFile { Id = "file" }, "m"));
             Assert.Equal($"{noSpot.Name}: no hunting spot on this file; choose Run or Spin.", ex.Message);
         }
 
