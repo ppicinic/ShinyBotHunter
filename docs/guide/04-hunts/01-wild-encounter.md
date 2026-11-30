@@ -69,7 +69,7 @@ Under the Wild Encounter settings, the card shows the picked milestone's anchor:
 
 | The card shows | It means |
 |---|---|
-| `Anchor: map 34 (547, 304), run up-down ±6, generated` | The milestone's own anchor: game map 34, tile (547, 304), walking up and down 6 tiles each way. `run left-right ±<n>` and `spin` are the other two ways; a headbutt milestone's anchor reads `headbutt`. |
+| `Anchor: map 34 (556, 376), run left-right ±4, generated` | The milestone's own anchor: game map 34, tile (556, 376), walking left and right 4 tiles each way. `run up-down ±<n>` and `spin` are the other two ways; a headbutt milestone's anchor reads `headbutt`. |
 | The same ending `set on this file` | An anchor you set for this game file. It replaces the generated one on this file only. |
 | `No anchor: hunted where the bot stands` | The hunt starts where your character stands. A milestone at a headbutt place shows this when no tree that gives what its rows still want on this file has a stand the bot can reach without field moves, and while the game is not in the field, because its tree comes from your trainer ID, which the bot can read only then. |
 
@@ -263,7 +263,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **It means** the game was not in the free field when you pressed it, or the range is one Run would refuse. Nothing was stored.
 **Do** close the menu or message, or fix the range, and press **Set anchor here** again.
 
-**You see** the bot waiting, and the backend's window shows `[Orchestrator] Route 30 - Grass: no path to the anchor (547, 304).` with the milestone's name and the anchor's tile, after a `[Navigator] No path back to start from map=<map> (<x>,<y>) -- completing in place` line that says where your character stood.
+**You see** the bot waiting, and the backend's window shows `[Orchestrator] Route 30 - Grass: no path to the anchor (556, 376).` with the milestone's name and the anchor's tile, after a `[Navigator] No path back to start from map=<map> (<x>,<y>) -- completing in place` line that says where your character stood.
 **It means** at the start of the hunt, or of a plan's step, the bot found no way from where your character stood to the anchor without field moves. The hunt does not finish there: it waits, and nothing was hunted. Run does not check this beforehand.
 **Do** cancel the hunt, walk your character nearer the anchor (onto its map, or anywhere the bot can walk from without field moves), and press **Run** again. Or stand where you want to hunt and press **Set anchor here**.
 

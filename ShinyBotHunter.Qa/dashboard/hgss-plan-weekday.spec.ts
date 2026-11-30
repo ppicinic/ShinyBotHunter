@@ -9,6 +9,9 @@
 // walk south to its generated anchor meets a story trigger.
 // `ss`: SoulSilver from the qa-ss-route30 save's tile on Route 30, (556, 374): the two milestones swapped, so the default is the
 // route the save stands on (default QA Route 30, Friday -> QA Route 32). Without the save it fails at once naming the missing file.
+// QA Route 30's anchor is set first on (547, 304), up-down ±6, north of Youngster Joey: Route 30's generated spot (556, 376) is
+// two tiles from the save's tile, and the walk there does not reach Joey's sight. The scenario walks there and back by macro, the walk
+// the navigator took from the save's tile to (547, 304) in run 20261128-231844, with Joey's flag set for that walk only.
 // `ss` also checks the trainer stop (#604), inside the default's step: on its walk Youngster Joey, unbeaten on the save, challenges on the step
 // up to (552, 332) (docs/research/milestone-builder.md, "HeartGold and SoulSilver: a trainer's challenge during a navigator
 // walk", R1). The bot logs `[Navigator] stopped: A trainer battle started on R30.`, sends that sentence once, parks in
@@ -29,19 +32,23 @@ import { emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
-  writeLeadExtension, type Clock, type Frame, type Plan
+  writeLeadExtension, readRepel, writeRepel, type Clock, type Frame, type Plan
 } from './milestones'
+import { X_ADDR, Y_ADDR } from './headbutt'
 import { DISCORD_READY, discordMessages, RESUME, writeLogged } from './rs-training'
 import { dashboardState } from './rs-wild'
 import { API, backendLog, hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
 
 const which = variant(['hg', 'ss'] as const)
-// The generated anchors (milestones.json.gz, both versions): Route 32 - Grass (458, 339) up-down ±7, Route 30 - Grass
-// (547, 304) up-down ±6.
-const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '458', '339'], macro: /^M\.Up\.332\.\d+(:\S+)?;M\.Down\.346\.\d+$/ }
-const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '547', '304'], macro: /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/ }
+// The generated anchors (milestones.json.gz, both versions): Route 32 - Grass (457, 391) left-right ±3, Route 30 - Grass
+// (556, 376) left-right ±4.
+const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '457', '391'], macro: /^M\.Right\.460\.\d+(:\S+)?;M\.Left\.454\.\d+$/ }
+const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '556', '376'], macro: /^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/ }
 // Route 32's anchor as the hg variant sets it on the save's tile.
 const R32_HERE = { ...R32, at: ['36', '474', '294'], macro: /^M\.Up\.293\.\d+(:\S+)?;M\.Down\.295\.\d+$/ }
+// Route 30's anchor as the ss variant sets it, north of Joey: Route 30's generated spot before #676, all grass and out of
+// every trainer's sight.
+const R30_NORTH = { ...R30, at: ['34', '547', '304'], macro: /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/ }
 type Stop = typeof R32
 // Each version's night tables (milestones.json.gz): HG Route 32 Wooper, Rattata, Bellsprout, Mareep, Zubat; HG Route 30
 // Spinarak, Rattata, Hoothoot; SS Route 30 Hoothoot, Rattata; SS Route 32 Wooper, Ekans, Bellsprout, Mareep, Zubat.
@@ -51,7 +58,7 @@ const CASES: Record<typeof which, { handle: string; rom: string; save: string; b
     beforeNight: ['194', '19', '69', '179', '41'], afterNight: ['167', '19', '163']
   },
   ss: {
-    handle: 'SS-Weekday', rom: 'Pokemon SoulSilver.nds', save: 'hgss.qa-ss-route30', before: R30, after: R32,
+    handle: 'SS-Weekday', rom: 'Pokemon SoulSilver.nds', save: 'hgss.qa-ss-route30', before: R30_NORTH, after: R32,
     beforeNight: ['163', '19'], afterNight: ['194', '23', '69', '179', '41']
   }
 }
@@ -241,6 +248,49 @@ async function beatEveryTrainerButJoey(): Promise<void> {
   step('every trainer but Youngster Joey marked beaten')
 }
 
+/** Youngster Joey's flag bit alone set or cleared, read back 3 s later. */
+async function markJoey(beaten: boolean): Promise<void> {
+  const addr = await flagByte(JOEY_FLAG)
+  const bit = 1 << (JOEY_FLAG & 7)
+  const old = (await readMemory(addr, 1))[0]
+  await writeLogged(`Youngster Joey's flag ${beaten ? 'set' : 'cleared'}`, addr, Buffer.from([beaten ? old | bit : old & ~bit]))
+  await sleep(3000)
+  expect((await readMemory(addr, 1))[0] & bit, 'Youngster Joey\'s flag 3 s after the write').toBe(beaten ? bit : 0)
+}
+
+// The navigator's walk from the save's tile (556, 374) to (547, 304) in run 20261128-231844, in three macros, and its reverse.
+const TO_NORTH = [
+  `M.Right.558.${X_ADDR};M.Up.353.${Y_ADDR};M.Right.559.${X_ADDR};M.Up.333.${Y_ADDR}`,
+  `M.Left.552.${X_ADDR};M.Up.326.${Y_ADDR};M.Left.550.${X_ADDR};M.Up.315.${Y_ADDR}`,
+  `M.Left.548.${X_ADDR};M.Up.311.${Y_ADDR};M.Right.550.${X_ADDR};M.Up.304.${Y_ADDR};M.Left.547.${X_ADDR}`
+]
+const TO_SAVE = [
+  `M.Right.550.${X_ADDR};M.Down.311.${Y_ADDR};M.Left.548.${X_ADDR};M.Down.315.${Y_ADDR}`,
+  `M.Right.550.${X_ADDR};M.Down.326.${Y_ADDR};M.Right.552.${X_ADDR};M.Down.333.${Y_ADDR}`,
+  `M.Right.559.${X_ADDR};M.Down.353.${Y_ADDR};M.Left.558.${X_ADDR};M.Down.374.${Y_ADDR};M.Left.556.${X_ADDR}`
+]
+
+/**
+ * With the bot idle: QA Route 30's anchor set on (547, 304), up-down ±6, by a walk there and back with Joey's flag set and a
+ * Repel so the walk starts no battle; both cleared again on the save's tile, out of Joey's sight.
+ */
+async function anchorNorthOfJoey(): Promise<void> {
+  await markJoey(true)
+  await writeRepel(250)
+  expect(await readRepel(), 'the Repel steps after the write').toBe(250)
+  for (const macro of TO_NORTH) await runMacro(macro)
+  const north = await readTile()
+  expect([north.map, north.x, north.y], 'the walk to (547, 304)').toEqual([34, 547, 304])
+  const set = await setAnchorHere(0, R30_NORTH.name, 0, 6)
+  expect(set.status, `Set anchor here: ${set.text}`).toBe(200)
+  for (const macro of TO_SAVE) await runMacro(macro)
+  const home = await readTile()
+  expect([home.map, home.x, home.y], 'the walk back to the save\'s tile').toEqual([34, 556, 374])
+  await writeRepel(0)
+  expect(await readRepel(), 'the Repel steps after the write').toBe(0)
+  await markJoey(false)
+}
+
 /** Polls the game state every 100 ms until `done` holds; fails after `ms` naming the last state. */
 async function untilState(done: (r: Read) => boolean, ms: number, what: string): Promise<Read> {
   const deadline = Date.now() + ms
@@ -420,6 +470,7 @@ test(`hgss-plan-weekday ${which}: Thursday ${which === 'ss' ? '23:45' : '23:50'}
       // No QA record of this save's party: logged, not written.
       step(`SoulSilver party: ${await (await fetch(`${API}/bot/getParty/0`)).text()}`)
       await beatEveryTrainerButJoey()
+      await anchorNorthOfJoey()
     }
     await shotAll('01-launched', pages)
 

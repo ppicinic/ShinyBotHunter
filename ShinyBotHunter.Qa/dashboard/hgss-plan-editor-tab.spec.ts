@@ -79,26 +79,26 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect(await values(deflt.getByTestId('plan-step-action')), '"the action select offers Wild Encounter and Wait only"').toEqual(['Wild Encounter', 'Wait'])
     await shotAll('01-new-plan', pages)
 
-    // A pick fills Encounter Type and the range from the milestone's generated spot (A-5): Route 30 - Grass runs up-down 6,
-    // Route 32 - Grass up-down 7.
-    const expectFill = async (scope: Locator, what: string, y: string): Promise<void> => {
+    // A pick fills Encounter Type and the range from the milestone's generated spot (A-5): Route 30 - Grass runs left-right 4,
+    // Route 32 - Grass left-right 3.
+    const expectFill = async (scope: Locator, what: string, x: string): Promise<void> => {
       await expect(field(scope, 'EncounterType').locator('select'), `${what}: the filled Encounter Type`).toHaveValue('Run')
-      await expect(field(scope, 'xRange').locator('input'), `${what}: the filled X range`).toHaveValue('0')
-      await expect(field(scope, 'yRange').locator('input'), `${what}: the filled Y range`).toHaveValue(y)
+      await expect(field(scope, 'xRange').locator('input'), `${what}: the filled X range`).toHaveValue(x)
+      await expect(field(scope, 'yRange').locator('input'), `${what}: the filled Y range`).toHaveValue('0')
     }
 
-    // A new plan: rule 1 Night, Wild Encounter QA Route 30, PhaseTarget, Run, y 1 (edited); the default QA Route 32 as filled,
+    // A new plan: rule 1 Night, Wild Encounter QA Route 30, PhaseTarget, Run, x 1 (edited); the default QA Route 32 as filled,
     // Standard 30, Pickup.
     await tab('plan-name').fill(PLAN)
     await tab('plan-add-rule').click()
     await rule(1).getByTestId('plan-time-Night').click()
     await expect(rule(1).getByTestId('plan-time-Night')).toHaveAttribute('aria-pressed', 'true')
     await milestone(rule(1)).selectOption(R30)
-    await expectFill(rule(1), `rule 1 on ${R30}`, '6')
+    await expectFill(rule(1), `rule 1 on ${R30}`, '4')
     await field(rule(1), 'TargetType').locator('select').selectOption('PhaseTarget')
-    await field(rule(1), 'yRange').locator('input').fill('1')
+    await field(rule(1), 'xRange').locator('input').fill('1')
     await milestone(deflt).selectOption(R32)
-    await expectFill(deflt, `the default on ${R32}`, '7')
+    await expectFill(deflt, `the default on ${R32}`, '3')
     await field(deflt, 'TargetType').locator('select').selectOption('PhaseTarget')
     await field(deflt, 'TrainType').locator('select').selectOption('Standard')
     await field(deflt, 'TargetLevel').locator('input').fill('30')
@@ -117,7 +117,7 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     const [r1] = first.json.rules
     expect([r1.times, r1.weekdays], '"the rule is { times: [Night], weekdays: [] }"').toEqual([['Night'], []])
     expect([r1.arguments.eventName, setFields(r1.arguments)], 'the rule\'s step').toEqual(['Wild Encounter',
-      { phaseName: R30, targetType: 'PhaseTarget', encounterType: 'Run', xRange: 0, yRange: 1, trainType: 'None' }])
+      { phaseName: R30, targetType: 'PhaseTarget', encounterType: 'Run', xRange: 1, yRange: 0, trainType: 'None' }])
     expect([first.json.default.eventName, setFields(first.json.default)], '"the unedited default stores no encounter type or range"').toEqual(['Wild Encounter',
       { phaseName: R32, targetType: 'PhaseTarget', trainType: 'Standard', targetLevel: 30, pickup: true }])
 
@@ -135,9 +135,9 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     }
     await expect(milestone(rule(1)), 'rule 1\'s milestone as saved').toHaveValue(R30)
     await expect(field(rule(1), 'EncounterType').locator('select')).toHaveValue('Run')
-    await expect(field(rule(1), 'yRange').locator('input')).toHaveValue('1')
+    await expect(field(rule(1), 'xRange').locator('input')).toHaveValue('1')
     await expect(milestone(deflt), 'the default\'s milestone as saved').toHaveValue(R32)
-    await expectFill(deflt, 'the default reselected, stored with no encounter type', '7')
+    await expectFill(deflt, 'the default reselected, stored with no encounter type', '3')
     await expect(field(deflt, 'TrainType').locator('select')).toHaveValue('Standard')
     await expect(field(deflt, 'TargetLevel').locator('input')).toHaveValue('30')
     await expect(pickup, 'Pickup as saved').toBeChecked()
