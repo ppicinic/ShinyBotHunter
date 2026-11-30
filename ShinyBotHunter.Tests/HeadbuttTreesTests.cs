@@ -124,5 +124,54 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, HeadbuttTrees.AnchorFor(milestone, 4, new HashSet<int> { 1 })!.Anchor.X);
             Assert.Equal(2, HeadbuttTrees.AnchorFor(milestone, 4, new HashSet<int>())!.Anchor.X);
         }
+
+        // E-9: every tree with a stand, its kind for the owner's ID, and Heracross's trees (the common ones) first, cheapest first.
+        [Fact]
+        public void Options_AzaleaTown_OwnersId()
+        {
+            var azalea = Azalea();
+            int[] common = [0, 3, 5, 8, 10, 13];
+
+            var options = HeadbuttTrees.Options(azalea, OwnersId, new HashSet<int> { Heracross });
+
+            Assert.Equal(Enumerable.Range(0, azalea.Trees.Length).Where(i => azalea.Trees[i].Anchor is not null).ToHashSet(), options.Select(o => o.Tree).ToHashSet());
+            Assert.All(options, o => Assert.Equal(HeadbuttTrees.Kind(azalea, o.Tree, OwnersId), o.Kind));
+            Assert.All(options, o => Assert.Equal((azalea.Trees[o.Tree].Anchor, azalea.Trees[o.Tree].Facing), (o.Stand, o.Facing)));
+            Assert.Equal(common.Where(i => azalea.Trees[i].Anchor is not null).OrderBy(i => azalea.Trees[i].Cost).ThenBy(i => i),
+                options.TakeWhile(o => o.Useful).Select(o => o.Tree));
+            Assert.Equal(3, options[0].Tree);
+            Assert.All(options.SkipWhile(o => o.Useful), o => Assert.False(o.Useful));
+            Assert.All(options.Where(o => o.Kind == SlotCondition.CommonTree), o => Assert.Contains(Heracross, o.Species));
+        }
+
+        [Fact]
+        public void Options_NothingShort_AllUseless()
+        {
+            var milestone = Hand([Slot(1, SlotCondition.CommonTree), Slot(2, SlotCondition.RareTree)], (false, 9), (false, 3));
+
+            var options = HeadbuttTrees.Options(milestone, 0, new HashSet<int>());
+
+            Assert.Equal([1, 0], options.Select(o => o.Tree));
+            Assert.All(options, o => Assert.False(o.Useful));
+        }
+
+        // Three trees, digit 0: common, rare, none. A tree that gives nothing is listed, with no species, and a tree with no
+        // stand is not.
+        [Fact]
+        public void Options_KindNone_EmptySpecies()
+        {
+            var milestone = Hand([Slot(1, SlotCondition.CommonTree), Slot(1, SlotCondition.CommonTree), Slot(2, SlotCondition.RareTree)],
+                (false, 1), (false, null), (false, 2));
+
+            var options = HeadbuttTrees.Options(milestone, 0, new HashSet<int> { 1 });
+
+            Assert.Equal([0, 2], options.Select(o => o.Tree));
+            Assert.Equal(SlotCondition.CommonTree, options[0].Kind);
+            Assert.Equal([1], options[0].Species);
+            Assert.True(options[0].Useful);
+            Assert.Null(options[1].Kind);
+            Assert.Empty(options[1].Species);
+            Assert.False(options[1].Useful);
+        }
     }
 }

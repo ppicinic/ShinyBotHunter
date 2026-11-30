@@ -1,9 +1,15 @@
+using ShinyBotHunter.Games;
+
 namespace ShinyBotHunter.Milestones
 {
     // Which table an HGSS headbutt tree gives, and the tree a game file hunts (FR-21). The rule is the game's
     // (src/field/headbutt.c at 8946577): a regular tree's kind is a lookup on the trainer ID's last digit, trainerId % 10
     // on the full 32-bit ID (profile->id, visible half in the low 16 bits), and the tree's position in its map's list.
     // That reading is from the source, not observed on the emulator.
+    // One row of the Milestone Editor's tree list (E-9): the tree's index in its location's list, its kind on the file, the species
+    // that kind gives, its stand, and whether it holds a species the milestone still wants on the file.
+    public record TreeOption(int Tree, SlotCondition? Kind, int[] Species, Anchor Stand, Direction Facing, bool Useful);
+
     public static class HeadbuttTrees
     {
         private static readonly SlotCondition? C = SlotCondition.CommonTree, R = SlotCondition.RareTree, N = null;
@@ -30,17 +36,40 @@ namespace ShinyBotHunter.Milestones
         // The file's tree: among the trees with a stand whose kind holds a wanted species, or with nothing wanted gives any
         // Pokémon, the cheapest to a Pokémon Center, the first in list order at equal cost. Null when there is none.
         public static MilestoneAnchor? AnchorFor(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
+            => Choose(milestone, trainerId, wantedSpecies) is { } tree ? Stand(milestone, tree) : null;
+
+        // The index of AnchorFor's tree. Only wanted species the milestone's slots have choose it, so hand-added ones alone leave
+        // the cheapest tree.
+        internal static int? Choose(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
         {
-            var kinds = milestone.Slots.Where(s => wantedSpecies.Count == 0 || wantedSpecies.Contains(s.Species)).Select(s => s.Condition).ToHashSet();
-            var tree = milestone.Trees
-                .Where((t, i) => t.Anchor is not null && Kind(milestone, i, trainerId) is { } kind && kinds.Contains(kind))
-                .MinBy(t => t.Cost);
-            return tree is null ? null : new MilestoneAnchor(tree.Anchor!, tree.Facing);
+            var wanted = wantedSpecies.Where(s => milestone.Slots.Any(x => x.Species == s)).ToHashSet();
+            var kinds = milestone.Slots.Where(s => wanted.Count == 0 || wanted.Contains(s.Species)).Select(s => s.Condition).ToHashSet();
+            return Enumerable.Range(0, milestone.Trees.Length)
+                .Where(i => milestone.Trees[i].Anchor is not null && Kind(milestone, i, trainerId) is { } kind && kinds.Contains(kind))
+                .Select(i => (int?)i)
+                .MinBy(i => milestone.Trees[i!.Value].Cost);
         }
+
+        // The stand of a tree that has one.
+        internal static MilestoneAnchor Stand(Milestone milestone, int tree) => new(milestone.Trees[tree].Anchor!, milestone.Trees[tree].Facing);
+
+        // E-9: every tree with a stand, with its kind for this ID and the distinct species of that kind's slots (none for a tree
+        // that gives nothing); useful when one of them is still wanted. Useful first, then the cheapest, then in list order.
+        internal static List<TreeOption> Options(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
+            => Enumerable.Range(0, milestone.Trees.Length)
+                .Where(i => milestone.Trees[i].Anchor is not null)
+                .Select(i =>
+                {
+                    SlotCondition? kind = Kind(milestone, i, trainerId);
+                    int[] species = kind is null ? [] : milestone.Slots.Where(s => s.Condition == kind).Select(s => s.Species).Distinct().ToArray();
+                    return new TreeOption(i, kind, species, milestone.Trees[i].Anchor!, milestone.Trees[i].Facing, species.Any(wantedSpecies.Contains));
+                })
+                .OrderByDescending(o => o.Useful).ThenBy(o => milestone.Trees[o.Tree].Cost).ThenBy(o => o.Tree)
+                .ToList();
 
         // Headbutt_GetTreeType_Regular: with five or more regular trees the column is the index mod 5, otherwise the
         // table of that many trees. Secret trees come after the regular ones in the list.
-        private static SlotCondition? Kind(Milestone milestone, int index, uint trainerId)
+        internal static SlotCondition? Kind(Milestone milestone, int index, uint trainerId)
         {
             if (milestone.Trees[index].Secret)
             {
