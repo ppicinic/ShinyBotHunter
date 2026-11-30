@@ -188,7 +188,7 @@ namespace ShinyBotHunter.Tests
             var after = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, [], null);
             var otherFile = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, "other.nds", [], null);
 
-            Assert.Equal((Modality.Land, new Anchor(34, 547, 304, 0, 6), false), (before[0].Modality, before[0].Anchor, before[0].AnchorSet));
+            Assert.Equal((Modality.Land, new Anchor(34, 556, 376, 4, 0), false), (before[0].Modality, before[0].Anchor, before[0].AnchorSet));
             Assert.Equal((null, false), (before[1].Anchor, before[1].AnchorSet));
             Assert.Equal((set.Anchor, true), (after[0].Anchor, after[0].AnchorSet));
             Assert.Equal(((Modality?)null, set.Anchor, true), (after[1].Modality, after[1].Anchor, after[1].AnchorSet));

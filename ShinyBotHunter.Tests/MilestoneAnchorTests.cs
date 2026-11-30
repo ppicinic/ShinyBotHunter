@@ -47,7 +47,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void For_Generated_NoneSet()
         {
-            Assert.Equal(new MilestoneAnchor(new Anchor(34, 547, 304, 0, 6), Direction.None), MilestoneAnchor.For(null, Route30, null, []));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, Route30, null, []));
         }
 
         // The acceptance "a custom milestone with no anchor starts where the bot stands": null, and UseAnchor changes nothing.
@@ -125,7 +125,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void LocationValues_GeneratedRun()
         {
-            Assert.Equal((EncounterType.Run, 0, 6), BotService.LocationValues(Route30, null));
+            Assert.Equal((EncounterType.Run, 4, 0), BotService.LocationValues(Route30, null));
         }
 
         [Fact]
@@ -181,7 +181,7 @@ namespace ShinyBotHunter.Tests
             var set = new MilestoneAnchor(new Anchor(36, 460, 340, 0, 2), Direction.Up);
             var noSpot = SoulSilver.First(m => m.Sound == SlotCondition.HoennSound && m.Anchor is null);
 
-            Assert.Equal((EncounterType.Run, 0, 7), BotService.LocationValues(sound, null));
+            Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(sound, null));
             Assert.Equal(BotService.LocationValues(route32, null), BotService.LocationValues(sound, null));
             Assert.Equal(set, MilestoneAnchor.For(set, sound, null, []));
             Assert.Null(BotService.NoHuntYet(sound));
@@ -322,7 +322,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void For_Land_Unchanged()
         {
-            Assert.Equal(new MilestoneAnchor(new Anchor(34, 547, 304, 0, 6), Direction.None), MilestoneAnchor.For(null, Route30, OwnersId, [16]));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, Route30, OwnersId, [16]));
         }
 
         // FR-42: a saved milestone with no location (generated null) or a land location reads no trainer ID; only one at a

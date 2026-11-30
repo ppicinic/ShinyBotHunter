@@ -9,9 +9,10 @@ namespace ShinyBotHunter.Scripts.Milestones
 {
     // A land milestone's anchor (FR-19, FR-20). The tiles are its kind's (grass, or floor in a cave) on its maps, out of
     // every trainer's sight and off the tile below every sign, which the map data does not keep, so they are read from
-    // the decomp's zone events. The longest straight run whose middle tile reaches a Pokémon Center and back wins, left
-    // and right before up and down at equal length, and among equal runs the cheapest to the Pokémon Center. Under three
-    // tiles it is a spin on the cheapest tile. With no HM first, and only when nothing is reached, with every HM.
+    // the decomp's zone events. A spot is a whole straight run of three tiles or more whose middle tile reaches a Pokémon
+    // Center and back, in tiers: left-right of range 3 or more, left-right of range 1 or 2, then the same for up-down. In
+    // the first tier with such a run, the run whose nearest tile is cheapest to a Pokémon Center wins, then the longer.
+    // With no run it is a spin on the cheapest tile. With no HM first, and only when nothing is reached, with every HM.
     // A surf milestone's spot is found by the same rule on its water tiles, with Surf only first instead of no HM.
     // A headbutt tree's stand (FR-21) is a tile beside the tree, on a free or grass tile and reached with no HM; it has
     // no fallback to every HM.
@@ -185,15 +186,38 @@ namespace ShinyBotHunter.Scripts.Milestones
 
         private async Task<Anchor?> FindAsync(List<(int Map, HashSet<(int X, int Y)> Tiles)> tiles, Capability capability)
         {
-            var runs = tiles.SelectMany(t => Runs(t.Tiles).Where(r => r.Length >= 3).Select(r =>
+            var runs = tiles.SelectMany(t => Runs(t.Tiles).Where(r => r.Length >= 3).Select(r => (t.Map, r.X, r.Y, r.Length, r.Horizontal)));
+            // Tier 0 left-right of range 3 or more, 1 left-right of range 1 or 2, 2 and 3 the same for up-down.
+            foreach (var tier in runs.GroupBy(r => (r.Horizontal ? 0 : 2) + (r.Length >= 7 ? 0 : 1)).OrderBy(g => g.Key))
             {
-                int range = (r.Length - 1) / 2;
-                var anchor = r.Horizontal ? new Anchor(t.Map, r.X + range, r.Y, range, 0) : new Anchor(t.Map, r.X, r.Y + range, 0, range);
-                return (r.Length, r.Horizontal, Anchor: anchor);
-            }));
-            foreach (var group in runs.GroupBy(r => (r.Length, r.Horizontal)).OrderByDescending(g => g.Key.Length).ThenByDescending(g => g.Key.Horizontal))
-            {
-                var best = await Cheapest(group.Select(r => r.Anchor), capability);
+                Anchor? best = null;
+                int bestNearest = int.MaxValue, bestLength = 0;
+                foreach (var run in tier)
+                {
+                    int range = (run.Length - 1) / 2;
+                    var anchor = run.Horizontal ? new Anchor(run.Map, run.X + range, run.Y, range, 0) : new Anchor(run.Map, run.X, run.Y + range, 0, range);
+                    int? nearest = await CenterCost(anchor.Map, anchor.X, anchor.Y, capability);
+                    if (nearest is null)
+                    {
+                        continue;
+                    }
+                    // The bot never stands on the other tiles to leave or return, so they are scored one way only.
+                    for (int i = 0; i < run.Length; i++)
+                    {
+                        int x = run.Horizontal ? run.X + i : run.X, y = run.Horizontal ? run.Y : run.Y + i;
+                        if ((x, y) != (anchor.X, anchor.Y)
+                            && await pathfinding.FindClosestPokemonCenter(run.Map, x, y, capability, (byte)Direction.Down) is { } toCenter)
+                        {
+                            nearest = Math.Min(nearest.Value, toCenter.Last().Cost);
+                        }
+                    }
+                    if (nearest < bestNearest || nearest == bestNearest && run.Length > bestLength)
+                    {
+                        best = anchor;
+                        bestNearest = nearest.Value;
+                        bestLength = run.Length;
+                    }
+                }
                 if (best is not null)
                 {
                     return best;
