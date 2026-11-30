@@ -75,7 +75,7 @@ async function runRs(card: Locator, milestone: string): Promise<string> {
   await expect(select.locator(`option[value="${milestone}"]`), `${milestone} is not offered`).toBeAttached({ timeout: 30_000 })
   await select.selectOption(milestone)
   await card.getByTestId('param-TargetType').locator('select').selectOption('ShinyTarget')
-  // A generated anchor with no range is hunted by Spin whatever the form says; Spin needs no range on the form.
+  // A generated anchor with no range fills Spin on the form; it is selected here too so the scenario says what it sends.
   await card.getByTestId('param-EncounterType').locator('select').selectOption('Spin')
   const runStart = new Date().toISOString()
   await card.getByRole('button', { name: 'Run', exact: true }).click()

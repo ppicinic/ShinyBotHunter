@@ -9,7 +9,8 @@ namespace ShinyBotHunter.Milestones
         // condition: the time of day (Morning, Day or Night, evening counted as day) for land, surf, the rods and rock smash;
         // the tree kind for headbutt. repelLevel: null when the Repel counter is 0, otherwise the level of the first party
         // member that is neither fainted nor an egg. leadAbility, leadLevel, leadIsEgg: party slot 0, fainted or not.
-        // The radio sounds are not read (FR-30), so sound slots are never taken.
+        // The radio is not read: a land table with a sound playing is its own milestone, whose slots 2 to 5 MilestoneFile.Load has
+        // already set to the sound's species, so no slot here carries a sound condition.
         public static (IReadOnlyDictionary<int, double> Shares, double Survive) Compute(
             Milestone milestone, SlotCondition condition, int? repelLevel, byte leadAbility, int leadLevel, bool leadIsEgg)
         {
