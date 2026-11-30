@@ -3,10 +3,12 @@ import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
 import type {
   AdminMetadata,
+  Anchor,
   GameRomInfo,
   GoalPreset,
   LocationOption,
   MilestoneLocation,
+  Modality,
   PhaseInfo,
   PhaseInfoResponse,
   PhasePokemonInfo,
@@ -55,6 +57,15 @@ export function markerLabels(times: PlanTime[], anyTimed: boolean): string[] {
   if (!anyTimed || times.length === 0) return []
   if (times.length === 3) return ['all day']
   return times.map((t) => t.toLowerCase())
+}
+
+// Matches BotService.HowHunted's wording, so the editor, Bot Control and the backend log read the same: a headbutt milestone
+// is headbutted from its anchor whatever the range.
+export function anchorHunt(anchor: Anchor, modality: Modality | null): string {
+  if (modality === 'Headbutt') return 'headbutt'
+  if (anchor.xRange > 0) return `run left-right ±${anchor.xRange}`
+  if (anchor.yRange > 0) return `run up-down ±${anchor.yRange}`
+  return 'spin'
 }
 
 // The count key the backend uses for a row.

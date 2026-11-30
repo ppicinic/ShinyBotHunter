@@ -156,6 +156,9 @@ export interface PhaseInfo {
   gameFiles: string[]
   // Hidden from the launch form only
   archived: boolean
+  // Set on this milestone, used on every game file before the generated spot; null or absent when none. Written only by the
+  // anchor routes: a Save keeps the stored one whatever it posts.
+  anchor?: MilestoneAnchor | null
 }
 
 // Returned by GET /api/phaseinfo/{game}/{phase}[/{gameFileName}]
@@ -255,6 +258,12 @@ export interface Anchor {
   yRange: number
 }
 
+// Matches C# MilestoneAnchor (Goal.cs): the anchor and the way the bot faced when it was set ('None' for a generated one).
+export interface MilestoneAnchor {
+  anchor: Anchor
+  facing: 'Up' | 'Down' | 'Left' | 'Right' | 'None'
+}
+
 export interface PickerMilestone {
   // A saved milestone's name. Sent as PhaseName at Start.
   name: string
@@ -264,7 +273,7 @@ export interface PickerMilestone {
   complete: boolean
   // Where the hunt starts on this file; null is hunted where the bot stands.
   anchor: Anchor | null
-  // True when this file stores a replacement, false when the anchor is the generated one.
+  // True when the anchor is set on this milestone, false when it is the generated one.
   anchorSet: boolean
 }
 

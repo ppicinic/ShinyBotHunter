@@ -378,7 +378,6 @@ export function BotControlTab(): JSX.Element {
                 pos={pos}
                 name={name}
                 milestones={milestonesByPos[pos]}
-                onMilestonesChanged={() => loadMilestones(pos)}
                 actions={positions.botActions[pos] ?? []}
                 params={positions.botActionParams[pos] ?? {}}
                 legs={positions.botChainLegs[pos] ?? {}}

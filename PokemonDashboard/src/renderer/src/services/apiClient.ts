@@ -50,15 +50,6 @@ export function getBotMilestones(apiUrl: string, pos: number): Promise<Response>
   return request('GET', `${apiUrl}/api/bot/milestones/${pos}`)
 }
 
-// The milestone's anchor on the bot's game file becomes where the bot stands, hunted with this range (both 0: spin). 400 with the reason.
-export function setAnchor(apiUrl: string, pos: number, milestone: string, xRange: number, yRange: number): Promise<Response> {
-  return request('PUT', `${apiUrl}/api/bot/anchor/${pos}?milestone=${encodeURIComponent(milestone)}&xRange=${xRange}&yRange=${yRange}`)
-}
-
-export function clearAnchor(apiUrl: string, pos: number, milestone: string): Promise<Response> {
-  return request('DELETE', `${apiUrl}/api/bot/anchor/${pos}?milestone=${encodeURIComponent(milestone)}`)
-}
-
 export function getParty(apiUrl: string, pos: number): Promise<Response> {
   return request('GET', `${apiUrl}/api/bot/getParty/${pos}`)
 }
@@ -110,6 +101,17 @@ export function attachLocation(apiUrl: string, game: string, name: string, locat
 
 export function detachLocation(apiUrl: string, game: string, name: string): Promise<Response> {
   return request('DELETE', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/location`)
+}
+
+// The milestone's anchor becomes where the bot at pos stands and how it faces, hunted as type with this range (Spin: none);
+// nothing is pressed. 200 with the MilestoneAnchor, 400 with the reason, 404 for an unknown milestone.
+export function setAnchor(apiUrl: string, game: string, name: string, pos: number, type: 'Run' | 'Spin', xRange: number, yRange: number): Promise<Response> {
+  return request('PUT', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/anchor?pos=${pos}&encounterType=${type}&xRange=${xRange}&yRange=${yRange}`)
+}
+
+// Needs no bot; 404 for an unknown milestone.
+export function clearAnchor(apiUrl: string, game: string, name: string): Promise<Response> {
+  return request('DELETE', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/anchor`)
 }
 
 export function getEncounterRate(apiUrl: string, game: string, phase: string, gameName?: string | null): Promise<Response> {
