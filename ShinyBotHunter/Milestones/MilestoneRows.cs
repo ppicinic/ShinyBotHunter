@@ -72,10 +72,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return $"{string.Join(" and ", times.Select(t => t.ToString().ToLowerInvariant()))} only";
             }
-            return conditions.SetEquals([SlotCondition.HoennSound]) ? "needs Hoenn Sound"
-                : conditions.SetEquals([SlotCondition.SinnohSound]) ? "needs Sinnoh Sound"
-                : conditions.SetEquals([SlotCondition.NightFishing]) ? "night only"
-                : null;
+            return conditions.SetEquals([SlotCondition.NightFishing]) ? "night only" : null;
         }
     }
 }

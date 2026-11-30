@@ -126,6 +126,26 @@ namespace ShinyBotHunter.Tests
             Assert.False(OrchestratorEvent.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught));
         }
 
+        private const int Whismur = 293;
+
+        // N-6: a milestone saved at a plain entry with a sound species' row keeps the row, which has no share on the card.
+        [Theory]
+        [InlineData(RomVersion.HeartGold)]
+        [InlineData(RomVersion.SoulSilver)]
+        public void Counted_PlainEntry_KeepsSavedSoundSpeciesRows(RomVersion version)
+        {
+            var phase = new PhaseInfo { Name = "1-5 Route 32", Location = "36-land", Pokemon = [Row("Whismur", Whismur), Row("Rattata", Rattata)] };
+            var route32 = Hgss[version].Single(m => m.Id == "36-land");
+
+            var counted = MilestoneRows.Counted(phase, Hgss, version);
+
+            Assert.Equal(phase.Pokemon, counted);
+            Assert.False(OrchestratorEvent.IsPhaseComplete(counted, [Caught("Rattata", Rattata, File)]));
+            Assert.DoesNotContain(Whismur, MilestoneRows.Shares(route32, HgssRates.Compute, Seen(12))!.Value.Species.Keys);
+            Assert.Empty(PhaseInfoService.Times([route32], Whismur));
+            Assert.False(PhaseInfoService.HiddenNow(null, version, [], SlotCondition.Day));
+        }
+
         [Fact]
         public void RowName_UnownLetterRowsNameTheLetter()
         {
@@ -174,7 +194,7 @@ namespace ShinyBotHunter.Tests
             Assert.All(phase.Pokemon, p => Assert.Equal(p.SpeciesId == Unown ? "Unown" : "Pidgey", p.Name));
         }
 
-        private const int Ekans = 23, Zubat = 41, Bellsprout = 69, Mareep = 179, Hoppip = 187, Wooper = 194, Azurill = 298;
+        private const int Ekans = 23, Zubat = 41, Bellsprout = 69, Mareep = 179, Hoppip = 187, Wooper = 194;
 
         private static Milestone Route32SoulSilver => Hgss[RomVersion.SoulSilver].Single(m => m.Id == "36-land");
 
@@ -288,19 +308,6 @@ namespace ShinyBotHunter.Tests
         public void Shares_Headbutt_Null()
         {
             Assert.Null(MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "74-headbutt"), HgssRates.Compute, Seen(12)));
-        }
-
-        [Fact]
-        public void Shares_SoundOnlySpecies_NeedsHoennSound()
-        {
-            Slot[] night = [new(0, Wooper, 6, 6, 100, SlotCondition.Night)];
-            Slot[] sounds = [new(1, Azurill, 6, 6, 100, SlotCondition.HoennSound)];
-            var milestone = new Milestone([32], Modality.Land, true, [.. night, .. sounds], []);
-
-            var shares = MilestoneRows.Shares(milestone, HgssRates.Compute, Seen(21))!.Value;
-
-            Assert.Equal((0.0, "needs Hoenn Sound"), shares.Species[Azurill]);
-            Assert.Equal((1.0, (string?)null), shares.Species[Wooper]);
         }
 
         private const int Staryu = 120, Corsola = 222;
