@@ -190,6 +190,22 @@ describe('the location fill', () => {
     expect(list.map((m) => [m.name, m.modality, m.anchor])).toEqual([['1-4 Route 30', 'Land', spot], ['1-5 Route 31', null, null], ['1-6 Route 32', null, null]])
   })
 
+  it('a set anchor wins over the generated spot, with or without a location, and an unedited step at it stores no type', () => {
+    const set = { map: 36, x: 471, y: 292, xRange: 0, yRange: 1 }
+    const withSet = editorMilestones([
+      { ...phase('1-4 Route 30', '34-land'), anchor: { anchor: set, facing: 'Left' } },
+      { ...phase('1-5 Route 31', null), anchor: { anchor: { ...set, yRange: 0 }, facing: 'Up' } }
+    ], [], locations)
+
+    expect(withSet.map((m) => [m.name, m.anchor, m.anchorSet])).toEqual([
+      ['1-4 Route 30', set, true], ['1-5 Route 31', { ...set, yRange: 0 }, true]
+    ])
+    expect(milestones.map((m) => m.anchorSet)).toEqual([false, false])
+    expect(planBody(formWith({ PhaseName: '1-4 Route 30', EncounterType: 'Run', xRange: '0', yRange: '1' }), 'HGSS', steps, withSet).default).toStrictEqual(unedited)
+    expect(planBody(formWith({ PhaseName: '1-5 Route 31', EncounterType: 'Spin' }), 'HGSS', steps, withSet).default)
+      .toStrictEqual({ ...unedited, phaseName: '1-5 Route 31' })
+  })
+
   it('a step stored with no encounter type loads with the fill', () => {
     const form = formOf(planOf(wildArgs({ phaseName: '1-4 Route 30' })), steps, milestones)
 

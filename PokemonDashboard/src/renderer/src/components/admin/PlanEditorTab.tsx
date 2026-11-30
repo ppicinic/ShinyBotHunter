@@ -97,14 +97,14 @@ export function toggled<T>(list: T[], value: T, order: T[]): T[] {
 
 // A plan belongs to a game, not a file, so every milestone of the game is offered whatever its game-file ticks; Start checks
 // those. An archived one is listed only while a step uses it, so the select never shows one milestone while holding another.
-// Each carries its location's modality and generated spot, which fill the step on a pick.
+// Each carries its location's modality and its anchor, the one set on it else the generated spot, which fill the step on a pick.
 export function editorMilestones(phases: PhaseInfo[], used: string[], locations: LocationOption[]): PickerMilestone[] {
   return phases
     .filter((p) => !p.archived || used.includes(p.name))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     .map((p) => {
       const location = locations.find((l) => l.id === p.location)
-      return { name: p.name, modality: location?.modality ?? null, huntable: true, complete: false, anchor: location?.anchor ?? null, anchorSet: false }
+      return { name: p.name, modality: location?.modality ?? null, huntable: true, complete: false, anchor: p.anchor?.anchor ?? location?.anchor ?? null, anchorSet: !!p.anchor }
     })
 }
 
