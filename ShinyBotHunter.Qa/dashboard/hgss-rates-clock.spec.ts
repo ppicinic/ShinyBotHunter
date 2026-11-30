@@ -137,6 +137,16 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
     await expect(fixed.locator(SPECIES_ROW, { hasText: /ekans/i }), 'SoulSilver\'s Ekans drawn on a HeartGold file').toHaveCount(0)
     expect([await fixed.getByTestId('hidden-summary').count(), await fixed.getByTestId('time-pill').count(), await fixed.getByText(/not live/).count()],
       'the summary row, time pills and "not live" on the card').toEqual([0, 0, 0])
+    // Two more minutes of the hunt with the card open and recording, so the video shows the switch well before the end.
+    step(`hunt kept running 2 min past ${c.after} with the card window open and recording`)
+    await fixed.waitForTimeout(2 * MINUTE)
+    for (const species of c.live) {
+      await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }), `${NAMES[species]} on the card 2 min past the boundary`).toHaveCount(1)
+    }
+    for (const species of c.gone) {
+      await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }), `${NAMES[species]} (${REASON[species]}) on the card 2 min past the boundary`)
+        .toHaveCount(0)
+    }
     await shotAll('02-after', pages)
 
     if (VARIANT !== '20') {
