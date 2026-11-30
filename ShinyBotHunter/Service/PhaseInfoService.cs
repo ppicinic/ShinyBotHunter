@@ -217,7 +217,7 @@ namespace ShinyBotHunter.Service
         }
 
         // When the species can be met at these milestones, in the order Morning, Day, Night. At night a None slot whose index has a
-        // NightFishing slot is replaced by it, as HgssRates and MilestoneRows.Reason treat it; sound and tree slots are all day.
+        // NightFishing slot is replaced by it, as HgssRates and MilestoneRows.Reason treat it; tree slots are all day.
         internal static SlotCondition[] Times(IEnumerable<Milestone> milestones, int species)
             => DayTimes.Where(t => milestones.Any(m => m.Slots.Any(s => s.Species == species && s.Condition switch
             {
