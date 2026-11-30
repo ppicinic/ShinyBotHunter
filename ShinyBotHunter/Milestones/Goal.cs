@@ -12,6 +12,10 @@ namespace ShinyBotHunter.Milestones
         public string Key => FormCode ?? CacheLoadRequest.SpeciesKey(Species);
     }
 
+    // E-10: the headbutt tree picked for one game file, by its index in the location's tree list; a list entry on the PhaseInfo,
+    // not a dictionary key, because a game file name can hold a "." and a key would be a Mongo field name.
+    public record TreeChoice(string GameFile, int Tree);
+
     // A saved milestone's own anchor (E-1), stored on its PhaseInfo, or a generated spot or headbutt stand. Facing is the one the
     // player had when it was set; None keeps the facing the bot has at Start.
     public record MilestoneAnchor(Anchor Anchor, Direction Facing)
