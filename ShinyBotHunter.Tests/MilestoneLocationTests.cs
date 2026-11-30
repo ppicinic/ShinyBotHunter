@@ -60,9 +60,10 @@ namespace ShinyBotHunter.Tests
             var phases = ProductionPhases();
 
             Assert.Equal(20, phases.Count);
-            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor")));
+            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees")));
             Assert.All(phases, p => Assert.Null(p.Location));
             Assert.All(phases, p => Assert.Null(p.Anchor));
+            Assert.All(phases, p => Assert.Null(p.Trees));
             Assert.All(phases, p => Assert.Empty(p.GameFiles));
             Assert.All(phases, p => Assert.False(p.Archived));
             Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
@@ -132,15 +133,61 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Attach and detach keep the anchor set on the milestone.
+        // Attach and detach keep the anchor set on the milestone; the tree choices are kept only at the same location.
         [Fact]
-        public void WithLocation_KeepsTheAnchor()
+        public void WithLocation_KeepsTheAnchor_TreesOnlyAtTheSameLocation()
         {
             var set = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
-            var phase = PhaseInfoService.WithAnchor(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), set);
+            List<TreeChoice> trees = [new("HG-Headbutt", 3)];
+            var phase = PhaseInfoService.WithTrees(PhaseInfoService.WithAnchor(
+                PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), set), trees);
 
             Assert.Equal(set, PhaseInfoService.WithLocation(phase, "34-land").Anchor);
             Assert.Equal(set, PhaseInfoService.WithLocation(phase, null).Anchor);
+            Assert.Same(trees, PhaseInfoService.WithLocation(phase, "74-headbutt").Trees);
+            Assert.Same(trees, PhaseInfoService.WithAnchor(phase, null).Trees);
+        }
+
+        // E-10: attaching another location or detaching drops the choices, in the store (KeptTrees picks the Unset) and the
+        // cache (WithLocation); a Save with the same location keeps them, with another or none drops them.
+        [Fact]
+        public void TreeChoices_DroppedWhenTheLocationChanges()
+        {
+            List<TreeChoice> trees = [new("HG-Headbutt", 3)];
+            var stored = PhaseInfoService.WithTrees(PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), trees);
+
+            Assert.Null(PhaseInfoService.KeptTrees(stored, "34-land"));
+            Assert.Null(PhaseInfoService.WithLocation(stored, "34-land").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(stored, null));
+            Assert.Null(PhaseInfoService.WithLocation(stored, null).Trees);
+            Assert.Same(trees, PhaseInfoService.KeptTrees(stored, "74-headbutt"));
+            Assert.Same(trees, PhaseInfoService.WithLocation(stored, "74-headbutt").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(null, "74-headbutt"));
+        }
+
+        // Pick then Clear changes only Trees, and a milestone with no choice left writes what it wrote before.
+        [Fact]
+        public void WithTrees_PickThenClear_ChangesOnlyTheTrees()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+                List<TreeChoice> trees = [new("HG-Headbutt", 3), new("Pokemon.HeartGold", 0)];
+
+                var picked = PhaseInfoService.WithTrees(phase, trees);
+                var cleared = PhaseInfoService.WithTrees(picked, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Trees"] = new BsonArray
+                {
+                    new BsonDocument { ["GameFile"] = "HG-Headbutt", ["Tree"] = 3 },
+                    new BsonDocument { ["GameFile"] = "Pokemon.HeartGold", ["Tree"] = 0 }
+                };
+                Assert.Equal(expected, picked.ToBsonDocument());
+                Assert.Equal(trees, BsonSerializer.Deserialize<PhaseInfo>(picked.ToBsonDocument()).Trees);
+                Assert.Equal(before, cleared.ToBsonDocument());
+                Assert.Equal(before, phase.ToBsonDocument());
+            }
         }
 
         // Set then Clear changes only Anchor, and a cleared milestone writes what it wrote before.

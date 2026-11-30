@@ -41,13 +41,13 @@ namespace ShinyBotHunter.Tests
         {
             var set = new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left);
 
-            Assert.Equal(set, MilestoneAnchor.For(set, Route30, null, []));
+            Assert.Equal(set, MilestoneAnchor.For(set, null, Route30, null, []));
         }
 
         [Fact]
         public void For_Generated_NoneSet()
         {
-            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, Route30, null, []));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, null, Route30, null, []));
         }
 
         // The acceptance "a custom milestone with no anchor starts where the bot stands": null, and UseAnchor changes nothing.
@@ -56,8 +56,8 @@ namespace ShinyBotHunter.Tests
         {
             var noGeneratedAnchor = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
 
-            Assert.Null(MilestoneAnchor.For(null, null, null, []));
-            Assert.Null(MilestoneAnchor.For(null, noGeneratedAnchor, null, []));
+            Assert.Null(MilestoneAnchor.For(null, null, null, null, []));
+            Assert.Null(MilestoneAnchor.For(null, null, noGeneratedAnchor, null, []));
         }
 
         // FR-42: none of production's 20 phases has an anchor set, so each is hunted where the bot stands. A stored phase wins
@@ -70,19 +70,25 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(20, phases.Count);
             Assert.All(phases, p => Assert.Null(p.Anchor));
-            Assert.All(phases, p => Assert.Null(MilestoneAnchor.For(p.Anchor, null, null, [])));
+            Assert.All(phases, p => Assert.Null(p.Trees));
+            Assert.All(phases, p => Assert.Null(MilestoneAnchor.For(p.Anchor, null, null, null, [])));
         }
 
-        // E-1: a set anchor round-trips as { Anchor: { Map, X, Y, XRange, YRange }, Facing }; none writes no element (FR-42).
+        // E-1: a set anchor round-trips as { Anchor: { Map, X, Y, XRange, YRange }, Facing }, and E-10's choices as
+        // [{ GameFile, Tree }]; none writes no element (FR-42).
         [Fact]
-        public void PhaseInfo_Anchor_BsonRoundTrip_AbsentWhenNone()
+        public void PhaseInfo_AnchorAndTrees_BsonRoundTrip_AbsentWhenNone()
         {
             var phase = new PhaseInfo { GameName = "HGSS", Name = "1-4 Route 30", Pokemon = [] };
-            var set = PhaseInfoService.WithAnchor(phase, new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right));
+            var set = PhaseInfoService.WithTrees(PhaseInfoService.WithAnchor(phase, new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right)),
+                [new TreeChoice("HG-Headbutt", 3)]);
 
             var stored = set.ToBsonDocument();
 
             Assert.False(phase.ToBsonDocument().Contains("Anchor"));
+            Assert.False(phase.ToBsonDocument().Contains("Trees"));
+            Assert.Equal(new BsonArray { new BsonDocument { ["GameFile"] = "HG-Headbutt", ["Tree"] = 3 } }, stored["Trees"]);
+            Assert.Equal(set.Trees, BsonSerializer.Deserialize<PhaseInfo>(stored).Trees);
             Assert.Equal(new BsonDocument { ["Map"] = 34, ["X"] = 546, ["Y"] = 300, ["XRange"] = 2, ["YRange"] = 0 }, stored["Anchor"]["Anchor"].AsBsonDocument);
             Assert.Equal(set.Anchor, BsonSerializer.Deserialize<PhaseInfo>(stored).Anchor);
         }
@@ -183,7 +189,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(sound, null));
             Assert.Equal(BotService.LocationValues(route32, null), BotService.LocationValues(sound, null));
-            Assert.Equal(set, MilestoneAnchor.For(set, sound, null, []));
+            Assert.Equal(set, MilestoneAnchor.For(set, null, sound, null, []));
             Assert.Null(BotService.NoHuntYet(sound));
             Assert.NotNull(BotService.EncounterTypeRefusal(sound, EncounterType.Headbutt));
             Assert.Null(BotService.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
@@ -277,6 +283,7 @@ namespace ShinyBotHunter.Tests
         // (sRareTreeLUT_2); tree 0's stand is the cheaper.
         private const int CommonSpecies = 1, RareSpecies = 2;
         private const uint OwnersId = 2318286077;
+        private const string Handle = "HG-Headbutt";
 
         private static Milestone TwoTrees() => new([1], Modality.Headbutt, false,
             [new Slot(0, CommonSpecies, 1, 1, 100, SlotCondition.CommonTree), new Slot(1, RareSpecies, 1, 1, 100, SlotCondition.RareTree)],
@@ -285,7 +292,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void For_Headbutt_TheFilesTreeWithItsFacing()
         {
-            Assert.Equal(new MilestoneAnchor(new Anchor(1, 0, 1, 0, 0), Direction.Up), MilestoneAnchor.For(null, TwoTrees(), 10, [CommonSpecies]));
+            Assert.Equal(new MilestoneAnchor(new Anchor(1, 0, 1, 0, 0), Direction.Up), MilestoneAnchor.For(null, null, TwoTrees(), 10, [CommonSpecies]));
         }
 
         // E-9: an anchor set on the milestone before it was attached to a headbutt location is not used there, whatever the ID.
@@ -294,46 +301,84 @@ namespace ShinyBotHunter.Tests
         {
             var set = new MilestoneAnchor(new Anchor(1, 9, 9, 0, 0), Direction.Left);
 
-            Assert.Null(MilestoneAnchor.For(set, TwoTrees(), null, []));
+            Assert.Null(MilestoneAnchor.For(set, null, TwoTrees(), null, []));
             for (uint digit = 0; digit < 10; digit++)
             {
-                Assert.Equal(MilestoneAnchor.For(null, TwoTrees(), digit, []), MilestoneAnchor.For(set, TwoTrees(), digit, []));
+                Assert.Equal(MilestoneAnchor.For(null, null, TwoTrees(), digit, []), MilestoneAnchor.For(set, null, TwoTrees(), digit, []));
             }
+        }
+
+        // E-11: the tree chosen for the file is used whatever the trainer ID, with no ID read, and its facing.
+        [Fact]
+        public void For_Headbutt_ChosenTreeWins_ForEveryTrainerId()
+        {
+            var chosen = new TreeChoice(Handle, 1);
+            var stand = new MilestoneAnchor(new Anchor(1, 5, 1, 0, 0), Direction.Down);
+
+            Assert.Equal(stand, MilestoneAnchor.For(null, chosen, TwoTrees(), null, []));
+            for (uint digit = 0; digit < 10; digit++)
+            {
+                Assert.Equal(stand, MilestoneAnchor.For(null, chosen, TwoTrees(), digit, [RareSpecies]));
+            }
+        }
+
+        // E-11: tree 1 gives the rare table at ID 10, and only the common species is still wanted; it is used all the same.
+        [Fact]
+        public void For_Headbutt_ChosenTreeUselessStillUsed()
+        {
+            Assert.Equal(5, MilestoneAnchor.For(null, new TreeChoice(Handle, 1), TwoTrees(), 10, [CommonSpecies])!.Anchor.X);
+        }
+
+        // B10: a stored index whose tree has no stand after a data change, or is past the list's end, is refused at Start.
+        [Fact]
+        public void For_Headbutt_ChosenTreeNoStand_Refused()
+        {
+            var trees = TwoTrees();
+            var noStand = trees with { Name = "Violet City - Headbutt", Trees = [trees.Trees[0], trees.Trees[1] with { Anchor = null }] };
+
+            Assert.Equal("Violet City - Headbutt: tree 2 chosen for HG-Headbutt has no stand; choose another in the Milestone Editor.",
+                Assert.Throws<InvalidOperationException>(() => MilestoneAnchor.For(null, new TreeChoice(Handle, 1), noStand, 10, [])).Message);
+            Assert.Equal("Violet City - Headbutt: tree 3 chosen for HG-Headbutt has no stand; choose another in the Milestone Editor.",
+                Assert.Throws<InvalidOperationException>(() => MilestoneAnchor.For(null, new TreeChoice(Handle, 2), noStand, 10, [])).Message);
         }
 
         // No ID, no tree: hunted where the bot stands.
         [Fact]
         public void For_Headbutt_NoTrainerId_Null()
         {
-            Assert.Null(MilestoneAnchor.For(null, TwoTrees(), null, []));
+            Assert.Null(MilestoneAnchor.For(null, null, TwoTrees(), null, []));
         }
 
         [Fact]
         public void For_Headbutt_CaughtTargetChangesTheKind()
         {
-            Assert.Equal(0, MilestoneAnchor.For(null, TwoTrees(), 10, [CommonSpecies, RareSpecies])!.Anchor.X);
-            Assert.Equal(new MilestoneAnchor(new Anchor(1, 5, 1, 0, 0), Direction.Down), MilestoneAnchor.For(null, TwoTrees(), 10, [RareSpecies]));
+            Assert.Equal(0, MilestoneAnchor.For(null, null, TwoTrees(), 10, [CommonSpecies, RareSpecies])!.Anchor.X);
+            Assert.Equal(new MilestoneAnchor(new Anchor(1, 5, 1, 0, 0), Direction.Down), MilestoneAnchor.For(null, null, TwoTrees(), 10, [RareSpecies]));
             // A hand-added species no tree has does not choose: alone it leaves the cheapest tree, beside a slot species that one's.
             const int handAdded = 58;
-            Assert.Equal(0, MilestoneAnchor.For(null, TwoTrees(), 10, [handAdded])!.Anchor.X);
-            Assert.Equal(5, MilestoneAnchor.For(null, TwoTrees(), 10, [handAdded, RareSpecies])!.Anchor.X);
+            Assert.Equal(0, MilestoneAnchor.For(null, null, TwoTrees(), 10, [handAdded])!.Anchor.X);
+            Assert.Equal(5, MilestoneAnchor.For(null, null, TwoTrees(), 10, [handAdded, RareSpecies])!.Anchor.X);
         }
 
         [Fact]
         public void For_Land_Unchanged()
         {
-            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, Route30, OwnersId, [16]));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, null, Route30, OwnersId, [16]));
         }
 
         // FR-42: a saved milestone with no location (generated null) or a land location reads no trainer ID; only one at a
-        // headbutt location does, in a single leg or as one stop of a plan, set anchor or not (E-9).
+        // headbutt location does, in a single leg or as one stop of a plan, set anchor or not (E-9), unless a tree is chosen for
+        // the file (E-11).
         [Fact]
-        public void NeedsTrainerId_OnlyAGeneratedHeadbutt()
+        public void NeedsTrainerId_OnlyAGeneratedHeadbuttWithNoChosenTree()
         {
-            Assert.True(BotService.NeedsTrainerId([TwoTrees()]));
-            Assert.True(BotService.NeedsTrainerId([Route30, null, TwoTrees()]));
-            Assert.False(BotService.NeedsTrainerId([null]));
-            Assert.False(BotService.NeedsTrainerId([Route30]));
+            var chosen = new TreeChoice(Handle, 0);
+
+            Assert.True(BotService.NeedsTrainerId([(null, TwoTrees())]));
+            Assert.True(BotService.NeedsTrainerId([(null, Route30), (null, null), (null, TwoTrees())]));
+            Assert.False(BotService.NeedsTrainerId([(chosen, TwoTrees())]));
+            Assert.False(BotService.NeedsTrainerId([(null, null)]));
+            Assert.False(BotService.NeedsTrainerId([(null, Route30)]));
         }
 
         // E-3's refusals after the bot is found, each the exact sentence, in order.
