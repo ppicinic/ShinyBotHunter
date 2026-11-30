@@ -1,9 +1,9 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { runMacro, shotAll, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
 import { backendLog, MINUTE, readTile } from './static'
 import {
-  ANCHOR_HUNT, assertLocalStores, cancelBot, cardWindow, launchHgss, milestoneMessages, NO_PATH, picker, putMilestone, seen, setAnchorHere,
+  ANCHOR_HUNT, assertLocalStores, cancelBot, cardWindow, launchHgss, milestoneDoc, milestoneMessages, NO_PATH, picker, putMilestone, seen, setAnchorHere,
   shutdown, stageCopy, startAction, startFrame, startWild, subscribe, teardown, WILD, writeRepel, type Frame
 } from './milestones'
 
@@ -35,6 +35,16 @@ const count = (pattern: RegExp): number => backendLog().filter((l) => pattern.te
 async function openAction(card: Locator, name: string): Promise<void> {
   await card.page().getByRole('button', { name: 'Bot Control', exact: true }).click()
   await card.getByRole('button', { name, exact: true }).click()
+}
+// The Milestone Editor on a saved milestone; returns its Anchor section.
+async function openEditor(admin: Page, name: string): Promise<Locator> {
+  await admin.getByRole('button', { name: 'Milestone Editor', exact: true }).click()
+  const selects = admin.getByRole('heading', { name: 'Select Milestone', exact: true }).locator('xpath=following-sibling::div[1]').locator('select')
+  await selects.first().selectOption('HGSS')
+  await selects.nth(1).selectOption(name)
+  const section = admin.getByTestId('editor-anchor')
+  await expect(section, `${name}'s Anchor section`).toBeVisible({ timeout: 30_000 })
+  return section
 }
 const milestoneSelect = (card: Locator): Locator => card.getByTestId('param-PhaseName').first().locator('select')
 const optionValues = async (select: Locator): Promise<string[]> =>
@@ -97,30 +107,45 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     await refused({ PhaseName: ROUTE32, EncounterType: 'Headbutt' }, 'Route 32 - Grass is not hunted with Headbutt.')
     await refused({ PhaseName: HEADBUTT, EncounterType: 'Run', yRange: 1 }, 'Route 32 - Headbutt is not hunted with Run.')
 
-    // (e) FR-22 and FR-24: Repel so these steps start no battle; up two tiles of grass, left three onto bare ground.
+    // (e) FR-22, FR-24 and E-2 to E-6: Repel so these steps start no battle; up two tiles of grass, left three onto bare
+    // ground. The anchor is set and cleared in the Milestone Editor, on the milestone.
     await writeRepel(250)
     await runMacro(`M.Up.292.${Y_ADDR};M.Left.471.${X_ADDR}`)
     const bare = await readTile()
     expect([bare.map, bare.x, bare.y], 'the walk onto bare ground').toEqual([36, 471, 292])
-    await openAction(card, WILD)
-    await milestoneSelect(card).selectOption(ROUTE32)
-    await card.getByTestId('param-EncounterType').locator('select').selectOption('Run')
-    await card.getByTestId('param-yRange').locator('input').fill('1')
-    const anchorLine = card.getByTestId('milestone-anchor')
-    await expect(anchorLine).toContainText('Anchor: map 36 (458, 339), run up-down ±7, generated')
-    await anchorLine.getByRole('button', { name: 'Set anchor here', exact: true }).click()
-    await expect(anchorLine).toContainText('Anchor: map 36 (471, 292), run up-down ±1, set on this file', { timeout: 10_000 })
+    const facing = bare.facing[0].toUpperCase() + bare.facing.slice(1)
+    const GENERATED = 'Anchor: map 36 (458, 339), run up-down ±7, generated'
+    const SET = `Anchor: map 36 (471, 292), facing ${facing}, run up-down ±1, set on this milestone`
+    let anchorSection = await openEditor(admin, ROUTE32)
+    await expect(anchorSection).toContainText(GENERATED)
+    await anchorSection.locator('select').selectOption('0')
+    await anchorSection.getByLabel('Run up-down', { exact: true }).check()
+    await anchorSection.getByLabel('Range', { exact: true }).fill('1')
+    await anchorSection.getByRole('button', { name: 'Set anchor here', exact: true }).click()
+    await expect(anchorSection).toContainText(SET, { timeout: 10_000 })
+    await expect(anchorSection).toContainText('Generated: map 36 (458, 339), run up-down ±7 (not used while one is set)')
+    await expect(anchorSection).toContainText('Saved. Read from bot #0; nothing was pressed.')
+    // A Save keeps the anchor the Set stored.
+    await admin.getByRole('button', { name: 'Save Milestone', exact: true }).click()
+    await expect(admin.getByText(`Saved "${ROUTE32}" successfully`, { exact: true }), `${ROUTE32} saved`).toBeVisible({ timeout: 30_000 })
+    await expect(anchorSection).toContainText(SET)
+    expect(milestoneDoc('HGSS', ROUTE32)?.Anchor, `${ROUTE32}'s stored Anchor after the Save`).toBeTruthy()
     const returning = count(RETURNING)
     await expect(startWild(card, { phase: ROUTE32, mode: 'Run', yRange: 1 })).rejects.toThrow('Route 32 - Grass: the anchor (471, 292) is not Grass.')
     expect(idleStates, 'an event started after the bad anchor').toContain(await state())
     expect(count(RETURNING), 'a walk after the bad anchor').toBe(returning)
-    await anchorLine.getByRole('button', { name: 'Clear', exact: true }).click()
-    await expect(anchorLine).toContainText('Anchor: map 36 (458, 339), run up-down ±7, generated', { timeout: 10_000 })
-    await expect(anchorLine.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0)
+    await expect(card.getByTestId('milestone-anchor'), "Bot Control's anchor line")
+      .toHaveText('Anchor: map 36 (471, 292), run up-down ±1, set on this milestone', { timeout: 10_000 })
+    anchorSection = await openEditor(admin, ROUTE32)
+    await anchorSection.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(anchorSection).toContainText(GENERATED, { timeout: 10_000 })
+    await expect(anchorSection).toContainText('Cleared. The generated spot is used again.')
+    await expect(anchorSection.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0)
     // A Set with the start menu open is refused with the field sentence.
     await runMacro('H.X.3;W.60')
-    await anchorLine.getByRole('button', { name: 'Set anchor here', exact: true }).click()
-    await expect(anchorLine.locator('.text-red-400')).toHaveText('Close any menu or message and stand in the field.', { timeout: 10_000 })
+    await anchorSection.locator('select').selectOption('0')
+    await anchorSection.getByRole('button', { name: 'Set anchor here', exact: true }).click()
+    await expect(anchorSection.locator('.text-red-400')).toHaveText('Close any menu or message and stand in the field.', { timeout: 10_000 })
     await runMacro('H.B.3;W.60')
     expect((await entry(ROUTE32)).anchorSet, 'the Set with the menu open stored an anchor').toBe(false)
     // Back on the save's tile, which is grass, for QA Done's anchor: the walk south to its generated one meets a story trigger.
@@ -157,7 +182,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     const res = await startAction(0, { EventName: WILD, TargetType: 'PhaseTarget', PhaseName: DONE, EncounterType: 'Run', yRange: 1 })
     expect(res.status, `the Start of ${DONE}: ${res.text}`).toBe(200)
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, anchorLines + 1, MINUTE)).line)!
-    expect([...hunt.slice(2, 5).map(Number), hunt[6]], `${DONE}: hunting from its anchor`).toEqual([...SAVE_TILE, 'set on this file'])
+    expect([...hunt.slice(2, 5).map(Number), hunt[6]], `${DONE}: hunting from its anchor`).toEqual([...SAVE_TILE, 'set on this milestone'])
     await expect.poll(state, { timeout: 2 * MINUTE, intervals: [1000] }).toBe('Complete')
     expect(count(RETURNING), 'a walk with the milestone complete').toBe(walks)
     expect(await milestoneMessages(doneStart), 'a milestone message for a milestone complete at Start').toEqual([])
