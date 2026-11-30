@@ -117,7 +117,7 @@ namespace ShinyBotHunter.Tests
                 var stored = phases.Where(p => p.Game == game).ToList();
                 var caught = new List<CaughtPokemon> { Caught("Pidgey", Pidgey, "pidgey") };
 
-                var list = MilestonePicker.List(stored, milestones, version, File, caught, null);
+                var list = MilestonePicker.List(stored, milestones, version, File, caught);
 
                 Assert.Equal(stored.Select(p => p.Name).Order(), list.Select(e => e.Name).Order());
                 Assert.All(list, e =>
@@ -134,7 +134,7 @@ namespace ShinyBotHunter.Tests
         {
             var hgss = ProductionPhases(Metadata()).Where(p => p.Game == GameFlavor.HGSS).Reverse().ToList();
 
-            var list = MilestonePicker.List(hgss, null, null, File, [], null);
+            var list = MilestonePicker.List(hgss, null, null, File, []);
 
             Assert.Equal(
             [
@@ -147,8 +147,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Picker_GeneratedMilestonesNeverListed()
         {
-            Assert.Equal(["X"], MilestonePicker.List([Phase("X")], Hgss, RomVersion.SoulSilver, File, [], null).Select(e => e.Name));
-            Assert.Empty(MilestonePicker.List([], Hgss, RomVersion.SoulSilver, File, [], null));
+            Assert.Equal(["X"], MilestonePicker.List([Phase("X")], Hgss, RomVersion.SoulSilver, File, []).Select(e => e.Name));
+            Assert.Empty(MilestonePicker.List([], Hgss, RomVersion.SoulSilver, File, []));
         }
 
         [Fact]
@@ -158,8 +158,8 @@ namespace ShinyBotHunter.Tests
             x.GameFiles = ["A"];
             PhaseInfo[] phases = [x, Phase("Y")];
 
-            Assert.Equal(["X", "Y"], MilestonePicker.List(phases, null, null, "A", [], null).Select(e => e.Name));
-            Assert.Equal(["Y"], MilestonePicker.List(phases, null, null, "B", [], null).Select(e => e.Name));
+            Assert.Equal(["X", "Y"], MilestonePicker.List(phases, null, null, "A", []).Select(e => e.Name));
+            Assert.Equal(["Y"], MilestonePicker.List(phases, null, null, "B", []).Select(e => e.Name));
         }
 
         [Fact]
@@ -170,8 +170,8 @@ namespace ShinyBotHunter.Tests
             archived.Archived = true;
             var pidgey = new PokemonData { Name = "Pidgey", Species = Pidgey, FormCode = "pidgey" };
 
-            Assert.Single(MilestonePicker.List([plain], Hgss, RomVersion.SoulSilver, File, [], null));
-            Assert.Empty(MilestonePicker.List([archived], Hgss, RomVersion.SoulSilver, File, [], null));
+            Assert.Single(MilestonePicker.List([plain], Hgss, RomVersion.SoulSilver, File, []));
+            Assert.Empty(MilestonePicker.List([archived], Hgss, RomVersion.SoulSilver, File, []));
             Assert.True(PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(plain, Hgss, RomVersion.SoulSilver), [], pidgey));
             Assert.True(PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(archived, Hgss, RomVersion.SoulSilver), [], pidgey));
         }
@@ -183,10 +183,10 @@ namespace ShinyBotHunter.Tests
             var set = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Left);
             PhaseInfo[] phases = [Located("1-4 Route 30", "34-land"), Phase("X")];
 
-            var before = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, [], null);
+            var before = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, []);
             phases = [PhaseInfoService.WithAnchor(phases[0], set), PhaseInfoService.WithAnchor(phases[1], set)];
-            var after = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, [], null);
-            var otherFile = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, "other.nds", [], null);
+            var after = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, []);
+            var otherFile = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, "other.nds", []);
 
             Assert.Equal((Modality.Land, new Anchor(34, 556, 376, 4, 0), false), (before[0].Modality, before[0].Anchor, before[0].AnchorSet));
             Assert.Equal((null, false), (before[1].Anchor, before[1].AnchorSet));
@@ -195,26 +195,19 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(after, otherFile);
         }
 
-        // FR-21 (#567): the owner's HG-Headbutt ID (15613, 35374) wanting Heracross gets the file's Azalea tree; no ID, no anchor.
+        // E-13: with no tree chosen for the file, a headbutt entry has no anchor and no tree; no trainer ID is read.
         [Fact]
-        public void List_HeadbuttMilestone_AnchorIsTheFilesTree()
+        public void List_HeadbuttMilestone_NoneChosen_NoAnchorNoTree()
         {
-            const int heracross = 214;
-            const uint ownersId = 2318286077;
-            var azalea = Hgss[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
-            PhaseInfo[] phases = [Located("2-3c Azalea Town Headbutt", "74-headbutt", Row("Heracross", heracross, 1))];
+            PhaseInfo[] phases = [Located("2-3c Azalea Town Headbutt", "74-headbutt", Row("Heracross", 214, 1))];
 
-            var entry = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], ownersId));
-            var noId = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], null));
+            var entry = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, []));
 
-            Assert.NotNull(entry.Anchor);
-            Assert.Equal((HeadbuttTrees.AnchorFor(azalea, ownersId, new HashSet<int> { heracross })!.Anchor, false), (entry.Anchor, entry.AnchorSet));
-            Assert.Equal((null, false), (noId.Anchor, noId.AnchorSet));
-            Assert.Equal((3, (int?)null), (entry.Tree, noId.Tree));
+            Assert.Equal(((Anchor?)null, false, (int?)null), (entry.Anchor, entry.AnchorSet, entry.Tree));
         }
 
-        // E-12: the tree chosen for this file is in use there, and marked chosen, whether an ID was read or not; another file keeps
-        // the automatic tree.
+        // E-12: the tree chosen for this file is in use there, and marked chosen, even one that gives nothing still wanted; another
+        // file has none chosen.
         [Fact]
         public void List_HeadbuttMilestone_ChosenTreeForThisFileOnly()
         {
@@ -225,14 +218,11 @@ namespace ShinyBotHunter.Tests
             PhaseInfo[] phases = [PhaseInfoService.WithTrees(Located("2-3c Azalea Town Headbutt", "74-headbutt", Row("Heracross", heracross, 1)),
                 [new TreeChoice(File, useless)])];
 
-            var chosen = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], ownersId));
-            var noId = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], null));
-            var otherFile = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, "HG-Headbutt", [], ownersId));
+            var chosen = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, []));
+            var otherFile = Assert.Single(MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, "HG-Headbutt", []));
 
-            Assert.Equal((azalea.Trees[useless].Anchor, true, useless), (chosen.Anchor, chosen.AnchorSet, chosen.Tree));
-            Assert.Equal(chosen, noId);
-            Assert.Equal((HeadbuttTrees.AnchorFor(azalea, ownersId, new HashSet<int> { heracross })!.Anchor, false, 3),
-                (otherFile.Anchor, otherFile.AnchorSet, otherFile.Tree));
+            Assert.Equal((azalea.Trees[useless].Anchor, true, (int?)useless), (chosen.Anchor, chosen.AnchorSet, chosen.Tree));
+            Assert.Equal(((Anchor?)null, false, (int?)null), (otherFile.Anchor, otherFile.AnchorSet, otherFile.Tree));
         }
 
         // A choice whose tree has no stand any more lists that entry with no anchor, its Tree and AnchorSet true; the others are
@@ -245,11 +235,11 @@ namespace ShinyBotHunter.Tests
             PhaseInfo[] phases = [PhaseInfoService.WithTrees(Located("2-3c Azalea Town Headbutt", "74-headbutt"), [new TreeChoice(File, noStand)]),
                 Located("1-4 Route 30", "34-land")];
 
-            var list = MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], 2318286077);
+            var list = MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, []);
 
             Assert.Equal(2, list.Count);
             Assert.Equal(((Anchor?)null, true, (int?)noStand), (list[1].Anchor, list[1].AnchorSet, list[1].Tree));
-            Assert.Equal(MilestonePicker.List([phases[1]], Hgss, RomVersion.HeartGold, File, [], 2318286077).Single(), list[0]);
+            Assert.Equal(MilestonePicker.List([phases[1]], Hgss, RomVersion.HeartGold, File, []).Single(), list[0]);
         }
 
         [Fact]
@@ -257,7 +247,7 @@ namespace ShinyBotHunter.Tests
         {
             PhaseInfo[] phases = [Located("1-4 Route 30", "34-land", Row("Pidgey", Pidgey, 1))];
 
-            bool Complete(List<CaughtPokemon> caught) => MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, caught, null).Single().Complete;
+            bool Complete(List<CaughtPokemon> caught) => MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, caught).Single().Complete;
 
             Assert.False(Complete([]));
             Assert.False(Complete([Caught("Pidgey", Pidgey, "pidgey", "Pokemon HeartGold")]));
@@ -267,7 +257,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Picker_UnhuntableLocation_HuntableFalse()
         {
-            var entry = Assert.Single(MilestonePicker.List([Located("Route 30 surf", "34-surf")], Hgss, RomVersion.SoulSilver, File, [], null));
+            var entry = Assert.Single(MilestonePicker.List([Located("Route 30 surf", "34-surf")], Hgss, RomVersion.SoulSilver, File, []));
 
             Assert.Equal((Modality.Surf, false), (entry.Modality, entry.Huntable));
         }

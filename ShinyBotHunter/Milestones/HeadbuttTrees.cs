@@ -44,23 +44,6 @@ namespace ShinyBotHunter.Milestones
             return index < 0 ? null : index;
         }
 
-        // The file's tree: among the trees with a stand whose kind holds a wanted species, or with nothing wanted gives any
-        // Pokémon, the cheapest to a Pokémon Center, the first in list order at equal cost. Null when there is none.
-        public static MilestoneAnchor? AnchorFor(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
-            => Choose(milestone, trainerId, wantedSpecies) is { } tree ? Stand(milestone, tree) : null;
-
-        // The index of AnchorFor's tree. Only wanted species the milestone's slots have choose it, so hand-added ones alone leave
-        // the cheapest tree.
-        internal static int? Choose(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
-        {
-            var wanted = wantedSpecies.Where(s => milestone.Slots.Any(x => x.Species == s)).ToHashSet();
-            var kinds = milestone.Slots.Where(s => wanted.Count == 0 || wanted.Contains(s.Species)).Select(s => s.Condition).ToHashSet();
-            return Enumerable.Range(0, milestone.Trees.Length)
-                .Where(i => milestone.Trees[i].Anchor is not null && Kind(milestone, i, trainerId) is { } kind && kinds.Contains(kind))
-                .Select(i => (int?)i)
-                .MinBy(i => milestone.Trees[i!.Value].Cost);
-        }
-
         // Whether the index is a tree of the list with a stand; a stored choice can lose its stand when the data is regenerated.
         internal static bool HasStand(Milestone milestone, int tree) => milestone.Trees.ElementAtOrDefault(tree)?.Anchor is not null;
 

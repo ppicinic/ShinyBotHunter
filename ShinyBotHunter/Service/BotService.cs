@@ -372,8 +372,8 @@ namespace ShinyBotHunter.Service
             TreeChoice? chosen = args.PhaseName is { } named
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
-            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, [(chosen, generated)], party);
-            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen, trainerId, caught);
+            await HeadbuttTreeInputsAsync(bot, [(chosen, generated)], party);
+            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
             return (leg, anchor, lead);
         }
 
@@ -517,13 +517,9 @@ namespace ShinyBotHunter.Service
 
         // FR-24 and FR-23 for one validated leg on the file: the leg hunted from its anchor, and the anchor, or null.
         private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, MilestoneAnchor? set,
-            TreeChoice? chosen, uint? trainerId, IReadOnlyList<CaughtPokemon> caught)
+            TreeChoice? chosen)
         {
-            // A location comes only from a saved milestone (Located), so there is one whenever generated is set.
-            IEnumerable<int> wanted = generated is null ? [] : MilestoneRows.Wanted(MilestoneRows.Counted(
-                provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, leg.PhaseName)!, bot.Profile.Milestones,
-                romInfoService.GetByHandle(bot.GameFileName)?.Version), caught.Where(c => c.GameFileName == bot.GameFileName));
-            MilestoneAnchor? anchor = MilestoneAnchor.For(set, chosen, generated, trainerId, wanted);
+            MilestoneAnchor? anchor = MilestoneAnchor.For(set, chosen, generated);
             if (anchor is not null && generated is { Modality: Modality.Land }
                 && AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
             {
@@ -533,10 +529,6 @@ namespace ShinyBotHunter.Service
             {
                 Console.WriteLine($"[BotService] {generated?.Name ?? leg.PhaseName}: hunting from the anchor map {anchor.Anchor.Map} ({anchor.Anchor.X}, {anchor.Anchor.Y}), "
                     + $"{HowHunted(leg.EncounterParams)} ({(ReferenceEquals(anchor, set) ? "set on this milestone" : generated is { Modality: Modality.Headbutt } && chosen is not null ? "chosen for this file" : "generated")})");
-            }
-            else if (generated is { Modality: Modality.Headbutt })
-            {
-                Console.WriteLine($"[BotService] {generated.Name}: no generated headbutt stand for this file; hunting where the bot stands");
             }
             return (leg, anchor);
         }
@@ -1097,7 +1089,7 @@ namespace ShinyBotHunter.Service
             {
                 return (EncounterType.Headbutt, 0, 0);
             }
-            Anchor anchor = MilestoneAnchor.For(set, null, generated, null, [])?.Anchor
+            Anchor anchor = MilestoneAnchor.For(set, null, generated)?.Anchor
                 ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
             return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
         }
@@ -1128,13 +1120,9 @@ namespace ShinyBotHunter.Service
             {
                 return null;
             }
-            // FR-21: the 4-byte read alone, no party read; a failed read (the title screen) gives no headbutt anchor.
-            uint? trainerId = bot.Profile.Capabilities.HasHeadbuttTrees
-                ? await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
-                : null;
             var list = MilestonePicker.List(provider.GetRequiredService<PhaseInfoService>().GetAllPhases([bot.GameFlavor])[bot.GameFlavor],
                 profiles.Get(bot.GameFlavor).Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version, bot.GameFileName,
-                await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor), trainerId);
+                await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor));
             return new BotMilestones(bot.GameFileName, list);
         }
 

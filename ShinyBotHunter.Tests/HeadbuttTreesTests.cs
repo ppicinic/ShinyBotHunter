@@ -95,57 +95,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(HeadbuttTrees.Faced(milestone, 1, 5, 6, Direction.Down));
         }
 
-        [Fact]
-        public void AnchorFor_AzaleaTown_15613_35374_WantsHeracross()
-        {
-            // Digit 7: trees 0, 3, 5, 8, 10 and 13 are common, the only table with Heracross; tree 3's stand is the cheapest (71).
-            var anchor = HeadbuttTrees.AnchorFor(Azalea(), OwnersId, new HashSet<int> { Heracross });
-
-            Assert.Equal(new MilestoneAnchor(new Anchor(74, 407, 456, 0, 0), Direction.Up), anchor);
-        }
-
-        [Fact]
-        public void AnchorFor_AzaleaTown_VisibleHalfAlone_GivesAnotherTree()
-        {
-            // Digit 3: trees 0, 4, 5, 9, 10 and 14 are common; tree 14's stand is the cheapest (81).
-            var anchor = HeadbuttTrees.AnchorFor(Azalea(), VisibleHalf, new HashSet<int> { Heracross });
-
-            Assert.Equal(new MilestoneAnchor(new Anchor(74, 412, 476, 0, 0), Direction.Down), anchor);
-        }
-
-        [Fact]
-        public void AnchorFor_AzaleaTown_NothingWanted_CheapestTreeThatGivesPokemon()
-        {
-            var azalea = Azalea();
-            int[] none = [2, 7, 12];
-            var cheapest = azalea.Trees.Where((t, i) => !none.Contains(i)).MinBy(t => t.Cost)!;
-
-            var anchor = HeadbuttTrees.AnchorFor(azalea, OwnersId, new HashSet<int>());
-
-            Assert.Equal(new MilestoneAnchor(cheapest.Anchor!, cheapest.Facing), anchor);
-        }
-
-        [Fact]
-        public void AnchorFor_NoTreeOfTheWantedKind_Null()
-        {
-            // Two trees, digit 0: common then rare. Only the rare table holds species 2, and the rare tree has no stand.
-            var milestone = Hand([Slot(1, SlotCondition.CommonTree), Slot(2, SlotCondition.RareTree)], (false, 5), (false, null));
-
-            Assert.Null(HeadbuttTrees.AnchorFor(milestone, 0, new HashSet<int> { 2 }));
-            Assert.Equal(new MilestoneAnchor(new Anchor(1, 0, 1, 0, 0), Direction.Up), HeadbuttTrees.AnchorFor(milestone, 0, new HashSet<int> { 1 }));
-        }
-
-        [Fact]
-        public void AnchorFor_CheapestOfTheWantedKind_FirstAtEqualCost()
-        {
-            // Five trees, digit 4 (common, common, rare, rare, none): the commons cost 9 and 7, the rares 3 and 3, the none 1.
-            var milestone = Hand([Slot(1, SlotCondition.CommonTree), Slot(2, SlotCondition.RareTree)],
-                (false, 9), (false, 7), (false, 3), (false, 3), (false, 1));
-
-            Assert.Equal(1, HeadbuttTrees.AnchorFor(milestone, 4, new HashSet<int> { 1 })!.Anchor.X);
-            Assert.Equal(2, HeadbuttTrees.AnchorFor(milestone, 4, new HashSet<int>())!.Anchor.X);
-        }
-
         // E-9: every tree with a stand, its kind for the owner's ID, and Heracross's trees (the common ones) first, cheapest first.
         [Fact]
         public void Options_AzaleaTown_OwnersId()
