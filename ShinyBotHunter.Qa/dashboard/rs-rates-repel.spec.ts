@@ -7,7 +7,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import {
-  ANCHOR_HUNT, assertLocalStores, cardWindow, deleteGameFile, phaseInfo, putMilestone, REPEL_NOT_CLOSED, rowsFor, RS_REPEL_CLOSED, seen, setAnchorHere,
+  ANCHOR_HUNT, assertLocalStores, cardWindow, phaseInfo, putMilestone, REPEL_NOT_CLOSED, rowsFor, RS_REPEL_CLOSED, seen, setAnchorHere,
   subscribe, teardown, type Frame
 } from './milestones'
 import {
@@ -83,7 +83,6 @@ test('rs-rates-repel: lead Lv 4 and the Repel at 30: every Route 101 row blocked
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
-  deleteGameFile(ROM)
   removeCheats()
   installPristine(ROM)
   try {
@@ -100,7 +99,7 @@ test('rs-rates-repel: lead Lv 4 and the Repel at 30: every Route 101 row blocked
     // With the bot idle: the lead's level, the Repel counter, and the anchor on the start tile (14, 4) with y range 1.
     await writeSlot(1, { level: LEAD_LEVEL })
     await repel(REPEL_STEPS)
-    const anchor = await setAnchorHere(0, ROUTE101, 0, 1)
+    const anchor = await setAnchorHere(0, ROUTE101, 0, 1, 'RS')
     expect(anchor.status, 'Set anchor here').toBe(200)
     expect([anchor.json.anchor.map, anchor.json.anchor.x, anchor.json.anchor.y, anchor.json.anchor.yRange], 'the anchor on the start tile').toEqual([16, 14, 4, 1])
     await shotAll('01-set-up', pages)
@@ -110,7 +109,7 @@ test('rs-rates-repel: lead Lv 4 and the Repel at 30: every Route 101 row blocked
     expect(hunt[1], '"the anchor decides Run": the milestone').toMatch(logged(ROUTE101_NAME))
     expect(hunt.slice(2, 5), '"the anchor decides Run": the tile').toEqual(['16', '14', '4'])
     expect(hunt[5], '"the anchor decides Run": the hunt').toMatch(logged('run up-down ±1'))
-    expect(hunt[6], 'the anchor is the file\'s').toBe('set on this file')
+    expect(hunt[6], 'the anchor is the milestone\'s').toBe('set on this milestone')
 
     // FR-26a: the counter at every decision, the first included, so within one poll of the endpoint every row is blocked.
     await expect.poll(async () => blocked(await route101()), { message: '"within one poll ... all three rows blocked by Repel and live"', timeout: MINUTE, intervals: [2000] })
@@ -154,7 +153,7 @@ test('rs-rates-repel: lead Lv 4 and the Repel at 30: every Route 101 row blocked
     try {
       await rsTeardown(frame, ROM)
     } finally {
-      // The subscription and SA-Wild's GameFiles document (the goal and the anchor); the frame is already down.
+      // The subscription and the milestone (the goal and the anchor); the frame is already down.
       await teardown({ backend: null, app: null })
     }
   }

@@ -10,7 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import {
-  ANCHOR_HUNT, assertLocalStores, cardWindow, deleteGameFile, phaseInfo, picker, putMilestone, rowsFor, seen, startAction, subscribe, teardown,
+  ANCHOR_HUNT, assertLocalStores, cardWindow, phaseInfo, picker, putMilestone, rowsFor, seen, startAction, subscribe, teardown,
   type Frame
 } from './milestones'
 import {
@@ -90,7 +90,6 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
-  deleteGameFile(ROM)
   removeCheats()
   installPristine(ROM)
   try {
@@ -196,7 +195,7 @@ test(`rs-milestone-anchor ${VARIANT}: ${VARIANT === 'anchor' ? 'QA Route 101 wal
     try {
       await rsTeardown(frame, ROM)
     } finally {
-      // The fixture, the subscription, the card video and SA-Wild's GameFiles document; the frame is already down.
+      // The fixture, the subscription and the card video; the frame is already down.
       await teardown({ backend: null, app: null })
     }
   }

@@ -114,7 +114,7 @@ test(`hgss-plan-night ${which}: three milestones in one follows window, the swit
       // One anchor line per step at Start, the rule's first.
       await expect.poll(() => anchorLines(logAtRun).length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
       expect(anchorLines(logAtRun), 'the anchor lines at Start').toEqual([
-        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', ...R32.at, 'run up-down ±1', 'set on this file']
+        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', ...R32.at, 'run up-down ±1', 'set on this milestone']
       ])
       expect(fields(PLAN_PICK, (await seen(PLAN_PICK, 1, MINUTE)).line), 'the first pick').toEqual([PLAN.name, WEEKDAYS[runClock.weekday], '19', R32.name])
       expect(fields(START_TILE, (await seen(START_TILE, tilesBefore + 1, MINUTE)).line).slice(0, 3), 'the first step\'s start tile').toEqual(R32.at)
