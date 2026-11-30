@@ -258,3 +258,150 @@ The owner, to the orchestrator, 2026-11-29: "Yeah we should save at the anchor f
 - Nothing is built in the hunt plans feature (epic #508); it ships with Wild Encounter and Wait as the only plan steps.
 - The follow-up feature starts as its own feature doc, written with the owner. The orchestrator's reading of his words, to be confirmed there: the Primo egg (Slugma) hunt is handled as a static encounter with the Sinjoh Ruins trio (Dialga, Palkia, Giratina); those four get hand-written milestone data with known anchors; a plan step for one of them saves on its anchor at the start, because the hunt soft resets; Togepi's egg is the exception and is not part of it.
 - #614 (the research on plan steps of other hunt types) is the follow-up's first task, not this feature's.
+
+## 2026-11-29: every row from the game, and a Hide tick
+
+Status: Accepted
+Date: 2026-11-29 (owner)
+
+### Context
+The owner tried the feature tip by hand on 2026-11-29. His words, as the [spec](../specs/milestone-editor-hide-and-autofill.md) quotes them: "the living dex is wrong. it should be living dex, but where there is female/male variants it should be male. There is some caveats. like zubat and golbat, have a male form, but crobat doesn't so we'd have 3 zubat no form, 2 male and 0 female." And: "there is no way to keep and entry and just have a checkbox whether its shown or hidden. I want a checkbox that if checked is hidden on the active card. Default is unchecked. Actually we should have all entries from game data, and the mode would set which ones are hidden. Like in female version we would hide zubat no form as its redundant, but in living dex we keep all. in version exclusive we'd hide all gender forms and keep the no form one." And: "These fixes should require minimal new QA."
+
+### Decision
+"New from game data" seeds every row the location gives: each species' any-form row and, on HeartGold and SoulSilver, for a species with two looks, a Male row and a Female row after it; Unown is 28 letter rows under Living dex and one any-form row under the other presets, as before. The preset sets each row's amount and its Hide tick, by the spec's preset table. A stored milestone row gains Hidden, false when absent; a ticked row is not drawn on the counts card and counts exactly as before.
+
+### Consequences
+- It refines "A milestone is a saved one, made from the game's data": its default 3, "per-file hidden rows are gone: amount 0, or remove the row", still holds for a game file; Hide is one flag per row of the milestone, for the card only. A hidden row with an amount above 0 is still a target.
+- No migration: a stored row without Hidden reads as shown, and false is not written, so production's milestones are unchanged.
+- Version exclusives keeps the rule it had: a species in this version's tables and in none of the other's, over the whole game.
+- Ruby and Sapphire seed any-form rows only.
+
+## 2026-11-29: location labels
+
+Status: Accepted
+Date: 2026-11-29 (owner)
+
+### Context
+The owner, 2026-11-29: "I would prefer - instead of ·" and "also capitalize Grass, Surf, Cave, Headbutt, Old Rod, etc."
+
+### Decision
+A location's name is `<place> - <Kind>`, the kind capitalised: Grass, Cave, Surf, Old Rod, Good Rod, Super Rod, Rock Smash, Headbutt. It is the one name in the location dropdown, the "Location:" line, a new milestone's prefilled name, refusals and log lines. The dropdown's group headings are capitalised the same way.
+
+### Consequences
+- A saved milestone's own name is never rewritten: one saved as "Route 32 · grass" keeps it.
+- The dropdown still groups by modality, so the land locations are under Land.
+- Dated history in the docs keeps the names it was written with.
+
+## 2026-11-29: the launch form fills itself and edits win
+
+Status: Accepted; partly superseded by [2026-11-29: the anchor is set in the Milestone Editor and stored on the milestone; headbutt trees are picked per game file](#2026-11-29-the-anchor-is-set-in-the-milestone-editor-and-stored-on-the-milestone-headbutt-trees-are-picked-per-game-file) (2026-11-29): the fill now reads the anchor set on the milestone, not a file's replacement, in Bot Control and the Plan Editor alike, and the refusal reads `<location>: no hunting spot; choose Run or Spin.`
+Date: 2026-11-29 (owner)
+
+### Context
+The owner, 2026-11-29: "if i select a milestone attached to a location in plan editor (or even bot control) it should automatically set the encounter type and x/y range. since I don't know it. this should work even if I talk an existing milestone and attach it to a location." Asked whether the filled fields are greyed out: "Keep editable". Asked whether an edit wins at Start: "yes edits win".
+
+This supersedes the orchestrator's decision at B2's plan review (2026-11-25), recorded in the [spec's changelog](../specs/hunt-plans-and-milestone-builder.md#changelog): "the anchor decides Run or Spin and the range, over the form's choice". No section of this file recorded that one.
+
+### Decision
+Picking a milestone in Bot Control's Wild Encounter form, or in a Wild Encounter step of the Plan Editor, sets Encounter Type and the X and Y range from its spot: Headbutt at a headbutt location; else Spin when the spot has no range, else Run with its range. The fields stay editable. At Start a sent Encounter Type is used as given, ranges included; a request or step with no Encounter Type, on a milestone with a location, is hunted with the location's values. The tile and facing always come from the anchor.
+
+### Consequences
+- Bot Control fills from the file's anchor (its replacement, else the generated spot), also for a milestone with no location that has an anchor set on the file. The Plan Editor has no game file, so it fills from the generated spot and stores a step's type and ranges only when one of them differs from that fill; an untouched step follows the location, so a file's replacement and a headbutt tree chosen by trainer ID apply to it.
+- A located milestone with no spot and no Encounter Type is refused at Start: `<location>: no hunting spot on this file; choose Run or Spin.`
+- A plan step saved before this change whose type and ranges equal the generated spot loses them on an untouched re-save, and then follows the location.
+- The amber line on Bot Control's card, "The anchor decides Run or Spin and the range ...", is gone.
+
+## 2026-11-29: surf hunting spots generated; the surf hunt parked
+
+Status: Accepted; the surf hunt (S-3, #660) parked
+Date: 2026-11-29 (owner)
+
+### Context
+The owner, 2026-11-29, on the 63 HGSS surf locations that had no hunting spot: "Surf is obvious its the same as grass. It can be done if we consider the surf capability on pathfinding." "Surf works on hgss if it wasnt fucked up". "Assume it works and add the anchors. Even if it doesn't work that doesnt mean the anchors are wrong."
+
+H7's plan (#660) then found that the HGSS navigator never searches with Surf: it passes an empty capability at all three route searches, the pathfinder's Surf step is a timed macro with no byte gate, nothing builds the capability from the party and the badges, and no QA save has the Fog Badge with a Surf user. The owner, 2026-11-29: "Park it".
+
+### Decision
+`--generatemilestoneshgss` gives each HGSS surf location a spot on its water by the land rule, with Surf allowed in the route search; 53 of the 63 have one. Hunting there (S-3, H7) waits for phase P3 of the [pathfinder spec](../specs/pathfinder-maps-flags-hms.md) (FR-8 to FR-11); H7's plan on #660 stands for then.
+
+### Consequences
+- A surf location keeps "no hunt yet" at Start. It now shows a generated anchor on Bot Control's card and fills the form, which Start still refuses.
+- It refines the orchestrator's 2026-11-25 decision in the spec's changelog that surf anchors are deferred: the spots exist, the hunt is deferred.
+- It is not part of epic #508's remaining work, and the end QA has no surf scenario.
+- Ruby and Sapphire, the rods and Rock Smash are unchanged.
+
+## 2026-11-29: sound entries in the game data
+
+Status: Accepted
+Date: 2026-11-29 (owner)
+
+### Context
+Until now a land location's Hoenn Sound and Sinnoh Sound slots were part of its one entry: the sound species were rows of a milestone made there, shown as "needs Hoenn Sound" or "needs Sinnoh Sound" and counted as off (the main spec's FR-30). The owner, 2026-11-29, as the [spec](../specs/milestone-editor-hide-and-autofill.md#sound-entries-in-the-game-data-added-2026-11-29) quotes him: "sound species I think should be its own game data entry in its own section (unsure if sound applies to more than grass) but probably something like Route 32 - Grass - Sinnoh Sound". On reading whether the radio is playing: "this is something we can add later, but the game data entries should be now."
+
+### Decision
+Each HGSS land location gains a Hoenn Sound entry and a Sinnoh Sound entry, "<place> - <Kind> - Hoenn Sound" and "- Sinnoh Sound", whose slots 2 to 5 are that sound's species. They are listed in the location dropdown in two sections of their own, after the plain ones. The plain entry no longer has the sound species. A milestone at a sound entry is hunted as its plain entry is, from the same spot. Attaching a milestone to a sound entry is the operator saying the radio is tuned: the bot neither tunes the radio nor reads it.
+
+### Consequences
+- The entries are made when the game data loads, from the sound slots already in it; the generator and the data file are unchanged. Their ids are `<map>-<modality>-hoennsound` and `-sinnohsound`.
+- A saved milestone at a plain entry keeps its sound species' rows. They still count and completion is unchanged; on the card they are now drawn with no share, where before they had a zero share and were not drawn.
+- The "needs Hoenn Sound" and "needs Sinnoh Sound" reasons are deleted.
+- Reading the playing sound, and tuning the radio, are a later feature. Whether a tuned sound keeps playing through a run of encounters and a walk is not known.
+- Ruby and Sapphire, and every other kind of location, are unchanged.
+
+## 2026-11-29: the hunting spot rule
+
+Status: Accepted
+Date: 2026-11-29 (owner)
+
+### Context
+The generated spot was the longest run, left-right before up-down only at equal length, with the route cost to a Pokémon Center breaking ties inside the longest group (the [main spec](../specs/hunt-plans-and-milestone-builder.md)'s FR-19, as built on 2026-11-24). The owner, 2026-11-29, trying the build, as the [spec](../specs/milestone-editor-hide-and-autofill.md#the-hunting-spot-rule-left-right-first-then-nearest-added-2026-11-29) quotes him: "something is wrong with the anchor points. route 30 has a 3 x range but the anchor set is Y. we should be prefer X as it lags less, there is also an option much closer to the pokemon center. a shorter x range closer to the pokemon center beats a longer x range or a y range." On #676, on whether a spot may be a 7-tile stretch of a longer run: "we should maximize the stretch distance of course to limit turns, but the stretch should be closest to the pokemon center, not the center."
+
+### Decision
+A generated HGSS land or surf spot is a whole maximal run. Left-right runs come before up-down ones: first left-right of range 3 or more, then left-right of range 1 or 2, then up-down in the same two tiers. In the first tier that has a run that qualifies, the run whose tile nearest a Pokémon Center is cheapest wins, whatever its length; a longer run breaks a tie. A spin spot only where there is no run. The owner confirmed on 2026-11-29 that a left-right run always wins over an up-down one, whatever the distance: "yes left-right always wins. we discussed this".
+
+### Consequences
+- It supersedes "the longest run wins" of FR-19 and of the research doc's "Generated land anchors (2026-11-24)", whose numbers are kept there as before H10.
+- Every generated spot is now left-right: land 71, surf 53. 49 land and 40 surf spots moved. Route 30 is (556, 376), range 4; Route 32 is (457, 391), range 3.
+- Route 32 surf's nearest tile costs 132 where the old up-down run's cost 119; that is the rule, not a fault.
+- Headbutt stands, Ruby and Sapphire spots and an anchor set on a milestone are unchanged.
+
+## 2026-11-29: the anchor is set in the Milestone Editor and stored on the milestone; headbutt trees are picked per game file
+
+Status: Accepted; partly superseded by [2026-11-29: headbutt runs from a chosen tree or the tree the bot faces](#2026-11-29-headbutt-runs-from-a-chosen-tree-or-the-tree-the-bot-faces) (2026-11-29): the automatic tree at Start for a file with no choice is withdrawn
+Date: 2026-11-29 (owner)
+
+### Context
+The operator's anchor was stored per game file and set from Bot Control's card (the main spec's FR-22). The owner, 2026-11-29, as the [spec](../specs/milestone-editor-hide-and-autofill.md#set-anchor-in-the-milestone-editor-added-2026-11-29) quotes him: "Set anchor is clunky in bot control. it should be in milestone editor. in milestone editor i should be able to select an active bot and click set anchor there and permenantly set it to the milestone. this should only save to milestone not the raw game data to consume from." Of the mock: "move it to the bottom below the pokemon list." then "yes, spec it". On headbutt: "i dont think there should be anchors for headbutt, or we should have all anchors and when we click a game to set the anchor it filters which ones are available." Asked which, he chose to pick from a filtered list.
+
+### Decision
+A saved milestone holds one anchor of its own, for every game file that hunts it: set in the Milestone Editor's Anchor section from where a chosen active bot stands, with Run left-right, Run up-down or Spin and a range, and cleared there, each saved at once. Start uses it before the generated spot, with or without a location, and so do the fill and Bot Control's anchor line. Bot Control keeps the line and loses its buttons. At a headbutt location there is no free anchor: the operator picks one of the location's trees for each game file from a list filtered by that file's trainer ID, and a file with no choice gets the automatic tree at Start, as before.
+
+### Consequences
+- It supersedes FR-22's per-game-file anchor. The `GameFiles` store, its routes and its DAO are deleted; an anchor already set on a file is not carried over.
+- A tree choice is stored by its index in the location's tree list. It is dropped when the milestone's location changes, and an index left with no stand is refused at Start: `<location>: tree n chosen for FILE has no stand; choose another in the Milestone Editor.`
+- The anchor is read when Start builds the hunt, so one set or cleared during a run applies from the next Start.
+- A Set or attach landing inside a Save can leave the in-memory milestones and Mongo disagreeing until a restart; the editor disables Set and Clear during a Save, and Save during either.
+- The refusal for a step with no Encounter Type and no spot reads `<location>: no hunting spot; choose Run or Spin.`
+- The orchestrator's defaults, for the owner to correct: one anchor per milestone for every file except headbutt; an immediate save; the direction and range chosen in the editor; a milestone with no location can have one; no carry-over of file anchors; the automatic tree stays when none is picked (withdrawn 2026-11-29 by the owner, see below).
+
+## 2026-11-29: headbutt runs from a chosen tree or the tree the bot faces
+
+Status: Accepted
+Date: 2026-11-29 (owner)
+
+### Context
+The section above kept the orchestrator's default that a game file with no tree picked gets one chosen automatically at Start from its trainer ID. The owner, 2026-11-29, as the [spec](../specs/milestone-editor-hide-and-autofill.md#set-anchor-in-the-milestone-editor-added-2026-11-29) quotes him: "headbutt can run if standing at a tree or a tree is selected."
+
+### Decision
+A Headbutt Start at a headbutt location runs in two cases only:
+- a tree is chosen for the bot's game file, and the bot walks to its stand;
+- no tree is chosen, and the bot faces one of the location's trees, which it headbutts where it stands.
+
+Otherwise Start is refused before any press, in one sentence. A plan step at a headbutt location needs a chosen tree, since a plan walks between its steps. Nothing is chosen from the trainer ID at Start; only the Milestone Editor's tree list reads it, as advice for the pick. A milestone with no location is unchanged.
+
+### Consequences
+- E-11's automatic choice, the orchestrator's default, is withdrawn, and its code is deleted.
+- The refusals: `<location>: no tree is chosen for <file> and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.` and, for a plan step, `<location>: no tree is chosen for <file>, and a plan walks between its steps; choose a tree in the Milestone Editor.`
+- The editor's line, its Clear message and Bot Control's line speak of the tree the bot is facing, not of an automatic tree.
+- The owner's other words of that day, on short runs: "a 2 range is better than spin, even a 1 range is." This confirms R-2's order (a left-right run of range 1 or 2 comes before a spin) and needs no change.
+- The orchestrator's reading, not the owner's words: on Ruby and Sapphire every generated spot stays a spin, and the left-right rule of "2026-11-29: the hunting spot rule" is HGSS only.

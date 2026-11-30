@@ -100,9 +100,11 @@ On an emulator's form, **Milestone** lists the milestones saved in the [Mileston
 
 Under the list, **Incomplete only** hides the milestones that are complete on this game file.
 
-A milestone the bot cannot hunt yet reads `(no hunt yet)` after its name: one whose location is met by surfing, a rod or rock smash. You can pick it, but Run is refused with the reason.
+A milestone the bot cannot hunt yet reads `(no hunt yet)` after its name: one whose location is met by surfing, a rod or rock smash. You can pick it, but Run is refused with the reason. On HeartGold and SoulSilver most surf places now have a generated anchor, which the anchor line shows and the form fills from, but Run is still refused at them.
 
-On **Wild Encounter**, a line under the settings shows the picked milestone's anchor, the tile its hunt starts from, or `No anchor: hunted where the bot stands`. **Set anchor here** makes where your character stands the anchor for this game file, and **Clear** removes one you set; [Where the hunt starts: the anchor](04-hunts/01-wild-encounter.md#where-the-hunt-starts-the-anchor) explains both.
+On **Wild Encounter**, a line under the settings shows the picked milestone's anchor, the tile its hunt starts from, or `No anchor: hunted where the bot stands`. It ends `set on this milestone` for an anchor set in the [Milestone Editor](#the-anchor) or `generated` for the place's own. The anchor is set and cleared in the Milestone Editor, not here; [Where the hunt starts: the anchor](04-hunts/01-wild-encounter.md#where-the-hunt-starts-the-anchor) explains it.
+
+On **Wild Encounter**, picking a milestone fills **Encounter Type**, **X Range** and **Y Range**: **Headbutt** with both ranges 0 at a headbutt place, with or without an anchor; else, from its anchor (the one set on the milestone, else the place's generated one), **Spin** when the anchor has no range, else **Run** with its range. The fields stay editable, and what they show when you press **Run** is what is hunted. Any other milestone with no anchor fills nothing. A **Chained Encounter** leg does not fill.
 
 An emulator offers only the actions its game supports, and only while it is not busy. While an action is running, the entry shows no actions; you can only cancel it.
 
@@ -140,21 +142,22 @@ Every milestone is one you save here. There are two ways to start one, and both 
 1. Click **New from game data**. It is greyed out until the game's places have loaded.
 2. In **Location**, pick the wild place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`, then two more sections on HeartGold and SoulSilver: **Hoenn Sound** and **Sinnoh Sound**. A sound entry is a grass or cave place with that sound playing on the radio, such as `Route 30 - Grass - Hoenn Sound`: its rows are the place's Pokémon with the sound on, including the ones only that sound calls (Whismur and Linoone on Route 30). The plain entry of a place does not list them. The bot does not tune the radio or check that a sound is playing, so tune it in the game before you start a hunt on a sound entry. The list starts at the first one.
 3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, or **Ruby only** and **Sapphire only**. It starts at **Both versions**.
-4. In **Preset**, pick how the amounts are filled. It starts at **Living dex**:
-   - **None (all 0)**: every amount is 0.
-   - **Living dex**: each Pokémon at the number of Pokémon in its evolution line. Unown is one row per letter, 28 in all, at 1 each.
-   - **Female forms** (HeartGold and SoulSilver only): a Pokémon with a female form gets two rows, the female form at the number of its line that have one, and the male form at 0. Every other Pokémon is at 0.
-   - **Version exclusives**: 1 of each Pokémon that only one version has in the wild (with one version picked, only that version's), and 0 for the rest.
+4. In **Preset**, pick how the amounts and the **Hide** ticks are filled. It starts at **Living dex**. The rows are the same under every preset, except Unown's: one row for each Pokémon of the place that accepts any form, and on HeartGold and SoulSilver, for a Pokémon with a female form, a male row and a female row after it (**Require form** ticked, the female row's form code ending `;f`). Ruby and Sapphire have only the any-form rows. Unown is 28 letter rows under **Living dex**, and one any-form row under every other preset.
+   - **None (all 0)**: every amount is 0, nothing hidden.
+   - **Living dex**: each any-form row at the number of Pokémon in its evolution line; a male row at the number of its line that have a female form, a female row at 0. For Zubat: 3 any form, 2 male (Zubat and Golbat; Crobat has no female form), 0 female. Unown is one row per letter, 28 in all, at 1 each. Nothing hidden.
+   - **Female forms** (HeartGold and SoulSilver only): a female row at the number of its line that have a female form, the male row at 0, and that Pokémon's any-form row at 0 and hidden. A Pokémon with no female form keeps its any-form row at 0, shown.
+   - **Version exclusives**: an any-form row at 1 for each Pokémon that one version has in the wild and the other has nowhere in the game (with one version picked, only that version's), and 0 for the rest; every male and female row at 0 and hidden.
 5. The name box is filled with the place's name. Change it if you like.
-6. Change the rows: type another **Amount**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount can change.
+6. Change the rows: type another **Amount**, tick or untick **Hide**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount and its **Hide** tick can change.
 7. Click **Save Milestone**. Nothing is stored before that, as the line under the button says.
 
-Picking another version or preset fills the amounts again, but keeps every amount you typed, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts. An amount you typed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
+Picking another version or preset fills the amounts and the **Hide** ticks again, but keeps every amount you typed, every **Hide** tick you changed, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts and the Hide ticks. One you changed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
 
-The rows have the columns **Pokémon**, **When**, **Version** and **Amount**:
+The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **Hide**:
 
 - **When**: `morning`, `day` or `night` for when the Pokémon can be met there, or `all day`. It is shown only when some Pokémon of the place can be met at some times of day only, so never on Ruby and Sapphire, which have no clock.
 - **Version**: the version that has the Pokémon there, when only one does, or `both`.
+- **Hide**: ticked, the row is not drawn on the counts windows. It still counts in **Encounters** and **Phase**, and a hidden row with an amount above 0 is still wanted: the hunt still stops for it and the milestone is not complete without it. A hidden row's name and form code are greyed. Every row has it, of a new milestone and of a saved one, unticked unless the preset ticks it; on a milestone loaded from disk it is greyed out.
 
 A milestone with no location shows both columns empty.
 
@@ -174,14 +177,14 @@ The milestone remembers its place: that gives its hunt an anchor to start from, 
 4. Click **+ Add** for another row. The cross at the end of a row removes it.
 5. Click **Save Milestone**.
 
-A milestone made this way has no location: it is hunted where your character stands until you set an anchor for it on that game file (see [Set or clear an anchor](04-hunts/01-wild-encounter.md#set-or-clear-an-anchor)), and its counts window shows no shares. You can [attach it to a location](#game-files-archived-and-the-location) once it is saved.
+A milestone made this way has no location: it is hunted where your character stands until you set an anchor on it (see [The anchor](#the-anchor)), and its counts window shows no shares. You can [attach it to a location](#game-files-archived-and-the-location) once it is saved.
 
 ### After Save
 
 You see `Saved "NAME" successfully`, with your milestone's name, and the name is now in the second list.
 
 - A name another milestone of the game already has is refused before anything is saved: `A milestone named "NAME" already exists; choose another name.`
-- **Amount 0** means the Pokémon is counted but never required, so it never stops the bot ("Amount 0: shown and counted, never a target."). To leave a Pokémon out, set it to 0 or remove its row.
+- **Amount 0** means the Pokémon is counted but never required, so it never stops the bot. To leave a Pokémon out, set it to 0 or remove its row. **Hide** keeps a row off the counts windows only. The line under the rows says both: "Amount 0: shown and counted, never a target. Hide: not drawn on the counts card."
 - A milestone with no Pokémon at all is allowed. It is the place to file training encounters, so they stay out of your real milestones' counts.
 - To change a milestone, pick it in the second list, edit the rows, and click **Save Milestone**. Its name cannot be changed: make a new one instead.
 - A milestone that shows "This milestone is loaded from disk: its Pokémon cannot be edited." came with the bot. Its game files, **Archived** and location can still be changed.
@@ -204,6 +207,38 @@ Above the rows, a saved milestone shows its location:
 
 **Attach to a location** and **Detach** are saved at once. They change no row and no amount, and they keep any changes to the rows you have not saved yet.
 
+### The anchor
+
+A saved milestone has an **Anchor** section below the rows and their hint line, above **Game files**. A new milestone gets it after its first **Save Milestone**. The anchor is the tile the milestone's hunt starts from, and how it is hunted there. One set here is kept on the milestone and used on every game file that hunts it, before the place's generated anchor.
+
+The first line says what is used:
+
+- `Anchor: map 34 (556, 376), facing Down, run left-right ±3, set on this milestone`, an anchor set here. When the place also has a generated anchor, a second line names it: `Generated: map 34 (556, 376), run left-right ±4 (not used while one is set)`.
+- `Anchor: map 34 (556, 376), run left-right ±4, generated`, the place's own.
+- `No anchor: hunted where the bot stands`.
+
+To set one:
+
+1. In the emulator, stand your character on the tile you want, facing the way you want, with every menu and message closed.
+2. In **Bot**, pick the bot (`Select an active bot...` lists every running bot of the milestone's game, a hunting one too).
+3. Pick **Run left-right**, **Run up-down** or **Spin**, and for a run the **Range**, the tiles to walk each way (it starts at 3).
+4. Click **Set anchor here**. It reads where the bot stands and how it faces, presses nothing, and saves on the milestone at once, not with **Save Milestone**. It reads `Saved. Read from bot #0; nothing was pressed.` with the bot's number.
+
+**Clear** shows while one is set; it removes it at once and reads `Cleared. The generated spot is used again.` or `Cleared. Hunted where the bot stands.`. The hint under the buttons reads "Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it." **Set anchor here** and **Clear** are greyed out while **Save Milestone** is saving, and **Save Milestone** while either runs.
+
+A set anchor is read when a hunt starts: one set or cleared during a hunt or a plan applies from the next **Run**. The tile is not checked when you set it; **Run** checks it. The refusals are listed in [When something goes wrong](07-when-something-goes-wrong.md#the-anchor-in-the-milestone-editor).
+
+**At a headbutt place** there is no **Run**, **Spin**, **Range** or **Set anchor here**: the anchor is a tree's stand, picked per game file.
+
+- **The line.** It names the trees picked for every game file, `Trees chosen: HG-Main tree 3; SS-Main tree 1`, or reads "No tree chosen: on each game file, Start headbutts the tree the bot is facing."
+- **The list.** Picking a bot in **Bot** reads that bot's game file's trees, with its trainer ID; nothing is pressed. They are shown in a table with the columns **Tree** (its number), **Kind** (**Common**, **Rare**, **Secret**, or **no Pokémon**), **Pokémon** (what that kind gives there) and **Stand** (`(497, 278) facing Down`, the tile the bot stands on). A tree whose kind gives none of the Pokémon the milestone still needs on that file is dimmed, listed last, and its kind reads, for example, `Common, not useful`.
+- **Pick and Clear.** **Pick** on a row saves that tree for the bot's game file at once: `Saved. Tree 3 for HG-Main.`. The picked row reads `chosen for HG-Main` with **Clear**, which removes it: `Cleared. HG-Main headbutts the tree its bot is facing at Start.`
+- **Other game files.** Every picked tree not shown as the chosen row of the list on screen has its own **Clear HG-Main** button beside the line, so a game file's tree can be cleared with no bot running.
+- **A stale pick.** When the listed file's tree has no tile to stand on any more, an amber note reads `HG-Main tree 3: no stand any more; choose a tree again.`
+- **The hint** reads "Lists the selected bot's trees from its trainer ID. Nothing is pressed. A pick is saved on the milestone at once, for that bot's game file only."
+
+A picked tree is used even once its Pokémon are no longer needed. With none picked for a game file, **Run** headbutts the tree the bot is facing where it stands, and is refused if it faces none; a plan's step there needs a picked tree. The bot never picks one itself. Changing the milestone's location drops every picked tree. **Pick** and **Clear** are greyed out while **Save Milestone** saves, and the reverse.
+
 ## Make a plan
 
 HeartGold and SoulSilver only. A plan is a list of hunts with time rules: the **Plan** action in Bot Control runs it, and it switches between its hunts by the in-game clock. How a running plan behaves is on [Plans: change hunts by the in-game clock](04-hunts/01-wild-encounter.md#plans-change-hunts-by-the-in-game-clock).
@@ -224,6 +259,7 @@ Rules are checked from the top, and the first whose time and day both match the 
 
 - A step's **Milestone** lists every milestone of the game that is not archived, whatever its game files, in name order, with no **Incomplete only** box. Start checks the milestone against the game file. An archived milestone stays listed while a step uses it.
 - No emulator is asked, so **Battler** is a number box, and **Pickup** and **Headbutt** are not greyed out. Start reads your party instead.
+- In a **Wild Encounter** step, picking a milestone with a location fills **Encounter Type**, **X Range** and **Y Range** as Bot Control does, from the anchor set on the milestone, else the place's generated anchor: **Headbutt** at a headbutt place, else **Run** or **Spin** from the anchor. The fields stay editable. A step whose three fields still equal that fill is saved without them, and is hunted with the milestone's values when it starts: its anchor at that time, or at a headbutt place the tree chosen for that game file (a headbutt step with no tree chosen is refused when the plan starts). A step where you changed any of the three is saved with all three, and they win. Opening a saved step shows the fill again for one saved without them. A step saved before the fill existed, whose fields equal the fill, is saved without them the next time you click **Save plan**.
 - Nothing is written until **Save plan**, **Rename** or **Delete**. **Save plan** saves under the plan's saved name. To give a saved plan another name, type it in the box and click **Rename**, which shows while the box differs from the saved name. **Delete** asks "Delete?"; click **Yes**, or **No** to back out.
 - A refused write shows the bot's reason in red, word for word, for example `The default: Wild Encounter needs PhaseName.` (no milestone picked) or `A plan named Johto already exists.`. **RS** is in the **Game** list too, but its plans are refused: `RS has no in-game clock, so it has no plans.`
 - While a hunt uses the plan, running or waiting for you, **Save plan**, **Rename** and **Delete** are all refused: `Johto is in use by the hunt on bot #2; cancel that hunt first.`
@@ -239,17 +275,17 @@ A plan is saved per game and shared by every HeartGold and SoulSilver game file.
 5. Optional: tick **Follows the hunt (and a running plan's steps)** to make a window that follows that game file's hunt (see below). It is greyed out until you pick a game file.
 6. Click **Add**.
 
-A counts window opens for that milestone, and it is listed under **Active Subscriptions**. The window shows one row per Pokémon in the milestone, with the columns **Name**, **Milestone Encounters**, **Game Encounters** and **Shinies Caught**. A row at amount 0 reads `tracked` beside its catches. Its counts are read again at each encounter. A row for one Unown letter is named with its letter, such as `Unown (A)`; every other row shows the Pokémon's name, and a row for its female or male form adds ♀ or ♂ after the name. The Milestone Editor shows and saves the plain name. If the bot knows no milestone by that name, the window says `Milestone "NAME" was not found.`
+A counts window opens for that milestone, and it is listed under **Active Subscriptions**. The window shows one row per row of the milestone, except a row ticked **Hide** in the Milestone Editor, which is never drawn, with the columns **Name**, **Milestone Encounters**, **Game Encounters** and **Shinies Caught**. A row at amount 0 reads `tracked` beside its catches. Its counts are read again at each encounter. A row for one Unown letter is named with its letter, such as `Unown (A)`; every other row shows the Pokémon's name, and a row for its female or male form adds ♀ or ♂ after the name. The Milestone Editor shows and saves the plain name. If the bot knows no milestone by that name, the window says `Milestone "NAME" was not found.`
 
 The window's header shows the game file (or the game), the milestone, **Encounters** (every encounter filed under the milestone) and, once there is one, the number of shinies met under it (✨). Its footer shows **Phase** and **Rate** (encounters an hour), with `—` until there is a number.
 
 A window with a game file, on a milestone with a location, shows more:
 
-- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.85 %` (two decimals, so a small share and a male and female split stay readable), for the in-game time of day, the Repel and the lead. A male or a female row shows that part times the species' share of males or females, such as about half for Rattata and an eighth female for Bulbasaur; the lead's Cute Charm is not counted.
+- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.85 %` (two decimals, so a small share and a male and female split stay readable), for the in-game time of day, the Repel and the lead. A male or a female row shows that part times the species' share of males or females, such as about half for Rattata and an eighth female for Venusaur; the lead's Cute Charm is not counted. A row for one Unown letter shows the share of all Unown, not of its letter.
 - **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
 - A Pokémon only the other version has at that place has no row. The Milestone Editor still lists it.
 
-**Encounters**, **Phase** and **Rate** still count every Pokémon of the milestone. The shares are read again at each encounter and on the counts windows' polling interval (a minute by default), so during a hunt they change at the first encounter after 4:00, 10:00 or 20:00 in-game, within one polling interval, with no move. On HeartGold and SoulSilver, for the first encounter after a launch the bot has not yet read the Repel, so the shares are shown as if there were none, and the window cannot tell you so. Ruby and Sapphire have no clock, so their shares change with the Repel and the lead only, and they are live from the first encounter.
+**Encounters**, **Phase** and **Rate** still count every Pokémon of the milestone, the hidden rows' too. The shares are read again at each encounter and on the counts windows' polling interval (a minute by default), so during a hunt they change at the first encounter after 4:00, 10:00 or 20:00 in-game, within one polling interval, with no move. On HeartGold and SoulSilver, for the first encounter after a launch the bot has not yet read the Repel, so the shares are shown as if there were none, and the window cannot tell you so. Ruby and Sapphire have no clock, so their shares change with the Repel and the lead only, and they are live from the first encounter.
 
 With no hunt running on the game file, the shares and the rows shown are those for the time of day the file was last seen in, with no Repel and no lead; nothing on the window says the hunt has stopped. On a file the bot has not seen since it started, a place whose Pokémon depend on the time of day shows every Pokémon and no shares.
 
@@ -366,7 +402,7 @@ Move and resize the windows with the mouse; positions and sizes are saved as you
 ## If something on this screen goes wrong
 
 - **You see** Start or Run greyed out. **It means** a field the action needs is empty. **Do** fill in every field.
-- **You see** a red message "NAME: no hunt yet." after Run. **It means** the milestone is met by surfing, fishing or rock smash, which the bot cannot do yet. **Do** pick a grass, cave or headbutt milestone.
+- **You see** a red message "NAME: no hunt yet." after Run. **It means** the milestone is met by surfing, fishing or rock smash, which the bot cannot do yet, even where the card shows a generated anchor for a surf place. **Do** pick a grass, cave or headbutt milestone.
 - **You see** "Pick a game first" in **Milestone**. **It means** no game is chosen yet. **Do** pick the game first.
 - **You see** a red box under **Start Action**. **It means** the dashboard could not reach the bot. **Do** see [When something goes wrong](07-when-something-goes-wrong.md).
 - **You see** a red message after Start or Run. **It means** the bot refused, and the message is its reason, word for word. For example, a message of the form "ACTION needs CAPABILITY, which GAME does not have." means that action does not exist for that game. **Do** what the message asks, then try again.
