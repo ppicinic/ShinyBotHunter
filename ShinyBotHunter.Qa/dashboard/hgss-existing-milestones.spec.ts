@@ -139,14 +139,14 @@ test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt
     expect([set.json.anchor.map, set.json.anchor.x, set.json.anchor.y], '"the anchor (474, 294)", the save\'s tile').toEqual(SAVE_TILE)
     await startWild(card, { phase: ROUTE32_PHASE, target: 'ShinyTarget', mode: 'Run', yRange: 1 })
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt.slice(1).map(String), '"ANCHOR_HUNT Route 32 - Grass: hunting from the anchor ..., run up-down ±1 (set on this file)"')
-      .toEqual(['Route 32 - Grass', ...SAVE_TILE.map(String), 'run up-down ±1', 'set on this file'])
+    expect(hunt.slice(1).map(String), '"ANCHOR_HUNT Route 32 - Grass: hunting from the anchor ..., run up-down ±1 (set on this milestone)"')
+      .toEqual(['Route 32 - Grass', ...SAVE_TILE.map(String), 'run up-down ±1', 'set on this milestone'])
     await expect.poll(async () => [await fixed.getByTestId('time-pill').count(), await fixed.getByTestId('row-share').count() > 0],
       { message: '"the card now shows row-share and no time-pill"', timeout: 3 * MINUTE, intervals: [2000] }).toEqual([0, true])
     await shotAll('05-anchored', pages)
     // Clear and Detach need no free field.
     await cancelEventAndBot(card, async () => {
-      expect((await clearAnchor(0, ROUTE32_PHASE)).status, 'Clear').toBe(204)
+      expect((await clearAnchor('HGSS', ROUTE32_PHASE)).status, 'Clear').toBe(204)
       expect((await detach('HGSS', ROUTE32_PHASE)).status, 'Detach').toBe(204)
     })
 

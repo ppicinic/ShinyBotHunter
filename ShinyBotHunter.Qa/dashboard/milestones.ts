@@ -36,7 +36,6 @@ const made = {
   staged: [] as string[],
   // Every handle stageCopy made, kept after unstage: only their follows-the-hunt cards are removed by game file.
   throwaway: new Set<string>(),
-  handles: new Set<string>(),
   plans: [] as { game: Game; name: string }[],
   // Saved milestones this run made, deleted by game and name; and the fields keepExisting saved of ones it did not make.
   milestones: [] as { game: Game; name: string }[],
@@ -98,7 +97,6 @@ export function stageCopy(handle: string, { rom, save }: { rom: string; save: st
   if (fs.existsSync(copy)) throw new Error(`${copy} already exists: a leftover of an earlier run? Delete it by hand`)
   made.staged.push(copy)
   made.throwaway.add(handle)
-  made.handles.add(handle)
   if (save === null) {
     for (const file of [saveOf(handle), saveOf(handle) + '.bak']) fs.rmSync(file, { force: true })
     step(`${handle}: no SaveRAM`)
@@ -340,7 +338,7 @@ async function closeEmuHawk(): Promise<void> {
  * video saved, EmuHawk asked to close, then the scenario's own `cleanup` (a cheat file, say). Once EmuHawk has exited: the
  * backend's tree killed, every staged copy unstaged and the clock config removed. Then, from Mongo (after the backend, which
  * caches milestones): the plans this run made, the fields keepExisting saved put back, the milestones this run made, the
- * subscriptions and GameFiles documents it wrote and the phases it imported. If EmuHawk still runs after 60 s, the backend,
+ * subscriptions it wrote and the phases it imported. If EmuHawk still runs after 60 s, the backend,
  * EmuHawk, the copies and the clock config are left (EmuHawk writes its config on close) and the steps log says so. Every
  * part is tried; the failures are thrown together at the end.
  */
@@ -420,7 +418,6 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
       made.subscriptions = []
     })
   }
-  for (const handle of [...made.handles]) await attempt(`the GameFiles document of ${handle}`, () => deleteGameFile(handle))
   if (made.phaseIds.length > 0) await attempt('the imported phases', () => removePhases([...made.phaseIds]))
   if (failures.length > 0) throw new Error(`teardown: ${failures.join('; ')}`)
 }
@@ -599,13 +596,13 @@ export async function putMilestone({ game, name, location, gameFiles, archived, 
 }
 
 /**
- * For a milestone this run did not make and will change (attach, detach, ticks, archive): saves its `Location`, `GameFiles`
- * and `Archived` as stored, for the teardown to put back (a field the document lacked is unset again).
+ * For a milestone this run did not make and will change (attach, detach, ticks, archive, anchor): saves its `Location`,
+ * `GameFiles`, `Archived`, `Anchor` and `Trees` as stored, for the teardown to put back (a field the document lacked is unset again).
  */
 export function keepExisting(game: Game, name: string): void {
   const doc = milestoneDoc(game, name)
   if (doc === null) throw new Error(`keepExisting: no ${game} milestone named "${name}"`)
-  const fields = { Location: doc.Location, GameFiles: doc.GameFiles, Archived: doc.Archived }
+  const fields = { Location: doc.Location, GameFiles: doc.GameFiles, Archived: doc.Archived, Anchor: doc.Anchor, Trees: doc.Trees }
   made.kept.push({ game, name, fields })
   step(`milestone ${game} "${name}" kept: ${JSON.stringify(fields)}`)
 }
@@ -637,10 +634,10 @@ export async function renamePlan(game: Game, name: string, to: string): Promise<
   if (res.status === 204) made.plans = made.plans.map((p) => (p.game === game && p.name === name ? { game, name: to } : p))
   return res
 }
-/** Set anchor here: the bot's tile and facing become the milestone's anchor on the bot's file (FR-22). */
-export const setAnchorHere = (pos: number, milestone: string, xRange: number, yRange: number): Promise<Res> =>
-  rest('PUT', `bot/anchor/${pos}?milestone=${q(milestone)}&xRange=${xRange}&yRange=${yRange}`)
-export const clearAnchor = (pos: number, milestone: string): Promise<Res> => rest('DELETE', `bot/anchor/${pos}?milestone=${q(milestone)}`)
+/** Set anchor here: the bot's tile and facing become the milestone's anchor, for every game file (E-3); a Spin with no range. */
+export const setAnchorHere = (pos: number, milestone: string, xRange: number, yRange: number, game: Game = 'HGSS'): Promise<Res> =>
+  rest('PUT', `milestones/${game}/${q(milestone)}/anchor?pos=${pos}&encounterType=${xRange > 0 || yRange > 0 ? 'Run' : 'Spin'}&xRange=${xRange}&yRange=${yRange}`)
+export const clearAnchor = (game: Game, milestone: string): Promise<Res> => rest('DELETE', `milestones/${game}/${q(milestone)}/anchor`)
 /** GET bot/milestones/{pos}: the picker's milestones for the bot's file. */
 export const picker = (pos: number): Promise<Res> => rest('GET', `bot/milestones/${pos}`)
 export async function subscribe(sub: Subscription): Promise<Res> {
@@ -664,23 +661,11 @@ function mongo(script: string): any {
   return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
 }
 
-export function deleteGameFile(handle: string): void {
-  const deleted = mongo(`db.GameFiles.deleteOne({ _id: ${JSON.stringify(handle)} }).deletedCount`)
-  made.handles.delete(handle)
-  step(`GameFiles document of ${handle}: ${deleted} deleted`)
-}
-
 /** The saved milestone's PhaseInfos document without its _id (Pokemon, Location, GameFiles, Archived, ...), or null. */
 export function milestoneDoc(game: Game, name: string): any {
   const doc = mongo(`db.PhaseInfos.findOne({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }, { _id: 0 })`)
   step(`PhaseInfos ${game} "${name}": ${JSON.stringify(doc).slice(0, 300)}`)
   return doc
-}
-
-export function gameFileCount(handle: string): number {
-  const count = mongo(`db.GameFiles.countDocuments({ _id: ${JSON.stringify(handle)} })`)
-  step(`GameFiles documents of ${handle}: ${count}`)
-  return count
 }
 
 /**
@@ -719,8 +704,8 @@ export const rowsFor = (handle: string, milestone: string, sinceIso: string): Ro
 // and when a Wait's poll picks a step; and the Wait parked when the clock has not moved.
 export const PLAN_PICK = /\[Plan\] (.+?): (\w+) (\d+)h picks (.+?)\s*$/
 export const PLAN_STALE = /\[Plan\] (.+?): the in-game clock stayed at (\w+) (\d+)h for (\d+) minutes; waiting for Resume\./
-// BotService, at Start with an anchor (FR-23): `set on this file` or `generated` at the end.
-export const ANCHOR_HUNT = /\[BotService\] (.+?): hunting from the anchor map (\d+) \((\d+), (\d+)\), (.*) \((set on this file|generated)\)\s*$/
+// BotService, at Start with an anchor (FR-23): `set on this milestone` or `generated` at the end.
+export const ANCHOR_HUNT = /\[BotService\] (.+?): hunting from the anchor map (\d+) \((\d+), (\d+)\), (.*) \((set on this milestone|generated)\)\s*$/
 // OrchestratorEvent at Init: where the hunt starts, after any walk to the anchor.
 export const START_TILE = /\[Orchestrator\] Start tile captured: map=(\d+) \((-?\d+),(-?\d+)\) facing=(\w+)/
 // BotService, a headbutt milestone's trainer ID (B1h).

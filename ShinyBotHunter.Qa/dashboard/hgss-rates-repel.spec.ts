@@ -87,7 +87,7 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       const decided = count(DECIDE)
       const runStart = await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 1 })
       const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-      expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'run up-down ±1', 'set on this file'])
+      expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'run up-down ±1', 'set on this milestone'])
 
       // 2. B4a: the first decision after a launch reads no Repel (the save's section offset is not known yet), so the
       // rows are the plain night shares, live, until the next decision.
@@ -166,7 +166,7 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       const spins = count(SPIN_LINE)
       await startWild(card, { phase: MILESTONE, mode: 'Spin' })
       const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-      expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'spin', 'set on this file'])
+      expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'spin', 'set on this milestone'])
       const spin = SPIN_LINE.exec((await seen(SPIN_LINE, spins + 1, 2 * MINUTE)).line)!
       const spinAt = backendLog().flatMap((l, i) => (SPIN_LINE.test(l) ? [i] : []))[spins]
 
