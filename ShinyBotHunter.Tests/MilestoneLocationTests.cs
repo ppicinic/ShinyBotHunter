@@ -133,18 +133,36 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Attach and detach keep the anchor set on the milestone and its tree choices.
+        // Attach and detach keep the anchor set on the milestone; the tree choices are kept only at the same location.
         [Fact]
-        public void WithLocation_KeepsTheAnchorAndTrees()
+        public void WithLocation_KeepsTheAnchor_TreesOnlyAtTheSameLocation()
         {
             var set = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
             List<TreeChoice> trees = [new("HG-Headbutt", 3)];
-            var phase = PhaseInfoService.WithTrees(PhaseInfoService.WithAnchor(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), set), trees);
+            var phase = PhaseInfoService.WithTrees(PhaseInfoService.WithAnchor(
+                PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), set), trees);
 
             Assert.Equal(set, PhaseInfoService.WithLocation(phase, "34-land").Anchor);
             Assert.Equal(set, PhaseInfoService.WithLocation(phase, null).Anchor);
             Assert.Same(trees, PhaseInfoService.WithLocation(phase, "74-headbutt").Trees);
             Assert.Same(trees, PhaseInfoService.WithAnchor(phase, null).Trees);
+        }
+
+        // E-10: attaching another location or detaching drops the choices, in the store (KeptTrees picks the Unset) and the
+        // cache (WithLocation); a Save with the same location keeps them, with another or none drops them.
+        [Fact]
+        public void TreeChoices_DroppedWhenTheLocationChanges()
+        {
+            List<TreeChoice> trees = [new("HG-Headbutt", 3)];
+            var stored = PhaseInfoService.WithTrees(PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), trees);
+
+            Assert.Null(PhaseInfoService.KeptTrees(stored, "34-land"));
+            Assert.Null(PhaseInfoService.WithLocation(stored, "34-land").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(stored, null));
+            Assert.Null(PhaseInfoService.WithLocation(stored, null).Trees);
+            Assert.Same(trees, PhaseInfoService.KeptTrees(stored, "74-headbutt"));
+            Assert.Same(trees, PhaseInfoService.WithLocation(stored, "74-headbutt").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(null, "74-headbutt"));
         }
 
         // Pick then Clear changes only Trees, and a milestone with no choice left writes what it wrote before.

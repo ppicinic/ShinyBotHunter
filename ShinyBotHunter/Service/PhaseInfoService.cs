@@ -20,7 +20,7 @@ namespace ShinyBotHunter.Service
         private PokemonMetadataService metadataService;
         // Guards phaseInfos and gamePhases after startup. Held only around dictionary reads, writes and the GetAllPhases copy, never across an await.
         private readonly object phasesLock = new();
-        // Filled by InitAsync before the host serves requests or starts bots (single-threaded by construction); after that, written by AddOrUpdatePhaseInfoAsync, SetLocationAsync, SetAnchorAsync and SetTreeAsync (dashboard requests; the editor disables Set, Pick and Clear while a Save is in flight, so none lands between a Save's Find and ReplaceOne) and read by requests, bot loops and the notification pipeline, only under phasesLock.
+        // Filled by InitAsync before the host serves requests or starts bots (single-threaded by construction); after that, written by AddOrUpdatePhaseInfoAsync, SetLocationAsync, SetAnchorAsync and SetTreeAsync (dashboard requests; the editor disables Set, Pick and Clear while a Save is in flight, so none lands between a Save's Find and ReplaceOne; SetTreeAsync builds the list from the cached entry, awaits Mongo and writes the list back, so two Picks or Clears of one milestone must not be in flight together, and the editor sends one at a time) and read by requests, bot loops and the notification pipeline, only under phasesLock.
         private readonly Dictionary<GamePhase, PhaseInfo> phaseInfos = new Dictionary<GamePhase, PhaseInfo>();
         // Same as phaseInfos: filled by InitAsync before the host starts, then read and written only under phasesLock. A name is added here only in the same critical section that adds its phaseInfos entry.
         private readonly Dictionary<GameFlavor, List<string>> gamePhases = new Dictionary<GameFlavor, List<string>>();
@@ -82,7 +82,7 @@ namespace ShinyBotHunter.Service
             // E-3 and E-10: only the anchor and tree routes write the anchor and the trees, so a Save keeps the stored ones and a new
             // milestone has neither.
             phaseInfo.Anchor = phaseInfosDb?.Anchor;
-            phaseInfo.Trees = phaseInfosDb?.Trees;
+            phaseInfo.Trees = KeptTrees(phaseInfosDb, phaseInfo.Location);
             if (phaseInfosDb is null)
             {
                 phaseInfo.Id = Guid.NewGuid();
@@ -124,17 +124,19 @@ namespace ShinyBotHunter.Service
             return info;
         }
 
-        // Writes only Location, never a row or an amount; false for an unknown milestone.
+        // Writes only Location, never a row or an amount, and drops the tree choices in the same write when the location changes;
+        // false for an unknown milestone.
         public async Task<bool> SetLocationAsync(GameFlavor game, string name, string? location)
         {
             var key = new GamePhase(game, name, null);
-            if (GetPhaseInfo(game, name) is null)
+            if (GetPhaseInfo(game, name) is not { } phase)
             {
                 return false;
             }
             var builder = Builders<PhaseInfo>.Filter;
+            var update = Builders<PhaseInfo>.Update.Set(x => x.Location, location);
             await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                Builders<PhaseInfo>.Update.Set(x => x.Location, location));
+                KeptTrees(phase, location) is null ? update.Unset(x => x.Trees) : update);
             lock (phasesLock)
             {
                 // Re-read under the lock, so a save that landed during the write keeps its rows.
@@ -187,7 +189,12 @@ namespace ShinyBotHunter.Service
             return true;
         }
 
-        // A copy with Location replaced; the cached instance is shared with concurrent readers, so it is never written in place.
+        // E-10: a tree choice is an index into one location's tree list, so it is kept only while the location stays the same. The
+        // milestone's own Anchor is a tile and is kept.
+        internal static List<TreeChoice>? KeptTrees(PhaseInfo? stored, string? location) => stored?.Location == location ? stored?.Trees : null;
+
+        // A copy with Location replaced, and the tree choices only while it is the same; the cached instance is shared with
+        // concurrent readers, so it is never written in place.
         internal static PhaseInfo WithLocation(PhaseInfo phaseInfo, string? location) => new()
         {
             GameName = phaseInfo.GameName,
@@ -199,7 +206,7 @@ namespace ShinyBotHunter.Service
             GameFiles = phaseInfo.GameFiles,
             Archived = phaseInfo.Archived,
             Anchor = phaseInfo.Anchor,
-            Trees = phaseInfo.Trees
+            Trees = KeptTrees(phaseInfo, location)
         };
 
         // A copy with Anchor replaced, for the same reason.
