@@ -118,11 +118,11 @@ What the generated anchors do not yet account for, and must before they are trus
 `--generatemilestoneshgss` (#517) now writes an `Anchor` (game map, tile, x range, y range) on each land milestone, the same in both versions. Surf, fishing, rock smash and headbutt anchors are not generated.
 
 - **The tiles.** Grass (kind 3) for a milestone with grass, floor (kind 0) otherwise, on the milestone's maps and on the overworld only in the cells the map owns. Taken out: every trainer's sight (an object of type other than 0 sees `param0` tiles, along its facing for movement 0 and 14 to 17, otherwise in all four directions from every tile of its `xRange`/`yRange` box; beaten and hidden trainers count and walls do not block sight), and the tile below every sign (bg type 1), where an Up press opens it. Both are read from the decomp's `files/fielddata/eventdata/zone_event/NNN_<internal name>.json`, since the map data keeps neither.
-- **The rule.** The maximal runs are grouped by length, longest first, left and right before up and down at equal length. The first group of 3 or more with a run whose middle tile reaches a Pokémon Center (`FindClosestPokemonCenter`) and is reached back from it (`FindNodePath`) wins; inside it the cheapest to the Pokémon Center, then the first in row-major order. The anchor is the tile `s + (L-1)/2` with range `(L-1)/2`, so an even run leaves one end tile unpaced. Under 3, a spin on the cheapest reached tile. No HM first; with every HM only when nothing is reached without one.
-- **Route 30** is (547, 304), up-down, range 6: columns 546 and 547 are both clear from y 298 to 310, and 547 is cheaper to the Pokémon Center (166 against 171). The spike's (546, 304) above was the first column its loop visited. **Route 32** is (458, 339), up-down, range 7.
-- **Ilex Forest.** Its encounter tiles are behaviour 8, cave floor, on 934 of its 958 reachable floor tiles (tallied at B1's plan against the ROM permissions `--generatemapdatahgss` extracts); the other 24 are behaviour 0 and give nothing. The map data writes both as kind 0, so Ilex is chosen from the floor as a cave is, and its name "Ilex Forest · cave" stands. Viridian Forest's encounters are on grass (kind 3), and its anchor, (27, 58) left-right range 7, is on grass.
+- **The rule** (H10, #676, since 2026-11-29; see "Left-right first, then nearest" below). A spot is a whole maximal run of 3 tiles or more whose middle tile reaches a Pokémon Center (`FindClosestPokemonCenter`) and is reached back from it (`FindNodePath`). The runs are tiered: left-right of range 3 or more, left-right of range 1 or 2, up-down of range 3 or more, up-down of range 1 or 2. In the first tier with such a run, the run whose nearest tile is cheapest to the Pokémon Center wins (every tile of the run scored one way, the middle tile's cost from its round trip), then the longer, then the first in map order and row-major order. The anchor is the tile `s + (L-1)/2` with range `(L-1)/2`, so an even run leaves one end tile unpaced. With no run, a spin on the cheapest reached tile. No HM first; with every HM only when nothing is reached without one.
+- **Route 30** is (556, 376), left-right, range 4; its nearest tile (552, 376) costs 97. **Route 32** is (457, 391), left-right, range 3; its nearest tile (456, 391) costs 121. Before H10 they were (547, 304) up-down range 6 and (458, 339) up-down range 7 (the longest run won; 547 was cheaper than column 546, 166 against 171, and the spike's (546, 304) above was the first column its loop visited).
+- **Ilex Forest.** Its encounter tiles are behaviour 8, cave floor, on 934 of its 958 reachable floor tiles (tallied at B1's plan against the ROM permissions `--generatemapdatahgss` extracts); the other 24 are behaviour 0 and give nothing. The map data writes both as kind 0, so Ilex is chosen from the floor as a cave is, and its name "Ilex Forest · cave" stands. Viridian Forest's encounters are on grass (kind 3), and its anchor, (25, 67) left-right range 5 ((27, 58) range 7 before H10), is on grass.
 
-**Counts** (90 land milestones): run left-right 47, run up-down 24, spin 0, none 19.
+**Counts** (90 land milestones): run left-right 71, run up-down 0, spin 0, none 19 (47, 24, 0, 19 before H10).
 
 **No anchor**, all because the committed `graph.bin` does not connect the map to a Pokémon Center in both directions, with every HM:
 
@@ -165,20 +165,20 @@ Five headbutt milestones have no stand and are hunted where the bot stands: `9-h
 `--generatemilestoneshgss` (H6, #659) now writes an `Anchor` on each surf milestone too, the same in both versions. It is data only: Start still refuses a surf milestone "no hunt yet" until H7.
 
 - **The tiles.** Water (kind 4, `MAP_Surf`) on the milestone's maps, on the overworld only in the cells the map owns, with every trainer's sight and the tile below every sign taken out, as for land. Whirlpool (kind 9) and waterfall (kind 13) tiles are not candidates. Every water body of the map is a candidate, since the game rolls one table for every water tile of the map the player is on.
-- **The rule.** The land rule unchanged (longest run, left and right first, cheapest to a Pokémon Center, middle tile with range `(L-1)/2`, a spin under 3), with Surf only first instead of no HM, then every HM. No water tile is reached without Surf, so the no-HM pass would find nothing.
-- **Route 32** (`36-surf`) is (471, 376), up-down, range 14, reached with Surf only.
+- **The rule.** The land rule (since H10: left-right tiers first, the run with the nearest tile to a Pokémon Center, middle tile with range `(L-1)/2`, a spin with no run), with Surf only first instead of no HM, then every HM. No water tile is reached without Surf, so the no-HM pass would find nothing.
+- **Route 32** (`36-surf`) is (471, 377), left-right, range 3, reached with Surf only ((471, 376) up-down range 14 before H10).
 
-**Counts** (63 surf milestones): run left-right 28, run up-down 25, spin 0, none 10. With Surf only, 50; with every HM, 3 more.
+**Counts** (63 surf milestones): run left-right 53, run up-down 0, spin 0, none 10 (28, 25, 0, 10 before H10). With Surf only, 50; with every HM, 3 more.
 
 **Found only with more than Surf** (H7's Start check must ask for the extra HM, not only Surf):
 
 | Milestone | Spot | What the round trip needs besides Surf |
 |---|---|---|
-| 91-surf Route 19 | (1204, 488), up-down, range 18 | Strength |
+| 91-surf Route 19 | (1188, 492), left-right, range 4 | Strength |
 | 121-surf Whirl Islands 1F | (18, 52), left-right, range 5 | Whirlpool |
-| 251-surf Mt. Mortar 2F | (14, 52), left-right, range 6 | Waterfall |
+| 251-surf Mt. Mortar 2F | (15, 53), left-right, range 4 | Waterfall |
 
-Each was tried with Surf plus one other HM in turn; only the one listed gives the round trip.
+Each was tried with Surf plus one other HM in turn; only the one listed gives the round trip. Checked again on H10's spots (91-surf was (1204, 488) up-down range 18, 251-surf (14, 52) range 6): the same HM.
 
 **No spot**, with what the map data and the committed `graph.bin` do (every HM):
 
@@ -196,6 +196,34 @@ Each was tried with Surf plus one other HM in turn; only the one listed gives th
 No water tile of these is in a trainer's sight or below a sign, so every one is a graph or map-data gap, recorded and not fixed (S-2).
 
 **The file:** 1,338,856 bytes of JSON, 87,436 gzipped (from 1,334,134 and 86,229). Generation took 1 min 35 s (1 min 31 s for the unchanged generator on the same machine). With every surf `Anchor` set back to null the decompressed file equals the one before, so every land anchor, tree stand, facing, cost, slot and id is unchanged.
+
+### Left-right first, then nearest (2026-11-29)
+
+H10a (#676) changed the land and surf rule to the spec's R-1 to R-4 ([milestone-editor-hide-and-autofill.md](../specs/milestone-editor-hide-and-autofill.md)), as the owner ruled on #676: a spot is a whole maximal run, ranked at its tile nearest a Pokémon Center. The rule is under "Generated land anchors" above. Headbutt stands and the RS spots are unchanged.
+
+**What moved** (HeartGold; SoulSilver's spots are the same):
+
+| | Land (90) | Surf (63) |
+|---|---|---|
+| Spots that moved | 49 | 40 |
+| Of them, changed direction (up-down to left-right) | 24 | 25 |
+| Left-right range 1 or 2 spots, after (before) | 10 (5) | 5 (1) |
+| Left-right / up-down / spin / none, after | 71 / 0 / 0 / 19 | 53 / 0 / 0 / 10 |
+| Left-right / up-down / spin / none, before | 47 / 24 / 0 / 19 | 28 / 25 / 0 / 10 |
+
+Which milestones have a spot did not change. Route 47 (`151-land`, (131, 367) left-right range 2) and Route 33 (`37-land`, (460, 473) left-right range 6) did not move.
+
+**Route 30 and Route 32**, cost to the closest Pokémon Center one way (`FindClosestPokemonCenter`), no HM for land and Surf only for surf:
+
+| Spot | Before | Middle tile | Nearest tile | After | Middle tile | Nearest tile |
+|---|---|---|---|---|---|---|
+| Route 30 (`34-land`) | (547, 304) up-down ±6 | 166 | 165 at (547, 305) | (556, 376) left-right ±4 | 111 | 97 at (552, 376) |
+| Route 32 (`36-land`) | (458, 339) up-down ±7 | 219 | 198 at (458, 346) | (457, 391) left-right ±3 | 126 | 121 at (456, 391) |
+| Route 32 surf (`36-surf`) | (471, 376) up-down ±14 | 141 | 119 at (471, 390) | (471, 377) left-right ±3 | 138 | 132 at (469, 377) |
+
+Route 32 surf's new spot is further from a Pokémon Center at its nearest tile than the old column was, because the old column is an up-down run and every left-right run comes first.
+
+**The file:** 1,338,788 bytes of JSON, 87,256 gzipped (from 1,338,856 and 87,436). Generation took 7 min 55 s (5 min 15 s for the unchanged generator on the same machine, which reproduced the committed file byte for byte): each tile of each run in a searched tier now costs one more one-way search. With every land and surf `Anchor` set back to null the decompressed file equals the one before, so every tree stand, facing, cost, slot and id is unchanged.
 
 ## The existing names
 

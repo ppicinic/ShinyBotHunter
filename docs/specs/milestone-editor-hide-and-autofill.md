@@ -117,11 +117,13 @@ Tasks: **H9** is N-1 to N-7 (the generator and the regenerated data, the locatio
 
 The owner, 2026-11-29, trying the build: "something is wrong with the anchor points. route 30 has a 3 x range but the anchor set is Y. we should be prefer X as it lags less, there is also an option much closer to the pokemon center. a shorter x range closer to the pokemon center beats a longer x range or a y range."
 
+The owner, 2026-11-29, on #676, on whether a spot may be a 7-tile stretch of a longer run: "we should maximize the stretch distance of course to limit turns, but the stretch should be closest to the pokemon center, not the center." So a spot is always a whole maximal run with its full range, never a stretch inside one, and a run is ranked at its tile nearest a Pokémon Center, not at its middle tile.
+
 Today's rule (research doc, "Generated land anchors"): the longest run wins, left-right before up-down only at equal length, and the route cost to a Pokémon Center only breaks ties inside the longest group. So Route 30 is an up-down run of range 6 at (547, 304) and Route 32 an up-down run of range 7.
 
 | # | Requirement |
 |---|---|
-| R-1 | A generated hunting spot is chosen in this order: a left-right run before any up-down run; among left-right runs, the one whose middle tile is cheapest to a Pokémon Center and back, whatever its length; a longer run only breaks a tie in cost. Up-down runs are used only where the location has no left-right run that qualifies, and are chosen the same way. A spin spot only where there is no run at all, as today. |
+| R-1 | A generated hunting spot is chosen in this order: a left-right run before any up-down run; among left-right runs, the one whose tile nearest a Pokémon Center is cheapest to it (the middle tile, where the bot stands, still has the round trip), whatever its length; a longer run only breaks a tie in cost. Up-down runs are used only where the location has no left-right run that qualifies, and are chosen the same way. A spin spot only where there is no run at all, as today. |
 | R-2 | A run qualifies as today: on the location's own tiles of its kind, clear of trainers' sight and signs, with the round trip to a Pokémon Center. The shortest left-right run that qualifies is range 3 (seven tiles), the range the owner hunts with by hand and the speed bar was measured at; where a location has no left-right run of range 3 or more, a shorter left-right run (range 1 or 2) still comes before an up-down run. The spot's range is the run's own, as today. |
 | R-3 | The rule is the same for land and surf spots on HGSS. Headbutt stands, Ruby and Sapphire spots and a spot set by hand with "Set anchor here" are unchanged. |
 | R-4 | The data is regenerated. The research doc records how many spots moved, how many changed direction, and Route 30's and Route 32's new spots with their cost to the Pokémon Center before and after. |

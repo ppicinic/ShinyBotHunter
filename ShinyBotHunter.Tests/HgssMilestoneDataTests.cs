@@ -54,15 +54,15 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route30Grass_Anchor()
         {
-            Assert.Equal(new Anchor(34, 547, 304, 0, 6), Find(RomVersion.HeartGold, "34-land").Anchor);
-            Assert.Equal(new Anchor(34, 547, 304, 0, 6), Find(RomVersion.SoulSilver, "34-land").Anchor);
+            Assert.Equal(new Anchor(34, 556, 376, 4, 0), Find(RomVersion.HeartGold, "34-land").Anchor);
+            Assert.Equal(new Anchor(34, 556, 376, 4, 0), Find(RomVersion.SoulSilver, "34-land").Anchor);
         }
 
         [Fact]
         public void Route32Grass_Anchor()
         {
-            Assert.Equal(new Anchor(36, 458, 339, 0, 7), Find(RomVersion.HeartGold, "36-land").Anchor);
-            Assert.Equal(new Anchor(36, 458, 339, 0, 7), Find(RomVersion.SoulSilver, "36-land").Anchor);
+            Assert.Equal(new Anchor(36, 457, 391, 3, 0), Find(RomVersion.HeartGold, "36-land").Anchor);
+            Assert.Equal(new Anchor(36, 457, 391, 3, 0), Find(RomVersion.SoulSilver, "36-land").Anchor);
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal("Route 32 - Grass - Hoenn Sound", hoenn.Name);
             Assert.Equal("Route 32 - Grass - Sinnoh Sound", sinnoh.Name);
-            Assert.Equal(new Anchor(36, 458, 339, 0, 7), hoenn.Anchor);
+            Assert.Equal(new Anchor(36, 457, 391, 3, 0), hoenn.Anchor);
             foreach (var time in Times)
             {
                 var weights = expected[time];
@@ -170,8 +170,8 @@ namespace ShinyBotHunter.Tests
             var center = toCenter.Last().Node;
             var back = await pathfinding.FindNodePath(center.MapId, center.X, center.Y, anchor.Map, anchor.X, anchor.Y, new Capability { CanSurf = true }, (byte)Direction.Down, startInternalId: true);
 
-            Assert.Equal(new Anchor(36, 471, 376, 0, 14), anchor);
-            Assert.Equal(new Anchor(36, 471, 376, 0, 14), Find(RomVersion.SoulSilver, "36-surf").Anchor);
+            Assert.Equal(new Anchor(36, 471, 377, 3, 0), anchor);
+            Assert.Equal(new Anchor(36, 471, 377, 3, 0), Find(RomVersion.SoulSilver, "36-surf").Anchor);
             Assert.NotNull(back);
             Assert.Null(await pathfinding.FindClosestPokemonCenter(anchor.Map, anchor.X, anchor.Y, new Capability(), (byte)Direction.Down));
         }
@@ -184,6 +184,18 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(53, surf.Count(m => m.Anchor is not null));
             Assert.Equal(["47-surf", "177-surf", "181-surf", "243-surf", "253-surf", "279-surf", "449-surf", "456-surf", "459-surf", "513-surf"],
                 surf.Where(m => m.Anchor is null).Select(m => m.Id));
+        }
+
+        // R-1 and R-2 (#676): left-right before up-down, so no generated land or surf spot is up-down or a spin.
+        [Fact]
+        public void Anchors_CountsByDirection()
+        {
+            var milestones = Load()[RomVersion.HeartGold].Where(m => m.Sound is null).ToList();
+            string Way(Anchor? anchor) => anchor is null ? "none" : anchor.XRange > 0 ? "left-right" : anchor.YRange > 0 ? "up-down" : "spin";
+            int[] Counts(Modality modality) => new[] { "left-right", "up-down", "spin", "none" }.Select(w => milestones.Count(m => m.Modality == modality && Way(m.Anchor) == w)).ToArray();
+
+            Assert.Equal([71, 0, 0, 19], Counts(Modality.Land));
+            Assert.Equal([53, 0, 0, 10], Counts(Modality.Surf));
         }
 
         [Fact]
