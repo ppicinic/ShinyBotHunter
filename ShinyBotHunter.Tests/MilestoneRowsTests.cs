@@ -26,13 +26,15 @@ namespace ShinyBotHunter.Tests
         private static readonly List<PhaseInfo> ProductionPhases = BsonSerializer.Deserialize<List<PhaseInfo>>(
             System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
 
-        private static PokemonMetadataService Metadata()
+        // alsoTwoLooks: species seeded with a female form beyond production's Route 30 ones.
+        private static PokemonMetadataService Metadata(params int[] alsoTwoLooks)
         {
             var metadata = new PokemonMetadataService(null!);
             for (ushort id = 1; id <= 493; id++)
             {
                 string name = SpeciesName.GetSpeciesName(id, (int)LanguageID.English);
-                metadata.Seed(new PokemonMetadata { Id = id, PokemonName = name, PokeApiName = name.ToLowerInvariant(), HasFemaleForm = HasFemaleForm.Contains(id) });
+                metadata.Seed(new PokemonMetadata { Id = id, PokemonName = name, PokeApiName = name.ToLowerInvariant(),
+                    HasFemaleForm = HasFemaleForm.Contains(id) || alsoTwoLooks.Contains(id) });
             }
             return metadata;
         }
@@ -339,6 +341,62 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([Unown], shares.Species.Keys);
             Assert.Equal((1.0, (string?)null), shares.Species[Unown]);
+        }
+
+        private const int Venusaur = 3, NidoranM = 32;
+
+        // A species' any-form, Male and Female rows as GoalPresets.Rows seeds them for a species with two looks.
+        private static PhasePokemonInfo[] GenderRows(PokemonMetadataService metadata, int species)
+        {
+            string name = metadata.GetPokemonMetadata(species).PokemonName;
+            return [Row(name, species),
+                new() { Name = name, SpeciesId = species, FormCode = metadata.GetFormCode((ushort)species, 1, 0), RequireSpecificForm = true },
+                new() { Name = name, SpeciesId = species, FormCode = metadata.GetFormCode((ushort)species, 2, 0), RequireSpecificForm = true }];
+        }
+
+        // The owner's card, 2026-11-30: HeartGold's Route 32 at night, where each of the three rows of a species read its share.
+        [Theory]
+        [InlineData(Rattata, 0.30)]
+        [InlineData(Zubat, 0.05)]
+        [InlineData(Wooper, 0.35)]
+        public void GenderFraction_HeartGoldRoute32Night_MaleAndFemaleSplitTheSpeciesShare(int species, double expected)
+        {
+            var metadata = Metadata(Zubat, Wooper);
+            var route32 = Hgss[RomVersion.HeartGold].Single(m => m.Id == "36-land");
+            double share = MilestoneRows.Shares(route32, HgssRates.Compute, Seen(21))!.Value.Species[species].Share;
+
+            var shown = GenderRows(metadata, species).Select(r => share * MilestoneRows.GenderFraction(r, metadata)).ToList();
+
+            Assert.Equal(expected, shown[0], 6);
+            Assert.Equal(expected * 129 / 256, shown[1], 6);
+            Assert.Equal(expected * 127 / 256, shown[2], 6);
+        }
+
+        [Fact]
+        public void GenderFraction_EighthFemaleSpecies()
+        {
+            var metadata = Metadata(Venusaur);
+
+            Assert.Equal([1, 225.0 / 256, 31.0 / 256], GenderRows(metadata, Venusaur).Select(r => MilestoneRows.GenderFraction(r, metadata)));
+        }
+
+        // Threshold 0: no PID's low byte is below it. Seeded with two looks so it has a Female row to read.
+        [Fact]
+        public void GenderFraction_AlwaysMaleSpecies_FemaleRowZero()
+        {
+            var metadata = Metadata(NidoranM);
+
+            Assert.Equal([1.0, 1, 0], GenderRows(metadata, NidoranM).Select(r => MilestoneRows.GenderFraction(r, metadata)));
+        }
+
+        [Fact]
+        public void GenderFraction_OneLookAndLetterRows_WholeShare()
+        {
+            var metadata = Metadata();
+            PhasePokemonInfo[] rows = [Row("Pidgey", Pidgey), new() { Name = "Pidgey", SpeciesId = Pidgey, FormCode = "pidgey", RequireSpecificForm = true },
+                new() { Name = "Unown", SpeciesId = Unown, FormCode = metadata.GetFormCode(Unown, 0, 0), RequireSpecificForm = true }];
+
+            Assert.All(rows, r => Assert.Equal(1, MilestoneRows.GenderFraction(r, metadata)));
         }
     }
 }
