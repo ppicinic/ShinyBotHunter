@@ -2,6 +2,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using System.Text.Json;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
@@ -59,8 +60,9 @@ namespace ShinyBotHunter.Tests
             var phases = ProductionPhases();
 
             Assert.Equal(20, phases.Count);
-            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived")));
+            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor")));
             Assert.All(phases, p => Assert.Null(p.Location));
+            Assert.All(phases, p => Assert.Null(p.Anchor));
             Assert.All(phases, p => Assert.Empty(p.GameFiles));
             Assert.All(phases, p => Assert.False(p.Archived));
             Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
@@ -126,6 +128,37 @@ namespace ShinyBotHunter.Tests
                 expected["Location"] = "34-land";
                 Assert.Equal(expected, attached.ToBsonDocument());
                 Assert.Equal(before, detached.ToBsonDocument());
+                Assert.Equal(before, phase.ToBsonDocument());
+            }
+        }
+
+        // Attach and detach keep the anchor set on the milestone.
+        [Fact]
+        public void WithLocation_KeepsTheAnchor()
+        {
+            var set = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
+            var phase = PhaseInfoService.WithAnchor(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), set);
+
+            Assert.Equal(set, PhaseInfoService.WithLocation(phase, "34-land").Anchor);
+            Assert.Equal(set, PhaseInfoService.WithLocation(phase, null).Anchor);
+        }
+
+        // Set then Clear changes only Anchor, and a cleared milestone writes what it wrote before.
+        [Fact]
+        public void WithAnchor_SetThenClear_ChangesOnlyTheAnchor()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+                var set = new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left);
+
+                var withAnchor = PhaseInfoService.WithAnchor(phase, set);
+                var cleared = PhaseInfoService.WithAnchor(withAnchor, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Anchor"] = set.ToBsonDocument();
+                Assert.Equal(expected, withAnchor.ToBsonDocument());
+                Assert.Equal(before, cleared.ToBsonDocument());
                 Assert.Equal(before, phase.ToBsonDocument());
             }
         }

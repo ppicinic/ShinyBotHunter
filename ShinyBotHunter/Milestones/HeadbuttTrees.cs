@@ -35,7 +35,7 @@ namespace ShinyBotHunter.Milestones
             var tree = milestone.Trees
                 .Where((t, i) => t.Anchor is not null && Kind(milestone, i, trainerId) is { } kind && kinds.Contains(kind))
                 .MinBy(t => t.Cost);
-            return tree is null ? null : new MilestoneAnchor(milestone.Id, tree.Anchor!, tree.Facing);
+            return tree is null ? null : new MilestoneAnchor(tree.Anchor!, tree.Facing);
         }
 
         // Headbutt_GetTreeType_Regular: with five or more regular trees the column is the index mod 5, otherwise the

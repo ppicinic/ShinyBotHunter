@@ -7,8 +7,8 @@ using ShinyBotHunter.Service;
 namespace ShinyBotHunter.Milestones
 {
     // One entry of the bot control's milestone picker: a saved milestone, with its location's modality on this file's version, or
-    // null with no location. Anchor is where its hunt starts on this file (GameFile.AnchorFor), null when hunted where the bot
-    // stands; AnchorSet is true when the file stores a replacement under its name.
+    // null with no location. Anchor is where its hunt starts on this file (MilestoneAnchor.For), null when hunted where the bot
+    // stands; AnchorSet is true when that is the anchor set on the milestone.
     public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet);
 
     public static class MilestonePicker
@@ -16,22 +16,23 @@ namespace ShinyBotHunter.Milestones
         // FR-15: the saved milestones ticked for the file, or for no file, that are not archived, in natural name order. A null
         // trainerId gives a headbutt milestone no generated anchor.
         public static List<PickerMilestone> List(IEnumerable<PhaseInfo> phases, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones,
-            RomVersion? version, GameFile file, IReadOnlyList<CaughtPokemon> caught, uint? trainerId)
+            RomVersion? version, string gameFileName, IReadOnlyList<CaughtPokemon> caught, uint? trainerId)
         {
-            var fileCaught = caught.Where(c => c.GameFileName == file.Id).ToList();
-            return phases.Where(p => !p.Archived && (p.GameFiles.Count == 0 || p.GameFiles.Contains(file.Id)))
-                .Select(p => Entry(p, milestones, version, file, fileCaught, trainerId))
+            var fileCaught = caught.Where(c => c.GameFileName == gameFileName).ToList();
+            return phases.Where(p => !p.Archived && (p.GameFiles.Count == 0 || p.GameFiles.Contains(gameFileName)))
+                .Select(p => Entry(p, milestones, version, fileCaught, trainerId))
                 .OrderBy(e => e.Name, Natural)
                 .ToList();
         }
 
         private static PickerMilestone Entry(PhaseInfo phase, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version,
-            GameFile file, List<CaughtPokemon> fileCaught, uint? trainerId)
+            List<CaughtPokemon> fileCaught, uint? trainerId)
         {
             Milestone? located = PhaseTarget.FindMilestone(milestones, version, phase.Location);
             var rows = MilestoneRows.Counted(phase, milestones, version);
+            MilestoneAnchor? anchor = MilestoneAnchor.For(phase.Anchor, located, trainerId, MilestoneRows.Wanted(rows, fileCaught));
             return new(phase.Name, located?.Modality, located?.Huntable ?? true, OrchestratorEvent.IsPhaseComplete(rows, fileCaught),
-                file.AnchorFor(phase.Name, located, trainerId, MilestoneRows.Wanted(rows, fileCaught))?.Anchor, file.Anchors.Any(a => a.Milestone == phase.Name));
+                anchor?.Anchor, anchor is not null && ReferenceEquals(anchor, phase.Anchor));
         }
 
         private static readonly NaturalComparer Natural = new();

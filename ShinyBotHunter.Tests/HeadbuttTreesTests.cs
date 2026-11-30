@@ -80,7 +80,7 @@ namespace ShinyBotHunter.Tests
             // Digit 7: trees 0, 3, 5, 8, 10 and 13 are common, the only table with Heracross; tree 3's stand is the cheapest (71).
             var anchor = HeadbuttTrees.AnchorFor(Azalea(), OwnersId, new HashSet<int> { Heracross });
 
-            Assert.Equal(new MilestoneAnchor("74-headbutt", new Anchor(74, 407, 456, 0, 0), Direction.Up), anchor);
+            Assert.Equal(new MilestoneAnchor(new Anchor(74, 407, 456, 0, 0), Direction.Up), anchor);
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace ShinyBotHunter.Tests
             // Digit 3: trees 0, 4, 5, 9, 10 and 14 are common; tree 14's stand is the cheapest (81).
             var anchor = HeadbuttTrees.AnchorFor(Azalea(), VisibleHalf, new HashSet<int> { Heracross });
 
-            Assert.Equal(new MilestoneAnchor("74-headbutt", new Anchor(74, 412, 476, 0, 0), Direction.Down), anchor);
+            Assert.Equal(new MilestoneAnchor(new Anchor(74, 412, 476, 0, 0), Direction.Down), anchor);
         }
 
         [Fact]
@@ -101,7 +101,7 @@ namespace ShinyBotHunter.Tests
 
             var anchor = HeadbuttTrees.AnchorFor(azalea, OwnersId, new HashSet<int>());
 
-            Assert.Equal(new MilestoneAnchor("74-headbutt", cheapest.Anchor!, cheapest.Facing), anchor);
+            Assert.Equal(new MilestoneAnchor(cheapest.Anchor!, cheapest.Facing), anchor);
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
             var milestone = Hand([Slot(1, SlotCondition.CommonTree), Slot(2, SlotCondition.RareTree)], (false, 5), (false, null));
 
             Assert.Null(HeadbuttTrees.AnchorFor(milestone, 0, new HashSet<int> { 2 }));
-            Assert.Equal(new MilestoneAnchor("1-headbutt", new Anchor(1, 0, 1, 0, 0), Direction.Up), HeadbuttTrees.AnchorFor(milestone, 0, new HashSet<int> { 1 }));
+            Assert.Equal(new MilestoneAnchor(new Anchor(1, 0, 1, 0, 0), Direction.Up), HeadbuttTrees.AnchorFor(milestone, 0, new HashSet<int> { 1 }));
         }
 
         [Fact]

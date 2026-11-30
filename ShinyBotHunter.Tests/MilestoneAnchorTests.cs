@@ -6,6 +6,7 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence.MongoDb;
@@ -36,60 +37,54 @@ namespace ShinyBotHunter.Tests
         private static Milestone Route30 => SoulSilver.Single(m => m.Id == "34-land");
 
         [Fact]
-        public void AnchorFor_Replacement_WinsOverGenerated()
+        public void For_SetOnTheMilestone_WinsOverGenerated()
         {
-            var replacement = new MilestoneAnchor("34-land", new Anchor(34, 546, 300, 0, 0), Direction.Left);
-            var file = new GameFile { Id = "file", Anchors = [new MilestoneAnchor("33-land", new Anchor(33, 1, 2, 0, 0), Direction.Up), replacement] };
+            var set = new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left);
 
-            Assert.Equal(replacement, file.AnchorFor("34-land", Route30, null, []));
+            Assert.Equal(set, MilestoneAnchor.For(set, Route30, null, []));
         }
 
         [Fact]
-        public void AnchorFor_Generated_NoReplacement()
+        public void For_Generated_NoneSet()
         {
-            Assert.Equal(new MilestoneAnchor("34-land", new Anchor(34, 547, 304, 0, 6), Direction.None), new GameFile().AnchorFor("34-land", Route30, null, []));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 547, 304, 0, 6), Direction.None), MilestoneAnchor.For(null, Route30, null, []));
         }
 
         // The acceptance "a custom milestone with no anchor starts where the bot stands": null, and UseAnchor changes nothing.
         [Fact]
-        public void AnchorFor_NoAnchor_IsNull()
+        public void For_NoAnchor_IsNull()
         {
             var noGeneratedAnchor = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
 
-            Assert.Null(new GameFile().AnchorFor("my custom phase", null, null, []));
-            Assert.Null(new GameFile().AnchorFor(noGeneratedAnchor.Id, noGeneratedAnchor, null, []));
+            Assert.Null(MilestoneAnchor.For(null, null, null, []));
+            Assert.Null(MilestoneAnchor.For(null, noGeneratedAnchor, null, []));
         }
 
-        // FR-42: with no replacement stored, none of production's 20 phases has an anchor, so each is hunted where the bot
-        // stands. A stored phase wins over a generated milestone of its name, so generated is null for it.
+        // FR-42: none of production's 20 phases has an anchor set, so each is hunted where the bot stands. A stored phase wins
+        // over a generated milestone of its name, so generated is null for it.
         [Fact]
-        public void AnchorFor_ProductionPhases_NoAnchor()
+        public void For_ProductionPhases_NoAnchor()
         {
             var phases = BsonSerializer.Deserialize<List<PhaseInfo>>(
                 File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
 
             Assert.Equal(20, phases.Count);
-            Assert.All(phases, p => Assert.Null(new GameFile { Id = "file" }.AnchorFor(p.Name, null, null, [])));
+            Assert.All(phases, p => Assert.Null(p.Anchor));
+            Assert.All(phases, p => Assert.Null(MilestoneAnchor.For(p.Anchor, null, null, [])));
         }
 
+        // E-1: a set anchor round-trips as { Anchor: { Map, X, Y, XRange, YRange }, Facing }; none writes no element (FR-42).
         [Fact]
-        public void GameFile_Anchors_BsonRoundTrip()
+        public void PhaseInfo_Anchor_BsonRoundTrip_AbsentWhenNone()
         {
-            var file = new GameFile { Id = "Pokemon SoulSilver2", Anchors = [new MilestoneAnchor("34-land", new Anchor(34, 546, 300, 2, 0), Direction.Right)] };
+            var phase = new PhaseInfo { GameName = "HGSS", Name = "1-4 Route 30", Pokemon = [] };
+            var set = PhaseInfoService.WithAnchor(phase, new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right));
 
-            var loaded = BsonSerializer.Deserialize<GameFile>(file.ToBsonDocument());
-            var stored = BsonSerializer.Deserialize<GameFile>(new BsonDocument { ["_id"] = "Pokemon HeartGold", ["Entries"] = new BsonArray() });
-            // A document written before the rework, with the goal and picker fields this class no longer has.
-            var beforeRework = file.ToBsonDocument();
-            beforeRework["Entries"] = new BsonArray { new BsonDocument { ["Species"] = 16, ["FormCode"] = BsonNull.Value, ["Amount"] = 1 } };
-            beforeRework["Hidden"] = new BsonArray { new BsonDocument { ["MilestoneId"] = "34-land", ["Key"] = "#16" } };
-            beforeRework["Links"] = new BsonArray { new BsonDocument { ["Phase"] = "1-4 Route 30", ["MilestoneId"] = "34-land" } };
-            beforeRework["Archived"] = new BsonArray { "34-land" };
-            beforeRework["Order"] = new BsonArray { new BsonDocument { ["Milestone"] = "34-land", ["Label"] = "1-4" } };
+            var stored = set.ToBsonDocument();
 
-            Assert.Equal(file.Anchors, loaded.Anchors);
-            Assert.Empty(stored.Anchors);
-            Assert.Equal(file.Anchors, BsonSerializer.Deserialize<GameFile>(beforeRework).Anchors);
+            Assert.False(phase.ToBsonDocument().Contains("Anchor"));
+            Assert.Equal(new BsonDocument { ["Map"] = 34, ["X"] = 546, ["Y"] = 300, ["XRange"] = 2, ["YRange"] = 0 }, stored["Anchor"]["Anchor"].AsBsonDocument);
+            Assert.Equal(set.Anchor, BsonSerializer.Deserialize<PhaseInfo>(stored).Anchor);
         }
 
         // The acceptance test: (550, 304) is the path just east of Route 30's grass column.
@@ -130,15 +125,23 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void LocationValues_GeneratedRun()
         {
-            Assert.Equal((EncounterType.Run, 0, 6), BotService.LocationValues(Route30, new GameFile { Id = "file" }, "1-4 Route 30"));
+            Assert.Equal((EncounterType.Run, 0, 6), BotService.LocationValues(Route30, null));
         }
 
         [Fact]
-        public void LocationValues_FileReplacementWins()
+        public void LocationValues_SetAnchorWins()
         {
-            var file = new GameFile { Id = "file", Anchors = [new MilestoneAnchor("1-4 Route 30", new Anchor(34, 474, 294, 0, 1), Direction.Up)] };
+            var set = new MilestoneAnchor(new Anchor(34, 474, 294, 0, 1), Direction.Up);
 
-            Assert.Equal((EncounterType.Run, 0, 1), BotService.LocationValues(Route30, file, "1-4 Route 30"));
+            Assert.Equal((EncounterType.Run, 0, 1), BotService.LocationValues(Route30, set));
+        }
+
+        // E-5: a milestone with no location is hunted from its set anchor, Spin when both ranges are 0.
+        [Fact]
+        public void LocationValues_NoLocation_SetAnchor()
+        {
+            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 0, 0), Direction.Up)));
+            Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 3, 0), Direction.Up)));
         }
 
         [Fact]
@@ -146,15 +149,17 @@ namespace ShinyBotHunter.Tests
         {
             var spinSpot = Sapphire.Single(m => m.Id == "16-land");
 
-            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(spinSpot, new GameFile { Id = "file" }, "Route 101"));
+            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(spinSpot, null));
         }
 
+        // E-9: a set anchor is not used at a headbutt location.
         [Fact]
         public void LocationValues_Headbutt()
         {
             var headbutt = SoulSilver.Single(m => m.Id == "34-headbutt");
 
-            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, new GameFile { Id = "file" }, "1-4 Route 30 Headbutt"));
+            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, null));
+            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, new MilestoneAnchor(new Anchor(34, 1, 2, 3, 0), Direction.Up)));
         }
 
         [Fact]
@@ -162,9 +167,9 @@ namespace ShinyBotHunter.Tests
         {
             var noSpot = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
 
-            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, new GameFile { Id = "file" }, "my milestone"));
+            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, null));
 
-            Assert.Equal($"{noSpot.Name}: no hunting spot on this file; choose Run or Spin.", ex.Message);
+            Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
 
         // N-5: a sound entry is hunted at its plain entry's spot, with the same fill and refusals.
@@ -173,17 +178,17 @@ namespace ShinyBotHunter.Tests
         {
             var route32 = SoulSilver.Single(m => m.Id == "36-land");
             var sound = SoulSilver.Single(m => m.Id == "36-land-hoennsound");
-            var replacement = new MilestoneAnchor("m", new Anchor(36, 460, 340, 0, 2), Direction.Up);
+            var set = new MilestoneAnchor(new Anchor(36, 460, 340, 0, 2), Direction.Up);
             var noSpot = SoulSilver.First(m => m.Sound == SlotCondition.HoennSound && m.Anchor is null);
 
-            Assert.Equal((EncounterType.Run, 0, 7), BotService.LocationValues(sound, new GameFile(), "m"));
-            Assert.Equal(BotService.LocationValues(route32, new GameFile(), "m"), BotService.LocationValues(sound, new GameFile(), "m"));
-            Assert.Equal(replacement, new GameFile { Id = "file", Anchors = [replacement] }.AnchorFor("m", sound, null, []));
+            Assert.Equal((EncounterType.Run, 0, 7), BotService.LocationValues(sound, null));
+            Assert.Equal(BotService.LocationValues(route32, null), BotService.LocationValues(sound, null));
+            Assert.Equal(set, MilestoneAnchor.For(set, sound, null, []));
             Assert.Null(BotService.NoHuntYet(sound));
             Assert.NotNull(BotService.EncounterTypeRefusal(sound, EncounterType.Headbutt));
             Assert.Null(BotService.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
-            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, new GameFile { Id = "file" }, "m"));
-            Assert.Equal($"{noSpot.Name}: no hunting spot on this file; choose Run or Spin.", ex.Message);
+            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, null));
+            Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
 
         [Fact]
@@ -207,7 +212,7 @@ namespace ShinyBotHunter.Tests
         {
             var state = Captured();
 
-            Assert.True(OrchestratorEvent.UseAnchor(state, new MilestoneAnchor("34-land", new Anchor(34, 547, 304, 0, 6), Direction.None)));
+            Assert.True(OrchestratorEvent.UseAnchor(state, new MilestoneAnchor(new Anchor(34, 547, 304, 0, 6), Direction.None)));
 
             Assert.Equal((34, 547, 304, Direction.Down, BattleMode.Flee), (state.StartMapId, state.StartX, state.StartY, state.StartFacing, state.BattleMode));
         }
@@ -217,7 +222,7 @@ namespace ShinyBotHunter.Tests
         {
             var state = Captured();
 
-            Assert.True(OrchestratorEvent.UseAnchor(state, new MilestoneAnchor("34-land", new Anchor(34, 546, 300, 0, 0), Direction.Left)));
+            Assert.True(OrchestratorEvent.UseAnchor(state, new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left)));
 
             Assert.Equal((34, 546, 300, Direction.Left, BattleMode.Flee), (state.StartMapId, state.StartX, state.StartY, state.StartFacing, state.BattleMode));
         }
@@ -278,69 +283,104 @@ namespace ShinyBotHunter.Tests
             [new HeadbuttTree(false, [[0, 0]], new Anchor(1, 0, 1, 0, 0), Direction.Up, 10), new HeadbuttTree(false, [[5, 0]], new Anchor(1, 5, 1, 0, 0), Direction.Down, 20)]);
 
         [Fact]
-        public void AnchorFor_Headbutt_TheFilesTreeWithItsFacing()
+        public void For_Headbutt_TheFilesTreeWithItsFacing()
         {
-            var file = new GameFile { Id = "file" };
-
-            Assert.Equal(new MilestoneAnchor("1-headbutt", new Anchor(1, 0, 1, 0, 0), Direction.Up), file.AnchorFor("1-headbutt", TwoTrees(), 10, [CommonSpecies]));
+            Assert.Equal(new MilestoneAnchor(new Anchor(1, 0, 1, 0, 0), Direction.Up), MilestoneAnchor.For(null, TwoTrees(), 10, [CommonSpecies]));
         }
 
-        // FR-42: a stored replacement comes back whatever the ID.
+        // E-9: an anchor set on the milestone before it was attached to a headbutt location is not used there, whatever the ID.
         [Fact]
-        public void AnchorFor_Headbutt_ReplacementWins()
+        public void For_Headbutt_SetAnchorIgnored()
         {
-            var replacement = new MilestoneAnchor("1-headbutt", new Anchor(1, 9, 9, 0, 0), Direction.Left);
-            var file = new GameFile { Id = "file", Anchors = [replacement] };
+            var set = new MilestoneAnchor(new Anchor(1, 9, 9, 0, 0), Direction.Left);
 
-            Assert.Equal(replacement, file.AnchorFor("1-headbutt", TwoTrees(), null, []));
+            Assert.Null(MilestoneAnchor.For(set, TwoTrees(), null, []));
             for (uint digit = 0; digit < 10; digit++)
             {
-                Assert.Equal(replacement, file.AnchorFor("1-headbutt", TwoTrees(), digit, []));
+                Assert.Equal(MilestoneAnchor.For(null, TwoTrees(), digit, []), MilestoneAnchor.For(set, TwoTrees(), digit, []));
             }
         }
 
         // No ID, no tree: hunted where the bot stands.
         [Fact]
-        public void AnchorFor_Headbutt_NoTrainerId_Null()
+        public void For_Headbutt_NoTrainerId_Null()
         {
-            Assert.Null(new GameFile { Id = "file" }.AnchorFor("1-headbutt", TwoTrees(), null, []));
+            Assert.Null(MilestoneAnchor.For(null, TwoTrees(), null, []));
         }
 
         [Fact]
-        public void AnchorFor_Headbutt_CaughtTargetChangesTheKind()
+        public void For_Headbutt_CaughtTargetChangesTheKind()
         {
-            var file = new GameFile { Id = "file" };
-
-            Assert.Equal(0, file.AnchorFor("1-headbutt", TwoTrees(), 10, [CommonSpecies, RareSpecies])!.Anchor.X);
-            Assert.Equal(new MilestoneAnchor("1-headbutt", new Anchor(1, 5, 1, 0, 0), Direction.Down),
-                file.AnchorFor("1-headbutt", TwoTrees(), 10, [RareSpecies]));
+            Assert.Equal(0, MilestoneAnchor.For(null, TwoTrees(), 10, [CommonSpecies, RareSpecies])!.Anchor.X);
+            Assert.Equal(new MilestoneAnchor(new Anchor(1, 5, 1, 0, 0), Direction.Down), MilestoneAnchor.For(null, TwoTrees(), 10, [RareSpecies]));
             // A hand-added species no tree has does not choose: alone it leaves the cheapest tree, beside a slot species that one's.
             const int handAdded = 58;
-            Assert.Equal(0, file.AnchorFor("1-headbutt", TwoTrees(), 10, [handAdded])!.Anchor.X);
-            Assert.Equal(5, file.AnchorFor("1-headbutt", TwoTrees(), 10, [handAdded, RareSpecies])!.Anchor.X);
+            Assert.Equal(0, MilestoneAnchor.For(null, TwoTrees(), 10, [handAdded])!.Anchor.X);
+            Assert.Equal(5, MilestoneAnchor.For(null, TwoTrees(), 10, [handAdded, RareSpecies])!.Anchor.X);
         }
 
         [Fact]
-        public void AnchorFor_Land_Unchanged()
+        public void For_Land_Unchanged()
         {
-            Assert.Equal(new MilestoneAnchor("34-land", new Anchor(34, 547, 304, 0, 6), Direction.None),
-                new GameFile { Id = "file" }.AnchorFor("34-land", Route30, OwnersId, [16]));
+            Assert.Equal(new MilestoneAnchor(new Anchor(34, 547, 304, 0, 6), Direction.None), MilestoneAnchor.For(null, Route30, OwnersId, [16]));
         }
 
-        // FR-42: a saved milestone with no location (generated null), a replacement under its name or a land location reads no
-        // trainer ID; only one at a headbutt location with no replacement does, in a single leg or as one stop of a plan.
+        // FR-42: a saved milestone with no location (generated null) or a land location reads no trainer ID; only one at a
+        // headbutt location does, in a single leg or as one stop of a plan, set anchor or not (E-9).
         [Fact]
-        public void NeedsTrainerId_OnlyAGeneratedHeadbuttWithNoReplacement()
+        public void NeedsTrainerId_OnlyAGeneratedHeadbutt()
         {
-            var replaced = new GameFile { Id = "file", Anchors = [new MilestoneAnchor("2-3c Azalea", new Anchor(1, 9, 9, 0, 0), Direction.Left)] };
-            var byId = new GameFile { Id = "file", Anchors = [new MilestoneAnchor("1-headbutt", new Anchor(1, 9, 9, 0, 0), Direction.Left)] };
+            Assert.True(BotService.NeedsTrainerId([TwoTrees()]));
+            Assert.True(BotService.NeedsTrainerId([Route30, null, TwoTrees()]));
+            Assert.False(BotService.NeedsTrainerId([null]));
+            Assert.False(BotService.NeedsTrainerId([Route30]));
+        }
 
-            Assert.True(BotService.NeedsTrainerId([("2-3c Azalea", TwoTrees())], new GameFile { Id = "file" }));
-            Assert.True(BotService.NeedsTrainerId([("1-4 Route 30", Route30), ("X", null), ("2-3c Azalea", TwoTrees())], new GameFile { Id = "file" }));
-            Assert.False(BotService.NeedsTrainerId([("2-3c Azalea", TwoTrees())], replaced));
-            Assert.True(BotService.NeedsTrainerId([("2-3c Azalea", TwoTrees())], byId));
-            Assert.False(BotService.NeedsTrainerId([("X", null)], new GameFile { Id = "file" }));
-            Assert.False(BotService.NeedsTrainerId([("1-4 Route 30", Route30)], new GameFile { Id = "file" }));
+        // E-3's refusals after the bot is found, each the exact sentence, in order.
+        [Fact]
+        public void AnchorRefusal_OtherGame()
+        {
+            Assert.Equal("Bot #2 plays RS; Route 30 is a HGSS milestone.",
+                BotService.AnchorRefusal(2, GameFlavor.RS, Rs.Capabilities, GameFlavor.HGSS, "Route 30", Modality.Headbutt, EncounterType.Run, 0, 0));
+        }
+
+        [Fact]
+        public void AnchorRefusal_Headbutt()
+        {
+            Assert.Equal("Azalea is at a headbutt location; pick a tree instead.",
+                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "Azalea", Modality.Headbutt, EncounterType.Spin, 0, 0));
+        }
+
+        [Fact]
+        public void AnchorRefusal_CannotWalk()
+        {
+            Assert.Equal("HGSS cannot walk to an anchor.",
+                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 0));
+        }
+
+        [Fact]
+        public void AnchorRefusal_RunWithNoRange()
+        {
+            Assert.Equal("A x or y range must be supplied for Run Encounter Event",
+                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 0, 0));
+        }
+
+        [Fact]
+        public void AnchorRefusal_NegativeOrBothRanges()
+        {
+            Assert.Equal("X and Y range must be non-negative values",
+                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 2));
+            Assert.Equal("Only x or y range must be supplied, not both.",
+                BotService.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 1, 2));
+        }
+
+        // Spin stores ranges 0 and 0, so its ranges are not checked.
+        [Fact]
+        public void AnchorRefusal_SpinOrOneRange_Null()
+        {
+            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Spin, -1, 2));
+            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 3, 0));
+            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 0, 1));
         }
 
         private static readonly HgssPointerService Table = new();

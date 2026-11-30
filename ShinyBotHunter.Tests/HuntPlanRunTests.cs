@@ -25,8 +25,8 @@ namespace ShinyBotHunter.Tests
         // A Morning rule that flees on Route 30, and a default that trains to 30 with Pickup on Route 32; both have an anchor.
         private static readonly EventLeg MorningLeg = new(new ShinyTarget(), Route30, new EncounterParams(EncounterType.Run, 2, 0), TrainType.None, null, null);
         private static readonly EventLeg DefaultLeg = new(new ShinyTarget(), Route32, new EncounterParams(EncounterType.Run, 0, 2), TrainType.Standard, 30, null, Pickup: true);
-        private static readonly MilestoneAnchor MorningAnchor = new(Route30, new Anchor(29, 10, 20, 0, 2), Direction.None);
-        private static readonly MilestoneAnchor DefaultAnchor = new(Route32, new Anchor(36, 458, 339, 2, 0), Direction.Down);
+        private static readonly MilestoneAnchor MorningAnchor = new(new Anchor(29, 10, 20, 0, 2), Direction.None);
+        private static readonly MilestoneAnchor DefaultAnchor = new(new Anchor(36, 458, 339, 2, 0), Direction.Down);
 
         private static NewEventArguments Wild(string milestone) => new() { EventName = "Wild Encounter", PhaseName = milestone };
 
