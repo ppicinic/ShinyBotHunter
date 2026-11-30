@@ -164,7 +164,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Seed_Route30Grass_InSlotOrder_FirstVersionThenNewOnes()
         {
-            Assert.Equal([Pidgey, Caterpie, Metapod, Spinarak, Rattata, Hoothoot, Whismur, Linoone, Buizel, Bidoof, Ledyba, Weedle, Kakuna],
+            Assert.Equal([Pidgey, Caterpie, Metapod, Spinarak, Rattata, Hoothoot, Ledyba, Weedle, Kakuna],
                 AnyForm(Route30(GoalPreset.None)).Select(r => r.Entry.Species));
         }
 
@@ -177,7 +177,28 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Night], TimesOf(Hoothoot));
             Assert.Equal([Morning, Day], TimesOf(Pidgey));
             Assert.Equal([Morning], TimesOf(Ledyba));
-            Assert.Equal([Morning, Day, Night], TimesOf(Whismur));
+        }
+
+        [Fact]
+        public void Seed_Route32Grass_NoSoundSpecies()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.DoesNotContain(rows, r => r.Entry.Species is Whismur or Linoone or Buizel or Bidoof);
+        }
+
+        [Fact]
+        public void Seed_Route30HoennSound()
+        {
+            var plain = AnyForm(Route30(GoalPreset.None)).Select(r => r.Entry.Species);
+
+            var rows = AnyForm(PhaseInfoService.Seed(Hgss, "34-land-hoennsound", Versions(null), GoalPreset.None, Metadata()));
+
+            Assert.Equal(plain.Append(Whismur).Append(Linoone).Order(), rows.Select(r => r.Entry.Species).Order());
+            var whismur = rows.Single(r => r.Entry.Species == Whismur);
+            Assert.Equal([Morning, Day, Night], whismur.Times);
+            Assert.Null(whismur.Version);
+            Assert.Equal([RomVersion.HeartGold, RomVersion.SoulSilver], PhaseInfoService.At(Hgss, "34-land-hoennsound").Keys.Order());
         }
 
         [Fact]

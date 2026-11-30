@@ -45,7 +45,13 @@ namespace ShinyBotHunter.Milestones
     {
         // Stable across name corrections and regenerations; never stored in the file.
         [JsonIgnore]
-        public string Id => $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
+        public string Id => Sound is { } sound
+            ? $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}-{sound.ToString().ToLowerInvariant()}"
+            : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
+
+        // HoennSound or SinnohSound on an entry MilestoneFile.Load makes with that sound playing; null on every entry in the file.
+        [JsonIgnore]
+        public SlotCondition? Sound { get; init; }
 
         // Set by MilestoneFile.Load from map-names.json.
         [JsonIgnore]

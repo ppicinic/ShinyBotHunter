@@ -19,8 +19,29 @@ namespace ShinyBotHunter.Milestones
 
             return versions.ToDictionary(
                 v => v.Key,
-                v => (IReadOnlyList<Milestone>)v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList());
+                v => WithSounds(v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList()));
         }
+
+        private static readonly SlotCondition[] Sounds = [SlotCondition.HoennSound, SlotCondition.SinnohSound];
+
+        // Each table with a sound's slots gains an entry with that sound playing: its time slots, each index the sound has
+        // replaced by the sound's slot. The plain entries lose the sound slots and come first, then the Hoenn Sound entries,
+        // then the Sinnoh Sound ones.
+        private static IReadOnlyList<Milestone> WithSounds(List<Milestone> named) =>
+            named.Select(m => m with { Slots = m.Slots.Where(s => !Sounds.Contains(s.Condition)).ToArray() })
+                .Concat(Sounds.SelectMany(sound => named
+                    .Where(m => m.Slots.Any(s => s.Condition == sound))
+                    .Select(m => m with
+                    {
+                        Sound = sound,
+                        Name = $"{m.Name} - {(sound == SlotCondition.HoennSound ? "Hoenn Sound" : "Sinnoh Sound")}",
+                        Slots = m.Slots.Where(s => s.Condition is SlotCondition.Morning or SlotCondition.Day or SlotCondition.Night)
+                            .Select(s => m.Slots.FirstOrDefault(on => on.Condition == sound && on.Index == s.Index) is { } on
+                                ? on with { Condition = s.Condition }
+                                : s)
+                            .ToArray()
+                    })))
+                .ToList();
 
         // A merged milestone is named only from Groups, so a missing group entry is an error, not its first floor's name.
         private static string Place(Milestone milestone, MapNames names)

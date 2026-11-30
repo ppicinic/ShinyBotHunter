@@ -17,6 +17,8 @@ namespace ShinyBotHunter.Tests
     {
         private const int Caterpie = 10, Metapod = 11, Weedle = 13, Kakuna = 14, Pidgey = 16, Rattata = 19, Poliwag = 60;
         private const int Hoothoot = 163, Ledyba = 165, Spinarak = 167, Linoone = 264, Ralts = 280, Whismur = 293, Bidoof = 399, Buizel = 418;
+        private const int Zubat = 41, Bellsprout = 69, Mareep = 179, Hoppip = 187, Wooper = 194;
+        private static readonly SlotCondition[] Times = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night];
 
         private static readonly string DataDirectory = Path.Combine(RepoPaths.AppProject, "Data", "HGSS");
 
@@ -61,6 +63,81 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Equal(new Anchor(36, 458, 339, 0, 7), Find(RomVersion.HeartGold, "36-land").Anchor);
             Assert.Equal(new Anchor(36, 458, 339, 0, 7), Find(RomVersion.SoulSilver, "36-land").Anchor);
+        }
+
+        [Fact]
+        public void SoundEntries_OnePerSoundPerLandTable()
+        {
+            foreach (var milestones in Load().Values)
+            {
+                var byId = milestones.ToDictionary(m => m.Id);
+                var plain = milestones.Where(m => m.Sound is null).ToList();
+
+                foreach (var land in plain.Where(m => m.Modality == Modality.Land))
+                {
+                    foreach (var (suffix, name) in new[] { ("hoennsound", "Hoenn Sound"), ("sinnohsound", "Sinnoh Sound") })
+                    {
+                        var sound = byId[$"{land.Id}-{suffix}"];
+                        Assert.Equal(land.Maps, sound.Maps);
+                        Assert.Equal(land.HasGrass, sound.HasGrass);
+                        Assert.Equal(land.Anchor, sound.Anchor);
+                        Assert.Equal($"{land.Name} - {name}", sound.Name);
+                    }
+                }
+                Assert.DoesNotContain(milestones.SelectMany(m => m.Slots), s => s.Condition is SlotCondition.HoennSound or SlotCondition.SinnohSound);
+                Assert.All(milestones.Where(m => m.Sound is not null), m => Assert.Equal(Modality.Land, m.Modality));
+                Assert.Equal(19, milestones.Count(m => m.Sound == SlotCondition.HoennSound && m.Anchor is null));
+                Assert.Equal(19, milestones.Count(m => m.Sound == SlotCondition.SinnohSound && m.Anchor is null));
+                Assert.Equal(plain.Select(m => m.Id), milestones.Take(plain.Count).Select(m => m.Id));
+            }
+        }
+
+        [Fact]
+        public void Route32HoennSound_SpeciesAndSharesByTime()
+        {
+            var hoenn = Find(RomVersion.HeartGold, "36-land-hoennsound");
+            var sinnoh = Find(RomVersion.HeartGold, "36-land-sinnohsound");
+            var expected = new Dictionary<SlotCondition, Dictionary<int, int>>
+            {
+                [SlotCondition.Morning] = new() { [Rattata] = 25, [Zubat] = 5, [Bellsprout] = 20, [Hoppip] = 10, [Linoone] = 20, [Whismur] = 20 },
+                [SlotCondition.Day] = new() { [Rattata] = 30, [Bellsprout] = 20, [Hoppip] = 10, [Linoone] = 20, [Whismur] = 20 },
+                [SlotCondition.Night] = new() { [Rattata] = 20, [Zubat] = 5, [Mareep] = 10, [Wooper] = 25, [Linoone] = 20, [Whismur] = 20 }
+            };
+
+            Assert.Equal("Route 32 - Grass - Hoenn Sound", hoenn.Name);
+            Assert.Equal("Route 32 - Grass - Sinnoh Sound", sinnoh.Name);
+            Assert.Equal(new Anchor(36, 458, 339, 0, 7), hoenn.Anchor);
+            foreach (var time in Times)
+            {
+                var weights = expected[time];
+                Assert.Equal(weights, Shares(hoenn, time));
+                AssertComputed(weights, hoenn, time);
+
+                var sinnohWeights = weights.ToDictionary(w => w.Key switch { Linoone => Bidoof, Whismur => Buizel, _ => w.Key }, w => w.Value);
+                Assert.Equal(sinnohWeights, Shares(sinnoh, time));
+                AssertComputed(sinnohWeights, sinnoh, time);
+            }
+        }
+
+        [Fact]
+        public void Route32Grass_PlainEntry_NoSoundSpecies()
+        {
+            var route32 = Find(RomVersion.HeartGold, "36-land");
+
+            foreach (var version in new[] { RomVersion.HeartGold, RomVersion.SoulSilver })
+            {
+                Assert.DoesNotContain(Find(version, "36-land").Slots, s => s.Species is Whismur or Linoone or Buizel or Bidoof);
+            }
+            Assert.Equal(new Dictionary<int, int> { [Rattata] = 35, [Zubat] = 5, [Bellsprout] = 30, [Mareep] = 20, [Hoppip] = 10 }, Shares(route32, SlotCondition.Morning));
+            Assert.Equal(new Dictionary<int, int> { [Rattata] = 40, [Bellsprout] = 30, [Mareep] = 20, [Hoppip] = 10 }, Shares(route32, SlotCondition.Day));
+            Assert.Equal(new Dictionary<int, int> { [Rattata] = 30, [Zubat] = 5, [Bellsprout] = 20, [Mareep] = 10, [Wooper] = 35 }, Shares(route32, SlotCondition.Night));
+        }
+
+        private static void AssertComputed(Dictionary<int, int> weights, Milestone milestone, SlotCondition time)
+        {
+            var shares = HgssRates.Compute(milestone, time, null, 0, 1, false).Shares;
+            Assert.Equal(weights.Keys.Order(), shares.Keys.Order());
+            Assert.All(weights, w => Assert.Equal(w.Value / 100.0, shares[w.Key], 9));
         }
 
         [Fact]
@@ -214,12 +291,16 @@ namespace ShinyBotHunter.Tests
 
             foreach (var version in new[] { RomVersion.HeartGold, RomVersion.SoulSilver })
             {
-                var counts = versions[version].GroupBy(m => m.Modality).ToDictionary(g => g.Key, g => g.Count());
+                var counts = versions[version].Where(m => m.Sound is null).GroupBy(m => m.Modality).ToDictionary(g => g.Key, g => g.Count());
                 Assert.Equal(new Dictionary<Modality, int>
                 {
                     [Modality.Land] = 90, [Modality.Surf] = 63, [Modality.OldRod] = 58, [Modality.GoodRod] = 59,
                     [Modality.SuperRod] = 59, [Modality.RockSmash] = 9, [Modality.Headbutt] = 60
                 }, counts);
+                var sounds = versions[version].Where(m => m.Sound is not null).ToList();
+                Assert.Equal(90, sounds.Count(m => m.Sound == SlotCondition.HoennSound));
+                Assert.Equal(90, sounds.Count(m => m.Sound == SlotCondition.SinnohSound));
+                Assert.All(sounds, m => Assert.Equal(Modality.Land, m.Modality));
             }
             Assert.Equal(versions[RomVersion.HeartGold].Select(m => m.Id), versions[RomVersion.SoulSilver].Select(m => m.Id));
         }
@@ -243,7 +324,7 @@ namespace ShinyBotHunter.Tests
         {
             int[] bellTower = [332, 333, 334, 335, 336, 337, 338, 339, 341];
 
-            var land = Load()[RomVersion.HeartGold].Where(m => m.Modality == Modality.Land).ToList();
+            var land = Load()[RomVersion.HeartGold].Where(m => m.Modality == Modality.Land && m.Sound is null).ToList();
 
             var tower = land.Single(m => m.Id == "332-land");
             Assert.Equal(bellTower, tower.Maps);
@@ -258,10 +339,12 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(12, route30.Slots.Count(s => s.Condition == SlotCondition.Morning));
             Assert.Equal(12, route30.Slots.Count(s => s.Condition == SlotCondition.Day));
             Assert.Equal(12, route30.Slots.Count(s => s.Condition == SlotCondition.Night));
-            var hoenn = route30.Slots.Where(s => s.Condition == SlotCondition.HoennSound).ToList();
+            Assert.DoesNotContain(route30.Slots, s => s.Condition is SlotCondition.HoennSound or SlotCondition.SinnohSound);
+            var hoenn = Find(RomVersion.HeartGold, "34-land-hoennsound").Slots.Where(s => s.Condition == SlotCondition.Morning && s.Index is >= 2 and <= 5).ToList();
             Assert.Equal([2, 3, 4, 5], hoenn.Select(s => s.Index));
             Assert.Equal([Whismur, Whismur, Linoone, Linoone], hoenn.Select(s => s.Species));
-            Assert.Equal([Buizel, Buizel, Bidoof, Bidoof], route30.Slots.Where(s => s.Condition == SlotCondition.SinnohSound).Select(s => s.Species));
+            Assert.Equal([Buizel, Buizel, Bidoof, Bidoof], Find(RomVersion.HeartGold, "34-land-sinnohsound").Slots
+                .Where(s => s.Condition == SlotCondition.Morning && s.Index is >= 2 and <= 5).Select(s => s.Species));
 
             var goodRod = Find(RomVersion.HeartGold, "34-goodrod").Slots.Single(s => s.Condition == SlotCondition.NightFishing);
             Assert.Equal((3, Poliwag), (goodRod.Index, goodRod.Species));
