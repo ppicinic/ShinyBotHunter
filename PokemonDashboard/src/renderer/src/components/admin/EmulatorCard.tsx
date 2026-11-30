@@ -6,13 +6,14 @@ import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
 import { anchorHunt } from './PhaseEditorTab'
 
-// The Wild Encounter form's anchor line. At a headbutt location it names the file's tree, chosen in the Milestone Editor or
-// automatic (E-12); a chosen tree with no stand any more has no anchor.
+// The Wild Encounter form's anchor line. At a headbutt location it names the file's tree chosen in the Milestone Editor, or
+// says the bot headbutts the tree it faces (E-13); a chosen tree with no stand any more has no anchor.
 function anchorLine(m: PickerMilestone): string {
   const tile = m.anchor && `map ${m.anchor.map} (${m.anchor.x}, ${m.anchor.y})`
-  if (m.modality === 'Headbutt' && m.tree != null) {
+  if (m.modality === 'Headbutt') {
+    if (m.tree == null) return 'No tree chosen: headbutts the tree the bot is facing'
     return tile
-      ? `Anchor: ${tile}, headbutt, tree ${m.tree + 1}, ${m.anchorSet ? 'chosen for this file' : 'automatic'}`
+      ? `Anchor: ${tile}, headbutt, tree ${m.tree + 1}, chosen for this file`
       : `Tree ${m.tree + 1} chosen for this file has no stand; choose a tree again in the Milestone Editor.`
   }
   return m.anchor

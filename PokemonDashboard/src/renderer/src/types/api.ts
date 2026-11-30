@@ -295,8 +295,8 @@ export interface PickerMilestone {
   // True when the anchor is set on this milestone, false when it is the generated one; at a headbutt location, true when
   // the tree is chosen for this file.
   anchorSet: boolean
-  // At a headbutt location the tree in use, chosen or automatic (0-based); null elsewhere, and with no trainer ID read and
-  // none chosen. A chosen tree with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
+  // At a headbutt location the tree chosen for this file, 0-based; null elsewhere and when none is chosen. A chosen tree
+  // with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
   tree?: number | null
 }
 
