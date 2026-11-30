@@ -2,7 +2,7 @@ using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Which table an HGSS headbutt tree gives, and the tree a game file hunts (FR-21). The rule is the game's
+    // Which table an HGSS headbutt tree gives (FR-21), and which tree the bot faces (E-13). The rule is the game's
     // (src/field/headbutt.c at 8946577): a regular tree's kind is a lookup on the trainer ID's last digit, trainerId % 10
     // on the full 32-bit ID (profile->id, visible half in the low 16 bits), and the tree's position in its map's list.
     // That reading is from the source, not observed on the emulator.
@@ -25,29 +25,23 @@ namespace ShinyBotHunter.Milestones
             [[N, C, C, R, R], [R, N, C, C, R], [R, R, N, C, C], [C, R, R, N, C], [C, C, R, R, N], [N, C, R, C, R], [R, N, C, R, C], [C, R, N, C, R], [R, C, R, N, C], [C, R, C, R, N]],
         ];
 
-        // The kind of the first tree in list order with the tile, as Headbutt_GetTreeTypeFromTable loops; null for a tile in
-        // no tree's list or a tree that gives nothing for this ID.
-        public static SlotCondition? KindAt(Milestone milestone, int x, int y, uint trainerId)
+        // E-13: the index of the first tree in list order with the tile one step ahead in its Tiles, stand or no stand; null on a
+        // map that is not the milestone's or when no tree has that tile. Tiles are the player's own global X and Y.
+        internal static int? Faced(Milestone milestone, int map, int x, int y, Direction facing)
         {
-            int index = Array.FindIndex(milestone.Trees, t => t.Tiles.Any(tile => tile[0] == x && tile[1] == y));
-            return index < 0 ? null : Kind(milestone, index, trainerId);
-        }
-
-        // The file's tree: among the trees with a stand whose kind holds a wanted species, or with nothing wanted gives any
-        // Pokémon, the cheapest to a Pokémon Center, the first in list order at equal cost. Null when there is none.
-        public static MilestoneAnchor? AnchorFor(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
-            => Choose(milestone, trainerId, wantedSpecies) is { } tree ? Stand(milestone, tree) : null;
-
-        // The index of AnchorFor's tree. Only wanted species the milestone's slots have choose it, so hand-added ones alone leave
-        // the cheapest tree.
-        internal static int? Choose(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
-        {
-            var wanted = wantedSpecies.Where(s => milestone.Slots.Any(x => x.Species == s)).ToHashSet();
-            var kinds = milestone.Slots.Where(s => wanted.Count == 0 || wanted.Contains(s.Species)).Select(s => s.Condition).ToHashSet();
-            return Enumerable.Range(0, milestone.Trees.Length)
-                .Where(i => milestone.Trees[i].Anchor is not null && Kind(milestone, i, trainerId) is { } kind && kinds.Contains(kind))
-                .Select(i => (int?)i)
-                .MinBy(i => milestone.Trees[i!.Value].Cost);
+            if (!milestone.Maps.Contains(map))
+            {
+                return null;
+            }
+            (int X, int Y) ahead = facing switch
+            {
+                Direction.Up => (x, y - 1),
+                Direction.Down => (x, y + 1),
+                Direction.Left => (x - 1, y),
+                _ => (x + 1, y),
+            };
+            int index = Array.FindIndex(milestone.Trees, t => t.Tiles.Any(tile => tile[0] == ahead.X && tile[1] == ahead.Y));
+            return index < 0 ? null : index;
         }
 
         // Whether the index is a tree of the list with a stand; a stored choice can lose its stand when the data is regenerated.
