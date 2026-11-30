@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
-import type { AdminMetadata, EventArgumentOptions, GameFlavor, PhaseInfo, PickerMilestone, Plan, PlanTime, StepArguments, Weekday } from '../../types/api'
+import type { AdminMetadata, EventArgumentOptions, GameFlavor, LocationOption, PhaseInfo, PickerMilestone, Plan, PlanTime, StepArguments, Weekday } from '../../types/api'
 import { initialParamsFor, paramsFromArguments, stepArguments, WEEKDAYS } from './actionSchema'
-import { ActionParamFields } from './ActionParamFields'
+import { ActionParamFields, milestoneFill } from './ActionParamFields'
 
 // One step as the form edits it: the params are the strings ActionParamFields edits, turned into the body only at Save.
 export interface StepForm {
@@ -29,12 +29,20 @@ const BUTTON = 'text-xs text-slate-400 hover:text-white px-1.5 py-0.5 rounded bo
 // Every saved step's action is one of GET plans/steps: the save refuses any other.
 const schemaOf = (steps: EventArgumentOptions[], action: string): EventArgumentOptions => steps.find((s) => s.name === action)!
 
-export function formOf(plan: Plan, steps: EventArgumentOptions[]): PlanForm {
+// A Wild Encounter step's milestone fill, or null for another action or a milestone with no spot.
+const fillOf = (action: string, phaseName: unknown, milestones: PickerMilestone[]): Record<string, string> | null =>
+  action === 'Wild Encounter' ? milestoneFill(milestones.find((m) => m.name === phaseName)) : null
+
+// A Wild Encounter step stored with no encounter type is hunted with its location's values, so it shows them.
+export function formOf(plan: Plan, steps: EventArgumentOptions[], milestones: PickerMilestone[]): PlanForm {
   const step = (times: PlanTime[], weekdays: Weekday[], args: StepArguments): StepForm => ({
     times,
     weekdays,
     action: args.eventName,
-    params: paramsFromArguments(schemaOf(steps, args.eventName), args)
+    params: {
+      ...paramsFromArguments(schemaOf(steps, args.eventName), args),
+      ...(args.encounterType ? null : fillOf(args.eventName, args.phaseName, milestones))
+    }
   })
   return {
     name: plan.name,
@@ -44,8 +52,19 @@ export function formOf(plan: Plan, steps: EventArgumentOptions[]): PlanForm {
   }
 }
 
-export function planBody(form: PlanForm, game: GameFlavor, steps: EventArgumentOptions[]): Plan {
-  const args = (s: StepForm): StepArguments => stepArguments(schemaOf(steps, s.action), s.params)
+// A step whose encounter type and ranges all equal its fill stores none of the three, so Start hunts it with the file's own spot
+// (a replacement, or a headbutt tree by trainer ID); any one edited stores all three.
+export function planBody(form: PlanForm, game: GameFlavor, steps: EventArgumentOptions[], milestones: PickerMilestone[]): Plan {
+  const args = (s: StepForm): StepArguments => {
+    const body = stepArguments(schemaOf(steps, s.action), s.params)
+    const fill = fillOf(s.action, s.params['PhaseName'], milestones)
+    if (!fill || body.encounterType !== fill.EncounterType || String(body.xRange ?? 0) !== fill.xRange || String(body.yRange ?? 0) !== fill.yRange) return body
+    const unedited = { ...body }
+    delete unedited.encounterType
+    delete unedited.xRange
+    delete unedited.yRange
+    return unedited
+  }
   return {
     game,
     name: form.name,
@@ -78,12 +97,15 @@ export function toggled<T>(list: T[], value: T, order: T[]): T[] {
 
 // A plan belongs to a game, not a file, so every milestone of the game is offered whatever its game-file ticks; Start checks
 // those. An archived one is listed only while a step uses it, so the select never shows one milestone while holding another.
-export function editorMilestones(phases: PhaseInfo[], used: string[]): PickerMilestone[] {
+// Each carries its location's modality and generated spot, which fill the step on a pick.
+export function editorMilestones(phases: PhaseInfo[], used: string[], locations: LocationOption[]): PickerMilestone[] {
   return phases
     .filter((p) => !p.archived || used.includes(p.name))
-    .map((p) => p.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map((name) => ({ name, modality: null, huntable: true, complete: false, anchor: null, anchorSet: false }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map((p) => {
+      const location = locations.find((l) => l.id === p.location)
+      return { name: p.name, modality: location?.modality ?? null, huntable: true, complete: false, anchor: location?.anchor ?? null, anchorSet: false }
+    })
 }
 
 async function read<T>(r: Response): Promise<T> {
@@ -108,19 +130,23 @@ function Chip({ on, onClick, title, testId, children }: { on: boolean; onClick: 
   )
 }
 
-// The action select and that action's own fields, drawn from its plans/steps schema.
+// The action select and that action's own fields, drawn from its plans/steps schema. onChange takes an update of the step, so
+// a milestone pick's several field changes compose instead of each overwriting the last.
 function StepFields({ step, steps, milestones, onChange }: {
   step: StepForm
   steps: EventArgumentOptions[]
   milestones: PickerMilestone[]
-  onChange: (step: StepForm) => void
+  onChange: (update: (s: StepForm) => StepForm) => void
 }): JSX.Element {
   const schema = schemaOf(steps, step.action)
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 w-20 flex-shrink-0">Do</span>
-        <select data-testid="plan-step-action" value={step.action} onChange={(e) => onChange(withAction(step, schemaOf(steps, e.target.value)))} className={`flex-1 ${SELECT}`}>
+        <select data-testid="plan-step-action" value={step.action} onChange={(e) => {
+          const next = schemaOf(steps, e.target.value)
+          onChange((s) => withAction(s, next))
+        }} className={`flex-1 ${SELECT}`}>
           {steps.map((s) => (
             <option key={s.name} value={s.name}>{s.name}</option>
           ))}
@@ -132,7 +158,7 @@ function StepFields({ step, steps, milestones, onChange }: {
         <ActionParamFields
           schema={schema}
           params={step.params}
-          onChange={(param, value) => onChange({ ...step, params: { ...step.params, [param]: value } })}
+          onChange={(param, value) => onChange((s) => ({ ...s, params: { ...s.params, [param]: value } }))}
           availablePhases={milestones}
           party={undefined}
           partyLoading={false}
@@ -152,6 +178,8 @@ export function PlanEditorTab(): JSX.Element {
   const [steps, setSteps] = useState<EventArgumentOptions[]>([])
   const [game, setGame] = useState<GameFlavor | ''>('')
   const [plans, setPlans] = useState<Plan[]>([])
+  // The game's locations, null until read, so no step is loaded or filled before they are.
+  const [locations, setLocations] = useState<LocationOption[] | null>(null)
   // Bumped after each write, so the list is read again.
   const [listVersion, setListVersion] = useState(0)
   // The saved plan the form edits, by its saved name, or null for a new plan.
@@ -187,10 +215,27 @@ export function PlanEditorTab(): JSX.Element {
     }
   }, [apiUrl, game, listVersion])
 
+  useEffect(() => {
+    if (!apiUrl || !game) return
+    let current = true
+    setLocations(null)
+    // 404 is a game with no generated locations.
+    api.getLocations(apiUrl, game).then((r) => (r.status === 404 ? [] : read<LocationOption[]>(r))).then((list) => {
+      if (current) setLocations(list)
+    }).catch((err) => {
+      if (current) setError(message(err))
+    })
+    return () => {
+      current = false
+    }
+  }, [apiUrl, game])
+
   const choose = (name: string): void => {
     const plan = plans.find((p) => p.name === name)
     setEditing(plan ? plan.name : null)
-    setForm(plan ? formOf(plan, steps) : newPlan(steps))
+    // Every milestone of the game, archived too, so a stored step on an archived one still loads its fill.
+    const all = metadata!.games[game]?.phases ?? []
+    setForm(plan ? formOf(plan, steps, editorMilestones(all, all.map((p) => p.name), locations!)) : newPlan(steps))
     setError(null)
     setConfirmingDelete(false)
   }
@@ -210,7 +255,7 @@ export function PlanEditorTab(): JSX.Element {
     }
   }
 
-  if (!metadata || !form || !game) {
+  if (!metadata || !form || !game || !locations) {
     return <div className="p-3 text-xs text-slate-500">{error ?? 'Loading...'}</div>
   }
 
@@ -219,10 +264,10 @@ export function PlanEditorTab(): JSX.Element {
   const saveName = editing ?? name
   const nameTaken = editing === null && plans.some((p) => p.name === name)
   const used = [form.default, ...form.rules].map((s) => s.params['PhaseName']).filter((m): m is string => !!m)
-  const milestones = editorMilestones(metadata.games[game]?.phases ?? [], used)
+  const milestones = editorMilestones(metadata.games[game]?.phases ?? [], used, locations)
   const setRule = (index: number, rule: StepForm): void => setForm({ ...form, rules: form.rules.map((r, i) => (i === index ? rule : r)) })
 
-  const save = (): Promise<void> => send(() => api.savePlan(apiUrl, game, saveName, planBody(form, game, steps)), () => {
+  const save = (): Promise<void> => send(() => api.savePlan(apiUrl, game, saveName, planBody(form, game, steps, milestones)), () => {
     setEditing(saveName)
     setForm({ ...form, name: saveName })
   })
@@ -325,12 +370,12 @@ export function PlanEditorTab(): JSX.Element {
             ))}
             {rule.weekdays.length === 0 && <span className="text-xs text-slate-500">none on: any day</span>}
           </div>
-          <StepFields step={rule} steps={steps} milestones={milestones} onChange={(s) => setRule(i, s)} />
+          <StepFields step={rule} steps={steps} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, rules: f!.rules.map((r, j) => (j === i ? update(r) : r)) }))} />
         </div>
       ))}
       <div data-testid="plan-default" className="border border-slate-700/60 rounded px-2 py-1.5 space-y-1">
         <span className="text-xs text-slate-300">Default: when no rule matches</span>
-        <StepFields step={form.default} steps={steps} milestones={milestones} onChange={(s) => setForm({ ...form, default: s })} />
+        <StepFields step={form.default} steps={steps} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, default: update(f!.default) }))} />
       </div>
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 w-20 flex-shrink-0">Plan ends</span>

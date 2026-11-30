@@ -52,8 +52,17 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     expect(await readTile(), 'not the save\'s start tile').toEqual({ map: 36, x: 474, y: 294, facing: 'up' })
     await shotAll('01-launched', pages)
 
-    // 1. The hunt from the generated anchor, in train mode so the lead at 1 HP takes a heal trip once there.
-    const runStart = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', yRange: 1, train: { type: 'Standard', targetLevel: 10 } })
+    // 0. The pick fills the form from the generated anchor (A-1): Run, up-down 6.
+    await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+    await card.getByRole('button', { name: WILD, exact: true }).click()
+    await card.getByTestId('param-PhaseName').locator('select').last().selectOption(MILESTONE)
+    await expect(card.getByTestId('param-EncounterType').locator('select'), 'the filled Encounter Type').toHaveValue('Run')
+    await expect(card.getByTestId('param-xRange').locator('input'), 'the filled X range').toHaveValue('0')
+    await expect(card.getByTestId('param-yRange').locator('input'), 'the filled Y range').toHaveValue('6')
+    await shotAll('01b-filled', pages)
+
+    // 1. The hunt from the generated anchor as filled, in train mode so the lead at 1 HP takes a heal trip once there.
+    const runStart = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', train: { type: 'Standard', targetLevel: 10 } })
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
     expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±6', 'generated'])
 
@@ -97,13 +106,16 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     const walkBattles = [...linesBetween(FOE, 0, arrivalAt).map((l) => `to the anchor: ${l.trim()}`), ...linesBetween(FOE, healAt, backAt).map((l) => `heal trip: ${l.trim()}`)]
     step(walkBattles.length === 0 ? 'no battle on the walks: "a battle during the walk" stays in the manual pass for this run' : `battles on the walks: ${walkBattles.join(' ; ')}`)
 
-    // 5. A second Start with no train mode: the up-down Run from the anchor and three encounters there.
+    // 5. A second Start with no train mode and a typed range: up-down 2 from the anchor's tile (edits win), and three
+    // encounters there.
     const runsBefore = count(RUN_FROM)
     const foesFrom = backendLog().length
-    const second = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', yRange: 1 })
+    const second = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', yRange: 2 })
+    const typed = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 2, MINUTE)).line)!
+    expect(typed.slice(1, 7), 'the second anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±2', 'generated'])
     const run = RUN_FROM.exec((await seen(RUN_FROM, runsBefore + 1, 5 * MINUTE)).line)!
     expect([run[1], run[2]], 'the Run\'s tile').toEqual(['547', '304'])
-    expect(run[3], 'the Run macro').toMatch(/^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/)
+    expect(run[3], 'the Run macro').toMatch(/^M\.Up\.302\.\d+(:\S+)?;M\.Down\.306\.\d+$/)
     await expect.poll(() => count(FOE, foesFrom), { timeout: 10 * MINUTE, intervals: [2000] }).toBeGreaterThanOrEqual(3)
     await shotAll('04-three-encounters', pages)
     await cancelEventAndBot(card)

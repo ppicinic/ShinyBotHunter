@@ -12,6 +12,15 @@ export function launchMilestones(milestones: PickerMilestone[], selected: string
   return milestones.filter((m) => m.name === selected || !incompleteOnly || !m.complete)
 }
 
+// What picking a milestone puts in a Wild Encounter form: Headbutt at a headbutt location, else its anchor's Spin (both ranges
+// 0) or Run with the anchor's ranges; null with neither, so the pick changes nothing else.
+export function milestoneFill(m: PickerMilestone | undefined): Record<string, string> | null {
+  if (m?.modality === 'Headbutt') return { EncounterType: 'Headbutt', xRange: '0', yRange: '0' }
+  if (!m?.anchor) return null
+  const { xRange, yRange } = m.anchor
+  return { EncounterType: xRange === 0 && yRange === 0 ? 'Spin' : 'Run', xRange: String(xRange), yRange: String(yRange) }
+}
+
 /**
  * The inputs for one set of encounter parameters, driven entirely by the schema the server sent.
  * Rendered once for a single action and once per leg of a chained action.
@@ -83,7 +92,12 @@ export function ActionParamFields({
                 {/* A "no hunt yet" milestone stays selectable, so Start shows the server's reason. */}
                 <select
                   value={params[param] ?? ''}
-                  onChange={(e) => onChange(param, e.target.value)}
+                  onChange={(e) => {
+                    onChange(param, e.target.value)
+                    // A chain's leg is hunted where the bot stands, so only a Wild Encounter form fills.
+                    const fill = schema.name === 'Wild Encounter' ? milestoneFill(availablePhases.find((m) => m.name === e.target.value)) : null
+                    if (fill) Object.entries(fill).forEach(([key, value]) => onChange(key, value))
+                  }}
                   className="w-full bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
                 >
                   <option value="">Select a milestone...</option>

@@ -230,12 +230,6 @@ export function EmulatorCard({
                         </button>
                       )}
                     </div>
-                    {/* The server still checks the form's range, then the anchor's replaces it (B2a). */}
-                    {anchorMilestone.anchor && anchorMilestone.modality !== 'Headbutt' && encounterType !== 'Headbutt' && (
-                      <div className="text-xs text-amber-400">
-                        The anchor decides Run or Spin and the range: this hunt will {anchorHunt(anchorMilestone.anchor, anchorMilestone.modality)}, whatever the form says.
-                      </div>
-                    )}
                     {anchorError && <div className="text-xs text-red-400">{anchorError}</div>}
                   </div>
                 )}

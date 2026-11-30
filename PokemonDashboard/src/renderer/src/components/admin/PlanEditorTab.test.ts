@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EventArgumentOptions, PhaseInfo, Plan } from '../../types/api'
+import type { EventArgumentOptions, LocationOption, PhaseInfo, Plan, StepArguments } from '../../types/api'
 import { initialParamsFor } from './actionSchema'
 import { editorMilestones, formOf, moveRule, planBody, toggled, withAction } from './PlanEditorTab'
 import type { PlanForm, StepForm } from './PlanEditorTab'
@@ -42,7 +42,7 @@ const step = (action: string, params: Record<string, string>, times: StepForm['t
 
 describe('formOf', () => {
   it("loads each rule's times, days, action and params, and the default", () => {
-    const form = formOf(saved, steps)
+    const form = formOf(saved, steps, [])
 
     expect(form.name).toBe('Johto nights')
     expect(form.endWhenComplete).toBe(false)
@@ -68,7 +68,7 @@ describe('planBody', () => {
   }
 
   it("builds R6a's Plan shape, rules in order, default without times", () => {
-    expect(planBody(form, 'HGSS', steps)).toStrictEqual({
+    expect(planBody(form, 'HGSS', steps, [])).toStrictEqual({
       game: 'HGSS',
       name: 'Pickup days',
       rules: [
@@ -81,11 +81,11 @@ describe('planBody', () => {
   })
 
   it('carries endWhenComplete', () => {
-    expect(planBody({ ...form, endWhenComplete: true }, 'HGSS', steps).endWhenComplete).toBe(true)
+    expect(planBody({ ...form, endWhenComplete: true }, 'HGSS', steps, []).endWhenComplete).toBe(true)
   })
 
   it('a loaded plan saves back to the body it came from, minus nulls', () => {
-    const body = planBody(formOf(saved, steps), 'HGSS', steps)
+    const body = planBody(formOf(saved, steps, []), 'HGSS', steps, [])
 
     expect(body.rules.map((r) => r.arguments)).toStrictEqual(saved.rules.map((r) => withoutNulls(r.arguments)))
     expect(body.rules.map((r) => [r.times, r.weekdays])).toEqual(saved.rules.map((r) => [r.times, r.weekdays]))
@@ -147,7 +147,7 @@ describe('editorMilestones', () => {
   })
 
   it("lists the game's milestones in natural order", () => {
-    const names = editorMilestones([phase('1-10 Route 46'), phase('2-1 Route 32'), phase('1-4 Route 30')], []).map((m) => m.name)
+    const names = editorMilestones([phase('1-10 Route 46'), phase('2-1 Route 32'), phase('1-4 Route 30')], [], []).map((m) => m.name)
 
     expect(names).toEqual(['1-4 Route 30', '1-10 Route 46', '2-1 Route 32'])
   })
@@ -155,16 +155,72 @@ describe('editorMilestones', () => {
   it('leaves out archived ones unless a step uses one', () => {
     const phases = [phase('1-4 Route 30', true), phase('2-1 Route 32')]
 
-    expect(editorMilestones(phases, []).map((m) => m.name)).toEqual(['2-1 Route 32'])
-    expect(editorMilestones(phases, ['1-4 Route 30']).map((m) => m.name)).toEqual(['1-4 Route 30', '2-1 Route 32'])
+    expect(editorMilestones(phases, [], []).map((m) => m.name)).toEqual(['2-1 Route 32'])
+    expect(editorMilestones(phases, ['1-4 Route 30'], []).map((m) => m.name)).toEqual(['1-4 Route 30', '2-1 Route 32'])
   })
 
   it('ignores game-file ticks', () => {
-    const milestones = editorMilestones([phase('1-4 Route 30', false, ['HeartGold.nds']), phase('2-1 Route 32', false, [])], [])
+    const milestones = editorMilestones([phase('1-4 Route 30', false, ['HeartGold.nds']), phase('2-1 Route 32', false, [])], [], [])
 
     expect(milestones).toEqual([
       { name: '1-4 Route 30', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false },
       { name: '2-1 Route 32', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false }
     ])
+  })
+})
+
+describe('the location fill', () => {
+  // Route 30 - Grass's generated spot: run up-down 6 from (547, 304).
+  const spot = { map: 34, x: 547, y: 304, xRange: 0, yRange: 6 }
+  const locations: LocationOption[] = [{ id: '34-land', name: 'Route 30 - Grass', modality: 'Land', anchor: spot }]
+  const phase = (name: string, location: string | null): PhaseInfo => ({
+    gameName: 'HGSS', name, pokemon: [], isStatic: false, location, gameFiles: [], archived: false
+  })
+  // 1-4 Route 30 is at Route 30 - Grass; 1-5 Route 31 has no location.
+  const milestones = editorMilestones([phase('1-4 Route 30', '34-land'), phase('1-5 Route 31', null)], [], locations)
+  const wildArgs = (args: Record<string, unknown>): StepArguments => ({ ...nulls, eventName: 'Wild Encounter', targetType: 'PhaseTarget', trainType: 'None', ...args })
+  const planOf = (args: StepArguments): Plan => ({ game: 'HGSS', name: 'Fill', rules: [], default: args, endWhenComplete: false })
+  const formWith = (params: Record<string, string>): PlanForm =>
+    ({ name: 'Fill', rules: [], default: step('Wild Encounter', { ...initialParamsFor(wild), TargetType: 'PhaseTarget', ...params }), endWhenComplete: false })
+  const unedited = { eventName: 'Wild Encounter', phaseName: '1-4 Route 30', targetType: 'PhaseTarget', trainType: 'None' }
+
+  it("editorMilestones gives each milestone its location's modality and spot, and null for none or an unknown id", () => {
+    const list = editorMilestones([phase('1-4 Route 30', '34-land'), phase('1-5 Route 31', null), phase('1-6 Route 32', '99-land')], [], locations)
+
+    expect(list.map((m) => [m.name, m.modality, m.anchor])).toEqual([['1-4 Route 30', 'Land', spot], ['1-5 Route 31', null, null], ['1-6 Route 32', null, null]])
+  })
+
+  it('a step stored with no encounter type loads with the fill', () => {
+    const form = formOf(planOf(wildArgs({ phaseName: '1-4 Route 30' })), steps, milestones)
+
+    expect([form.default.params['EncounterType'], form.default.params['xRange'], form.default.params['yRange']]).toEqual(['Run', '0', '6'])
+  })
+
+  it('an edited stored step loads as stored', () => {
+    const form = formOf(planOf(wildArgs({ phaseName: '1-4 Route 30', encounterType: 'Run', xRange: 0, yRange: 1 })), steps, milestones)
+
+    expect([form.default.params['EncounterType'], form.default.params['xRange'], form.default.params['yRange']]).toEqual(['Run', '0', '1'])
+  })
+
+  it('a step equal to its fill stores no encounter type or range', () => {
+    expect(planBody(formWith({ PhaseName: '1-4 Route 30', EncounterType: 'Run', xRange: '0', yRange: '6' }), 'HGSS', steps, milestones).default).toStrictEqual(unedited)
+  })
+
+  it('one range edited stores all three', () => {
+    expect(planBody(formWith({ PhaseName: '1-4 Route 30', EncounterType: 'Run', xRange: '0', yRange: '1' }), 'HGSS', steps, milestones).default)
+      .toStrictEqual({ ...unedited, encounterType: 'Run', xRange: 0, yRange: 1 })
+  })
+
+  it('Spin at a Run spot stores Spin and no range', () => {
+    expect(planBody(formWith({ PhaseName: '1-4 Route 30', EncounterType: 'Spin' }), 'HGSS', steps, milestones).default).toStrictEqual({ ...unedited, encounterType: 'Spin' })
+  })
+
+  it('a milestone with no location keeps its type', () => {
+    expect(planBody(formWith({ PhaseName: '1-5 Route 31', EncounterType: 'Spin' }), 'HGSS', steps, milestones).default)
+      .toStrictEqual({ ...unedited, phaseName: '1-5 Route 31', encounterType: 'Spin' })
+  })
+
+  it('an unedited stored step saves back with no encounter type or range', () => {
+    expect(planBody(formOf(planOf(wildArgs({ phaseName: '1-4 Route 30' })), steps, milestones), 'HGSS', steps, milestones).default).toStrictEqual(unedited)
   })
 })
