@@ -9,7 +9,8 @@ namespace ShinyBotHunter.Milestones
     // One entry of the bot control's milestone picker: a saved milestone, with its location's modality on this file's version, or
     // null with no location. Anchor is where its hunt starts on this file (MilestoneAnchor.For), null when hunted where the bot
     // stands; AnchorSet is true when that is the anchor set on the milestone, or at a headbutt location the tree chosen for this
-    // file. Tree is the index of the tree in use at a headbutt location, chosen or else automatic, and null elsewhere (E-12).
+    // file. Tree is the index of the tree in use at a headbutt location, chosen or else automatic, and null elsewhere (E-12). A
+    // chosen tree with no stand is listed with no anchor, its Tree and AnchorSet true, so one stale choice fails only its Start.
     public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet, int? Tree);
 
     public static class MilestonePicker
@@ -33,8 +34,10 @@ namespace ShinyBotHunter.Milestones
             var rows = MilestoneRows.Counted(phase, milestones, version);
             var wanted = MilestoneRows.Wanted(rows, fileCaught);
             TreeChoice? chosen = phase.Trees?.FirstOrDefault(t => t.GameFile == gameFileName);
-            MilestoneAnchor? anchor = MilestoneAnchor.For(phase.Anchor, chosen, located, trainerId, wanted);
             bool headbutt = located is { Modality: Modality.Headbutt };
+            MilestoneAnchor? anchor = headbutt && chosen is { } c && !HeadbuttTrees.HasStand(located!, c.Tree)
+                ? null
+                : MilestoneAnchor.For(phase.Anchor, chosen, located, trainerId, wanted);
             int? tree = headbutt ? chosen?.Tree ?? (trainerId is { } id ? HeadbuttTrees.Choose(located!, id, wanted) : null) : null;
             return new(phase.Name, located?.Modality, located?.Huntable ?? true, OrchestratorEvent.IsPhaseComplete(rows, fileCaught),
                 anchor?.Anchor, headbutt ? chosen is not null : anchor is not null && ReferenceEquals(anchor, phase.Anchor), tree);

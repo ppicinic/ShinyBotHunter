@@ -235,6 +235,23 @@ namespace ShinyBotHunter.Tests
                 (otherFile.Anchor, otherFile.AnchorSet, otherFile.Tree));
         }
 
+        // A choice whose tree has no stand any more lists that entry with no anchor, its Tree and AnchorSet true; the others are
+        // listed as before.
+        [Fact]
+        public void List_HeadbuttMilestone_ChosenTreeWithNoStand_ListedWithNoAnchor()
+        {
+            var azalea = Hgss[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
+            int noStand = Enumerable.Range(0, azalea.Trees.Length + 1).First(i => !HeadbuttTrees.HasStand(azalea, i));
+            PhaseInfo[] phases = [PhaseInfoService.WithTrees(Located("2-3c Azalea Town Headbutt", "74-headbutt"), [new TreeChoice(File, noStand)]),
+                Located("1-4 Route 30", "34-land")];
+
+            var list = MilestonePicker.List(phases, Hgss, RomVersion.HeartGold, File, [], 2318286077);
+
+            Assert.Equal(2, list.Count);
+            Assert.Equal(((Anchor?)null, true, (int?)noStand), (list[1].Anchor, list[1].AnchorSet, list[1].Tree));
+            Assert.Equal(MilestonePicker.List([phases[1]], Hgss, RomVersion.HeartGold, File, [], 2318286077).Single(), list[0]);
+        }
+
         [Fact]
         public void Picker_Complete_ByItsOwnAmounts()
         {

@@ -282,7 +282,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{name} is not at a headbutt location.", ContentType = "text/plain" };
             }
-            if (generated.Trees.ElementAtOrDefault(tree)?.Anchor is null)
+            if (!HeadbuttTrees.HasStand(generated, tree))
             {
                 return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{generated.Name}: tree {tree + 1} has no stand.", ContentType = "text/plain" };
             }

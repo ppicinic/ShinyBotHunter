@@ -27,9 +27,9 @@ namespace ShinyBotHunter.Milestones
         public static MilestoneAnchor? For(MilestoneAnchor? set, TreeChoice? chosen, Milestone? generated, uint? trainerId, IEnumerable<int> wanted)
             => generated is { Modality: Modality.Headbutt }
                 ? chosen is { } c
-                    ? generated.Trees.ElementAtOrDefault(c.Tree)?.Anchor is null
-                        ? throw new InvalidOperationException($"{generated.Name}: tree {c.Tree + 1} chosen for {c.GameFile} has no stand; choose another in the Milestone Editor.")
-                        : HeadbuttTrees.Stand(generated, c.Tree)
+                    ? HeadbuttTrees.HasStand(generated, c.Tree)
+                        ? HeadbuttTrees.Stand(generated, c.Tree)
+                        : throw new InvalidOperationException($"{generated.Name}: tree {c.Tree + 1} chosen for {c.GameFile} has no stand; choose another in the Milestone Editor.")
                     : trainerId is { } id ? HeadbuttTrees.AnchorFor(generated, id, wanted.ToHashSet()) : null
                 : set ?? (generated?.Anchor is { } anchor ? new MilestoneAnchor(anchor, Direction.None) : null);
     }

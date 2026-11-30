@@ -50,6 +50,9 @@ namespace ShinyBotHunter.Milestones
                 .MinBy(i => milestone.Trees[i!.Value].Cost);
         }
 
+        // Whether the index is a tree of the list with a stand; a stored choice can lose its stand when the data is regenerated.
+        internal static bool HasStand(Milestone milestone, int tree) => milestone.Trees.ElementAtOrDefault(tree)?.Anchor is not null;
+
         // The stand of a tree that has one.
         internal static MilestoneAnchor Stand(Milestone milestone, int tree) => new(milestone.Trees[tree].Anchor!, milestone.Trees[tree].Facing);
 
