@@ -122,6 +122,10 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 | `No ROM named '<game>' was found.` | The game is not in the ROM folder. | Check the ROM folder in [Configure](02-configure.md). |
 | `Emulators must be between 1 and <n> for <console>.` | Too many or too few emulators were asked for. | Pick a number in that range. |
 | `EncounterType must be supplied for Wild Pokemon Encounter Event` | No encounter type was picked. | Pick an encounter type. |
+| `<place>: no hunting spot; choose Run or Spin.` | A plan's step was saved with no Encounter Type, at a milestone with no anchor set and whose place has no generated one, so there is no Encounter Type and range to hunt it with. The sentence starts with the step, such as `Rule 2: `. | Pick Run with a range, or Spin, for the step in the Plan Editor and save the plan, or set an anchor on the milestone in the [Milestone Editor](03-dashboard.md#the-anchor). |
+| `<place>: tree <n> chosen for <game file> has no stand; choose another in the Milestone Editor.` | The headbutt tree picked for this game file has no tile to stand on any more, after the game's data changed. | Pick another tree for the file in the [Milestone Editor](03-dashboard.md#the-anchor), or clear the choice and stand facing a tree. |
+| `<place>: no tree is chosen for <game file> and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.` | A Headbutt Start at a headbutt place with no tree picked for the file, and the tile in front of your character is not one of the place's trees. Nothing was pressed. | Pick a tree in the [Milestone Editor](03-dashboard.md#the-anchor), or stand facing one of the place's trees. |
+| `<place>: no tree is chosen for <game file>, and a plan walks between its steps; choose a tree in the Milestone Editor.` | A plan's step at a headbutt place with no tree picked for the file. The sentence starts with the step, such as `Rule 2: `. | Pick a tree for the file in the [Milestone Editor](03-dashboard.md#the-anchor). |
 | `X and Y range must be non-negative values` | A range is below zero. | Enter a range of zero or more. |
 | `A x or y range must be supplied for Run Encounter Event` | No range was entered. | Enter an x range or a y range. |
 | `Only x or y range must be supplied, not both.` | Both ranges were entered. | Enter only one of them. |
@@ -130,6 +134,21 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 | `SwitchSlot must be between 2 and 6 for Switch train mode.` | The switch slot is out of range. | Pick a slot from 2 to 6. |
 | `At least one leg must be supplied for Chained Encounter.` | The chained encounter has no legs. | Add at least one leg. |
 | `Party is full (<n>/<max>). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.` | The egg needs a free party slot. | Put a Pokémon in the PC, save, and start again. |
+
+### The anchor in the Milestone Editor
+
+**Set anchor here** in the Milestone Editor's Anchor section shows the bot's sentence in red and stores nothing:
+
+| You see | It means | Do |
+|---|---|---|
+| `There is no bot at position: <n>` | The bot picked in **Bot** is no longer running. | Launch it, or pick another bot. |
+| `Bot #<n> plays <game>; <milestone> is a <game> milestone.` | The bot plays the other game. | Pick a bot of the milestone's game. |
+| `<milestone> is at a headbutt location; pick a tree instead.` | A headbutt place takes a tree per game file, not an anchor. | Pick a tree for the file in the list instead. |
+| `<game> cannot walk to an anchor.` | The game has no walking to an anchor. | Hunt where the bot stands. |
+| `A x or y range must be supplied for Run Encounter Event`, `Only x or y range must be supplied, not both.` or `X and Y range must be non-negative values` | A run needs a range above 0. | Enter a **Range** of 1 or more, or pick **Spin**. |
+| `Close any menu or message and stand in the field.` | The game was not in the free field when you clicked. | Close the menu or message and click again. |
+
+At a headbutt place, picking a bot reads its trees and can show the Headbutt and party sentences of a Start, or `The trainer ID could not be read; list the trees once the game is in the field.`: wait until the character stands still in the field and pick the bot again.
 
 ### Something else is already running
 

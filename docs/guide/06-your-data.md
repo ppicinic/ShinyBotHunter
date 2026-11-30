@@ -11,8 +11,7 @@ The bot keeps everything it records in two databases on your PC: PostgreSQL and 
 |---|---|
 | Every encounter, one row each | PostgreSQL, table `encounters` |
 | Shinies the bot actually caught | MongoDB, collection `CaughtPokemon` |
-| Your milestones, each with its location, its ticked game files and whether it is archived | MongoDB, collection `PhaseInfos` |
-| The anchors you set (see [Set or clear an anchor](04-hunts/01-wild-encounter.md#set-or-clear-an-anchor)), keyed by the milestone's name | MongoDB, collection `GameFiles`, one document per game file |
+| Your milestones, each with its location, its ticked game files, whether it is archived, the anchor you set on it (see [The anchor](03-dashboard.md#the-anchor)) and the headbutt tree picked for each game file | MongoDB, collection `PhaseInfos` |
 | Your saved plans (see [Make a plan](03-dashboard.md#make-a-plan)) | MongoDB, collection `Plans`, one document per game and plan name |
 | How far each starter hunt has got | MongoDB, collection `PhaseStates` |
 | Pokémon species and move reference data, filled in when you set the bot up (see [Install](01-install.md)) | MongoDB, collections `PokemonMetadata` and `PokemonMoveMetadata` |
@@ -108,7 +107,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    db.CaughtPokemon.find({ Phase: "YOUR MILESTONE" })
    ```
 
-   **Milestones.** Each record holds the game (`GameName`, `HGSS` or `RS`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), and whether it is archived (`Archived`).
+   **Milestones.** Each record holds the game (`GameName`, `HGSS` or `RS`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), whether it is archived (`Archived`), the anchor set on it, absent when none (`Anchor`: the tile, the ranges and the facing), and at a headbutt place the tree picked per game file, absent when none (`Trees`: each game file with its tree's number in the place's list, counted from 0).
 
    ```
    db.PhaseInfos.find()
@@ -138,7 +137,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
 
 Make and change milestones in the dashboard, never here; see [The dashboard](03-dashboard.md).
 
-A `GameFiles` document written before milestones were made from the game's data can still hold that time's goal, preset, hidden rows, archived milestones, order labels, assignments and links. The bot ignores them: only `Anchors` is read.
+A `GameFiles` collection from an older version can still be in the database, with that time's goal, preset, hidden rows, archived milestones, order labels, assignments, links and the anchors set per game file. The bot no longer reads or writes it, and its anchors are not carried over: set them again on the milestone.
 
 ### The old HuntPlans collection
 

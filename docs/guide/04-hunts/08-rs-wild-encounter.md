@@ -43,7 +43,7 @@ Every button press is checked against the game's memory before the next one.
 | The milestone the encounters are filed under, and the list of shiny Pokémon the hunt is trying to complete. Only saved milestones are listed; one at a surf, rod or rock smash place reads `(no hunt yet)` and Run is refused at it. A milestone with an anchor is hunted from it; see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor). See [the Milestone field](../03-dashboard.md#the-milestone-field). | Milestone |
 | What counts as found. **PhaseTarget**: a shiny Pokémon the milestone still needs, counting only the ones caught in this game file. **ShinyTarget**: any shiny Pokémon. Either way the hunt also ends once the milestone is complete. **NoTarget**: nothing is a target; it needs a train mode, and the hunt ends when the Pokémon reaches the target level. | Target Type |
 | How to meet wild Pokémon. **Spin**: turn on the spot. **Run**: run back and forth in a straight line. Headbutt is greyed out. | Encounter Type |
-| How many tiles to run each way from the start tile, left and right (X Range) or up and down (Y Range). Shown only for Run. Fill in exactly one of the two, with a number above 0, and leave the other at 0. At a milestone with an anchor, the anchor decides Run or Spin and the range instead, but these must still be filled in correctly. | X Range, Y Range |
+| How many tiles to run each way from the start tile, left and right (X Range) or up and down (Y Range). Shown only for Run. Fill in exactly one of the two, with a number above 0, and leave the other at 0. At a milestone with an anchor, picking the milestone fills Encounter Type and both ranges from the anchor; what the fields show when you press **Run** is what is hunted. | X Range, Y Range |
 | Whether to fight. **None**: run from every battle. **Standard**: the Pokémon in your first party slot fights every battle. **Switch**: the Pokémon in your first slot is sent out, then the bot switches to the Battler, which does the fighting; the first Pokémon still earns experience. Standard and Switch need a US Ruby or Sapphire ROM. Pickup shows with them, greyed out. | Train Type |
 | The level to train to. Shown when Train Type is not None. A whole number above 0. Training is done when the Pokémon in your first party slot reaches it. 101 is never reached, so the bot keeps fighting until you cancel it. | Target Level (101 = no end) |
 | The party slot of the Pokémon that fights in Switch training, from 2 to 6. Shown only for Switch. It starts at 2. | Battler |
@@ -59,7 +59,7 @@ A choice Ruby and Sapphire cannot run is greyed out, with the reason in brackets
 
 ## Where the hunt starts: the anchor
 
-It works as on HeartGold and SoulSilver: the card shows the picked milestone's anchor under the Wild Encounter settings, **Set anchor here** and **Clear** change it for this game file, and the anchor decides Run or Spin and the range. [Where the hunt starts: the anchor](01-wild-encounter.md#where-the-hunt-starts-the-anchor) on that page explains the card and the buttons. With no anchor, the hunt starts where your character stands.
+It works as on HeartGold and SoulSilver: the card shows the picked milestone's anchor under the Wild Encounter settings, the Milestone Editor's **Set anchor here** and **Clear** set it on the milestone for every game file ([The anchor](../03-dashboard.md#the-anchor)), and picking the milestone fills Encounter Type and the range from the anchor (a generated Ruby or Sapphire anchor is a spin, so it fills **Spin**); you can change them, and what the form shows is what is hunted from the anchor's tile. [Where the hunt starts: the anchor](01-wild-encounter.md#where-the-hunt-starts-the-anchor) on that page explains the card. With no anchor, the hunt starts where your character stands.
 
 Ruby and Sapphire have no clock, so there is no **Plan** action.
 
@@ -241,7 +241,7 @@ Text in `code` is quoted exactly as the bot shows it; a word in angle brackets, 
 
 **You see** Run refused with "<milestone>: the anchor (<x>, <y>) is not Grass." or the same ending `is not Cave.`
 **It means** the milestone's anchor is not a tile that starts wild battles on the game's map. It is checked when you press Run, before any walk. Usually it is an anchor you set while standing off the grass. Milestones with no location are not checked.
-**Do** stand your character in the milestone's grass and press **Set anchor here** again, or press **Clear** to go back to the generated anchor.
+**Do** stand your character in the milestone's grass and click **Set anchor here** in the Milestone Editor again, or click **Clear** there to go back to the generated anchor.
 
 **You see** Run refused with "Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE)."
 **It means** Train Type Standard or Switch was chosen on a ROM that is not the US Ruby or Sapphire. The bot only knows where those two keep what training reads.
