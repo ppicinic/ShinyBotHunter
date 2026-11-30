@@ -62,7 +62,7 @@ describe('PhaseCard', () => {
 
     const html = card([pokemon('Bellsprout', 69)], location)
 
-    expect(html).toMatch(/Bellsprout<\/span><div data-testid="row-share"[^>]*>30.8 %<\/div><\/td>/)
+    expect(html).toMatch(/Bellsprout<\/span><div data-testid="row-share"[^>]*>30.80 %<\/div><\/td>/)
     expect(html).not.toContain('>Share<')
   })
 
