@@ -149,8 +149,8 @@ namespace ShinyBotHunter.Controllers
             {
                 return NotFound();
             }
-            return Ok(milestones.Values.SelectMany(v => v).DistinctBy(m => m.Id).OrderBy(m => m.Modality).ThenBy(m => m.Name)
-                .Select(m => new { m.Id, m.Name, m.Modality, m.Anchor }));
+            return Ok(milestones.Values.SelectMany(v => v).DistinctBy(m => m.Id).OrderBy(m => m.Sound).ThenBy(m => m.Modality).ThenBy(m => m.Name)
+                .Select(m => new { m.Id, m.Name, m.Modality, m.Sound, m.Anchor }));
         }
 
         // "New from game data": the location's rows at the preset's amounts, for the version filter (both when left out). Stores nothing.
