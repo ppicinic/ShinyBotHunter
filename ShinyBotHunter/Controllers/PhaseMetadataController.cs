@@ -237,7 +237,7 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult> ClearAnchorAsync(string game, string name)
             => await phaseInfoService.SetAnchorAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
-        // E-9: the headbutt milestone's trees for the game file of the bot at pos, read as Start reads them; species by name.
+        // E-9: the headbutt milestone's trees for the game file of the bot at pos, each tree's kind from the trainer ID read from the bot (nothing else reads it since H12); species by name.
         [HttpGet("milestones/{game}/{name}/trees")]
         public async Task<ActionResult> GetTreesAsync(string game, string name, [FromQuery] int pos)
         {
