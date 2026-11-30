@@ -156,7 +156,17 @@ Today an operator-set anchor is stored per game file (`GameFiles`, keyed by the 
 | E-11 | At Start on a headbutt milestone, a tree chosen for the bot's game file is used; with none, Start chooses automatically as today (the cheapest useful tree). A chosen tree that has become useless (its species are no longer short) is still used: the operator chose it. |
 | E-12 | Bot Control's anchor line on a headbutt milestone says which tree the file uses and whether it was chosen or automatic. |
 
-Defaults the orchestrator chose, for the owner to correct: one anchor per milestone for every game file, except headbutt, which is per game file (E-5, E-10); an immediate save (E-3); the direction and range chosen in the editor (E-2); a milestone with no location can have one (E-5); no carry-over of file anchors (E-7); automatic choice stays when no tree is picked (E-11).
+**Headbutt at Start, corrected by the owner on 2026-11-29**: "headbutt can run if standing at a tree or a tree is selected." E-11's automatic choice (the orchestrator's default) is withdrawn and replaced by E-13 to E-15. On short runs, the same day: "a 2 range is better than spin, even a 1 range is.", which confirms R-2's order (a run of range 1 or 2 comes before a spin) and needs no change.
+
+| # | Requirement |
+|---|---|
+| E-13 | A Headbutt Start on a milestone at a headbutt location runs in exactly two cases: a tree is chosen for the bot's game file, and the bot walks to that tree's stand as E-11 says; or no tree is chosen and the bot is standing at a tree, facing it, and it headbutts that tree where it stands. Nothing is chosen automatically from the trainer ID at Start. |
+| E-14 | With no tree chosen and the bot not standing at a tree, Start is refused before anything is pressed, in one sentence that says to choose a tree in the Milestone Editor or stand facing one. |
+| E-15 | The texts follow: the editor's line with none chosen and Bot Control's line no longer speak of a tree chosen at Start from the trainer ID or of "automatic". The tree list in the editor still marks which trees are useful for a game file from its trainer ID (E-9); that is advice for the pick, not a choice. The code that chose a tree automatically is deleted with what it leaves dead (AGENTS rule 7). |
+
+Task **H12**: E-13 to E-15, after H11e.
+
+Defaults the orchestrator chose, for the owner to correct: one anchor per milestone for every game file, except headbutt, which is per game file (E-5, E-10); an immediate save (E-3); the direction and range chosen in the editor (E-2); a milestone with no location can have one (E-5); no carry-over of file anchors (E-7); no automatic choice (E-13, the owner's correction).
 
 Task **H11**: E-1 to E-8. The plan fixes the files and proposes a split if it passes the tripwire.
 
@@ -219,3 +229,4 @@ None blocking. The owner's answers to the defaults above are welcome before or d
 - 2026-11-29: Sound entries in the game data added (N-1 to N-7, task H9), on the owner's word.
 - 2026-11-29: The hunting spot rule changed to left-right first, then nearest (R-1 to R-4, task H10), on the owner's word.
 - 2026-11-29: Set anchor moves to the Milestone Editor and the anchor is stored on the milestone (E-1 to E-8, task H11), on the owner's word.
+- 2026-11-29: Headbutt runs only from a chosen tree or the tree the bot stands at; no automatic choice (E-13 to E-15, task H12), on the owner's word.
