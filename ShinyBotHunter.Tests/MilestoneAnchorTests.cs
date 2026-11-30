@@ -331,19 +331,14 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, null, Route30));
         }
 
-        // FR-42: a saved milestone with no location (generated null) or a land location reads no trainer ID; only one at a
-        // headbutt location does, in a single leg or as one stop of a plan, set anchor or not (E-9), unless a tree is chosen for
-        // the file (E-11).
+        // E-13: the two Start refusals at a headbutt location with no tree chosen for the file, each the exact sentence.
         [Fact]
-        public void NeedsTrainerId_OnlyAGeneratedHeadbuttWithNoChosenTree()
+        public void HeadbuttStartRefusals_Sentences()
         {
-            var chosen = new TreeChoice(Handle, 0);
-
-            Assert.True(BotService.NeedsTrainerId([(null, TwoTrees())]));
-            Assert.True(BotService.NeedsTrainerId([(null, Route30), (null, null), (null, TwoTrees())]));
-            Assert.False(BotService.NeedsTrainerId([(chosen, TwoTrees())]));
-            Assert.False(BotService.NeedsTrainerId([(null, null)]));
-            Assert.False(BotService.NeedsTrainerId([(null, Route30)]));
+            Assert.Equal("Violet City - Headbutt: no tree is chosen for HG-Headbutt2 and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.",
+                BotService.NoTreeFaced("Violet City - Headbutt", "HG-Headbutt2"));
+            Assert.Equal("Violet City - Headbutt: no tree is chosen for HG-Headbutt2, and a plan walks between its steps; choose a tree in the Milestone Editor.",
+                BotService.PlanStepNeedsTree("Violet City - Headbutt", "HG-Headbutt2"));
         }
 
         // E-3's refusals after the bot is found, each the exact sentence, in order.

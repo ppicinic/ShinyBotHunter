@@ -295,7 +295,7 @@ namespace ShinyBotHunter.Service
 
         internal async Task<Dictionary<int, EmulatorState>> StartWildEncounter(NewEventArguments args, int pos)
         {
-            var (leg, anchor, lead) = await BuildWildLegAsync(slots.Entries[pos].Bot!, args);
+            var (leg, anchor, lead) = await BuildWildLegAsync(slots.Entries[pos].Bot!, args, planStep: false);
             var wildPokemonEvent = new OrchestratorEvent(provider, leg.EncounterParams, anchor);
             slots.Entries[pos].GameState = NewGameStateForLeg(pos, leg);
             if (lead is not null)
@@ -315,8 +315,8 @@ namespace ShinyBotHunter.Service
         }
 
         // Every refusal a Wild Encounter Start makes, and its leg and anchor; shared by the Wild Encounter Start and each Wild
-        // Encounter step of a plan. The lead is read only where the game has the wild run checks.
-        private async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args)
+        // Encounter step of a plan (planStep). The lead is read only where the game has the wild run checks.
+        private async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
         {
             GameCapabilities caps = bot.Profile.Capabilities;
             // A greyed choice is refused with its reason before anything is read.
@@ -362,17 +362,26 @@ namespace ShinyBotHunter.Service
             {
                 (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
             }
-            PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
             EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
             if (typeSent)
             {
                 set = SetOnTheMilestone();
             }
-            // E-11: the tree chosen for the bot's file, if any, is used, and then no trainer ID is read.
+            // E-11: the tree chosen for the bot's file, if any, is walked to. E-13: with none, the tree the bot faces is headbutted
+            // where it stands, read with no press; a plan step needs a chosen tree, since a plan walks between its steps.
             TreeChoice? chosen = args.PhaseName is { } named
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
-            await HeadbuttTreeInputsAsync(bot, [(chosen, generated)], party);
+            if (generated is { Modality: Modality.Headbutt } && chosen is null)
+            {
+                if (planStep) throw new InvalidOperationException(PlanStepNeedsTree(generated.Name, bot.GameFileName));
+                int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+                var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+                int tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
+                    ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
+                Console.WriteLine($"[BotService] {generated.Name}: no tree chosen for this file; headbutting tree {tree + 1}, which the bot faces from map {map} ({x}, {y})");
+            }
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
             return (leg, anchor, lead);
         }
@@ -392,7 +401,7 @@ namespace ShinyBotHunter.Service
                     steps.Add((body, Plan.Wait, null, null));
                     continue;
                 }
-                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body));
+                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body, planStep: true));
                 steps.Add((body, leg.PhaseName, leg, anchor));
             }
             var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
@@ -533,23 +542,20 @@ namespace ShinyBotHunter.Service
             return (leg, anchor);
         }
 
-        internal const string TrainerIdUnreadable = "The trainer ID could not be read; start the hunt once the game is in the field.";
+        internal const string TrainerIdUnreadable = "The trainer ID could not be read; list the trees once the game is in the field.";
 
-        // FR-21 and FR-42: the trainer ID and the catches are read only when a leg's saved milestone is at a headbutt location,
-        // where a set anchor is not used (E-9), and no tree is chosen for the file (E-11). One with no location has no generated
-        // milestone, so it reads nothing new.
-        internal static bool NeedsTrainerId(IEnumerable<(TreeChoice? Chosen, Milestone? Generated)> legs)
-            => legs.Any(l => l is { Chosen: null, Generated.Modality: Modality.Headbutt });
+        // E-13: a Wild Encounter Start at a headbutt location with no tree chosen for the file, the bot facing none of its trees.
+        internal static string NoTreeFaced(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.";
 
-        // The ID is a local of this Start, never kept. The party is the one the Headbutt check read, which a headbutt leg
-        // always has.
-        private async Task<(uint? TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot,
-            IEnumerable<(TreeChoice? Chosen, Milestone? Generated)> legs, PokemonState? party)
+        // E-13: a plan step at a headbutt location with no tree chosen for the file, whatever the bot faces at plan Start.
+        internal static string PlanStepNeedsTree(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
+
+        // FR-21: the trainer ID and the catches for the tree list. The ID is a local of the request, never kept. The party is the
+        // one the Headbutt check read.
+        private async Task<(uint TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot, PokemonState? party)
         {
-            if (!NeedsTrainerId(legs))
-            {
-                return (null, []);
-            }
             uint trainerId = await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
                 ?? throw new InvalidOperationException(TrainerIdUnreadable);
             var (compared, refusal) = CrossCheckTrainerId(trainerId, party!);
@@ -1157,8 +1163,8 @@ namespace ShinyBotHunter.Service
             return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
         }
 
-        // E-9: the trees of a headbutt milestone for the bot's game file, each with its kind from the trainer ID read as Start reads
-        // it, and whether it holds a species still wanted on the file. A bot mid-hunt is listed too. Null for an unknown milestone.
+        // E-9: the trees of a headbutt milestone for the bot's game file, each with its kind from the trainer ID, and whether it
+        // holds a species still wanted on the file. A bot mid-hunt is listed too. Null for an unknown milestone.
         public async Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, GameFlavor game, string name)
         {
             if (GetBotAt(pos) is not { } bot)
@@ -1178,10 +1184,10 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{name} is not at a headbutt location.");
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
-            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, [(null, generated)], party);
+            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, party);
             var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
                 caught.Where(c => c.GameFileName == bot.GameFileName));
-            return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId!.Value, wanted));
+            return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
         }
 
         // E-3's refusals after the bot is found, in order; a run's ranges under the leg's own range rules. modality is the
