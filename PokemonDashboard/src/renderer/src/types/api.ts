@@ -240,6 +240,8 @@ export interface LocationOption {
   id: string
   name: string
   modality: Modality
+  // Set on a land table's entry with that sound playing on the radio (HGSS); null on every other entry
+  sound: 'HoennSound' | 'SinnohSound' | null
   // The first version's generated spot, identical across versions today; null with none
   anchor: Anchor | null
 }

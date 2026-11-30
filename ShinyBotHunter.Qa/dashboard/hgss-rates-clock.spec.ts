@@ -27,9 +27,8 @@ const TABLE: Record<string, Record<number, number>> = {
 // has gets no share and is hidden now at every time (PhaseInfoService.HiddenNow), never drawn.
 const EKANS = 23
 // MilestoneRows.Reason for a species with no slot at that time: Wooper 194 (night), Hoppip 187 (morning, day), Zubat 41
-// (morning, night); the radio's species never have a share (FR-30).
+// (morning, night).
 const REASON: Record<number, string> = { 194: 'night only', 187: 'morning and day only', 41: 'morning and night only' }
-const SOUND: Record<number, string> = { 293: 'needs Hoenn Sound', 264: 'needs Hoenn Sound', 418: 'needs Sinnoh Sound', 399: 'needs Sinnoh Sound' }
 // PhaseInfoService.Times on HeartGold: the rows not met now (hiddenNow), which the card does not draw.
 const HIDDEN: Record<string, { species: number[] }> = {
   Morning: { species: [194] },
@@ -69,8 +68,7 @@ function expectTime(s: Seen, time: string, what: string): void {
       continue
     }
     expect(r.share, `${what}: species ${r.species}'s share`).toBeCloseTo(TABLE[time][r.species] ?? 0, 3)
-    if (SOUND[r.species]) expect(r.reason, `${what}: species ${r.species}'s reason`).toBe(SOUND[r.species])
-    else if (TABLE[time][r.species] === undefined && REASON[r.species]) expect(r.reason, `${what}: species ${r.species}'s reason`).toBe(REASON[r.species])
+    if (TABLE[time][r.species] === undefined && REASON[r.species]) expect(r.reason, `${what}: species ${r.species}'s reason`).toBe(REASON[r.species])
     expect(r.hiddenNow, `${what}: species ${r.species}'s hiddenNow`).toBe(HIDDEN[time].species.includes(r.species))
   }
 }

@@ -7,7 +7,6 @@ import type {
   GoalPreset,
   LocationOption,
   MilestoneLocation,
-  Modality,
   PhaseInfo,
   PhaseInfoResponse,
   PhasePokemonInfo,
@@ -40,10 +39,13 @@ export function toggleFile(gameFiles: string[], handle: string, on: boolean): st
   return on ? [...others, handle] : others
 }
 
-// The location dropdown's groups, each kind in the server's order.
-export function byModality(locations: LocationOption[]): [Modality, LocationOption[]][] {
-  const groups = new Map<Modality, LocationOption[]>()
-  for (const l of locations) groups.set(l.modality, [...(groups.get(l.modality) ?? []), l])
+// The location dropdown's groups, each kind in the server's order, a sound entry under its sound.
+export function byModality(locations: LocationOption[]): [string, LocationOption[]][] {
+  const groups = new Map<string, LocationOption[]>()
+  for (const l of locations) {
+    const key = l.sound ?? l.modality
+    groups.set(key, [...(groups.get(key) ?? []), l])
+  }
   return Array.from(groups)
 }
 

@@ -149,10 +149,18 @@ describe('markerLabels', () => {
 
 describe('byModality', () => {
   it('groups the locations by modality in the server\'s order', () => {
-    const route29 = { id: '33-land', name: 'Route 29 - Grass', modality: 'Land' as const, anchor: null }
-    const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const, anchor: null }
-    const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const, anchor: null }
+    const route29 = { id: '33-land', name: 'Route 29 - Grass', modality: 'Land' as const, sound: null, anchor: null }
+    const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const, sound: null, anchor: null }
+    const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const, sound: null, anchor: null }
     expect(byModality([route29, route30, tree])).toEqual([['Land', [route29, route30]], ['Headbutt', [tree]]])
+  })
+
+  it('puts the sound entries in a Hoenn Sound then a Sinnoh Sound section after the plain ones', () => {
+    const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const, sound: null, anchor: null }
+    const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const, sound: null, anchor: null }
+    const hoenn = { id: '34-land-hoennsound', name: 'Route 30 - Grass - Hoenn Sound', modality: 'Land' as const, sound: 'HoennSound' as const, anchor: null }
+    const sinnoh = { id: '34-land-sinnohsound', name: 'Route 30 - Grass - Sinnoh Sound', modality: 'Land' as const, sound: 'SinnohSound' as const, anchor: null }
+    expect(byModality([route30, tree, hoenn, sinnoh])).toEqual([['Land', [route30]], ['Headbutt', [tree]], ['HoennSound', [hoenn]], ['SinnohSound', [sinnoh]]])
   })
 })
 

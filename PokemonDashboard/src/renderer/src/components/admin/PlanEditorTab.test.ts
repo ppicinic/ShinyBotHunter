@@ -172,7 +172,7 @@ describe('editorMilestones', () => {
 describe('the location fill', () => {
   // Route 30 - Grass's generated spot: run up-down 6 from (547, 304).
   const spot = { map: 34, x: 547, y: 304, xRange: 0, yRange: 6 }
-  const locations: LocationOption[] = [{ id: '34-land', name: 'Route 30 - Grass', modality: 'Land', anchor: spot }]
+  const locations: LocationOption[] = [{ id: '34-land', name: 'Route 30 - Grass', modality: 'Land', sound: null, anchor: spot }]
   const phase = (name: string, location: string | null): PhaseInfo => ({
     gameName: 'HGSS', name, pokemon: [], isStatic: false, location, gameFiles: [], archived: false
   })

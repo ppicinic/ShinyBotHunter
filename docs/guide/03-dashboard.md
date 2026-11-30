@@ -138,7 +138,7 @@ Every milestone is one you save here. There are two ways to start one, and both 
 ### From the game's data
 
 1. Click **New from game data**. It is greyed out until the game's places have loaded.
-2. In **Location**, pick the wild place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`. It starts at the first one.
+2. In **Location**, pick the wild place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`, then two more sections on HeartGold and SoulSilver: **Hoenn Sound** and **Sinnoh Sound**. A sound entry is a grass or cave place with that sound playing on the radio, such as `Route 30 - Grass - Hoenn Sound`: its rows are the place's Pokémon with the sound on, including the ones only that sound calls (Whismur and Linoone on Route 30). The plain entry of a place does not list them. The bot does not tune the radio or check that a sound is playing, so tune it in the game before you start a hunt on a sound entry. The list starts at the first one.
 3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, or **Ruby only** and **Sapphire only**. It starts at **Both versions**.
 4. In **Preset**, pick how the amounts are filled. It starts at **Living dex**:
    - **None (all 0)**: every amount is 0.
@@ -246,7 +246,7 @@ The window's header shows the game file (or the game), the milestone, **Encounte
 A window with a game file, on a milestone with a location, shows more:
 
 - **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.8 %`, for the in-game time of day, the Repel and the lead.
-- **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel or only heard on the radio has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
+- **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
 - A Pokémon only the other version has at that place has no row. The Milestone Editor still lists it.
 
 **Encounters**, **Phase** and **Rate** still count every Pokémon of the milestone. The shares are read again at each encounter and on the counts windows' polling interval (a minute by default), so during a hunt they change at the first encounter after 4:00, 10:00 or 20:00 in-game, within one polling interval, with no move. On HeartGold and SoulSilver, for the first encounter after a launch the bot has not yet read the Repel, so the shares are shown as if there were none, and the window cannot tell you so. Ruby and Sapphire have no clock, so their shares change with the Repel and the lead only, and they are live from the first encounter.
