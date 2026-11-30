@@ -24,7 +24,7 @@ import { backendLog, MINUTE } from './static'
 const which = variant(['night', 'start-on-rule'] as const)
 const HANDLE = 'HG-Plan'
 const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '474', '294'] }
-const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '547', '304'] }
+const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '556', '376'] }
 const ROUTE33 = 'Route 33'
 // HG Route 30 at night: Spinarak, Rattata, Hoothoot, Lv 2 to 4; by day: Pidgey, Caterpie, Metapod (milestones.json.gz, 34-land).
 const R30_NIGHT = ['167', '19', '163']
@@ -43,9 +43,9 @@ const STATE = /\[Orchestrator\] State: (\w+)/
 const BATTLE_OVER = /\[Orchestrator\] State: BattleComplete/
 const FIELD_READY = /\[GameState\] the overworld ready: GameSnapshot \{ Screen = FieldFree/
 const WARP_ANY = /\[Navigator\] Warp to map (\d+(?:\/\d+)*): on map (\d+), (.*)$/
-// The anchors' run lines: Route 32 up-down ±1 from (474, 294), Route 30 up-down ±6 from (547, 304).
+// The anchors' run lines: Route 32 up-down ±1 from (474, 294), Route 30 left-right ±4 from (556, 376).
 const R32_MACRO = /^M\.Up\.293\.\d+(:\S+)?;M\.Down\.295\.\d+$/
-const R30_MACRO = /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/
+const R30_MACRO = /^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/
 
 const hhmm = (c: Clock): string => `${WEEKDAYS[c.weekday]} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`
 const heading = (page: Page): Locator => page.locator('.card-header-title')
@@ -114,7 +114,7 @@ test(`hgss-plan-night ${which}: three milestones in one follows window, the swit
       // One anchor line per step at Start, the rule's first.
       await expect.poll(() => anchorLines(logAtRun).length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
       expect(anchorLines(logAtRun), 'the anchor lines at Start').toEqual([
-        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', ...R32.at, 'run up-down ±1', 'set on this milestone']
+        ['Route 30 - Grass', ...R30.at, 'run left-right ±4', 'generated'], ['Route 32 - Grass', ...R32.at, 'run up-down ±1', 'set on this milestone']
       ])
       expect(fields(PLAN_PICK, (await seen(PLAN_PICK, 1, MINUTE)).line), 'the first pick').toEqual([PLAN.name, WEEKDAYS[runClock.weekday], '19', R32.name])
       expect(fields(START_TILE, (await seen(START_TILE, tilesBefore + 1, MINUTE)).line).slice(0, 3), 'the first step\'s start tile').toEqual(R32.at)
@@ -207,7 +207,7 @@ test(`hgss-plan-night ${which}: three milestones in one follows window, the swit
       const runStart = await startPlan(card, PLAN.name)
       await expect.poll(() => anchorLines(0).length, { message: 'the steps\' anchor lines at Start', timeout: MINUTE, intervals: [500] }).toBe(2)
       expect(anchorLines(0), 'the anchor lines at Start').toEqual([
-        ['Route 30 - Grass', ...R30.at, 'run up-down ±6', 'generated'], ['Route 32 - Grass', '36', '458', '339', 'run up-down ±7', 'generated']
+        ['Route 30 - Grass', ...R30.at, 'run left-right ±4', 'generated'], ['Route 32 - Grass', '36', '457', '391', 'run left-right ±3', 'generated']
       ])
       // The first pick before any walk: the rule's step, whose Init captures the save's tile and walks from it.
       const pick = await seen(PLAN_PICK, 1, MINUTE)

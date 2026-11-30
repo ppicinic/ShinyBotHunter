@@ -114,7 +114,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     const bare = await readTile()
     expect([bare.map, bare.x, bare.y], 'the walk onto bare ground').toEqual([36, 471, 292])
     const facing = bare.facing[0].toUpperCase() + bare.facing.slice(1)
-    const GENERATED = 'Anchor: map 36 (458, 339), run up-down ±7, generated'
+    const GENERATED = 'Anchor: map 36 (457, 391), run left-right ±3, generated'
     const SET = `Anchor: map 36 (471, 292), facing ${facing}, run up-down ±1, set on this milestone`
     let anchorSection = await openEditor(admin, ROUTE32)
     await expect(anchorSection).toContainText(GENERATED)
@@ -123,7 +123,7 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     await anchorSection.getByLabel('Range', { exact: true }).fill('1')
     await anchorSection.getByRole('button', { name: 'Set anchor here', exact: true }).click()
     await expect(anchorSection).toContainText(SET, { timeout: 10_000 })
-    await expect(anchorSection).toContainText('Generated: map 36 (458, 339), run up-down ±7 (not used while one is set)')
+    await expect(anchorSection).toContainText('Generated: map 36 (457, 391), run left-right ±3 (not used while one is set)')
     await expect(anchorSection).toContainText('Saved. Read from bot #0; nothing was pressed.')
     // A Save keeps the anchor the Set stored.
     await admin.getByRole('button', { name: 'Save Milestone', exact: true }).click()

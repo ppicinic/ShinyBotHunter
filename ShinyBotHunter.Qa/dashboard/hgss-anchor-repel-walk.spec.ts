@@ -3,7 +3,7 @@
 // same Init anchor walk (R6b). The saved milestone QA Route 30 at Route 30 - Grass, hunted from the save's tile on Route 32,
 // (474, 294), at noon, with the Repel counter written to 8 steps (QA_REPEL_STEPS overrides it) with the bot idle: "Repel's
 // effect wore off..." comes up during the walk to the generated anchor, is closed with one A, and the walk carries on to
-// Route 30's anchor (547, 304) with no park.
+// Route 30's anchor (556, 376) with no park.
 // Run: `npx playwright test hgss-anchor-repel-walk`. A second run with QA_REPEL_STEPS set to segment 1's logged step count
 // tries the box on a segment's last tile; it is reported, not required.
 import * as fs from 'fs'
@@ -24,7 +24,7 @@ const SEGMENT = /\[Navigator\] Segment (\d+): map=(\d+) \((\d+),(\d+)\) -> \((\d
 const WARP_ANY = /\[Navigator\] Warp to map (\d+(?:\/\d+)*): on map (\d+), (.*)$/
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\)/
 const BATTLE = /, isShiny: (True|False)\s*$/
-const R30_MACRO = /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/
+const R30_MACRO = /^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/
 
 test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed with one A, the walk carries on to the anchor', async () => {
   test.setTimeout(25 * MINUTE)
@@ -44,10 +44,10 @@ test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed
     await writeRepel(STEPS)
     await shotAll('01-launched', pages)
 
-    await startWild(card, { phase: MILESTONE, mode: 'Run', yRange: 6 })
+    await startWild(card, { phase: MILESTONE, mode: 'Run', xRange: 4 })
     // The Start walks from the save's tile to the generated anchor.
     const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
-    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '547', '304', 'run up-down ±6', 'generated'])
+    expect(hunt.slice(1, 7), 'the anchor line').toEqual(['Route 30 - Grass', '34', '556', '376', 'run left-right ±4', 'generated'])
 
     // The box, seen by the navigator at a segment's end or from the stall path, then the one close.
     await seen(NAV_REPEL, 1, 5 * MINUTE)
@@ -67,7 +67,7 @@ test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed
     expect(closedAt, 'the close after the box was seen').toBeGreaterThan(seenAt)
     // "The walk goes on": a later segment or warp line between the close and the arrival.
     expect(log.slice(closedAt, arrivedAt).some((l) => SEGMENT.test(l) || WARP_ANY.test(l)), '"the walk goes on" after the close').toBe(true)
-    expect([from[1], from[2]], 'the first Run after the walk starts on the anchor').toEqual(['547', '304'])
+    expect([from[1], from[2]], 'the first Run after the walk starts on the anchor').toEqual(['556', '376'])
     expect(from[3], 'Route 30\'s run line').toMatch(R30_MACRO)
 
     // Where the box came up, for steps.log: the segment it was on, the segment after it, and any battle right after the close.

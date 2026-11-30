@@ -19,7 +19,7 @@ import { backendLog, MINUTE } from './static'
 
 const HANDLE = 'HG-Plan2'
 const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '474', '294'] }
-const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '547', '304'] }
+const R30 = { name: 'QA Route 30', location: '34-land', at: ['34', '556', '376'] }
 // HG Route 30 in the morning and by day: Pidgey, Caterpie, Metapod. HG Route 32 by day: Bellsprout, Rattata, Mareep, Hoppip
 // (milestones.json.gz, 34-land and 36-land).
 const R30_MORNING_DAY = ['16', '10', '11']
@@ -33,7 +33,7 @@ const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) fr
 const BATTLE = /, isShiny: (True|False)\s*$/
 const STATE = /\[Orchestrator\] State: (\w+)/
 const R32_MACRO = /^M\.Up\.293\.\d+(:\S+)?;M\.Down\.295\.\d+$/
-const R30_MACRO = /^M\.Up\.298\.\d+(:\S+)?;M\.Down\.310\.\d+$/
+const R30_MACRO = /^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/
 
 const hhmm = (c: Clock): string => `${WEEKDAYS[c.weekday]} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`
 const count = (pattern: RegExp): number => backendLog().filter((l) => pattern.test(l)).length
@@ -100,11 +100,11 @@ test('hgss-plan-morning-back: QA Route 30 in the morning, back to QA Route 32 at
       .toBeGreaterThanOrEqual(3)
     for (const row of morning) expect(R30_MORNING_DAY, `a ${row.species} at Route 30's anchor in the morning`).toContain(row.species)
     const tile2 = fields(START_TILE, (await seen(START_TILE, tiles + 1, MINUTE)).line)
-    expect(tile2.slice(0, 2), 'the second step starts on Route 30\'s run line').toEqual(R30.at.slice(0, 2))
-    const y2 = Number(tile2[2])
-    expect(y2 >= 298 && y2 <= 310, `the second step's start y ${y2}, off Route 30's line`).toBe(true)
+    expect([tile2[0], tile2[2]], 'the second step starts on Route 30\'s run line').toEqual([R30.at[0], R30.at[2]])
+    const x2 = Number(tile2[1])
+    expect(x2 >= 552 && x2 <= 560, `the second step's start x ${x2}, off Route 30's line`).toBe(true)
     const walk2 = fields(RETURNING, (await seen(RETURNING, walks + 1, MINUTE)).line)
-    expect(walk2.slice(0, 5), 'the walk back to Route 32\'s anchor, from Route 30\'s run line').toEqual([...R32.at, ...R30.at.slice(0, 2)])
+    expect([...walk2.slice(0, 4), walk2[5]], 'the walk back to Route 32\'s anchor, from Route 30\'s run line').toEqual([...R32.at, R30.at[0], R30.at[2]])
     const arrived2 = await seen(ARRIVED, arrivals + 1, 15 * MINUTE)
     const battlesAtR32 = count(BATTLE)
     await seen(BATTLE, battlesAtR32 + 3, 10 * MINUTE)
