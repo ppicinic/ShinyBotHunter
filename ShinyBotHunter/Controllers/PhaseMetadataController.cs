@@ -122,7 +122,7 @@ namespace ShinyBotHunter.Controllers
                         Key = Key(r.Pokemon),
                         Version = only,
                         r.Times,
-                        Share = share?.Share,
+                        Share = share?.Share * MilestoneRows.GenderFraction(r.Pokemon, pokemonMetadataService),
                         Reason = share?.Reason,
                         HiddenNow = PhaseInfoService.HiddenNow(only, onFile, r.Times, timeOfDay)
                     };

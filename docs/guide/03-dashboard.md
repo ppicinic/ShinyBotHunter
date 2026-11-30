@@ -245,7 +245,7 @@ The window's header shows the game file (or the game), the milestone, **Encounte
 
 A window with a game file, on a milestone with a location, shows more:
 
-- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.8 %`, for the in-game time of day, the Repel and the lead.
+- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.8 %`, for the in-game time of day, the Repel and the lead. A male or a female row shows that part times the species' share of males or females, such as about half for Rattata and an eighth female for Bulbasaur; the lead's Cute Charm is not counted.
 - **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
 - A Pokémon only the other version has at that place has no row. The Milestone Editor still lists it.
 

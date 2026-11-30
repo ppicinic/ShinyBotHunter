@@ -54,6 +54,23 @@ namespace ShinyBotHunter.Milestones
             }), survive);
         }
 
+        // The part of its species' share a row takes: a Male or a Female row (a required form that is the plain or the ";f" code
+        // GetFormCode gives a species with two looks) its gender's fraction, any other row all of it. GetGender makes a Pokémon
+        // female when its PID's low byte is below the species' threshold, so female is threshold / 256; a species with two looks
+        // has both genders, so its threshold is never 254 (always female) or 255 (genderless). The lead's Cute Charm, which
+        // changes the gender odds in the game, is not modelled.
+        internal static double GenderFraction(PhasePokemonInfo row, PokemonMetadataService metadata)
+        {
+            ushort species = (ushort)row.SpeciesId;
+            string male = metadata.GetFormCode(species, 1, 0), female = metadata.GetFormCode(species, 2, 0);
+            if (!row.RequireSpecificForm || male == female)
+            {
+                return 1;
+            }
+            double femaleFraction = PokemonMetadataService.GenderThresholds[species] / 256.0;
+            return row.FormCode == female ? femaleFraction : row.FormCode == male ? 1 - femaleFraction : 1;
+        }
+
         // Why a species' share is zero, from its slots. At night a None slot whose index has a NightFishing slot is replaced by
         // it, as HgssRates takes the rods' slots, so such a slot counts for morning and day only.
         private static string? Reason(List<Slot> slots, SlotCondition cond, int[] nightFishing)
