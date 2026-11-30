@@ -20,15 +20,17 @@ const ROUTE30_NAME = 'Route 30 - Grass'
 const ALPH = '315-land'
 // Route 32 - Grass, where Zubat is met in both versions.
 const ROUTE32 = '36-land'
+// Route 30 - Grass with the Hoenn Sound playing: Route 30's species and the sound's two, met all day in both versions.
+const ROUTE30_HOENN = '34-land-hoennsound'
+const HOENN_SPECIES = ['Whismur', 'Linoone']
 const SAVED = 'QA Edit Route 30'
 const ARCHIVED = 'QA Edit Archived'
 const ANY = 'QA Edit Any'
 const SS_ONLY = 'QA Edit SS'
-// Route 30's species in the data file: each version's slots, their conditions and the four swarm-sound slots (all day).
+// Route 30's species in the data file: each version's slots and their conditions.
 const MARKERS: Record<string, string[]> = {
   Pidgey: ['morning', 'day'], Caterpie: ['morning', 'day'], Metapod: ['morning', 'day'], Weedle: ['morning', 'day'], Kakuna: ['morning', 'day'],
-  Rattata: ['night'], Hoothoot: ['night'], Spinarak: ['night'], Ledyba: ['morning'],
-  Whismur: ['all day'], Linoone: ['all day'], Buizel: ['all day'], Bidoof: ['all day']
+  Rattata: ['night'], Hoothoot: ['night'], Spinarak: ['night'], Ledyba: ['morning']
 }
 const VERSION: Record<string, string> = {
   Caterpie: 'HeartGold', Metapod: 'HeartGold', Spinarak: 'HeartGold', Weedle: 'SoulSilver', Kakuna: 'SoulSilver', Ledyba: 'SoulSilver'
@@ -118,14 +120,14 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     }
 
     // (a) New from game data on Route 30 - Grass: the prefilled name; for both versions the seed's rows, one any-form row for
-    // each of the 13 species, with their marks and markers (a Male or Female row shares its species' marks).
+    // each of the 9 species, with their marks and markers (a Male or Female row shares its species' marks).
     await openEditor()
     await startDraft(ROUTE30)
     await expect(nameInput, '"the name is prefilled"').toHaveValue(ROUTE30_NAME)
     const livingDex = await seedRows(ROUTE30, 'LivingDex')
     const both = await rowsShown(livingDex.length, `"Both versions: the seed's ${livingDex.length} rows"`)
     step(`Route 30, both versions: ${JSON.stringify(both)}`)
-    expect(sorted(both.filter((r) => !r.requireForm).map((r) => r.name)), '"Route 30\'s 13 species, one any-form row each"').toEqual(sorted(Object.keys(MARKERS)))
+    expect(sorted(both.filter((r) => !r.requireForm).map((r) => r.name)), '"Route 30\'s 9 species, one any-form row each"').toEqual(sorted(Object.keys(MARKERS)))
     for (const r of both) {
       expect(r.version, `"the version marks": ${r.name}`).toBe(VERSION[r.name] ?? 'both')
       expect(r.markers, `"the When markers": ${r.name}`).toEqual(MARKERS[r.name])
@@ -134,7 +136,7 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     for (const version of ['HeartGold', 'SoulSilver'] as const) {
       await admin.getByRole('button', { name: `${version} only`, exact: true }).click()
       const only = await rowsShown((await seedRows(ROUTE30, 'LivingDex', version)).length, `"${version} only: that version's seed"`)
-      expect(only.filter((r) => !r.requireForm).length, `"${version} only: 10 any-form rows"`).toBe(10)
+      expect(only.filter((r) => !r.requireForm).length, `"${version} only: 6 any-form rows"`).toBe(6)
       expect(only.filter((r) => r.version !== 'both' && r.version !== version), `${version} only: rows of the other version`).toEqual([])
     }
     await admin.getByRole('button', { name: 'Both versions', exact: true }).click()
@@ -202,6 +204,23 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     expect(unown.map((r) => `${r.name} ${r.amount} ${r.hidden}`), '"28 Unown rows at 1, none hidden"').toEqual(Array(28).fill('Unown 1 false'))
     expect(new Set(unown.map((r) => r.formCode)).size, '"with distinct form codes"').toBe(28)
     await shotAll('05-alph', pages)
+
+    // The sound entries: the location select's sections, the plain kinds then the two sounds; Route 30 with the Hoenn Sound,
+    // its name prefilled, with Route 30's species and Whismur and Linoone, both all day and in both versions, and no Sinnoh
+    // Sound species (Buizel, Bidoof).
+    expect(await locationSelect.locator('optgroup').evaluateAll((gs) => gs.map((g) => (g as HTMLOptGroupElement).label)), '"the location select\'s sections"')
+      .toEqual(['Land', 'Surf', 'Old Rod', 'Good Rod', 'Super Rod', 'Rock Smash', 'Headbutt', 'Hoenn Sound', 'Sinnoh Sound'])
+    await locationSelect.selectOption(ROUTE30_HOENN)
+    await expect(nameInput, '"the name is prefilled"').toHaveValue(`${ROUTE30_NAME} - Hoenn Sound`)
+    const hoenn = await rowsShown((await seedRows(ROUTE30_HOENN, 'LivingDex')).length, `"${ROUTE30_HOENN}: the seed's rows"`)
+    step(`Route 30 with the Hoenn Sound, both versions: ${JSON.stringify(hoenn)}`)
+    expect(sorted(hoenn.filter((r) => !r.requireForm).map((r) => r.name)), '"Route 30\'s 9 species and Whismur and Linoone, one any-form row each"')
+      .toEqual(sorted([...Object.keys(MARKERS), ...HOENN_SPECIES]))
+    for (const name of HOENN_SPECIES) {
+      expect(hoenn.filter((r) => !r.requireForm && r.name === name).map((r) => [r.markers, r.version]), `"${name}: all day, both versions"`)
+        .toEqual([[['all day'], 'both']])
+    }
+    await shotAll('05b-hoenn-sound', pages)
 
     // (c) Save: every Rattata row removed, Ditto added, Pidgey's Hide ticked, renamed; nothing stored before Save; the taken name refused.
     await locationSelect.selectOption(ROUTE30)
