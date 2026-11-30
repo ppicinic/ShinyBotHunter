@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow } from '../../types/api'
+import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, TreeOption } from '../../types/api'
 import type { Draft } from './PhaseEditorTab'
 import {
-  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, toggleFile, versionsOf
+  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, toggleFile, treeLine,
+  treeRow, versionsOf
 } from './PhaseEditorTab'
 
 function phase(name: string): PhaseInfo {
@@ -233,5 +234,39 @@ describe('botsOf', () => {
 
     expect(botsOf(state, 'HGSS')).toEqual([{ pos: 0, name: 'Pokemon HeartGold' }, { pos: 2, name: 'HG-Route32' }])
     expect(botsOf(state, 'RS')).toEqual([{ pos: 1, name: 'Ruby' }])
+  })
+})
+
+describe('treeLine', () => {
+  it('none chosen: chosen at Start from the trainer ID', () => {
+    expect(treeLine(undefined)).toBe("No tree chosen: each game file's tree is chosen at Start from its trainer ID.")
+    expect(treeLine([])).toBe("No tree chosen: each game file's tree is chosen at Start from its trainer ID.")
+  })
+
+  it('each file with its tree, numbered from 1', () => {
+    expect(treeLine([{ gameFile: 'HG-Headbutt2', tree: 3 }, { gameFile: 'SS-Azalea', tree: 0 }])).toBe('Trees chosen: HG-Headbutt2 tree 4; SS-Azalea tree 1')
+  })
+})
+
+describe('treeRow', () => {
+  // Violet City's tree at (497, 279), stood on from (497, 278) facing Down.
+  const rare: TreeOption = {
+    tree: 3, kind: 'RareTree', species: ['Hoothoot', 'Exeggcute'], stand: { map: 73, x: 497, y: 278, xRange: 0, yRange: 0 }, facing: 'Down', useful: true
+  }
+
+  it('the number, the kind, the species and the stand', () => {
+    expect(treeRow(rare, null)).toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down')
+    expect(treeRow({ ...rare, kind: 'CommonTree' }, null)).toBe('Tree 4 · Common · Hoothoot, Exeggcute · stand (497, 278) facing Down')
+    expect(treeRow({ ...rare, kind: 'SecretTree' }, null)).toBe('Tree 4 · Secret · Hoothoot, Exeggcute · stand (497, 278) facing Down')
+  })
+
+  it('a tree that gives nothing has no species', () => {
+    expect(treeRow({ ...rare, kind: null, species: [], useful: false }, null)).toBe('Tree 4 · no Pokémon · stand (497, 278) facing Down · not useful')
+  })
+
+  it('marked not useful, and chosen for the file', () => {
+    expect(treeRow({ ...rare, useful: false }, null)).toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down · not useful')
+    expect(treeRow({ ...rare, useful: false }, 'HG-Headbutt2'))
+      .toBe('Tree 4 · Rare · Hoothoot, Exeggcute · stand (497, 278) facing Down · not useful · chosen for HG-Headbutt2')
   })
 })

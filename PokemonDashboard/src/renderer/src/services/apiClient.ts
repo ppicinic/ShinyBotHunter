@@ -114,6 +114,22 @@ export function clearAnchor(apiUrl: string, game: string, name: string): Promise
   return request('DELETE', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/anchor`)
 }
 
+// A headbutt milestone's trees for the game file of the bot at pos, read from its trainer ID; nothing is pressed. 200 with
+// { gameFileName, trees }, 400 with the reason, 404 for an unknown milestone.
+export function getTrees(apiUrl: string, game: string, name: string, pos: number): Promise<Response> {
+  return request('GET', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/trees?pos=${pos}`)
+}
+
+// Saves the tree (0-based) for the game file; needs no bot. 204, 400 with the reason, 404 for an unknown milestone.
+export function pickTree(apiUrl: string, game: string, name: string, gameFile: string, tree: number): Promise<Response> {
+  return request('PUT', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/tree?gameFile=${encodeURIComponent(gameFile)}&tree=${tree}`)
+}
+
+// Removes the game file's choice; needs no bot. 204, or 404 for an unknown milestone.
+export function clearTree(apiUrl: string, game: string, name: string, gameFile: string): Promise<Response> {
+  return request('DELETE', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/tree?gameFile=${encodeURIComponent(gameFile)}`)
+}
+
 export function getEncounterRate(apiUrl: string, game: string, phase: string, gameName?: string | null): Promise<Response> {
   const base = `${apiUrl}/api/phaseinfo/encounterRate/${game}/${encodeURIComponent(phase)}`
   return request('GET', gameName ? `${base}/${encodeURIComponent(gameName)}` : base)
