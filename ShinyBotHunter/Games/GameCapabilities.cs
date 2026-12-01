@@ -13,5 +13,6 @@ namespace ShinyBotHunter.Games
         bool HasChainedEncounter = false,  // Chained Encounter
         bool HasStaticEncounter = false,   // HGSS Static Encounter: the graph and pathfinding walk to the spot
         bool HasHeadbuttTrees = false,     // the Headbutt encounter type
-        bool HasWildRunChecks = false);    // the RS checks and speed lines at a Wild Encounter's Run
+        bool HasWildRunChecks = false,     // the RS checks and speed lines at a Wild Encounter's Run
+        bool HasHuntPlans = false);        // the saved plans of the Plan action, which need the in-game clock
 }

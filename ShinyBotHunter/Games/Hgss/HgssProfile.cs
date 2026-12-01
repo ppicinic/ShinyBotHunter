@@ -1,11 +1,13 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -23,9 +25,10 @@ namespace ShinyBotHunter.Games.Hgss
         private const byte AbilityPickup = 53;
 
         public static GameProfile Create(PokemonMetadataService metadata)
-            => Create(metadata, new MapService(DataDirectory), new GraphService(DataDirectory));
+            => Create(metadata, new MapService(DataDirectory), new GraphService(DataDirectory), MilestoneFile.Load(DataDirectory));
 
-        internal static GameProfile Create(PokemonMetadataService metadata, MapService maps, GraphService graph) => new(
+        internal static GameProfile Create(PokemonMetadataService metadata, MapService maps, GraphService graph,
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null) => new(
             GameFlavor.HGSS,
             new GameCapabilities(
                 HasOverworldNavigation: true,
@@ -39,7 +42,8 @@ namespace ShinyBotHunter.Games.Hgss
                 HasChainedEncounter: true,
                 HasStaticEncounter: true,
                 HasHeadbuttTrees: true,
-                HasWildRunChecks: false),
+                HasWildRunChecks: false,
+                HasHuntPlans: true),
             revisions: [0],
             Addresses,
             new HgssPokemonParser(metadata),
@@ -59,6 +63,10 @@ namespace ShinyBotHunter.Games.Hgss
             isPickupMember: member => member.Ability == AbilityPickup,
             // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
             createPickupVisit: (provider, bot) => new PickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
-                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>()));
+                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>()),
+            // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
+            landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
+            rates: HgssRates.Compute,
+            milestones: milestones);
     }
 }

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone Editor: every row, hidden by preset (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11131a;color:#e2e8f0;font:12px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+.about{max-width:1080px;margin:0 0 12px;color:#94a3b8}
+.about b{color:#e2e8f0}
+.new{font-size:10px;color:#4ade80;border:1px solid #1f5a36;border-radius:4px;padding:0 5px;margin-left:4px;text-transform:none;letter-spacing:0;font-weight:400}
+.win{max-width:1080px;background:#1f2330;border:1px solid #3b4252;border-radius:6px;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(90deg,#e9c46a,#f3d57c 30%,#c8932a 60%,#e2b755);color:#1f1a0a;font-size:14px;letter-spacing:.06em}
+.conn{background:#8a6a1a;color:#f8ecc4;border-radius:5px;padding:4px 12px;font-size:12px;letter-spacing:0}
+.conn i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid #3b4252}
+.tabs span{padding:10px 14px;font-size:14px;color:#94a3b8;font-weight:600}
+.tabs span.on{color:#fff;border-bottom:2px solid #b8860b}
+.body{padding:12px}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 8px}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type=text],input[type=number]{background:#000;color:#fff;border:1px solid #4b5563;border-radius:4px;padding:5px 8px;font:inherit}
+select.main{font-size:14px;padding:7px 8px}
+.btn{background:transparent;border:1px solid #4b5563;color:#e2e8f0;border-radius:4px;padding:6px 9px;font:inherit;cursor:pointer}
+.lab{width:96px;flex:none;color:#64748b}
+.vb{background:#3b4252;color:#94a3b8;border:0;border-radius:4px;padding:2px 8px;font:inherit}
+.vb.on{background:#8a6410;color:#fff}
+.hint{color:#64748b}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:#64748b;font-weight:400;padding:0 8px 4px 0}
+tr.r{border-top:1px solid rgba(71,85,105,.4)}
+td{padding:4px 8px 4px 0;vertical-align:top}
+td input[type=text]{width:100%}
+td .fc{display:flex;gap:8px;align-items:center;margin-top:4px}
+td .fc input[type=text]{flex:1;min-width:0}
+td .fc label{color:#94a3b8;white-space:nowrap}
+input:disabled{opacity:.75}
+.amt{width:56px}
+.x{color:#f87171;background:none;border:0;font-size:13px}
+.both{color:#64748b}
+.add{background:#8a6410;color:#fff;border:0;border-radius:4px;padding:4px 8px;font:inherit}
+.save{width:100%;background:#8a6410;color:#fff;border:0;border-radius:4px;padding:9px;font:600 14px "Segoe UI",sans-serif;margin-top:8px}
+input[type=checkbox]{accent-color:#b8860b}
+.hide{text-align:center}
+tr.hidden input[type=text]{color:#64748b}
+.card{max-width:300px;background:#1f2330;border:1px solid #3b4252;border-radius:6px;margin-top:14px}
+.card .h{padding:6px 10px;border-bottom:1px solid #3b4252;color:#94a3b8}
+.card .cr{display:flex;justify-content:space-between;padding:5px 10px;border-top:1px solid rgba(71,85,105,.3)}
+.card .cr small{color:#64748b}
+.notes{max-width:1080px;margin-top:14px;color:#94a3b8}
+.notes li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<p class="about"><b>Mock, not built.</b> The Milestone Editor as it is today, in "New from game data", with only the changes asked for on 2026-11-29 marked <span class="new">new</span>. Change the Preset to see what it fills.</p>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span>Bot Control</span><span class="on">Milestone Editor</span><span>Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>Select Milestone</h3>
+    <div class="flex">
+      <select class="main"><option>HGSS</option></select>
+      <select class="main" style="flex:1"><option>New milestone</option></select>
+      <button class="btn">New from game data</button><button class="btn">New empty</button>
+    </div>
+    <div class="flex" style="margin-top:8px"><span class="lab">Location</span>
+      <select>
+        <optgroup label="Grass"><option>Route 32 - Grass</option></optgroup>
+        <optgroup label="Cave"><option selected>Union Cave 1F - Cave</option></optgroup>
+        <optgroup label="Headbutt"><option>Azalea Town - Headbutt</option></optgroup>
+        <optgroup label="Surf, rods, Rock Smash (no hunt yet)"><option>Union Cave 1F - Surf</option><option>Union Cave 1F - Old Rod</option></optgroup>
+      </select><span class="new">new: "-" for "·", capitals</span></div>
+    <div class="flex" style="margin-top:8px;gap:4px"><span class="lab">Load species of</span><button class="vb on">Both versions</button><button class="vb">HeartGold only</button><button class="vb">SoulSilver only</button></div>
+    <div class="flex" style="margin-top:8px"><span class="lab">Preset</span>
+      <select id="preset"><option value="none">None</option><option value="living" selected>Living dex</option><option value="female">Female forms</option><option value="excl">Version exclusives</option></select>
+      <span class="hint">Fills the amounts and the Hide ticks. One you changed yourself is kept.</span><span class="new">new: "and the Hide ticks"</span></div>
+    <div style="margin-top:8px"><input type="text" value="Union Cave 1F - Cave" style="width:100%"></div>
+
+    <div class="flex" style="justify-content:space-between;margin:16px 0 8px"><h3 style="margin:0">Pokémon</h3><button class="add">+ Add</button></div>
+    <table>
+      <thead><tr><th>Pokémon</th><th>When</th><th>Version</th><th style="width:64px">Amount</th><th class="hide" style="width:64px">Hide <span class="new">new</span></th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="hint" style="margin:4px 0 0">Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.<span class="new">new sentence</span></p>
+
+    <h3 style="margin-top:14px">Game files</h3>
+    <div class="flex" style="gap:12px;color:#cbd5e1"><label><input type="checkbox"> HG-Route32</label></div>
+    <p class="hint" style="margin:4px 0">None ticked: offered on every game file.</p>
+    <label style="color:#cbd5e1"><input type="checkbox"> Archived: hide from the launch form</label>
+    <button class="save">Save Milestone</button>
+    <p class="hint" style="margin:4px 0 0">Nothing is stored before Save.</p>
+  </div>
+</div>
+
+<div class="card"><div class="h">Counts card rows for this milestone (hidden rows left out)</div><div id="card"></div></div>
+
+<ul class="notes">
+  <li>Rows are the editor's own: the any-form row is the name with "Require form" unticked; Male is the plain form code with "Require form" ticked; Female is the ";f" form code with "Require form" ticked. Nothing new in how a row is stored except the Hide tick.</li>
+  <li>The saved milestone's view is the same table with the same Hide column, unticked on every existing milestone. Its line reads "Location: Azalea Town - Headbutt".</li>
+  <li>Living dex: any-form = family size, Male = family members with two looks, Female = 0, none hidden. Female forms: any-form 0 and hidden, Male 0, Female = family members with two looks. Version exclusives: any-form 1 where only one version has the species here, Male and Female 0 and hidden.</li>
+</ul>
+
+<script>
+const S=[{n:'Zubat',c:'zubat',fam:3,g:2},{n:'Rattata',c:'rattata',fam:2,g:2},{n:'Geodude',c:'geodude',fam:3,g:0},{n:'Sandshrew',c:'sandshrew',fam:2,g:0,v:'HeartGold'}]
+const P={none:s=>[[0,0],[0,0],[0,0]],living:s=>[[s.fam,0],[s.g,0],[0,0]],female:s=>[[0,1],[0,0],[s.g,0]],excl:s=>[[s.v?1:0,0],[0,1],[0,1]]}
+let rows=[]
+function fill(p){rows=[];S.forEach(s=>{const r=P[p](s)
+  rows.push({s,code:s.c,req:false,tag:'',a:r[0][0],h:s.g?!!r[0][1]:false})
+  if(s.g){rows.push({s,code:s.c,req:true,tag:'male',a:r[1][0],h:!!r[1][1]});rows.push({s,code:s.c+';f',req:true,tag:'female',a:r[2][0],h:!!r[2][1]})}});draw()}
+function draw(){
+  document.getElementById('rows').innerHTML=rows.map((r,i)=>`<tr class="r ${r.h?'hidden':''}"><td><input type="text" value="${r.s.n}" disabled><div class="fc"><input type="text" value="${r.code}" disabled><label><input type="checkbox" ${r.req?'checked':''} disabled> Require form</label></div></td><td></td><td>${r.s.v??'<span class="both">both</span>'}</td><td><input type="number" class="amt a" min="0" value="${r.a}" data-i="${i}"></td><td class="hide"><input type="checkbox" class="h" data-i="${i}" ${r.h?'checked':''}></td><td><button class="x">✕</button></td></tr>`).join('')
+  document.getElementById('card').innerHTML=rows.filter(r=>!r.h).map(r=>`<div class="cr"><span>${r.s.n}${r.tag?' <small>'+r.tag+'</small>':''}</span><small>0 / ${r.a}</small></div>`).join('')}
+document.addEventListener('change',e=>{if(e.target.id==='preset')return fill(e.target.value);const i=e.target.dataset.i;if(i===undefined)return
+  if(e.target.classList.contains('h'))rows[i].h=e.target.checked;else rows[i].a=+e.target.value;draw()})
+fill('living')
+</script>
+</body>
+</html>

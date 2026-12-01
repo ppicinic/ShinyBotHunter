@@ -5,11 +5,15 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Runtime.CompilerServices;
 using static ShinyBotHunter.Service.PhaseInfoService;
@@ -272,7 +276,7 @@ namespace ShinyBotHunter.Service
         {
             if (!slots.Entries.ContainsKey(pos))
             {
-                throw new ArgumentException($"There is not bot at position: {pos}");
+                throw new ArgumentException($"There is no bot at position: {pos}");
             }
             var entry = EventRegistry.Get(args.EventName);
             // Before the valid-actions check, which would refuse a filtered-out action without
@@ -283,40 +287,16 @@ namespace ShinyBotHunter.Service
             {
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
             }
-            return await entry.Create(this, args, pos);
+            var started = await entry.Create(this, args, pos);
+            // FR-39b: a hunt that started on a game file moves that file's follows-the-hunt card to its milestone.
+            if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
+            return started;
         }
 
         internal async Task<Dictionary<int, EmulatorState>> StartWildEncounter(NewEventArguments args, int pos)
         {
-            IBot bot = slots.Entries[pos].Bot!;
-            GameCapabilities caps = bot.Profile.Capabilities;
-            // A greyed choice is refused with its reason before anything is read.
-            var ruledOut = DisabledByCapabilities(caps);
-            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
-            {
-                if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
-                {
-                    throw new ArgumentException(reason);
-                }
-            }
-            // A ROM whose address table has no per-game part cannot train; refused before anything is read (FR-12).
-            if ((args.TrainType ?? TrainType.None) != TrainType.None && bot.Profile.TrainingRefusal?.Invoke(bot.Addresses) is { } refusal)
-            {
-                throw new ArgumentException(refusal);
-            }
-            if (args.Pickup == true && (args.TrainType ?? TrainType.None) == TrainType.None)
-            {
-                throw new ArgumentException(PickupNeedsTrainMode);
-            }
-            PokemonData? lead = null;
-            if (caps.HasWildRunChecks)
-            {
-                lead = await WildRefusalAsync(bot);
-            }
-            await RefuseFromFreshPartyAsync(slots.Entries[pos].Bot!, args.EncounterType == EncounterType.Headbutt, args.Pickup == true);
-            var leg = ValidateAndBuildLeg(args.ToLeg(), slots.Entries[pos].Bot!.GameFileName, slots.Entries[pos].Bot!.GameFlavor);
-
-            var wildPokemonEvent = new OrchestratorEvent(provider, leg.EncounterParams);
+            var (leg, anchor, lead) = await BuildWildLegAsync(slots.Entries[pos].Bot!, args, planStep: false);
+            var wildPokemonEvent = new OrchestratorEvent(provider, leg.EncounterParams, anchor);
             slots.Entries[pos].GameState = NewGameStateForLeg(pos, leg);
             if (lead is not null)
             {
@@ -334,6 +314,283 @@ namespace ShinyBotHunter.Service
             return GetBotDashboardState();
         }
 
+        // Every refusal a Wild Encounter Start makes, and its leg and anchor; shared by the Wild Encounter Start and each Wild
+        // Encounter step of a plan (planStep). The lead is read only where the game has the wild run checks.
+        private async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
+        {
+            GameCapabilities caps = bot.Profile.Capabilities;
+            // A greyed choice is refused with its reason before anything is read.
+            var ruledOut = DisabledByCapabilities(caps);
+            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
+            {
+                if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
+                {
+                    throw new ArgumentException(reason);
+                }
+            }
+            Milestone? generated = RefuseMilestone(bot, args.PhaseName, args.EncounterType);
+            // The Plan Editor offers every milestone of the game, so a step's is checked against the file here, as the launch list is.
+            // As in Located, the saved milestone is looked up only when there is generated data and a version to read it with.
+            if (args.PhaseName is { } phaseName && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is not null
+                && OffFileRefusal(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName), bot.GameFileName) is { } offFile)
+            {
+                throw new ArgumentException(offFile);
+            }
+            // A ROM whose address table has no per-game part cannot train; refused before anything is read (FR-12).
+            if ((args.TrainType ?? TrainType.None) != TrainType.None && bot.Profile.TrainingRefusal?.Invoke(bot.Addresses) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+            if (args.Pickup == true && (args.TrainType ?? TrainType.None) == TrainType.None)
+            {
+                throw new ArgumentException(PickupNeedsTrainMode);
+            }
+            PokemonData? lead = null;
+            if (caps.HasWildRunChecks)
+            {
+                lead = await WildRefusalAsync(bot);
+            }
+            // A-4: a step with no type at a location is hunted with the location's values; a sent type is used as given, ranges
+            // included. A new leg, not the stored body, which PlanEvent keys on by reference. Filled before the party check, so a
+            // headbutt location still gets its Headbutt-move check. E-5: so is a step at a milestone with an anchor set and no location.
+            // The milestone's anchor is read first only then, as a sent type reads it after.
+            NewEventLegArguments asked = args.ToLeg();
+            bool typeSent = asked.EncounterType is not null;
+            MilestoneAnchor? SetOnTheMilestone() => args.PhaseName is { } name ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, name)?.Anchor : null;
+            MilestoneAnchor? set = typeSent ? null : SetOnTheMilestone();
+            if (!typeSent && (generated is not null || set is not null))
+            {
+                (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
+            }
+            await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
+            if (typeSent)
+            {
+                set = SetOnTheMilestone();
+            }
+            // E-11: the tree chosen for the bot's file, if any, is walked to. E-13: with none, the tree the bot faces is headbutted
+            // where it stands, read with no press; a plan step needs a chosen tree, since a plan walks between its steps.
+            TreeChoice? chosen = args.PhaseName is { } named
+                ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
+                : null;
+            if (generated is { Modality: Modality.Headbutt } && chosen is null)
+            {
+                if (planStep) throw new InvalidOperationException(PlanStepNeedsTree(generated.Name, bot.GameFileName));
+                int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+                var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+                int tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
+                    ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
+                Console.WriteLine($"[BotService] {generated.Name}: no tree chosen for this file; headbutting tree {tree + 1}, which the bot faces from map {map} ({x}, {y})");
+            }
+            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
+            return (leg, anchor, lead);
+        }
+
+        // The Plan action (R6b): each step is refused at Start as its own action's Start would refuse it, named by the step
+        // (default 7). The run reads the clock first thing, so nothing is read for the pick here.
+        internal async Task<Dictionary<int, EmulatorState>> StartPlanAsync(NewEventArguments args, int pos)
+        {
+            IBot bot = slots.Entries[pos].Bot!;
+            Plan plan = await provider.GetRequiredService<MongoHuntPlanDao>().LoadAsync(bot.GameFlavor, args.HuntPlan!)
+                ?? throw new ArgumentException($"No hunt plan named {args.HuntPlan}.");
+            var steps = new List<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor)>();
+            foreach (var (body, label) in plan.Rules.Select((r, i) => (r.Arguments, $"Rule {i + 1}")).Append((plan.Default, "The default")))
+            {
+                if (body.EventName == Plan.Wait)
+                {
+                    steps.Add((body, Plan.Wait, null, null));
+                    continue;
+                }
+                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body, planStep: true));
+                steps.Add((body, leg.PhaseName, leg, anchor));
+            }
+            var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
+            state.State.Push(EventState.Init);
+            slots.Entries[pos].GameState = state;
+            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps), state, PlanEventName(plan.Name), removeWhenDone: false);
+            return GetBotDashboardState();
+        }
+
+        // A step's refusal with the step's label in front, keeping its type and so its 400.
+        internal static async Task<T> RefusedAsStepAsync<T>(string label, Func<Task<T>> build)
+        {
+            try
+            {
+                return await build();
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"{label}: {ex.Message}", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException($"{label}: {ex.Message}", ex);
+            }
+        }
+
+        // Start names a plan's hunt with this, and the in-use check looks for it.
+        internal static string PlanEventName(string plan) => "Plan " + plan;
+
+        // FR-37b: a plan is in use while a hunt of it holds its event, running or parked in Waiting, which resumes the same plan.
+        internal static string? PlanInUseRefusal(IEnumerable<KeyValuePair<int, BotAndOrEvent>> entries, GameFlavor game, string name)
+            => entries.FirstOrDefault(e => e.Value.Event is not null && e.Value.Bot?.GameFlavor == game && e.Value.EventName == PlanEventName(name)) is { Value: not null } inUse
+                ? $"{name} is in use by the hunt on bot #{inUse.Key}; cancel that hunt first."
+                : null;
+
+        // Under the gate, as Start reads the plan, so a delete never lands between Start's read and its hunt's event name.
+        public async Task DeletePlanAsync(GameFlavor game, string name)
+        {
+            await slots.Gate.WaitAsync();
+            try
+            {
+                if (PlanInUseRefusal(slots.Entries, game, name) is { } inUse)
+                {
+                    throw new InvalidOperationException(inUse);
+                }
+                if (!await provider.GetRequiredService<MongoHuntPlanDao>().DeleteAsync(game, name))
+                {
+                    throw new ArgumentException($"No hunt plan named {name}.");
+                }
+            }
+            finally
+            {
+                slots.Gate.Release();
+            }
+        }
+
+        // Under the gate, as DeletePlanAsync, so a save never lands while a hunt of the plan starts (FR-37b).
+        public async Task SavePlanAsync(Plan plan)
+        {
+            await slots.Gate.WaitAsync();
+            try
+            {
+                if (PlanInUseRefusal(slots.Entries, plan.Game, plan.Name) is { } inUse)
+                {
+                    throw new InvalidOperationException(inUse);
+                }
+                await provider.GetRequiredService<MongoHuntPlanDao>().SaveAsync(plan);
+            }
+            finally
+            {
+                slots.Gate.Release();
+            }
+        }
+
+        // Refused while in use: the hunt's name would then name no plan, and a delete of the new name would not see the hunt.
+        public async Task RenamePlanAsync(GameFlavor game, string name, string? to)
+        {
+            if (string.IsNullOrWhiteSpace(to))
+            {
+                throw new ArgumentException("The plan needs a name.");
+            }
+            await slots.Gate.WaitAsync();
+            try
+            {
+                if (PlanInUseRefusal(slots.Entries, game, name) is { } inUse)
+                {
+                    throw new InvalidOperationException(inUse);
+                }
+                var plans = provider.GetRequiredService<MongoHuntPlanDao>();
+                Plan plan = await plans.LoadAsync(game, name) ?? throw new ArgumentException($"No hunt plan named {name}.");
+                if (await plans.LoadAsync(game, to) is not null)
+                {
+                    throw new ArgumentException($"A plan named {to} already exists.");
+                }
+                await plans.SaveAsync(plan with { Name = to });
+                await plans.DeleteAsync(game, name);
+            }
+            finally
+            {
+                slots.Gate.Release();
+            }
+        }
+
+        // FR-15a and B2's type rule for one milestone, before anything is read; its location, or null for none.
+        private Milestone? RefuseMilestone(IBot bot, string? phaseName, EncounterType? type)
+        {
+            RefuseNoHuntYet(bot, phaseName);
+            Milestone? generated = Located(bot, phaseName);
+            if (EncounterTypeRefusal(generated, type) is { } wrongType)
+            {
+                throw new ArgumentException(wrongType);
+            }
+            return generated;
+        }
+
+        // The saved milestone's location on the file's version, or null: no anchor and no location checks, so it is hunted where
+        // the bot stands. The saved milestone is looked up only when there is generated data and a version to read it with.
+        private Milestone? Located(IBot bot, string? phaseName)
+            => phaseName is not null && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is { } version
+                ? PhaseTarget.FindMilestone(bot.Profile.Milestones, version, provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName)?.Location)
+                : null;
+
+        // FR-24 and FR-23 for one validated leg on the file: the leg hunted from its anchor, and the anchor, or null.
+        private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, MilestoneAnchor? set,
+            TreeChoice? chosen)
+        {
+            MilestoneAnchor? anchor = MilestoneAnchor.For(set, chosen, generated);
+            if (anchor is not null && generated is { Modality: Modality.Land }
+                && AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
+            {
+                throw new InvalidOperationException(notOfTheKind);
+            }
+            if (anchor is not null)
+            {
+                Console.WriteLine($"[BotService] {generated?.Name ?? leg.PhaseName}: hunting from the anchor map {anchor.Anchor.Map} ({anchor.Anchor.X}, {anchor.Anchor.Y}), "
+                    + $"{HowHunted(leg.EncounterParams)} ({(ReferenceEquals(anchor, set) ? "set on this milestone" : generated is { Modality: Modality.Headbutt } && chosen is not null ? "chosen for this file" : "generated")})");
+            }
+            return (leg, anchor);
+        }
+
+        internal const string TrainerIdUnreadable = "The trainer ID could not be read; list the trees once the game is in the field.";
+
+        // E-13: a Wild Encounter Start at a headbutt location with no tree chosen for the file, the bot facing none of its trees.
+        internal static string NoTreeFaced(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.";
+
+        // E-13: a plan step at a headbutt location with no tree chosen for the file, whatever the bot faces at plan Start.
+        internal static string PlanStepNeedsTree(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
+
+        // FR-21: the trainer ID and the catches for the tree list. The ID is a local of the request, never kept. The party is the
+        // one the Headbutt check read.
+        private async Task<(uint TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot, PokemonState? party)
+        {
+            uint trainerId = await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
+                ?? throw new InvalidOperationException(TrainerIdUnreadable);
+            var (compared, refusal) = CrossCheckTrainerId(trainerId, party!);
+            if (refusal is not null)
+            {
+                throw new InvalidOperationException(refusal);
+            }
+            Console.WriteLine($"[BotService] Trainer ID {trainerId} (visible {(ushort)trainerId}), "
+                + (compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID"));
+            return (trainerId, await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor));
+        }
+
+        // The full 32-bit trainer ID (profile->id), 4 bytes at [[FieldSystem + 0x0C] + 0x84]: the visible ID in the low half
+        // (observed, HgssPrimoEggEvent.ReadTrainerIdAsync), the secret ID in the high half, which is from the source, not
+        // observed. Null when the chain does not read, as at the title screen.
+        internal static async Task<uint?> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
+        {
+            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
+                new[] { new ChainBlockRequest(addresses.Anchor, new[] { addresses.SaveDataOffset, addresses.TrainerIdOffset }, 4) }, ct: ct))[0];
+            return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
+        }
+
+        // The check of the unobserved high half: a party Pokémon whose OT ID has the read ID's visible half is the player's own,
+        // so its full OT ID (decoded by the party parser, which shiny detection relies on) must be the read ID. Compared is
+        // false when no party Pokémon has the visible half (traded ones and eggs with another OT are skipped); Refusal names
+        // both values when one differs.
+        internal static (bool Compared, string? Refusal) CrossCheckTrainerId(uint trainerId, PokemonState party)
+        {
+            var own = party.PartyPokemon.Take(party.PartySize).Select(p => p!.OTId).Where(ot => (ushort)ot == (ushort)trainerId).ToList();
+            uint? differing = own.Where(ot => ot != trainerId).Select(ot => (uint?)ot).FirstOrDefault();
+            return (own.Count > 0, differing is { } ot
+                ? $"The trainer ID read as {trainerId}, but a party Pokémon with the visible ID {(ushort)trainerId} has the full ID {ot}; no headbutt tree can be chosen until the read is fixed."
+                : null);
+        }
+
         internal async Task<Dictionary<int, EmulatorState>> StartChainedEncounter(NewEventArguments args, int pos)
         {
             if (args.Legs is null || args.Legs.Count == 0)
@@ -343,6 +600,10 @@ namespace ShinyBotHunter.Service
             if (args.Legs.Any(l => l.Pickup == true && (l.TrainType ?? TrainType.None) == TrainType.None))
             {
                 throw new ArgumentException(PickupNeedsTrainMode);
+            }
+            foreach (var leg in args.Legs)
+            {
+                RefuseNoHuntYet(slots.Entries[pos].Bot!, leg.PhaseName);
             }
             await RefuseFromFreshPartyAsync(slots.Entries[pos].Bot!, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
             // Validate every leg before anything starts -- a bad leg 3 shouldn't be discovered
@@ -642,7 +903,7 @@ namespace ShinyBotHunter.Service
         {
             if (!slots.Entries.ContainsKey(pos) || slots.Entries[pos].Bot is null)
             {
-                throw new ArgumentException($"There is not bot at position: {pos}");
+                throw new ArgumentException($"There is no bot at position: {pos}");
             }
             var reader = provider.GetRequiredService<PokemonStateReader>();
             var partyState = await reader.GetPartyState(slots.Entries[pos].Bot!);
@@ -774,13 +1035,14 @@ namespace ShinyBotHunter.Service
 
         /// <summary>
         /// Throws the Headbutt reason, then the Pickup reason, for the checks asked for. A fresh read,
-        /// not the cached one, which may predate a party change; no read when neither is asked.
+        /// not the cached one, which may predate a party change; no read when neither is asked. The party read, never null
+        /// once either check passed.
         /// </summary>
-        private async Task RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
+        private async Task<PokemonState?> RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
         {
             if (!headbutt && !pickup)
             {
-                return;
+                return null;
             }
             PokemonState? party = await ReadPartyAsync(bot);
             if (headbutt && HeadbuttRefusal(party) is { } headbuttReason)
@@ -791,6 +1053,166 @@ namespace ShinyBotHunter.Service
             {
                 throw new ArgumentException(pickupReason);
             }
+            return party;
+        }
+
+        // FR-15a: a saved milestone at a location no EncounterType hunts (surf, the rods, rock smash) is refused before anything
+        // is read. One with no location is never refused (FR-42).
+        private void RefuseNoHuntYet(IBot bot, string? phaseName)
+        {
+            if (NoHuntYet(Located(bot, phaseName)) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+        }
+
+        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one.
+        internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
+        {
+            (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
+            _ => null,
+        };
+
+        // FR-24, checked at Start against the committed map data at the anchor's tile, before any walk: no memory read gives a
+        // tile's kind, so a check after the walk would read the same data.
+        internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
+            => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
+
+        // A-4 and E-5: the type and ranges a step with no type is hunted with at its location, or at a milestone with an anchor set
+        // and no location. Headbutt for a headbutt location; else the milestone's set anchor or the generated land anchor, Spin
+        // when both its ranges are 0, else Run with them. A land anchor needs no trainer ID. The anchor's ranges passed the leg's
+        // range rules where they were made, by the generator or AnchorRefusal.
+        internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
+        {
+            if (generated is { Modality: Modality.Headbutt })
+            {
+                return (EncounterType.Headbutt, 0, 0);
+            }
+            Anchor anchor = MilestoneAnchor.For(set, null, generated)?.Anchor
+                ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
+            return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
+        }
+
+        private static string HowHunted(EncounterParams encounter) => encounter switch
+        {
+            { type: EncounterType.Run, xRange: > 0 } => $"run left-right ±{encounter.xRange}",
+            { type: EncounterType.Run } => $"run up-down ±{encounter.yRange}",
+            { type: EncounterType.Spin } => "spin",
+            _ => "headbutt",
+        };
+
+        // FR-15 at Start: a saved milestone that is archived, or ticked only for other files, is not hunted on this one; one ticked
+        // for no file, or a name that is no saved milestone, is.
+        internal static string? OffFileRefusal(PhaseInfo? phase, string gameFileName) => phase switch
+        {
+            { Archived: true } => $"{phase.Name} is archived.",
+            { GameFiles.Count: > 0 } when !phase.GameFiles.Contains(gameFileName) => $"{phase.Name} is not ticked for {gameFileName}.",
+            _ => null,
+        };
+
+        internal static string? NoHuntYet(Milestone? generated) => generated is { Huntable: false } ? $"{generated.Name}: no hunt yet." : null;
+
+        // FR-15: the milestone picker for the bot's game file, worked out on each request; null when no bot is at the position.
+        public async Task<BotMilestones?> GetMilestonesAsync(int pos)
+        {
+            if (GetBotAt(pos) is not { } bot)
+            {
+                return null;
+            }
+            var list = MilestonePicker.List(provider.GetRequiredService<PhaseInfoService>().GetAllPhases([bot.GameFlavor])[bot.GameFlavor],
+                profiles.Get(bot.GameFlavor).Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version, bot.GameFileName,
+                await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor));
+            return new BotMilestones(bot.GameFileName, list);
+        }
+
+        // E-3: the milestone's anchor becomes where the bot stands and how it faces, for every game file, hunted with the editor's
+        // type and range (Spin stores ranges 0 and 0). Reads only; nothing is pressed. Null for an unknown milestone.
+        public async Task<MilestoneAnchor?> SetAnchorAsync(int pos, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
+        {
+            if (GetBotAt(pos) is not { } bot)
+            {
+                throw new ArgumentException($"There is no bot at position: {pos}");
+            }
+            var phaseInfos = provider.GetRequiredService<PhaseInfoService>();
+            if (phaseInfos.GetPhaseInfo(game, name) is not { } phase)
+            {
+                return null;
+            }
+            Modality? modality = phase.Location is { } location && profiles.Get(game).Milestones is { } milestones
+                ? PhaseInfoService.At(milestones, location).Values.FirstOrDefault()?.Modality
+                : null;
+            if (AnchorRefusal(pos, bot.GameFlavor, bot.Profile.Capabilities, game, name, modality, type, xRange, yRange) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+            if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
+            {
+                throw new InvalidOperationException(StandInTheField);
+            }
+            int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            bool spin = type == EncounterType.Spin;
+            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
+            return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
+        }
+
+        // E-9: the trees of a headbutt milestone for the bot's game file, each with its kind from the trainer ID, and whether it
+        // holds a species still wanted on the file. A bot mid-hunt is listed too. Null for an unknown milestone.
+        public async Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, GameFlavor game, string name)
+        {
+            if (GetBotAt(pos) is not { } bot)
+            {
+                throw new ArgumentException($"There is no bot at position: {pos}");
+            }
+            if (provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, name) is not { } phase)
+            {
+                return null;
+            }
+            if (bot.GameFlavor != game)
+            {
+                throw new ArgumentException($"Bot #{pos} plays {bot.GameFlavor}; {name} is a {game} milestone.");
+            }
+            if (Located(bot, name) is not { Modality: Modality.Headbutt } generated)
+            {
+                throw new ArgumentException($"{name} is not at a headbutt location.");
+            }
+            PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
+            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, party);
+            var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
+                caught.Where(c => c.GameFileName == bot.GameFileName));
+            return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
+        }
+
+        // E-3's refusals after the bot is found, in order; a run's ranges under the leg's own range rules. modality is the
+        // milestone's location's on any version of its game, or null with no location.
+        internal static string? AnchorRefusal(int pos, GameFlavor botGame, GameCapabilities caps, GameFlavor game, string name, Modality? modality,
+            EncounterType type, int xRange, int yRange)
+        {
+            if (botGame != game)
+            {
+                return $"Bot #{pos} plays {botGame}; {name} is a {game} milestone.";
+            }
+            if (modality == Modality.Headbutt)
+            {
+                return $"{name} is at a headbutt location; pick a tree instead.";
+            }
+            if (!caps.HasOverworldNavigation)
+            {
+                return $"{botGame} cannot walk to an anchor.";
+            }
+            if (type == EncounterType.Spin)
+            {
+                return null;
+            }
+            if (xRange < 0 || yRange < 0)
+            {
+                return "X and Y range must be non-negative values";
+            }
+            if (xRange == 0 && yRange == 0)
+            {
+                return "A x or y range must be supplied for Run Encounter Event";
+            }
+            return xRange > 0 && yRange > 0 ? "Only x or y range must be supplied, not both." : null;
         }
 
         /// <summary>
@@ -956,7 +1378,9 @@ namespace ShinyBotHunter.Service
             {
                 GameState? gameState = x.Value.GameState;
                 EventState top = gameState is not null && gameState.State.TryPeek(out var peeked) ? peeked : EventState.None;
-                return new KeyValuePair<int, EmulatorState>(x.Key, new EmulatorState(x.Value.GetName(x.Key), top, x.Value.Bot?.GameFlavor ?? gameState?.GameFlavor ?? GameFlavor.HGSS, gameState?.SpeedLines));
+                // A plan's entry names its current step, "Plan <name>: <step>", once the first clock read has picked one.
+                string name = x.Value.Event is PlanEvent { StepName.Length: > 0 } plan ? $"{x.Value.GetName(x.Key)}: {plan.StepName}" : x.Value.GetName(x.Key);
+                return new KeyValuePair<int, EmulatorState>(x.Key, new EmulatorState(name, top, x.Value.Bot?.GameFlavor ?? gameState?.GameFlavor ?? GameFlavor.HGSS, gameState?.SpeedLines));
             }).ToDictionary();
         }
 

@@ -102,6 +102,7 @@ namespace ShinyBotHunter
                 .AddSingleton<MongoDbConnection>()
                 .AddSingleton<MongoCaughtPokemonDao>()
                 .AddSingleton<MongoDashboardConfigDao>()
+                .AddSingleton<MongoHuntPlanDao>()
                 .AddSingleton<AppearanceFile>()
                 .AddSingleton<PhaseInfoService>()
                 .AddSingleton<RomInfoService>()

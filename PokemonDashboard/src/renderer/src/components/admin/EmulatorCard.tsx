@@ -1,15 +1,30 @@
 import React from 'react'
 import type { Dispatch } from 'react'
-import type { AdminMetadata, EmulatorState, EventArgumentOptions, PartySlotInfo } from '../../types/api'
+import type { BotMilestones, EventArgumentOptions, PartySlotInfo, PickerMilestone } from '../../types/api'
 import { requiredParamsFilled } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
+import { anchorHunt } from './PhaseEditorTab'
+
+// The Wild Encounter form's anchor line. At a headbutt location it names the file's tree chosen in the Milestone Editor, or
+// says the bot headbutts the tree it faces (E-13); a chosen tree with no stand any more has no anchor.
+function anchorLine(m: PickerMilestone): string {
+  const tile = m.anchor && `map ${m.anchor.map} (${m.anchor.x}, ${m.anchor.y})`
+  if (m.modality === 'Headbutt') {
+    if (m.tree == null) return 'No tree chosen: headbutts the tree the bot is facing'
+    return tile
+      ? `Anchor: ${tile}, headbutt, tree ${m.tree + 1}, chosen for this file`
+      : `Tree ${m.tree + 1} chosen for this file has no stand; choose a tree again in the Milestone Editor.`
+  }
+  return m.anchor
+    ? `Anchor: ${tile}, ${anchorHunt(m.anchor, m.modality)}, ${m.anchorSet ? 'set on this milestone' : 'generated'}`
+    : 'No anchor: hunted where the bot stands'
+}
 
 export function EmulatorCard({
   pos,
   name,
-  emState,
-  metadata,
+  milestones,
   actions: availableActions,
   params: posParams,
   legs: posLegs,
@@ -27,8 +42,7 @@ export function EmulatorCard({
 }: {
   pos: number
   name: string
-  emState: EmulatorState | undefined
-  metadata: AdminMetadata | null
+  milestones: BotMilestones | undefined
   actions: EventArgumentOptions[]
   params: Record<string, Record<string, string>>
   legs: Record<string, Record<string, string>[]>
@@ -45,8 +59,7 @@ export function EmulatorCard({
   feedback: JSX.Element | null
 }): JSX.Element {
   const selectedActionName = selected ?? availableActions[0]?.name
-  const gameName = emState ? emState.gameFlavor : ''
-  const availablePhases = gameName ? (metadata?.games[gameName]?.phases ?? []) : []
+  const availablePhases = milestones?.milestones ?? []
   return (
     <li
       data-testid={`emulator-card-${pos}`}
@@ -92,7 +105,7 @@ export function EmulatorCard({
                 <button
                   key={action.name}
                   onClick={() => dispatch({ type: 'actionSelected', pos, actionName: action.name })}
-                  className={`px-2 py-0.5 text-xs rounded transition-colors ${
+                  className={`px-2 py-0.5 text-xs rounded transition-colors disabled:opacity-50 ${
                     selectedActionName === action.name
                       ? 'bg-indigo-700 text-white'
                       : 'bg-card-border text-slate-400 hover:text-white'
@@ -110,6 +123,10 @@ export function EmulatorCard({
             const allFilled = action.legParameters
               ? legs.length > 0 && legs.every((leg) => requiredParamsFilled(action.legParameters!, leg))
               : requiredParamsFilled(action, params)
+            // FR-22: only the Wild Encounter form hunts from an anchor; a chain's legs hunt where the bot stands.
+            const anchorMilestone = action.name === 'Wild Encounter'
+              ? availablePhases.find((m) => m.name === params['PhaseName'])
+              : undefined
             return (
               <div key={action.name} className="space-y-1">
                 <div className="flex items-center justify-between">
@@ -167,6 +184,11 @@ export function EmulatorCard({
                     onReloadParty={onReloadParty}
                     partyLoading={partyLoading}
                   />
+                )}
+                {anchorMilestone && (
+                  <div data-testid="milestone-anchor" className="text-xs text-slate-400">
+                    {anchorLine(anchorMilestone)}
+                  </div>
                 )}
               </div>
             )
