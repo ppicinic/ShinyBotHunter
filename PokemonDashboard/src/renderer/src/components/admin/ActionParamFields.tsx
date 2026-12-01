@@ -39,6 +39,15 @@ export function launchFill(schema: EventArgumentOptions, m: PickerMilestone | un
   return null
 }
 
+// A choices select's options: a choice the schema gives a reason for is greyed and reads "<choice> - <reason>".
+export function listedChoices(schema: EventArgumentOptions, param: string): { value: string; label: string; disabled: boolean }[] {
+  const reasons = schema.disabledChoices?.[param] ?? {}
+  return (schema.choices?.[param] ?? []).map((value) => {
+    const reason = reasons[value]
+    return { value, label: reason ? `${value} - ${reason}` : value, disabled: reason !== undefined }
+  })
+}
+
 /**
  * The inputs for one set of encounter parameters, driven entirely by the schema the server sent.
  * Rendered once for a single action and once per leg of a chained action.
@@ -157,8 +166,8 @@ export function ActionParamFields({
               className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
             >
               <option value="">Select...</option>
-              {schema.choices[param].map((c) => (
-                <option key={c} value={c}>{c}</option>
+              {listedChoices(schema, param).map((o) => (
+                <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
               ))}
             </select>
           ) : (
