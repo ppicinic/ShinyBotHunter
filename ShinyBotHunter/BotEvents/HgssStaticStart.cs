@@ -1,20 +1,115 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The start both static hunts share (docs/specs/static-encounter-milestones.md FR-16 to FR-20a): the gated save, which
-    // both shiny endings also call. Each press is sent once and confirmed by the byte it writes (AGENTS rule 16; the bytes
+    // The start both static hunts share (docs/specs/static-encounter-milestones.md FR-16 to FR-20a): the walk to the
+    // anchor, the turn and the gated save, which both shiny endings also call. Each press is sent once and confirmed by the byte it writes (AGENTS rule 16; the bytes
     // are docs/research/static-encounter-milestones.md reading 3). A stop is the sentence the hunt stops with.
     public static class HgssStaticStart
     {
         internal const string SaveTouch = "S.125.75.3";
         internal const string SaveA = "W.5;H.A.6";
         internal const string SaveB = "W.5;H.B.6";
+
+        // How long a gate may read the same at the anchor (the trio's menu value), and the write's (8.4 to 17.1 s in
+        // reading 3).
+        private static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(30);
+
+        // The turn read facing 0 after 0.20 s with the tile unchanged (reading 5).
+        private static readonly TimeSpan TurnConfirm = TimeSpan.FromSeconds(1);
+
+        // The turn's presses in all, the first included, each sent only after the one before is read as dropped (FR-18).
+        internal const int TurnPresses = 3;
+
+        // The shared start (FR-16, FR-17, FR-19): the caller's walk, the tile check, the turn, the save, the flush. walk
+        // returns a phrase naming the walker for the stop sentence. Null at the anchor, saved; otherwise the stop.
+        internal static async Task<string?> RunAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,
+            TimeSpan postSave, CancellationToken ct)
+        {
+            Anchor anchor = location.Anchor;
+            string walker = await walk();
+            ushort map = await bot.Overworld.GetMapIdAsync(ct);
+            (short x, short y) = await bot.Overworld.GetPositionAsync(ct);
+            if (map != anchor.Map || x != anchor.X || y != anchor.Y)
+            {
+                return $"The walk to {location.Name}'s anchor ended on map {map}, tile ({x}, {y}), {walker}; " +
+                    $"the anchor is map {anchor.Map}, tile ({anchor.X}, {anchor.Y}).";
+            }
+            if (await TurnAsync(bot, location, TurnConfirm, Stale, ct) is { } turnStop)
+            {
+                return turnStop;
+            }
+            var (counter, saveStop) = await SaveAsync(bot, a, Stale, WriteStale, ct);
+            if (saveStop is not null)
+            {
+                return saveStop;
+            }
+            await bot.FlushSave(ct);
+            await Task.Delay(postSave, ct);
+            Console.WriteLine($"[Static] saved at the anchor map {anchor.Map} ({anchor.X}, {anchor.Y}), save {counter}");
+            return null;
+        }
+
+        // The turn to the anchor's facing (FR-18): nothing when the player already faces it, otherwise H.<facing>.3 from a
+        // free field, confirmed by the facing read being the anchor's with the tile unchanged. Pressed again only while
+        // the facing is still the old one on the same tile; a step, another facing or TurnPresses dropped presses stop.
+        internal static async Task<string?> TurnAsync(IBot bot, StaticLocation location, TimeSpan confirm, TimeSpan stale, CancellationToken ct)
+        {
+            Direction before = await bot.Overworld.GetFacingAsync(ct);
+            if (before == location.Facing)
+            {
+                return null;
+            }
+            (short X, short Y) tile = await bot.Overworld.GetPositionAsync(ct);
+            string turn = $"The turn to face {location.Facing.ToString().ToLowerInvariant()}";
+            Direction facing = before;
+            for (int press = 1; press <= TurnPresses; press++)
+            {
+                try
+                {
+                    await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, ct);
+                }
+                catch (GameStateTimeoutException ex)
+                {
+                    // Its message already names what was awaited and the state that stayed.
+                    return ex.Message;
+                }
+                await PressAsync(bot, $"H.{location.Facing}.3", ct);
+                Stopwatch sincePress = Stopwatch.StartNew();
+                while (true)
+                {
+                    facing = await bot.Overworld.GetFacingAsync(ct);
+                    (short X, short Y) now = await bot.Overworld.GetPositionAsync(ct);
+                    if (now != tile)
+                    {
+                        return $"{turn} moved the player to ({now.X}, {now.Y}).";
+                    }
+                    if (facing == location.Facing)
+                    {
+                        return null;
+                    }
+                    if (facing != before)
+                    {
+                        return $"{turn} left the player on map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
+                            $"facing {facing.ToString().ToLowerInvariant()}.";
+                    }
+                    if (sincePress.Elapsed >= confirm)
+                    {
+                        break;
+                    }
+                    await Task.Delay(Constant.PollIntervalMs, ct);
+                }
+            }
+            return $"{turn} was not taken after {TurnPresses} presses: map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
+                $"facing {facing.ToString().ToLowerInvariant()}.";
+        }
 
         // The direct read outside the snapshot (16 blocks), one request per poll: the save counter, the last good sector,
         // and the save app's task function and state. A value is null when its chain did not resolve; Seen is what the

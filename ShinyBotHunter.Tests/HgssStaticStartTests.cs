@@ -1,6 +1,7 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
@@ -265,6 +266,97 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal($"Waited for the field free after B from the start menu; the game state stayed {Menu(3)}, save counter 23, last good sector 0, save app NullPointer at hop 1.", stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
+        }
+
+        // The trio's stage anchor, as static-encounters.json has it.
+        private static readonly StaticLocation Stage = new("Sinjoh Ruins - Dialga", "Dialga (Sinjoh Ruins)", StaticKind.Gift, 483,
+            new Anchor(522, 16, 14, 0, 0), Direction.Up, false);
+
+        private const string Up = "H.Up.3";
+
+        private static readonly Frame[] FacingDown = [At(Free) with { Facing = Direction.Down }];
+
+        [Fact]
+        public async Task Turn_AlreadyFacing_NothingPressed()
+        {
+            Game game = new(Field);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Stale, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Empty(game.Macros);
+        }
+
+        [Fact]
+        public async Task Turn_FromDown_OneUpConfirmedByFacingWithTheTileUnchanged()
+        {
+            Game game = new(FacingDown, Field);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Long, Long, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal([Up], game.Macros);
+        }
+
+        [Fact]
+        public async Task Turn_DroppedPress_PressedAgainOnlyWhileTheOldFacingAndTile()
+        {
+            Game game = new(FacingDown, FacingDown, Field);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal([Up, Up], game.Macros);
+        }
+
+        [Fact]
+        public async Task Turn_AStepInsteadOfATurn_StopsWithoutASecondPress()
+        {
+            Game game = new(FacingDown, [At(Free) with { Y = 13 }]);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+
+            Assert.Equal("The turn to face up moved the player to (16, 13).", stop);
+            Assert.Equal([Up], game.Macros);
+        }
+
+        [Fact]
+        public async Task Turn_ThreeDroppedPresses_StopNamesWhatWasRead()
+        {
+            Game game = new(FacingDown);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+
+            Assert.Equal("The turn to face up was not taken after 3 presses: map 522, tile (16, 14), facing down.", stop);
+            Assert.Equal([Up, Up, Up], game.Macros);
+        }
+
+        [Fact]
+        public async Task Run_WalkEndsOffTheAnchor_StopsNamingTileAndWalker_NothingPressed()
+        {
+            Game game = new([At(Free) with { X = 15 }]);
+
+            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () => Task.FromResult("the walk M.Right.16"), TimeSpan.Zero, CancellationToken.None);
+
+            Assert.Equal("The walk to Sinjoh Ruins - Dialga's anchor ended on map 522, tile (15, 14), the walk M.Right.16; the anchor is map 522, tile (16, 14).", stop);
+            Assert.Empty(game.Macros);
+        }
+
+        [Fact]
+        public async Task Run_WalksTurnsSavesFlushes_InOrder()
+        {
+            Game game = new(FacingDown, Field, AfterTouch, AfterFirstA, AfterSecondA, AfterB);
+            int pressedBeforeTheWalk = -1;
+
+            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () =>
+            {
+                pressedBeforeTheWalk = game.Presses.Count;
+                return Task.FromResult("the walk M.Right.16;M.Down.14");
+            }, TimeSpan.Zero, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal(0, pressedBeforeTheWalk);
+            Assert.Equal([Up, Touch, A, A, B], game.Macros);
         }
     }
 }
