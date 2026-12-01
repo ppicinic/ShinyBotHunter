@@ -2,6 +2,7 @@ using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -35,6 +36,7 @@ namespace ShinyBotHunter.BotEvents
 
         private readonly IBot bot;
         private readonly StaticEncounterConfig config;
+        private readonly StaticLocation location;
         private readonly StaticEncounterConfig.Entry encounter;
         private readonly string walkMacro;
         private readonly (short X, short Y, Direction Facing) start;
@@ -43,11 +45,12 @@ namespace ShinyBotHunter.BotEvents
         private readonly ShinyAlertService shinyAlertService;
         private readonly BotService botService;
 
-        public HgssStaticEncounterEvent(IBot bot, StaticEncounterConfig config, StaticEncounterConfig.Entry encounter, string walkMacro,
-            short x, short y, Direction facing, IServiceProvider provider, BotService botService)
+        public HgssStaticEncounterEvent(IBot bot, StaticEncounterConfig config, StaticLocation location, StaticEncounterConfig.Entry encounter,
+            string walkMacro, short x, short y, Direction facing, IServiceProvider provider, BotService botService)
         {
             this.bot = bot;
             this.config = config;
+            this.location = location;
             this.encounter = encounter;
             this.walkMacro = walkMacro;
             this.start = (x, y, facing);
@@ -65,8 +68,8 @@ namespace ShinyBotHunter.BotEvents
             bool complete = false;
             try
             {
-                complete = await HuntAsync(gameState, bot, config, encounter, walkMacro, start,
-                    () => botService.StaticEncounterRefusalAsync(bot, encounter, cancellationToken),
+                complete = await HuntAsync(gameState, bot, config, location, encounter, walkMacro, start,
+                    () => botService.StaticEncounterRefusalAsync(bot, location, cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
                     p => shinyAlertService.NotifyTargetFoundAsync(p, "received"),
@@ -124,8 +127,8 @@ namespace ShinyBotHunter.BotEvents
         // The run: the save at Run, then the attempts. Null when the hunt completed, otherwise the sentence it stopped with.
         // The delegates are the boundaries a test cannot run (AGENTS rule 2): Run's live checks, the emulator's party read,
         // the encounter log, the alert and the caught record.
-        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, StaticEncounterConfig.Entry encounter,
-            string walkMacro, (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
+        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, StaticLocation location,
+            StaticEncounterConfig.Entry encounter, string walkMacro, (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
             TimeSpan postSave, CancellationToken ct)
         {
@@ -136,7 +139,7 @@ namespace ShinyBotHunter.BotEvents
                 await bot.WaitForMacroAsync(ct);
             };
             // The one place the macro is printed (FR-12).
-            Console.WriteLine($"[Static] {encounter.Name}: species {encounter.Species}, circle ({encounter.Spot[0]}, {encounter.Spot[1]}) on map {encounter.MapId}; " +
+            Console.WriteLine($"[Static] {location.Name}: species {encounter.Species}, circle ({encounter.Spot[0]}, {encounter.Spot[1]}) on map {location.Anchor.Map}; " +
                 $"walk from ({start.X}, {start.Y}) facing {start.Facing.ToString().ToLowerInvariant()}: {walkMacro}");
             try
             {
@@ -153,7 +156,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     attempt++;
                     Console.WriteLine($"[Static] attempt {attempt}");
-                    if (await WalkAsync(bot, encounter, walkMacro, WalkStale, ct) is { } walkStop)
+                    if (await WalkAsync(bot, location, encounter, walkMacro, WalkStale, ct) is { } walkStop)
                     {
                         return Stop(state, bot, walkStop);
                     }
@@ -172,7 +175,7 @@ namespace ShinyBotHunter.BotEvents
                     }
                     Console.WriteLine($"[Static] after the hand-over {after.ElapsedMilliseconds} ms, field free on map {await bot.Overworld.GetMapIdAsync(ct)}");
 
-                    var (mon, summaryStop) = await SummaryAsync(bot.State, addresses, press, encounter, readParty, MenuStale, ct);
+                    var (mon, summaryStop) = await SummaryAsync(bot.State, addresses, press, location, encounter, readParty, MenuStale, ct);
                     if (summaryStop is not null)
                     {
                         return Stop(state, bot, summaryStop);
@@ -186,13 +189,13 @@ namespace ShinyBotHunter.BotEvents
                         GameFileName = bot.GameFileName,
                     };
                     await addEncounter(persist);
-                    Console.WriteLine($"[Static] attempt {attempt}: {encounter.Name} species {mon!.Species}, pid {mon.PID:X8}, shinyValue {mon.ShinyValue}, shiny {mon.IsShiny}");
+                    Console.WriteLine($"[Static] attempt {attempt}: {location.Name} species {mon!.Species}, pid {mon.PID:X8}, shinyValue {mon.ShinyValue}, shiny {mon.IsShiny}");
 
                     if (mon.IsShiny)
                     {
                         await FinishAsync(bot, addresses, press, persist, alert, addCaught, MenuStale, postSave, ct);
                         CompleteState(state);
-                        Console.WriteLine($"[Static] Shiny {encounter.Name}. Saved.");
+                        Console.WriteLine($"[Static] Shiny {location.Name}. Saved.");
                         return null;
                     }
                     if (await ResetAsync(bot, addresses, config, start, checks, MenuStale, ct) is { } resetStop)
@@ -210,7 +213,8 @@ namespace ShinyBotHunter.BotEvents
 
         // Replays Run's walk, raced against the circle's script starting, which is the arrival (FR-5). The gate is the free
         // field, seen after the save or the reset. The event never searches: the macro is the parameter (FR-4).
-        internal static async Task<string?> WalkAsync(IBot bot, StaticEncounterConfig.Entry encounter, string walkMacro, TimeSpan stale, CancellationToken ct)
+        internal static async Task<string?> WalkAsync(IBot bot, StaticLocation location, StaticEncounterConfig.Entry encounter, string walkMacro, TimeSpan stale,
+            CancellationToken ct)
         {
             Stopwatch walk = Stopwatch.StartNew();
             bot.RunMacroString(walkMacro);
@@ -224,12 +228,12 @@ namespace ShinyBotHunter.BotEvents
             {
                 ushort map = await bot.Overworld.GetMapIdAsync(ct);
                 (short x, short y) = await bot.Overworld.GetPositionAsync(ct);
-                if (map == encounter.MapId && x == encounter.Spot[0] && y == encounter.Spot[1])
+                if (map == location.Anchor.Map && x == encounter.Spot[0] && y == encounter.Spot[1])
                 {
                     return DidNotRespond;
                 }
                 Direction facing = await bot.Overworld.GetFacingAsync(ct);
-                return $"The walk to {encounter.Name} ended on map {map}, tile ({x}, {y}), facing {facing.ToString().ToLowerInvariant()}; " +
+                return $"The walk to {location.Name} ended on map {map}, tile ({x}, {y}), facing {facing.ToString().ToLowerInvariant()}; " +
                     $"the circle is at ({encounter.Spot[0]}, {encounter.Spot[1]}).";
             }
             // The step that started the script was the macro's last, so nothing of it is left to wait for.
@@ -314,7 +318,7 @@ namespace ShinyBotHunter.BotEvents
         // the app's init function (FR-13), the summary by its init function with state 2, drawn. Slot 2 is read only once the
         // summary is on screen, as a player would see it.
         internal static async Task<(PokemonData? Mon, string? Stop)> SummaryAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
-            StaticEncounterConfig.Entry encounter, Func<Task<PokemonState>> readParty, TimeSpan stale, CancellationToken ct)
+            StaticLocation location, StaticEncounterConfig.Entry encounter, Func<Task<PokemonState>> readParty, TimeSpan stale, CancellationToken ct)
         {
             Stopwatch route = Stopwatch.StartNew();
             await press(Touch(encounter.PokemonTouch));
@@ -333,7 +337,7 @@ namespace ShinyBotHunter.BotEvents
             PokemonData mon = (await readParty()).PartyPokemon[1]!;
             if (mon.Species != encounter.Species)
             {
-                return (null, $"Party slot 2 is species {mon.Species}, not {encounter.Name}'s species {encounter.Species}.");
+                return (null, $"Party slot 2 is species {mon.Species}, not {location.Name}'s species {encounter.Species}.");
             }
             return (mon, null);
         }
