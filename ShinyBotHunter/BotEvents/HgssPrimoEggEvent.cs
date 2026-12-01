@@ -48,9 +48,13 @@ namespace ShinyBotHunter.BotEvents
         private readonly HgssEasyChatInput easyChat;
         private readonly HgssEggHatch hatch;
         private readonly NavigatorEvent navigator;
+        // A plan's hook (FR-29): true when the plan picks another step on this weekday and hour. Null outside a plan; set once here.
+        private readonly Func<DayOfWeek, int, bool>? endsAt;
 
-        public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, BotService botService)
+        public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, BotService botService,
+            Func<DayOfWeek, int, bool>? endsAt = null)
         {
+            this.endsAt = endsAt;
             this.bot = bot;
             this.phase = phase;
             this.location = location;
@@ -82,6 +86,11 @@ namespace ShinyBotHunter.BotEvents
                     return complete ? unsaved.PokemonData : null;
                 }
                 await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                // FR-28: a plan's step reads the party when it begins; with no free slot it parks before anything is saved.
+                if (endsAt is not null && ParkOnFullParty(gameState, (await reader.GetPartyState(bot)).PartySize))
+                {
+                    return null;
+                }
                 // The walk in, the turn and the save (FR-17, FR-19); no reset before the first cycle (FR-20).
                 if (await HgssStaticStart.RunAsync(bot, addresses, location, async () =>
                 {
@@ -133,6 +142,12 @@ namespace ShinyBotHunter.BotEvents
                     }
 
                     await SoftResetAsync(cancellationToken);
+                    // FR-29: the plan is asked only here, back on the anchor after the reset and before Primo is talked to.
+                    if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, cancellationToken))
+                    {
+                        CompleteState(gameState);
+                        return null;
+                    }
                 }
             }
             finally
@@ -366,6 +381,30 @@ namespace ShinyBotHunter.BotEvents
             state.TargetPokemon = null;
             CompleteState(state);
             return null;
+        }
+
+        // FR-28: a full party parks the plan's step in Waiting with Start's sentence; nothing is pressed. True when parked.
+        internal static bool ParkOnFullParty(GameState state, int partySize)
+        {
+            if (partySize < 6)
+            {
+                return false;
+            }
+            Console.WriteLine($"[PrimoEgg] parked: {BotService.PartyFull(partySize)}");
+            state.SwapState(EventState.Waiting);
+            return true;
+        }
+
+        // FR-29 and FR-30: the live clock read after the reset, asked of the plan; presses nothing. True when another step is picked.
+        internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, CancellationToken ct)
+        {
+            var (weekday, hour, _) = await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
+            if (!endsAt((DayOfWeek)weekday, hour))
+            {
+                return false;
+            }
+            Console.WriteLine($"[PrimoEgg] after the reset the clock reads {(DayOfWeek)weekday} {hour}h; the plan picks another step");
+            return true;
         }
 
         // From Primo's tile to the pacing line (FR-8): the heal flow's return walk, with the line's tile as its destination.
