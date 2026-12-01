@@ -1,6 +1,6 @@
 # Spec: hunt plans and the milestone builder
 
-Status: Implemented on `feature/hunt-plans-milestones` (2026-11-25, epic #508); reworked there by the [milestone builder rework](milestone-builder-rework.md) (2026-11-27), whose end-of-feature QA ran on 2026-11-28 and 2026-11-29 (Evidence, "The rework"); then by the [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md) (2026-11-29), whose QA is still to run. See "As built", "What diverged" and "Evidence".
+Status: Implemented on `feature/hunt-plans-milestones` (2026-11-25, epic #508); reworked there by the [milestone builder rework](milestone-builder-rework.md) (2026-11-27), whose end-of-feature QA ran on 2026-11-28 and 2026-11-29 (Evidence, "The rework"); then by the [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md) (2026-11-29), whose QA ran on 2026-11-30. Merged to `main` in #611 on 2026-11-30 (`v0.1.4`). See "As built", "What diverged" and "Evidence".
 Last updated: 2026-11-29
 Owner: Phil
 Related: [research: the time mover](../research/time-mover.md) (the clock, the walk, the dashboard window), [research: the milestone builder](../research/milestone-builder.md) (the data, the encounter rule, the memory reads, the anchors, the name mapping), [headbutt research](../research/headbutt.md), [pathfinder spec](pathfinder-maps-flags-hms.md)
