@@ -53,7 +53,8 @@ const STARTS: { name: string; rules: ReturnType<typeof ruleOf>[]; default: Recor
   { name: 'QA Refuse Archived', rules: [ruleOf(step33({ phaseName: ARCHIVED }))], default: WAIT, sentence: `Rule 1: ${ARCHIVED} is archived.` },
   { name: 'QA Refuse Unticked', rules: [ruleOf(step33({ phaseName: UNTICKED }))], default: WAIT, sentence: `Rule 1: ${UNTICKED} is not ticked for ${HANDLE}.` },
   // BotService.StaticStepAsync through RefusedAsStepAsync (FR-26): BotService.PartyFull from the free-slot check on the save's
-  // six Pokémon, and BotService.StaticChoiceRefusal for a milestone at another location.
+  // six Pokémon, which comes after the received-egg check (#723), so the six must hold no Slugma or Slugma egg; and
+  // BotService.StaticChoiceRefusal for a milestone at another location.
   {
     name: 'QA Refuse Slugma', rules: [ruleOf(staticStep(SLUGMA, SLUGMA_CHOICE))], default: WAIT,
     sentence: 'Rule 1: Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'

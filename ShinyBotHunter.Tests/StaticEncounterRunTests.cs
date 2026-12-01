@@ -320,7 +320,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Primo_FullPartyIs400()
         {
-            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(218));
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(152));
 
             var result = await new BotController(service).StartAction(0, RunPrimo);
 
@@ -328,6 +328,62 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
             Assert.Contains("Party is full (6/6)", content.Content);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        // #723: a party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
+        [Fact]
+        public async Task Primo_SlugmaEggInParty_Is400BeforeAnythingStarts()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(218, egg: true));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
+        }
+
+        [Fact]
+        public async Task Primo_HatchedSlugmaInParty_Is400()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(218));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
+        }
+
+        [Fact]
+        public async Task Primo_FiveAndAnEgg_IsTheReceivedSentenceNotPartyFull()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(218, egg: true));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
+        }
+
+        // #723: at a plan's Start a party that could not be read is refused with the step's label, as the trio's Run is; at Run
+        // it is not, because the event reads the party again before anything is pressed.
+        [Fact]
+        public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => BotService.RefusedAsStepAsync<int>("Rule 1",
+                () => BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
+                    ? throw new InvalidOperationException(refusal)
+                    : Task.FromResult(0)));
+
+            Assert.Equal("Rule 1: The party could not be read; try again once the game is in the field.", ex.Message);
+        }
+
+        [Fact]
+        public void ReceivedEggRefusal_UnreadAtRunRefusesNothing()
+        {
+            Assert.Null(BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: false));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ReceivedEggRefusal_ASlugmaIsRefusedAndOtherwiseNothing(bool planStart)
+        {
+            PokemonState slugma = new() { PartySize = 2, PartyPokemon = [new PokemonData { Species = 25 }, new PokemonData { Species = 218 }, null, null, null, null] };
+            PokemonState none = new() { PartySize = 1, PartyPokemon = [new PokemonData { Species = 25 }, null, null, null, null, null] };
+
+            Assert.Equal(HgssPrimoEggEvent.Received, BotService.ReceivedEggRefusal(slugma, Location("Slugma (Primo's egg)"), planStart));
+            Assert.Null(BotService.ReceivedEggRefusal(none, Location("Slugma (Primo's egg)"), planStart));
         }
 
         [Fact]

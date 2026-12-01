@@ -86,19 +86,13 @@ namespace ShinyBotHunter.BotEvents
                     return complete ? unsaved.PokemonData : null;
                 }
                 await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
-                // FR-28: a plan's step reads the party when it begins; with no free slot it parks before anything is saved.
-                if (endsAt is not null && ParkOnFullParty(gameState, (await reader.GetPartyState(bot)).PartySize))
-                {
-                    return null;
-                }
-                // The walk in, the turn and the save (FR-17, FR-19); no reset before the first cycle (FR-20).
-                if (await HgssStaticStart.RunAsync(bot, addresses, location, async () =>
+                if (await StartAsync(gameState, bot, addresses, reader, location, endsAt is not null, async () =>
                 {
                     Console.WriteLine($"[PrimoEgg] walking to the anchor at map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}) through the navigator");
                     return $"the navigator in {await NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}";
-                }, TimeSpan.FromMilliseconds(PostSaveDelayMs), cancellationToken) is { } startStop)
+                }, TimeSpan.FromMilliseconds(PostSaveDelayMs), cancellationToken) is not null)
                 {
-                    throw new InvalidOperationException(startStop);
+                    return null;
                 }
                 ushort trainerId = await ReadTrainerIdAsync(bot, addresses, cancellationToken);
                 ushort[] password = PrimoPassword.Encode(trainerId, config.Egg);
@@ -380,6 +374,46 @@ namespace ShinyBotHunter.BotEvents
             await Task.Delay(postSave, CancellationToken.None);
             state.TargetPokemon = null;
             CompleteState(state);
+            return null;
+        }
+
+        // #723: a party that already holds Primo's egg, or what hatched from it, means this game has had it, and saving it keeps
+        // that. Start's refusal, the event's stop and a plan step's park.
+        internal const string Received = "The party holds a Slugma or a Slugma egg, so this game has already had Primo's egg and the bot will not save it. " +
+            "Close the emulator (Cancel on its entry until it closes), start it again with Launch Bot + Continue to load the last save, and press Run. " +
+            "A Slugma that is not Primo's goes in the PC first.";
+
+        // The sentence when any party member is the species, egg or hatched; otherwise null.
+        internal static string? AlreadyReceived(PokemonState party, int species)
+            => Enumerable.Range(0, party.PartySize).Any(i => party.PartyPokemon[i]!.Species == species) ? Received : null;
+
+        // Everything before the first cycle, from one party read: a game that already had the egg stops at Run and parks a
+        // plan's step in Waiting; then FR-28's full party, plan only; then the walk in, the turn and the save (FR-17, FR-19),
+        // with no reset before the first cycle (FR-20). Nothing is pressed before the walk. Null when saved on the anchor,
+        // otherwise the sentence a plan's step parked with; a failed read and the start's stop throw.
+        internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
+            Func<Task<string>> walk, TimeSpan postSave, CancellationToken ct)
+        {
+            PokemonState party = await reader.GetPartyState(bot);
+            if (AlreadyReceived(party, location.Species) is { } received)
+            {
+                if (!inPlan)
+                {
+                    throw new InvalidOperationException(received);
+                }
+                Console.WriteLine($"[PrimoEgg] parked: {received}");
+                state.SwapState(EventState.Waiting);
+                return received;
+            }
+            // FR-28: a plan's step reads the party when it begins; with no free slot it parks before anything is saved.
+            if (inPlan && ParkOnFullParty(state, party.PartySize))
+            {
+                return BotService.PartyFull(party.PartySize);
+            }
+            if (await HgssStaticStart.RunAsync(bot, a, location, walk, postSave, ct) is { } startStop)
+            {
+                throw new InvalidOperationException(startStop);
+            }
             return null;
         }
 

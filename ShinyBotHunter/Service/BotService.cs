@@ -444,6 +444,11 @@ namespace ShinyBotHunter.Service
             }
             if (!complete)
             {
+                // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+                if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: true) is { } refusal)
+                {
+                    throw new InvalidOperationException(refusal);
+                }
                 await EnsurePartyHasRoomForEggAsync(pos);
             }
             return (location, complete);
@@ -691,9 +696,14 @@ namespace ShinyBotHunter.Service
         // Static Encounter's egg branch: Primo's tile is the location's anchor.
         private async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(string phase, StaticLocation location, int pos)
         {
+            IBot bot = slots.Entries[pos].Bot!;
+            // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+            if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: false) is { } refusal)
+            {
+                throw new InvalidOperationException(refusal);
+            }
             await EnsurePartyHasRoomForEggAsync(pos);
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
-            IBot bot = slots.Entries[pos].Bot!;
             var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
@@ -853,6 +863,13 @@ namespace ShinyBotHunter.Service
                 throw new InvalidOperationException(PartyFull(party.Count));
             }
         }
+
+        // #723: a game whose party already holds Primo's egg, or its Slugma, is refused before anything starts. At a plan's Start
+        // a failed or empty read is refused too, as the trio's is: a wild step, or the walk to Primo, saves on a shiny before the
+        // event reads the party. At Run it refuses nothing: the event reads the party again before anything is pressed and stops
+        // on a failed read.
+        internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
+            => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
 
         // The full-party sentence, for Start and for a plan's Static Encounter step when it begins (FR-28).
         internal static string PartyFull(int count)

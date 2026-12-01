@@ -33,7 +33,7 @@ These three cannot be a step of a plan: the Mystri Stage cannot be walked to fro
 4. **The event Arceus (a fateful encounter), or an Arceus met at the Hall of Origin in Diamond, Pearl or Platinum.** That is what the bot checks at **Run**. A Hall of Origin Arceus that was traded passes that check, but the circle does not respond to it, and the hunt then stops with "The circle did not respond. This save has already received this Pokémon, or this Arceus has been used."
 5. **That Arceus not already used for this Pokémon on this save.**
 
-**The bot saves once when the hunt starts**, after its checks, on tile (16, 14) facing up, so every soft reset comes back to the same place. Your save file changes. It is the save you would make yourself; keep a copy first if you want the file as it was.
+**The bot saves once when the hunt starts**, after its checks, on tile (16, 14) facing up, so every soft reset comes back to the same place. Your save file changes. It is the save you would make yourself; keep a copy first if you want the file as it was. So do not press **Run** in a game where the Pokémon was already taken from the circle and then put away without saving: the bot does not check for that, and its save would keep that game.
 
 ## Start the hunt
 
