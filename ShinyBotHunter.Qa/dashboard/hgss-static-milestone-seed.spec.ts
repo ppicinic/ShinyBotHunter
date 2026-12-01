@@ -18,12 +18,13 @@ const SLUGMA = "Slugma (Primo's egg)"
 // PhaseEditorTab.staticAnchorLine, with each location's Anchor and Facing from Data/HGSS/static-encounters.json.
 const STAGE_ANCHOR = 'Anchor: map 522 (16, 14), facing up, from the game data'
 const PRIMO_ANCHOR = 'Anchor: map 158 (12, 12), facing up, from the game data'
-// The Static section of GET milestones/HGSS/locations, in its order (PhaseMetadataController.GetLocations sorts a kind by
-// name): Milestone.Id `<map>-static-<species>`, and static-encounters.json's Name.
+// The Static section of GET milestones/HGSS/locations, in its order: PhaseMetadataController.GetLocations sorts a kind by
+// name but gives a static entry the key "", so the stable sort keeps static-encounters.json's order (#720). Milestone.Id
+// `<map>-static-<species>`, and the file's Name.
 const STATICS = [
   { id: '522-static-483', name: LOCATIONS[DIALGA], species: 483, anchor: STAGE_ANCHOR },
-  { id: '522-static-487', name: LOCATIONS[GIRATINA], species: 487, anchor: STAGE_ANCHOR },
   { id: '522-static-484', name: LOCATIONS[PALKIA], species: 484, anchor: STAGE_ANCHOR },
+  { id: '522-static-487', name: LOCATIONS[GIRATINA], species: 487, anchor: STAGE_ANCHOR },
   { id: '158-static-218', name: LOCATIONS[SLUGMA], species: 218, anchor: PRIMO_ANCHOR }
 ]
 // BotService.StaticChoiceRefusal and EncounterTypeRefusal.
