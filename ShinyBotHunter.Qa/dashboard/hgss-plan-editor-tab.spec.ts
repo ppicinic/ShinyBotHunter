@@ -1,8 +1,9 @@
 // hgss-plan-editor-tab (docs/specs/milestone-builder-rework.md, "Plans, as the owner redefined them"; #621 R8c1): the
 // Admin > Plan Editor tab with no emulator. A new HGSS plan with a Night rule and a default, each a whole Wild Encounter
 // hunt; its stored body read back; the form as saved on reselect; a Wait rule; Up and Down; the taken name; rename and
-// delete; the server's refusal sentences in the tab; and what a step's milestone and action selects offer.
-// Run line: `npx playwright test hgss-plan-editor-tab`.
+// delete; the server's refusal sentences in the tab; and what a step's milestone and action selects offer, a Static
+// Encounter step's included (docs/specs/static-encounter-milestones.md, "Plan steps": its fields, the Sinjoh choices greyed,
+// the fill on a pick and the hint line). Run line: `npx playwright test hgss-plan-editor-tab`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import { assertLocalStores, putMilestone, putPlan, shutdown, startFrame, teardown, type Frame, type Game } from './milestones'
@@ -17,6 +18,24 @@ const R32 = 'QA Route 32'
 const ARCHIVED = 'QA Plan Archived'
 // A file no bot runs: QA Route 32 is ticked for it only, and the editor offers it anyway.
 const OTHER_FILE = 'HG-PlanTabOther'
+// At Violet City - Primo's Slugma Egg and Sinjoh Ruins - Dialga (Milestone.Id `<map>-static-<species>`).
+const SLUGMA = 'QA Plan Slugma'
+const DIALGA = 'QA Plan Dialga'
+// GET plans/steps: Plan.StepActions in its order (HuntPlan.cs).
+const STEP_ACTIONS = ['Wild Encounter', 'Static Encounter', 'Wait']
+// The Static Encounter step's choices select: ActionParamFields' "Select..." option, then PlanEditorTab.stepSchemas' choices in
+// GET milestones/HGSS/locations' order (Data/HGSS/static-encounters.json), each one that cannot be walked to greyed and read
+// "<choice> - cannot be walked to" (ActionParamFields.listedChoices): [value, text, disabled].
+const STATIC_CHOICES = [
+  ['', 'Select...', false],
+  ['Dialga (Sinjoh Ruins)', 'Dialga (Sinjoh Ruins) - cannot be walked to', true],
+  ['Palkia (Sinjoh Ruins)', 'Palkia (Sinjoh Ruins) - cannot be walked to', true],
+  ['Giratina (Sinjoh Ruins)', 'Giratina (Sinjoh Ruins) - cannot be walked to', true],
+  ["Slugma (Primo's egg)", "Slugma (Primo's egg)", false]
+]
+// PlanEditorTab's plan-static-hint, shown while any step is a Static Encounter.
+const STATIC_HINT = "A Static Encounter step walks to Primo, saves on the anchor and hatches eggs. It can leave only after a cycle's reset, " +
+  'so a rule can run up to one cycle (about 14 minutes) late.'
 
 type Stored = { status: number; json: any }
 async function stored(game: Game, name: string): Promise<Stored> {
@@ -43,6 +62,8 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect((await putMilestone({ game: 'HGSS', name: R30, location: '34-land', gameFiles: [], archived: false })).status, `save ${R30}`).toBe(200)
     expect((await putMilestone({ game: 'HGSS', name: R32, location: '36-land', gameFiles: [OTHER_FILE], archived: false })).status, `save ${R32}`).toBe(200)
     expect((await putMilestone({ game: 'HGSS', name: ARCHIVED, location: '34-land', gameFiles: [], archived: true })).status, `save ${ARCHIVED}`).toBe(200)
+    expect((await putMilestone({ game: 'HGSS', name: SLUGMA, location: '158-static-218', gameFiles: [], archived: false })).status, `save ${SLUGMA}`).toBe(200)
+    expect((await putMilestone({ game: 'HGSS', name: DIALGA, location: '522-static-483', gameFiles: [], archived: false })).status, `save ${DIALGA}`).toBe(200)
     // The tab saves these names itself. putPlan claims a name for the teardown before its PUT, and fails on a name this run did
     // not make; this body (a default with no milestone) is refused, so nothing is stored and the tab's new plan is new.
     for (const name of [PLAN, RENAMED, BAD]) {
@@ -55,7 +76,14 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
 
     // The tab mounts on its click and reads the metadata then, so after the fixtures.
     const metadata = (await (await fetch(`${API}/metadata`)).json()) as { games: Record<string, { phases: { name: string; archived: boolean; location: string | null }[] }> }
-    const offered = metadata.games.HGSS.phases.filter((p) => !p.archived).map((p) => p.name).sort()
+    const locations = (await (await fetch(`${API}/milestones/HGSS/locations`)).json()) as { id: string; modality: string; static?: { walkable: boolean } | null }[]
+    const at = (p: { location: string | null }): (typeof locations)[number] | undefined => locations.find((l) => l.id === p.location)
+    const live = metadata.games.HGSS.phases.filter((p) => !p.archived)
+    // ActionParamFields.offeredMilestones: a Wild Encounter step lists every milestone but those at a static location; a Static
+    // Encounter step lists those and the ones with no location (or one the locations do not hold), except a static location
+    // that cannot be walked to, which PlanEditorTab.editorMilestones leaves out of every step.
+    const offered = live.filter((p) => at(p)?.modality !== 'Static').map((p) => p.name).sort()
+    const staticOffered = live.filter((p) => at(p) === undefined || (at(p)!.modality === 'Static' && at(p)!.static?.walkable !== false)).map((p) => p.name).sort()
     await admin.getByRole('button', { name: 'Plan Editor', exact: true }).click()
     const tab = (id: string): Locator => admin.getByTestId(id)
     // getByTestId matches the whole id, so plan-rule-1 is the first rule's container and never plan-rule-up.
@@ -71,13 +99,37 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     await tab('plan-game').selectOption('HGSS')
     await expect(select, 'a new plan is open').toHaveValue('', { timeout: 30_000 })
 
-    // A step's selects: every non-archived HGSS milestone whatever its ticks, no Incomplete only, Wild Encounter and Wait.
-    expect((await values(milestone(deflt))).sort(), '"every non-archived HGSS milestone whatever its ticks"').toEqual(offered)
+    // A step's selects: every non-archived HGSS milestone whatever its ticks but those at a static location, no Incomplete
+    // only; the actions GET plans/steps sends.
+    expect((await values(milestone(deflt))).sort(), '"every non-archived HGSS milestone whatever its ticks", none at a static location').toEqual(offered)
     expect(offered, `${R32}, ticked only for ${OTHER_FILE}, is offered`).toContain(R32)
     expect(offered, `"not an archived one": ${ARCHIVED}`).not.toContain(ARCHIVED)
+    expect(offered, `${SLUGMA}, at a static location, is offered to a Wild Encounter step`).not.toContain(SLUGMA)
     await expect(admin.getByText('Incomplete only'), '"shows no Incomplete only"').toHaveCount(0)
-    expect(await values(deflt.getByTestId('plan-step-action')), '"the action select offers Wild Encounter and Wait only"').toEqual(['Wild Encounter', 'Wait'])
+    expect(await values(deflt.getByTestId('plan-step-action')), 'the action select: GET plans/steps').toEqual(STEP_ACTIONS)
+    await expect(tab('plan-static-hint'), 'the Static Encounter hint with no such step').toHaveCount(0)
     await shotAll('01-new-plan', pages)
+
+    // A Static Encounter step: its two fields, the milestones at Primo's egg and with no location, the Sinjoh choices greyed,
+    // the fill on a pick (ActionParamFields.launchFill) and the hint; then removed, so the plan below is as before.
+    await tab('plan-add-rule').click()
+    await rule(1).getByTestId('plan-step-action').selectOption('Static Encounter')
+    await expect(tab('plan-static-hint'), 'the Static Encounter hint').toHaveText(STATIC_HINT)
+    await expect(rule(1).locator('[data-testid^="param-"]'), 'the Static Encounter step\'s fields').toHaveCount(2)
+    const choices = field(rule(1), 'StaticEncounter').locator('select')
+    await expect(choices, 'the Static Encounter choice before a pick').toHaveValue('')
+    expect(await choices.locator('option').evaluateAll((os) => os.map((o) => [(o as HTMLOptionElement).value, (o.textContent ?? '').trim(), (o as HTMLOptionElement).disabled])),
+      'the Static Encounter choices: the Sinjoh ones greyed').toEqual(STATIC_CHOICES)
+    expect((await values(milestone(rule(1)))).sort(), 'the Static Encounter step\'s milestones').toEqual(staticOffered)
+    expect(staticOffered, `${SLUGMA}, at Primo's egg, is offered to a Static Encounter step`).toContain(SLUGMA)
+    expect(staticOffered, `${DIALGA}, at a stage that cannot be walked to, is offered`).not.toContain(DIALGA)
+    expect(staticOffered, `${R30}, at a land location, is offered to a Static Encounter step`).not.toContain(R30)
+    await milestone(rule(1)).selectOption(SLUGMA)
+    await expect(choices, `the pick of ${SLUGMA} fills its choice`).toHaveValue("Slugma (Primo's egg)")
+    await shotAll('01b-static-step', pages)
+    await rule(1).getByTestId('plan-rule-remove').click()
+    await expect(rule(1), 'the Static Encounter rule removed').toHaveCount(0)
+    await expect(tab('plan-static-hint'), 'the Static Encounter hint after the rule\'s removal').toHaveCount(0)
 
     // A pick fills Encounter Type and the range from the milestone's generated spot (A-5): Route 30 - Grass runs left-right 4,
     // Route 32 - Grass left-right 3.
