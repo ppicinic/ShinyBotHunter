@@ -4,32 +4,35 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readMemory, readU32, repoDir, runDir, shotAll,
+  dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
+import { assertLocalStores, stageCopy, teardown } from './milestones'
+import { ACTION, readSaveCounter, SAVED } from './static'
 
-// A throwaway copy of hgss.qa-primo (ROM and save), made here and deleted in the finally: the bot saves on it.
-const SOURCE_ROM = 'SS-Slugma-Room'
-const ROM = 'SS-Slugma-Shiny'
-const ROMS = 'C:\\ROMs'
-const SAVERAM = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM')
-const SOURCE_SAVE = path.join(SAVERAM, `${SOURCE_ROM}.SaveRAM`)
-const ROM_COPY = path.join(ROMS, `${ROM}.nds`)
-const SAVE = path.join(SAVERAM, `${ROM}.SaveRAM`)
+// A throwaway HeartGold copy under its own handle, staged here and removed by the teardown: the bot saves on it. The shiny is
+// forced by rewriting the egg's PID for the egg's own TID/SID, so it depends on no save's trainer ID or seed, and the
+// scenario moves off SoulSilver (plan approval on #705, answer 3). The save, hgss.qa-primo-outside, made by the orchestrator
+// from hgss.qa-route32: Violet City (game map 73) at (469, 258), five Pokémon, the Slugma egg flag 0x15B clear, no Repel
+// steps left, the field free. The bot walks in to Primo and saves there before the first cycle (FR-17, FR-19).
+const ROM = 'HG-PrimoShiny'
+const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const ANCHOR_ADDR = 0x21d4158
 const Y_ADDR = 0x21da6fc
 // The party, from the anchor: count at -0x23F44, records of 0xEC bytes from -0x23F40 (the spike's egg.py).
 const PARTY_COUNT_OFFSET = -0x23f44
 const PARTY_OFFSET = -0x23f40
 const EGG_SLOT = 5
-const TID = 60647
-const SID = 55034
+// The trainer ID: [[anchor] + 0x0C] + 0x84, u16 (HgssPrimoEggEvent.ReadTrainerIdAsync: SaveDataOffset, TrainerIdOffset).
+const SAVE_DATA_OFFSET = 0x0c
+const TRAINER_ID_OFFSET = 0x84
 const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 const API = 'http://localhost:5000/api'
-const ACTION = 'HGSS Primo Egg'
 const PHASE = 'Primo Slugma'
+// Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
+const CHOICE = "Slugma (Primo's egg)"
 const MINUTE = 60 * 1000
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -77,26 +80,18 @@ function mongo(uri: string, script: string): any {
 }
 const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${ROM}' }`
 
-test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walks and hatches it, alert, catch, Complete, save', async () => {
+test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'s PID rewritten in party RAM, the hunt walks and hatches it, alert, catch, Complete, save', async () => {
   test.setTimeout(40 * MINUTE)
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
-  // Before the try, so the finally block never kills an emulator or deletes a copy this run did not make.
+  // Before the try, so the finally block never closes an emulator or deletes a copy this run did not make.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  expect(fs.existsSync(path.join(ROMS, `${SOURCE_ROM}.nds`)), `missing ${SOURCE_ROM}.nds in ${ROMS}`).toBe(true)
-  expect(fs.existsSync(SOURCE_SAVE), `missing ${SOURCE_SAVE}`).toBe(true)
+  assertLocalStores()
   const { pg, discordToken, channel, mongoUri } = settings()
   try {
-    // 1. The throwaway copy, after any left by an earlier run.
-    for (const stale of [ROM_COPY, SAVE, SAVE + '.bak']) {
-      if (fs.existsSync(stale)) {
-        fs.rmSync(stale)
-        step(`deleted stale ${stale}`)
-      }
-    }
-    fs.copyFileSync(path.join(ROMS, `${SOURCE_ROM}.nds`), ROM_COPY)
-    fs.copyFileSync(SOURCE_SAVE, SAVE)
-    step(`copy made: ${ROM}.nds, ${ROM}.SaveRAM sha256 ${sha256(SAVE)} (source ${sha256(SOURCE_SAVE)})`)
+    // 1. The throwaway copy, before the backend scans the ROMs. The staged SaveRAM is the reference: the bot saves on it.
+    stageCopy(ROM, { rom: 'HG-Route32.nds', save: 'hgss.qa-primo-outside' })
+    const pristine = sha256(SAVE)
 
     // 2. The catches already recorded for the copy, since a CaughtPokemon document has no timestamp.
     const caughtBefore = mongo(mongoUri, `print(db.CaughtPokemon.countDocuments(${caughtFilter}))`) as number
@@ -123,20 +118,25 @@ test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walk
     await expect(launch.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 5 * 60 * 1000 })
     startEmulatorRecorder()
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
+    const trainerId = await readU16((await readU32((await readU32(ANCHOR_ADDR)) + SAVE_DATA_OFFSET)) + TRAINER_ID_OFFSET)
+    step(`${ROM}: trainer ID ${trainerId} from RAM`)
     await shotAll('01-launched', pages)
     await picker.click()
     await card.getByTestId('param-PhaseName').locator('select').selectOption(PHASE)
+    await card.getByTestId('param-StaticEncounter').locator('select').selectOption(CHOICE)
     const runStart = new Date().toISOString()
     await card.getByRole('button', { name: 'Run', exact: true }).click()
     await expect(picker).toHaveCount(0, { timeout: 30_000 })
-    step(`HGSS Primo Egg started at ${runStart}`)
+    step(`${ACTION} ${CHOICE} started at ${runStart}`)
 
-    // 5. The rewrite window: after "outcome 5" (message 18, before GiveEgg) and before the event's party read.
-    const outcomeDeadline = Date.now() + 3 * MINUTE
+    // 5. The rewrite window: after "outcome 5" (message 18, before GiveEgg) and before the event's party read. Before it,
+    // the walk in (about 14 s), the save at Primo (up to 17.1 s of write, then the 10 s post-save wait) and Primo's two
+    // prompts (51 s in the spike).
+    const outcomeDeadline = Date.now() + 5 * MINUTE
     let outcome: string | undefined
     while (!(outcome = backendLines(/\[PrimoEgg\] outcome/)[0])) {
       expect(crashed(), 'the event crashed; see backend.log').toEqual([])
-      if (Date.now() > outcomeDeadline) throw new Error('no "[PrimoEgg] outcome" line within 3 min')
+      if (Date.now() > outcomeDeadline) throw new Error('no "[PrimoEgg] outcome" line within 5 min')
       await sleep(100)
     }
     const windowStart = Date.now()
@@ -155,7 +155,7 @@ test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walk
     }, { timeout: 10_000, intervals: [50] }).toBe(true)
     const egg = decodeMon(old)
     step(`slot 6 as given: ${show(egg)}`)
-    expect([egg.tid, egg.sid], 'the egg\'s own TID/SID').toEqual([TID, SID])
+    expect(egg.tid, 'the egg\'s own TID is not the trainer ID').toBe(trainerId)
 
     // 5b. The shiny record, checked before anything is written.
     const newPid = shinyPidKeepingLow(egg.pid, egg.tid, egg.sid)
@@ -202,6 +202,19 @@ test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walk
       { message: 'the event is not Complete', timeout: 2 * MINUTE, intervals: [2000] }).toBe('Complete')
     for (const line of backendLines(/\[PrimoEgg\] (Hatched|Shiny)/)) step(`backend: ${line.trim()}`)
     await shotAll('04-complete', pages)
+
+    // 7a. One save at Primo before the cycle (HgssStaticStart.RunAsync); the shiny's save (HgssPrimoEggEvent.SaveShinyAsync)
+    // logs nothing when it succeeds and "[PrimoEgg] parked: ..." when a gate fails, so its save is read as the save counter
+    // one past the anchor save's, with the bot Complete (FR-20a).
+    const saves = backendLines(SAVED)
+    expect(saves.length, 'not exactly one save at the anchor').toBe(1)
+    const anchorSave = SAVED.exec(saves[0])!.slice(1).map(Number)
+    expect(anchorSave.slice(0, 3), 'the save line: not Primo\'s tile').toEqual([158, 12, 12])
+    // HgssPrimoEggEvent.SaveShinyAsync, a gate that failed.
+    expect(backendLines(/\[PrimoEgg\] parked: /), 'the shiny\'s save parked').toEqual([])
+    const shinySave = await readSaveCounter()
+    step(`save counter after the shiny's save: ${shinySave} (the anchor save's ${anchorSave[3]})`)
+    expect(shinySave, 'the shiny\'s save did not raise the save counter by one').toBe(anchorSave[3] + 1)
 
     // 8. Discord: the shiny channel's latest message is the Slugma alert, sent after the Run.
     let title = 'none'
@@ -260,7 +273,7 @@ test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walk
 
     // 12. The in-game save on the copy: a record starting with the new PID, a hatched Slugma, checksum valid.
     const saved = fs.readFileSync(SAVE)
-    expect(saved.equals(fs.readFileSync(SOURCE_SAVE)), 'the copy\'s SaveRAM was not written').toBe(false)
+    expect(sha256(SAVE), 'the copy\'s SaveRAM was not written').not.toBe(pristine)
     const found: Mon[] = []
     for (let at = 0; at + MON_SIZE <= saved.length; at += 4) {
       if (saved.readUInt32LE(at) !== newPid) continue
@@ -270,24 +283,7 @@ test('HGSS Primo Egg shiny: the egg\'s PID rewritten in party RAM, the hunt walk
     }
     expect(found.length, 'no hatched Slugma with the new PID in the copy\'s SaveRAM').toBeGreaterThan(0)
   } finally {
-    // The backend first, so it cannot drive the emulator further; then keep the copy's save as evidence and delete the copy.
-    if (backend && backend.exitCode === null) killTree(backend.pid!)
-    await stopRecorder()
-    if (app) await app.close().catch(() => undefined)
-    if (emuHawkRunning()) killEmuHawk()
-    for (const file of [SAVE, SAVE + '.bak']) {
-      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
-    }
-    for (const file of [ROM_COPY, SAVE, SAVE + '.bak']) {
-      if (fs.existsSync(file)) {
-        fs.rmSync(file)
-        step(`deleted ${file}`)
-      }
-    }
-    // Never loaded by this run.
-    if (fs.existsSync(SOURCE_SAVE + '.bak')) {
-      const same = fs.readFileSync(SOURCE_SAVE).equals(fs.readFileSync(SOURCE_SAVE + '.bak'))
-      step(`${SOURCE_ROM} SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (sha256 ${sha256(SOURCE_SAVE)})`)
-    }
+    // Leaves nothing running and unstages the copy (its end-state SaveRAM and .bak kept in the run folder).
+    await teardown({ backend, app })
   }
 })
