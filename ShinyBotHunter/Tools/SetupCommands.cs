@@ -81,6 +81,21 @@ namespace ShinyBotHunter.Tools
                     }
                     new RsMilestoneProcessor(args[1], args[2]).Generate();
                     return true;
+                case "--repairrsspecies":
+                    if (args.Length < 2)
+                    {
+                        Console.Error.WriteLine("Usage: --repairrsspecies <cutoff> [--apply]");
+                        Environment.ExitCode = 1;
+                        return true;
+                    }
+                    var repairConfig = new ConfigurationBuilder()
+                        .AddJsonFile("appsettings.json", optional: false)
+                        .AddUserSecrets<Startup>()
+                        .Build();
+                    // No offset in the cut-off means local time.
+                    var cutoff = DateTimeOffset.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+                    await RsSpeciesRepair.RunAsync(repairConfig, cutoff, args.Skip(2).Contains("--apply"));
+                    return true;
                 default:
                     return false;
             }
