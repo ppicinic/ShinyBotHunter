@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, StaticLocation, TreeOption } from '../../types/api'
 import type { Draft } from './PhaseEditorTab'
 import {
-  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, staticAnchorLine, toggleFile,
+  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, staticAnchorLine,
+  staticEncounterLine, toggleFile,
   treeLine, treeRow, versionsOf
 } from './PhaseEditorTab'
 
@@ -184,6 +185,12 @@ describe('staticAnchorLine', () => {
   it('the data\'s tile and facing, from the game data', () => {
     expect(staticAnchorLine(entry(158, 12, 12))).toBe('Anchor: map 158 (12, 12), facing up, from the game data')
     expect(staticAnchorLine(entry(522, 16, 14))).toBe('Anchor: map 522 (16, 14), facing up, from the game data')
+  })
+
+  it("Bot Control's line names the chosen encounter's tile, or asks for one", () => {
+    expect(staticEncounterLine(entry(522, 16, 14)))
+      .toBe('Anchor: map 522 (16, 14), facing up, from the game data. The bot walks there and saves before the first attempt.')
+    expect(staticEncounterLine(undefined)).toBe('Pick an encounter to see where the hunt starts.')
   })
 })
 

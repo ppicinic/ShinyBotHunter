@@ -90,6 +90,11 @@ export function staticAnchorLine(s: StaticLocation): string {
   return `Anchor: ${tile(s.anchor)}, facing ${s.facing.toLowerCase()}, from the game data`
 }
 
+// Bot Control's line under the Static Encounter drop-down: where the chosen encounter's hunt starts, or a prompt with none chosen.
+export function staticEncounterLine(s: StaticLocation | undefined): string {
+  return s ? `${staticAnchorLine(s)}. The bot walks there and saves before the first attempt.` : 'Pick an encounter to see where the hunt starts.'
+}
+
 type AnchorHow = 'leftRight' | 'upDown' | 'spin'
 
 // The Set anchor here query: a run on one axis with the range, or a spin with none.
