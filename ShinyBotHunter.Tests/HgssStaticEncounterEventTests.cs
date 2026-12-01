@@ -38,6 +38,14 @@ namespace ShinyBotHunter.Tests
         // The pathfinder's macro to Dialga's circle from (16, 14) facing up.
         private const string WalkMacro = "M.Left.12.35497716;M.Down.15.35497724";
 
+        // A walk to the anchor (16, 14) from (14, 13); any macro works, because the bot's presses move the player.
+        private const string AnchorWalk = "M.Right.16.35497716;M.Down.14.35497724";
+
+        // The gated save's presses (HgssStaticStart).
+        private const string SaveTouch = "S.125.75.3";
+        private const string SaveA = "W.5;H.A.6";
+        private const string SaveB = "W.5;H.B.6";
+
         public HgssStaticEncounterEventTests()
         {
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
@@ -458,8 +466,43 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot[] AfterTheWalk = [Free, Script(null), Script(MenuChoice)];
 
-        // Before any press, after the save, after the walk.
-        private static readonly GameSnapshot[][] ToTheCircle = [[Free], [Free], AfterTheWalk];
+
+        // The save's direct read, moved by its presses as reading 3 has it: the touch opens the save app at 4, the first A
+        // moves it to 7, the second A raises the counter, flips the last good sector and frees the app.
+        private sealed class SaveBytes
+        {
+            public uint Counter { get; private set; } = 22;
+            public ushort Sector { get; private set; } = 1;
+            public uint? App { get; private set; }
+            // False for a second A the game never takes.
+            public bool CounterRises { get; init; } = true;
+
+            public void Press(string macro)
+            {
+                if (macro == SaveTouch) App = 4;
+                else if (macro == SaveA && App == 4) App = 7;
+                else if (macro == SaveA && App == 7 && CounterRises)
+                {
+                    Counter++;
+                    Sector = 0;
+                    App = null;
+                }
+            }
+
+            public ChainBlockResult[] Read() =>
+            [
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(Counter)),
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(Sector)),
+                App is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(Table.SaveAppTaskFunction)),
+                App is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 3, BitConverter.GetBytes(App.Value)),
+            ];
+        }
+
+        // The save from a free field: after the touch, after the first A, after the second A (the idle start menu), after B.
+        private static readonly GameSnapshot[][] ThroughTheSave = [[StartMenuAt(7)], [StartMenuAt(7)], [StartMenu], [Free]];
+
+        // On the anchor facing up: before any press, through the save, after the walk.
+        private static readonly GameSnapshot[][] ToTheCircle = [[Free], .. ThroughTheSave, AfterTheWalk];
 
         // After the Yes, after the cutscene's A at the arrow, after the nickname's No.
         private static readonly GameSnapshot[][] ThroughTheHandOver =
@@ -521,29 +564,35 @@ namespace ShinyBotHunter.Tests
             return config;
         }
 
-        // A bot standing where the walk was made from, whose snapshots follow its presses and whose party count is the given
-        // one. Its profile's map service is empty, so a search would throw.
-        private static FakeBot HuntingBot(List<string> presses, PressedReader reader, int partyCount)
+        // A bot on the anchor facing up unless the test stands it elsewhere, whose snapshots and save bytes follow its presses,
+        // and whose party count is the given one. moved sees each press with the memory, to move the player. Its profile's map
+        // service is empty, so a search would throw.
+        private static FakeBot HuntingBot(List<string> presses, PressedReader reader, int partyCount, SaveBytes? save = null,
+            (int X, int Y, Direction Facing)? at = null, Action<string, FakeMemoryClient>? moved = null)
         {
+            save ??= new SaveBytes();
+            var (x, y, facing) = at ?? (16, 14, Direction.Up);
             FakeMemoryClient memory = new();
-            Stand(memory, 522, 16, 14, Direction.Up);
+            Stand(memory, 522, x, y, facing);
             return new FakeBot(Task.CompletedTask)
             {
                 Pressed = macro =>
                 {
                     presses.Add(macro);
+                    save.Press(macro);
+                    moved?.Invoke(macro, memory);
                     reader.Advance();
                 },
-                ChainBlocks = _ => [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
+                ChainBlocks = blocks => blocks.Count == 4 ? save.Read() : [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
                 State = reader,
                 Overworld = new HgssOverworldReader(memory, Table),
             };
         }
 
-        private static Task<string?> HuntAsync(GameState state, FakeBot bot, StaticEncounterConfig config, Boundaries? boundaries = null)
+        private static Task<string?> HuntAsync(GameState state, FakeBot bot, StaticEncounterConfig config, Boundaries? boundaries = null, string anchorWalk = "")
         {
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
-            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find(483), WalkMacro, (16, 14, Direction.Up),
+            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find(483), anchorWalk, WalkMacro,
                 boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"),
                 TimeSpan.Zero, CancellationToken.None);
         }
@@ -626,17 +675,76 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task TheSaveAtRunIsTheFirstPressAndHappensOnce()
+        public async Task OnTheAnchorFacingUpTheFirstPressesAreTheSave()
         {
             List<string> presses = [];
             FakeBot bot = HuntingBot(presses, new PressedReader(FirstAttempt), partyCount: 2);
 
             string? stop = await HuntAsync(Running(), bot, Config());
 
-            string save = Macro("SaveGame");
             Assert.Equal(NotOneArceus, stop);
-            Assert.Equal([save, WalkMacro, Yes, HoldA, "W.5;H.B.6;W.20", "H.X.6", .. SummaryRoute, Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses);
-            Assert.Single(presses, p => p == save);
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB, WalkMacro, Yes, HoldA, "W.5;H.B.6;W.20", "H.X.6", .. SummaryRoute, Macro("SoftResetHeld"),
+                Macro("ContinueGameWithRandom")], presses);
+            Assert.Single(presses, p => p == SaveTouch);
+        }
+
+        [Fact]
+        public async Task RunWalksToTheAnchorTurnsAndSavesBeforeTheFirstAttempt()
+        {
+            List<string> presses = [];
+            // Before any press, after the walk, after the turn, then the first attempt from the save on.
+            PressedReader reader = new([[Free], [Free], [Free], .. FirstAttempt[1..]]);
+            FakeBot bot = HuntingBot(presses, reader, partyCount: 2, at: (14, 13, Direction.Down), moved: (macro, memory) =>
+            {
+                if (macro == AnchorWalk) Stand(memory, 522, 16, 14, Direction.Down);
+                if (macro == "H.Up.3") Stand(memory, 522, 16, 14, Direction.Up);
+            });
+
+            string? stop = await HuntAsync(Running(), bot, Config(), anchorWalk: AnchorWalk);
+
+            Assert.Equal(NotOneArceus, stop);
+            Assert.Equal([AnchorWalk, "H.Up.3", SaveTouch, SaveA, SaveA, SaveB, WalkMacro], presses[..7]);
+        }
+
+        [Fact]
+        public async Task AStartThatEndsOffTheAnchorStopsIdleBeforeAnyAttempt()
+        {
+            List<string> presses = [];
+            FakeBot bot = HuntingBot(presses, new PressedReader([Free], [Free]), partyCount: 2, at: (14, 13, Direction.Left));
+            GameState state = Running();
+
+            string? stop = await HuntAsync(state, bot, Config(), anchorWalk: AnchorWalk);
+
+            Assert.Equal($"The walk to Sinjoh Ruins - Dialga's anchor ended on map 522, tile (14, 13), the walk {AnchorWalk}; " +
+                "the anchor is map 522, tile (16, 14).", stop);
+            Assert.Equal(EventState.None, state.State.Peek());
+            Assert.Equal([AnchorWalk], presses);
+        }
+
+        [Fact]
+        public async Task WalkToAnchor_ABlockedStepIsAStaleAndClearsTheMacro()
+        {
+            List<string> presses = [];
+            FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 14, 13, Direction.Left);
+
+            string walker = await HgssStaticEncounterEvent.WalkToAnchorAsync(bot, DialgaLocation, AnchorWalk, Stale, CancellationToken.None);
+
+            Assert.Equal($"the walk {AnchorWalk}", walker);
+            Assert.Equal([AnchorWalk], presses);
+            Assert.Equal(["clear"], bot.Macros);
+        }
+
+        [Fact]
+        public async Task WalkToAnchor_EmptyMacroPressesAndClearsNothing()
+        {
+            List<string> presses = [];
+            FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 16, 14, Direction.Up);
+
+            string walker = await HgssStaticEncounterEvent.WalkToAnchorAsync(bot, DialgaLocation, "", Stale, CancellationToken.None);
+
+            Assert.Equal("no walk (already on the anchor)", walker);
+            Assert.Empty(presses);
+            Assert.Empty(bot.Macros);
         }
 
         [Fact]
@@ -650,7 +758,7 @@ namespace ShinyBotHunter.Tests
             string? stop = await HuntAsync(Running(), bot, Config());
 
             Assert.Equal(NotOneArceus, stop);
-            Assert.Equal([Macro("SaveGame"), WalkMacro, Yes, HoldA, "W.5;H.B.6;W.20", "H.X.6", HoldA, "H.X.6", .. SummaryRoute,
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB, WalkMacro, Yes, HoldA, "W.5;H.B.6;W.20", "H.X.6", HoldA, "H.X.6", .. SummaryRoute,
                 Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses);
         }
 
@@ -748,7 +856,7 @@ namespace ShinyBotHunter.Tests
             {
                 case "did not respond":
                     // The circle's script prints its refusal and ends with the field free.
-                    stages = [[Free], [Free], [Free, Script(null), Script(Printing, 0), Script(Printing, 2)], [Script(Printing), Free]];
+                    stages = [[Free], .. ThroughTheSave, [Free, Script(null), Script(Printing, 0), Script(Printing, 2)], [Script(Printing), Free]];
                     expected = HgssStaticEncounterEvent.DidNotRespond;
                     break;
                 case "no hand-over":
@@ -784,7 +892,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(NotOneArceus, stop);
             Assert.Equal([WalkMacro, WalkMacro], presses.Where(p => p.StartsWith("M.")));
-            Assert.Single(presses, p => p == Macro("SaveGame"));
+            Assert.Single(presses, p => p == SaveTouch);
             Assert.Equal(2, presses.Count(p => p == Macro("SoftResetHeld")));
             Assert.Equal(2, boundaries.Count("addEncounter"));
             Assert.Equal(2, boundaries.Count("checks"));

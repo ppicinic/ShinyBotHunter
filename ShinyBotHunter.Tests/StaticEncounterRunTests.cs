@@ -221,6 +221,40 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task OffTheAnchorOnTheStageStarts()
+        {
+            var service = await LaunchAsync(522, 14, 13, GameScreen.FieldFree, Block(493));
+
+            await AssertStartedAsync(service);
+        }
+
+        [Fact]
+        public void Walks_FromOffTheAnchor_ToTheAnchorThenFromItFacingUp()
+        {
+            PathfindingService p = Profile().Pathfinding!;
+            StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
+            StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
+
+            var walks = BotService.StaticWalks(p, dialga, entry, 14, 13, Direction.Left);
+
+            Assert.NotNull(walks);
+            Assert.NotEqual("", walks.Value.ToAnchor);
+            Assert.Equal(p.Pathfind(522, 14, 13, 16, 14, new Capability(), (byte)Direction.Left), walks.Value.ToAnchor);
+            Assert.Equal(p.Pathfind(522, 16, 14, entry.Spot[0], entry.Spot[1], new Capability(), (byte)Direction.Up), walks.Value.ToCircle);
+        }
+
+        [Fact]
+        public void Walks_OnTheAnchor_NothingToWalk()
+        {
+            StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
+            StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
+
+            var walks = BotService.StaticWalks(Profile().Pathfinding!, dialga, entry, 16, 14, Direction.Up);
+
+            Assert.Equal("", walks!.Value.ToAnchor);
+        }
+
+        [Fact]
         public async Task AllChecksPassStartTheHunt()
         {
             var service = await LaunchAsync(522, 16, 14, GameScreen.FieldFree, Block(493));
