@@ -1,0 +1,6 @@
+[
+  { "Name": "Sinjoh Ruins - Dialga", "Choice": "Dialga (Sinjoh Ruins)", "Kind": "Gift", "Species": 483, "Anchor": { "Map": 522, "X": 16, "Y": 14 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Sinjoh Ruins - Palkia", "Choice": "Palkia (Sinjoh Ruins)", "Kind": "Gift", "Species": 484, "Anchor": { "Map": 522, "X": 16, "Y": 14 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Sinjoh Ruins - Giratina", "Choice": "Giratina (Sinjoh Ruins)", "Kind": "Gift", "Species": 487, "Anchor": { "Map": 522, "X": 16, "Y": 14 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Violet City - Primo's Slugma Egg", "Choice": "Slugma (Primo's egg)", "Kind": "Egg", "Species": 218, "Anchor": { "Map": 158, "X": 12, "Y": 12 }, "Facing": "Up", "Walkable": true }
+]

@@ -1066,9 +1066,11 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one.
+        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one. A static location is hunted
+        // only by Static Encounter, so every type, and a plan step with none, is refused there (FR-4).
         internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
         {
+            (Modality.Static, _) => $"{generated!.Name} is hunted with Static Encounter.",
             (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
             _ => null,
         };
@@ -1195,6 +1197,10 @@ namespace ShinyBotHunter.Service
             if (modality == Modality.Headbutt)
             {
                 return $"{name} is at a headbutt location; pick a tree instead.";
+            }
+            if (modality == Modality.Static)
+            {
+                return $"{name} is at a static location; its anchor is the game data's.";
             }
             if (!caps.HasOverworldNavigation)
             {

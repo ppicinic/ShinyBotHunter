@@ -195,6 +195,21 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(after, otherFile);
         }
 
+        // FR-13 and spec default 6: a static location lists the data's anchor, not the set one, and its drop-down choice.
+        [Fact]
+        public void Picker_StaticLocation_DataAnchorAndChoice()
+        {
+            var set = new MilestoneAnchor(new Anchor(158, 5, 5, 0, 0), Direction.Left);
+            PhaseInfo[] phases = [PhaseInfoService.WithAnchor(Located("Primo Slugma", "158-static-218"), set), Located("1-4 Route 30", "34-land")];
+
+            var list = MilestonePicker.List(phases, Hgss, RomVersion.SoulSilver, File, []);
+
+            var slugma = list.Single(e => e.Name == "Primo Slugma");
+            Assert.Equal(((Modality?)Modality.Static, true, (Anchor?)new Anchor(158, 12, 12, 0, 0), false, (int?)null, (string?)"Slugma (Primo's egg)"),
+                (slugma.Modality, slugma.Huntable, slugma.Anchor, slugma.AnchorSet, slugma.Tree, slugma.Choice));
+            Assert.Null(list.Single(e => e.Name == "1-4 Route 30").Choice);
+        }
+
         // E-13: with no tree chosen for the file, a headbutt entry has no anchor and no tree; no trainer ID is read.
         [Fact]
         public void List_HeadbuttMilestone_NoneChosen_NoAnchorNoTree()

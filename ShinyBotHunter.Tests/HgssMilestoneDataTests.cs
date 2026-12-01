@@ -71,7 +71,7 @@ namespace ShinyBotHunter.Tests
             foreach (var milestones in Load().Values)
             {
                 var byId = milestones.ToDictionary(m => m.Id);
-                var plain = milestones.Where(m => m.Sound is null).ToList();
+                var plain = milestones.Where(m => m.Sound is null && m.Static is null).ToList();
 
                 foreach (var land in plain.Where(m => m.Modality == Modality.Land))
                 {
@@ -307,7 +307,7 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(new Dictionary<Modality, int>
                 {
                     [Modality.Land] = 90, [Modality.Surf] = 63, [Modality.OldRod] = 58, [Modality.GoodRod] = 59,
-                    [Modality.SuperRod] = 59, [Modality.RockSmash] = 9, [Modality.Headbutt] = 60
+                    [Modality.SuperRod] = 59, [Modality.RockSmash] = 9, [Modality.Headbutt] = 60, [Modality.Static] = 4
                 }, counts);
                 var sounds = versions[version].Where(m => m.Sound is not null).ToList();
                 Assert.Equal(90, sounds.Count(m => m.Sound == SlotCondition.HoennSound));
@@ -327,7 +327,93 @@ namespace ShinyBotHunter.Tests
             foreach (var milestones in versions.Values)
             {
                 Assert.Empty(milestones.GroupBy(m => m.Name).Where(g => g.Count() > 1).Select(g => g.Key));
-                Assert.Empty(milestones.SelectMany(m => m.Maps).Except(named));
+                Assert.Empty(milestones.Where(m => m.Static is null).SelectMany(m => m.Maps).Except(named));
+            }
+        }
+
+        // FR-5, FR-8 and FR-25's data: each version ends with the file's four, in its order.
+        [Fact]
+        public void StaticLocations_BothVersions_InFileOrder()
+        {
+            foreach (var milestones in Load().Values)
+            {
+                var statics = milestones.TakeLast(4).ToList();
+
+                Assert.Equal(["522-static-483", "522-static-484", "522-static-487", "158-static-218"], statics.Select(m => m.Id));
+                Assert.Equal(["Sinjoh Ruins - Dialga", "Sinjoh Ruins - Palkia", "Sinjoh Ruins - Giratina", "Violet City - Primo's Slugma Egg"], statics.Select(m => m.Name));
+                Assert.Equal(["Sinjoh Ruins - Dialga", "Sinjoh Ruins - Palkia", "Sinjoh Ruins - Giratina", "Violet City - Primo's Slugma Egg"], statics.Select(m => m.Static!.Name));
+                Assert.Equal(["Dialga (Sinjoh Ruins)", "Palkia (Sinjoh Ruins)", "Giratina (Sinjoh Ruins)", "Slugma (Primo's egg)"], statics.Select(m => m.Static!.Choice));
+                Assert.Equal([StaticKind.Gift, StaticKind.Gift, StaticKind.Gift, StaticKind.Egg], statics.Select(m => m.Static!.Kind));
+                Assert.Equal([false, false, false, true], statics.Select(m => m.Static!.Walkable));
+                Assert.Equal(4, milestones.Count(m => m.Static is not null));
+            }
+        }
+
+        // FR-6.
+        [Fact]
+        public void StaticLocation_OneSlot_DistinctIdsOnMap522()
+        {
+            foreach (var milestones in Load().Values)
+            {
+                var statics = milestones.Where(m => m.Static is not null).ToList();
+
+                foreach (var m in statics)
+                {
+                    Assert.Equal(Modality.Static, m.Modality);
+                    Assert.Equal([m.Static!.Anchor.Map], m.Maps);
+                    Assert.Equal(m.Static.Species, m.Slots.Single().Species);
+                    Assert.Equal(new Slot(0, m.Static.Species, 1, 1, 100, SlotCondition.None), m.Slots.Single());
+                    Assert.Empty(m.Trees);
+                    Assert.Null(m.Anchor);
+                }
+                Assert.Equal(3, statics.Where(m => m.Maps[0] == 522).Select(m => m.Id).Distinct().Count());
+            }
+        }
+
+        // FR-7.
+        [Fact]
+        public void StaticLocation_AnchorAndFacing()
+        {
+            foreach (var milestones in Load().Values)
+            {
+                foreach (var id in new[] { "522-static-483", "522-static-484", "522-static-487" })
+                {
+                    var trio = milestones.Single(m => m.Id == id).Static!;
+                    Assert.Equal((new Anchor(522, 16, 14, 0, 0), Direction.Up), (trio.Anchor, trio.Facing));
+                }
+                var slugma = milestones.Single(m => m.Id == "158-static-218").Static!;
+                Assert.Equal((new Anchor(158, 12, 12, 0, 0), Direction.Up), (slugma.Anchor, slugma.Facing));
+            }
+        }
+
+        // FR-5: the static file adds entries and changes none of the generated ones.
+        [Fact]
+        public void StaticFile_LeavesGeneratedEntriesUnchanged()
+        {
+            string withoutStatic = Path.Combine(Path.GetTempPath(), $"hgss-no-static-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(withoutStatic);
+            try
+            {
+                File.Copy(Path.Combine(DataDirectory, "milestones.json.gz"), Path.Combine(withoutStatic, "milestones.json.gz"));
+                File.Copy(Path.Combine(DataDirectory, "map-names.json"), Path.Combine(withoutStatic, "map-names.json"));
+
+                var generated = MilestoneFile.Load(withoutStatic);
+                var withStatic = Load();
+
+                Assert.Equal(generated.Keys.Order(), withStatic.Keys.Order());
+                foreach (var version in generated.Keys)
+                {
+                    var plain = withStatic[version].Where(m => m.Static is null).ToList();
+                    Assert.DoesNotContain(generated[version], m => m.Static is not null);
+                    Assert.Equal(generated[version].Select(m => m.Id), plain.Select(m => m.Id));
+                    Assert.Equal(generated[version].Select(m => m.Name), plain.Select(m => m.Name));
+                    Assert.Equal(generated[version].Select(m => m.Sound), plain.Select(m => m.Sound));
+                    Assert.Equal(JsonConvert.SerializeObject(generated[version]), JsonConvert.SerializeObject(plain));
+                }
+            }
+            finally
+            {
+                Directory.Delete(withoutStatic, recursive: true);
             }
         }
 

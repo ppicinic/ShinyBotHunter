@@ -11,8 +11,8 @@ namespace ShinyBotHunter.Milestones
     // stands; AnchorSet is true when that is the anchor set on the milestone, or at a headbutt location the tree chosen for this
     // file. Tree is the index of the tree chosen for this file at a headbutt location, null elsewhere and when none is chosen
     // (E-12, E-13). A chosen tree with no stand is listed with no anchor, its Tree and AnchorSet true, so one stale choice fails
-    // only its Start.
-    public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet, int? Tree);
+    // only its Start. Choice is the Static Encounter drop-down's choice at a static location, null elsewhere (FR-13).
+    public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet, int? Tree, string? Choice);
 
     public static class MilestonePicker
     {
@@ -39,7 +39,7 @@ namespace ShinyBotHunter.Milestones
                 : MilestoneAnchor.For(phase.Anchor, chosen, located);
             int? tree = headbutt ? chosen?.Tree : null;
             return new(phase.Name, located?.Modality, located?.Huntable ?? true, OrchestratorEvent.IsPhaseComplete(rows, fileCaught),
-                anchor?.Anchor, headbutt ? chosen is not null : anchor is not null && ReferenceEquals(anchor, phase.Anchor), tree);
+                anchor?.Anchor, headbutt ? chosen is not null : anchor is not null && ReferenceEquals(anchor, phase.Anchor), tree, located?.Static?.Choice);
         }
 
         private static readonly NaturalComparer Natural = new();

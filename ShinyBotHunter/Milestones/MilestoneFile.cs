@@ -4,7 +4,8 @@ using System.IO.Compression;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Reads a flavor's generated milestones.json.gz and names each milestone from map-names.json.
+    // Reads a flavor's generated milestones.json.gz and names each milestone from map-names.json, then adds the hand-written
+    // static-encounters.json's entries, when the folder has one, to every version after them.
     public static class MilestoneFile
     {
         private record MapNames(Dictionary<int, string> Maps, Dictionary<string, string> Groups);
@@ -16,10 +17,18 @@ namespace ShinyBotHunter.Milestones
             using StreamReader reader = new StreamReader(stream);
             var versions = JsonConvert.DeserializeObject<Dictionary<RomVersion, Milestone[]>>(reader.ReadToEnd())!;
             var names = JsonConvert.DeserializeObject<MapNames>(File.ReadAllText(Path.Combine(directory, "map-names.json")))!;
+            string staticPath = Path.Combine(directory, "static-encounters.json");
+            StaticLocation[] statics = File.Exists(staticPath) ? JsonConvert.DeserializeObject<StaticLocation[]>(File.ReadAllText(staticPath))! : [];
 
             return versions.ToDictionary(
                 v => v.Key,
-                v => WithSounds(v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList()));
+                v => (IReadOnlyList<Milestone>)WithSounds(v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList())
+                    .Concat(statics.Select(s => new Milestone([s.Anchor.Map], Modality.Static, false, [new Slot(0, s.Species, 1, 1, 100, SlotCondition.None)], [])
+                    {
+                        Name = s.Name,
+                        Static = s
+                    }))
+                    .ToList());
         }
 
         private static readonly SlotCondition[] Sounds = [SlotCondition.HoennSound, SlotCondition.SinnohSound];
