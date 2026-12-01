@@ -54,6 +54,8 @@ const WALKING_IN = /\[PrimoEgg\] walking to the anchor at map 158, tile \(12, 12
 const OUTCOME = /\[PrimoEgg\] outcome (\d+) \(party count\)\s*$/
 const EGG = /\[PrimoEgg\] egg in slot (\d+), pid=([0-9A-F]{8})\s*$/
 // HgssEggHatch.HatchAsync, the hatched slot; HgssPrimoEggEvent.ExecuteWithResultAsync after its encounters row.
+// HgssEggHatch.PressAsync, once the A at "Oh?" (its const A, `H.A.4`) is taken; the A on No is `W.5;H.A.4` and does not match.
+const OH_A = /\[EggHatch\] H\.A\.4: /
 const HATCH = /\[EggHatch\] slot (\d+): (.+) \(species (\d+)\), pid ([0-9A-F]{8})\s*$/
 const HATCHED = /\[PrimoEgg\] Hatched (.+), shinyValue=(\d+), shiny=(True|False)\s*$/
 // HgssPrimoEggEvent.PlanLeavesAsync, after the reset when the plan picks another step (FR-29).
@@ -71,6 +73,12 @@ async function liveClock(): Promise<Clock> {
 }
 const stamp = (c: Clock): string =>
   `${c.year}-${c.month}-${c.day} ${WEEKDAYS[c.weekday]} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}:${String(c.second).padStart(2, '0')}`
+/** The clock, or a failure naming `what` when its bytes are no time (zero or half-written): never taken for E11. */
+function plausible(c: Clock, what: string): Clock {
+  const ok = c.year > 0 && c.month >= 1 && c.month <= 12 && c.day >= 1 && c.day <= 31 && c.weekday <= 6 && c.hour <= 23 && c.minute <= 59 && c.second <= 59
+  if (!ok) throw new Error(`${what} is not a time: ${JSON.stringify(c)}`)
+  return c
+}
 const later = (a: Clock, b: Clock): boolean => {
   const ka = [a.year, a.month, a.day, a.hour, a.minute, a.second]
   const kb = [b.year, b.month, b.day, b.hour, b.minute, b.second]
@@ -150,8 +158,8 @@ async function walkIn(pickN: number, c0: number, pages: Record<string, Page>): P
  * one a battle, and none under QA Route 32. Read once the bot is gone, so every row is written. With no battle it is said, not
  * claimed (answer 8).
  */
-function walkRows(pick: Seen, arrived: Seen, battles: number): void {
-  const since = new Date(pick.at).toISOString()
+function walkRows(sinceMs: number, arrived: Seen, battles: number): void {
+  const since = new Date(sinceMs).toISOString()
   const within = (r: { at: number }): boolean => r.at <= arrived.at
   expect(rowsFor(HANDLE, R32.name, since).filter(within), `a ${R32.name} row on the walk to Primo`).toEqual([])
   expect(rowsFor(HANDLE, SLUGMA.name, since).filter(within).length, `the ${SLUGMA.name} rows on the walk against its ${battles} battles`).toBe(battles)
@@ -165,7 +173,7 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
   assertLocalStores()
   try {
     stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-route32' })
-    // dawn the day after evening's, so a run after the other only moves the clock on.
+    // Each variant's own fixed start: a Sunday evening, and 03:50 on a Monday.
     clockConfig(which === 'evening' ? '2026-11-29T19:48:00' : '2026-11-30T03:50:00')
     const admin = await startFrame(frame)
     for (const m of [R32, SLUGMA]) {
@@ -222,7 +230,7 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       expect(log.filter((l) => SAVED.test(l)).length, 'not exactly one save at the anchor').toBe(1)
       expect(log.filter((l) => LEAVES.test(l)), 'the plan left the static step').toEqual([])
       await shutdown(frame, admin)
-      walkRows(pick2, arrived, battles)
+      walkRows(pick2.at, arrived, battles)
     } else {
       expect(runClock.hour, `${stamp(runClock)} at Run is not in the 3 o'clock hour; check QA_CLOCK_START`).toBe(3)
       const runStart = await startPlan(card, PLAN.name)
@@ -236,16 +244,17 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       expect(fields(OUTCOME, (await seen(OUTCOME, 1, 5 * MINUTE)).line), 'Primo\'s outcome').toEqual(['5'])
       expect(fields(EGG, (await seen(EGG, 1, 2 * MINUTE)).line)[0], 'the egg\'s slot').toBe('6')
 
-      // Each cycle: the hatch, the reset back onto the anchor, the clock read on each side of it. The poll starts at the hatch
-      // line, which comes before the encounters row, the Hatched line and the soft reset; FieldSystem then reads 0 through
-      // the 15 s softResetDelayMs and the title screen (map -1), and the anchor shows from the Continue on, before the hook's
-      // own clock read. A cycle the hook keeps (the reset landed before 04:00) begins Primo's script again.
+      // Each cycle: the hatch, the reset back onto the anchor, the clock read on each side of it. The `[EggHatch] slot` line is
+      // followed within about 50 ms by the soft reset (a 3-frame tap), faster than seen() polls, so the clock before the reset is
+      // read at the A at "Oh?" (HgssEggHatch.HatchAsync, logged by PressAsync once taken), on the field about 15 s before the
+      // reset, and the tile poll starts there too. FieldSystem then reads 0 through the 15 s softResetDelayMs and the title
+      // screen (map -1), and the anchor shows from the Continue on, before the hook's own clock read. A cycle the hook keeps
+      // (the reset landed before 04:00) begins Primo's script again.
       let cycle = 0
       while (true) {
         cycle++
-        const hatch = fields(HATCH, (await seen(HATCH, cycle, 20 * MINUTE)).line)
-        expect([hatch[0], hatch[2]], `cycle ${cycle}'s hatch: slot and species`).toEqual(['6', '218'])
-        const before = await liveClock()
+        await seen(OH_A, cycle, 20 * MINUTE)
+        const before = plausible(await liveClock(), `cycle ${cycle}: the clock read at the A at "Oh?"`)
         let reset = false
         const resetDeadline = Date.now() + 2 * MINUTE
         while (true) {
@@ -256,8 +265,10 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
           if (Date.now() > resetDeadline) throw new Error(`cycle ${cycle}: the reset did not land on (12, 12) facing up within 2 minutes (reset seen ${reset}); last ${JSON.stringify(tile)}`)
           await sleep(250)
         }
-        const after = await liveClock()
-        step(`cycle ${cycle}: the clock ${stamp(before)} at the hatch, ${stamp(after)} back on the anchor`)
+        const after = plausible(await liveClock(), `cycle ${cycle}: the clock read back on the anchor`)
+        const hatch = fields(HATCH, (await seen(HATCH, cycle, MINUTE)).line)
+        expect([hatch[0], hatch[2]], `cycle ${cycle}'s hatch: slot and species`).toEqual(['6', '218'])
+        step(`cycle ${cycle}: the clock ${stamp(before)} at the A at "Oh?", ${stamp(after)} back on the anchor`)
         if (later(before, after)) throw new Error(`E11: the fixed clock went back across the soft reset (before ${stamp(before)}, after ${stamp(after)})`)
         expect(later(after, before), `cycle ${cycle}: the clock did not move on across the reset (${stamp(before)}, then ${stamp(after)})`).toBe(true)
         // The hook's line, or Primo's script begun again.
@@ -273,8 +284,8 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
           await sleep(250)
         }
         if (leaves) {
-          // FR-30: the clock after the reset is past the boundary.
-          expect(after.hour, `cycle ${cycle}: the plan left with the clock at ${stamp(after)}`).toBe(4)
+          // FR-30: the hook's own read, a moment after this one, is the leave line's hour, asserted below.
+          step(`cycle ${cycle}: the plan left; the clock read back on the anchor ${stamp(after)}`)
           break
         }
         expect(after.hour, `cycle ${cycle}: Primo's script begun again with the clock at ${stamp(after)}`).toBe(3)
@@ -311,7 +322,8 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       })
       expect(backendLog().filter((l) => SAVED.test(l)).length, 'not exactly one save in the run: the leave saved').toBe(1)
       await shutdown(frame, admin)
-      walkRows(pick1, arrived, battles)
+      // Nothing hunts before the first pick, so the Run click bounds the walk's rows.
+      walkRows(Date.parse(runStart), arrived, battles)
       expect(rowsFor(HANDLE, SLUGMA.name, runStart).filter((r) => r.species === '218').length, `the hatched Slugma rows under ${SLUGMA.name}`).toBe(cycle)
     }
   } finally {
