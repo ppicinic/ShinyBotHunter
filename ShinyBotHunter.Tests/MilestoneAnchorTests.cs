@@ -211,6 +211,20 @@ namespace ShinyBotHunter.Tests
             Assert.Null(BotService.EncounterTypeRefusal(null, EncounterType.Headbutt));
         }
 
+        // FR-4: Wild Encounter, with any type or none (a plan step), is refused at a static location, and that is the sentence
+        // Start reaches, as NoHuntYet lets it through.
+        [Fact]
+        public void EncounterTypeRefusal_StaticLocation_EveryTypeRefused()
+        {
+            var dialga = SoulSilver.Single(m => m.Id == "522-static-483");
+
+            foreach (var type in new EncounterType?[] { null, EncounterType.Run, EncounterType.Spin, EncounterType.Headbutt })
+            {
+                Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", BotService.EncounterTypeRefusal(dialga, type));
+            }
+            Assert.Null(BotService.NoHuntYet(dialga));
+        }
+
         private static GameState Captured() => new() { StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
 
         [Fact]
@@ -366,6 +380,14 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Equal("Azalea is at a headbutt location; pick a tree instead.",
                 BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "Azalea", Modality.Headbutt, EncounterType.Spin, 0, 0));
+        }
+
+        // FR-12: a static location has no free anchor, as a headbutt location has none.
+        [Fact]
+        public void AnchorRefusal_Static()
+        {
+            Assert.Equal("Violet City - Primo's Slugma Egg is at a static location; its anchor is the game data's.",
+                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "Violet City - Primo's Slugma Egg", Modality.Static, EncounterType.Spin, 0, 0));
         }
 
         [Fact]
