@@ -8,7 +8,10 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 
@@ -31,19 +34,19 @@ namespace ShinyBotHunter.Tests
         private static NewEventArguments Wild(string milestone) => new() { EventName = "Wild Encounter", PhaseName = milestone };
 
         // The plan and its steps as Start resolves them; the bodies are the plan's own, so the run tells steps apart by them.
-        private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?)[] Steps) MorningOn30(bool endWhenComplete = false)
+        private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) MorningOn30(bool endWhenComplete = false)
         {
             NewEventArguments morning = Wild(Route30), @default = Wild(Route32);
             Plan plan = new(GameFlavor.HGSS, PlanName, [new PlanStep([SlotCondition.Morning], [], morning)], @default, endWhenComplete);
-            return (plan, [(morning, Route30, MorningLeg, MorningAnchor), (@default, Route32, DefaultLeg, DefaultAnchor)]);
+            return (plan, [(morning, Route30, MorningLeg, MorningAnchor, null), (@default, Route32, DefaultLeg, DefaultAnchor, null)]);
         }
 
         // Night is Wait; any other time is the default.
-        private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?)[] Steps) WaitAtNight()
+        private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) WaitAtNight()
         {
             NewEventArguments wait = new() { EventName = Plan.Wait }, @default = Wild(Route32);
             Plan plan = new(GameFlavor.HGSS, PlanName, [new PlanStep([SlotCondition.Night], [], wait)], @default, false);
-            return (plan, [(wait, Plan.Wait, null, null), (@default, Route32, DefaultLeg, DefaultAnchor)]);
+            return (plan, [(wait, Plan.Wait, null, null, null), (@default, Route32, DefaultLeg, DefaultAnchor, null)]);
         }
 
         // The clock reads Thursday at the scripted hours in order, the last one repeating; each read is counted.
@@ -84,7 +87,7 @@ namespace ShinyBotHunter.Tests
 
         // What a step's hunt saw when it first ran.
         private sealed record Entry(EventLeg Leg, MilestoneAnchor? Anchor, TrainType TrainType, int? TargetLevel, bool Pickup, bool TrainingComplete,
-            BattleMode OriginalBattleMode, BattleMode BattleMode, int StartMapId, int StartX, int StartY, EventState[] Stack);
+            BattleMode OriginalBattleMode, BattleMode BattleMode, int StartMapId, int StartX, int StartY, EventState[] Stack, string Milestone);
 
         private delegate EventState Step(EventLeg leg, Func<GameState, bool> endsHere, GameState state, int call);
 
@@ -99,7 +102,7 @@ namespace ShinyBotHunter.Tests
                     if (calls == 0)
                     {
                         made.Add(new Entry(leg, anchor, s.TrainType, s.TargetLevel, s.Pickup, s.TrainingComplete, s.OriginalBattleMode, s.BattleMode,
-                            s.StartMapId, s.StartX, s.StartY, [.. s.State]));
+                            s.StartMapId, s.StartX, s.StartY, [.. s.State], s.Milestone));
                     }
                     EventState result = step(leg, endsHere, s, ++calls);
                     s.SwapState(result);
@@ -122,9 +125,34 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        private static PlanEvent Event(IServiceProvider provider, (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?)[] Steps) plan,
-            Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt, TimeSpan? stale = null)
-            => new(provider, plan.Plan, plan.Steps, hunt, TimeSpan.Zero, stale ?? TimeSpan.FromMinutes(65));
+        // What a static step's egg saw when it first ran.
+        private sealed record EggEntry(StaticLocation Location, string Milestone, string StateMilestone, PersistPokemonData? TargetPokemon, EventState[] Stack);
+
+        private delegate EventState EggStep(Func<DayOfWeek, int, bool> endsAt, GameState state, int call);
+
+        // The seam's egg, as Hunt: each egg made is recorded with what it saw on its first run; every run calls the script with
+        // the plan's hook and that egg's call number, and leaves the script's state on top.
+        private static Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> Egg(List<EggEntry> made, EggStep step)
+            => (location, milestone, endsAt) =>
+            {
+                int calls = 0;
+                return (s, _) =>
+                {
+                    if (calls == 0)
+                    {
+                        made.Add(new EggEntry(location, milestone, s.Milestone, s.TargetPokemon, [.. s.State]));
+                    }
+                    EventState result = step(endsAt, s, ++calls);
+                    s.SwapState(result);
+                    return Task.FromResult(result);
+                };
+            };
+
+        private static PlanEvent Event(IServiceProvider provider, (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) plan,
+            Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt, TimeSpan? stale = null,
+            Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>>? egg = null,
+            IEnumerable<NewEventArguments>? doneAtStart = null)
+            => new(provider, plan.Plan, plan.Steps, doneAtStart ?? [], hunt, egg ?? Egg([], (_, _, _) => EventState.Waiting), TimeSpan.Zero, stale ?? TimeSpan.FromMinutes(65));
 
         [Fact]
         public async Task Start_RunsTheStepTheClockPicks()
@@ -393,6 +421,271 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("The default: No Pokémon in the party has Pickup.", argument.Message);
             Assert.Equal("Rule 2: The anchor is not set.", invalid.Message);
             Assert.Equal(7, await BotService.RefusedAsStepAsync("Rule 1", () => Task.FromResult(7)));
+        }
+
+        private const string Slugma = "Slugma";
+        private static readonly GameProfile HgssData = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
+            MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
+        private static readonly StaticLocation Primo = BotService.StaticLocationFor(HgssData, "Slugma (Primo's egg)");
+
+        // A static step as plan Start builds it: the walk leg and the location's anchor.
+        private static readonly EventLeg SlugmaWalk = new(new ShinyTarget(), Slugma, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
+        private static readonly MilestoneAnchor PrimoAnchor = new(Primo.Anchor, Primo.Facing);
+
+        // A Night rule of Slugma's egg; the default hunts Route 32.
+        private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) SlugmaAtNight(bool endWhenComplete = false)
+        {
+            NewEventArguments night = new() { EventName = "Static Encounter", PhaseName = Slugma, StaticEncounter = Primo.Choice }, @default = Wild(Route32);
+            Plan plan = new(GameFlavor.HGSS, PlanName, [new PlanStep([SlotCondition.Night], [], night)], @default, endWhenComplete);
+            return (plan, [(night, Slugma, SlugmaWalk, PrimoAnchor, Primo), (@default, Route32, DefaultLeg, DefaultAnchor, null)]);
+        }
+
+        private static PersistPokemonData Shiny() => new() { PokemonData = new PokemonData { PID = 0x00010001 }, Phase = Slugma, GameFileName = "fake.nds" };
+
+        // FR-27: the step is applied first, walks to Primo's anchor through the wild walk, and only then runs the egg.
+        [Fact]
+        public async Task StaticStep_WalksThroughTheLegToTheAnchor_ThenRunsTheEgg()
+        {
+            var (provider, pushes) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            EventState? walkHook = null;
+            int huntsBeforeTheEgg = -1;
+            string? stepAtTheEgg = null;
+            PlanEvent plan = null!;
+            plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, endsHere, s, _) =>
+                leg == SlugmaWalk ? (walkHook = DecideAt(s, endsHere, 22, EventState.Waiting)).Value : EventState.Waiting),
+                egg: Egg(eggs, (_, s, _) => { huntsBeforeTheEgg = made.Count; stepAtTheEgg = plan.StepName; return EventState.Waiting; }));
+
+            EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.Waiting, result);
+            Entry walk = Assert.Single(made);
+            Assert.Same(SlugmaWalk, walk.Leg);
+            Assert.IsType<ShinyTarget>(walk.Leg.Target);
+            Assert.Equal((Slugma, TrainType.None), (walk.Milestone, walk.TrainType));
+            Assert.Equal((158, 12, 12, Direction.Up), (walk.Anchor!.Anchor.Map, walk.Anchor.Anchor.X, walk.Anchor.Anchor.Y, walk.Anchor.Facing));
+            Assert.Equal([EventState.Init], walk.Stack);
+            // At 22h the plan picks this same step, and still the walk's hook ends it on the anchor.
+            Assert.Equal(EventState.Complete, walkHook);
+            EggEntry egg = Assert.Single(eggs);
+            Assert.Equal(1, huntsBeforeTheEgg);
+            Assert.Same(Primo, egg.Location);
+            Assert.Equal((Slugma, Slugma), (egg.Milestone, egg.StateMilestone));
+            Assert.Null(egg.TargetPokemon);
+            Assert.Equal([Slugma], Follows(pushes));
+            Assert.Equal(Slugma, stepAtTheEgg);
+        }
+
+        // A shiny met on the walk parks the plan for the catch; Resume carries on the same walk, and the egg starts with no
+        // TargetPokemon, which it would read as its own unsaved shiny and only save.
+        [Fact]
+        public async Task StaticStep_WalkParkedOnAShiny_ResumeCarriesOnTheWalk_ThenTheEggStartsWithNoTarget()
+        {
+            var (provider, pushes) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            int walkCalls = 0;
+            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, s, call) =>
+            {
+                walkCalls = call;
+                if (call == 1)
+                {
+                    s.TargetPokemon = Shiny();
+                    return EventState.Waiting;
+                }
+                // Completes with TargetPokemon still set: the hand-over clears it whatever the walk leaves.
+                return EventState.Complete;
+            }), egg: Egg(eggs, (_, _, _) => EventState.Waiting));
+
+            EventState parked = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.Waiting, parked);
+            Assert.Empty(eggs);
+            Assert.NotNull(state.TargetPokemon);
+
+            state.SwapState(EventState.Resume);
+            await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(2, walkCalls);
+            Assert.Single(made);
+            EggEntry egg = Assert.Single(eggs);
+            Assert.Null(egg.TargetPokemon);
+            Assert.Equal([Slugma], Follows(pushes));
+        }
+
+        // FR-28 and D3b's Resume: the egg parked (a full party, or its own shiny's save); Resume goes to the egg, not the walk,
+        // and the egg's own TargetPokemon is kept for it.
+        [Fact]
+        public async Task StaticStep_EggParked_ResumeGoesToTheEggNotTheWalk()
+        {
+            var (provider, pushes) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            int walkCalls = 0, eggCalls = 0;
+            PersistPokemonData? atSecondCall = null;
+            PersistPokemonData hatched = Shiny();
+            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, call) => { walkCalls = call; return EventState.Complete; }),
+                egg: Egg(eggs, (_, s, call) =>
+                {
+                    eggCalls = call;
+                    if (call == 1)
+                    {
+                        s.TargetPokemon = hatched;
+                        return EventState.Waiting;
+                    }
+                    atSecondCall = s.TargetPokemon;
+                    return EventState.Waiting;
+                }));
+
+            Assert.Equal(EventState.Waiting, await plan.ExecuteWithResultAsync(state, CancellationToken.None));
+            state.SwapState(EventState.Resume);
+            await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal((1, 2), (walkCalls, eggCalls));
+            Assert.Single(eggs);
+            Assert.Same(hatched, atSecondCall);
+            Assert.Equal([Slugma], Follows(pushes));
+        }
+
+        // FR-29 and FR-31: the egg's hook after a reset picks the default; the step is left, not done, and the next night begins
+        // it again with a new walk and a new egg.
+        [Fact]
+        public async Task StaticStep_LeftAtTheHook_IsNotDone_AndBeginsAgain()
+        {
+            var (provider, pushes) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22, 4, 22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            bool? left = null;
+            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, endsHere, s, _) =>
+                leg == SlugmaWalk ? EventState.Complete : DecideAt(s, endsHere, 22, EventState.Waiting)),
+                egg: Egg(eggs, (endsAt, _, _) =>
+                {
+                    if (eggs.Count == 1)
+                    {
+                        left = endsAt(DayOfWeek.Thursday, 4);
+                        return EventState.Complete;
+                    }
+                    return EventState.Waiting;
+                }));
+
+            await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.True(left);
+            Assert.Equal([SlugmaWalk, DefaultLeg, SlugmaWalk], made.Select(m => m.Leg));
+            Assert.Equal(2, eggs.Count);
+            Assert.Equal([Slugma, Route32, Slugma], Follows(pushes));
+        }
+
+        [Fact]
+        public async Task StaticStep_SameStepAtTheHook_GoesOn()
+        {
+            var (provider, _) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            bool? left = null;
+            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, _) => EventState.Complete),
+                egg: Egg(eggs, (endsAt, _, _) => { left = endsAt(DayOfWeek.Thursday, 23); return EventState.Waiting; }));
+
+            EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.False(left);
+            Assert.Equal(EventState.Waiting, result);
+            Assert.Single(eggs);
+            Assert.Equal(Slugma, plan.StepName);
+        }
+
+        // FR-31: a step whose shiny hatched is done; at night the plan goes on with the default.
+        [Fact]
+        public async Task StaticStep_ShinyComplete_IsDone()
+        {
+            var (provider, _) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, _, _, _) => leg == SlugmaWalk ? EventState.Complete : EventState.Waiting),
+                egg: Egg(eggs, (_, _, _) => EventState.Complete));
+
+            await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([SlugmaWalk, DefaultLeg], made.Select(m => m.Leg));
+            Assert.Single(eggs);
+            Assert.Equal(Route32, plan.StepName);
+        }
+
+        // FR-32: a step complete on the file at Start is done from the start and never begun.
+        [Fact]
+        public async Task StaticStep_CompleteAtStart_IsNeverBegun()
+        {
+            var (provider, _) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            var slugmaAtNight = SlugmaAtNight();
+            PlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
+                doneAtStart: [slugmaAtNight.Plan.Rules[0].Arguments]);
+
+            await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Empty(eggs);
+            Assert.Equal([DefaultLeg], made.Select(m => m.Leg));
+        }
+
+        // FR-33: a static step counts as a shiny hunt for endWhenComplete.
+        [Fact]
+        public async Task EndWhenComplete_CountsAStaticStep()
+        {
+            var (provider, _) = await ProviderAsync();
+            GameState state = StartState(BotWith(new Clock(22), []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            PlanEvent plan = Event(provider, SlugmaAtNight(endWhenComplete: true), Hunt(made, (_, _, _, _) => EventState.Complete),
+                egg: Egg(eggs, (_, _, _) => EventState.Complete));
+
+            EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.Complete, result);
+            Assert.Equal([SlugmaWalk, DefaultLeg], made.Select(m => m.Leg));
+            Assert.Single(eggs);
+            Assert.Equal([EventState.Complete], state.State);
+        }
+
+        // FR-32 with FR-33: every shiny step done at Start ends the plan before the clock is read or anything is made.
+        [Fact]
+        public async Task EndWhenComplete_EveryShinyStepDoneAtStart_EndsBeforeAnyStep()
+        {
+            var (provider, _) = await ProviderAsync();
+            Clock clock = new(22);
+            GameState state = StartState(BotWith(clock, []));
+            List<Entry> made = [];
+            List<EggEntry> eggs = [];
+            var slugmaAtNight = SlugmaAtNight(endWhenComplete: true);
+            PlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
+                doneAtStart: [slugmaAtNight.Plan.Rules[0].Arguments, slugmaAtNight.Plan.Default]);
+
+            EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.Complete, result);
+            Assert.Empty(made);
+            Assert.Empty(eggs);
+            Assert.Equal(0, clock.Reads);
+            Assert.Equal([EventState.Complete], state.State);
+        }
+
+        // FR-26: an unknown choice is refused at plan Start with the step's label, as Static Encounter's Start refuses it.
+        [Fact]
+        public async Task StaticLocationFor_UnknownChoice_RefusedWithTheStepsLabel()
+        {
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => BotService.RefusedAsStepAsync("Rule 2",
+                () => Task.FromResult(BotService.StaticLocationFor(HgssData, "Ho-Oh"))));
+
+            Assert.Equal("Rule 2: 'Ho-Oh' is not a static encounter. Choose one of: Dialga (Sinjoh Ruins), Palkia (Sinjoh Ruins), Giratina (Sinjoh Ruins), Slugma (Primo's egg).",
+                ex.Message);
         }
     }
 }

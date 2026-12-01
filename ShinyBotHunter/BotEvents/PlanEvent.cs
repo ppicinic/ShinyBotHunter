@@ -21,39 +21,54 @@ namespace ShinyBotHunter.BotEvents
 
         private readonly IServiceProvider provider;
         private readonly Plan plan;
-        private readonly IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor)> steps;
+        private readonly IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps;
         private readonly Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt;
+        private readonly Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> egg;
         private readonly TimeSpan poll;
         private readonly TimeSpan stale;
 
         // current, run, switching and done are written and read only by this event's one loop, in sequence (the hook runs
         // inside the step's hunt, on that loop); Resume restarts the loop only after it has returned, so there is no lock.
         // The step being run.
-        private (NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor) current;
+        private (NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static) current;
         // The current step's hunt, kept while it is parked so Resume carries on the same hunt; null between steps and in a Wait.
         private Func<GameState, CancellationToken, Task<EventState>>? run;
         // Set by the hook when it ends the hunt for another step.
         private bool switching;
-        // The steps whose hunt ended on its own in this run; it only grows, so a complete step is skipped until the next Start.
+        // The steps whose hunt ended on its own in this run, and those Start found complete on the file (FR-32); it only grows,
+        // so a complete step is skipped until the next Start.
         private readonly HashSet<NewEventArguments> done = new(ReferenceEqualityComparer.Instance);
 
-        public PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor)> steps)
-            : this(provider, plan, steps, (leg, anchor, endsHere) => new OrchestratorEvent(provider, leg.EncounterParams, anchor, endsHere).ExecuteWithResultAsync,
+        public PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
+            IEnumerable<NewEventArguments> doneAtStart)
+            : this(provider, plan, steps, doneAtStart,
+                (leg, anchor, endsHere) => new OrchestratorEvent(provider, leg.EncounterParams, anchor, endsHere).ExecuteWithResultAsync,
+                // Built on each call: the Primo event keeps a parked shiny on the shared GameState (TargetPokemon), not on itself.
+                (location, milestone, endsAt) => async (s, ct) =>
+                {
+                    await new HgssPrimoEggEvent(s.Bot, milestone, location, PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), provider, s.BotService!, endsAt)
+                        .ExecuteWithResultAsync(s, ct);
+                    return s.State.Peek();
+                },
                 WaitPoll, WaitStale)
         {
         }
 
-        // The test seam for the database boundary: OrchestratorEvent's constructor resolves Mongo-backed services, so a test
-        // gives the step's hunt as a function, and short Wait spans.
-        internal PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor)> steps,
-            Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt, TimeSpan poll, TimeSpan stale)
+        // The test seam for the database boundary: OrchestratorEvent's and HgssPrimoEggEvent's constructors resolve Mongo-backed
+        // services, so a test gives a step's hunt and a static step's egg as functions, and short Wait spans.
+        internal PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
+            IEnumerable<NewEventArguments> doneAtStart,
+            Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt,
+            Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> egg, TimeSpan poll, TimeSpan stale)
         {
             this.provider = provider;
             this.plan = plan;
             this.steps = steps;
             this.hunt = hunt;
+            this.egg = egg;
             this.poll = poll;
             this.stale = stale;
+            done.UnionWith(doneAtStart);
         }
 
         // Bot Control's current step. Written by the loop, read by GetBotDashboardState on request threads; the reference write
@@ -69,26 +84,32 @@ namespace ShinyBotHunter.BotEvents
             }
             while (!cancellationToken.IsCancellationRequested)
             {
-                if (run is null && !await BeginPickedStepAsync(state, cancellationToken))
+                if (run is null)
                 {
-                    return EventState.Waiting;
+                    // Before a pick, so a plan whose every shiny step was complete at Start (FR-32) ends too (FR-33). A static
+                    // step's walk leg has ShinyTarget, so it counts.
+                    var shinySteps = steps.Where(s => s.Leg?.Target.UsesMilestone == true).ToList();
+                    if (plan.EndWhenComplete && shinySteps.Count > 0 && shinySteps.All(s => done.Contains(s.Body)))
+                    {
+                        state.SwapState(EventState.Complete);
+                        return EventState.Complete;
+                    }
+                    if (!await BeginPickedStepAsync(state, cancellationToken))
+                    {
+                        return EventState.Waiting;
+                    }
                 }
                 EventState last = await run!(state, cancellationToken);
                 if (last != EventState.Complete)
                 {
-                    // Waiting (a target, a wipe, a trainer stop, a walk with no path) or cancelled: the step stays parked and
-                    // run is kept, so Resume continues the same hunt.
+                    // Waiting (a target, a wipe, a trainer stop, a walk with no path, a full party) or cancelled: the step stays
+                    // parked and run is kept, so Resume continues the same hunt.
                     return last;
                 }
                 run = null;
                 if (!switching)
                 {
                     done.Add(current.Body);
-                    var shinySteps = steps.Where(s => s.Leg?.Target.UsesMilestone == true).ToList();
-                    if (plan.EndWhenComplete && shinySteps.Count > 0 && shinySteps.All(s => done.Contains(s.Body)))
-                    {
-                        return EventState.Complete;
-                    }
                 }
             }
             return state.State.Peek();
@@ -119,13 +140,45 @@ namespace ShinyBotHunter.BotEvents
             StepName = leg.PhaseName;
             await provider.GetRequiredService<AdminService>().FollowHuntAsync(state.Bot.GameFlavor, state.Bot.GameFileName, leg.PhaseName);
             await RefreshDashboardAsync(state);
-            run = hunt(leg, current.Anchor, EndsHere);
+            // A static step walks to its anchor as a wild step does, with a hook that ends the walk at its first decision, on the
+            // anchor; then the Primo event, asked at its own point (FR-29).
+            run = current.Static is { } location
+                ? WalkThen(hunt(leg, current.Anchor, _ => true), egg(location, current.Name, EndsAt))
+                : hunt(leg, current.Anchor, EndsHere);
             return true;
         }
 
+        // The walk, then the egg, as one kept run, so Resume carries on whichever half parked: any end of the walk but Complete
+        // is handed back as is.
+        private static Func<GameState, CancellationToken, Task<EventState>> WalkThen(Func<GameState, CancellationToken, Task<EventState>> walk,
+            Func<GameState, CancellationToken, Task<EventState>> then)
+        {
+            // Written and read only by the plan's one loop, which calls this run; Resume calls it again only after the loop has
+            // returned, so no lock.
+            bool walked = false;
+            return async (state, ct) =>
+            {
+                if (!walked)
+                {
+                    EventState end = await walk(state, ct);
+                    if (end != EventState.Complete)
+                    {
+                        return end;
+                    }
+                    walked = true;
+                    // The Primo event reads a set TargetPokemon as its own unsaved shiny and only saves (Resume), so it starts
+                    // with none. A shiny met on the walk has had its catch check before the walk could complete.
+                    state.TargetPokemon = null;
+                }
+                return await then(state, ct);
+            };
+        }
+
         // The hook at the step's decision, on the clock that decision just read: true when another step (or Wait) is picked.
-        private bool EndsHere(GameState state)
-            => switching = !ReferenceEquals(plan.Pick((DayOfWeek)state.RatesSeen!.Weekday!.Value, state.RatesSeen.Hour!.Value, done), current.Body);
+        private bool EndsHere(GameState state) => EndsAt((DayOfWeek)state.RatesSeen!.Weekday!.Value, state.RatesSeen.Hour!.Value);
+
+        // The pick on a clock: true, and switching, when another step (or Wait) is picked.
+        private bool EndsAt(DayOfWeek weekday, int hour) => switching = !ReferenceEquals(plan.Pick(weekday, hour, done), current.Body);
 
         // Presses nothing. Ends in the step the clock picks, in cancellation through the delay, or, when the clock has stayed
         // at one weekday and hour for the stale span, parked in Waiting with the sentence. The pick is null when parked.

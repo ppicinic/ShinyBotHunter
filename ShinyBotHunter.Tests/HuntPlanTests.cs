@@ -230,6 +230,21 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("The default: Dialga (Sinjoh Ruins) cannot be a plan step: the Mystri Stage cannot be walked to.", Error(Steps(Static("Dialga (Sinjoh Ruins)"))));
         }
 
+        // FR-2's order in the Plan Editor and the Milestone Editor: GET locations keeps the static entries in the data file's order.
+        [Fact]
+        public void Locations_StaticsInTheDataFilesOrder()
+        {
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
+                MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
+            // The action reads only the game profiles.
+            var controller = new PhaseMetadataController(null!, null!, null!, null!, null!, new GameProfiles(hgss), null!, null!);
+
+            var locations = Assert.IsAssignableFrom<IEnumerable<object>>(Assert.IsType<OkObjectResult>(controller.GetLocations("HGSS")).Value);
+
+            string[] statics = [.. locations.Where(l => l.GetType().GetProperty("Static")!.GetValue(l) is not null).Select(l => (string)l.GetType().GetProperty("Name")!.GetValue(l)!)];
+            Assert.Equal(["Sinjoh Ruins - Dialga", "Sinjoh Ruins - Palkia", "Sinjoh Ruins - Giratina", "Violet City - Primo's Slugma Egg"], statics);
+        }
+
         [Fact]
         public void PlanError_StaticStep_NoChoice_Refused()
         {
