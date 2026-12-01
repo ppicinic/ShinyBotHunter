@@ -24,11 +24,19 @@ export const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 
 const PRISTINE_SHA_PREFIX = '828531f2b0e4'
 
 export const API = 'http://localhost:5000/api'
-export const ACTION = 'HGSS Static Encounter'
+// EventRegistry.All, the "Static Encounter" entry.
+export const ACTION = 'Static Encounter'
 export const PHASE = 'Sinjoh Static'
 export const DIALGA = 'Dialga (Sinjoh Ruins)'
 export const PALKIA = 'Palkia (Sinjoh Ruins)'
 export const GIRATINA = 'Giratina (Sinjoh Ruins)'
+// Data/HGSS/static-encounters.json: each choice's Name, which the Run line prints (HgssStaticEncounterEvent.HuntAsync).
+export const LOCATIONS: Record<string, string> = {
+  [DIALGA]: 'Sinjoh Ruins - Dialga',
+  [PALKIA]: 'Sinjoh Ruins - Palkia',
+  [GIRATINA]: 'Sinjoh Ruins - Giratina',
+  "Slugma (Primo's egg)": "Violet City - Primo's Slugma Egg"
+}
 export const TID = 53416
 export const SID = 50630
 export const MINUTE = 60 * 1000
@@ -42,6 +50,9 @@ const FACING_OFFSET = 0x1dc4
 const FACINGS = ['up', 'down', 'left', 'right']
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
+// HgssPointerService.SaveDataOffset and SaveCounterOffset: SaveData.saveCounter, u32 at [[anchor] + 0x0C] + 0x23010.
+const SAVE_DATA_OFFSET = 0x0c
+const SAVE_COUNTER_OFFSET = 0x23010
 // HgssPointerService.SummaryInit and PrintingNative.
 const SUMMARY_INIT = 0x02088299
 const PRINTING_NATIVE = '021EF349'
@@ -60,10 +71,12 @@ export const MAP_SENTENCE = 'Stand on the Mystri Stage in the Sinjoh Ruins.'
 
 // --- log patterns: each matches one Console.WriteLine of HgssStaticEncounterEvent or NavigatorEvent ---
 
-// HuntAsync, once at Run (FR-12).
-export const RUN_LINE = /\[Static\] (.+?): species (\d+), circle \((\d+), (\d+)\) on map (\d+); walk from \((\d+), (\d+)\) facing (\w+): (\S+)\s*$/
-// HuntAsync, after SaveGame and the flush (FR-3).
-export const SAVED = /\[Static\] saved at Run\s*$/
+// HgssStaticEncounterEvent.HuntAsync, once at Run (FR-12): the walk to the anchor ('' when Run stands on it,
+// BotService.StaticWalks), the anchor's facing and the walk from it to the circle.
+export const RUN_LINE = /\[Static\] (.+?): species (\d+), circle \((\d+), (\d+)\) on map (\d+); walk to the anchor: (.*?); from the anchor facing (\w+): (\S+)\s*$/
+// HgssStaticStart.RunAsync, after the turn, the gated save, the flush and the post-save wait (FR-19): the anchor and the
+// new save counter.
+export const SAVED = /\[Static\] saved at the anchor map (\d+) \((\d+), (\d+)\), save (\d+)\s*$/
 // HuntAsync, at the top of each attempt. Anchored so the result line "attempt N: ..." does not match.
 export const ATTEMPT = /\[Static\] attempt (\d+)\s*$/
 // WalkAsync, once the circle's script has started.
@@ -92,13 +105,13 @@ export const NAV_PRESS = /\[Navigator\] (.+?): (T\.A|T\.B) at native 0x([0-9A-F]
 export const NAV_YES = /\[Navigator\] (.+?): Yes at the menu native\s*$/
 export const CRASHED = /\[BotService\] Event '.*' crashed/
 
-export type RunLine = { name: string; species: number; circle: number[]; map: number; from: number[]; facing: string; macro: string }
+export type RunLine = { name: string; species: number; circle: number[]; map: number; toAnchor: string; facing: string; macro: string }
 export function parseRunLine(line: string): RunLine {
   const m = RUN_LINE.exec(line)
   if (!m) throw new Error(`not a Run line: ${line}`)
   return {
     name: m[1], species: Number(m[2]), circle: [Number(m[3]), Number(m[4])], map: Number(m[5]),
-    from: [Number(m[6]), Number(m[7])], facing: m[8], macro: m[9]
+    toAnchor: m[6], facing: m[7], macro: m[8]
   }
 }
 
@@ -214,17 +227,17 @@ export async function launchBot(admin: Page, rom: string, recording: string, rec
   return card
 }
 
-/** Runs the action with the milestone and the choice from the card; returns the ISO time of the Run click. */
-export async function runStatic(card: Locator, choice: string): Promise<string> {
+/** Runs the action with the milestone (PHASE unless given) and the choice from the card; returns the ISO time of the Run click. */
+export async function runStatic(card: Locator, choice: string, milestone = PHASE): Promise<string> {
   const picker = card.getByRole('button', { name: ACTION, exact: true })
   await picker.click()
   const phase = card.getByTestId('param-PhaseName').locator('select')
   try {
-    await expect(phase.locator(`option[value="${PHASE}"]`)).toHaveCount(1, { timeout: 30_000 })
+    await expect(phase.locator(`option[value="${milestone}"]`)).toHaveCount(1, { timeout: 30_000 })
   } catch {
-    throw new Error(`no \`${PHASE}\` milestone is offered; write it to Mongo (qa-automation.md, Phases)`)
+    throw new Error(`no \`${milestone}\` milestone is offered${milestone === PHASE ? '; write it to Mongo (qa-automation.md, Phases)' : ''}`)
   }
-  await phase.selectOption(PHASE)
+  await phase.selectOption(milestone)
   await card.getByTestId('param-StaticEncounter').locator('select').selectOption(choice)
   const runStart = new Date().toISOString()
   await card.getByRole('button', { name: 'Run', exact: true }).click()
@@ -316,6 +329,12 @@ export async function readPartyCount(): Promise<number> {
   return fsys === 0 ? -1 : (await readMemory(fsys + PARTY_COUNT_OFFSET, 1))[0]
 }
 export const readSlot = async (i: number): Promise<Buffer> => readMemory(await slotAddr(i), MON_SIZE)
+
+/** The save counter, one higher per save: the anchor save's line prints it, the shiny saves do not. With a FieldSystem only. */
+export async function readSaveCounter(): Promise<number> {
+  const saveData = await readU32((await readU32(ANCHOR_ADDR)) + SAVE_DATA_OFFSET)
+  return readU32(saveData + SAVE_COUNTER_OFFSET)
+}
 
 /** The open app's init function (app + 0x00) and state (app + 0x14), from one read; init 0 on the field or with no FieldSystem. */
 async function readApp(): Promise<{ init: number; state: number }> {

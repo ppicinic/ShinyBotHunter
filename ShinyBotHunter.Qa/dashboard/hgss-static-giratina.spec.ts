@@ -2,15 +2,16 @@ import { expect, test, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import { decodeMon } from './egg-pid'
 import {
-  backendLog, cancelEventAndBot, checkAttempt, GIRATINA, hex8, installPristine, launchBot, MACROS, MINUTE, parseResult,
-  parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic, SAVED, savedSha,
-  settings, shotPages, shutdown, START_TILE, startFrame, teardown, WALK, waitForLine, waitForSummary, type Frame
+  backendLines, backendLog, cancelEventAndBot, checkAttempt, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS, MINUTE,
+  parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readSlot, readTile, RESULT, ROM, RUN_LINE,
+  runStatic, SAVED, savedSha, settings, shotPages, shutdown, START_TILE, startFrame, teardown, WALK, waitForLine, waitForSummary,
+  type Frame
 } from './static'
 
 // ITEM_GRISEOUS_ORB: the gift Giratina holds it and is in its Origin form (1).
 const GRISEOUS_ORB = 112
 
-test('HGSS Static Encounter Giratina: the six-step walk, slot 2 read with the summary on screen as Origin Giratina, logged as giratina-origin', async () => {
+test('Static Encounter Giratina: one save at the anchor, the six-step walk, slot 2 read with the summary on screen as Origin Giratina, logged as giratina-origin', async () => {
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   const { pg } = settings()
@@ -21,15 +22,19 @@ test('HGSS Static Encounter Giratina: the six-step walk, slot 2 read with the su
     const card = await launchBot(admin, ROM, 'emulator')
     expect(await readTile(), 'not the save\'s start tile').toEqual(START_TILE)
     expect(await readPartyCount(), 'the save\'s party is not one').toBe(1)
+    const counter = await readSaveCounter()
+    step(`save counter at the launch: ${counter}`)
     await shotAll('01-launched', pages)
     const runStart = await runStatic(card, GIRATINA)
 
-    // 1. The pathfinder's walk is six steps up, from the start tile to the circle.
+    // 1. No walk to the anchor (Run stands on it); the pathfinder's walk is six steps up, from the anchor to the circle. Then
+    // the save at the anchor, the counter one higher than at the launch (FR-19).
     const run = parseRunLine(await waitForLine(RUN_LINE, 1, MINUTE))
     expect(run, 'the Run line').toEqual({
-      name: GIRATINA, species: 487, circle: [16, 8], map: 522, from: [16, 14], facing: 'up', macro: MACROS[GIRATINA]
+      name: LOCATIONS[GIRATINA], species: 487, circle: [16, 8], map: 522, toAnchor: '', facing: 'up', macro: MACROS[GIRATINA]
     })
-    await waitForLine(SAVED, 1, 90_000)
+    const saved = SAVED.exec(await waitForLine(SAVED, 1, 90_000))!.slice(1).map(Number)
+    expect(saved, 'the save line: the anchor and the counter').toEqual([522, 16, 14, counter + 1])
 
     // 2. At the walk line the player stands on the circle; it stays there until the Yes.
     await waitForLine(WALK, 1, 2 * MINUTE)
@@ -51,6 +56,7 @@ test('HGSS Static Encounter Giratina: the six-step walk, slot 2 read with the su
     await cancelEventAndBot(card)
     await shotAll('03-cancelled', pages)
     checkAttempt(backendLog(), 1)
+    expect(backendLines(SAVED).length, 'not exactly one save at the anchor').toBe(1)
 
     // 5. The save at Run reached the SaveRAM, now that EmuHawk has exited (FR-3).
     expect(savedSha(), `${ROM} SaveRAM still equals the pristine copy`).not.toBe(pristineSha())

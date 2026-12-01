@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { shotAll, step } from './driver'
 import {
-  ATTEMPT, backendLines, backendLog, cancelEventAndBot, checkAttempt, DIALGA, failOnStop, hex8, installPristine, launchBot, MACROS,
-  MINUTE, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readTile, RESET, RESULT, ROM, RUN_LINE, runStatic,
-  SAVED, savedSha, settings, shotPages, shutdown, START_TILE, startFrame, teardown, waitForLine, waitForSummary, type Frame,
-  type Result
+  ATTEMPT, backendLines, backendLog, cancelEventAndBot, checkAttempt, DIALGA, failOnStop, hex8, installPristine, launchBot, LOCATIONS,
+  MACROS, MINUTE, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readTile, RESET, RESULT, ROM,
+  RUN_LINE, runStatic, SAVED, savedSha, settings, shotPages, shutdown, START_TILE, startFrame, teardown, waitForLine, waitForSummary,
+  type Frame, type Result
 } from './static'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-test('HGSS Static Encounter Dialga: one save at Run, two attempts each to the summary and a reset, two encounter rows', async () => {
+test('Static Encounter Dialga: one save at the anchor, two attempts each to the summary and a reset, two encounter rows', async () => {
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   const { pg } = settings()
@@ -20,15 +20,19 @@ test('HGSS Static Encounter Dialga: one save at Run, two attempts each to the su
     const card = await launchBot(admin, ROM, 'emulator')
     expect(await readTile(), 'not the save\'s start tile').toEqual(START_TILE)
     expect(await readPartyCount(), 'the save\'s party is not one').toBe(1)
+    const counter = await readSaveCounter()
+    step(`save counter at the launch: ${counter}`)
     await shotAll('01-launched', pages)
     const runStart = await runStatic(card, DIALGA)
 
-    // 1. The Run line: the encounter and the pathfinder's walk, printed once (FR-4, FR-12); then the save (FR-3).
+    // 1. The Run line: the encounter, no walk to the anchor (Run stands on it) and the pathfinder's walk from it, printed
+    // once (FR-4, FR-12); then the save at the anchor, the counter one higher than at the launch (FR-19).
     const run = parseRunLine(await waitForLine(RUN_LINE, 1, MINUTE))
     expect(run, 'the Run line').toEqual({
-      name: DIALGA, species: 483, circle: [12, 15], map: 522, from: [16, 14], facing: 'up', macro: MACROS[DIALGA]
+      name: LOCATIONS[DIALGA], species: 483, circle: [12, 15], map: 522, toAnchor: '', facing: 'up', macro: MACROS[DIALGA]
     })
-    await waitForLine(SAVED, 1, 90_000)
+    const saved = SAVED.exec(await waitForLine(SAVED, 1, 90_000))!.slice(1).map(Number)
+    expect(saved, 'the save line: the anchor and the counter').toEqual([522, 16, 14, counter + 1])
 
     // 2. Two attempts: the summary drawn (and in a screenshot) before the result line, then the reset back to the start tile.
     const attemptAt: number[] = []
@@ -63,7 +67,7 @@ test('HGSS Static Encounter Dialga: one save at Run, two attempts each to the su
 
     // 4. The asserts on the log.
     const log = backendLog()
-    expect(backendLines(SAVED).length, 'not exactly one save at Run').toBe(1)
+    expect(backendLines(SAVED).length, 'not exactly one save at the anchor').toBe(1)
     expect(backendLines(RUN_LINE).length, 'the walk macro not printed exactly once').toBe(1)
     checkAttempt(log, 1)
     checkAttempt(log, 2)
