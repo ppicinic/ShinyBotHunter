@@ -87,8 +87,10 @@ test('Static Encounter from off the anchor: the walk to Sinjoh Ruins - Palkia\'s
     const result = parseResult(await waitForLine(RESULT, 1, 6 * MINUTE))
     expect([result.species, result.shiny], 'attempt 1\'s result').toEqual([484, false])
 
-    // 5. The reset (ResetAsync) lands back on the anchor facing up; its own wrong-tile stop fails the poll at once.
-    await waitForLine(RESET, 1, 2 * MINUTE)
+    // 5. The reset (ResetAsync) lands back on the anchor facing up. Polled from the result line, while the player is still on
+    // the circle (20, 15), so the poll cannot pass early: the soft reset reads map -1, then the anchor shows through the
+    // post-Continue wait (postContinueDelayMs) and Run's checks, after which the reset line is printed and attempt 2's walk
+    // leaves at once. Its own wrong-tile stop fails the poll at once.
     const resetDeadline = Date.now() + 90_000
     let tile = await readTile()
     while (!same(tile, ANCHOR)) {
@@ -98,6 +100,7 @@ test('Static Encounter from off the anchor: the walk to Sinjoh Ruins - Palkia\'s
       tile = await readTile()
     }
     step('reset back on the anchor facing up')
+    await waitForLine(RESET, 1, MINUTE)
     // Attempt 2: Run's checks passed after the reset.
     await waitForLine(ATTEMPT, 2, 90_000)
     await shotAll('03-attempt-2', pages)
