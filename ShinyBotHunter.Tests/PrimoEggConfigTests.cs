@@ -33,7 +33,7 @@ namespace ShinyBotHunter.Tests
         {
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
 
-            foreach (string macro in new[] { config.SoftResetMacro, config.ContinueMacro, config.SaveMacro })
+            foreach (string macro in new[] { config.SoftResetMacro, config.ContinueMacro })
             {
                 string compiled = MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, macro);
                 Assert.False(string.IsNullOrWhiteSpace(compiled), $"Config names '{macro}', which compiled to nothing.");

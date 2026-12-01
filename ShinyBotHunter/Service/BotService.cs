@@ -656,10 +656,6 @@ namespace ShinyBotHunter.Service
             await EnsurePartyHasRoomForEggAsync(pos);
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
             IBot bot = slots.Entries[pos].Bot!;
-            if (await HgssPrimoEggEvent.WrongPlaceAsync(bot.Overworld, location, CancellationToken.None) is not null)
-            {
-                throw new InvalidOperationException(HgssPrimoEggEvent.StandFacingPrimo(location));
-            }
             var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
@@ -716,6 +712,22 @@ namespace ShinyBotHunter.Service
             return null;
         }
 
+        // The run's two searches (FR-16): from where Run stands to the anchor, and from the anchor, facing its way, to the
+        // circle. The hunt walks the first once and replays the second after every reset. Null when either has no path.
+        internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
+            short x, short y, Direction facing)
+        {
+            // Pathfind has no macro for a walk of no steps (it returns null), so the anchor's own tile is nothing to walk.
+            string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
+                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
+            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
+            if (toAnchor is null || toCircle is null)
+            {
+                return null;
+            }
+            return (toAnchor, toCircle);
+        }
+
         internal async Task<Dictionary<int, EmulatorState>> StartStaticEncounterAsync(NewEventArguments args, int pos)
         {
             if (args.PhaseName is null)
@@ -740,16 +752,11 @@ namespace ShinyBotHunter.Service
             {
                 throw new InvalidOperationException(refusal);
             }
-            ushort map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
-            // The run's one search (FR-4): the hunt replays this macro from this tile and facing after every reset.
-            string? walkMacro = bot.Profile.Pathfinding!.Pathfind(map, x, y, encounter.Spot[0], encounter.Spot[1], new Capability(), (byte)facing);
-            if (walkMacro is null)
-            {
-                throw new InvalidOperationException(NoPathToTheCircle);
-            }
-            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walkMacro, x, y, facing, provider, this);
+            var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
+                ?? throw new InvalidOperationException(NoPathToTheCircle);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,

@@ -16,7 +16,6 @@
   // Macros are looked up by name in Macro/Configs/HGSS.
   "softResetMacro": "SoftReset",
   "continueMacro": "ContinueGameWithRandom",
-  "saveMacro": "SaveGame",
 
   "softResetDelayMs": 15000,
   "postContinueDelayMs": 4000,

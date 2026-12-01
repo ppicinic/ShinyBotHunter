@@ -36,8 +36,6 @@ namespace ShinyBotHunter.BotEvents
         /// <summary>Randomized rather than plain ContinueGame, so each attempt starts from a different seed.</summary>
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
 
-        public string SaveMacro { get; set; } = "SaveGame";
-
         /// <summary>Time for the console to come back up after a soft reset, before the continue macro.</summary>
         public int SoftResetDelayMs { get; set; } = 15000;
 
