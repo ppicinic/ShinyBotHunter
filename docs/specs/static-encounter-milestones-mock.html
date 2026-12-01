@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static Encounter: one action, game data and anchors (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11131a;color:#e2e8f0;font:12px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+.about{max-width:1080px;margin:0 0 12px;color:#94a3b8}
+.about b{color:#e2e8f0}
+.new{font-size:10px;color:#4ade80;border:1px solid #1f5a36;border-radius:4px;padding:0 5px;margin-left:4px;text-transform:none;letter-spacing:0;font-weight:400;white-space:nowrap}
+.gone{font-size:10px;color:#f87171;border:1px solid #6b2424;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.win{max-width:1080px;background:#1f2330;border:1px solid #3b4252;border-radius:6px;overflow:hidden;margin-bottom:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(90deg,#e9c46a,#f3d57c 30%,#c8932a 60%,#e2b755);color:#1f1a0a;font-size:14px;letter-spacing:.06em}
+.conn{background:#8a6a1a;color:#f8ecc4;border-radius:5px;padding:4px 12px;font-size:12px;letter-spacing:0}
+.conn i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid #3b4252;flex-wrap:wrap}
+.tabs span{padding:10px 14px;font-size:14px;color:#94a3b8;font-weight:600}
+.tabs span.on{color:#fff;border-bottom:2px solid #b8860b}
+.body{padding:12px}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 8px}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type=text],input[type=number]{background:#000;color:#fff;border:1px solid #4b5563;border-radius:4px;padding:5px 8px;font:inherit;max-width:100%}
+select.main{font-size:14px;padding:7px 8px}
+.btn{background:transparent;border:1px solid #4b5563;color:#e2e8f0;border-radius:4px;padding:6px 9px;font:inherit;cursor:pointer}
+.dim{color:#94a3b8}
+.hint{color:#64748b}
+.box{border:1px solid #1f5a36;border-radius:6px;padding:8px 10px;margin-top:8px}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th{text-align:left;color:#64748b;font-weight:400;padding:0 8px 4px 0}
+tr.r{border-top:1px solid rgba(71,85,105,.4)}
+td{padding:4px 8px 4px 0;vertical-align:top}
+td input[type=text]{width:100%}
+.amt{width:56px}
+.card{background:#171a25;border-radius:6px;padding:10px 12px}
+.pill{display:inline-block;background:#000;border-radius:4px;padding:3px 8px;margin:0 4px 4px 0}
+.pill.on{background:#8a6410}
+.pill.off{text-decoration:line-through;color:#64748b}
+.err{color:#f87171}
+.notes{max-width:1080px;color:#94a3b8;padding-left:18px}
+.notes li{margin-bottom:5px}
+input[type=radio],input[type=checkbox]{accent-color:#b8860b}
+</style>
+</head>
+<body>
+<p class="about"><b>Mock, not built.</b> Bot Control and the Milestone Editor as they are today, with only the static encounter change asked for on 2026-11-30. Additions are marked <span class="new">new</span>, removals <span class="gone">removed</span>. Both windows react: pick a milestone or an encounter in Bot Control; pick a location in the editor.</p>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span class="on">Bot Control</span><span>Milestone Editor</span><span>Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>Active Emulators</h3>
+    <div class="card">
+      <div class="flex" style="justify-content:space-between"><span><span class="hint">#0</span>&nbsp; SS-Slugma</span><span class="err">Cancel</span></div>
+      <div style="margin:8px 0">
+        <span class="pill">Wild Encounter</span><span class="pill">Chained Encounter</span><span class="pill">HGSS Togepi Egg</span>
+        <span class="pill off">HGSS Primo Egg</span><span class="gone">removed</span>
+        <span class="pill off">HGSS Static Encounter</span><span class="gone">removed</span>
+        <span class="pill on">Static Encounter</span><span class="new">new: one action for the four</span>
+        <span class="pill">Plan</span>
+      </div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:110px">Milestone</span>
+        <select id="ms" style="flex:1;min-width:0">
+          <option value="">Select a milestone...</option>
+          <option value="3">Violet City - Primo's Slugma Egg</option>
+          <option value="0">Sinjoh Ruins - Dialga</option>
+          <option value="1">Sinjoh Ruins - Palkia</option>
+          <option value="2">Sinjoh Ruins - Giratina</option>
+          <option value="none">Primo Slugma (no location)</option>
+        </select></div>
+      <div class="flex" style="margin-bottom:8px"><span class="hint" style="width:110px">Static Encounter</span>
+        <select id="enc" style="flex:1;min-width:0">
+          <option value="">Select...</option>
+          <option value="0">Dialga (Sinjoh Ruins)</option>
+          <option value="1">Palkia (Sinjoh Ruins)</option>
+          <option value="2">Giratina (Sinjoh Ruins)</option>
+          <option value="3">Slugma (Primo's egg)</option>
+        </select><span class="new">Slugma joins the list</span></div>
+      <div id="bcline" class="dim"></div>
+      <div id="bcerr" class="err" style="margin-top:4px"></div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Picking a milestone made from the game data sets the drop-down. A milestone with no location is hunted with whichever encounter you pick. The list no longer includes wild milestones, and the Wild Encounter form no longer lists these.</p>
+  </div>
+</div>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span>Bot Control</span><span class="on">Milestone Editor</span><span>Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>New from game data</h3>
+    <div class="flex">
+      <select class="main"><option>HGSS</option></select>
+      <select id="loc" class="main" style="flex:1;min-width:0">
+        <optgroup label="Land"><option disabled>Route 29 - Grass</option><option disabled>Route 30 - Grass</option><option disabled>...</option></optgroup>
+        <optgroup label="Headbutt"><option disabled>Azalea Town - Headbutt</option><option disabled>...</option></optgroup>
+        <optgroup label="Static (new)">
+          <option value="0">Sinjoh Ruins - Dialga</option>
+          <option value="1">Sinjoh Ruins - Palkia</option>
+          <option value="2">Sinjoh Ruins - Giratina</option>
+          <option value="3" selected>Violet City - Primo's Slugma Egg</option>
+        </optgroup>
+      </select>
+      <select class="main"><option>Living dex</option></select>
+    </div>
+    <div class="flex" style="margin-top:8px"><span class="hint" style="width:50px">Name</span><input id="name" type="text" style="flex:1;min-width:0"></div>
+    <div style="margin-top:8px;color:#cbd5e1">Location: <span id="locline"></span></div>
+
+    <div class="flex" style="justify-content:space-between;margin:14px 0 4px"><h3 style="margin:0">Pokémon</h3><button class="btn" style="background:#8a6410;border:0;padding:4px 8px">+ Add</button></div>
+    <table>
+      <thead><tr><th>Pokémon</th><th>Version</th><th style="width:64px">Amount</th><th style="width:48px">Hide</th><th></th></tr></thead>
+      <tbody>
+        <tr class="r"><td><input id="row" type="text"></td><td><span class="hint">both</span></td><td><input type="number" class="amt" value="1"></td><td><input type="checkbox"></td><td class="err">✕</td></tr>
+      </tbody>
+    </table>
+    <p class="hint" style="margin:4px 0 0">One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, never a target.</p>
+
+    <div class="box">
+      <h3 style="margin:0">Anchor <span class="new">read only at a static location</span></h3>
+      <div id="anchor" class="dim" style="margin:6px 0"></div>
+      <div class="hint">No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt.</div>
+    </div>
+
+    <h3 style="margin-top:14px">Game files</h3>
+    <div class="flex" style="gap:12px;color:#cbd5e1"><label><input type="checkbox"> SS-Slugma</label><label><input type="checkbox"> HG-Static</label></div>
+    <p class="hint" style="margin:4px 0">None ticked: offered on every game file.</p>
+    <button class="btn" style="width:100%;background:#8a6410;border:0;padding:9px;font-weight:600;font-size:14px;margin-top:8px">Save Milestone</button>
+  </div>
+</div>
+
+<div class="win">
+  <div class="bar"><span>ADMIN</span><span class="conn"><i></i>Connected</span></div>
+  <div class="tabs"><span>Dashboard Config</span><span>Bot Control</span><span>Milestone Editor</span><span class="on">Plan Editor</span><span>Window Layout</span></div>
+  <div class="body">
+    <h3>Rules</h3>
+    <div class="card" style="margin-bottom:8px">
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:110px">When</span><span class="pill">Morning</span><span class="pill">Day</span><span class="pill on">Night</span></div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:110px">Do</span>
+        <select style="flex:1;min-width:0"><option>Wild Encounter</option><option selected>Static Encounter</option><option>Wait</option></select><span class="new">new step</span></div>
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:110px">Milestone</span><select style="flex:1;min-width:0"><option>Violet City - Primo's Slugma Egg</option></select></div>
+      <div class="flex"><span class="hint" style="width:110px">Static Encounter</span>
+        <select style="flex:1;min-width:0">
+          <option disabled>Dialga (Sinjoh Ruins) - cannot be walked to</option>
+          <option disabled>Palkia (Sinjoh Ruins) - cannot be walked to</option>
+          <option disabled>Giratina (Sinjoh Ruins) - cannot be walked to</option>
+          <option selected>Slugma (Primo's egg)</option>
+        </select></div>
+    </div>
+    <div class="card">
+      <div class="flex" style="margin-bottom:6px"><span class="hint" style="width:110px">Default</span><select style="flex:1;min-width:0"><option>Wild Encounter</option></select></div>
+      <div class="flex"><span class="hint" style="width:110px">Milestone</span><select style="flex:1;min-width:0"><option>Route 32 - Grass</option></select></div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">At night the plan walks to Primo, saves on the anchor and hatches eggs. It can leave only after a cycle's reset, so a rule can run up to one cycle (about 14 minutes) late.</p>
+  </div>
+</div>
+
+<ul class="notes">
+  <li><b>Four entries, written by hand.</b> One data file holds the four with their species and anchors. The drop-down, the editor's Static group and the anchor all read it.</li>
+  <li><b>Each legendary is its own location</b>, so each gets its own milestone, card and counts.</li>
+  <li><b>Saved on the anchor at the start.</b> Trio: stand anywhere on the stage. Primo: stand anywhere the bot can walk from, with a free party slot. The bot walks to the anchor, faces up, saves once, and every soft reset returns there.</li>
+  <li><b>Saved again on a shiny</b>, so the shiny is in the save.</li>
+  <li><b>In a plan.</b> Static Encounter is a step the Plan Editor offers beside Wild Encounter and Wait. Only Slugma can be one: the Mystri Stage cannot be walked to.</li>
+  <li><b>Togepi is unchanged</b> and stays its own action.</li>
+</ul>
+
+<script>
+var E=[
+ {loc:"Sinjoh Ruins - Dialga",choice:"Dialga (Sinjoh Ruins)",mon:"Dialga",a:"map 522 (16, 14), facing up"},
+ {loc:"Sinjoh Ruins - Palkia",choice:"Palkia (Sinjoh Ruins)",mon:"Palkia",a:"map 522 (16, 14), facing up"},
+ {loc:"Sinjoh Ruins - Giratina",choice:"Giratina (Sinjoh Ruins)",mon:"Giratina",a:"map 522 (16, 14), facing up"},
+ {loc:"Violet City - Primo's Slugma Egg",choice:"Slugma (Primo's egg)",mon:"Slugma",a:"map 158 (12, 12), facing up"}
+];
+var ms=document.getElementById('ms'),enc=document.getElementById('enc');
+function bc(){
+  var line=document.getElementById('bcline'),err=document.getElementById('bcerr');
+  err.textContent='';
+  if(enc.value===''){line.textContent='Pick an encounter to see where the hunt starts.';return}
+  line.textContent='Anchor: '+E[+enc.value].a+', from the game data. The bot walks there and saves before the first attempt.';
+  if(ms.value!==''&&ms.value!=='none'&&ms.value!==enc.value)
+    err.textContent='Start would be refused: this milestone is at '+E[+ms.value].loc+', not '+E[+enc.value].choice+'.';
+}
+ms.onchange=function(){if(ms.value!==''&&ms.value!=='none')enc.value=ms.value;bc()};
+enc.onchange=bc;
+var loc=document.getElementById('loc');
+function ed(){
+  var e=E[+loc.value];
+  document.getElementById('name').value=e.loc;
+  document.getElementById('locline').textContent=e.loc;
+  document.getElementById('row').value=e.mon;
+  document.getElementById('anchor').textContent='Anchor: '+e.a+', from the game data';
+}
+loc.onchange=ed;bc();ed();
+</script>
+</body>
+</html>
