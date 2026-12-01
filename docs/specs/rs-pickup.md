@@ -1,6 +1,6 @@
 # Spec: Pickup in Ruby and Sapphire
 
-Status: Implemented on `feature/rs-pickup` (epic #485), 2026-11-22. Not yet merged to main. Read "As built" and "What diverged" first: FR-1, FR-6, FR-11, NFR-1 and the QA table are not all as written below.
+Status: Implemented on `feature/rs-pickup` (epic #485), 2026-11-22. Merged to `main` in #506 on 2026-11-30 (`v0.1.4`). Read "As built" and "What diverged" first: FR-1, FR-6, FR-11, NFR-1 and the QA table are not all as written below.
 Last updated: 2026-11-22
 Owner: Phil
 Related: [research: the spike](../research/rs-pickup.md) (the source for every address, rule and timing here), [HGSS Pickup spec](pickup-mode.md) (the mode this opens to a second game; its FR numbers are cited as "HGSS FR-n"), [Pickup items windows](pickup-items-dashboard.md), [RS navigation and training](rs-navigation-and-training.md) (the train mode that wins the battles), [RS wild encounter](rs-wild-encounter.md), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md), the decision [Hunts act as a human would](../decisions/global.md), AGENTS rule 16.
