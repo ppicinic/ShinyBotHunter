@@ -656,10 +656,6 @@ namespace ShinyBotHunter.Service
             await EnsurePartyHasRoomForEggAsync(pos);
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
             IBot bot = slots.Entries[pos].Bot!;
-            if (await HgssPrimoEggEvent.WrongPlaceAsync(bot.Overworld, location, CancellationToken.None) is not null)
-            {
-                throw new InvalidOperationException(HgssPrimoEggEvent.StandFacingPrimo(location));
-            }
             var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {

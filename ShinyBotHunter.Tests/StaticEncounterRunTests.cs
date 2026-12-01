@@ -331,11 +331,11 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task Primo_OffTheTileIs400WithTheSentence()
+        public async Task Primo_AnywhereStarts()
         {
             var service = await LaunchAsync(158, 12, 13, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25));
 
-            await AssertRefusedAsync(service, RunPrimo, "Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.");
+            Assert.Equal("Primo Egg: Slugma", await AssertStartedAsync(service, RunPrimo));
         }
 
         // The generated milestone at a choice's static location.

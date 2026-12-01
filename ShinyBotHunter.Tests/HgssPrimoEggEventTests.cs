@@ -203,14 +203,23 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, where);
         }
 
-        [Fact]
-        public void TheSentenceIsTheSpecs()
-        {
-            Assert.Equal("Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.",
-                HgssPrimoEggEvent.StandFacingPrimo(Slugma));
-        }
-
         private static readonly GameSnapshot FieldFree = new(GameScreen.FieldFree, null, null, null, null);
+
+        [Fact]
+        public async Task TheWalkInGoesToTheAnchorThroughTheNavigator()
+        {
+            // As the line's walk: standing on the anchor, the navigator skips the walk, so Run there walks nowhere (FR-21).
+            FakeMemoryClient memory = new();
+            Stand(memory, 158, 12, 12, Direction.Up);
+            List<string> presses = [];
+            FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(FieldFree), Overworld = new HgssOverworldReader(memory, Table), Pressed = presses.Add };
+
+            await HgssPrimoEggEvent.NavigateAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask),
+                Slugma.Anchor.Map, Slugma.Anchor.X, Slugma.Anchor.Y, CancellationToken.None);
+
+            Assert.Empty(presses);
+            Assert.Empty(bot.Macros);
+        }
 
         [Fact]
         public async Task TheWalkGoesToTheConfigsLineThroughTheNavigator()

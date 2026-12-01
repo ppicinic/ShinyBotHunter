@@ -74,6 +74,15 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                // The walk in, the turn and the save (FR-17, FR-19); no reset before the first cycle (FR-20).
+                if (await HgssStaticStart.RunAsync(bot, addresses, location, async () =>
+                {
+                    Console.WriteLine($"[PrimoEgg] walking to the anchor at map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}) through the navigator");
+                    return $"the navigator in {await NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}";
+                }, TimeSpan.FromMilliseconds(PostSaveDelayMs), cancellationToken) is { } startStop)
+                {
+                    throw new InvalidOperationException(startStop);
+                }
                 ushort trainerId = await ReadTrainerIdAsync(bot, addresses, cancellationToken);
                 ushort[] password = PrimoPassword.Encode(trainerId, config.Egg);
                 Console.WriteLine($"[PrimoEgg] trainer ID {trainerId}, password {password[0]} {password[1]} / {password[2]} {password[3]}");
@@ -334,12 +343,20 @@ namespace ShinyBotHunter.BotEvents
         // From Primo's tile to the pacing line (FR-8): the heal flow's return walk, with the line's tile as its destination.
         internal static async Task WalkToLineAsync(IBot bot, NavigatorEvent navigator, PrimoEggConfig config, CancellationToken ct)
         {
-            GameState walk = new() { Bot = bot, StartMapId = config.LineMapId, StartX = config.LineX, StartY = config.LineY };
-            walk.State.Push(EventState.ReturnToStart);
             Console.WriteLine($"[PrimoEgg] walking to the line at map {config.LineMapId}, tile ({config.LineX}, {config.LineY}) through the navigator");
-            await navigator.ExecuteWithResultAsync(walk, ct);
-            await CheckOnLineAsync(bot.Overworld, config, walk.State.Peek(), ct);
+            EventState navigatorState = await NavigateAsync(bot, navigator, config.LineMapId, config.LineX, config.LineY, ct);
+            await CheckOnLineAsync(bot.Overworld, config, navigatorState, ct);
             Console.WriteLine($"[PrimoEgg] on the line at map {config.LineMapId}, tile ({config.LineX}, {config.LineY})");
+        }
+
+        // The heal flow's return walk to a tile, through the navigator; the state the navigator handed back. A walk to the
+        // player's own tile presses nothing.
+        internal static async Task<EventState> NavigateAsync(IBot bot, NavigatorEvent navigator, int map, int x, int y, CancellationToken ct)
+        {
+            GameState walk = new() { Bot = bot, StartMapId = map, StartX = x, StartY = y };
+            walk.State.Push(EventState.ReturnToStart);
+            await navigator.ExecuteWithResultAsync(walk, ct);
+            return walk.State.Peek();
         }
 
         // The navigator hands back DecideOverworldAction for an abandoned route too, so the walk is confirmed by position.
@@ -352,10 +369,5 @@ namespace ShinyBotHunter.BotEvents
                 $"The walk to the line stopped at map {map}, tile ({x}, {y}), the navigator in {navigatorState}; " +
                 $"the line starts at map {config.LineMapId}, tile ({config.LineX}, {config.LineY}).");
         }
-
-        // FR-2's sentence, from the location.
-        internal static string StandFacingPrimo(StaticLocation location) =>
-            $"Stand facing Primo in the Violet City Pokémon Center: map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}), " +
-            $"facing {location.Facing.ToString().ToLowerInvariant()}.";
     }
 }
