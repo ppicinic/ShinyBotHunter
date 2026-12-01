@@ -1,7 +1,7 @@
 # Spec: static encounters as one action, with game data and anchors
 
-Status: Approved by the owner, 2026-11-30 (the doc, not the coding). No code yet.
-Last updated: 2026-11-30
+Status: Implemented on `feature/static-encounters` (epic #699), 2026-12-01: every code task is merged (D1 #707, D2 #710, D3a #711, D3b #717, D4 #709, D4b-1 #720, D4b-2 #715). Nothing has run on an emulator: the readings in [Emulator work owed](#emulator-work-owed) and the end-of-feature QA ([Evidence](#evidence)) are still to run, D5a (#705) is merged (#721); D5b (#718) and D5c (#719) are in review; D7 (#723), so that Run never saves a game that has already received the egg, is open. Not merged to `main`.
+Last updated: 2026-12-01
 Owner: Phil
 Related: [research: the spike](../research/static-encounter-milestones.md), [mock](static-encounter-milestones-mock.html), [Sinjoh static spec](sinjoh-static.md), [Primo egg spec](primo-egg-hunt.md), [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md), [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md), the decision [a plan saves at the anchor for the soft-reset hunts](../decisions/hunt-plans-and-milestones.md#2026-11-29-a-plan-saves-at-the-anchor-for-the-soft-reset-hunts-a-follow-up-feature), issue #614.
 
@@ -157,7 +157,7 @@ All on the feature tip, through the dashboard, recorded with the milestone card,
 | `hgss-plan-refusals` | A plan step with Dialga through `PUT plans` | refused with FR-25's sentence |
 | `hgss-static-milestone-seed` | Milestone Editor: New from game data, each of the four; save one; pick it in Bot Control | one row at 1; the Anchor line of FR-12; the drop-down fills (FR-13); a mismatch is refused (FR-4) |
 
-New save needed: `hgss.qa-primo-outside`, made from `hgss.qa-primo` in one emulator session (walk out, save).
+New save needed: `hgss.qa-primo-outside`, made on HeartGold from `hgss.qa-route32` in one emulator session (walk to Violet City, stand on the Primo line's east end, save). Amended 2026-12-01 (#705, answer 1): the spec first said from the SoulSilver `hgss.qa-primo`, but the SoulSilver saves are not on the QA PC and SoulSilver's save addresses are unread (E2).
 
 ## Suggested task split
 
@@ -172,6 +172,134 @@ New save needed: `hgss.qa-primo-outside`, made from `hgss.qa-primo` in one emula
 | D6 | Guide and close-out docs (FR-22, FR-23) | D3 |
 
 D2 and D3 both edit `BotService.cs` and the two events; they run one after the other.
+
+## As built
+
+On `feature/static-encounters` at c6720d5. Each requirement and where it is.
+
+| ID | Built as |
+|---|---|
+| FR-1 | `EventRegistry.All`'s `Static Encounter` entry (`PhaseName`, `StaticEncounter`; `HasStaticEncounter`; `OwnsEmulators: false`). `HGSS Static Encounter`, `HGSS Primo Egg` and `StartPrimoEggAsync`'s registration are deleted; `StartPrimoEggAsync` is now the private egg branch. `HGSS Togepi Egg` is unchanged. |
+| FR-2 | `BotService.GetBotActionsAsync` fills `Choices["StaticEncounter"]` from `BotService.StaticLocations(profile)`, the profile's static locations in the data file's order. |
+| FR-3 | `BotService.StartStaticEncounterAsync` dispatches on `StaticLocation.Kind`: `StaticKind.Egg` goes to `StartPrimoEggAsync` (`HgssPrimoEggEvent`), `StaticKind.Gift` to `HgssStaticEncounterEvent`. No interface or base class. |
+| FR-4 | `BotService.StaticLocationFor` (an unknown choice: `'<choice>' is not a static encounter. Choose one of: ...`), `BotService.StaticChoiceRefusal` (`<milestone> is at <location>, not <choice>.`), and the `(Modality.Static, _)` arm of `BotService.EncounterTypeRefusal` (`<location> is hunted with Static Encounter.`), which `BuildWildLegAsync` reaches for a Wild Encounter Start and a plan's Wild Encounter step. |
+| FR-5 | `ShinyBotHunter/Data/HGSS/static-encounters.json`, read by `MilestoneFile.Load` and appended after the generated entries of every version, when the folder has the file. |
+| FR-6 | `Modality.Static`; `Milestone.Static` (the entry); `Milestone.Id` gives `<map>-static-<species>`; one `Slot(0, species, 1, 1, 100, None)`. |
+| FR-7 | The record `StaticLocation(Name, Choice, Kind, Species, Anchor, Facing, Walkable)` in `Milestone.cs`. |
+| FR-8 | `StaticLocation.Name` is the milestone's `Name`; the Milestone Editor's `byModality` gives the group `Static`, after Headbutt and before the sound sections. |
+| FR-9 | `PhaseInfoService.Seed`: a static location's one species at 1 under `GoalPreset.LivingDex`, else 0. |
+| FR-10 | The attach and detach routes, unchanged; a static location id is a location like any other. |
+| FR-11 | `MilestoneRows.Shares` returns null for `Modality.Static`. |
+| FR-12 | `PhaseEditorTab.staticAnchorLine` and the static Anchor section in `PhaseEditorTab`, with its hint; the Set anchor route refuses a static milestone in `BotService.AnchorRefusal` (`<name> is at a static location; its anchor is the game data's.`). |
+| FR-13 | `ActionParamFields.offeredMilestones` and `launchFill`; `PickerMilestone.Choice` from `MilestonePicker`; the line under the drop-down, `PhaseEditorTab.staticEncounterLine`, in `EmulatorCard`, from the locations `BotControlTab` reads once per game. |
+| FR-14 | `MilestoneAnchor.For` (`Goal.cs`) returns the data's anchor and facing at a static location; both events take the `StaticLocation`'s anchor. |
+| FR-15 | `BotService.StaticEncounterRefusalAsync` (now keyed on the location's map) and `EnsurePartyHasRoomForEggAsync`; `HgssPrimoEggEvent.StandFacingPrimo` and the Primo place check at Start are deleted. |
+| FR-16 | `BotService.StaticWalks` (the two searches) and `HgssStaticEncounterEvent.WalkToAnchorAsync` (the first walk, polled by tile with a 5 s stale). |
+| FR-17 | `HgssPrimoEggEvent.ExecuteWithResultAsync` walks with `NavigateAsync` (the navigator's `ReturnToStart`); `HgssStaticStart.RunAsync` checks the tile for both kinds. |
+| FR-18 | `HgssStaticStart.TurnAsync`: at most three presses of `H.<facing>.3` (`TurnPresses`), each confirmed within 1 s (`TurnConfirm`). |
+| FR-19 | `HgssStaticStart.SaveAsync`, with the save members of `HgssPointerService` (`StartMenuSaving`, `SaveCounterOffset`, `LastGoodSectorOffset`, `SaveAppTaskRoot`, `SaveAppTaskOffset`, `SaveAppTaskFunctionOffset`, `SaveAppTaskFunction`, `SaveAppDataOffset`, `SaveAppStateOffset`, `SaveAppAskSave`, `SaveAppAskOverwrite`) and the state reader spec's R42 and R44 to R46. Stale 10 s, the write's 30 s. |
+| FR-20 | `HgssPrimoEggEvent` goes from the save to `GetEggAsync` with no reset. |
+| FR-20a | `HgssStaticEncounterEvent.SaveShinyAsync` and `HgssPrimoEggEvent.SaveShinyAsync` call `HgssStaticStart.SaveAsync` uncancellably; the unsaved shiny is kept in `GameState.TargetPokemon`, and a set one sends Resume straight to the save. |
+| FR-21 | The trio's `Stop` swaps `EventState.None`; Primo's start throws, which also leaves the bot idle with Run offered. |
+| FR-22, FR-23 | The guide pages, `03-dashboard.md`, the two older specs' changelogs and the architecture overview (#706). |
+| FR-24 | `Plan.StepActions`; the Plan Editor's Do list from `GET plans/steps`. |
+| FR-25 | `StaticLocation.Walkable`; `PhaseMetadataController.StepError`; the Plan Editor's `stepSchemas` and `ActionParamFields.listedChoices` (greyed, `<choice> - cannot be walked to`); `editorMilestones` leaves out milestones at an unwalkable location. |
+| FR-26 | `BotService.StaticStepAsync`, through `RefusedAsStepAsync`. |
+| FR-27 | `BotService.StartPlanAsync` gives a static step a walk leg (`ShinyTarget`, the step's milestone) and the location's anchor; `PlanEvent.WalkThen` runs that orchestrator, ended by a hook at its first decision, then the Primo event. |
+| FR-28 | `HgssPrimoEggEvent.ParkOnFullParty`, with `BotService.PartyFull`'s sentence. |
+| FR-29 | `HgssPrimoEggEvent.PlanLeavesAsync`, called only after `SoftResetAsync`; `PlanEvent.EndsAt`. |
+| FR-30 | `PlanLeavesAsync` reads `ReadClockAndRepelAsync` live. |
+| FR-31 | `PlanEvent`'s `switching` keeps a left step out of `done`; a shiny step is added to it. |
+| FR-32 | `StaticStepAsync` reports the milestone complete; `StartPlanAsync` hands it to `PlanEvent` as done at Start and logs `[Plan] <plan>: <label>, <milestone>, is complete on <file>; it is never begun`. |
+| FR-33 | The walk leg's `ShinyTarget` counts the step in `PlanEvent`'s ending check. |
+
+## What diverged
+
+Each item with the decision that made it.
+
+- **Not built from the mock: the mismatch preview and the Bot Control card's footnote** (#703, the approval comment, 1b and 1c). Bot Control has no client-side refusal preview and no footnote line; the server's FR-4 refusal shows on the card. Built beyond FR-12 and FR-13, as the mock draws them: the line under the Static Encounter drop-down (#703, 1a), the hint under the editor's Pokémon table at a static location (1c), and the static Anchor section on a new milestone before its first Save (2).
+- **The task split.** D3 became D3a (#702, the gated steps, #711) and D3b (#708, the wiring, #717); D4b became D4b-1 (#704, the backend, #720) and D4b-2 (#714, the Plan Editor, #715); D5 became D5a (#705), D5b (#718) and D5c (#719). Each split was for the size tripwire, with disjoint file lists.
+- **FR-16's two pathfinder calls hold only off the anchor.** On (16, 14) the walk to the anchor is the empty macro and no search is made for it (`BotService.StaticWalks`): the pathfinder has no macro for a walk of no steps.
+- **The first A has no fallback** (Design, "Why the save is its own gated step"). Its gate is the save app's state through the chain seen once; a chain that does not resolve, or another task function, ends in the stale stop with no A pressed (#702, out of scope; AGENTS rule 16). E1 and E2 confirm the chain.
+- **"How it fits the plan's run" is now the walk, then the egg** (`PlanEvent.WalkThen`, #704 amendment and answer 2). The step does not start `HgssPrimoEggEvent` straight away: a fresh `OrchestratorEvent` walks to the anchor as a wild step's Init does, with a hook that ends it at its first decision, then the egg event runs; its own navigator walk then finds the player on the tile and presses nothing.
+- **FR-27's encounter on the walk is logged under the step**, through that wild walk: a battle on the way is fled and logged under the step's milestone, and a shiny or a trainer parks the plan with Resume carrying on the walk (#704 amendment). No path parks it too, but Resume does not walk on: the walk's hook ends it at once, and the Primo event's own navigator walk runs, where a battle or no path throws and ends the whole plan (`OrchestratorEvent.AnchorWalkGoesOn`; #720's review, item (c)). The first plan would have stopped on any battle.
+- **FR-28's party read happens on arrival**, inside the Primo event, before the save, not when the step begins (#704 amendment, question 2).
+- **Resume after a failed shiny save redoes only the save** (#702, answer 3; #708, answer 2): the event keeps the shiny in `GameState.TargetPokemon`, and Resume saves from the free field, then records and completes. FR-20a did not say what Resume does. No caught record is made until the save has succeeded (#702, answer 4).
+- **The trio's failed closing B stays an idle stop** (#708, answer 3): only the save's gates park; a B that does not close the summary, the party list or the menu stops with Run offered, and the operator saves by hand.
+- **Primo's start stops by throwing** (#702, answer 5): it shows as `[BotService] Event '...' crashed` with the sentence, where the trio logs `[Static] stopped:`. Both leave the bot idle with Run offered (FR-21).
+- **SoulSilver addresses are unread and one shared table is used** (#702, answer 2): every save value is HeartGold's, commented "HeartGold read; SoulSilver unread (E2)". E2 decides whether HGSS needs a per-game part.
+- **FR-4 also refuses a milestone at a wild location** in Static Encounter, with the same sentence (#701, answer 2). The trio's log lines, stop sentences and event name use the location's name (`Sinjoh Ruins - Dialga`), not the choice (#701, answer 4).
+- **FR-25's sentence carries the step's label**, `Rule <n>: ` or `The default: `, as every `PUT plans` refusal does (#704, question 4, accepted).
+- **FR-32**: a complete step skips the free-slot check, and a step naming no saved milestone counts as complete (#704, question 3, accepted).
+- **FR-2's order** is also the locations route's for the static entries, so the Milestone Editor's Static group and the Plan Editor read Dialga, Palkia, Giratina, Slugma (#704, answer 5). D1 had sorted them by name.
+- **The Plan Editor leaves out milestones at the Sinjoh Ruins** from every step's Milestone list (`editorMilestones`), and its hint shows while any step is Static Encounter, worded for Primo (#704, question 7).
+- **A Chained Encounter leg at a static location is not refused by the server**; the dashboard does not offer one (#700, out of scope: FR-4 names only Wild Encounter).
+- **`hgss.qa-primo-outside` is made on HeartGold from `hgss.qa-route32`**, not from the SoulSilver `hgss.qa-primo` (#705, answer 1; the QA section's line is amended). **The Primo scenarios move to HeartGold**: `hgss-primo-egg-refusals` to the HeartGold full-party save, `-password` and `-hatch` to HeartGold copies of `qa-primo-outside`; `-shiny` moves too unless it depends on its SoulSilver save's trainer ID or seed, and then stays, blocked on the owner's SoulSilver saves and E2 (#705, answers 2 and 3; D5b, #718).
+- **FR-21 has no QA scenario**; the unit tests cover it (#705, answer 4). `hgss-plan-primo` is two variants, `evening` and `dawn`, each one launch with one clock (#705, answer 5).
+
+## Emulator work owed
+
+Nothing in this feature has run on an emulator (the owner, 2026-12-01: "no QA"). The orchestrator runs these when the owner allows it, before the end-of-feature QA and before the feature goes to `main` (epic #699). A reading that differs sends its task back to planning.
+
+From the #702 plan (https://github.com/ppicinic/ShinyBotHunter/issues/702#issuecomment-7302337580):
+
+- E1: the save app chain on English HeartGold in a new session: after the Save touch, `[[0x021D1124] + 0x08]` is a task with function `0x0225D701`, its state 4 at "Would you like to save the game?", 7 at the overwrite question; the state's width; on map 522 at (16, 14), on map 158 at (12, 12), after a reset, after the trio's three B and after a hatch. From #711's review: also that `lastGoodSector` flips on a file's first save (with E3).
+- E2: SoulSilver English: the start menu task, its states 6, 7 and 3, E1's chain and function, the save counter and `lastGoodSector`, the Save touch and the closing B. SoulSilver decides whether HGSS needs a per-game address part.
+- E3: a file with no save yet: the first A raises the counter with no overwrite question.
+- E4: the snapshot through the save reads `FieldTask` with the start menu task and states 6, 7, ..., 3.
+- E5: the whole save on the stage at (16, 14), and the first save after loading within 30 s.
+- E6: the shiny paths: right after the trio's three B and right after a hatch the snapshot reads `FieldFree` and the touch reaches state 7.
+
+From the #708 plan (https://github.com/ppicinic/ShinyBotHunter/issues/708#issuecomment-7302752777):
+
+- E7: the trio's walk to the anchor from (14, 13) facing left on map 522 reads (16, 14) only at the macro's end, and the facing then.
+- E8: Primo's navigator walk in from inside map 158 ends on (12, 12), and the turn faces up.
+- E9: the circle macro, searched from (16, 14) facing up and walked right after the save's B, reaches the circle's script.
+
+From the #704 plan and its amendment:
+
+- E10: the walk into the Center is the orchestrator's `ReturnToStart` from the Route 32 anchor right after a fled battle, ending on (12, 12) with the field free; a battle met on it is fled and logged; the Primo event's navigator call from (12, 12) then presses nothing.
+- E11: the live clock read on map 158 right after the reset and Continue gives the post-reset time under QA's fixed-clock config.
+- E12: the wild step's Init walk from (12, 12) inside the Center to its Route 32 anchor, right after a reset.
+
+From #717's review:
+
+- Whether the tile reads the anchor at the start or the end of the walk's last step (a turn pressed mid-step would show as `TurnAsync`'s "moved the player" stop).
+- Whether a walk across the stage to (16, 14) steps onto another circle and starts its script.
+- Primo's walk in from outside Violet City.
+- A parked shiny followed by Resume cannot be forced on the emulator; it is covered by unit tests only.
+
+From #720's review (https://github.com/ppicinic/ShinyBotHunter/pull/720#pullrequestreview-6126828936):
+
+- (a) The plan walk's first decision inside the Center reads the party and the clock and records live rates: the card does not change.
+- (b) The Primo event's navigator call from (12, 12) logs "already at start", presses nothing, and the turn then faces Primo.
+- (c) Resume after a walk with no path goes to the event's own walk, where a battle stops the plan.
+- (d) A shiny met on the walk is saved by the wild step's existing ungated `SaveGame` macro.
+- (e) Resume after depositing from a full party.
+- (f) The first night cycle always runs in full before the plan is first asked.
+
+## Evidence
+
+PRs into `feature/static-encounters`: #707 (D1), #710 (D2), #711 (D3a), #717 (D3b), #709 (D4), #720 (D4b-1), #715 (D4b-2), and this one (D6). The QA scenarios are D5a to D5c (#705, #718, #719). The end-of-feature QA fills this table: one run of each on the feature tip, recorded with the milestone card, the Admin window and the emulator in one video.
+
+| Scenario | Save | Run folder | Result |
+|---|---|---|---|
+| `hgss-static-refusals` | `hgss.qa-sinjoh` | | |
+| `hgss-static-dialga` | `hgss.qa-sinjoh` | | |
+| `hgss-static-giratina` | `hgss.qa-sinjoh` | | |
+| `hgss-static-shiny` | `hgss.qa-sinjoh` | | |
+| `hgss-static-anchor-walk` | `hgss.qa-sinjoh` | | |
+| `hgss-static-milestone-seed` | `hgss.qa-sinjoh` | | |
+| `hgss-milestone-refusals` | as today | | |
+| `hgss-primo-egg-refusals` | the HeartGold full-party save | | |
+| `hgss-primo-egg-password` | a HeartGold copy of `hgss.qa-primo-outside` | | |
+| `hgss-primo-egg-hatch` | a HeartGold copy of `hgss.qa-primo-outside` | | |
+| `hgss-primo-egg-shiny` | per D5b (#718) | | |
+| `hgss-primo-anchor-walk` | `hgss.qa-primo-outside` | | |
+| `hgss-plan-refusals` | the HeartGold full-party save | | |
+| `hgss-plan-editor-tab` | as today | | |
+| `hgss-plan-primo` (`evening`) | `hgss.qa-route32` | | |
+| `hgss-plan-primo` (`dawn`) | `hgss.qa-route32` | | |
 
 ## Not proved by the spike
 
@@ -210,3 +338,5 @@ None.
 - 2026-11-30: the owner: save at the anchor at the start and save on a shiny. FR-20a added; the shiny endings of the two hunts use the gated save.
 - 2026-11-30: after the emulator readings (owner: "you can open and spike with the emulator to resolve the not proved"): the save is a gated step (FR-19); Primo's reset before the first egg is dropped, since he stays on his tile (FR-20); the turn is confirmed needed and read (FR-18); "Not proved" rewritten.
 - 2026-11-30: approved by the owner.
+- 2026-12-01: implemented on `feature/static-encounters` (D1 to D4b-2); not yet run on an emulator. Status updated; "As built", "What diverged", "Emulator work owed" and "Evidence" added (#706).
+- 2026-12-01: QA, `hgss.qa-primo-outside` is made on HeartGold from `hgss.qa-route32`, not from `hgss.qa-primo` (#705, answer 1).

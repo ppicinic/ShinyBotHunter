@@ -6,10 +6,12 @@ using ShinyBotHunter.Service;
 namespace ShinyBotHunter.BotEvents
 {
     /// <summary>
-    /// A saved plan's run (R6b): the step the in-game clock picks runs as one whole hunt, a fresh orchestrator over the one
-    /// shared GameState, re-pointed with ChainedOrchestratorEvent.ApplyLeg as a chain's leg is. At each decision of that hunt
-    /// the plan is asked again on the clock the decision read; when another step is picked the hunt ends there and the next
-    /// step starts at Init, which walks to its anchor. A Wait step presses nothing and polls the clock.
+    /// A saved plan's run (R6b): the step the in-game clock picks runs as one whole hunt over the one shared GameState,
+    /// re-pointed with ChainedOrchestratorEvent.ApplyLeg as a chain's leg is. A wild step is a fresh orchestrator; at each of
+    /// its decisions the plan is asked again on the clock the decision read, and when another step is picked the hunt ends
+    /// there and the next step starts at Init, which walks to its anchor. A Static Encounter step is a fresh orchestrator that
+    /// walks to the anchor and ends at its first decision, then a fresh HgssPrimoEggEvent, which asks the plan once per cycle
+    /// after its reset (WalkThen). A Wait step presses nothing and polls the clock.
     ///
     /// Steps are told apart by reference (done uses ReferenceEqualityComparer), one entry per step even when two steps have
     /// the same body.

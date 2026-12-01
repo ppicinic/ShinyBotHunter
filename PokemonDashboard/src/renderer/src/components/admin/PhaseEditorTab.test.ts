@@ -167,10 +167,10 @@ describe('byModality', () => {
     expect(byModality([route30, tree, hoenn, sinnoh])).toEqual([['Land', [route30]], ['Headbutt', [tree]], ['HoennSound', [hoenn]], ['SinnohSound', [sinnoh]]])
   })
 
-  it('puts the static locations under a Static heading after Headbutt and before the sound sections, as the server orders them', () => {
+  it('puts the static locations under a Static heading after Headbutt and before the sound sections, in the order of the data file, as the server sends them', () => {
     const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const, sound: null, anchor: null }
     const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const, sound: null, anchor: null }
-    const statics = ['Sinjoh Ruins - Dialga', 'Sinjoh Ruins - Giratina', 'Sinjoh Ruins - Palkia', "Violet City - Primo's Slugma Egg"]
+    const statics = ['Sinjoh Ruins - Dialga', 'Sinjoh Ruins - Palkia', 'Sinjoh Ruins - Giratina', "Violet City - Primo's Slugma Egg"]
       .map((name, i) => ({ id: `static-${i}`, name, modality: 'Static' as const, sound: null, anchor: null, static: null }))
     const hoenn = { id: '34-land-hoennsound', name: 'Route 30 - Grass - Hoenn Sound', modality: 'Land' as const, sound: 'HoennSound' as const, anchor: null }
     expect(byModality([route30, tree, ...statics, hoenn])).toEqual([['Land', [route30]], ['Headbutt', [tree]], ['Static', statics], ['HoennSound', [hoenn]]])

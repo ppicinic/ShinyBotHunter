@@ -311,7 +311,7 @@ export interface PickerMilestone {
   // At a headbutt location the tree chosen for this file, 0-based; null elsewhere and when none is chosen. A chosen tree
   // with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
   tree?: number | null
-  // At a static location the Static Encounter drop-down's value for it, null elsewhere. Optional: the Plan Editor's list has none.
+  // At a static location the Static Encounter drop-down's value for it, null elsewhere. Bot Control's list and the Plan Editor's both set it.
   choice?: string | null
 }
 
