@@ -17,6 +17,7 @@ import type {
   PlanTime,
   RomVersion,
   SeedRow,
+  StaticLocation,
   TreeChoice,
   TreeOption
 } from '../../types/api'
@@ -82,6 +83,16 @@ export function anchorLines(set: MilestoneAnchor | null, generated: Anchor | nul
     return lines
   }
   return [generated ? `Anchor: ${tile(generated)}, ${anchorHunt(generated, modality)}, generated` : 'No anchor: hunted where the bot stands']
+}
+
+// FR-12: the Anchor section's one line at a static location; the tile is the encounter's, from the game data.
+export function staticAnchorLine(s: StaticLocation): string {
+  return `Anchor: ${tile(s.anchor)}, facing ${s.facing.toLowerCase()}, from the game data`
+}
+
+// Bot Control's line under the Static Encounter drop-down: where the chosen encounter's hunt starts, or a prompt with none chosen.
+export function staticEncounterLine(s: StaticLocation | undefined): string {
+  return s ? `${staticAnchorLine(s)}. The bot walks there and saves before the first attempt.` : 'Pick an encounter to see where the hunt starts.'
 }
 
 type AnchorHow = 'leftRight' | 'upDown' | 'spin'
@@ -590,6 +601,7 @@ export function PhaseEditorTab(): JSX.Element {
   // A bot that has closed since it was chosen is no longer offered.
   const botChoice = gameBots.some((b) => String(b.pos) === anchorBot) ? anchorBot : ''
   const headbutt = !isNewPhase && location?.modality === 'Headbutt'
+  const staticAt = locations.find((l) => l.id === (isNewPhase ? draft?.location : form?.location))?.static ?? null
   const treeLocation = form?.location
 
   // E-9: at a headbutt location, the chosen bot's trees, read again for each milestone, location and bot; a slow answer for
@@ -881,10 +893,23 @@ export function PhaseEditorTab(): JSX.Element {
               </tbody>
             </table>
           )}
-          <p className="mt-1 text-xs text-slate-500">Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {staticAt
+              ? 'One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, never a target.'
+              : 'Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.'}
+          </p>
+
+          {/* FR-12: at a static location the tile is the encounter's, shown on a draft too, with nothing to set. */}
+          {staticAt && (
+            <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
+              <p className="text-xs text-slate-300">{staticAnchorLine(staticAt)}</p>
+              <p className="text-xs text-slate-500">No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt.</p>
+            </div>
+          )}
 
           {/* E-8: a new milestone has no Anchor section until its first Save. */}
-          {!isNewPhase && (
+          {!isNewPhase && !staticAt && (
             <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
               {headbutt ? (

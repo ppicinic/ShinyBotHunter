@@ -252,7 +252,7 @@ export interface AdminMetadata {
 // Matches C# PickerMilestone (MilestonePicker.cs) and BotMilestones (BotDtos.cs)
 // ============================================================
 
-export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt'
+export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'Static'
 
 // Matches C# RomVersion (RomInfo.cs)
 export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
@@ -266,6 +266,19 @@ export interface LocationOption {
   sound: 'HoennSound' | 'SinnohSound' | null
   // The first version's generated spot, identical across versions today; null with none
   anchor: Anchor | null
+  // The entry at a static location; null or absent on every other
+  static?: StaticLocation | null
+}
+
+// Matches C# StaticLocation (Milestone.cs): a static location's entry in static-encounters.json.
+export interface StaticLocation {
+  name: string
+  choice: string
+  kind: 'Gift' | 'Egg'
+  species: number
+  anchor: Anchor
+  facing: 'Up' | 'Down' | 'Left' | 'Right'
+  walkable: boolean
 }
 
 // Matches C# Anchor (Milestone.cs): a tile on game map `map`, run left-right xRange or up-down yRange tiles each way, or with both 0 a spin.
@@ -298,6 +311,8 @@ export interface PickerMilestone {
   // At a headbutt location the tree chosen for this file, 0-based; null elsewhere and when none is chosen. A chosen tree
   // with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
   tree?: number | null
+  // At a static location the Static Encounter drop-down's value for it, null elsewhere. Optional: the Plan Editor's list has none.
+  choice?: string | null
 }
 
 export interface BotMilestones {

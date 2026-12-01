@@ -14,6 +14,7 @@ const PARAM_DISPLAY_NAMES: Record<string, string> = {
   SwitchSlot: 'Battler',
   Mode: 'Game',
   HuntPlan: 'Plan',
+  StaticEncounter: 'Static Encounter',
 }
 export const getParamLabel = (param: string): string => PARAM_DISPLAY_NAMES[param] ?? param
 

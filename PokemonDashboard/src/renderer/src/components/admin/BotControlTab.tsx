@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
-import type { AdminMetadata, BotDashboardState, BotMilestones, EmulatorState, EventArgumentOptions, GameRomInfo, PartySlotInfo, PhaseInfo } from '../../types/api'
+import type { AdminMetadata, BotDashboardState, BotMilestones, EmulatorState, EventArgumentOptions, GameFlavor, GameRomInfo, LocationOption, PartySlotInfo, PhaseInfo } from '../../types/api'
 import { buildLegBody, initialParamsFor, LEG_PARAM_KEYS, legsVisible, visibleParamNames } from './actionSchema'
 import { botPositionsReducer, initialBotPositions } from './botPositions'
 import { EmulatorCard } from './EmulatorCard'
@@ -52,6 +52,8 @@ export function BotControlTab(): JSX.Element {
   const [metadata, setMetadata] = useState<AdminMetadata | null>(null)
   // The milestone picker of each idle bot's game file, fetched with its actions.
   const [milestonesByPos, setMilestonesByPos] = useState<Record<number, BotMilestones>>({})
+  // The locations of each game the active bots play, for the Static Encounter form's anchor line.
+  const [locationsByGame, setLocationsByGame] = useState<Partial<Record<GameFlavor, LocationOption[]>>>({})
 
   /**
    * Milestones belonging to whichever ROM the action has selected. Top-level actions pick a game
@@ -190,6 +192,22 @@ export function BotControlTab(): JSX.Element {
     })
     return unsub
   }, [signalR, fetchBotActionsForState])
+
+  // Read once per game the active bots play; 404 is a game with no generated locations.
+  const gamesKey = Array.from(new Set(Object.values(positions.botState).map((s) => s.gameFlavor))).sort().join(',')
+  useEffect(() => {
+    if (!apiUrl || !gamesKey) return
+    gamesKey.split(',').forEach((game) => {
+      api.getLocations(apiUrl, game)
+        .then((r) => {
+          if (r.status === 404) return []
+          if (!r.ok) throw new Error(`Server returned ${r.status}`)
+          return r.json() as Promise<LocationOption[]>
+        })
+        .then((list) => setLocationsByGame((prev) => ({ ...prev, [game]: list })))
+        .catch((err) => console.error(`Failed to load the locations of ${game}:`, err))
+    })
+  }, [apiUrl, gamesKey])
 
   // Positions whose encounter form -- single or any leg of a chain -- has Switch train mode picked.
   const switchPositions = new Set<string>()
@@ -343,7 +361,8 @@ export function BotControlTab(): JSX.Element {
   const activePositions = Object.entries(positions.botState).map(([pos, state]) => ({
     pos: Number(pos),
     name: (state as EmulatorState).name,
-    eventState: (state as EmulatorState).eventState
+    eventState: (state as EmulatorState).eventState,
+    gameFlavor: (state as EmulatorState).gameFlavor
   }))
 
   // The last message shows next to the position or top-level action it came from.
@@ -372,12 +391,13 @@ export function BotControlTab(): JSX.Element {
           <p className="text-slate-500 text-sm">No active emulators.</p>
         ) : (
           <ul className="space-y-2">
-            {activePositions.map(({ pos, name }) => (
+            {activePositions.map(({ pos, name, gameFlavor }) => (
               <EmulatorCard
                 key={pos}
                 pos={pos}
                 name={name}
                 milestones={milestonesByPos[pos]}
+                locations={locationsByGame[gameFlavor] ?? []}
                 actions={positions.botActions[pos] ?? []}
                 params={positions.botActionParams[pos] ?? {}}
                 legs={positions.botChainLegs[pos] ?? {}}
