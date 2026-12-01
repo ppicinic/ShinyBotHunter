@@ -444,5 +444,112 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.",
                 BotService.PartyFull(6));
         }
+
+        // #723: the party parser reads the species from the block's first two bytes and the IV word, whose bit 30 is the egg
+        // flag, from the next four.
+        private sealed class SpeciesParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => new() { Species = BitConverter.ToUInt16(raw, 0), IVs = BitConverter.ToUInt32(raw, 2) };
+        }
+
+        private static byte[] Member(ushort species, bool egg = false) => [.. BitConverter.GetBytes(species), .. BitConverter.GetBytes(egg ? 1u << 30 : 0u)];
+
+        // A bot whose party is the blocks given and whose presses land in the list.
+        private static FakeBot PartyBot(List<string> presses, params byte[][] party)
+        {
+            GameProfile profile = new(GameFlavor.HGSS, new GameCapabilities(false, false, false, false, true, false, false, false), [0], (_, _) => Table,
+                new SpeciesParser(), battleParser: null);
+            return new FakeBot(Task.CompletedTask, profile) { Pressed = presses.Add, PartyBlocks = party };
+        }
+
+        private static GameState RunningState()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+            return state;
+        }
+
+        // The walk the start begins with; the tests that refuse prove it is never reached.
+        private sealed class WalkReached : Exception;
+
+        private static Task<string?> StartAsync(GameState state, FakeBot bot, bool inPlan, Action walked)
+            => HgssPrimoEggEvent.StartAsync(state, bot, Table, new PokemonStateReader(), Slugma, inPlan, () =>
+            {
+                walked();
+                throw new WalkReached();
+            }, TimeSpan.Zero, CancellationToken.None);
+
+        [Fact]
+        public async Task Start_SlugmaEggInParty_StopsWithTheSentence_AndNothingIsPressed()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(218, egg: true));
+            int walks = 0;
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(RunningState(), bot, inPlan: false, () => walks++));
+
+            Assert.Equal(HgssPrimoEggEvent.Received, ex.Message);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_HatchedSlugmaInAPlan_ParksInWaiting_NothingSaved()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(218));
+            GameState state = RunningState();
+            int walks = 0;
+
+            string? parked = await StartAsync(state, bot, inPlan: true, () => walks++);
+
+            Assert.Equal(HgssPrimoEggEvent.Received, parked);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_FiveAndAnEggInAPlan_ParksWithTheReceivedSentenceNotPartyFull()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(152), Member(155), Member(158), Member(161), Member(218, egg: true));
+            int walks = 0;
+
+            string? parked = await StartAsync(RunningState(), bot, inPlan: true, () => walks++);
+
+            Assert.Equal(HgssPrimoEggEvent.Received, parked);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Start_FailedPartyRead_ThrowsAndNothingIsPressed(bool inPlan)
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses);
+            bot.PartyReadError = new InvalidOperationException("the party read failed");
+            int walks = 0;
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(RunningState(), bot, inPlan, () => walks++));
+
+            Assert.Equal("the party read failed", ex.Message);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_NoSlugma_GoesOnToTheWalk()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(152), Member(155), Member(158), Member(161));
+            int walks = 0;
+
+            await Assert.ThrowsAsync<WalkReached>(() => StartAsync(RunningState(), bot, inPlan: true, () => walks++));
+
+            Assert.Equal(1, walks);
+        }
     }
 }
