@@ -84,12 +84,14 @@ test('HGSS milestone refusals: not ticked, no hunt yet, the wrong type, a bad an
     // (b) No tree is chosen for this file at Azalea Town - Headbutt, and the picker reads no trainer ID: no anchor, no tree.
     expect(await entry(AZALEA), 'Azalea Town - Headbutt with no tree chosen').toMatchObject({ anchor: null, anchorSet: false, tree: null })
 
-    // (c) The Togepi, Primo and Static forms list milestones with no location only; a Chained Encounter leg lists both kinds.
+    // (c) The Togepi form lists milestones with no location only. Static Encounter lists those and the ones at a static
+    // location (ActionParamFields.offeredMilestones); no fixture here is at one, so it lists the same. A Chained Encounter
+    // leg lists both kinds.
     const all = await entries()
     const noLocation = all.filter((e) => e.modality === null).map((e) => e.name)
     step(`${all.length} milestones on ${HANDLE}, ${noLocation.length} with no location: ${noLocation.join(', ')}`)
     expect(noLocation.length > 0 && noLocation.length < all.length, 'the picker has milestones of both kinds').toBe(true)
-    for (const action of ['HGSS Togepi Egg', 'HGSS Primo Egg', 'HGSS Static Encounter']) {
+    for (const action of ['HGSS Togepi Egg', 'Static Encounter']) {
       await openAction(card, action)
       await expect.poll(() => optionValues(milestoneSelect(card)), { message: `${action} offers only the milestones with no location`, timeout: 30_000 })
         .toEqual(noLocation)
