@@ -197,45 +197,197 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        // Kanto and Johto keep their dex numbers.
-        [InlineData(1, 1)]
-        [InlineData(251, 251)]
-        // The starters and the first wild encounter, all verified against the published index table.
-        [InlineData(277, 252)]   // Treecko
-        [InlineData(280, 255)]   // Torchic
-        [InlineData(283, 258)]   // Mudkip
-        [InlineData(288, 263)]   // Zigzagoon
-        // Chimecho was added last and sits after Deoxys, so everything from Absol on shifts by one.
-        [InlineData(411, 358)]   // Chimecho
-        [InlineData(383, 359)]   // Absol
-        [InlineData(410, 386)]   // Deoxys
-        public void InternalSpeciesIndicesMapToNationalDex(int internalIndex, int expectedNational)
+        // Every Hoenn species, internal index to National Dex, written out from pokeruby's
+        // include/constants/species.h (SPECIES_NAME paired with NATIONAL_DEX_NAME). Kept as its own
+        // copy of the header rather than read from the parser's table.
+        [InlineData(277, 252)] // Treecko
+        [InlineData(278, 253)] // Grovyle
+        [InlineData(279, 254)] // Sceptile
+        [InlineData(280, 255)] // Torchic
+        [InlineData(281, 256)] // Combusken
+        [InlineData(282, 257)] // Blaziken
+        [InlineData(283, 258)] // Mudkip
+        [InlineData(284, 259)] // Marshtomp
+        [InlineData(285, 260)] // Swampert
+        [InlineData(286, 261)] // Poochyena
+        [InlineData(287, 262)] // Mightyena
+        [InlineData(288, 263)] // Zigzagoon
+        [InlineData(289, 264)] // Linoone
+        [InlineData(290, 265)] // Wurmple
+        [InlineData(291, 266)] // Silcoon
+        [InlineData(292, 267)] // Beautifly
+        [InlineData(293, 268)] // Cascoon
+        [InlineData(294, 269)] // Dustox
+        [InlineData(295, 270)] // Lotad
+        [InlineData(296, 271)] // Lombre
+        [InlineData(297, 272)] // Ludicolo
+        [InlineData(298, 273)] // Seedot
+        [InlineData(299, 274)] // Nuzleaf
+        [InlineData(300, 275)] // Shiftry
+        [InlineData(301, 290)] // Nincada
+        [InlineData(302, 291)] // Ninjask
+        [InlineData(303, 292)] // Shedinja
+        [InlineData(304, 276)] // Taillow
+        [InlineData(305, 277)] // Swellow
+        [InlineData(306, 285)] // Shroomish
+        [InlineData(307, 286)] // Breloom
+        [InlineData(308, 327)] // Spinda
+        [InlineData(309, 278)] // Wingull
+        [InlineData(310, 279)] // Pelipper
+        [InlineData(311, 283)] // Surskit
+        [InlineData(312, 284)] // Masquerain
+        [InlineData(313, 320)] // Wailmer
+        [InlineData(314, 321)] // Wailord
+        [InlineData(315, 300)] // Skitty
+        [InlineData(316, 301)] // Delcatty
+        [InlineData(317, 352)] // Kecleon
+        [InlineData(318, 343)] // Baltoy
+        [InlineData(319, 344)] // Claydol
+        [InlineData(320, 299)] // Nosepass
+        [InlineData(321, 324)] // Torkoal
+        [InlineData(322, 302)] // Sableye
+        [InlineData(323, 339)] // Barboach
+        [InlineData(324, 340)] // Whiscash
+        [InlineData(325, 370)] // Luvdisc
+        [InlineData(326, 341)] // Corphish
+        [InlineData(327, 342)] // Crawdaunt
+        [InlineData(328, 349)] // Feebas
+        [InlineData(329, 350)] // Milotic
+        [InlineData(330, 318)] // Carvanha
+        [InlineData(331, 319)] // Sharpedo
+        [InlineData(332, 328)] // Trapinch
+        [InlineData(333, 329)] // Vibrava
+        [InlineData(334, 330)] // Flygon
+        [InlineData(335, 296)] // Makuhita
+        [InlineData(336, 297)] // Hariyama
+        [InlineData(337, 309)] // Electrike
+        [InlineData(338, 310)] // Manectric
+        [InlineData(339, 322)] // Numel
+        [InlineData(340, 323)] // Camerupt
+        [InlineData(341, 363)] // Spheal
+        [InlineData(342, 364)] // Sealeo
+        [InlineData(343, 365)] // Walrein
+        [InlineData(344, 331)] // Cacnea
+        [InlineData(345, 332)] // Cacturne
+        [InlineData(346, 361)] // Snorunt
+        [InlineData(347, 362)] // Glalie
+        [InlineData(348, 337)] // Lunatone
+        [InlineData(349, 338)] // Solrock
+        [InlineData(350, 298)] // Azurill
+        [InlineData(351, 325)] // Spoink
+        [InlineData(352, 326)] // Grumpig
+        [InlineData(353, 311)] // Plusle
+        [InlineData(354, 312)] // Minun
+        [InlineData(355, 303)] // Mawile
+        [InlineData(356, 307)] // Meditite
+        [InlineData(357, 308)] // Medicham
+        [InlineData(358, 333)] // Swablu
+        [InlineData(359, 334)] // Altaria
+        [InlineData(360, 360)] // Wynaut
+        [InlineData(361, 355)] // Duskull
+        [InlineData(362, 356)] // Dusclops
+        [InlineData(363, 315)] // Roselia
+        [InlineData(364, 287)] // Slakoth
+        [InlineData(365, 288)] // Vigoroth
+        [InlineData(366, 289)] // Slaking
+        [InlineData(367, 316)] // Gulpin
+        [InlineData(368, 317)] // Swalot
+        [InlineData(369, 357)] // Tropius
+        [InlineData(370, 293)] // Whismur
+        [InlineData(371, 294)] // Loudred
+        [InlineData(372, 295)] // Exploud
+        [InlineData(373, 366)] // Clamperl
+        [InlineData(374, 367)] // Huntail
+        [InlineData(375, 368)] // Gorebyss
+        [InlineData(376, 359)] // Absol
+        [InlineData(377, 353)] // Shuppet
+        [InlineData(378, 354)] // Banette
+        [InlineData(379, 336)] // Seviper
+        [InlineData(380, 335)] // Zangoose
+        [InlineData(381, 369)] // Relicanth
+        [InlineData(382, 304)] // Aron
+        [InlineData(383, 305)] // Lairon
+        [InlineData(384, 306)] // Aggron
+        [InlineData(385, 351)] // Castform
+        [InlineData(386, 313)] // Volbeat
+        [InlineData(387, 314)] // Illumise
+        [InlineData(388, 345)] // Lileep
+        [InlineData(389, 346)] // Cradily
+        [InlineData(390, 347)] // Anorith
+        [InlineData(391, 348)] // Armaldo
+        [InlineData(392, 280)] // Ralts
+        [InlineData(393, 281)] // Kirlia
+        [InlineData(394, 282)] // Gardevoir
+        [InlineData(395, 371)] // Bagon
+        [InlineData(396, 372)] // Shelgon
+        [InlineData(397, 373)] // Salamence
+        [InlineData(398, 374)] // Beldum
+        [InlineData(399, 375)] // Metang
+        [InlineData(400, 376)] // Metagross
+        [InlineData(401, 377)] // Regirock
+        [InlineData(402, 378)] // Regice
+        [InlineData(403, 379)] // Registeel
+        [InlineData(404, 382)] // Kyogre
+        [InlineData(405, 383)] // Groudon
+        [InlineData(406, 384)] // Rayquaza
+        [InlineData(407, 380)] // Latias
+        [InlineData(408, 381)] // Latios
+        [InlineData(409, 385)] // Jirachi
+        [InlineData(410, 386)] // Deoxys
+        [InlineData(411, 358)] // Chimecho
+        public void HoennInternalIndicesMapToNationalDex(int internalIndex, int expectedNational)
         {
             Assert.Equal(expectedNational, Gen3PokemonParser.ToNationalDex((ushort)internalIndex));
         }
 
         [Theory]
+        [InlineData(1)]
+        [InlineData(251)]
+        public void KantoAndJohtoKeepTheirDexNumbers(int index)
+        {
+            Assert.Equal(index, Gen3PokemonParser.ToNationalDex((ushort)index));
+            Assert.Equal(index, Gen3PokemonParser.ToInternalSpecies((ushort)index));
+        }
+
+        [Theory]
         [InlineData(252)]
         [InlineData(276)]
-        public void PlaceholderIndicesAreNotSpecies(int internalIndex)
+        [InlineData(412)]   // SPECIES_EGG
+        [InlineData(439)]   // the last Unown form
+        public void IndicesThatAreNotSpeciesConvertToZero(int internalIndex)
         {
-            // The gap between Celebi and Treecko holds sprites, not pokemon.
             Assert.Equal(0, Gen3PokemonParser.ToNationalDex((ushort)internalIndex));
         }
 
-        [Fact]
-        public void EveryHoennIndexMapsToADistinctNationalNumber()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(387)]
+        public void DexNumbersOutsideGen3HaveNoInternalIndex(int nationalDex)
         {
-            // Guards the Chimecho special case: an off-by-one there would collide two species onto
-            // one dex number, which would be invisible in any single-species check.
-            var mapped = Enumerable.Range(277, 411 - 277 + 1)
-                .Select(i => Gen3PokemonParser.ToNationalDex((ushort)i))
-                .ToList();
+            Assert.Equal(0, Gen3PokemonParser.ToInternalSpecies((ushort)nationalDex));
+        }
 
-            Assert.Equal(135, mapped.Count);
-            Assert.Equal(135, mapped.Distinct().Count());
-            Assert.Equal(252, mapped.Min());
-            Assert.Equal(386, mapped.Max());
+        [Fact]
+        public void HoennIndicesMapOntoEveryHoennDexNumberOnce()
+        {
+            var mapped = Enumerable.Range(277, 135)
+                .Select(i => (int)Gen3PokemonParser.ToNationalDex((ushort)i))
+                .OrderBy(n => n);
+
+            Assert.Equal(Enumerable.Range(252, 135), mapped);
+        }
+
+        [Fact]
+        public void ConversionRoundTripsBothWays()
+        {
+            foreach (int i in Enumerable.Range(277, 135))
+            {
+                Assert.Equal(i, Gen3PokemonParser.ToInternalSpecies(Gen3PokemonParser.ToNationalDex((ushort)i)));
+            }
+            foreach (int n in Enumerable.Range(1, 386))
+            {
+                Assert.Equal(n, Gen3PokemonParser.ToNationalDex(Gen3PokemonParser.ToInternalSpecies((ushort)n)));
+            }
         }
     }
 }
