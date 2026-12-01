@@ -814,10 +814,13 @@ namespace ShinyBotHunter.Service
             }
             if (party.Count >= fullPartySize)
             {
-                throw new InvalidOperationException(
-                    $"Party is full ({party.Count}/{fullPartySize}). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.");
+                throw new InvalidOperationException(PartyFull(party.Count));
             }
         }
+
+        // The full-party sentence, for Start and for a plan's Static Encounter step when it begins (FR-28).
+        internal static string PartyFull(int count)
+            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
 
         /// <summary>
         /// Validates one encounter leg's arguments and resolves its target. Shared by the single

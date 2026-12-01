@@ -393,5 +393,56 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(expected, ex.Message);
         }
+
+        // FR-29: the plan's hook gets the clock read after the reset, the pattern of HuntPlanRunTests.Clock; nothing is pressed.
+        [Theory]
+        [InlineData(4, true)]
+        [InlineData(23, false)]
+        public async Task PlanLeaves_AsksOnTheClockReadAfterTheReset_AndPressesNothing(int hour, bool picksAnother)
+        {
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask)
+            {
+                ChainBlocks = _ => [new(ChainBlockStatus.Ok, 0, [.. BitConverter.GetBytes(4u), .. BitConverter.GetBytes((uint)hour)]), new(ChainBlockStatus.NullPointer, 0, [])],
+                Pressed = pressed.Add,
+            };
+            bot.State = new HgssFieldSystemStateReader(bot, Table);
+            List<(DayOfWeek, int)> asked = [];
+
+            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(bot, (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, CancellationToken.None);
+
+            Assert.Equal(picksAnother, leaves);
+            Assert.Equal([(DayOfWeek.Thursday, hour)], asked);
+            Assert.Empty(pressed);
+            Assert.Empty(bot.Macros);
+        }
+
+        // FR-28: a full party parks the step in Waiting before anything is saved.
+        [Fact]
+        public void ParkOnFullParty_SixParksInWaitingAndNothingIsPressed()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+
+            Assert.True(HgssPrimoEggEvent.ParkOnFullParty(state, 6));
+            Assert.Equal([EventState.Waiting], state.State);
+        }
+
+        [Fact]
+        public void ParkOnFullParty_FiveGoesOn()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+
+            Assert.False(HgssPrimoEggEvent.ParkOnFullParty(state, 5));
+            Assert.Equal([EventState.Running], state.State);
+        }
+
+        [Fact]
+        public void PartyFull_IsStartsSentence()
+        {
+            Assert.Equal("Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.",
+                BotService.PartyFull(6));
+        }
     }
 }
