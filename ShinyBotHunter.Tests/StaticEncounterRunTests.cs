@@ -358,7 +358,7 @@ namespace ShinyBotHunter.Tests
 
             foreach (StaticLocation location in GameData.Values.First().Select(m => m.Static).OfType<StaticLocation>().Where(l => l.Kind == StaticKind.Gift))
             {
-                StaticEncounterConfig.Entry entry = config.Find(location.Choice);
+                StaticEncounterConfig.Entry entry = config.Find(location.Species);
                 string? macro = profile.Pathfinding!.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1],
                     new Capability(), (byte)location.Facing);
 

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
@@ -19,9 +20,7 @@ namespace ShinyBotHunter.Tests
         {
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
 
-            Assert.Equal(["Dialga (Sinjoh Ruins)", "Palkia (Sinjoh Ruins)", "Giratina (Sinjoh Ruins)"], config.Encounters.Select(e => e.Name));
             Assert.Equal([483, 484, 487], config.Encounters.Select(e => e.Species));
-            Assert.All(config.Encounters, e => Assert.Equal(522, e.MapId));
             Assert.Equal([(12, 15), (20, 15), (16, 8)], config.Encounters.Select(e => (e.Spot[0], e.Spot[1])));
             Assert.All(config.Encounters, e =>
             {
@@ -60,7 +59,7 @@ namespace ShinyBotHunter.Tests
                 ("spot", c => c.Encounters[0].Spot = []),
                 ("encounters", c => c.Encounters.Clear()),
                 ("slotTouch", c => c.Encounters[1].SlotTouch = [195, 34, 1]),
-                ("name", c => c.Encounters[2].Name = c.Encounters[0].Name),
+                ("species 483 appears more than once", c => c.Encounters[2].Species = c.Encounters[0].Species),
                 ("species", c => c.Encounters[0].Species = 0),
                 ("cutsceneStaleMs", c => c.CutsceneStaleMs = 0),
             };
@@ -103,13 +102,24 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void FindUnknownNameListsTheChoices()
+        public void FindUnknownSpecies_NamesTheFileAndTheSpecies()
         {
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
 
-            var ex = Assert.Throws<ArgumentException>(() => config.Find("Mew"));
+            var ex = Assert.Throws<InvalidOperationException>(() => config.Find(151));
 
-            Assert.Equal("'Mew' is not a static encounter. Choose one of: Dialga (Sinjoh Ruins), Palkia (Sinjoh Ruins), Giratina (Sinjoh Ruins).", ex.Message);
+            Assert.Equal("Configs/Events/StaticEncounter.json has no encounter for species 151.", ex.Message);
+        }
+
+        [Fact]
+        public void EveryGiftLocationHasAnEntry()
+        {
+            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
+            StaticLocation[] gifts = [.. MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
+                .Select(m => m.Static).OfType<StaticLocation>().Where(l => l.Kind == StaticKind.Gift)];
+
+            Assert.All(gifts, l => Assert.Equal(l.Species, config.Find(l.Species).Species));
+            Assert.Equal(gifts.Select(l => l.Species).Order(), config.Encounters.Select(e => e.Species).Order());
         }
     }
 }

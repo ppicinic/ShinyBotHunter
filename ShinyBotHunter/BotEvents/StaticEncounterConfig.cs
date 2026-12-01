@@ -17,9 +17,7 @@ namespace ShinyBotHunter.BotEvents
 
         public class Entry
         {
-            public string Name { get; set; } = "";
             public int Species { get; set; }
-            public int MapId { get; set; }
             public int[] Spot { get; set; } = [];
             public int[] PokemonTouch { get; set; } = [];
             public int[] SlotTouch { get; set; } = [];
@@ -63,21 +61,17 @@ namespace ShinyBotHunter.BotEvents
             {
                 throw new InvalidOperationException($"{path}: encounters must hold at least one encounter.");
             }
-            var names = new HashSet<string>();
+            var species = new HashSet<int>();
             for (int i = 0; i < Encounters.Count; i++)
             {
                 Entry entry = Encounters[i];
-                if (string.IsNullOrWhiteSpace(entry.Name))
-                {
-                    throw new InvalidOperationException($"{path}: name of encounter {i + 1} is empty.");
-                }
-                if (!names.Add(entry.Name))
-                {
-                    throw new InvalidOperationException($"{path}: name '{entry.Name}' appears more than once.");
-                }
                 if (entry.Species is < 1 or > 493)
                 {
-                    throw new InvalidOperationException($"{path}: species of '{entry.Name}' must be 1 to 493, got {entry.Species}.");
+                    throw new InvalidOperationException($"{path}: species of encounter {i + 1} must be 1 to 493, got {entry.Species}.");
+                }
+                if (!species.Add(entry.Species))
+                {
+                    throw new InvalidOperationException($"{path}: species {entry.Species} appears more than once.");
                 }
                 var points = new (string Key, int[] Point)[]
                 {
@@ -87,7 +81,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     if (point.Length != 2)
                     {
-                        throw new InvalidOperationException($"{path}: {key} of '{entry.Name}' must be two numbers, x and y, got {point.Length}.");
+                        throw new InvalidOperationException($"{path}: {key} of species {entry.Species} must be two numbers, x and y, got {point.Length}.");
                     }
                 }
             }
@@ -105,8 +99,8 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        public Entry Find(string? name)
-            => Encounters.FirstOrDefault(e => e.Name == name)
-                ?? throw new ArgumentException($"'{name}' is not a static encounter. Choose one of: {string.Join(", ", Encounters.Select(e => e.Name))}.");
+        public Entry Find(int species)
+            => Encounters.FirstOrDefault(e => e.Species == species)
+                ?? throw new InvalidOperationException($"Configs/Events/StaticEncounter.json has no encounter for species {species}.");
     }
 }

@@ -77,7 +77,7 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
-        private static StaticEncounterConfig.Entry Dialga => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find("Dialga (Sinjoh Ruins)");
+        private static StaticEncounterConfig.Entry Dialga => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(483);
 
         private static readonly StaticLocation DialgaLocation =
             new("Sinjoh Ruins - Dialga", "Dialga (Sinjoh Ruins)", StaticKind.Gift, 483, new Anchor(522, 16, 14, 0, 0), Direction.Up, Walkable: false);
@@ -543,7 +543,7 @@ namespace ShinyBotHunter.Tests
         private static Task<string?> HuntAsync(GameState state, FakeBot bot, StaticEncounterConfig config, Boundaries? boundaries = null)
         {
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
-            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find("Dialga (Sinjoh Ruins)"), WalkMacro, (16, 14, Direction.Up),
+            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find(483), WalkMacro, (16, 14, Direction.Up),
                 boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"),
                 TimeSpan.Zero, CancellationToken.None);
         }

@@ -735,7 +735,7 @@ namespace ShinyBotHunter.Service
                 return await StartPrimoEggAsync(args.PhaseName, location, pos);
             }
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-            StaticEncounterConfig.Entry encounter = config.Find(location.Choice);
+            StaticEncounterConfig.Entry encounter = config.Find(location.Species);
             if (await StaticEncounterRefusalAsync(bot, location, CancellationToken.None) is { } refusal)
             {
                 throw new InvalidOperationException(refusal);
