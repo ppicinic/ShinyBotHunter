@@ -1,9 +1,9 @@
-<!-- Derived from: ShinyBotHunter/Persistence/PostgreSQL/PersistPokemonDataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs, docs/architecture/system-overview.md, ShinyBotHunter/Persistence/PostgreSQL/PokemonDbContext.cs, ShinyBotHunter/Migrations/* (InitialCreate, V2Schema, the model snapshot), ShinyBotHunter/Persistence/MongoDb/MongoDbMetadataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, ShinyBotHunter/Persistence/MongoDb/BaseGameState.cs, ShinyBotHunter/Service/PhaseInfoService.cs, ShinyBotHunter/Persistence/MongoDb/MongoGameFileDao.cs, ShinyBotHunter/Milestones/Goal.cs, ShinyBotHunter/Persistence/MongoDb/MongoHuntPlanDao.cs, ShinyBotHunter/Milestones/HuntPlan.cs, ShinyBotHunter/Service/StarterHuntStateStore.cs, ShinyBotHunter/Service/PokemonMetadataService.cs (GetGender), ShinyBotHunter/BotEvents/StarterHuntGameState.cs, ShinyBotHunter/BotEvents/MultiShinyHunterEvent.cs, ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs (encounter time is UTC), ShinyBotHunter/Macro/GameFlavor.cs, ShinyBotHunter/Pokemon/PokemonData.cs, ShinyBotHunter/Pokemon/Gen3PokemonParser.cs, ShinyBotHunter/Pokemon/HgssPokemonParser.cs, ShinyBotHunter/appsettings.json (placeholders), PokemonDashboard/README.md (form codes), https://www.postgresql.org/docs/current/app-pgdump.html, https://www.postgresql.org/docs/current/app-pgrestore.html, https://www.tigerdata.com/docs/self-hosted/latest/backup-and-restore/logical-backup (restore sequence; no -j), https://www.mongodb.com/docs/database-tools/mongodump/, https://www.mongodb.com/docs/database-tools/mongorestore/ (--drop), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (save written in CloseGame through FlushSaveRAM) -->
+<!-- Derived from: ShinyBotHunter/Persistence/PostgreSQL/PersistPokemonDataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs, docs/architecture/system-overview.md, ShinyBotHunter/Persistence/PostgreSQL/PokemonDbContext.cs, ShinyBotHunter/Migrations/* (InitialCreate, V2Schema, the model snapshot), ShinyBotHunter/Persistence/MongoDb/MongoDbMetadataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, ShinyBotHunter/Persistence/MongoDb/BaseGameState.cs, ShinyBotHunter/Service/PhaseInfoService.cs, ShinyBotHunter/Persistence/MongoDb/MongoGameFileDao.cs, ShinyBotHunter/Milestones/Goal.cs, ShinyBotHunter/Persistence/MongoDb/MongoHuntPlanDao.cs, ShinyBotHunter/Milestones/HuntPlan.cs, ShinyBotHunter/Service/StarterHuntStateStore.cs, ShinyBotHunter/Service/PokemonMetadataService.cs (GetGender), ShinyBotHunter/BotEvents/StarterHuntGameState.cs, ShinyBotHunter/BotEvents/MultiShinyHunterEvent.cs, ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs (encounter time is UTC), ShinyBotHunter/Macro/GameFlavor.cs, ShinyBotHunter/Pokemon/PokemonData.cs, ShinyBotHunter/Pokemon/Gen3PokemonParser.cs, ShinyBotHunter/Tools/RsSpeciesRepair.cs, ShinyBotHunter/Tools/SetupCommands.cs, ShinyBotHunter/Pokemon/HgssPokemonParser.cs, ShinyBotHunter/appsettings.json (placeholders), PokemonDashboard/README.md (form codes), https://www.postgresql.org/docs/current/app-pgdump.html, https://www.postgresql.org/docs/current/app-pgrestore.html, https://www.tigerdata.com/docs/self-hosted/latest/backup-and-restore/logical-backup (restore sequence; no -j), https://www.mongodb.com/docs/database-tools/mongodump/, https://www.mongodb.com/docs/database-tools/mongorestore/ (--drop), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (save written in CloseGame through FlushSaveRAM) -->
 # Your data
 
 Part of the [ShinyBotHunter guide](README.md)
 
-The bot keeps everything it records in two databases on your PC: PostgreSQL and MongoDB. This page says what is kept where, how to look at it, and how to back it up. Looking is safe; apart from one clean-up you may skip ([The old HuntPlans collection](#the-old-huntplans-collection)), this page never asks you to change anything in the databases.
+The bot keeps everything it records in two databases on your PC: PostgreSQL and MongoDB. This page says what is kept where, how to look at it, and how to back it up. Looking is safe; apart from one clean-up you may skip ([The old HuntPlans collection](#the-old-huntplans-collection)) and one repair for Ruby and Sapphire hunts from before a fix ([Repair Ruby and Sapphire species logged before the fix](#repair-ruby-and-sapphire-species-logged-before-the-fix)), this page never asks you to change anything in the databases.
 
 ## What does the bot keep, and where?
 
@@ -15,6 +15,7 @@ The bot keeps everything it records in two databases on your PC: PostgreSQL and 
 | Your saved plans (see [Make a plan](03-dashboard.md#make-a-plan)) | MongoDB, collection `Plans`, one document per game and plan name |
 | How far each starter hunt has got | MongoDB, collection `PhaseStates` |
 | Pokémon species and move reference data, filled in when you set the bot up (see [Install](01-install.md)) | MongoDB, collections `PokemonMetadata` and `PokemonMoveMetadata` |
+| Whether the Ruby and Sapphire species repair has been applied, when, and with which cut-off (see [Repair Ruby and Sapphire species logged before the fix](#repair-ruby-and-sapphire-species-logged-before-the-fix)) | MongoDB, collection `Repairs`, one document with `_id` `712-rs-species` |
 | Your game files and their saves, including the copies the hunts make | Your game folder (see [Install](01-install.md)) |
 
 The database names, addresses and user are the ones in your settings; see [Configure](02-configure.md). The commands on this page use the example values from the bot's settings file. Use your own values wherever they differ.
@@ -209,5 +210,55 @@ Run these in a terminal in the folder that holds your backup.
    `--drop` first deletes each collection that is in the backup, so the restored data replaces what is there; collections that are not in the backup are left alone.
 
 5. Close every BizHawk, then copy your saves back into the game folder.
+
+## Repair Ruby and Sapphire species logged before the fix
+
+Before the fix for issue #712, the bot logged 97 of the 135 Hoenn species in Ruby and Sapphire as the wrong Pokémon: a Wingull was logged as Masquerain, a Taillow as Pelipper, a Ralts as Gorebyss. If you hunted in Ruby or Sapphire with a version before the fix, your encounters and caught Pokémon from then carry the wrong species, and with it the wrong name, gender and sprite. HeartGold and SoulSilver are not affected, and neither are the 38 Hoenn species that were right (Treecko to Shiftry, Swablu, Altaria, Bagon to Metagross, the three Regis, Jirachi, Deoxys and Chimecho).
+
+The repair rewrites four things on each wrong row: in `encounters` the `Species`, `Gender`, `FormCode` and `Name` columns, and in `CaughtPokemon` the same four fields under `Pokemon`. Gender is among them because it is worked out from the species. Nothing else in a row depends on the species. Messages already sent to Discord stay as they were.
+
+1. Stop the bot: type `end` in its window and press Enter. Close the dashboard.
+2. Back up both databases, as in [Back up your data](#back-up-your-data). Do not skip this: the repair changes rows in place, and the backup is the only way back.
+3. Work out the cut-off: the date and time the fixed version was first started against your databases. Rows logged before it are repaired; rows logged at or after it are already right and are left alone. If you started the fixed version more than once, from more than one folder or PC, use the earliest start. Write it as `yyyy-MM-dd HH:mm` in your PC's local time.
+4. Look first. Open a terminal in the `backend` folder and run, with your own cut-off:
+
+   ```
+   ShinyBotHunter.exe --repairrsspecies "2026-12-02 18:30"
+   ```
+
+   This changes nothing. It prints the cut-off it read, in local time and UTC, the fields it would rewrite, then one line per wrong species and one per caught Pokémon, for example:
+
+   ```
+   Cut-off: 2026-12-02 18:30:00 local, 2026-12-02 23:30:00 UTC
+   Fields it would rewrite: encounters Species, Gender, FormCode, Name; CaughtPokemon Pokemon.Species, Pokemon.Gender, Pokemon.FormCode, Pokemon.Name
+   Encounters (to change):
+     Pelipper (#279) -> Taillow (#276): 812 rows
+     Masquerain (#284) -> Wingull (#278): 1234 rows
+     Total: 2046 rows
+   RS rows at or after the cut-off, left as they are: 310
+   Caught Pokemon (to change):
+     Masquerain (#284) -> Wingull (#278), ruby-1, PID 1A2B3C4D: encountered 2026-11-20 14:02:11 UTC
+     Total: 1 to change, 0 not changed
+   ```
+
+   **Check:** the cut-off reads back as you meant it; every name is a Hoenn Pokémon; the pairs make sense for where you hunted (on Route 103, `Masquerain -> Wingull`); and the count of rows at or after the cut-off matches what the bot met in Ruby and Sapphire since you updated. A caught Pokémon marked `no encounter row, not changed` has no matching encounter to date it by; the repair leaves it, and you can correct it by hand in `mongosh` from the names printed.
+5. Apply it, with the same cut-off:
+
+   ```
+   ShinyBotHunter.exe --repairrsspecies "2026-12-02 18:30" --apply
+   ```
+
+   It prints a reminder to back up, then the same lines, marked `changed`.
+6. Start the bot. The counts and milestone cards are worked out again from the repaired rows when it starts.
+
+**`Already applied on ... with cut-off ...; nothing done.`** The repair has been applied once, and it refuses to run again: a second run would move the species a second time and make them wrong again. The date and cut-off it was applied with are printed.
+
+**Apply stops with an error.** Some rows may have changed and others not, and the repair now counts as applied. Restore the backup from step 2 ([Restore a backup](#restore-a-backup)). The backup was made before the mark existed, so restoring leaves the mark in place: delete it in `mongosh`, as in [Look at caught Pokémon, milestones and hunt progress](#look-at-caught-pokémon-milestones-and-hunt-progress):
+
+```
+db.Repairs.deleteOne({ _id: "712-rs-species" })
+```
+
+Then find the cause of the error and run steps 4 and 5 again.
 
 Next: [When something goes wrong](07-when-something-goes-wrong.md)
