@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { EventArgumentOptions, LocationOption, PhaseInfo, Plan, StepArguments } from '../../types/api'
+import type { Anchor, EventArgumentOptions, LocationOption, PhaseInfo, Plan, StepArguments } from '../../types/api'
 import { initialParamsFor } from './actionSchema'
-import { editorMilestones, formOf, moveRule, planBody, toggled, withAction } from './PlanEditorTab'
+import { editorMilestones, formOf, moveRule, planBody, stepSchemas, toggled, withAction } from './PlanEditorTab'
 import type { PlanForm, StepForm } from './PlanEditorTab'
 
 // GET api/plans/steps as R6a serves it.
@@ -163,8 +163,8 @@ describe('editorMilestones', () => {
     const milestones = editorMilestones([phase('1-4 Route 30', false, ['HeartGold.nds']), phase('2-1 Route 32', false, [])], [], [])
 
     expect(milestones).toEqual([
-      { name: '1-4 Route 30', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false },
-      { name: '2-1 Route 32', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false }
+      { name: '1-4 Route 30', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false, choice: null },
+      { name: '2-1 Route 32', modality: null, huntable: true, complete: false, anchor: null, anchorSet: false, choice: null }
     ])
   })
 })
@@ -238,5 +238,67 @@ describe('the location fill', () => {
 
   it('an unedited stored step saves back with no encounter type or range', () => {
     expect(planBody(formOf(planOf(wildArgs({ phaseName: '1-4 Route 30' })), steps, milestones), 'HGSS', steps, milestones).default).toStrictEqual(unedited)
+  })
+})
+
+describe('the Static Encounter step', () => {
+  // GET plans/steps once D4b-1 lists it, between Wild Encounter and Wait.
+  const staticStep: EventArgumentOptions = { name: 'Static Encounter', requiredParameters: ['PhaseName', 'StaticEncounter'], choices: null, disabledChoices: null }
+  const allSteps = [wild, staticStep, wait]
+  // GET milestones/{game}/locations' static entries, in the data file's order, after a wild one.
+  const at = (map: number, x: number, y: number): Anchor => ({ map, x, y, xRange: 0, yRange: 0 })
+  const staticAt = (name: string, choice: string, species: number, walkable: boolean): LocationOption => {
+    const anchor = walkable ? at(158, 12, 12) : at(522, 16, 14)
+    return {
+      id: `${anchor.map}-static-${species}`, name, modality: 'Static', sound: null, anchor,
+      static: { name, choice, kind: walkable ? 'Egg' : 'Gift', species, anchor, facing: 'Up', walkable }
+    }
+  }
+  const locations: LocationOption[] = [
+    { id: '34-land', name: 'Route 30 - Grass', modality: 'Land', sound: null, anchor: null },
+    staticAt('Sinjoh Ruins - Dialga', 'Dialga (Sinjoh Ruins)', 483, false),
+    staticAt('Sinjoh Ruins - Palkia', 'Palkia (Sinjoh Ruins)', 484, false),
+    staticAt('Sinjoh Ruins - Giratina', 'Giratina (Sinjoh Ruins)', 487, false),
+    staticAt("Violet City - Primo's Slugma Egg", "Slugma (Primo's egg)", 218, true)
+  ]
+  const phase = (name: string, location: string | null): PhaseInfo => ({
+    gameName: 'HGSS', name, pokemon: [], isStatic: false, location, gameFiles: [], archived: false
+  })
+
+  it("stepSchemas gives Static Encounter the game's choices in the server's order and greys the three Sinjoh ones", () => {
+    const [wildSchema, staticSchema, waitSchema] = stepSchemas(allSteps, locations)
+
+    expect(staticSchema.choices).toEqual({ StaticEncounter: ['Dialga (Sinjoh Ruins)', 'Palkia (Sinjoh Ruins)', 'Giratina (Sinjoh Ruins)', "Slugma (Primo's egg)"] })
+    expect(staticSchema.disabledChoices).toEqual({
+      StaticEncounter: {
+        'Dialga (Sinjoh Ruins)': 'cannot be walked to',
+        'Palkia (Sinjoh Ruins)': 'cannot be walked to',
+        'Giratina (Sinjoh Ruins)': 'cannot be walked to'
+      }
+    })
+    expect(wildSchema).toBe(wild)
+    expect(waitSchema).toBe(wait)
+  })
+
+  it('editorMilestones gives a static milestone its choice and leaves out one at an unwalkable location', () => {
+    const list = editorMilestones([phase('2-1 Slugma', '158-static-218'), phase('3-1 Dialga', '522-static-483'), phase('1-4 Route 30', '34-land')], [], locations)
+
+    expect(list.map((m) => [m.name, m.modality, m.choice])).toEqual([['1-4 Route 30', 'Land', null], ['2-1 Slugma', 'Static', "Slugma (Primo's egg)"]])
+  })
+
+  it('a Static Encounter step loads and saves back to its body', () => {
+    const args: StepArguments = { ...nulls, eventName: 'Static Encounter', phaseName: '2-1 Slugma', staticEncounter: "Slugma (Primo's egg)" }
+    const plan: Plan = { game: 'HGSS', name: 'Primo nights', rules: [{ times: ['Night'], weekdays: [], arguments: args }], default: { ...nulls, eventName: 'Wait' }, endWhenComplete: false }
+
+    const form = formOf(plan, allSteps, [])
+
+    expect(form.rules[0]).toEqual(step('Static Encounter', { PhaseName: '2-1 Slugma', StaticEncounter: "Slugma (Primo's egg)" }, ['Night']))
+    expect(planBody(form, 'HGSS', allSteps, []).rules[0].arguments)
+      .toStrictEqual({ eventName: 'Static Encounter', phaseName: '2-1 Slugma', StaticEncounter: "Slugma (Primo's egg)" })
+  })
+
+  it('withAction to Static Encounter seeds PhaseName and StaticEncounter', () => {
+    expect(withAction(step('Wild Encounter', initialParamsFor(wild), ['Night']), staticStep))
+      .toEqual(step('Static Encounter', { PhaseName: '', StaticEncounter: '' }, ['Night']))
   })
 })

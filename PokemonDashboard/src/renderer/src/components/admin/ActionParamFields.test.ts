@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EventArgumentOptions, PickerMilestone } from '../../types/api'
-import { launchFill, launchMilestones, milestoneFill, offeredMilestones } from './ActionParamFields'
+import { launchFill, launchMilestones, listedChoices, milestoneFill, offeredMilestones } from './ActionParamFields'
 
 function milestone(name: string, complete = false): PickerMilestone {
   return { name, modality: null, huntable: true, complete, anchor: null, anchorSet: false }
@@ -103,5 +103,25 @@ describe('launchFill', () => {
   it("a chain's leg and the Togepi form fill nothing", () => {
     expect(launchFill({ ...wildForm, name: 'Leg' }, land)).toBeNull()
     expect(launchFill(togepiForm, none)).toBeNull()
+  })
+})
+
+describe('listedChoices', () => {
+  it('labels a disabled choice "<choice> - <reason>" and disables it; a choice with no reason is plain', () => {
+    const schema: EventArgumentOptions = {
+      ...staticForm,
+      choices: { StaticEncounter: ['Dialga (Sinjoh Ruins)', "Slugma (Primo's egg)"] },
+      disabledChoices: { StaticEncounter: { 'Dialga (Sinjoh Ruins)': 'cannot be walked to' } }
+    }
+
+    expect(listedChoices(schema, 'StaticEncounter')).toEqual([
+      { value: 'Dialga (Sinjoh Ruins)', label: 'Dialga (Sinjoh Ruins) - cannot be walked to', disabled: true },
+      { value: "Slugma (Primo's egg)", label: "Slugma (Primo's egg)", disabled: false }
+    ])
+  })
+
+  it("Bot Control's drop-down, with no disabledChoices, lists every choice plain", () => {
+    expect(listedChoices({ ...staticForm, choices: { StaticEncounter: ['Dialga (Sinjoh Ruins)'] } }, 'StaticEncounter'))
+      .toEqual([{ value: 'Dialga (Sinjoh Ruins)', label: 'Dialga (Sinjoh Ruins)', disabled: false }])
   })
 })
