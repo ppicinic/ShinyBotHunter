@@ -1,4 +1,7 @@
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Persistence.PostgreSQL;
+using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Tools;
 
@@ -6,6 +9,8 @@ namespace ShinyBotHunter.Tests
 {
     public class RsSpeciesRepairTests
     {
+        private static readonly DateTime Cutoff = new(2026, 12, 2, 23, 30, 0, DateTimeKind.Utc);
+
         // The issue's table, checked against pokeruby's include/constants/species.h.
         [Theory]
         [InlineData(284, 278)] // Masquerain -> Wingull
@@ -66,6 +71,50 @@ namespace ShinyBotHunter.Tests
 
             Assert.Null(RsSpeciesRepair.Repaired(252, 0x12345678, metadata));
             Assert.Null(RsSpeciesRepair.Repaired(25, 0x12345678, metadata));
+        }
+
+        [Fact]
+        public void EncountersToRepair_TakesOnlyRsRowsOfAMovedSpeciesBeforeTheCutoff()
+        {
+            var selects = RsSpeciesRepair.EncountersToRepair(Cutoff).Compile();
+            PersistPokemonDataDao Row(GameFlavor game, short species, DateTime at) => new() { Game = game, Species = species, Timestamp = at };
+
+            Assert.True(selects(Row(GameFlavor.RS, 284, Cutoff.AddSeconds(-1))));
+            Assert.False(selects(Row(GameFlavor.RS, 284, Cutoff)));
+            Assert.False(selects(Row(GameFlavor.RS, 252, Cutoff.AddDays(-1))));
+            Assert.False(selects(Row(GameFlavor.HGSS, 284, Cutoff.AddDays(-1))));
+        }
+
+        [Fact]
+        public void CatchesToRepair_UsesTheLatestEncounterRowOfTheSameFileAndPid()
+        {
+            CaughtPokemon Catch(GameFlavor game, ushort species, uint pid, string file) => new()
+            {
+                Pokemon = new PokemonData { Species = species, PID = pid },
+                Game = game,
+                Id = Guid.NewGuid(),
+                Phase = "Route 104",
+                GameFileName = file,
+            };
+            var before = Catch(GameFlavor.RS, 284, 0xF0000001, "ruby-1");
+            var after = Catch(GameFlavor.RS, 284, 0xF0000002, "ruby-1");
+            var noRow = Catch(GameFlavor.RS, 284, 0xF0000003, "ruby-1");
+            var otherFile = Catch(GameFlavor.RS, 284, 0xF0000001, "ruby-2");
+            var unmoved = Catch(GameFlavor.RS, 252, 0xF0000001, "ruby-1");
+            var hgss = Catch(GameFlavor.HGSS, 284, 0xF0000001, "ruby-1");
+            var rows = new[]
+            {
+                ("ruby-1", unchecked((int)0xF0000001), Cutoff.AddDays(-2)),
+                ("ruby-1", unchecked((int)0xF0000001), Cutoff.AddDays(-1)),
+                ("ruby-1", unchecked((int)0xF0000002), Cutoff.AddDays(-1)),
+                ("ruby-1", unchecked((int)0xF0000002), Cutoff.AddHours(1)),
+            };
+
+            var result = RsSpeciesRepair.CatchesToRepair([before, after, noRow, otherFile, unmoved, hgss], rows, Cutoff);
+
+            (CaughtPokemon, DateTime?, bool)[] expected =
+                [(before, Cutoff.AddDays(-1), true), (after, Cutoff.AddHours(1), false), (noRow, null, false), (otherFile, null, false)];
+            Assert.Equal(expected, result);
         }
     }
 }
