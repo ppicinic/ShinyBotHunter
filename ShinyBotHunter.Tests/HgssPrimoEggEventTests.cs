@@ -1,15 +1,10 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
-using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -33,6 +28,10 @@ namespace ShinyBotHunter.Tests
         private const uint Printing = 0x021EF349;
         private const uint MenuChoice = 0x020477C1;
         private const uint Fade = 0x02041CA9;
+
+        // Primo's egg location, from the game data.
+        private static readonly StaticLocation Slugma = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
+            .Select(m => m.Static).OfType<StaticLocation>().Single(l => l.Kind == StaticKind.Egg);
 
         public HgssPrimoEggEventTests()
         {
@@ -171,9 +170,23 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new();
             Stand(memory, 158, 12, 12, Direction.Up);
 
-            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), CancellationToken.None);
+            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), Slugma, CancellationToken.None);
 
             Assert.Null(where);
+        }
+
+        [Fact]
+        public async Task WrongPlace_IsTheLocationsAnchor()
+        {
+            StaticLocation elsewhere = Slugma with { Anchor = new Anchor(158, 5, 7, 0, 0), Facing = Direction.Left };
+            FakeMemoryClient there = new();
+            Stand(there, 158, 5, 7, Direction.Left);
+            FakeMemoryClient primosTile = new();
+            Stand(primosTile, 158, 12, 12, Direction.Up);
+
+            Assert.Null(await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(there, Table), elsewhere, CancellationToken.None));
+            Assert.Equal("map 158, tile (12, 12), facing up",
+                await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(primosTile, Table), elsewhere, CancellationToken.None));
         }
 
         [Theory]
@@ -185,7 +198,7 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new();
             Stand(memory, map, x, y, facing);
 
-            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), CancellationToken.None);
+            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), Slugma, CancellationToken.None);
 
             Assert.Equal(expected, where);
         }
@@ -194,7 +207,7 @@ namespace ShinyBotHunter.Tests
         public void TheSentenceIsTheSpecs()
         {
             Assert.Equal("Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.",
-                HgssPrimoEggEvent.StandFacingPrimo(PrimoEggConfig.Load(PrimoEggConfig.DefaultPath)));
+                HgssPrimoEggEvent.StandFacingPrimo(Slugma));
         }
 
         private static readonly GameSnapshot FieldFree = new(GameScreen.FieldFree, null, null, null, null);
@@ -243,61 +256,6 @@ namespace ShinyBotHunter.Tests
                 new HgssOverworldReader(memory, Table), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), navigatorState, CancellationToken.None));
 
             Assert.Equal(expected, ex.Message);
-        }
-
-        // Every party block parses, so the party check counts the blocks the bot returns.
-        private sealed class StubParser : IPokemonParser
-        {
-            public PokemonData? Parse(byte[] raw) => new PokemonData();
-        }
-
-        private static readonly GameProfile EggProfile = new(
-            GameFlavor.HGSS, new GameCapabilities(false, false, false, true, false, false, false, false), [0], (_, _) => Table, new StubParser(), battleParser: null);
-
-        // A launched bot at position 0 with the given party, and the service whose Run checks see it.
-        private static async Task<(BotService Service, FakeBot Bot)> LaunchWithParty(int partySize)
-        {
-            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
-            var factory = new FakeBotFactory(settings, Task.CompletedTask, EggProfile);
-            var provider = new ServiceCollection()
-                .AddSingleton(new PokemonStateReader())
-                .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(EggProfile));
-            await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
-            FakeBot bot = factory.Bots[0];
-            bot.PartyBlocks = Enumerable.Range(0, partySize).Select(_ => new byte[0xEC]).ToArray();
-            return (service, bot);
-        }
-
-        private static readonly NewEventArguments RunPrimo = new() { EventName = "HGSS Primo Egg", PhaseName = "Slugma" };
-
-        [Fact]
-        public async Task RunOffPrimosTileIs400WithTheSentence()
-        {
-            var (service, bot) = await LaunchWithParty(5);
-            FakeMemoryClient memory = new();
-            Stand(memory, 158, 12, 13, Direction.Up);
-            bot.Overworld = new HgssOverworldReader(memory, Table);
-
-            var result = await new BotController(service).StartAction(0, RunPrimo);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.", content.Content);
-            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
-        }
-
-        [Fact]
-        public async Task RunWithAFullPartyIs400()
-        {
-            var (service, _) = await LaunchWithParty(6);
-
-            var result = await new BotController(service).StartAction(0, RunPrimo);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("Party is full (6/6)", content.Content);
-            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Games
         bool HasShinyStarterHunt,      // HGSS starter hunt
         bool HasWishmakerJirachi,      // RS Wishmaker Jirachi hunt over the Colosseum Bonus Disc
         bool HasChainedEncounter = false,  // Chained Encounter
-        bool HasStaticEncounter = false,   // HGSS Static Encounter: the graph and pathfinding walk to the spot
+        bool HasStaticEncounter = false,   // Static Encounter: the graph and pathfinding walk to the spot
         bool HasHeadbuttTrees = false,     // the Headbutt encounter type
         bool HasWildRunChecks = false,     // the RS checks and speed lines at a Wild Encounter's Run
         bool HasHuntPlans = false);        // the saved plans of the Plan action, which need the in-game clock

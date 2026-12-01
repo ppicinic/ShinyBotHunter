@@ -3,6 +3,7 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -78,6 +79,9 @@ namespace ShinyBotHunter.Tests
 
         private static StaticEncounterConfig.Entry Dialga => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find("Dialga (Sinjoh Ruins)");
 
+        private static readonly StaticLocation DialgaLocation =
+            new("Sinjoh Ruins - Dialga", "Dialga (Sinjoh Ruins)", StaticKind.Gift, 483, new Anchor(522, 16, 14, 0, 0), Direction.Up, Walkable: false);
+
         private static void Stand(FakeMemoryClient memory, int map, int x, int y, Direction facing)
         {
             memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
@@ -116,7 +120,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free, Free, Free, Script(null)), 12, 15, Direction.Down);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, Dialga, WalkMacro, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Long, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([WalkMacro], presses);
@@ -129,7 +133,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 12, 15, Direction.Down);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, Dialga, WalkMacro, Stale, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, CancellationToken.None);
 
             Assert.Equal(HgssStaticEncounterEvent.DidNotRespond, stop);
         }
@@ -140,9 +144,9 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 14, 14, Direction.Left);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, Dialga, WalkMacro, Stale, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, CancellationToken.None);
 
-            Assert.Equal("The walk to Dialga (Sinjoh Ruins) ended on map 522, tile (14, 14), facing left; the circle is at (12, 15).", stop);
+            Assert.Equal("The walk to Sinjoh Ruins - Dialga ended on map 522, tile (14, 14), facing left; the circle is at (12, 15).", stop);
         }
 
         // The presses this event gives the presser are the ones it sends, at the arrow, the menu and the arrow after the Yes.
@@ -299,7 +303,7 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new(ToTheSummarySlowly);
             List<(string Macro, GameSnapshot At)> presses = [];
 
-            var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses), Dialga,
+            var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses), DialgaLocation, Dialga,
                 () => Task.FromResult(Party(483, 0x12345678)), Long, CancellationToken.None);
 
             Assert.Null(stop);
@@ -316,7 +320,7 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new(ToTheSummarySlowly);
             List<GameSnapshot> readAt = [];
 
-            await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), Dialga, () =>
+            await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), DialgaLocation, Dialga, () =>
             {
                 readAt.Add(reader.Last);
                 return Task.FromResult(Party(483, 0x12345678));
@@ -332,7 +336,7 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new([StartMenu], [PartyList], [ContextMenu(1)], [SummaryLoading(0), SummaryLoading(1), SummaryScreen]);
             List<GameSnapshot> readAt = [];
 
-            var (mon, _) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), Dialga, () =>
+            var (mon, _) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), DialgaLocation, Dialga, () =>
             {
                 readAt.Add(reader.Last);
                 return Task.FromResult(Party(483, 0x12345678));
@@ -353,7 +357,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses),
-                Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
+                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
 
             Assert.Equal("slot 2's summary after SUMMARY", ex.WaitingFor);
             Assert.Contains($"AppState = {state}", ex.Message);
@@ -368,7 +372,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses),
-                Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
+                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
 
             Assert.Equal("slot 2's context menu", ex.WaitingFor);
             Assert.Equal(SummaryRoute[..2], presses.Select(p => p.Macro));
@@ -441,11 +445,11 @@ namespace ShinyBotHunter.Tests
         {
             PressedReader reader = new(ToTheSummarySlowly);
 
-            var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), Dialga,
+            var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), DialgaLocation, Dialga,
                 () => Task.FromResult(Party(25, 0x12345678)), Long, CancellationToken.None);
 
             Assert.Null(mon);
-            Assert.Equal("Party slot 2 is species 25, not Dialga (Sinjoh Ruins)'s species 483.", stop);
+            Assert.Equal("Party slot 2 is species 25, not Sinjoh Ruins - Dialga's species 483.", stop);
         }
 
         // -- The run ------------------------------------------------------------------------------
@@ -539,7 +543,7 @@ namespace ShinyBotHunter.Tests
         private static Task<string?> HuntAsync(GameState state, FakeBot bot, StaticEncounterConfig config, Boundaries? boundaries = null)
         {
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
-            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, config.Find("Dialga (Sinjoh Ruins)"), WalkMacro, (16, 14, Direction.Up),
+            return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find("Dialga (Sinjoh Ruins)"), WalkMacro, (16, 14, Direction.Up),
                 boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"),
                 TimeSpan.Zero, CancellationToken.None);
         }

@@ -3,6 +3,7 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -36,6 +37,7 @@ namespace ShinyBotHunter.BotEvents
 
         private readonly IBot bot;
         private readonly string phase;
+        private readonly StaticLocation location;
         private readonly PrimoEggConfig config;
         private readonly HgssPointerService addresses;
         private readonly PokemonStateReader reader;
@@ -47,10 +49,11 @@ namespace ShinyBotHunter.BotEvents
         private readonly HgssEggHatch hatch;
         private readonly NavigatorEvent navigator;
 
-        public HgssPrimoEggEvent(IBot bot, string phase, PrimoEggConfig config, IServiceProvider provider, BotService botService)
+        public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, BotService botService)
         {
             this.bot = bot;
             this.phase = phase;
+            this.location = location;
             this.config = config;
             this.botService = botService;
             this.addresses = (HgssPointerService)bot.Addresses;
@@ -219,11 +222,11 @@ namespace ShinyBotHunter.BotEvents
             await Task.Delay(config.PostContinueDelayMs, ct);
             await Overworld.WaitForReadyAsync(bot.State, ct);
 
-            string? where = await WrongPlaceAsync(bot.Overworld, config, ct);
+            string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
             if (where is not null)
             {
                 throw new InvalidOperationException(
-                    $"After the soft reset the player is on {where}, not facing Primo on map {config.StartMapId}, tile ({config.StartX}, {config.StartY}).");
+                    $"After the soft reset the player is on {where}, not facing Primo on map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}).");
             }
         }
 
@@ -318,13 +321,13 @@ namespace ShinyBotHunter.BotEvents
         // CloseMsg after message 18, the first message after prompt 2.
         internal static Func<GameSnapshot, bool> AtMessage(HgssPointerService addresses) => s => s.Native == addresses.PrintingNative;
 
-        // Null on the config's start tile and facing, otherwise where the player is.
-        internal static async Task<string?> WrongPlaceAsync(IOverworldReader overworld, PrimoEggConfig config, CancellationToken ct)
+        // Null on the location's anchor and facing, otherwise where the player is.
+        internal static async Task<string?> WrongPlaceAsync(IOverworldReader overworld, StaticLocation location, CancellationToken ct)
         {
             ushort map = await overworld.GetMapIdAsync(ct);
             (short x, short y) = await overworld.GetPositionAsync(ct);
             Direction facing = await overworld.GetFacingAsync(ct);
-            if (map == config.StartMapId && x == config.StartX && y == config.StartY && facing == config.StartFacingDirection) return null;
+            if (map == location.Anchor.Map && x == location.Anchor.X && y == location.Anchor.Y && facing == location.Facing) return null;
             return $"map {map}, tile ({x}, {y}), facing {facing.ToString().ToLowerInvariant()}";
         }
 
@@ -350,9 +353,9 @@ namespace ShinyBotHunter.BotEvents
                 $"the line starts at map {config.LineMapId}, tile ({config.LineX}, {config.LineY}).");
         }
 
-        // FR-2's sentence, from the config.
-        internal static string StandFacingPrimo(PrimoEggConfig config) =>
-            $"Stand facing Primo in the Violet City Pokémon Center: map {config.StartMapId}, tile ({config.StartX}, {config.StartY}), " +
-            $"facing {config.StartFacingDirection.ToString().ToLowerInvariant()}.";
+        // FR-2's sentence, from the location.
+        internal static string StandFacingPrimo(StaticLocation location) =>
+            $"Stand facing Primo in the Violet City Pokémon Center: map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}), " +
+            $"facing {location.Facing.ToString().ToLowerInvariant()}.";
     }
 }

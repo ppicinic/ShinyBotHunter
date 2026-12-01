@@ -69,14 +69,10 @@ namespace ShinyBotHunter.Games
                 new EventArgumentOptions() { Name = "HGSS Togepi Egg", RequiredParameters = ["PhaseName"] },
                 (nameof(GameCapabilities.HasEggs), c => c.HasEggs), OwnsEmulators: false,
                 (s, args, pos) => s.StartTogepiEggAsync(args, pos)),
-            // The route, the pacing line and the timings live in Configs/Events/PrimoEgg.json, so the only thing to pick here is where to log it.
-            new("HGSS Primo Egg",
-                new EventArgumentOptions() { Name = "HGSS Primo Egg", RequiredParameters = ["PhaseName"] },
-                (nameof(GameCapabilities.HasEggs), c => c.HasEggs), OwnsEmulators: false,
-                (s, args, pos) => s.StartPrimoEggAsync(args, pos)),
-            // The encounter list, the macros and the timings live in Configs/Events/StaticEncounter.json.
-            new("HGSS Static Encounter",
-                new EventArgumentOptions() { Name = "HGSS Static Encounter", RequiredParameters = ["PhaseName", "StaticEncounter"] },
+            // The choices are the game data's static locations, filled per listing by BotService; the hunts' macros and timings
+            // live in Configs/Events/StaticEncounter.json and Configs/Events/PrimoEgg.json.
+            new("Static Encounter",
+                new EventArgumentOptions() { Name = "Static Encounter", RequiredParameters = ["PhaseName", "StaticEncounter"] },
                 (nameof(GameCapabilities.HasStaticEncounter), c => c.HasStaticEncounter), OwnsEmulators: false,
                 (s, args, pos) => s.StartStaticEncounterAsync(args, pos)),
             // A saved plan by name; its choices are the game's saved plans, filled per listing by BotController.
