@@ -1095,7 +1095,7 @@ namespace ShinyBotHunter.Service
             => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
 
         // The game data's static locations in file order; every version's list holds the same ones.
-        private static IEnumerable<StaticLocation> StaticLocations(GameProfile profile)
+        internal static IEnumerable<StaticLocation> StaticLocations(GameProfile profile)
             => profile.Milestones?.Values.First().Select(m => m.Static).OfType<StaticLocation>() ?? [];
 
         // FR-24, checked at Start against the committed map data at the anchor's tile, before any walk: no memory read gives a

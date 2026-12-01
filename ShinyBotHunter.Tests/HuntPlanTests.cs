@@ -156,7 +156,11 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameCapabilities Hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService()).Capabilities;
 
-        private static string? Error(Plan plan) => PhaseMetadataController.PlanError(plan, Hgss, new HashSet<string> { "1-4 Route 30" });
+        // The game data's static locations, in the data file's order.
+        private static readonly StaticLocation[] Statics = [.. MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
+            .Select(m => m.Static).OfType<StaticLocation>()];
+
+        private static string? Error(Plan plan) => PhaseMetadataController.PlanError(plan, Hgss, new HashSet<string> { "1-4 Route 30" }, Statics);
 
         private static string? RuleError(NewEventArguments rule) => Error(Steps(WaitStep(), Step([], [], rule)));
 
@@ -188,12 +192,48 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Chained Encounter")]
         [InlineData("HGSS Togepi Egg")]
-        [InlineData("Static Encounter")]
         [InlineData("Plan")]
         [InlineData("Launch Bot")]
         public void PlanError_StepNotYet_Refused(string action)
         {
-            Assert.Equal($"Rule 1: {action} cannot be a plan step yet; a step is Wild Encounter or Wait.", RuleError(new NewEventArguments { EventName = action }));
+            Assert.Equal($"Rule 1: {action} cannot be a plan step yet; a step is Wild Encounter or Static Encounter or Wait.", RuleError(new NewEventArguments { EventName = action }));
+        }
+
+        // FR-24: the Do list's order.
+        [Fact]
+        public void StepActions_AreWildStaticAndWait()
+        {
+            Assert.Equal(["Wild Encounter", "Static Encounter", "Wait"], Plan.StepActions);
+        }
+
+        private static NewEventArguments Static(string choice) => new() { EventName = "Static Encounter", PhaseName = "Slugma", StaticEncounter = choice };
+
+        [Fact]
+        public void PlanError_StaticStep_Slugma_IsNull()
+        {
+            Assert.Null(Error(Steps(Static("Slugma (Primo's egg)"), Step([SlotCondition.Night], [], Static("Slugma (Primo's egg)")))));
+        }
+
+        // FR-25: the Mystri Stage cannot be walked to, so a Sinjoh choice is refused at PUT.
+        [Theory]
+        [InlineData("Dialga (Sinjoh Ruins)")]
+        [InlineData("Palkia (Sinjoh Ruins)")]
+        [InlineData("Giratina (Sinjoh Ruins)")]
+        public void PlanError_StaticStep_Sinjoh_Refused(string choice)
+        {
+            Assert.Equal($"Rule 1: {choice} cannot be a plan step: the Mystri Stage cannot be walked to.", RuleError(Static(choice)));
+        }
+
+        [Fact]
+        public void PlanError_StaticStep_SinjohDefault_Refused()
+        {
+            Assert.Equal("The default: Dialga (Sinjoh Ruins) cannot be a plan step: the Mystri Stage cannot be walked to.", Error(Steps(Static("Dialga (Sinjoh Ruins)"))));
+        }
+
+        [Fact]
+        public void PlanError_StaticStep_NoChoice_Refused()
+        {
+            Assert.Equal("Rule 1: Static Encounter needs StaticEncounter.", RuleError(new NewEventArguments { EventName = "Static Encounter", PhaseName = "Slugma" }));
         }
 
         [Fact]
@@ -280,7 +320,7 @@ namespace ShinyBotHunter.Tests
         {
             var rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).Capabilities;
 
-            Assert.Equal("RS has no in-game clock, so it has no plans.", PhaseMetadataController.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs, new HashSet<string>()));
+            Assert.Equal("RS has no in-game clock, so it has no plans.", PhaseMetadataController.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs, new HashSet<string>(), Statics));
         }
 
         // The in-use check reads only the entry's event, bot and name, so the event never runs.

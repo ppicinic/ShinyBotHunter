@@ -16,7 +16,7 @@ namespace ShinyBotHunter.Milestones
         public const string Wait = "Wait";
 
         // The actions a step may be; adding a type is adding its registry name here.
-        public static readonly string[] StepActions = ["Wild Encounter", Wait];
+        public static readonly string[] StepActions = ["Wild Encounter", "Static Encounter", Wait];
 
         // Morning 4 to 10, day 10 to 20, night 20 to 4: HgssRates' time of day, with evening counted as day.
         public static SlotCondition TimeOfDay(int hour) => hour switch

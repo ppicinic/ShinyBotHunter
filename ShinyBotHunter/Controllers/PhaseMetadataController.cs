@@ -322,7 +322,7 @@ namespace ShinyBotHunter.Controllers
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
-            if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located) is { } error)
+            if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
             {
                 return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = error, ContentType = "text/plain" };
             }
@@ -377,7 +377,7 @@ namespace ShinyBotHunter.Controllers
         // condition holds, and every required one. The rules are checked first, then the default; the first refusal is returned.
         // A step on a milestone in located, the game's milestones with a location or an anchor set, may leave out EncounterType:
         // Start then hunts it with the location's values (A-4, E-5).
-        internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located)
+        internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located, IReadOnlyList<StaticLocation> statics)
         {
             if (!caps.HasHuntPlans)
             {
@@ -389,15 +389,15 @@ namespace ShinyBotHunter.Controllers
             }
             for (int i = 0; i < plan.Rules.Count; i++)
             {
-                if (StepError(plan.Rules[i].Arguments, $"Rule {i + 1}", located) is { } error)
+                if (StepError(plan.Rules[i].Arguments, $"Rule {i + 1}", located, statics) is { } error)
                 {
                     return error;
                 }
             }
-            return StepError(plan.Default, "The default", located);
+            return StepError(plan.Default, "The default", located, statics);
         }
 
-        private static string? StepError(NewEventArguments? body, string step, IReadOnlySet<string> located)
+        private static string? StepError(NewEventArguments? body, string step, IReadOnlySet<string> located, IReadOnlyList<StaticLocation> statics)
         {
             if (string.IsNullOrWhiteSpace(body?.EventName))
             {
@@ -449,6 +449,11 @@ namespace ShinyBotHunter.Controllers
             if ((schema.RequiredParameters ?? []).FirstOrDefault(name => !set.ContainsKey(name) && !(atALocation && name == nameof(NewEventArguments.EncounterType))) is { } missing)
             {
                 return $"{step}: {action} needs {missing}.";
+            }
+            // FR-25: a plan walks between its steps, so only a location that can be walked to can be one.
+            if (action == "Static Encounter" && statics.FirstOrDefault(l => l.Choice == body.StaticEncounter) is { Walkable: false } stage)
+            {
+                return $"{step}: {stage.Choice} cannot be a plan step: the Mystri Stage cannot be walked to.";
             }
             return null;
         }
