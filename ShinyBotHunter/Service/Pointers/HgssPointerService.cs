@@ -436,7 +436,8 @@ namespace ShinyBotHunter.Service.Pointers
 
         // the start menu's task function (task + 0x04) after X in the free field, still there under the party menu and the
         // summary and after the SaveGame macro's Save touch; symbol not traced; root (revision-dependent; static ARM9, English
-        // HeartGold); observed (#366, runs 20261112-192129 and -192630); QA: none yet: hgss-static-dialga (S4)
+        // HeartGold); observed (#366, runs 20261112-192129 and -192630); HeartGold read; SoulSilver unread (E2); QA: none
+        // yet: hgss-static-dialga (S4)
         public uint StartMenuTask => 0x0203BEF1;
 
         // the start menu's state, a u16 in the start menu task's environment (task.env + 0x26); offset
@@ -446,6 +447,54 @@ namespace ShinyBotHunter.Service.Pointers
         // the start menu's state while it is open and idle, the only state that takes input; 4 and 5 while the app starts
         // and runs, 0x0F and 0x11 while it returns; constant; observed (#370, the 2026-11-12 watcher); QA: hgss-static-shiny
         public int StartMenuIdle => 3;
+
+        // The gated save, docs/research/static-encounter-milestones.md reading 3 (saves 20 to 22, 2026-11-30, English
+        // HeartGold rev 0); HgssStaticStart.SaveAsync reads these directly, outside the snapshot (16 blocks).
+
+        // the start menu's state while the save app runs: 6, then 7 after the Save touch, 3 again after the write
+        // (task.env + 0x26, StartMenuStateOffset); constant; observed (reading 3); HeartGold read; SoulSilver unread (E2);
+        // QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int StartMenuSaving => 7;
+
+        // SaveData.saveCounter (u32), one higher per save (saveData + 0x23010); offset; observed (reading 3); HeartGold
+        // read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int SaveCounterOffset => 0x23010;
+
+        // SaveData.lastGoodSector (u16), flips 0 and 1 when a write ends (saveData + 0x2330A); offset; observed (reading
+        // 3); HeartGold read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int LastGoodSectorOffset => 0x2330A;
+
+        // the word whose list holds the save app's task at + 0x08; root (revision-dependent); observed in one session
+        // (reading 3); HeartGold read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public uint SaveAppTaskRoot => 0x021D1124;
+
+        // the save app's task, [[SaveAppTaskRoot] + 0x08]; offset; observed in one session (reading 3); HeartGold read;
+        // SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int SaveAppTaskOffset => 0x08;
+
+        // the save app task's function (task + 0x14); offset; observed in one session (reading 3); HeartGold read;
+        // SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int SaveAppTaskFunctionOffset => 0x14;
+
+        // the save app task's function; symbol not traced; root (revision-dependent; static ARM9); observed in one session
+        // (reading 3); HeartGold read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public uint SaveAppTaskFunction => 0x0225D701;
+
+        // TouchSaveAppData *, the save app's block (task + 0x10); offset; observed in one session (reading 3); HeartGold
+        // read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int SaveAppDataOffset => 0x10;
+
+        // TouchSaveAppData.state (block + 0x0C); offset; observed in one session (reading 3); HeartGold read; SoulSilver
+        // unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public int SaveAppStateOffset => 0x0C;
+
+        // TouchSaveAppData.state at "Would you like to save the game?" with Yes/No up; constant; observed (reading 3);
+        // HeartGold read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public uint SaveAppAskSave => 4;
+
+        // TouchSaveAppData.state at "There is already a saved file. Is it OK to overwrite it?" with Yes/No up; constant;
+        // observed (reading 3); HeartGold read; SoulSilver unread (E2); QA: hgss-static-anchor-walk, hgss-primo-anchor-walk
+        public uint SaveAppAskOverwrite => 7;
 
         // the party menu app's init function (app + 0x00; symbol not traced); root (revision-dependent; static ARM9,
         // English HeartGold); observed; QA: none yet: hgss-static-dialga (S4)
