@@ -320,7 +320,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Primo_FullPartyIs400()
         {
-            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(218));
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(152));
 
             var result = await new BotController(service).StartAction(0, RunPrimo);
 
@@ -328,6 +328,31 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
             Assert.Contains("Party is full (6/6)", content.Content);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        // #723: a party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
+        [Fact]
+        public async Task Primo_SlugmaEggInParty_Is400BeforeAnythingStarts()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(218, egg: true));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
+        }
+
+        [Fact]
+        public async Task Primo_HatchedSlugmaInParty_Is400()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(218));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
+        }
+
+        [Fact]
+        public async Task Primo_FiveAndAnEgg_IsTheReceivedSentenceNotPartyFull()
+        {
+            var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(218, egg: true));
+
+            await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
         }
 
         [Fact]

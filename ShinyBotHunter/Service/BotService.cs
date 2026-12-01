@@ -444,6 +444,8 @@ namespace ShinyBotHunter.Service
             }
             if (!complete)
             {
+                // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+                await RefuseReceivedEggAsync(bot, location);
                 await EnsurePartyHasRoomForEggAsync(pos);
             }
             return (location, complete);
@@ -691,9 +693,11 @@ namespace ShinyBotHunter.Service
         // Static Encounter's egg branch: Primo's tile is the location's anchor.
         private async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(string phase, StaticLocation location, int pos)
         {
+            IBot bot = slots.Entries[pos].Bot!;
+            // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+            await RefuseReceivedEggAsync(bot, location);
             await EnsurePartyHasRoomForEggAsync(pos);
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
-            IBot bot = slots.Entries[pos].Bot!;
             var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
@@ -851,6 +855,16 @@ namespace ShinyBotHunter.Service
             if (party.Count >= fullPartySize)
             {
                 throw new InvalidOperationException(PartyFull(party.Count));
+            }
+        }
+
+        // #723: a game whose party already holds Primo's egg, or its Slugma, is refused before anything starts. A failed read
+        // refuses nothing here: the event reads the party again before its save and stops on a failed read.
+        private async Task RefuseReceivedEggAsync(IBot bot, StaticLocation location)
+        {
+            if (await ReadPartyAsync(bot) is { } party && HgssPrimoEggEvent.AlreadyReceived(party, location.Species) is { } received)
+            {
+                throw new InvalidOperationException(received);
             }
         }
 
