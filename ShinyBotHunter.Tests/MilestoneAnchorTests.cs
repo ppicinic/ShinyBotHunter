@@ -318,6 +318,18 @@ namespace ShinyBotHunter.Tests
                 Assert.Throws<InvalidOperationException>(() => MilestoneAnchor.For(null, new TreeChoice(Handle, 2), noStand)).Message);
         }
 
+        // Spec default 6: at a static location the data's anchor and facing, whether or not one is set on the milestone.
+        [Fact]
+        public void For_StaticLocation_DataAnchorWinsOverSet()
+        {
+            var slugma = SoulSilver.Single(m => m.Id == "158-static-218");
+            var set = new MilestoneAnchor(new Anchor(158, 5, 5, 0, 0), Direction.Left);
+            var expected = new MilestoneAnchor(new Anchor(158, 12, 12, 0, 0), Direction.Up);
+
+            Assert.Equal(expected, MilestoneAnchor.For(set, null, slugma));
+            Assert.Equal(expected, MilestoneAnchor.For(null, null, slugma));
+        }
+
         // E-13: no tree chosen, no anchor: Start headbutts the tree the bot faces.
         [Fact]
         public void For_Headbutt_NoneChosen_Null()
