@@ -199,30 +199,173 @@ namespace ShinyBotHunter.Pokemon
         }
 
         /// <summary>
+        /// National Dex number of each Hoenn species, indexed by internal species index - 277.
+        ///
+        /// The Hoenn indices are in the order the species were added to the game, not dex order, so
+        /// no arithmetic converts them. Generated from pokeruby's include/constants/species.h by
+        /// pairing each SPECIES_NAME (internal index 277-411) with its NATIONAL_DEX_NAME.
+        /// </summary>
+        private static readonly ushort[] HoennNationalDex =
+        {
+            252, // 277 Treecko
+            253, // 278 Grovyle
+            254, // 279 Sceptile
+            255, // 280 Torchic
+            256, // 281 Combusken
+            257, // 282 Blaziken
+            258, // 283 Mudkip
+            259, // 284 Marshtomp
+            260, // 285 Swampert
+            261, // 286 Poochyena
+            262, // 287 Mightyena
+            263, // 288 Zigzagoon
+            264, // 289 Linoone
+            265, // 290 Wurmple
+            266, // 291 Silcoon
+            267, // 292 Beautifly
+            268, // 293 Cascoon
+            269, // 294 Dustox
+            270, // 295 Lotad
+            271, // 296 Lombre
+            272, // 297 Ludicolo
+            273, // 298 Seedot
+            274, // 299 Nuzleaf
+            275, // 300 Shiftry
+            290, // 301 Nincada
+            291, // 302 Ninjask
+            292, // 303 Shedinja
+            276, // 304 Taillow
+            277, // 305 Swellow
+            285, // 306 Shroomish
+            286, // 307 Breloom
+            327, // 308 Spinda
+            278, // 309 Wingull
+            279, // 310 Pelipper
+            283, // 311 Surskit
+            284, // 312 Masquerain
+            320, // 313 Wailmer
+            321, // 314 Wailord
+            300, // 315 Skitty
+            301, // 316 Delcatty
+            352, // 317 Kecleon
+            343, // 318 Baltoy
+            344, // 319 Claydol
+            299, // 320 Nosepass
+            324, // 321 Torkoal
+            302, // 322 Sableye
+            339, // 323 Barboach
+            340, // 324 Whiscash
+            370, // 325 Luvdisc
+            341, // 326 Corphish
+            342, // 327 Crawdaunt
+            349, // 328 Feebas
+            350, // 329 Milotic
+            318, // 330 Carvanha
+            319, // 331 Sharpedo
+            328, // 332 Trapinch
+            329, // 333 Vibrava
+            330, // 334 Flygon
+            296, // 335 Makuhita
+            297, // 336 Hariyama
+            309, // 337 Electrike
+            310, // 338 Manectric
+            322, // 339 Numel
+            323, // 340 Camerupt
+            363, // 341 Spheal
+            364, // 342 Sealeo
+            365, // 343 Walrein
+            331, // 344 Cacnea
+            332, // 345 Cacturne
+            361, // 346 Snorunt
+            362, // 347 Glalie
+            337, // 348 Lunatone
+            338, // 349 Solrock
+            298, // 350 Azurill
+            325, // 351 Spoink
+            326, // 352 Grumpig
+            311, // 353 Plusle
+            312, // 354 Minun
+            303, // 355 Mawile
+            307, // 356 Meditite
+            308, // 357 Medicham
+            333, // 358 Swablu
+            334, // 359 Altaria
+            360, // 360 Wynaut
+            355, // 361 Duskull
+            356, // 362 Dusclops
+            315, // 363 Roselia
+            287, // 364 Slakoth
+            288, // 365 Vigoroth
+            289, // 366 Slaking
+            316, // 367 Gulpin
+            317, // 368 Swalot
+            357, // 369 Tropius
+            293, // 370 Whismur
+            294, // 371 Loudred
+            295, // 372 Exploud
+            366, // 373 Clamperl
+            367, // 374 Huntail
+            368, // 375 Gorebyss
+            359, // 376 Absol
+            353, // 377 Shuppet
+            354, // 378 Banette
+            336, // 379 Seviper
+            335, // 380 Zangoose
+            369, // 381 Relicanth
+            304, // 382 Aron
+            305, // 383 Lairon
+            306, // 384 Aggron
+            351, // 385 Castform
+            313, // 386 Volbeat
+            314, // 387 Illumise
+            345, // 388 Lileep
+            346, // 389 Cradily
+            347, // 390 Anorith
+            348, // 391 Armaldo
+            280, // 392 Ralts
+            281, // 393 Kirlia
+            282, // 394 Gardevoir
+            371, // 395 Bagon
+            372, // 396 Shelgon
+            373, // 397 Salamence
+            374, // 398 Beldum
+            375, // 399 Metang
+            376, // 400 Metagross
+            377, // 401 Regirock
+            378, // 402 Regice
+            379, // 403 Registeel
+            382, // 404 Kyogre
+            383, // 405 Groudon
+            384, // 406 Rayquaza
+            380, // 407 Latias
+            381, // 408 Latios
+            385, // 409 Jirachi
+            386, // 410 Deoxys
+            358, // 411 Chimecho
+        };
+
+        /// <summary>Internal species index of each Hoenn species, indexed by National Dex number - 252.</summary>
+        private static readonly ushort[] HoennInternalIndex = Enumerable.Range(0, HoennNationalDex.Length)
+            .OrderBy(i => HoennNationalDex[i])
+            .Select(i => (ushort)(FirstHoennIndex + i))
+            .ToArray();
+
+        private const ushort LastJohto = 251;
+        private const ushort FirstHoennIndex = 277;
+        private const ushort FirstHoennNational = 252;
+
+        /// <summary>
         /// Converts a Gen 3 internal species index to a National Dex number.
         ///
         /// Kanto and Johto keep their dex numbers. Indices 252-276 are placeholders occupied only by
-        /// sprites. The 135 Hoenn species then follow, and would be a flat -25 shift except that
-        /// Chimecho was added last and sits at the very end of the index space, after Deoxys --
-        /// pushing everything from Absol onward down by one relative to a flat shift.
+        /// sprites. The 135 Hoenn species then follow, converted by <see cref="HoennNationalDex"/>.
         /// </summary>
-        /// <returns>0 when the index falls in the unused block and is not a real species.</returns>
+        /// <returns>0 when the index is not a real species.</returns>
         public static ushort ToNationalDex(ushort internalIndex)
         {
-            const ushort LastJohto = 251;
-            const ushort FirstHoennIndex = 277;
-            const ushort ChimechoIndex = 411;
-            const ushort ChimechoNational = 358;
-
             if (internalIndex <= LastJohto) return internalIndex;
-            if (internalIndex < FirstHoennIndex) return 0;
-            if (internalIndex == ChimechoIndex) return ChimechoNational;
-
-            // Treecko (277) through Duskull (382) map to 252-357.
-            ushort national = (ushort)(internalIndex - 25);
-            // Absol onward sit one slot earlier than a flat shift, because Chimecho is not among them.
-            if (national >= ChimechoNational) national++;
-            return national;
+            if (internalIndex < FirstHoennIndex || internalIndex > MaxInternalSpecies) return 0;
+            return HoennNationalDex[internalIndex - FirstHoennIndex];
         }
 
         /// <summary>
@@ -232,20 +375,9 @@ namespace ShinyBotHunter.Pokemon
         /// <returns>0 when no Gen 3 index maps to that dex number.</returns>
         public static ushort ToInternalSpecies(ushort nationalDex)
         {
-            const ushort LastJohto = 251;
-            const ushort ChimechoNational = 358;
-            const ushort ChimechoIndex = 411;
-
-            if (nationalDex == 0) return 0;
             if (nationalDex <= LastJohto) return nationalDex;
-            if (nationalDex == ChimechoNational) return ChimechoIndex;
-            if (nationalDex > 386) return 0;
-
-            // Mirrors the forward direction: Chimecho sits at the end rather than in sequence, so
-            // everything past it is one slot earlier than a flat shift.
-            ushort index = (ushort)(nationalDex + 25);
-            if (nationalDex > ChimechoNational) index--;
-            return index;
+            if (nationalDex >= FirstHoennNational + HoennInternalIndex.Length) return 0;
+            return HoennInternalIndex[nationalDex - FirstHoennNational];
         }
 
         private static byte[] Decrypt(byte[] raw, uint pid, uint otId)
