@@ -19,8 +19,8 @@ namespace ShinyBotHunter.BotEvents
 
         // How long a gate may read the same at the anchor (the trio's menu value), and the write's (8.4 to 17.1 s in
         // reading 3).
-        private static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
-        private static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(30);
+        internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(30);
 
         // The turn read facing 0 after 0.20 s with the tile unchanged (reading 5).
         private static readonly TimeSpan TurnConfirm = TimeSpan.FromSeconds(1);

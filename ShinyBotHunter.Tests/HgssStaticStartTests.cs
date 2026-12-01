@@ -117,12 +117,13 @@ namespace ShinyBotHunter.Tests
         }
 
         // Reading 3, stage by stage: the free field; the touch (menu 6, 7, then the app at 4); the first A (5, 2, then 7);
-        // the second A (10, 12 and the counter up, the write, the sector flip, the app freed, menu 3); the B.
+        // the second A (10, 2, 11, 12 and the counter up, the write, the sector flip, the app freed, menu 3); the B.
         private static readonly Frame[] Field = [At(Free)];
         private static readonly Frame[] AfterTouch = [At(Menu(6)), At(Menu(7)), App(Menu(7), 4)];
         private static readonly Frame[] AfterFirstA = [App(Menu(7), 5), App(Menu(7), 2), App(Menu(7), 7)];
         private static readonly Frame[] AfterSecondA =
-            [App(Menu(7), 10), App(Menu(7), 12, 23), App(Menu(7), 12, 23), App(Menu(7), 12, 23), App(Menu(7), 15, 23, 0), At(Menu(3)) with { Counter = 23, Sector = 0 }];
+            [App(Menu(7), 10), App(Menu(7), 2), App(Menu(7), 11), App(Menu(7), 12, 23), App(Menu(7), 12, 23), App(Menu(7), 12, 23), App(Menu(7), 15, 23, 0),
+             At(Menu(3)) with { Counter = 23, Sector = 0 }];
         private static readonly Frame[] AfterB = [At(Free) with { Counter = 23, Sector = 0 }];
 
         [Fact]
@@ -135,6 +136,9 @@ namespace ShinyBotHunter.Tests
             Assert.Null(stop);
             Assert.Equal(23u, counter);
             Assert.Equal([Touch, A, A, B], game.Macros);
+            // Each A at the question it answers, not at the transients 5 and 2 between them.
+            Assert.Equal(App(Menu(7), 4), game.Presses[1].At);
+            Assert.Equal(App(Menu(7), 7), game.Presses[2].At);
         }
 
         [Fact]
@@ -142,7 +146,8 @@ namespace ShinyBotHunter.Tests
         {
             Frame[] field = [At(Free) with { Counter = 0 }];
             Frame[] afterTouch = [At(Menu(7)) with { Counter = 0 }, App(Menu(7), 4, 0)];
-            Frame[] afterA = [App(Menu(7), 10, 0), App(Menu(7), 12, 1), App(Menu(7), 12, 1), App(Menu(7), 15, 1, 0), At(Menu(3)) with { Counter = 1, Sector = 0 }];
+            Frame[] afterA = [App(Menu(7), 10, 0), App(Menu(7), 2, 0), App(Menu(7), 11, 0), App(Menu(7), 12, 1), App(Menu(7), 12, 1), App(Menu(7), 15, 1, 0),
+                At(Menu(3)) with { Counter = 1, Sector = 0 }];
             Game game = new(field, afterTouch, afterA, [At(Free) with { Counter = 1, Sector = 0 }]);
 
             var (counter, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, CancellationToken.None);
@@ -150,6 +155,8 @@ namespace ShinyBotHunter.Tests
             Assert.Null(stop);
             Assert.Equal(1u, counter);
             Assert.Equal([Touch, A, B], game.Macros);
+            Assert.Equal(App(Menu(7), 4, 0), game.Presses[1].At);
+            Assert.Equal(At(Menu(3)) with { Counter = 1, Sector = 0 }, game.Presses[2].At);
         }
 
         [Fact]
