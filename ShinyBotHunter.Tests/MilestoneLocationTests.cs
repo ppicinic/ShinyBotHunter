@@ -133,6 +133,25 @@ namespace ShinyBotHunter.Tests
             }
         }
 
+        // FR-10: a static location is attached and detached as any other, and Attach finds it on both versions.
+        [Fact]
+        public void WithLocation_StaticLocation_AttachThenDetach_ChangesNoRowOrAmount()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+
+                var attached = PhaseInfoService.WithLocation(phase, "158-static-218");
+                var detached = PhaseInfoService.WithLocation(attached, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Location"] = "158-static-218";
+                Assert.Equal(expected, attached.ToBsonDocument());
+                Assert.Equal(before, detached.ToBsonDocument());
+            }
+            Assert.Equal([RomVersion.HeartGold, RomVersion.SoulSilver], PhaseInfoService.At(Hgss, "158-static-218").Keys.Order());
+        }
+
         // Attach and detach keep the anchor set on the milestone; the tree choices are kept only at the same location.
         [Fact]
         public void WithLocation_KeepsTheAnchor_TreesOnlyAtTheSameLocation()
@@ -289,6 +308,36 @@ namespace ShinyBotHunter.Tests
             Assert.All(rows, r => Assert.Equal(0, r.Entry.Amount));
             Assert.All(rows, r => Assert.False(r.Hidden));
             Assert.All(rows.GroupBy(r => r.Entry.Species), g => Assert.Single(g, r => r.Entry.FormCode is null));
+        }
+
+        // FR-9: the game gives a static Pokémon once per save, so the living dex asks for one, not its line's size.
+        [Fact]
+        public void Seed_PrimoSlugma_LivingDex_One()
+        {
+            var row = Assert.Single(PhaseInfoService.Seed(Hgss, "158-static-218", Versions(null), GoalPreset.LivingDex, Metadata()));
+
+            Assert.Equal(new GoalEntry(218, null, 1), row.Entry);
+            Assert.False(row.Hidden);
+        }
+
+        [Fact]
+        public void Seed_Dialga_LivingDex_One()
+        {
+            var row = Assert.Single(PhaseInfoService.Seed(Hgss, "522-static-483", Versions(null), GoalPreset.LivingDex, Metadata()));
+
+            Assert.Equal(new GoalEntry(483, null, 1), row.Entry);
+            Assert.False(row.Hidden);
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None)]
+        [InlineData(GoalPreset.FemaleForms)]
+        [InlineData(GoalPreset.VersionExclusives)]
+        public void Seed_Static_OtherPresets_Zero(GoalPreset preset)
+        {
+            var row = Assert.Single(PhaseInfoService.Seed(Hgss, "158-static-218", Versions(null), preset, Metadata()));
+
+            Assert.Equal(new GoalEntry(218, null, 0), row.Entry);
         }
 
         [Fact]

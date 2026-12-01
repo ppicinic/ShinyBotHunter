@@ -248,6 +248,16 @@ namespace ShinyBotHunter.Tests
             Assert.Null(MilestoneRows.Shares(Route32SoulSilver, HgssRates.Compute, null));
         }
 
+        // FR-11: a static location's one row is always the whole table, so its card shows no share.
+        [Fact]
+        public void Shares_StaticLocation_Null()
+        {
+            var slugma = Hgss[RomVersion.SoulSilver].Single(m => m.Id == "158-static-218");
+
+            Assert.Null(MilestoneRows.Shares(slugma, HgssRates.Compute, null));
+            Assert.Null(MilestoneRows.Shares(slugma, HgssRates.Compute, Seen(21)));
+        }
+
         private const int Wurmple = 265, Zigzagoon = 263, Poochyena = 261;
 
         // Sapphire's Route 101 land, as RsRatesTests has it.
