@@ -236,6 +236,133 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(bot.Macros);
         }
 
+        // -- The shiny's save ----------------------------------------------------------------------
+
+        // The gated save's presses (HgssStaticStart).
+        private const string SaveTouch = "S.125.75.3";
+        private const string SaveA = "W.5;H.A.6";
+        private const string SaveB = "W.5;H.B.6";
+
+        // Long enough for the scripted reads; a failed gate stops after it.
+        private static readonly TimeSpan Stale = TimeSpan.FromMilliseconds(200);
+
+        // A free field whose snapshot and save bytes follow the save's presses as reading 3 has it: the touch opens the start
+        // menu's save (7) and the save app at 4, the first A moves the app to 7, the second A raises the counter, flips the
+        // last good sector, frees the app and leaves the start menu idle (3), and B frees the field. takesSecondA false is a
+        // second A the game never takes.
+        private sealed class SavingGame(bool takesSecondA = true) : IGameStateReader
+        {
+            private GameSnapshot snapshot = FieldFree;
+            private uint counter = 22;
+            private ushort sector = 1;
+            private uint? app;
+
+            public List<string> Presses { get; } = [];
+
+            public FakeBot Bot => new(Task.CompletedTask) { State = this, Pressed = Press, ChainBlocks = _ => Read() };
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(snapshot);
+
+            private void Press(string macro)
+            {
+                Presses.Add(macro);
+                if (macro == SaveTouch)
+                {
+                    snapshot = Menu(7);
+                    app = 4;
+                }
+                else if (macro == SaveA && app == 4) app = 7;
+                else if (macro == SaveA && app == 7 && takesSecondA)
+                {
+                    counter++;
+                    sector = 0;
+                    app = null;
+                    snapshot = Menu(3);
+                }
+                else if (macro == SaveB) snapshot = FieldFree;
+            }
+
+            private ChainBlockResult[] Read() =>
+            [
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(counter)),
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(sector)),
+                app is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(Table.SaveAppTaskFunction)),
+                app is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 3, BitConverter.GetBytes(app.Value)),
+            ];
+
+            private static GameSnapshot Menu(int state) => new(GameScreen.FieldTask, null, null, null, Table.StartMenuTask, StartMenuState: state);
+        }
+
+        // A hatched shiny on the hunt's stack, Running.
+        private static GameState Hatched()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+            state.TargetPokemon = new PersistPokemonData { PokemonData = new PokemonData { PID = 0x00010001 }, Phase = "", GameFileName = "" };
+            return state;
+        }
+
+        [Fact]
+        public async Task SaveShiny_SavesThenRecordsAndCompletes()
+        {
+            SavingGame game = new();
+            FakeBot bot = game.Bot;
+            GameState state = Hatched();
+            PersistPokemonData shiny = state.TargetPokemon!;
+            List<(PersistPokemonData Caught, int PressesBefore)> caught = [];
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.Null(stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
+            var (record, pressesBefore) = Assert.Single(caught);
+            Assert.Same(shiny, record);
+            Assert.Equal(4, pressesBefore);
+            Assert.Equal(EventState.Complete, state.State.Peek());
+            Assert.Null(state.TargetPokemon);
+        }
+
+        [Fact]
+        public async Task SaveShiny_AFailedGateParksAndRecordsNothing()
+        {
+            SavingGame game = new(takesSecondA: false);
+            FakeBot bot = game.Bot;
+            GameState state = Hatched();
+            int caught = 0;
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.StartsWith("Waited for the save counter to rise to 23 after the second A;", stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA], game.Presses);
+            Assert.DoesNotContain(MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SoftReset"), game.Presses);
+            Assert.Equal(0, caught);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(0x00010001u, state.TargetPokemon!.PokemonData.PID);
+        }
+
+        [Fact]
+        public async Task SaveShiny_OnResumeFromAFreeFieldIsTheSaveAlone()
+        {
+            SavingGame game = new();
+            FakeBot bot = game.Bot;
+            // Parked, then Resume: the top swapped from Waiting to Resume and to Running, the shiny kept.
+            GameState state = Hatched();
+            state.SwapState(EventState.Waiting);
+            state.SwapState(EventState.Resume);
+            state.SwapState(EventState.Running);
+            int caught = 0;
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.Null(stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
+            Assert.Equal(1, caught);
+            Assert.Equal(EventState.Complete, state.State.Peek());
+        }
+
         [Fact]
         public async Task OnTheLineAfterTheWalkPasses()
         {

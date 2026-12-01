@@ -139,7 +139,7 @@ namespace ShinyBotHunter.BotEvents
             // Resume after a parked shiny: the save alone, from the free field the operator left (FR-20a).
             if (state.TargetPokemon is not null)
             {
-                return await SaveShinyAsync(state, bot, addresses, location, addCaught, postSave);
+                return await SaveShinyAsync(state, bot, addresses, location, addCaught, postSave, HgssStaticStart.Stale, HgssStaticStart.WriteStale);
             }
             Func<string, Task> press = async macro =>
             {
@@ -205,7 +205,7 @@ namespace ShinyBotHunter.BotEvents
                         // orders the write before the read. No lock.
                         state.TargetPokemon = persist;
                         await FinishAsync(bot, addresses, press, persist, alert, MenuStale, ct);
-                        return await SaveShinyAsync(state, bot, addresses, location, addCaught, postSave);
+                        return await SaveShinyAsync(state, bot, addresses, location, addCaught, postSave, HgssStaticStart.Stale, HgssStaticStart.WriteStale);
                     }
                     if (await ResetAsync(bot, addresses, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, ct) is { } resetStop)
                     {
@@ -433,9 +433,10 @@ namespace ShinyBotHunter.BotEvents
         // left; uncancellable, as the save it replaced was. A gate that fails parks the hunt in Waiting with the shiny kept and
         // nothing recorded or reset, so Resume saves again. Null when saved, recorded and complete; otherwise the sentence.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, StaticLocation location,
-            Func<PersistPokemonData, Task> addCaught, TimeSpan postSave)
+            Func<PersistPokemonData, Task> addCaught, TimeSpan postSave,
+            TimeSpan stale, TimeSpan writeStale)
         {
-            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, HgssStaticStart.Stale, HgssStaticStart.WriteStale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, CancellationToken.None);
             if (stop is not null)
             {
                 bot.ClearMacro();

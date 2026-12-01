@@ -920,33 +920,35 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.TargetPokemon);
         }
 
-        [Fact]
-        public async Task AShinyWhoseSaveFailsParksInWaitingWithoutAReset()
-        {
-            List<string> presses = [];
-            // The save at Run is written; the shiny's second A is never taken, so the start menu stays at the question.
-            GameSnapshot[][] stages = [.. ToTheCircle, .. ThroughTheHandOver, .. ToTheSummary, [PartyList], [StartMenu], [Free], [StartMenuAt(7)],
-                [StartMenuAt(7)], [StartMenuAt(7)]];
-            FakeBot bot = HuntingBot(presses, new PressedReader(stages), partyCount: 2, save: new SaveBytes { Writes = 1 });
-            Boundaries boundaries = new(ShinyPid);
-            GameState state = Running();
-
-            string? stop = await HuntAsync(state, bot, Config(), boundaries);
-
-            Assert.Equal($"Waited for the save counter to rise to 24 after the second A; the game state stayed {StartMenuAt(7)}, " +
-                "save counter 23, last good sector 0, save app state 7.", stop);
-            Assert.Equal(EventState.Waiting, state.State.Peek());
-            Assert.Equal(0, boundaries.Count("addCaught"));
-            Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
-            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
-        }
-
-        // After a park, as Resume leaves it: the shiny kept and the top swapped to Running.
+        // A shiny before its save, or after a park as Resume leaves it: the shiny kept and the top swapped to Running.
         private static GameState Parked()
         {
             GameState state = Running();
             state.TargetPokemon = new PersistPokemonData { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
             return state;
+        }
+
+        [Fact]
+        public async Task AShinyWhoseSaveFailsParksInWaitingWithoutAReset()
+        {
+            List<string> presses = [];
+            // From the free field the ending left; the second A is never taken, so the start menu stays at the question.
+            PressedReader reader = new([Free], [StartMenuAt(7)], [StartMenuAt(7)], [StartMenuAt(7)]);
+            FakeBot bot = HuntingBot(presses, reader, partyCount: 2, save: new SaveBytes { Writes = 0 });
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Parked();
+
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.Equal($"Waited for the save counter to rise to 23 after the second A; the game state stayed {StartMenuAt(7)}, " +
+                "save counter 22, last good sector 1, save app state 7.", stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA], presses);
+            Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(0, boundaries.Count("addCaught"));
+            Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
         }
 
         [Fact]
@@ -975,7 +977,8 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HuntAsync(state, bot, Config(), boundaries);
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
+                Stale, Stale);
 
             Assert.StartsWith("Waited for a free field to save from; the game state stayed", stop);
             Assert.Empty(presses);
