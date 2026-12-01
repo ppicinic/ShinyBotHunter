@@ -11,7 +11,15 @@ namespace ShinyBotHunter.Milestones
         GoodRod,
         SuperRod,
         RockSmash,
-        Headbutt
+        Headbutt,
+        Static
+    }
+
+    // What a static location gives: a gift Pokémon met in a cutscene, or an egg that hatches.
+    public enum StaticKind
+    {
+        Gift,
+        Egg
     }
 
     // When a slot applies. Ruby and Sapphire use only None.
@@ -40,6 +48,10 @@ namespace ShinyBotHunter.Milestones
     // YRange tiles each way, or with both 0 a spin.
     public record Anchor(int Map, int X, int Y, int XRange, int YRange);
 
+    // One entry of the hand-written static-encounters.json: the location's name, the Static Encounter drop-down's choice, what
+    // it gives, its species, the tile to stand on facing Facing, and whether a plan step can walk there.
+    public record StaticLocation(string Name, string Choice, StaticKind Kind, int Species, Anchor Anchor, Direction Facing, bool Walkable);
+
     // One map, or several of one location that share a table, and one way of hunting it.
     public record Milestone(int[] Maps, Modality Modality, bool HasGrass, Slot[] Slots, HeadbuttTree[] Trees, Anchor? Anchor = null)
     {
@@ -47,18 +59,24 @@ namespace ShinyBotHunter.Milestones
         [JsonIgnore]
         public string Id => Sound is { } sound
             ? $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}-{sound.ToString().ToLowerInvariant()}"
-            : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
+            : Static is { } s
+                ? $"{Maps[0]}-static-{s.Species}"
+                : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
 
         // HoennSound or SinnohSound on an entry MilestoneFile.Load makes with that sound playing; null on every entry in the file.
         [JsonIgnore]
         public SlotCondition? Sound { get; init; }
 
-        // Set by MilestoneFile.Load from map-names.json.
+        // The static-encounters.json entry on an entry MilestoneFile.Load makes from it; null on every entry in the generated file.
+        [JsonIgnore]
+        public StaticLocation? Static { get; init; }
+
+        // Set by MilestoneFile.Load from map-names.json, or for a static entry from static-encounters.json.
         [JsonIgnore]
         public string Name { get; init; } = "";
 
-        // The modalities some EncounterType hunts: Spin and Run hunt land, Headbutt hunts headbutt (FR-15a).
+        // The modalities some action hunts: Spin and Run hunt land, Headbutt hunts headbutt (FR-15a), Static Encounter static.
         [JsonIgnore]
-        public bool Huntable => Modality is Modality.Land or Modality.Headbutt;
+        public bool Huntable => Modality is Modality.Land or Modality.Headbutt or Modality.Static;
     }
 }
