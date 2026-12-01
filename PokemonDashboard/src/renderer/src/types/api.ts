@@ -25,6 +25,7 @@ export interface ActiveSubscription {
   game: string
   phase: string
   gameName?: string | null
+  followsHunt?: boolean
 }
 
 export interface DashboardConfig {
@@ -140,6 +141,8 @@ export interface PhasePokemonInfo {
   // Derived server-side: lets a male form be told apart from a genderless one, which the form code
   // alone cannot express (only ";f" is ever appended).
   hasFemaleForm: boolean
+  // Not drawn on the counts card; false when stored without it
+  hidden: boolean
 }
 
 export interface PhaseInfo {
@@ -147,13 +150,68 @@ export interface PhaseInfo {
   name: string
   pokemon: PhasePokemonInfo[]
   isStatic: boolean
+  // A location id ("34-land"), or null for none
+  location: string | null
+  // The game files it is offered on; empty is every file
+  gameFiles: string[]
+  // Hidden from the launch form only
+  archived: boolean
+  // Set on this milestone, used on every game file before the generated spot; null or absent when none. Written only by the
+  // anchor routes: a Save keeps the stored one whatever it posts.
+  anchor?: MilestoneAnchor | null
+  // At a headbutt location, the tree chosen per game file; null or absent when none. Written only by the tree routes.
+  trees?: TreeChoice[] | null
 }
 
-// Wrapper returned by GET /api/phaseinfo/{game}/{phase}
-// Matches C# WrappedPokemonPhase record in PhaseMetadataController.cs
-export interface WrappedPokemonPhase {
+// Matches C# TreeChoice (Goal.cs): tree is the 0-based index in the location's tree list, shown as tree + 1.
+export interface TreeChoice {
+  gameFile: string
+  tree: number
+}
+
+// GET /api/milestones/{game}/{name}/trees?pos=N, a row of TreeOption (HeadbuttTrees.cs) with the species by name: the trees
+// with a stand, useful first. kind is null for a tree that gives no Pokémon on this file, and species is then empty.
+export interface TreeOption {
+  tree: number
+  kind: 'CommonTree' | 'RareTree' | 'SecretTree' | null
+  species: string[]
+  stand: Anchor
+  facing: MilestoneAnchor['facing']
+  useful: boolean
+}
+
+// Returned by GET /api/phaseinfo/{game}/{phase}[/{gameFileName}]
+// Matches the response of GetPhaseInfo in PhaseMetadataController.cs; only the fields the card reads
+export interface PhaseInfoResponse {
   phaseInfo: PhaseInfo
+  // The card's name of each phaseInfo.pokemon row, in the same order: "Unown (A)" for a letter row
+  rowNames: string[]
   data: GameEncounterResponse
+  // Null for a milestone with no location, or a file whose ROM version is not known
+  location: MilestoneLocation | null
+  // The location the editor offers to attach a milestone with none to; null when it has one or there is no suggestion
+  suggestedLocation: string | null
+}
+
+// The location block of PhaseInfoResponse: one row per phaseInfo.pokemon row, in the same order
+export interface MilestoneLocation {
+  rows: {
+    key: string
+    // The only version the species is met in here; null when both
+    version: RomVersion | null
+    // When the species can be met here, in Morning, Day, Night order; empty when not at all
+    times: PlanTime[]
+    // The expected share now; null when there are no shares
+    share: number | null
+    hiddenNow: boolean
+  }[]
+}
+
+// A row of GET /api/milestones/{game}/locations/{locationId}/seed: the row to save, plus the only version it is met in
+// (null: both) and when it is met, in Morning, Day, Night order
+export interface SeedRow extends PhasePokemonInfo {
+  version: RomVersion | null
+  times: PlanTime[]
 }
 
 // ============================================================
@@ -166,6 +224,10 @@ export interface SubscriptionState {
   gameName: string | null
   encounterData: GameEncounterResponse | null
   phaseInfo: PhaseInfo | null
+  rowNames: string[]
+  location: MilestoneLocation | null
+  // The endpoint does not know the milestone, so the card says so instead of loading forever
+  notFound: boolean
 }
 
 // ============================================================
@@ -183,6 +245,65 @@ export interface AdminMetadata {
   games: Record<string, GameMetadata>
   // Backend ApplicationSettings.EnableMacroRecording — gates the dev-mode recorder tab.
   macroRecordingEnabled: boolean
+}
+
+// ============================================================
+// Milestone picker (GET /api/bot/milestones/{pos})
+// Matches C# PickerMilestone (MilestonePicker.cs) and BotMilestones (BotDtos.cs)
+// ============================================================
+
+export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt'
+
+// Matches C# RomVersion (RomInfo.cs)
+export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
+
+// GET /api/milestones/{game}/locations: one entry per location id, by modality then name
+export interface LocationOption {
+  id: string
+  name: string
+  modality: Modality
+  // Set on a land table's entry with that sound playing on the radio (HGSS); null on every other entry
+  sound: 'HoennSound' | 'SinnohSound' | null
+  // The first version's generated spot, identical across versions today; null with none
+  anchor: Anchor | null
+}
+
+// Matches C# Anchor (Milestone.cs): a tile on game map `map`, run left-right xRange or up-down yRange tiles each way, or with both 0 a spin.
+export interface Anchor {
+  map: number
+  x: number
+  y: number
+  xRange: number
+  yRange: number
+}
+
+// Matches C# MilestoneAnchor (Goal.cs): the anchor and the way the bot faced when it was set ('None' for a generated one).
+export interface MilestoneAnchor {
+  anchor: Anchor
+  facing: 'Up' | 'Down' | 'Left' | 'Right' | 'None'
+}
+
+export interface PickerMilestone {
+  // A saved milestone's name. Sent as PhaseName at Start.
+  name: string
+  // Its location's modality on this file's version; null with no location.
+  modality: Modality | null
+  huntable: boolean
+  complete: boolean
+  // Where the hunt starts on this file; null is hunted where the bot stands.
+  anchor: Anchor | null
+  // True when the anchor is set on this milestone, false when it is the generated one; at a headbutt location, true when
+  // the tree is chosen for this file.
+  anchorSet: boolean
+  // At a headbutt location the tree chosen for this file, 0-based; null elsewhere and when none is chosen. A chosen tree
+  // with no stand any more has this set and anchor null. Optional: the Plan Editor's list has none.
+  tree?: number | null
+}
+
+export interface BotMilestones {
+  gameFileName: string
+  // The saved milestones ticked for this file, or for none, and not archived; natural order by name.
+  milestones: PickerMilestone[]
 }
 
 // ============================================================
@@ -336,3 +457,40 @@ export type GameFlavor = 'HGSS' | 'RS'
 // Maps emulator position (int) -> EmulatorState
 // JSON keys are numbers serialized as strings by System.Text.Json
 export type BotDashboardState = Record<number, EmulatorState>
+
+// ============================================================
+// The preset a milestone's seed is filled by (GET /api/milestones/{game}/locations/{locationId}/seed)
+// Matches C# GoalPreset (GoalPresets.cs)
+// ============================================================
+
+export type GoalPreset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
+
+// ============================================================
+// Saved plans: GET /api/plans/steps, GET /api/plans/{game}, and GET, PUT, DELETE and POST .../rename?to= on /api/plans/{game}/{name}
+// Matches C# PlanStep and Plan (Milestones/HuntPlan.cs)
+// ============================================================
+
+// The SlotCondition values a rule uses: morning 4 to 10, day 10 to 20, night 20 to 4.
+export type PlanTime = 'Morning' | 'Day' | 'Night'
+
+// C# DayOfWeek as JsonStringEnumConverter writes it.
+export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
+
+// A step's body: exactly the Start body Bot Control posts for that action, eventName included; null for every unset field.
+export type StepArguments = { eventName: string } & Record<string, unknown>
+
+// An empty times or weekdays matches any.
+export interface PlanStep {
+  times: PlanTime[]
+  weekdays: Weekday[]
+  arguments: StepArguments
+}
+
+// Rules are checked in order and the first match wins; default runs when none matches. A PUT's game and name are the route's.
+export interface Plan {
+  game: GameFlavor
+  name: string
+  rules: PlanStep[]
+  default: StepArguments
+  endWhenComplete: boolean
+}

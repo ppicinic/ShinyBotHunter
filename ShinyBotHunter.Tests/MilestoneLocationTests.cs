@@ -1,0 +1,503 @@
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using PKHeX.Core;
+using System.Text.Json;
+using ShinyBotHunter.Games;
+using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Service;
+
+namespace ShinyBotHunter.Tests
+{
+    public class MilestoneLocationTests
+    {
+        private const int Caterpie = 10, Metapod = 11, Weedle = 13, Kakuna = 14, Pidgey = 16, Rattata = 19, Hoothoot = 163, Ledyba = 165;
+        private const int Spinarak = 167, Unown = 201, Linoone = 264, Whismur = 293, Bidoof = 399, Buizel = 418, Zubat = 41, Onix = 95;
+        private const SlotCondition Morning = SlotCondition.Morning, Day = SlotCondition.Day, Night = SlotCondition.Night;
+
+        // The species with a female form in the families on Route 30, Zubat's and Onix's (production's PokemonMetadata, read-only export, 2026-11-25).
+        private static readonly HashSet<int> HasFemaleForm = [19, 20, 41, 42, 165, 166, 208, 399, 400, 418, 419];
+
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
+            MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Rs =
+            MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "RS"));
+
+        private static PokemonMetadataService Metadata()
+        {
+            var metadata = new PokemonMetadataService(null!);
+            for (ushort id = 1; id <= 493; id++)
+            {
+                string name = SpeciesName.GetSpeciesName(id, (int)LanguageID.English);
+                metadata.Seed(new PokemonMetadata { Id = id, PokemonName = name, PokeApiName = name.ToLowerInvariant(), HasFemaleForm = HasFemaleForm.Contains(id) });
+            }
+            return metadata;
+        }
+
+        // Production's 20 phase documents as stored (read-only export, 2026-11-25).
+        private static List<PhaseInfo> ProductionPhases() => BsonSerializer.Deserialize<List<PhaseInfo>>(
+            File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
+
+        private static RomVersion[] Versions(RomVersion? version) => version is { } v ? [v] : [RomVersion.HeartGold, RomVersion.SoulSilver];
+
+        private static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> Route30(GoalPreset preset, RomVersion? version = null)
+            => PhaseInfoService.Seed(Hgss, "34-land", Versions(version), preset, Metadata());
+
+        private static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> AnyForm(
+            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows) => rows.Where(r => r.Entry.FormCode is null).ToList();
+
+        private static List<(GoalEntry Entry, bool Hidden)> RowsOf(List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows, int species)
+            => rows.Where(r => r.Entry.Species == species).Select(r => (r.Entry, r.Hidden)).ToList();
+
+        private static HashSet<int> SlotSpecies(RomVersion version) => Hgss[version].Single(m => m.Id == "34-land").Slots.Select(s => s.Species).ToHashSet();
+
+        [Fact]
+        public void StoredMilestones_WithoutNewFields_ReadAsToday()
+        {
+            var stored = BsonSerializer.Deserialize<List<BsonDocument>>(
+                File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
+
+            var phases = ProductionPhases();
+
+            Assert.Equal(20, phases.Count);
+            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees")));
+            Assert.All(phases, p => Assert.Null(p.Location));
+            Assert.All(phases, p => Assert.Null(p.Anchor));
+            Assert.All(phases, p => Assert.Null(p.Trees));
+            Assert.All(phases, p => Assert.Empty(p.GameFiles));
+            Assert.All(phases, p => Assert.False(p.Archived));
+            Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
+            Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.False(r.Hidden));
+        }
+
+        [Fact]
+        public void Milestone_BsonRoundTrip_KeepsHiddenRow()
+        {
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.Pokemon[0].Hidden = true;
+
+            var document = phase.ToBsonDocument();
+            var loaded = BsonSerializer.Deserialize<PhaseInfo>(document);
+
+            Assert.True(loaded.Pokemon[0].Hidden);
+            Assert.All(loaded.Pokemon.Skip(1), r => Assert.False(r.Hidden));
+            Assert.True(document["Pokemon"][0].AsBsonDocument.Contains("Hidden"));
+            Assert.False(document["Pokemon"][1].AsBsonDocument.Contains("Hidden"));
+        }
+
+        [Fact]
+        public void PhaseInfo_WebJsonRoundTrip_KeepsHidden()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.Pokemon[0].Hidden = true;
+
+            var json = JsonSerializer.Serialize(phase, options);
+            var loaded = JsonSerializer.Deserialize<PhaseInfo>(json, options)!;
+
+            Assert.Contains("\"hidden\":true", json);
+            Assert.True(loaded.Pokemon[0].Hidden);
+            Assert.All(loaded.Pokemon.Skip(1), r => Assert.False(r.Hidden));
+        }
+
+        [Fact]
+        public void Milestone_BsonRoundTrip_KeepsLocationFilesArchived()
+        {
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.Location = "34-land";
+            phase.GameFiles = ["Pokemon SoulSilver", "Pokemon HeartGold"];
+            phase.Archived = true;
+
+            var loaded = BsonSerializer.Deserialize<PhaseInfo>(phase.ToBsonDocument());
+
+            Assert.Equal("34-land", loaded.Location);
+            Assert.Equal(["Pokemon SoulSilver", "Pokemon HeartGold"], loaded.GameFiles);
+            Assert.True(loaded.Archived);
+        }
+
+        [Fact]
+        public void WithLocation_AttachThenDetach_ChangesNoRowOrAmount()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+
+                var attached = PhaseInfoService.WithLocation(phase, "34-land");
+                var detached = PhaseInfoService.WithLocation(attached, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Location"] = "34-land";
+                Assert.Equal(expected, attached.ToBsonDocument());
+                Assert.Equal(before, detached.ToBsonDocument());
+                Assert.Equal(before, phase.ToBsonDocument());
+            }
+        }
+
+        // Attach and detach keep the anchor set on the milestone; the tree choices are kept only at the same location.
+        [Fact]
+        public void WithLocation_KeepsTheAnchor_TreesOnlyAtTheSameLocation()
+        {
+            var set = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
+            List<TreeChoice> trees = [new("HG-Headbutt", 3)];
+            var phase = PhaseInfoService.WithTrees(PhaseInfoService.WithAnchor(
+                PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), set), trees);
+
+            Assert.Equal(set, PhaseInfoService.WithLocation(phase, "34-land").Anchor);
+            Assert.Equal(set, PhaseInfoService.WithLocation(phase, null).Anchor);
+            Assert.Same(trees, PhaseInfoService.WithLocation(phase, "74-headbutt").Trees);
+            Assert.Same(trees, PhaseInfoService.WithAnchor(phase, null).Trees);
+        }
+
+        // E-10: attaching another location or detaching drops the choices, in the store (KeptTrees picks the Unset) and the
+        // cache (WithLocation); a Save with the same location keeps them, with another or none drops them.
+        [Fact]
+        public void TreeChoices_DroppedWhenTheLocationChanges()
+        {
+            List<TreeChoice> trees = [new("HG-Headbutt", 3)];
+            var stored = PhaseInfoService.WithTrees(PhaseInfoService.WithLocation(ProductionPhases().Single(p => p.Name == "1-4 Route 30"), "74-headbutt"), trees);
+
+            Assert.Null(PhaseInfoService.KeptTrees(stored, "34-land"));
+            Assert.Null(PhaseInfoService.WithLocation(stored, "34-land").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(stored, null));
+            Assert.Null(PhaseInfoService.WithLocation(stored, null).Trees);
+            Assert.Same(trees, PhaseInfoService.KeptTrees(stored, "74-headbutt"));
+            Assert.Same(trees, PhaseInfoService.WithLocation(stored, "74-headbutt").Trees);
+            Assert.Null(PhaseInfoService.KeptTrees(null, "74-headbutt"));
+        }
+
+        // Pick then Clear changes only Trees, and a milestone with no choice left writes what it wrote before.
+        [Fact]
+        public void WithTrees_PickThenClear_ChangesOnlyTheTrees()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+                List<TreeChoice> trees = [new("HG-Headbutt", 3), new("Pokemon.HeartGold", 0)];
+
+                var picked = PhaseInfoService.WithTrees(phase, trees);
+                var cleared = PhaseInfoService.WithTrees(picked, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Trees"] = new BsonArray
+                {
+                    new BsonDocument { ["GameFile"] = "HG-Headbutt", ["Tree"] = 3 },
+                    new BsonDocument { ["GameFile"] = "Pokemon.HeartGold", ["Tree"] = 0 }
+                };
+                Assert.Equal(expected, picked.ToBsonDocument());
+                Assert.Equal(trees, BsonSerializer.Deserialize<PhaseInfo>(picked.ToBsonDocument()).Trees);
+                Assert.Equal(before, cleared.ToBsonDocument());
+                Assert.Equal(before, phase.ToBsonDocument());
+            }
+        }
+
+        // Set then Clear changes only Anchor, and a cleared milestone writes what it wrote before.
+        [Fact]
+        public void WithAnchor_SetThenClear_ChangesOnlyTheAnchor()
+        {
+            foreach (var phase in ProductionPhases())
+            {
+                var before = phase.ToBsonDocument();
+                var set = new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left);
+
+                var withAnchor = PhaseInfoService.WithAnchor(phase, set);
+                var cleared = PhaseInfoService.WithAnchor(withAnchor, null);
+
+                var expected = before.DeepClone().AsBsonDocument;
+                expected["Anchor"] = set.ToBsonDocument();
+                Assert.Equal(expected, withAnchor.ToBsonDocument());
+                Assert.Equal(before, cleared.ToBsonDocument());
+                Assert.Equal(before, phase.ToBsonDocument());
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(RomVersion.HeartGold)]
+        [InlineData(RomVersion.SoulSilver)]
+        public void Seed_Route30Grass_ByVersionFilter(RomVersion? version)
+        {
+            var heartGold = SlotSpecies(RomVersion.HeartGold);
+            var soulSilver = SlotSpecies(RomVersion.SoulSilver);
+
+            var rows = Route30(GoalPreset.None, version);
+
+            var expected = version switch
+            {
+                RomVersion.HeartGold => heartGold,
+                RomVersion.SoulSilver => soulSilver,
+                _ => heartGold.Union(soulSilver).ToHashSet()
+            };
+            Assert.Equal(expected.Order(), AnyForm(rows).Select(r => r.Entry.Species).Order());
+            // Marked against both versions whatever the filter.
+            Assert.All(rows, r => Assert.Equal(
+                !soulSilver.Contains(r.Entry.Species) ? RomVersion.HeartGold : !heartGold.Contains(r.Entry.Species) ? RomVersion.SoulSilver : (RomVersion?)null,
+                r.Version));
+            Assert.Equal([Caterpie, Metapod, Spinarak], heartGold.Except(soulSilver).Order());
+            Assert.Equal([Weedle, Kakuna, Ledyba], soulSilver.Except(heartGold).Order());
+            if (version is { } only)
+            {
+                var otherOnly = only == RomVersion.HeartGold ? soulSilver.Except(heartGold) : heartGold.Except(soulSilver);
+                Assert.DoesNotContain(rows, r => otherOnly.Contains(r.Entry.Species));
+            }
+        }
+
+        [Fact]
+        public void Seed_Route30Grass_InSlotOrder_FirstVersionThenNewOnes()
+        {
+            Assert.Equal([Pidgey, Caterpie, Metapod, Spinarak, Rattata, Hoothoot, Ledyba, Weedle, Kakuna],
+                AnyForm(Route30(GoalPreset.None)).Select(r => r.Entry.Species));
+        }
+
+        [Fact]
+        public void Seed_Route30Grass_Times()
+        {
+            var rows = AnyForm(Route30(GoalPreset.None));
+            SlotCondition[] TimesOf(int species) => rows.Single(r => r.Entry.Species == species).Times;
+
+            Assert.Equal([Night], TimesOf(Hoothoot));
+            Assert.Equal([Morning, Day], TimesOf(Pidgey));
+            Assert.Equal([Morning], TimesOf(Ledyba));
+        }
+
+        [Fact]
+        public void Seed_Route32Grass_NoSoundSpecies()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.DoesNotContain(rows, r => r.Entry.Species is Whismur or Linoone or Buizel or Bidoof);
+        }
+
+        [Fact]
+        public void Seed_Route30HoennSound()
+        {
+            var plain = AnyForm(Route30(GoalPreset.None)).Select(r => r.Entry.Species);
+
+            var rows = AnyForm(PhaseInfoService.Seed(Hgss, "34-land-hoennsound", Versions(null), GoalPreset.None, Metadata()));
+
+            Assert.Equal(plain.Append(Whismur).Append(Linoone).Order(), rows.Select(r => r.Entry.Species).Order());
+            var whismur = rows.Single(r => r.Entry.Species == Whismur);
+            Assert.Equal([Morning, Day, Night], whismur.Times);
+            Assert.Null(whismur.Version);
+            Assert.Equal([RomVersion.HeartGold, RomVersion.SoulSilver], PhaseInfoService.At(Hgss, "34-land-hoennsound").Keys.Order());
+        }
+
+        [Fact]
+        public void Seed_Route30Grass_None_AllZero()
+        {
+            var rows = Route30(GoalPreset.None);
+
+            Assert.All(rows, r => Assert.Equal(0, r.Entry.Amount));
+            Assert.All(rows, r => Assert.False(r.Hidden));
+            Assert.All(rows.GroupBy(r => r.Entry.Species), g => Assert.Single(g, r => r.Entry.FormCode is null));
+        }
+
+        [Fact]
+        public void Seed_Route30Grass_LivingDex_LineSizes()
+        {
+            var rows = Route30(GoalPreset.LivingDex);
+            int AmountOf(int species) => rows.Single(r => r.Entry.Species == species && r.Entry.FormCode is null).Entry.Amount;
+
+            Assert.Equal(3, AmountOf(Pidgey));
+            Assert.Equal(2, AmountOf(Rattata));
+            Assert.Equal(3, AmountOf(Caterpie));
+            Assert.Equal(2, AmountOf(Hoothoot));
+            Assert.Equal(2, AmountOf(Ledyba));
+        }
+
+        [Fact]
+        public void Seed_Route30Grass_FemaleForms_FemaleAtFamilyCount_MaleAtZero()
+        {
+            var rows = Route30(GoalPreset.FemaleForms);
+
+            Assert.Equal([(new GoalEntry(Rattata, null, 0), true), (new GoalEntry(Rattata, "rattata", 0), false), (new GoalEntry(Rattata, "rattata;f", 2), false)],
+                RowsOf(rows, Rattata));
+            Assert.Equal([(new GoalEntry(Ledyba, null, 0), true), (new GoalEntry(Ledyba, "ledyba", 0), false), (new GoalEntry(Ledyba, "ledyba;f", 2), false)],
+                RowsOf(rows, Ledyba));
+            Assert.Equal([(new GoalEntry(Pidgey, null, 0), false)], RowsOf(rows, Pidgey));
+            Assert.Equal([(new GoalEntry(Hoothoot, null, 0), false)], RowsOf(rows, Hoothoot));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None, 0, false, 0, false, 0, false)]
+        [InlineData(GoalPreset.LivingDex, 3, false, 2, false, 0, false)]
+        [InlineData(GoalPreset.FemaleForms, 0, true, 0, false, 2, false)]
+        [InlineData(GoalPreset.VersionExclusives, 0, false, 0, true, 0, true)]
+        public void Seed_Route32_Zubat_PresetTable(GoalPreset preset, int any, bool anyHidden, int male, bool maleHidden, int female, bool femaleHidden)
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), preset, Metadata());
+
+            Assert.Equal([(new GoalEntry(Zubat, null, any), anyHidden), (new GoalEntry(Zubat, "zubat", male), maleHidden), (new GoalEntry(Zubat, "zubat;f", female), femaleHidden)],
+                RowsOf(rows, Zubat));
+        }
+
+        [Fact]
+        public void Seed_Route32_Zubat_ThreeDistinctKeys()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.Equal(["#41", "zubat", "zubat;f"], RowsOf(rows, Zubat).Select(r => r.Entry.Key));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None)]
+        [InlineData(GoalPreset.LivingDex)]
+        [InlineData(GoalPreset.FemaleForms)]
+        [InlineData(GoalPreset.VersionExclusives)]
+        public void Seed_Route30Grass_OneLook_AnyFormOnly(GoalPreset preset)
+        {
+            var pidgey = Assert.Single(RowsOf(Route30(preset), Pidgey));
+
+            Assert.Null(pidgey.Entry.FormCode);
+            Assert.False(pidgey.Hidden);
+            if (preset == GoalPreset.FemaleForms)
+            {
+                Assert.Equal(0, pidgey.Entry.Amount);
+            }
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.LivingDex, 2)]
+        [InlineData(GoalPreset.FemaleForms, 0)]
+        public void Seed_Onix_AnyFormOnlyAtFamilySize(GoalPreset preset, int amount)
+        {
+            // Union Cave 1F; Steelix has a female form, Onix has not.
+            var rows = PhaseInfoService.Seed(Hgss, "99-land", Versions(null), preset, Metadata());
+
+            Assert.Equal([(new GoalEntry(Onix, null, amount), false)], RowsOf(rows, Onix));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(RomVersion.HeartGold)]
+        [InlineData(RomVersion.SoulSilver)]
+        public void Seed_Route30Grass_VersionExclusives_ExclusivesAtOne(RomVersion? version)
+        {
+            var exclusives = Versions(version).SelectMany(v => GoalPresets.Entries(GoalPreset.VersionExclusives, v, Hgss, Metadata()))
+                .Select(e => e.Species).ToHashSet();
+
+            var rows = Route30(GoalPreset.VersionExclusives, version);
+
+            Assert.All(AnyForm(rows), r => Assert.Equal(exclusives.Contains(r.Entry.Species) ? 1 : 0, r.Entry.Amount));
+            Assert.All(AnyForm(rows), r => Assert.False(r.Hidden));
+            Assert.Contains(rows, r => r.Entry.Amount == 1);
+            Assert.Contains(rows, r => r.Entry.Amount == 0);
+            var forms = rows.Where(r => r.Entry.FormCode is not null).ToList();
+            Assert.Contains(forms, r => r.Entry.Species == Rattata);
+            Assert.All(forms, r => Assert.Equal(0, r.Entry.Amount));
+            Assert.All(forms, r => Assert.True(r.Hidden));
+        }
+
+        [Fact]
+        public void Seed_RuinsOfAlph_LivingDex_28UnownRows()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "315-land", Versions(null), GoalPreset.LivingDex, Metadata());
+
+            Assert.Equal(28, rows.Count);
+            Assert.All(rows, r => Assert.Equal(Unown, r.Entry.Species));
+            Assert.All(rows, r => Assert.Equal(1, r.Entry.Amount));
+            Assert.Equal(28, rows.Select(r => r.Entry.FormCode).Distinct().Count());
+            Assert.All(rows, r => Assert.False(r.Hidden));
+        }
+
+        [Fact]
+        public void Seed_RuinsOfAlph_None_OneAnyFormUnown()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "315-land", Versions(null), GoalPreset.None, Metadata());
+
+            Assert.Equal([(new GoalEntry(Unown, null, 0), false)], RowsOf(rows, Unown));
+        }
+
+        [Theory]
+        [InlineData(GoalPreset.None)]
+        [InlineData(GoalPreset.LivingDex)]
+        [InlineData(GoalPreset.VersionExclusives)]
+        public void Seed_Rs_AnyFormOnly(GoalPreset preset)
+        {
+            // Granite Cave 1F.
+            var rows = PhaseInfoService.Seed(Rs, "6151-land", [RomVersion.Ruby, RomVersion.Sapphire], preset, Metadata());
+
+            Assert.All(rows, r => Assert.Null(r.Entry.FormCode));
+            Assert.All(rows, r => Assert.False(r.Hidden));
+            var zubat = Assert.Single(RowsOf(rows, Zubat));
+            if (preset == GoalPreset.LivingDex)
+            {
+                Assert.Equal(3, zubat.Entry.Amount);
+            }
+        }
+
+        [Fact]
+        public void Seed_Rs_FemaleForms_Throws()
+        {
+            var land = Rs[RomVersion.Ruby].First(m => m.Modality == Modality.Land).Id;
+
+            Assert.Throws<ArgumentException>(() => PhaseInfoService.Seed(Rs, land, [RomVersion.Ruby, RomVersion.Sapphire], GoalPreset.FemaleForms, Metadata()));
+        }
+
+        [Fact]
+        public void Times_Rs_AllDay()
+        {
+            var land = Rs[RomVersion.Ruby].First(m => m.Modality == Modality.Land);
+
+            Assert.All(land.Slots, s => Assert.Equal([Morning, Day, Night], PhaseInfoService.Times([land], s.Species)));
+        }
+
+        [Fact]
+        public void Times_NoneSlotUnderANightFishingSlot_MorningAndDayOnly()
+        {
+            var rod = new Milestone([1], Modality.GoodRod, false,
+            [
+                new Slot(0, 129, 10, 10, 60, SlotCondition.None),
+                new Slot(1, 118, 10, 10, 40, SlotCondition.None),
+                new Slot(1, 98, 10, 10, 40, SlotCondition.NightFishing)
+            ], []);
+
+            Assert.Equal([Morning, Day, Night], PhaseInfoService.Times([rod], 129));
+            Assert.Equal([Morning, Day], PhaseInfoService.Times([rod], 118));
+            Assert.Equal([Night], PhaseInfoService.Times([rod], 98));
+            Assert.Empty(PhaseInfoService.Times([rod], Pidgey));
+        }
+
+        // The card's Route 32 rows as PhaseMetadataController.LocationRows builds them, for a milestone made from game data at
+        // "Both versions": read for a file of this version, or, with null, the editor's read over both versions' slots.
+        private static List<string> Route32Card(RomVersion? version, SlotCondition now)
+        {
+            var metadata = Metadata();
+            var at = PhaseInfoService.At(Hgss, "36-land");
+            IEnumerable<Milestone> scope = version is { } v ? [at[v]] : at.Values;
+            var rows = AnyForm(PhaseInfoService.Seed(Hgss, "36-land", Versions(null), GoalPreset.None, metadata))
+                .Select(r => (Name: metadata.RowName(r.Entry.Species, null), Only: r.Version, Times: PhaseInfoService.Times(scope, r.Entry.Species))).ToList();
+            return rows.Where(r => PhaseInfoService.HiddenNow(r.Only, version, r.Times, now)).Select(r => r.Name).ToList();
+        }
+
+        [Theory]
+        [InlineData(SlotCondition.Morning)]
+        [InlineData(SlotCondition.Day)]
+        [InlineData(SlotCondition.Night)]
+        public void Route32Card_HeartGoldFile_SoulSilversEkansHiddenAndNeverComesBack(SlotCondition now)
+        {
+            // Today's rows hidden by the time of day, the same on the editor's read and on each version's file.
+            List<string> byTime = now switch
+            {
+                SlotCondition.Morning => ["Wooper"],
+                SlotCondition.Day => ["Zubat", "Wooper"],
+                _ => ["Hoppip"]
+            };
+            // SoulSilver's Route 32 has Rattata in the morning and day only.
+            List<string> soulSilver = now == Night ? ["Rattata", "Hoppip"] : byTime;
+
+            var heartGold = Route32Card(RomVersion.HeartGold, now);
+            var editor = Route32Card(null, now);
+            var onSoulSilver = Route32Card(RomVersion.SoulSilver, now);
+
+            Assert.Equal([.. byTime, "Ekans"], heartGold);
+            Assert.Equal(byTime, editor);
+            Assert.Equal(soulSilver, onSoulSilver);
+        }
+
+        [Fact]
+        public void HiddenNow_LocationNotOnTheFilesVersion_OtherVersionRowShown()
+        {
+            Assert.False(PhaseInfoService.HiddenNow(RomVersion.SoulSilver, null, [], Day));
+        }
+    }
+}
