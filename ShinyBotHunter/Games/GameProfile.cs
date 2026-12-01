@@ -62,6 +62,13 @@ namespace ShinyBotHunter.Games
         /// <summary>Why a ROM's address table cannot train, or null when it can. Null when every table of the flavor can.</summary>
         public Func<IPointerService, string?>? TrainingRefusal { get; }
 
+        /// <summary>Whether a party member has Pickup. Null when the flavor has no Pickup.</summary>
+        public Func<PokemonData, bool>? IsPickupMember { get; }
+
+        /// <summary>The Pickup visit, made per decision; done with true when every Pickup member is empty-handed, false when it
+        /// parked in Waiting. Null when the flavor has no Pickup visit.</summary>
+        public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
+
         /// <summary>The species shares and survive share of a milestone: (milestone, time of day or for headbutt the tree kind,
         /// Repel level or null, lead ability, lead level, lead is egg). Null when the flavor has no milestones.</summary>
         public Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? Rates { get; }
@@ -91,6 +98,8 @@ namespace ShinyBotHunter.Games
             TimeSpan? seekLockHandOff = null,
             Func<IServiceProvider, IBotEvent<GameState>>? createNavigatorEvent = null,
             Func<IPointerService, string?>? trainingRefusal = null,
+            Func<PokemonData, bool>? isPickupMember = null,
+            Func<IServiceProvider, IBot, IBotEvent<bool>>? createPickupVisit = null,
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates = null,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null,
             Func<Milestone, byte>? landTileKind = null)
@@ -172,6 +181,8 @@ namespace ShinyBotHunter.Games
             SeekLockHandOff = seekLockHandOff;
             CreateNavigatorEvent = createNavigatorEvent;
             TrainingRefusal = trainingRefusal;
+            IsPickupMember = isPickupMember;
+            CreatePickupVisit = createPickupVisit;
             Rates = rates;
             Milestones = milestones;
             LandTileKind = landTileKind;

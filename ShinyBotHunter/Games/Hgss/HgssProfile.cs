@@ -21,6 +21,9 @@ namespace ShinyBotHunter.Games.Hgss
 
         public const string DataDirectory = ".\\data\\HGSS";
 
+        // ABILITY_PICKUP, include/constants/abilities.h.
+        private const byte AbilityPickup = 53;
+
         public static GameProfile Create(PokemonMetadataService metadata)
             => Create(metadata, new MapService(DataDirectory), new GraphService(DataDirectory), MilestoneFile.Load(DataDirectory));
 
@@ -39,7 +42,6 @@ namespace ShinyBotHunter.Games.Hgss
                 HasChainedEncounter: true,
                 HasStaticEncounter: true,
                 HasHeadbuttTrees: true,
-                HasPickup: true,
                 HasWildRunChecks: false,
                 HasHuntPlans: true),
             revisions: [0],
@@ -58,6 +60,10 @@ namespace ShinyBotHunter.Games.Hgss
                 await bot.WaitForMacroAsync();
             },
             createNavigatorEvent: provider => provider.GetRequiredService<NavigatorEvent>(),
+            isPickupMember: member => member.Ability == AbilityPickup,
+            // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
+            createPickupVisit: (provider, bot) => new PickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
+                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>()),
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,

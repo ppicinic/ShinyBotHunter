@@ -40,7 +40,6 @@ namespace ShinyBotHunter.Games.Rs
                 HasChainedEncounter: false,
                 HasStaticEncounter: false,
                 HasHeadbuttTrees: false,
-                HasPickup: false,
                 HasWildRunChecks: true),
             revisions: [1, 2],
             Addresses,
@@ -75,7 +74,17 @@ namespace ShinyBotHunter.Games.Rs
                 PartyMenuMainCallback2: not null }
                 ? null
                 : NoTrainingAddresses,
+            isPickupMember: HasPickupAbility,
+            createPickupVisit: (provider, bot) => new RsPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<PickupTally>()),
             rates: RsRates.Compute,
             milestones: milestones);
+
+        // The species with Pickup and the slot that holds it (docs/research/rs-pickup.md); Ability is the Gen 3 ability slot.
+        private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch
+        {
+            263 or 264 or 52 or 216 or 231 => member.Ability == 0,
+            190 => member.Ability == 1,
+            _ => false,
+        };
     }
 }
