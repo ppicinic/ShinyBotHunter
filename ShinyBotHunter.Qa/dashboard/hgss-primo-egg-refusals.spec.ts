@@ -21,7 +21,8 @@ const Y_ADDR = 0x21da6fc
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
 const CHOICE = "Slugma (Primo's egg)"
-// BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts.
+// BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
+// refuses a Slugma or a Slugma egg in the party first (#723), so the save's six must hold no Slugma.
 const FULL_SENTENCE = 'Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -103,7 +104,7 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: a full party
       step(`${rom}: bot cancelled, no EmuHawk, SaveRAM equals .bak (sha256 ${sha256(saveOf(rom))})`)
     }
 
-    // 4. A full party (FR-2), the only check Start makes for the egg.
+    // 4. A full party (FR-2). Start checks for a Slugma or a Slugma egg in the party first (#723), then the free slot.
     await launchBot(FULL_ROM, 'refusal-full')
     await shotAll('01-full-launched', pages)
     expect(await runRefused('02-full-party', FULL_SENTENCE), 'the full-party message is not exactly the sentence').toBe(FULL_SENTENCE)
