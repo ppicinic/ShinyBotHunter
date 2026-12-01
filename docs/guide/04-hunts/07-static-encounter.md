@@ -11,7 +11,17 @@ The Pokémon is decided when it is handed over after the cutscene, so the reset 
 
 It is three of the four choices of the **Static Encounter** action: `Dialga (Sinjoh Ruins)`, `Palkia (Sinjoh Ruins)` and `Giratina (Sinjoh Ruins)`. The fourth, `Slugma (Primo's egg)`, is the [Primo egg hunt](06-primo-egg.md).
 
-It has been tested on HeartGold (English). SoulSilver is untested and may stop at the summary, and the save the bot makes was read on HeartGold only. Each kind of Arceus gives one of Dialga, Palkia or Giratina, so one save gets one shiny and the hunt ends there.
+The circle, the cutscene and the summary were tested on HeartGold (English) before the hunt became a Static Encounter choice. The walk to (16, 14), the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator. SoulSilver is untested and may stop at the summary.
+
+**On SoulSilver the save has not been checked.** The values the bot reads during its save were read on HeartGold only. The bot presses the Save touch before it reads any of them, so if a SoulSilver value differs, the save stops partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+
+- a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
+- a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
+- a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
+
+None of this has been tried; it is what the code does, until SoulSilver is read.
+
+Each kind of Arceus gives one of Dialga, Palkia or Giratina, so one save gets one shiny and the hunt ends there.
 
 These three cannot be a step of a plan: the Mystri Stage cannot be walked to from the rest of the game, and the party must be one Arceus.
 
@@ -101,6 +111,8 @@ If a press of the shiny's save is not taken, the bot stops pressing and waits fo
 
 If the save stops again, Resume parks again with the new message.
 
+If you cancel instead of pressing **Resume**, save the game in the emulator by hand first: Cancel drops the waiting hunt, and the shiny is then never saved by the bot nor recorded as caught.
+
 ### When closing the shiny's summary stops
 
 Before the save, the bot closes the summary, the party list and the menu with B, one at a time. If one of those does not close, the hunt stops with "Waited for the party list after B from the summary", "Waited for the start menu after B from the party list" or "Waited for the field free after B from the start menu", followed by "; the game state stayed" and what the game showed (with no `save counter` reading). This is a stop, not a wait: the emulator goes idle with **Run** offered, nothing is reset, the shiny is in your party, the alert was already sent, and it is not recorded as caught.
@@ -133,9 +145,13 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **It means** the bot pressed Up on (16, 14) to face the circles, and your character stepped off the tile, turned another way, or did not turn after three presses that the game showed it had dropped.
 **Do** look at the emulator, close anything on screen, and press **Run** again.
 
-**You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to turn in", "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
-**It means** one press of the save, or the turn before it, was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory.
-**Do** look at the emulator, close the save menu if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
+**You see** "Waited for a free field to turn in; the game state stayed" and what the game showed.
+**It means** the bot stood on (16, 14) but your character could not walk for 10 seconds, so it could not turn.
+**Do** look at the emulator, close anything on screen, and press **Run** again.
+
+**You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
+**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
+**Do** look at the emulator, close the save menu by hand if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
 
 **You see** "The circle did not respond. This save has already received this Pokémon, or this Arceus has been used."
 **It means** the circle's script ended without asking Yes or No, or the walk finished on the circle with nothing starting. This happens when the save already has this Pokémon, when the Arceus has been used, and with a traded Hall of Origin Arceus.

@@ -11,7 +11,15 @@ The reset point is before Primo hands the egg over because what is in an egg is 
 
 It is one of the four choices of the **Static Encounter** action, `Slugma (Primo's egg)`. The other three are the Sinjoh Ruins hunt, on [its own page](07-static-encounter.md).
 
-It runs in HeartGold and SoulSilver. The save the bot makes was read on HeartGold only; on SoulSilver its memory values are not read yet, so the save may stop with a "Waited for" message (see [If it stops early](#if-it-stops-early)).
+It runs in HeartGold and SoulSilver. The password, the egg, the walk to the street and the hatch were tested before the hunt became a Static Encounter choice. The walk in to Primo, the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator.
+
+**On SoulSilver the save has not been checked.** The values the bot reads during its save were read on HeartGold only. The bot presses the Save touch before it reads any of them, so if a SoulSilver value differs, the save stops partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+
+- a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
+- a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
+- a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
+
+None of this has been tried; it is what the code does, until SoulSilver is read.
 
 ## What does your save need?
 
@@ -89,7 +97,7 @@ A Static Encounter with `Slugma (Primo's egg)` can be a step of a [plan](01-wild
 ## How does it stop?
 
 - **It finishes** when a shiny Slugma hatches. It saves first.
-- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes. Once the shiny's save has begun, Cancel does not cut it short.
+- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes. Once the shiny's save has begun, Cancel does not cut it short. Cancel stops the hunt but leaves the emulator open with the game as it was; see the warning under [If it stops early](#if-it-stops-early).
 - **It waits for you** when the shiny's save does not go through, as below.
 - **It gives up with a message**, as listed below.
 
@@ -105,13 +113,17 @@ If a press of the shiny's save is not taken, the bot stops pressing and waits fo
 
 If the save stops again, Resume parks again with the new message.
 
+If you cancel instead of pressing **Resume**, save the game in the emulator by hand first: Cancel drops the waiting hunt, and the shiny is then never saved by the bot nor recorded as caught.
+
 ## If it stops early
 
-When the bot stops partway through an attempt, the egg may already be in your party, and the game's own flag that Primo has given it is set. Do not press **Run** from that game: the bot would save it, and Primo would then refuse on that save for good. Reset the game in the emulator first, so it loads the save the hunt made in front of Primo, then press **Run**. From there the bot walks nowhere and saves again.
+When the bot stops, or you cancel it, partway through an attempt, the egg may already be in your party, and the game's own flag that Primo has given it is set. The emulator stays open with that game. Do not press **Run** from that game, alone or through a plan: the bot would save it, and Primo would then refuse on that save for good. Nothing at **Run** checks for this yet; it is a known gap, tracked in #723.
+
+The safe way back: with the bot idle, click **Cancel** on its entry once more. That closes the emulator (see [Stop an action or close an emulator](../03-dashboard.md#stop-an-action-or-close-an-emulator)). Start it again with **Launch Bot + Continue**, which loads the last save in the game, the one the hunt made in front of Primo, then press **Run**. From there the bot walks nowhere and saves again.
 
 **You see** Run refused with "Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt."
 **It means** your party has no room for the egg.
-**Do** put one Pokémon in the PC and press **Run** again.
+**Do** put one Pokémon in the PC and press **Run** again. But if one of the six is Primo's egg, or the Slugma hatched from it, after a stop or a cancel, do not: the game in the emulator has already taken the egg. Close the emulator and start it again, as in the warning above.
 
 **You see** Run refused with "NAME is at PLACE, not Slugma (Primo's egg)." with your milestone and a static place, such as `Sinjoh Ruins - Dialga`, or a wild one.
 **It means** the milestone was made at another place, so its hunt is not this one.
@@ -122,20 +134,24 @@ When the bot stops partway through an attempt, the egg may already be in your pa
 **Do** see [When something goes wrong](../07-when-something-goes-wrong.md).
 
 **You see** "Waited for the overworld ready; the game state stayed" and what the game showed.
-**It means** your character could not walk when you pressed **Run**, for 10 seconds.
-**Do** close any menu or message and press **Run** again.
+**It means** your character could not walk for 10 seconds: when you pressed **Run**, or after a soft reset.
+**Do** close any menu or message. If it was after a soft reset, see the warning above first. Then press **Run** again.
 
 **You see** "The walk to Violet City - Primo's Slugma Egg's anchor ended on map ..., tile (..., ...), the navigator in ...; the anchor is map 158, tile (12, 12)." (with where your character ended and the navigator's state in place of the dots).
-**It means** the walk in did not end on Primo's tile. The navigator's state says why: `BattleStart` is a wild battle that started on the way; `Complete` with no step taken is no way found from where you stood.
+**It means** the walk in did not end on Primo's tile. The navigator's state says why: `BattleStart` is a wild battle that started on the way; `Complete` with no step taken is no way found from where you stood; `Waiting` is a trainer's challenge on the way, or a step of the walk that stalled.
 **Do** finish or run from any battle, then press **Run** again from inside Violet City. A Repel keeps wild Pokémon away on the walk in.
 
 **You see** "The turn to face up moved the player to (..., ...).", "The turn to face up left the player on map ..., tile (..., ...), facing ...." or "The turn to face up was not taken after 3 presses: map ..., tile (..., ...), facing ...."
 **It means** the bot pressed Up on Primo's tile to face him, and your character stepped off the tile, turned another way, or did not turn after three presses that the game showed it had dropped.
 **Do** look at the emulator, close anything on screen, and press **Run** again.
 
-**You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to turn in", "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
-**It means** one press of the save, or the turn before it, was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver this can happen until its values are read.
-**Do** look at the emulator, close the save menu if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
+**You see** "Waited for a free field to turn in; the game state stayed" and what the game showed.
+**It means** the bot stood on Primo's tile but your character could not walk for 10 seconds, so it could not turn.
+**Do** look at the emulator, close anything on screen, and press **Run** again.
+
+**You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
+**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
+**Do** look at the emulator, close the save menu by hand if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
 
 **You see** "Primo gave no egg: this save already received the egg (FLAG_GOT_SLUGMA_EGG_FROM_PRIMO is set)."
 **It means** this save has already had the Slugma egg from Primo.
@@ -149,7 +165,7 @@ When the bot stops partway through an attempt, the egg may already be in your pa
 **It means** the words the game took at that prompt are not the ones the bot entered.
 **Do** look at the emulator to see where the conversation stopped, then reset to the save in front of Primo and press **Run** again.
 
-**You see** "Waited for Primo's script" followed by where it was ("to start", "after prompt 1", "after the egg") and what the game showed.
+**You see** "Waited for Primo's script" followed by where it was ("to start", "after prompt 1", "after prompt 2", "after the egg", or nothing, before the first prompt) and what the game showed.
 **It means** the conversation with Primo did not start, or stopped moving for 20 seconds.
 **Do** look at the emulator to see where the conversation stopped, then reset to the save in front of Primo and press **Run** again.
 
