@@ -5,7 +5,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Persistence.MongoDb
 {
-    // Subscriptions and the recent count, saved as one shared document (dashboard-alive FR-13); appearance is per PC in AppearanceFile (appearance-per-pc FR-3).
+    // The old shared document of subscriptions, the recent count and an older appearance; no longer written, and read only at start
+    // to copy them to the per-PC files when those are missing (subscriptions-per-pc SP-3 and SP-6, appearance-per-pc FR-8).
     public class MongoDashboardConfigDao
     {
         private const string Id = "dashboard";
@@ -23,19 +24,6 @@ namespace ShinyBotHunter.Persistence.MongoDb
         {
             BsonDocument? document = await collection.Find(ById).FirstOrDefaultAsync();
             return document == null ? null : FromDocument(document);
-        }
-
-        public async Task SaveAsync(DashboardConfig config)
-        {
-            await collection.ReplaceOneAsync(ById, ToDocument(config), new ReplaceOptions { IsUpsert = true });
-        }
-
-        internal static BsonDocument ToDocument(DashboardConfig config)
-        {
-            BsonDocument document = config.ToBsonDocument();
-            document.Remove("Appearance");
-            document.InsertAt(0, new BsonElement("_id", Id));
-            return document;
         }
 
         internal static (DashboardConfig Config, Appearance? Appearance) FromDocument(BsonDocument document)

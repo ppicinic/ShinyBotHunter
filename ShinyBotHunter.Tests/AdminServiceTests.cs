@@ -51,30 +51,6 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void SavedDocumentHasNoAppearance()
-        {
-            var config = new DashboardConfig([
-                new GamePhase(GameFlavor.HGSS, "Johto Starters", "HeartGold"),
-                new GamePhase(GameFlavor.RS, "Hoenn Starters", null),
-            ])
-            {
-                RecentEncounterCount = 25,
-                Appearance = new Appearance { Default = new ThemeChoice { Theme = "ruby" } },
-            };
-
-            BsonDocument document = MongoDashboardConfigDao.ToDocument(config);
-            Assert.Equal("dashboard", document["_id"].AsString);
-            Assert.True(document.Contains("GamePhases"));
-            Assert.True(document.Contains("RecentEncounterCount"));
-            Assert.False(document.Contains("Appearance"));
-            (DashboardConfig loaded, Appearance? appearance) = MongoDashboardConfigDao.FromDocument(document);
-
-            Assert.Equal(config.GamePhases, loaded.GamePhases);
-            Assert.Equal(25, loaded.RecentEncounterCount);
-            Assert.Null(appearance);
-        }
-
-        [Fact]
         public void OldDocumentWithAppearanceStillLoads()
         {
             var config = new DashboardConfig([new GamePhase(GameFlavor.HGSS, "Johto Starters", "HeartGold")])
@@ -120,24 +96,19 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(3, loaded.GamePhases.Length);
             Assert.All(loaded.GamePhases, gp => Assert.False(gp.followsHunt));
-            BsonDocument saved = MongoDashboardConfigDao.ToDocument(loaded);
-            Assert.All(saved["GamePhases"].AsBsonArray, element => Assert.False(element.AsBsonDocument.Contains("followsHunt")));
-
-            BsonDocument follows = MongoDashboardConfigDao.ToDocument(new DashboardConfig([new GamePhase(GameFlavor.HGSS, "Route 32", "HG-TimeMove") { followsHunt = true }]));
-            Assert.True(follows["GamePhases"][0]["followsHunt"].AsBoolean);
         }
 
         [Fact]
         public async Task FollowHuntIsOnePush()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
-            AdminService service = Service(pushes, sharedSaves, []);
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove");
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-Other", followsHunt: true);
             pushes.Clear();
-            sharedSaves.Clear();
+            subscriptionSaves.Clear();
 
             await service.FollowHuntAsync(GameFlavor.HGSS, "HG-TimeMove", "Route 30 Night");
 
@@ -147,33 +118,33 @@ namespace ShinyBotHunter.Tests
                 new(GameFlavor.HGSS, "Route 32", "HG-Other") { followsHunt = true },
             ];
             Assert.Equal(expected.ToHashSet(), Assert.Single(pushes).GamePhases.ToHashSet());
-            Assert.Equal(expected.ToHashSet(), Assert.Single(sharedSaves).GamePhases.ToHashSet());
+            Assert.Equal(expected.ToHashSet(), Assert.Single(subscriptionSaves).GamePhases.ToHashSet());
         }
 
         [Fact]
         public async Task FollowHuntWithNoSuchCardOrTheSameMilestoneDoesNothing()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
-            AdminService service = Service(pushes, sharedSaves, []);
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-Fixed");
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
             pushes.Clear();
-            sharedSaves.Clear();
+            subscriptionSaves.Clear();
 
             await service.FollowHuntAsync(GameFlavor.HGSS, "HG-Fixed", "Route 30 Night");
             await service.FollowHuntAsync(GameFlavor.HGSS, "HG-TimeMove", "Route 32");
 
             Assert.Empty(pushes);
-            Assert.Empty(sharedSaves);
+            Assert.Empty(subscriptionSaves);
         }
 
         [Fact]
         public async Task ASecondFollowsHuntCardReplacesTheFirst()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
-            AdminService service = Service(pushes, sharedSaves, []);
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove");
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
 
@@ -183,7 +154,7 @@ namespace ShinyBotHunter.Tests
                 new(GameFlavor.HGSS, "Route 32", "HG-TimeMove"),
                 new(GameFlavor.HGSS, "Route 30 Night", "HG-TimeMove") { followsHunt = true },
             ];
-            Assert.Equal(expected.ToHashSet(), sharedSaves[^1].GamePhases.ToHashSet());
+            Assert.Equal(expected.ToHashSet(), subscriptionSaves[^1].GamePhases.ToHashSet());
         }
 
         [Fact]
@@ -195,6 +166,7 @@ namespace ShinyBotHunter.Tests
             AdminService service = new(
                 config => { pushes.Add(config); return Task.CompletedTask; },
                 () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
+                () => Task.FromResult<DashboardConfig?>(null),
                 _ => failing ? throw new InvalidOperationException("save failed") : Task.CompletedTask,
                 () => Task.FromResult<Appearance?>(null),
                 _ => Task.CompletedTask,
@@ -213,15 +185,15 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task UnsubscribingAFollowsHuntCardRemovesItWhateverItShows()
         {
-            List<DashboardConfig> sharedSaves = [];
-            AdminService service = Service([], sharedSaves, []);
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service([], subscriptionSaves, []);
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove");
             await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
             await service.FollowHuntAsync(GameFlavor.HGSS, "HG-TimeMove", "Route 30 Night");
 
             await service.UnsubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
 
-            Assert.Equal([new GamePhase(GameFlavor.HGSS, "Route 32", "HG-TimeMove")], sharedSaves[^1].GamePhases);
+            Assert.Equal([new GamePhase(GameFlavor.HGSS, "Route 32", "HG-TimeMove")], subscriptionSaves[^1].GamePhases);
         }
 
         // The same options as the controllers in Startup.cs; the JsonException is what [ApiController] answers with a 400.
@@ -431,9 +403,9 @@ namespace ShinyBotHunter.Tests
         public async Task EachChangeSavesOnlyItsStore()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
+            List<DashboardConfig> subscriptionSaves = [];
             List<Appearance> appearanceSaves = [];
-            AdminService service = Service(pushes, sharedSaves, appearanceSaves);
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
             var appearance = new Appearance { Default = new ThemeChoice { Theme = "ruby" } };
 
             await service.SubscribeGamePhaseAsync("HGSS", "Johto Starters", "HeartGold");
@@ -441,16 +413,19 @@ namespace ShinyBotHunter.Tests
             await service.SetAppearanceAsync(appearance);
             await service.UnsubscribeGamePhaseAsync("RS", "Hoenn Starters", "Ruby");
             await service.UnsubscribeGamePhaseAsync("HGSS", "Johto Starters", "HeartGold");
+            await service.SubscribeGamePhaseAsync("HGSS", "Route 32", "HG-TimeMove", followsHunt: true);
+            await service.FollowHuntAsync(GameFlavor.HGSS, "HG-TimeMove", "Route 30 Night");
 
             GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
-            Assert.Equal(4, pushes.Count);
-            Assert.Equal(3, sharedSaves.Count);
-            Assert.Equal([johto], sharedSaves[0].GamePhases);
-            Assert.Equal(10, sharedSaves[0].RecentEncounterCount);
-            Assert.Equal([johto], sharedSaves[1].GamePhases);
-            Assert.Equal(25, sharedSaves[1].RecentEncounterCount);
-            Assert.Empty(sharedSaves[2].GamePhases);
-            Assert.Equal(25, sharedSaves[2].RecentEncounterCount);
+            Assert.Equal(6, pushes.Count);
+            Assert.Equal(5, subscriptionSaves.Count);
+            Assert.Equal([johto], subscriptionSaves[0].GamePhases);
+            Assert.Equal(10, subscriptionSaves[0].RecentEncounterCount);
+            Assert.Equal([johto], subscriptionSaves[1].GamePhases);
+            Assert.Equal(25, subscriptionSaves[1].RecentEncounterCount);
+            Assert.Empty(subscriptionSaves[2].GamePhases);
+            Assert.Equal(25, subscriptionSaves[2].RecentEncounterCount);
+            Assert.Equal([new GamePhase(GameFlavor.HGSS, "Route 30 Night", "HG-TimeMove") { followsHunt = true }], subscriptionSaves[4].GamePhases);
             Assert.Same(appearance, Assert.Single(appearanceSaves));
         }
 
@@ -458,14 +433,14 @@ namespace ShinyBotHunter.Tests
         public async Task ConnectPushDoesNotSave()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
+            List<DashboardConfig> subscriptionSaves = [];
             List<Appearance> appearanceSaves = [];
-            AdminService service = Service(pushes, sharedSaves, appearanceSaves);
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
 
             await service.UpdateDashboardsAsync();
 
             Assert.Single(pushes);
-            Assert.Empty(sharedSaves);
+            Assert.Empty(subscriptionSaves);
             Assert.Empty(appearanceSaves);
         }
 
@@ -477,6 +452,7 @@ namespace ShinyBotHunter.Tests
             AdminService service = new(
                 _ => Task.CompletedTask,
                 () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
+                () => Task.FromResult<DashboardConfig?>(null),
                 async config =>
                 {
                     bool isFirst;
@@ -511,9 +487,9 @@ namespace ShinyBotHunter.Tests
         public async Task DefaultsBeforeAnyChange()
         {
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
+            List<DashboardConfig> subscriptionSaves = [];
             List<Appearance> appearanceSaves = [];
-            AdminService service = Service(pushes, sharedSaves, appearanceSaves);
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
 
             await service.InitAsync();
             await service.UpdateDashboardsAsync();
@@ -529,7 +505,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(AnimationLevel.high, pushed.Appearance.Animations.Snow);
             Assert.Equal(AnimationLevel.high, pushed.Appearance.Animations.Stars);
             Assert.Empty(pushed.Appearance.Windows);
-            Assert.Empty(sharedSaves);
+            Assert.Empty(subscriptionSaves);
             Assert.Empty(appearanceSaves);
         }
 
@@ -538,7 +514,7 @@ namespace ShinyBotHunter.Tests
         {
             GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
             GamePhase hoenn = new(GameFlavor.RS, "Hoenn Starters", "Ruby");
-            var shared = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25 };
+            var subscriptions = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25 };
             var file = new Appearance
             {
                 DayStart = "06:30",
@@ -552,7 +528,9 @@ namespace ShinyBotHunter.Tests
                 },
             };
             List<DashboardConfig> pushes = [];
-            AdminService service = Service(pushes, [], [], (shared, null), file);
+            List<DashboardConfig> subscriptionSaves = [];
+            List<Appearance> appearanceSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves, file: file, subscriptions: subscriptions);
 
             await service.InitAsync();
             await service.UpdateDashboardsAsync();
@@ -561,6 +539,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([johto, hoenn], pushed.GamePhases.OrderBy(p => p.game));
             Assert.Equal(25, pushed.RecentEncounterCount);
             AssertSameAppearance(file, pushed.Appearance);
+            Assert.Empty(subscriptionSaves);
+            Assert.Empty(appearanceSaves);
         }
 
         [Fact]
@@ -607,15 +587,15 @@ namespace ShinyBotHunter.Tests
         {
             var file = new Appearance { Windows = { ["pickup:Gone"] = new ThemeChoice { Theme = "ruby" } } };
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
+            List<DashboardConfig> subscriptionSaves = [];
             List<Appearance> appearanceSaves = [];
-            AdminService service = Service(pushes, sharedSaves, appearanceSaves, file: file);
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves, file: file);
 
             await service.InitAsync();
             await service.SubscribeGamePhaseAsync("HGSS", "Johto Starters", "HeartGold");
 
             Assert.Equal("ruby", Assert.Single(pushes).Appearance.Windows["pickup:Gone"].Theme);
-            Assert.Single(sharedSaves);
+            Assert.Single(subscriptionSaves);
             Assert.Empty(appearanceSaves);
         }
 
@@ -631,18 +611,18 @@ namespace ShinyBotHunter.Tests
             };
             var shared = new DashboardConfig([]) { RecentEncounterCount = 25 };
             List<DashboardConfig> pushes = [];
-            List<DashboardConfig> sharedSaves = [];
+            List<DashboardConfig> subscriptionSaves = [];
             List<Appearance> appearanceSaves = [];
-            AdminService first = Service(pushes, sharedSaves, appearanceSaves, (shared, old));
+            AdminService first = Service(pushes, subscriptionSaves, appearanceSaves, (shared, old));
 
             await first.InitAsync();
             await first.UpdateDashboardsAsync();
-            AdminService second = Service([], sharedSaves, appearanceSaves, (shared, old), appearanceSaves[0]);
+            AdminService second = Service([], subscriptionSaves, appearanceSaves, (shared, old), appearanceSaves[0], subscriptionSaves[0]);
             await second.InitAsync();
 
             AssertSameAppearance(old, Assert.Single(pushes).Appearance);
             AssertSameAppearance(old, Assert.Single(appearanceSaves));
-            Assert.Empty(sharedSaves);
+            Assert.Single(subscriptionSaves);
         }
 
         [Fact]
@@ -680,16 +660,106 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(appearanceSaves);
         }
 
+        [Fact]
+        public async Task DocumentSubscriptionsAreCopiedToTheFileOnce()
+        {
+            GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
+            GamePhase follows = new(GameFlavor.HGSS, "Route 32", "HG-TimeMove") { followsHunt = true };
+            var shared = new DashboardConfig([johto, follows]) { RecentEncounterCount = 25 };
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService first = Service(pushes, subscriptionSaves, [], (shared, null));
+
+            await first.InitAsync();
+            await first.UpdateDashboardsAsync();
+            AdminService second = Service([], subscriptionSaves, [], (shared, null), subscriptions: subscriptionSaves[0]);
+            await second.InitAsync();
+
+            DashboardConfig pushed = Assert.Single(pushes);
+            Assert.Equal([johto, follows], pushed.GamePhases.OrderBy(p => p.phase));
+            Assert.Equal(25, pushed.RecentEncounterCount);
+            DashboardConfig saved = Assert.Single(subscriptionSaves);
+            Assert.Equal([johto, follows], saved.GamePhases.OrderBy(p => p.phase));
+            Assert.True(saved.GamePhases.Single(p => p.phase == "Route 32").followsHunt);
+            Assert.Equal(25, saved.RecentEncounterCount);
+        }
+
+        [Fact]
+        public async Task FileWinsOverTheDocumentSubscriptions()
+        {
+            GamePhase fromFile = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
+            var shared = new DashboardConfig([new GamePhase(GameFlavor.RS, "Hoenn Starters", "Ruby")]) { RecentEncounterCount = 50 };
+            var file = new DashboardConfig([fromFile]) { RecentEncounterCount = 25 };
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, [], (shared, null), subscriptions: file);
+
+            await service.InitAsync();
+            await service.UpdateDashboardsAsync();
+
+            DashboardConfig pushed = Assert.Single(pushes);
+            Assert.Equal([fromFile], pushed.GamePhases);
+            Assert.Equal(25, pushed.RecentEncounterCount);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task UnreadableFileIsNotRefilledFromTheDocument()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(folder, "subscriptions.json");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                File.WriteAllText(path, """{"gamePhases":[{"game":"HGSS","pha""");
+                DashboardConfig unreadable = (await new SubscriptionsFile(path, NullLogger.Instance).LoadAsync())!;
+                var shared = new DashboardConfig([new GamePhase(GameFlavor.HGSS, "Johto Starters", "HeartGold")]) { RecentEncounterCount = 25 };
+                List<DashboardConfig> pushes = [];
+                List<DashboardConfig> subscriptionSaves = [];
+                AdminService service = Service(pushes, subscriptionSaves, [], (shared, null), subscriptions: unreadable);
+
+                await service.InitAsync();
+                await service.UpdateDashboardsAsync();
+
+                DashboardConfig pushed = Assert.Single(pushes);
+                Assert.Empty(pushed.GamePhases);
+                Assert.Equal(10, pushed.RecentEncounterCount);
+                Assert.Empty(subscriptionSaves);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task FirstStartCopiesBothFiles()
+        {
+            GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
+            var shared = new DashboardConfig([johto]) { RecentEncounterCount = 25 };
+            var old = new Appearance { Default = new ThemeChoice { Theme = "sapphire" } };
+            List<DashboardConfig> subscriptionSaves = [];
+            List<Appearance> appearanceSaves = [];
+            AdminService service = Service([], subscriptionSaves, appearanceSaves, (shared, old));
+
+            await service.InitAsync();
+
+            Assert.Equal([johto], Assert.Single(subscriptionSaves).GamePhases);
+            AssertSameAppearance(old, Assert.Single(appearanceSaves));
+        }
+
         private static AdminService Service(
             List<DashboardConfig> pushes,
-            List<DashboardConfig> sharedSaves,
+            List<DashboardConfig> subscriptionSaves,
             List<Appearance> appearanceSaves,
             (DashboardConfig Config, Appearance? Appearance)? shared = null,
-            Appearance? file = null)
+            Appearance? file = null,
+            DashboardConfig? subscriptions = null)
             => new(
                 config => { pushes.Add(config); return Task.CompletedTask; },
                 () => Task.FromResult(shared),
-                config => { sharedSaves.Add(config); return Task.CompletedTask; },
+                () => Task.FromResult(subscriptions),
+                config => { subscriptionSaves.Add(config); return Task.CompletedTask; },
                 () => Task.FromResult(file),
                 appearance => { appearanceSaves.Add(appearance); return Task.CompletedTask; },
                 NullLogger.Instance);
