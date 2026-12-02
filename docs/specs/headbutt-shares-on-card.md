@@ -1,6 +1,6 @@
 # Spec: encounter shares on a headbutt milestone's counts card
 
-Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"), as drafted from the spike on 2026-11-30. HS-a (#731) and HS-b (#732) are built on `feature/headbutt-shares`; the end-of-feature emulator QA (`hgss-headbutt-anchor`) has not run yet. Desk research only: nothing here needed the emulator.
+Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"), as drafted from the spike on 2026-11-30. HS-a (#731) and HS-b (#732) are built on `feature/headbutt-shares`; the end-of-feature emulator QA (`hgss-headbutt-anchor`) passed on 2026-12-01 ([Evidence](#evidence)). Desk research only: nothing here needed the emulator.
 Last updated: 2026-12-01
 Owner: Phil
 Related: [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md) (FR-25, FR-27, FR-28; "What diverged" 6 and 18), [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md) (E-9 to E-15, the tree chosen per game file), [headbutt research](../research/headbutt.md), [static encounter milestones](static-encounter-milestones.md) (the same spike; a separate concern, so a separate spec and PR).
@@ -103,9 +103,22 @@ A Headbutt Start reads the trainer ID once, after the anchor, through `BotServic
 3. HS-6 goes through the zero share: `PhaseInfoService.HiddenNow` is unchanged; the endpoint sends a share of 0 with `hiddenNow` false, and the card leaves out a row at a zero share (`PhaseCard.tsx:43`) (answer 4 on #731).
 4. A tree that gives nothing carries no kind (null), not a "none" value as HS-2 lists; the card then has no shares and every row, as HS-7 asks.
 
+## Evidence
+
+`hgss-headbutt-anchor` on English HeartGold (`hgss.qa-route32` on `HG-Headbutt2`), 2026-12-01, on the feature's code (HS-a merged, HS-b's branch tip with the scenario fix below); run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261202-040337-hgss-route33-dashboard` (not committed). Pass, 3.7 minutes.
+
+- The Milestone Editor's tree list and both Starts each logged one `Trainer ID 2318286077 (visible 15613)` line; the Starts logged `Violet City - Headbutt: tree 5 is a RareTree on this file` and `Route 32 - Headbutt: tree 2 is a RareTree on this file`.
+- While the Violet City hunt ran, the endpoint and the card gave Hoothoot 80.00 %, Exeggcute 20.00 % and no Pineco row; the shares stayed after Cancel.
+- After the Route 32 hunt, Violet City's card had no shares and every row, and Route 32's milestone had the rare shares.
+- Route 32's three headbutt encounters were all Hoothoot. Three battles do not prove the kind rule; they do not contradict it.
+- A first run failed in 46 s on the scenario itself (it read the tree row's species as numbers; the row shows names) and was fixed in HS-b's PR.
+
+Not run on an emulator: the cross-check refusal at Start, a backend restart, a plan with a headbutt step, a common tree, and a lead with Keen Eye or Intimidate (unit tests only).
+
 ## Changelog
 
 - 2026-11-30: drafted from the spike.
 - 2026-11-30: the owner: "dynamically doing the trainer id lookup when running the bot is better." The stored kind (the first draft's HS-3) is dropped; the card's shares come only from the hunt's read at Start.
 - 2026-12-01: approved by the owner with the go-ahead to build; moved from the spike branch to `feature/headbutt-shares`.
 - 2026-12-01: HS-a (#731, PR #733) and HS-b (#732) built; status, As built and What diverged 1 to 4 written. The end-of-feature emulator QA has not run.
+- 2026-12-01: the end-of-feature QA passed; Evidence added. The guide says a hunt anywhere else on the file clears the shares; a dated decision is added to `docs/decisions/hunt-plans-and-milestones.md` (#734's review).

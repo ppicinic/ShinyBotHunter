@@ -424,3 +424,18 @@ Dialga, Palkia, Giratina and Primo's Slugma egg are one action, `Static Encounte
 - The plan is asked only after a cycle's soft reset, never while an egg is in the party, so a rule can start up to one cycle (about 14 minutes) late.
 - A Primo step whose milestone is complete on the game file is never begun, since the game gives the egg once per save.
 - Existing hand-typed milestones for the four are attached to their locations by hand; nothing stored is migrated.
+
+---
+
+## 2026-12-01: a headbutt milestone's card shows shares for the tree hunted
+
+### Context
+The 2026-11-25 card decision lists a headbutt milestone among the cards without shares, because nothing told the card which kind of tree a file hunts. Since the tree is chosen per game file or faced at Start, the kind can be worked out from the trainer ID ([headbutt shares on the card](../specs/headbutt-shares-on-card.md), epic #730; the owner, 2026-11-30: "dynamically doing the trainer id lookup when running the bot is better").
+
+### Decision
+A Headbutt Start reads the trainer ID once and works out the kind of the tree it will hunt. The card of the milestone at that place shows that kind's shares and does not draw a species the kind does not give. Nothing is stored.
+
+### Consequences
+- A headbutt Run is refused when the trainer ID cannot be read or fails its cross-check, where before it read no ID.
+- The shares last until the backend restarts or another hunt runs on the file (any hunt elsewhere, a grass hunt included); the card then draws every row with no shares until the next headbutt hunt at the place.
+- A second headbutt milestone at another place on the same file gets no shares from this hunt.

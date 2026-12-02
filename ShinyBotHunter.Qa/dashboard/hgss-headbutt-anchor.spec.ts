@@ -138,9 +138,10 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     expect(at, `no tree stood on from (${STAND[1]}, ${STAND[2]}) facing Down`).toBeGreaterThanOrEqual(0)
     expect(kinds[at], 'Violet City\'s stand').not.toContain('not useful')
     expect(kinds[at], 'the kind of Violet City\'s picked tree on this file').toContain('Rare')
-    // The picked row's Pokémon cell (the third; it has no test id): the species that tree's kind gives on this file.
-    const given = (await rows.nth(at).locator('td').nth(2).innerText()).split(',').map((t) => Number(t.trim()))
-    expect([...given].sort(), 'the species of the picked tree').toEqual([102, 163])
+    // The picked row's Pokémon cell (the third; it has no test id) names the species that tree's kind gives on this file.
+    const given = (await rows.nth(at).locator('td').nth(2).innerText()).split(',')
+      .map((t) => Number(Object.keys(NAMES).find((id) => NAMES[Number(id)] === t.trim().toLowerCase())))
+    expect([...given].sort((a, b) => a - b), 'the species of the picked tree').toEqual([102, 163])
     const firstUseless = kinds.findIndex((k) => k.includes('not useful'))
     expect(firstUseless < 0 ? [] : kinds.slice(firstUseless).filter((k) => !k.includes('not useful')), 'a useful tree after a not useful one').toEqual([])
     const tree = Number(numbers[at])
@@ -267,7 +268,7 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     const found = rowsFor(HANDLE, R32_TREE, runStart)
     expect(found.length, 'fewer than 3 headbutt rows').toBeGreaterThanOrEqual(3)
     const given32 = Object.keys(RARE).filter((s) => RARE[Number(s)] > 0)
-    for (const r of found) expect(given32, `species ${r.species} is not given by Route 32's rare tree 2`).toContain(r.species)
+    for (const r of found) expect(given32, `species ${r.species} is not given by Route 32's rare tree 2`).toContain(String(r.species))
   } finally {
     await teardown(frame)
   }

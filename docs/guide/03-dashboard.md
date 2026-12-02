@@ -296,7 +296,7 @@ A window with a game file, on a milestone with a location, shows more:
 
 With no hunt running on the game file, the shares and the rows shown are those for the time of day the file was last seen in, with no Repel and no lead; nothing on the window says the hunt has stopped. On a file the bot has not seen since it started, a place whose Pokémon depend on the time of day shows every Pokémon and no shares.
 
-- A headbutt place shows the shares for the kind of tree hunted there on that game file, worked out from your trainer ID when the hunt starts (a Keen Eye or Intimidate lead counts, a Repel does not), and a Pokémon that tree cannot give has no row. This starts once a headbutt hunt on that milestone has run on the file since the bot started. Before that, after a restart, after a hunt at another headbutt place on the file, or for a tree that gives nothing, the place shows every Pokémon and no shares.
+- A headbutt place shows the shares for the kind of tree hunted there on that game file, worked out from your trainer ID when the hunt starts (a Keen Eye or Intimidate lead counts, a Repel does not), and a Pokémon that tree cannot give has no row. This starts once a headbutt hunt at that place has run on the file since the bot started. Before that, after a restart, after a hunt anywhere else on the file (a grass hunt included), or for a tree that gives nothing, the place shows every Pokémon and no shares; the next headbutt hunt at the place brings them back.
 - A window with no game file shows every Pokémon, with no shares.
 - A milestone with no location, or a game file whose version the bot does not know, shows only the rows, with no shares.
 
