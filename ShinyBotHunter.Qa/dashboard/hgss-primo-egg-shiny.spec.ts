@@ -9,7 +9,7 @@ import {
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
-import { ACTION, readSaveCounter, SAVED } from './static'
+import { ACTION, psql, readSaveCounter, SAVED } from './static'
 
 // A throwaway HeartGold copy under its own handle, staged here and removed by the teardown: the bot saves on it. The shiny is
 // forced by rewriting the egg's PID for the egg's own TID/SID, so it depends on no save's trainer ID or seed, and the
@@ -27,7 +27,6 @@ const EGG_SLOT = 5
 // The trainer ID: [[anchor] + 0x0C] + 0x84, u16 (HgssPrimoEggEvent.ReadTrainerIdAsync: SaveDataOffset, TrainerIdOffset).
 const SAVE_DATA_OFFSET = 0x0c
 const TRAINER_ID_OFFSET = 0x84
-const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 const API = 'http://localhost:5000/api'
 const PHASE = 'Primo Slugma'
@@ -67,11 +66,6 @@ function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: str
     channel: value('ApplicationSettings:ShinyLogChannel'),
     mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
   }
-}
-function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const res = spawnSync(PSQL, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
 }
 function mongo(uri: string, script: string): any {
   const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })

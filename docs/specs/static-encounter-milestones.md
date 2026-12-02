@@ -1,6 +1,6 @@
 # Spec: static encounters as one action, with game data and anchors
 
-Status: Implemented on `feature/static-encounters` (epic #699), 2026-12-01: every code task is merged (D1 #707, D2 #710, D3a #711, D3b #717, D4 #709, D4b-1 #720, D4b-2 #715). Nothing has run on an emulator: the readings in [Emulator work owed](#emulator-work-owed) and the end-of-feature QA ([Evidence](#evidence)) are still to run, The QA scenarios are written and merged but not run (D5a #721, D5b #724, D5c #725), the docs are merged (D6 #722), and so is D7 (#726), the guard so that Run never saves a game that has already received the egg. Not merged to `main`.
+Status: Implemented on `feature/static-encounters` (epic #699), 2026-12-01: every code task is merged (D1 #707, D2 #710, D3a #711, D3b #717, D4 #709, D4b-1 #720, D4b-2 #715). The end-of-feature QA ran on English HeartGold on 2026-12-01 at `c9130c9` and every scenario in [Evidence](#evidence) passed; SoulSilver, a file with no save and Primo's flag are still unread ([Emulator work owed](#emulator-work-owed): E2, E3, E13). The QA scenarios are D5a #721, D5b #724 and D5c #725, the docs are merged (D6 #722), and so is D7 (#726), the guard so that Run never saves a game that has already received the egg. Not merged to `main`.
 Last updated: 2026-12-01
 Owner: Phil
 Related: [research: the spike](../research/static-encounter-milestones.md), [mock](static-encounter-milestones-mock.html), [Sinjoh static spec](sinjoh-static.md), [Primo egg spec](primo-egg-hunt.md), [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md), [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md), the decision [a plan saves at the anchor for the soft-reset hunts](../decisions/hunt-plans-and-milestones.md#2026-11-29-a-plan-saves-at-the-anchor-for-the-soft-reset-hunts-a-follow-up-feature), issue #614.
@@ -240,7 +240,7 @@ Each item with the decision that made it.
 
 ## Emulator work owed
 
-Nothing in this feature has run on an emulator (the owner, 2026-12-01: "no QA"). The orchestrator runs these when the owner allows it, before the end-of-feature QA and before the feature goes to `main` (epic #699). A reading that differs sends its task back to planning.
+The end-of-feature QA of 2026-12-01 ([Evidence](#evidence)) ran the whole of both hunts on English HeartGold, so the readings below that a passing scenario depends on held there: the save chain and its states (E1, E4, E5, E6), the walks and the turn (E7 to E9, Primo's walk in from Violet City), and the plan's walk, clock read and walk back (E10 to E12). Still owed, on no run yet: E2 (SoulSilver), E3 (a file with no save), E13 (Primo's flag), a battle on the plan's walk to Primo (FR-27's logging), and the review items from #720, which no scenario checks. The list is kept as written. A reading that differs sends its task back to planning.
 
 From the #702 plan (https://github.com/ppicinic/ShinyBotHunter/issues/702#issuecomment-7302337580):
 
@@ -293,26 +293,26 @@ From #723:
 
 ## Evidence
 
-PRs into `feature/static-encounters`: #707 (D1), #710 (D2), #711 (D3a), #717 (D3b), #709 (D4), #720 (D4b-1), #715 (D4b-2), and this one (D6). The QA scenarios are D5a to D5c (#705, #718, #719). The end-of-feature QA fills this table: one run of each on the feature tip, recorded with the milestone card, the Admin window and the emulator in one video.
+PRs into `feature/static-encounters`: #707 (D1), #710 (D2), #711 (D3a), #717 (D3b), #709 (D4), #720 (D4b-1), #715 (D4b-2), and this one (D6). The QA scenarios are D5a to D5c (#705, #718, #719). The end-of-feature QA fills this table: one run of each on the feature tip, recorded with the milestone card, the Admin window and the emulator in one video. Run on 2026-12-01 at `c9130c9`, HeartGold, under `ShinyBotHunter.Qa/dashboard/qa-runs/` (not committed).
 
 | Scenario | Save | Run folder | Result |
 |---|---|---|---|
-| `hgss-static-refusals` | `hgss.qa-sinjoh` | | |
-| `hgss-static-dialga` | `hgss.qa-sinjoh` | | |
-| `hgss-static-giratina` | `hgss.qa-sinjoh` | | |
-| `hgss-static-shiny` | `hgss.qa-sinjoh` | | |
-| `hgss-static-anchor-walk` | `hgss.qa-sinjoh` | | |
-| `hgss-static-milestone-seed` | `hgss.qa-sinjoh` | | |
-| `hgss-milestone-refusals` | as today | | |
-| `hgss-primo-egg-refusals` | the HeartGold full-party save | | |
-| `hgss-primo-egg-password` | a HeartGold copy of `hgss.qa-primo-outside` | | |
-| `hgss-primo-egg-hatch` | a HeartGold copy of `hgss.qa-primo-outside` | | |
-| `hgss-primo-egg-shiny` | per D5b (#718) | | |
-| `hgss-primo-anchor-walk` | `hgss.qa-primo-outside` | | |
-| `hgss-plan-refusals` | the HeartGold full-party save | | |
-| `hgss-plan-editor-tab` | as today | | |
-| `hgss-plan-primo` (`evening`) | `hgss.qa-route32` | | |
-| `hgss-plan-primo` (`dawn`) | `hgss.qa-route32` | | |
+| `hgss-static-refusals` | `hgss.qa-sinjoh` `20261201-222537-hgss-route33-dashboard` | Pass |
+| `hgss-static-dialga` | `hgss.qa-sinjoh` `20261201-220230-hgss-route33-dashboard` | Pass |
+| `hgss-static-giratina` | `hgss.qa-sinjoh` `20261201-221132-hgss-route33-dashboard` | Pass |
+| `hgss-static-shiny` | `hgss.qa-sinjoh` `20261201-222051-hgss-route33-dashboard` | Pass |
+| `hgss-static-anchor-walk` | `hgss.qa-sinjoh` `20261201-221555-hgss-route33-dashboard` | Pass |
+| `hgss-static-milestone-seed` | `hgss.qa-sinjoh` `20261201-222641-hgss-route33-dashboard` | Pass |
+| `hgss-milestone-refusals` | as today `20261202-005411-hgss-route33-dashboard` | Pass |
+| `hgss-primo-egg-refusals` | the HeartGold full-party save `20261201-222916-hgss-route33-dashboard` | Pass |
+| `hgss-primo-egg-password` | a HeartGold copy of `hgss.qa-primo-outside` `20261201-223800-hgss-route33-dashboard` | Pass |
+| `hgss-primo-egg-hatch` | a HeartGold copy of `hgss.qa-primo-outside` `20261202-001434-hgss-route33-dashboard` | Pass on the second run; the first failed only on the scenario's own `psql` path |
+| `hgss-primo-egg-shiny` | per D5b (#718) `20261201-235850-hgss-route33-dashboard` | Pass on the second run; the first failed only on the scenario's own `psql` path |
+| `hgss-primo-anchor-walk` | `hgss.qa-primo-outside` `20261201-223537-hgss-route33-dashboard` | Pass |
+| `hgss-plan-refusals` | the HeartGold full-party save `20261202-005520-hgss-route33-dashboard` | Pass |
+| `hgss-plan-editor-tab` | as today `20261202-005502-hgss-route33-dashboard` | Pass |
+| `hgss-plan-primo` (`evening`) | `hgss.qa-route32` `20261201-225531-hgss-route33-dashboard` | Pass; no battle on the walk, so FR-27's logging was not seen |
+| `hgss-plan-primo` (`dawn`) | `hgss.qa-route32` `20261201-234047-hgss-route33-dashboard` | Pass; no battle on the walk, so FR-27's logging was not seen |
 
 ## Not proved by the spike
 
@@ -351,5 +351,6 @@ None.
 - 2026-11-30: the owner: save at the anchor at the start and save on a shiny. FR-20a added; the shiny endings of the two hunts use the gated save.
 - 2026-11-30: after the emulator readings (owner: "you can open and spike with the emulator to resolve the not proved"): the save is a gated step (FR-19); Primo's reset before the first egg is dropped, since he stays on his tile (FR-20); the turn is confirmed needed and read (FR-18); "Not proved" rewritten.
 - 2026-11-30: approved by the owner.
+- 2026-12-01: the end-of-feature QA ran on HeartGold and passed; the Evidence table filled, Status and "Emulator work owed" updated. E2, E3 and E13 stay owed.
 - 2026-12-01: implemented on `feature/static-encounters` (D1 to D4b-2); not yet run on an emulator. Status updated; "As built", "What diverged", "Emulator work owed" and "Evidence" added (#706).
 - 2026-12-01: QA, `hgss.qa-primo-outside` is made on HeartGold from `hgss.qa-route32`, not from `hgss.qa-primo` (#705, answer 1).

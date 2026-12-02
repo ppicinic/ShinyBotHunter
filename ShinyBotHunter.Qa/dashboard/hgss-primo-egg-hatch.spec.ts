@@ -8,7 +8,7 @@ import {
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
-import { ACTION, SAVED } from './static'
+import { ACTION, psql, SAVED } from './static'
 
 // A throwaway HeartGold copy under its own handle (plan approval on #705, answer 3), staged here and removed by the teardown,
 // with hgss.qa-primo-outside: made by the orchestrator from hgss.qa-route32, Violet City (game map 73) at (469, 258), five
@@ -20,7 +20,6 @@ const ANCHOR_ADDR = 0x21d4158
 const MAP_ID_OFFSET = -0x22da4
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
-const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
 const CHOICE = "Slugma (Primo's egg)"
@@ -56,11 +55,6 @@ function pgEnv(): NodeJS.ProcessEnv {
     ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
     PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
   }
-}
-function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const res = spawnSync(PSQL, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
 }
 
 test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at Primo, two full not-shiny cycles, every gate, back on Primo\'s tile each time', async () => {
