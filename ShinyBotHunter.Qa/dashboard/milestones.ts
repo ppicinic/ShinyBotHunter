@@ -29,6 +29,8 @@ const QA_SAVES = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves')
 // The read-only production export of 2026-11-24, copied here by the orchestrator (20 phases, extended JSON); never committed.
 export const PHASES_FIXTURE = path.join(QA_SAVES, 'mongo', 'production-phases.json')
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
+// This PC's dashboard subscriptions and recent count, written by the bot (docs/specs/subscriptions-per-pc.md SP-1).
+const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 
 // --- what this run made, for the teardown. Not locked: one scenario runs per worker process, on the one test thread. ---
 const made = {
@@ -337,8 +339,9 @@ async function closeEmuHawk(): Promise<void> {
  * The finally, on every outcome. Up to two cancels through the card, the recorder and the dashboard closed, the card's
  * video saved, EmuHawk asked to close, then the scenario's own `cleanup` (a cheat file, say). Once EmuHawk has exited: the
  * backend's tree killed, every staged copy unstaged and the clock config removed. Then, from Mongo (after the backend, which
- * caches milestones): the plans this run made, the fields keepExisting saved put back, the milestones this run made, the
- * subscriptions it wrote and the phases it imported. If EmuHawk still runs after 60 s, the backend,
+ * caches milestones): the plans this run made, the fields keepExisting saved put back and the milestones this run made; from
+ * this PC's subscriptions.json (after the backend, which writes it): the subscriptions it wrote; from Mongo again: the phases
+ * it imported. If EmuHawk still runs after 60 s, the backend,
  * EmuHawk, the copies and the clock config are left (EmuHawk writes its config on close) and the steps log says so. Every
  * part is tried; the failures are thrown together at the end.
  */
@@ -400,20 +403,26 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
   }
   if (made.subscriptions.length > 0) {
     await attempt('the subscriptions', () => {
+      if (!fs.existsSync(SUBSCRIPTIONS)) {
+        step(`teardown: warning: no subscriptions.json; subscriptions ${JSON.stringify(made.subscriptions)} not removed`)
+        return
+      }
+      const saved: { gamePhases: { game: Game; phase: string; gameFileName: string | null; followsHunt: boolean }[] } = JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8'))
       for (const s of made.subscriptions) {
-        const game = s.game === 'HGSS' ? 0 : 1
         // A follows-the-hunt card is moved by the hunt, so it is matched by its game file whatever milestone it holds now,
         // as unsubscribe does; only on this run's throwaway copies, so no other card is ever removed.
         if (s.followsHunt && !made.throwaway.has(s.gameName!)) {
           step(`teardown: warning: follows-the-hunt card of ${s.gameName} not removed: not a copy this run staged`)
           continue
         }
-        const element = s.followsHunt
-          ? { game, gameFileName: s.gameName, followsHunt: true }
-          : { game, phase: s.phase, gameFileName: s.gameName ?? null, followsHunt: { $exists: false } }
-        const removed = mongo(`db.DashboardConfig.updateOne({ _id: 'dashboard' }, { $pull: { GamePhases: ${JSON.stringify(element)} } }).modifiedCount`)
-        if (removed === 0) step(`teardown: warning: subscription ${JSON.stringify(s)} not found in DashboardConfig`)
+        const before = saved.gamePhases.length
+        saved.gamePhases = saved.gamePhases.filter((p) => !(s.followsHunt
+          ? p.followsHunt && p.game === s.game && p.gameFileName === s.gameName
+          : !p.followsHunt && p.game === s.game && p.phase === s.phase && (p.gameFileName ?? null) === (s.gameName ?? null)))
+        if (saved.gamePhases.length === before) step(`teardown: warning: subscription ${JSON.stringify(s)} not found in subscriptions.json`)
       }
+      // The whole object goes back, so the recent count is kept.
+      fs.writeFileSync(SUBSCRIPTIONS, JSON.stringify(saved, null, 2))
       step(`teardown: subscriptions removed: ${JSON.stringify(made.subscriptions)}`)
       made.subscriptions = []
     })

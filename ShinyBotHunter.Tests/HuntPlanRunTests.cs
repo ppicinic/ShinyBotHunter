@@ -77,7 +77,7 @@ namespace ShinyBotHunter.Tests
         {
             List<DashboardConfig> pushes = [];
             AdminService admin = new(c => { pushes.Add(c); return Task.CompletedTask; }, () => Task.FromResult<(DashboardConfig, Appearance?)?>(null),
-                _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
+                () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
             await admin.SubscribeGamePhaseAsync("HGSS", "none yet", "fake.nds", followsHunt: true);
             pushes.Clear();
             return (new ServiceCollection().AddSingleton(admin).BuildServiceProvider(), pushes);

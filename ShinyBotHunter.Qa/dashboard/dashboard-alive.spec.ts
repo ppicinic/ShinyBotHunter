@@ -13,6 +13,8 @@ const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-alive`)
 const userData = path.join(runDir, 'userdata')
 const API = 'http://localhost:5000/api'
 const DOTTED = 'QA.alive'
+// This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
+const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 // Midnight last, so the loop ends on it.
 const THEMES = ['hgss-drift', 'hgss-dusk', 'rs-drift', 'ruby', 'sapphire', 'christmas', 'christmas-night', 'midnight']
 
@@ -176,9 +178,11 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
   fs.mkdirSync(runDir, { recursive: true })
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
-  let phases: [string, string] | null = null
+  // Undefined until the port check passes, so a run that fails it never touches the file; null when there was none.
+  let savedSubscriptions: Buffer | null | undefined
   try {
     expect(await answers(), 'something already answers on localhost:5000; stop it first').toBe(false)
+    savedSubscriptions = fs.existsSync(SUBSCRIPTIONS) ? fs.readFileSync(SUBSCRIPTIONS) : null
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
     fs.writeFileSync(path.join(runDir, 'dashboard-build.log'), `${build.stdout}${build.stderr}`)
     expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
@@ -189,8 +193,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     const names: string[] = (metadata.games.HGSS?.phases ?? []).map((p: { name: string }) => p.name).sort()
     expect(names.length, 'needs two HGSS milestones in Mongo').toBeGreaterThanOrEqual(2)
     // Two milestones, not one twice: AppContext keys a subscription by game and phase only.
-    phases = [names[0], names[1]]
-    const [PHASE_A, PHASE_B] = phases
+    const [PHASE_A, PHASE_B] = [names[0], names[1]]
     step(`milestone A "${PHASE_A}", milestone B "${PHASE_B}" with game file ${DOTTED}`)
 
     app = await launch()
@@ -203,7 +206,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
 
     // Reset to a known saved config, through the endpoints: the dashboard has no reset control.
     const snapshot = await admin.evaluate(() => (window as any).api.getSignalRState())
-    for (const s of snapshot.dashboardConfig.gamePhases) await post('/unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null })
+    for (const s of snapshot.dashboardConfig.gamePhases) await post('/unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
     await post('/admin/appearance', DEFAULT_APPEARANCE)
     await post('/updateRecentEncounterConfig', 10)
     await expect(admin.getByText('Current: 10', { exact: true })).toBeVisible({ timeout: 30_000 })
@@ -449,7 +452,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('dashboard restarted')
     await expectSaved('04-after-dashboard-restart')
 
-    // The dashboard is closed while the backend restarts, so what it shows next comes from the saved document.
+    // The dashboard is closed while the backend restarts, so what it shows next comes from the saved files.
     await app.close()
     app = null
     const stopped = await stopBackend(backend)
@@ -484,11 +487,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     if (backend && (await answers())) {
       try {
         await post('/admin/appearance', DEFAULT_APPEARANCE)
-        if (phases) {
-          await post('/unsubcribeGamePhase', { game: 'HGSS', phase: phases[0], gameName: null })
-          await post('/unsubcribeGamePhase', { game: 'HGSS', phase: phases[1], gameName: DOTTED })
-        }
-        step('restore: Midnight, default times, animations high, A and B unsubscribed')
+        step('restore: Midnight, default times, animations high')
       } catch (err) {
         step(`restore failed: ${err}`)
       }
@@ -498,5 +497,13 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       step('dashboard closed')
     }
     if (backend) await stopBackend(backend)
+    // The backend is stopped and the dashboard closed, so nothing writes the file after this.
+    if (savedSubscriptions) {
+      fs.writeFileSync(SUBSCRIPTIONS, savedSubscriptions)
+      step(`restore: subscriptions.json put back (${savedSubscriptions.length} bytes)`)
+    } else if (savedSubscriptions === null) {
+      fs.rmSync(SUBSCRIPTIONS, { force: true })
+      step('restore: subscriptions.json removed (there was none)')
+    }
   }
 })

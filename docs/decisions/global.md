@@ -63,6 +63,8 @@ Option B. Postgres is for append-only, fixed-shape, high-volume data. MongoDB is
 ### 2026-11-18: a per-PC settings file is configuration, not a store
 The dashboard appearance (themes, day and night times, animation levels) moves out of MongoDB into `%LOCALAPPDATA%\ShinyBotHunter\appearance.json` on the bot's PC ([appearance-per-pc](../specs/appearance-per-pc.md)), so two PCs on one database can each keep their own. The file is a few hundred bytes, read once at start and written on a click: configuration, not a third store. The two-stores rule stands for data; subscriptions and the recent count stay in MongoDB.
 
+**2026-12-01:** the subscriptions and the recent count joined it, in `subscriptions.json` beside `appearance.json` ([subscriptions-per-pc](../specs/subscriptions-per-pc.md)); the `DashboardConfig` document is only read, for the one-time copy.
+
 ---
 
 ## Lua BizHawk integration is removed
