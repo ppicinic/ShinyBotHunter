@@ -8,15 +8,17 @@ import {
   shutdown, stageCopy, startFrame, startWild, subscribe, teardown, teachMove, TRAINER_ID, WILD, writeLeadExtension, writeRepel, type Frame
 } from './milestones'
 
-// #525 Q1c: FR-21 in a hunt (B1h-b checks 1, 3 and 6) and a headbutt card with no share, at Violet City's headbutt
+// #525 Q1c: FR-21 in a hunt (B1h-b checks 1, 3 and 6) and, since #732 (HS-9), a headbutt card with the shares of Violet
+// City's rare tree while it is hunted, at Violet City's headbutt
 // milestone, reached going north from the save's tile on Route 32. Not Route 32's own stand to the south: that walk meets a
 // one-time story NPC ("Wait up! What's the hurry?", script 3) at (475, 305), which the navigator does not handle. The
 // Violet City stand no longer exercises the walk with no Rock Smash (B1h-c, #572), so that check has no emulator scenario now.
 // On the saved milestone QA Violet Headbutt at Violet City - Headbutt, Living dex (#621 R8b1).
 // #678 E-9 to E-12: the Milestone Editor lists bot #0's trees, Pick saves Violet City's tree for the file, Bot Control's line
-// and a Start use it with no trainer ID read, and Clear, with no bot running, leaves no tree chosen.
+// and a Start use it with one trainer ID read and the tree's kind line, and Clear, with no bot running, leaves no tree chosen.
 // #688 E-13: with no tree chosen, a Start not facing one of the location's trees is refused with nothing pressed, and a Start
-// facing Route 32's tree 2 (QA R32 Tree) headbutts it where the bot stands, with no trainer ID read and no walk.
+// facing Route 32's tree 2 (QA R32 Tree) headbutts it where the bot stands, with one trainer ID read, the kind line and no
+// walk. After it, Violet City's card shows no shares: the kind counts only at the location last hunted on the file (#731).
 const HANDLE = 'HG-Headbutt2'
 const MILESTONE = 'QA Violet Headbutt'
 const R32_TREE = 'QA R32 Tree'
@@ -25,8 +27,12 @@ const CARD = `HGSS — ${MILESTONE} (${HANDLE})`
 // (496, 279) to (497, 279)), stood on from (497, 278) facing Down, the tree the scenario picks (milestones.json.gz).
 const TRAINER = ['2318286077', '15613']
 const STAND = ['73', '497', '278']
-// Violet City's and Route 32's headbutt species: Hoothoot, Pineco, Exeggcute (their rare trees give Hoothoot and Exeggcute).
-const SPECIES = ['163', '204', '102']
+// The shares on both rare trees (milestones.json.gz, 73-headbutt's and 36-headbutt's RareTree slots): Hoothoot 50 + 15 + 15
+// = 80, Exeggcute 10 + 5 + 5 = 20; Pineco is in the CommonTree slots only. The lead Metapod's Shed Skin matches no rule in
+// HgssRates.Compute and a Repel is cleared for headbutt, so live and not live are the plain table, and survive is 1.
+const RARE: Record<number, number> = { 163: 0.8, 102: 0.2, 204: 0 }
+const NAMES: Record<number, string> = { 163: 'hoothoot', 102: 'exeggcute', 204: 'pineco' }
+const CARD_POLL = 150_000
 const FR11 = /\[Headbutt\] start=script/
 const HEADBUTT_SCRIPT = 10014
 const MOVE_HEADBUTT = 29
@@ -37,8 +43,32 @@ const NO_TREE_FACED = `Violet City - Headbutt: no tree is chosen for ${HANDLE} a
 const TO_R32_TREE = `M.Up.290.${Y_ADDR};M.Right.477.${X_ADDR};W.8;H.Right.3;W.10`
 // BotService at a Start with no tree chosen, facing one of the location's trees.
 const FACED = /\[BotService\] (.+?): no tree chosen for this file; headbutting tree (\d+), which the bot faces from map (\d+) \((\d+), (\d+)\)/
+// BotService.HuntedTreeKindAsync at a Headbutt Start: the hunted tree, numbered from 1, and its kind on this file.
+const KIND = /\[BotService\] (.+?): tree (\d+) (?:is a (\w+)|gives nothing) on this file/
 
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
+
+type Shares = { live: boolean; survive: number | null; rows: { species: number; share: number | null; hiddenNow: boolean }[] }
+// The card's GET phaseinfo on the handle: the location's rows pair by position with the milestone's rows.
+async function read(name: string): Promise<Shares> {
+  const { json } = await phaseInfo('HGSS', name, HANDLE)
+  expect(json.location, `${name} on ${HANDLE}: no location rows`).not.toBeNull()
+  const pokemon = json.phaseInfo.pokemon as { speciesId: number }[]
+  const rows = (json.location.rows as { share: number | null; hiddenNow: boolean }[])
+    .map((r, i) => ({ species: pokemon[i].speciesId, share: r.share, hiddenNow: r.hiddenNow }))
+  return { live: json.live, survive: json.location.survive, rows }
+}
+
+// A rare tree's shares: the table, survive 1, and Pineco at share 0 rather than hidden now (HS-6 through the zero share).
+function expectRare(s: Shares, what: string): void {
+  expect(s.survive, `${what}: the survive share`).toBeCloseTo(1, 3)
+  for (const [species, share] of Object.entries(RARE)) {
+    const r = s.rows.find((x) => x.species === Number(species))
+    expect(r, `${what}: no row for species ${species}`).toBeDefined()
+    expect(r!.share, `${what}: species ${species}'s share`).toBeCloseTo(share, 3)
+    expect(r!.hiddenNow, `${what}: species ${species}'s hiddenNow`).toBe(false)
+  }
+}
 
 // RAM-only set-up with the bot idle: full HP, and Headbutt in the lead Metapod's empty fourth move slot (no QA save on this
 // PC has a Headbutt user). The cached party read is dropped and the page reloaded, so the form offers Headbutt.
@@ -107,6 +137,10 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     const at = stands.indexOf(`(${STAND[1]}, ${STAND[2]}) facing Down`)
     expect(at, `no tree stood on from (${STAND[1]}, ${STAND[2]}) facing Down`).toBeGreaterThanOrEqual(0)
     expect(kinds[at], 'Violet City\'s stand').not.toContain('not useful')
+    expect(kinds[at], 'the kind of Violet City\'s picked tree on this file').toContain('Rare')
+    // The picked row's Pokémon cell (the third; it has no test id): the species that tree's kind gives on this file.
+    const given = (await rows.nth(at).locator('td').nth(2).innerText()).split(',').map((t) => Number(t.trim()))
+    expect([...given].sort(), 'the species of the picked tree').toEqual([102, 163])
     const firstUseless = kinds.findIndex((k) => k.includes('not useful'))
     expect(firstUseless < 0 ? [] : kinds.slice(firstUseless).filter((k) => !k.includes('not useful')), 'a useful tree after a not useful one').toEqual([])
     const tree = Number(numbers[at])
@@ -120,8 +154,10 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     await expect(await anchorLine(card), "Bot Control's line after the Pick").toHaveText(`${standLine}, chosen for this file`, { timeout: 10_000 })
     await shotAll('01-tree-picked', pages)
 
-    // 3. A Start from the chosen tree (E-11): no trainer ID read, the walk to its stand, a headbutt battle.
+    // 3. A Start from the chosen tree (E-11): one trainer ID read and the tree's kind (HS-1), the walk to its stand, a headbutt
+    // battle; the rare tree's shares on the endpoint and the card while it runs, and still after it stops (HS-4 to HS-6).
     const idsChosen = count(TRAINER_ID)
+    const kindsChosen = count(KIND)
     const fr11Chosen = count(FR11)
     await startWild(card, { phase: MILESTONE, mode: 'Headbutt' })
     const chosen = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
@@ -132,9 +168,26 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     step(`chosen tree, cycle 1: start=script ${first.script} presses=${first.presses} end=${first.end} return=${first.ret}`)
     expect(first.script, 'the chosen tree\'s cycle ran another script').toBe(HEADBUTT_SCRIPT)
     expect(first.end, 'the chosen tree at (497, 279) gave no Pokémon').toBe('battle')
-    expect(count(TRAINER_ID), 'a trainer ID read at a Start from a chosen tree').toBe(idsChosen)
+    expect(count(TRAINER_ID), 'trainer ID lines after a Start from a chosen tree').toBe(idsChosen + 1)
+    const chosenId = TRAINER_ID.exec(backendLog().filter((l) => TRAINER_ID.test(l))[idsChosen])!
+    expect([chosenId[1], chosenId[2]], 'the chosen tree Start\'s trainer ID line').toEqual(TRAINER)
+    const chosenKind = KIND.exec((await seen(KIND, kindsChosen + 1, MINUTE)).line)!
+    expect(chosenKind.slice(1, 4), 'the chosen tree\'s kind line').toEqual(['Violet City - Headbutt', String(tree), 'RareTree'])
+    await expect.poll(async () => (await read(MILESTONE)).live, { timeout: 2 * MINUTE, intervals: [2000] }).toBe(true)
+    const running = await read(MILESTONE)
+    expectRare(running, 'the chosen tree, running')
+    expect(running.rows.filter((r) => (r.share ?? 0) > 0 && !r.hiddenNow).map((r) => r.species).sort(), 'the rows drawn while running')
+      .toEqual([...given].sort())
+    for (const species of given) {
+      await expect(fixed.locator('tbody tr', { hasText: new RegExp(NAMES[species], 'i') }).getByTestId('row-share'), `${NAMES[species]} on the card`)
+        .toHaveText(`${(RARE[species] * 100).toFixed(2)} %`, { timeout: CARD_POLL })
+    }
+    await expect(fixed.locator('tbody tr'), 'the rows drawn on the card of a rare tree').toHaveCount(given.length)
+    await expect(fixed.locator('tbody tr', { hasText: /pineco/i }), 'Pineco on the card of a rare tree').toHaveCount(0)
     await shotAll('02-chosen-tree-start', pages)
     await cancelEventAndBot(card)
+    await expect.poll(async () => (await read(MILESTONE)).live, { timeout: 10_000, intervals: [1000] }).toBe(false)
+    expectRare(await read(MILESTONE), 'the chosen tree, stopped')
 
     // 4. Clear with no bot running (E-10): the stored choice's own Clear; no Trees element is left.
     section = await openEditor(admin)
@@ -164,16 +217,22 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     await runMacro(TO_R32_TREE)
     expect(await readTile(), 'not facing Route 32\'s tree 2').toEqual({ map: 36, x: 477, y: 290, facing: 'right' })
 
-    // 8. Start on QA R32 Tree: the faced line, no trainer ID, anchor or walk, three cycles with a battle each. A fourth FR-11
+    // 8. Start on QA R32 Tree: the faced line, one trainer ID line and the kind line, no anchor or walk, three cycles with a
+    // battle each. A fourth FR-11
     // line means the third battle's foe was logged (a cycle's line comes before its battle), as hgss-headbutt waits.
     const idsBefore = count(TRAINER_ID)
     const huntsBefore = count(ANCHOR_HUNT)
     const arrivalsBefore = count(CLEARING)
     const facedBefore = count(FACED)
+    const kindsBefore = count(KIND)
     const fr11Before = count(FR11)
     const runStart = await startWild(card, { phase: R32_TREE, mode: 'Headbutt' })
     const faced = FACED.exec((await seen(FACED, facedBefore + 1, MINUTE)).line)!
     expect(faced.slice(1, 6), 'the faced line').toEqual(['Route 32 - Headbutt', '2', '36', '477', '290'])
+    const facedId = TRAINER_ID.exec((await seen(TRAINER_ID, idsBefore + 1, MINUTE)).line)!
+    expect([facedId[1], facedId[2]], 'the faced tree Start\'s trainer ID line').toEqual(TRAINER)
+    const facedKind = KIND.exec((await seen(KIND, kindsBefore + 1, MINUTE)).line)!
+    expect(facedKind.slice(1, 4), 'the faced tree\'s kind line').toEqual(['Route 32 - Headbutt', '2', 'RareTree'])
     await seen(FR11, fr11Before + 4, 8 * MINUTE)
     const cycles = backendLog().filter((l) => FR11.test(l)).slice(fr11Before, fr11Before + 3).map((l) => parseFr11(l)!)
     for (const [i, c] of cycles.entries()) {
@@ -183,23 +242,32 @@ test('HGSS headbutt anchor: a picked tree and the walk there, then no tree chose
     }
     // The first return: none when the bot still faces the tree, otherwise built from a tile beside (477, 290).
     expect(cycles[0].ret, 'the first return').toMatch(/^(none|(re)?built from \((476,290|477,289|477,291),\w+\))$/)
-    expect([count(TRAINER_ID), count(ANCHOR_HUNT), count(CLEARING)], 'a trainer ID, anchor or walk line after the Start').toEqual([idsBefore, huntsBefore, arrivalsBefore])
+    expect([count(TRAINER_ID), count(ANCHOR_HUNT), count(CLEARING)], 'trainer ID, anchor and walk lines after the Start').toEqual([idsBefore + 1, huntsBefore, arrivalsBefore])
     await shotAll('03-three-cycles', pages)
     await cancelEventAndBot(card)
 
-    // 9. The headbutt card: no share under a name; the endpoint gives no shares for a headbutt milestone (MilestoneRows.Shares).
-    const { json } = await phaseInfo('HGSS', MILESTONE, HANDLE)
-    expect(json.location, `${MILESTONE} on ${HANDLE}: no location rows`).not.toBeNull()
-    expect([json.location.survive, json.location.rows.every((r: { share: number | null }) => r.share === null)], 'shares on a headbutt milestone').toEqual([null, true])
-    await expect(fixed.getByTestId('row-share'), 'a share on the headbutt card').toHaveCount(0)
+    // 9. Violet City's card: no share under a name and every row drawn, since the last hunt on the file was Route 32's and the
+    // kind counts only at the location hunted (MilestoneRows.Shares, #731 answer 2). Route 32's own milestone keeps its rare
+    // tree's shares, not live.
+    const violet = await read(MILESTONE)
+    expect([violet.survive, violet.rows.every((r) => r.share === null)], `shares on ${MILESTONE} after the Route 32 hunt`).toEqual([null, true])
+    await expect(fixed.getByTestId('row-share'), 'a share on the headbutt card').toHaveCount(0, { timeout: CARD_POLL })
+    for (const name of Object.values(NAMES)) {
+      await expect(fixed.locator('tbody tr', { hasText: new RegExp(name, 'i') }), `${name} on the card after the Route 32 hunt`).toHaveCount(1)
+    }
+    const r32 = await read(R32_TREE)
+    expect(r32.live, `${R32_TREE} live after the hunt`).toBe(false)
+    expectRare(r32, `${R32_TREE} after the hunt`)
     await shotAll('04-card', pages)
 
     expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
     await shutdown(frame, admin)
-    // No walk ran and the grass starts no battle under the Repel, so every row since the Start is the tree's.
+    // No walk ran and the grass starts no battle under the Repel, so every row since the Start is the tree's: a species its
+    // rare kind does not give (Pineco) contradicts HeadbuttTrees.Kind.
     const found = rowsFor(HANDLE, R32_TREE, runStart)
     expect(found.length, 'fewer than 3 headbutt rows').toBeGreaterThanOrEqual(3)
-    for (const r of found) expect(SPECIES, `species ${r.species} is not a Route 32 headbutt species`).toContain(r.species)
+    const given32 = Object.keys(RARE).filter((s) => RARE[Number(s)] > 0)
+    for (const r of found) expect(given32, `species ${r.species} is not given by Route 32's rare tree 2`).toContain(r.species)
   } finally {
     await teardown(frame)
   }
