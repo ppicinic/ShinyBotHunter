@@ -119,6 +119,7 @@ namespace ShinyBotHunter.Tests
             => new(
                 config => { pushes.Add(config); return Task.CompletedTask; },
                 () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
+                () => Task.FromResult<DashboardConfig?>(null),
                 _ => Task.CompletedTask,
                 () => Task.FromResult<Appearance?>(null),
                 _ => Task.CompletedTask,

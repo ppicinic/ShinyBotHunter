@@ -16,10 +16,11 @@ namespace ShinyBotHunter.Service
         // Mutated by concurrent dashboard requests (subscribe/unsubscribe) and by FollowHuntAsync (a hunt's start and each Chained leg, on bot threads), and copied by UpdateDashboardsAsync (requests and every SignalR connect): read and written only under gamePhasesLock.
         private readonly HashSet<GamePhase> gamePhases = new HashSet<GamePhase>();
         // Set once in the constructor; the hub context and the MongoDB collection behind them are thread-safe,
-        // and the appearance file is touched only inside saveGate and once in InitAsync before the host starts.
+        // and the subscriptions and appearance files are touched only inside saveGate and once in InitAsync before the host starts.
         private readonly Func<DashboardConfig, Task> push;
         private readonly Func<Task<(DashboardConfig Config, Appearance? Appearance)?>> loadShared;
-        private readonly Func<DashboardConfig, Task> saveShared;
+        private readonly Func<Task<DashboardConfig?>> loadSubscriptions;
+        private readonly Func<DashboardConfig, Task> saveSubscriptions;
         private readonly Func<Task<Appearance?>> loadAppearance;
         private readonly Func<Appearance, Task> saveAppearance;
         private readonly ILogger logger;
@@ -31,48 +32,58 @@ namespace ShinyBotHunter.Service
         // A semaphore, not a lock, because it is held across an await; gamePhasesLock is taken inside it only for the copy.
         private readonly SemaphoreSlim saveGate = new(1, 1);
 
-        public AdminService(IHubContext<ElectronHub, IElectronClient> hubContext, MongoDashboardConfigDao dao, AppearanceFile file, ILogger<AdminService> logger)
-            : this(config => hubContext.Clients.All.ReceiveDashboardConfig(config), dao.LoadAsync, dao.SaveAsync, file.LoadAsync, file.SaveAsync, logger)
+        public AdminService(IHubContext<ElectronHub, IElectronClient> hubContext, MongoDashboardConfigDao dao, SubscriptionsFile subscriptions, AppearanceFile file, ILogger<AdminService> logger)
+            : this(config => hubContext.Clients.All.ReceiveDashboardConfig(config), dao.LoadAsync, subscriptions.LoadAsync, subscriptions.SaveAsync, file.LoadAsync, file.SaveAsync, logger)
         {
         }
 
-        // The test seam for the SignalR, MongoDB and appearance file boundaries.
+        // The test seam for the SignalR, MongoDB, subscriptions file and appearance file boundaries.
         internal AdminService(
             Func<DashboardConfig, Task> push,
             Func<Task<(DashboardConfig Config, Appearance? Appearance)?>> loadShared,
-            Func<DashboardConfig, Task> saveShared,
+            Func<Task<DashboardConfig?>> loadSubscriptions,
+            Func<DashboardConfig, Task> saveSubscriptions,
             Func<Task<Appearance?>> loadAppearance,
             Func<Appearance, Task> saveAppearance,
             ILogger logger)
         {
             this.push = push;
             this.loadShared = loadShared;
-            this.saveShared = saveShared;
+            this.loadSubscriptions = loadSubscriptions;
+            this.saveSubscriptions = saveSubscriptions;
             this.loadAppearance = loadAppearance;
             this.saveAppearance = saveAppearance;
             this.logger = logger;
         }
 
         // Restores the saved config. Runs before the host starts, so no dashboard is connected yet and nothing is pushed.
-        // With no file, an older document's appearance is used and copied to the file once (appearance-per-pc FR-8).
+        // Each file that is missing is filled once from the older document: the subscriptions and the count (subscriptions-per-pc SP-3)
+        // and the appearance (appearance-per-pc FR-8), each keyed only on its own file.
         public async Task InitAsync()
         {
             var shared = await loadShared();
-            Appearance? fromFile = await loadAppearance();
-            Appearance? copied = fromFile == null ? shared?.Appearance : null;
-            Appearance restored = Normalise(fromFile ?? copied ?? new Appearance());
+            Appearance? fromAppearanceFile = await loadAppearance();
+            DashboardConfig? fromSubscriptionsFile = await loadSubscriptions();
+            Appearance? copiedAppearance = fromAppearanceFile == null ? shared?.Appearance : null;
+            DashboardConfig? copiedSubscriptions = fromSubscriptionsFile == null ? shared?.Config : null;
+            Appearance restored = Normalise(fromAppearanceFile ?? copiedAppearance ?? new Appearance());
+            DashboardConfig? subscriptions = fromSubscriptionsFile ?? copiedSubscriptions;
             lock (gamePhasesLock)
             {
-                if (shared != null)
+                if (subscriptions != null)
                 {
-                    gamePhases.UnionWith(shared.Value.Config.GamePhases);
-                    RecentEncounterCount = shared.Value.Config.RecentEncounterCount;
+                    gamePhases.UnionWith(subscriptions.GamePhases);
+                    RecentEncounterCount = subscriptions.RecentEncounterCount;
                 }
                 appearance = restored;
             }
-            if (copied != null)
+            if (copiedAppearance != null)
             {
                 await saveAppearance(restored);
+            }
+            if (copiedSubscriptions != null)
+            {
+                await saveSubscriptions(Snapshot());
             }
         }
 
@@ -89,7 +100,7 @@ namespace ShinyBotHunter.Service
                 gamePhases.Add(gp);
             }
             await UpdateDashboardsAsync();
-            await SaveAsync(saveShared);
+            await SaveAsync(saveSubscriptions);
         }
 
         // FR-40: the file's follows-the-hunt card moves to the hunted milestone in one push and one save; with no such card, or one already there, nothing happens.
@@ -109,7 +120,7 @@ namespace ShinyBotHunter.Service
             try
             {
                 await UpdateDashboardsAsync();
-                await SaveAsync(saveShared);
+                await SaveAsync(saveSubscriptions);
             }
             catch (Exception ex)
             {
@@ -131,7 +142,7 @@ namespace ShinyBotHunter.Service
             if (removed)
             {
                 await UpdateDashboardsAsync();
-                await SaveAsync(saveShared);
+                await SaveAsync(saveSubscriptions);
             }
         }
 
@@ -142,7 +153,7 @@ namespace ShinyBotHunter.Service
                 RecentEncounterCount = count;
             }
             await UpdateDashboardsAsync();
-            await SaveAsync(saveShared);
+            await SaveAsync(saveSubscriptions);
         }
 
         public async Task SetAppearanceAsync(Appearance appearance)
