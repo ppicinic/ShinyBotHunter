@@ -362,27 +362,22 @@ namespace ShinyBotHunter.Service
             {
                 (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
             }
-            await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
             EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
             if (typeSent)
             {
                 set = SetOnTheMilestone();
             }
             // E-11: the tree chosen for the bot's file, if any, is walked to. E-13: with none, the tree the bot faces is headbutted
-            // where it stands, read with no press; a plan step needs a chosen tree, since a plan walks between its steps.
+            // where it stands. HS-1: after the anchor, so a chosen tree without a stand is refused before the trainer ID is read.
             TreeChoice? chosen = args.PhaseName is { } named
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
-            if (generated is { Modality: Modality.Headbutt } && chosen is null)
-            {
-                if (planStep) throw new InvalidOperationException(PlanStepNeedsTree(generated.Name, bot.GameFileName));
-                int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
-                var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-                int tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
-                    ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
-                Console.WriteLine($"[BotService] {generated.Name}: no tree chosen for this file; headbutting tree {tree + 1}, which the bot faces from map {map} ({x}, {y})");
-            }
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
+            if (generated is { Modality: Modality.Headbutt })
+            {
+                await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep);
+            }
             return (leg, anchor, lead);
         }
 
@@ -595,20 +590,43 @@ namespace ShinyBotHunter.Service
         internal static string PlanStepNeedsTree(string milestone, string gameFile)
             => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
 
-        // FR-21: the trainer ID and the catches for the tree list. The ID is a local of the request, never kept. The party is the
-        // one the Headbutt check read.
-        private async Task<(uint TrainerId, IReadOnlyList<CaughtPokemon> Caught)> HeadbuttTreeInputsAsync(IBot bot, PokemonState? party)
+        // HS-1: the kind of the tree a Headbutt Start hunts, from one trainer ID read: the tree chosen for the file, else the one
+        // the bot faces, read with no press (E-13); null for a tree that gives nothing. A plan step needs a chosen tree, since a
+        // plan walks between its steps. The party is the one the Headbutt check read.
+        internal static async Task<SlotCondition?> HuntedTreeKindAsync(IBot bot, Milestone generated, TreeChoice? chosen, PokemonState party, bool planStep)
+        {
+            int tree;
+            if (chosen is not null)
+            {
+                tree = chosen.Tree;
+            }
+            else
+            {
+                if (planStep) throw new InvalidOperationException(PlanStepNeedsTree(generated.Name, bot.GameFileName));
+                int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+                var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+                tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
+                    ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
+                Console.WriteLine($"[BotService] {generated.Name}: no tree chosen for this file; headbutting tree {tree + 1}, which the bot faces from map {map} ({x}, {y})");
+            }
+            SlotCondition? kind = HeadbuttTrees.Kind(generated, tree, await HeadbuttTrainerIdAsync(bot, party));
+            Console.WriteLine($"[BotService] {generated.Name}: tree {tree + 1} {(kind is { } k ? $"is a {k}" : "gives nothing")} on this file");
+            return kind;
+        }
+
+        // FR-21: the trainer ID, cross-checked against the party's own Pokémon. The ID is a local of the request, never kept.
+        private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party)
         {
             uint trainerId = await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
                 ?? throw new InvalidOperationException(TrainerIdUnreadable);
-            var (compared, refusal) = CrossCheckTrainerId(trainerId, party!);
+            var (compared, refusal) = CrossCheckTrainerId(trainerId, party);
             if (refusal is not null)
             {
                 throw new InvalidOperationException(refusal);
             }
             Console.WriteLine($"[BotService] Trainer ID {trainerId} (visible {(ushort)trainerId}), "
                 + (compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID"));
-            return (trainerId, await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor));
+            return trainerId;
         }
 
         // The full 32-bit trainer ID (profile->id), 4 bytes at [[FieldSystem + 0x0C] + 0x84]: the visible ID in the low half
@@ -1266,7 +1284,8 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{name} is not at a headbutt location.");
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
-            var (trainerId, caught) = await HeadbuttTreeInputsAsync(bot, party);
+            uint trainerId = await HeadbuttTrainerIdAsync(bot, party!);
+            var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
             var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
                 caught.Where(c => c.GameFileName == bot.GameFileName));
             return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));

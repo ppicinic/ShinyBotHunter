@@ -484,5 +484,83 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Equal((false, (string?)null), BotService.CrossCheckTrainerId(OwnersId, Party(35374u << 16 | 15614, 7)));
         }
+
+        private static Milestone AzaleaTown => SoulSilver.Single(m => m.Id == "74-headbutt");
+
+        // A bot whose trainer ID chain reads the owner's ID, or does not read; each ID request is counted in reads[0].
+        private static FakeBot IdBot(int[] reads, bool readable = true) => new(Task.CompletedTask)
+        {
+            ChainBlocks = blocks => blocks.Select(b =>
+            {
+                if (b.Hops.SequenceEqual([0x0C, 0x84])) reads[0]++;
+                return readable
+                    ? new ChainBlockResult(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(OwnersId))
+                    : new ChainBlockResult(ChainBlockStatus.NullPointer, 0, []);
+            }).ToArray(),
+        };
+
+        // A chosen tree: no facing read (the bot has no Overworld, which would throw) and one ID read.
+        [Fact]
+        public async Task HuntedTreeKind_Chosen_OneIdReadNoOverworldRead()
+        {
+            int[] reads = [0];
+
+            var kind = await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false);
+
+            Assert.Equal(SlotCondition.CommonTree, kind);
+            Assert.Equal(1, reads[0]);
+        }
+
+        [Fact]
+        public async Task HuntedTreeKind_Faced_OneIdRead()
+        {
+            int[] reads = [0];
+            FakeBot bot = IdBot(reads);
+            FakeMemoryClient memory = new();
+            memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
+            memory.Place((uint)(FieldSystem + Table.MapIdOffset), BitConverter.GetBytes((ushort)74));
+            memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)Direction.Down]);
+            memory.Place(Table.TrainerX, BitConverter.GetBytes(426u << 16));
+            memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
+            bot.Overworld = new HgssOverworldReader(memory, Table);
+
+            var kind = await BotService.HuntedTreeKindAsync(bot, AzaleaTown, null, Party(OwnersId), planStep: false);
+
+            Assert.Equal(SlotCondition.CommonTree, kind);
+            Assert.Equal(1, reads[0]);
+        }
+
+        // HS-7: for this ID, Azalea Town's third tree gives nothing.
+        [Fact]
+        public async Task HuntedTreeKind_TreeGivesNothing_Null()
+        {
+            int[] reads = [0];
+
+            Assert.Null(await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 2), Party(OwnersId), planStep: false));
+            Assert.Equal(1, reads[0]);
+        }
+
+        [Fact]
+        public async Task HuntedTreeKind_IdUnreadable_RefusesWithTheSentence()
+        {
+            int[] reads = [0];
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => BotService.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false));
+
+            Assert.Equal(BotService.TrainerIdUnreadable, refused.Message);
+        }
+
+        [Fact]
+        public async Task HuntedTreeKind_PlanStepNoChosenTree_RefusedWithoutARead()
+        {
+            int[] reads = [0];
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true));
+
+            Assert.Equal(BotService.PlanStepNeedsTree(AzaleaTown.Name, "fake.nds"), refused.Message);
+            Assert.Equal(0, reads[0]);
+        }
     }
 }
