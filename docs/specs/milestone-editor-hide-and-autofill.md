@@ -340,6 +340,7 @@ Paths are under `ShinyBotHunter/` for the backend and `PokemonDashboard/src/rend
 25. H12 (#690, #689): E-11's automatic choice at Start, the orchestrator's default, is withdrawn on the owner's word: "headbutt can run if standing at a tree or a tree is selected." A headbutt hunt with no tree chosen now runs only facing a tree, where the bot stands, and never walks.
 26. A plan step at a headbutt location needs a chosen tree: the bot cannot face a tree after a plan's walk between steps.
 27. The tree list in the editor is the only reader of the trainer ID; its kinds and "not useful" marks are advice for the pick (E-15).
+    - 2026-12-01: no longer the only reader. A Headbutt Start reads the ID once, for the kind of the tree it hunts, and is refused on the tree list's sentences (#731, [headbutt shares on the card](headbutt-shares-on-card.md)).
 
 ## Evidence
 

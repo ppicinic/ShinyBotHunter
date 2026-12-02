@@ -288,7 +288,7 @@ The window's header shows the game file (or the game), the milestone, **Encounte
 
 A window with a game file, on a milestone with a location, shows more:
 
-- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.85 %` (two decimals, so a small share and a male and female split stay readable), for the in-game time of day, the Repel and the lead. A male or a female row shows that part times the species' share of males or females, such as about half for Rattata and an eighth female for Venusaur; the lead's Cute Charm is not counted. A row for one Unown letter shows the share of all Unown, not of its letter.
+- **The share**, in small text under each Pokémon's name: the part of the encounters there it is expected to make right now, such as `53.85 %` (two decimals, so a small share and a male and female split stay readable), for the in-game time of day, the Repel and the lead or, at a headbutt place, the tree. A male or a female row shows that part times the species' share of males or females, such as about half for Rattata and an eighth female for Venusaur; the lead's Cute Charm is not counted. A row for one Unown letter shows the share of all Unown, not of its letter.
 - **Only the Pokémon you can meet right now have a row.** One that is out at another time of day has no row until its time comes. One blocked by the Repel has no row. If a Repel blocks every Pokémon there, the window shows the column headings and no rows.
 - A Pokémon only the other version has at that place has no row. The Milestone Editor still lists it.
 
@@ -296,7 +296,7 @@ A window with a game file, on a milestone with a location, shows more:
 
 With no hunt running on the game file, the shares and the rows shown are those for the time of day the file was last seen in, with no Repel and no lead; nothing on the window says the hunt has stopped. On a file the bot has not seen since it started, a place whose Pokémon depend on the time of day shows every Pokémon and no shares.
 
-- A headbutt place shows no shares, and every Pokémon.
+- A headbutt place shows the shares for the kind of tree hunted there on that game file, worked out from your trainer ID when the hunt starts (a Keen Eye or Intimidate lead counts, a Repel does not), and a Pokémon that tree cannot give has no row. This starts once a headbutt hunt on that milestone has run on the file since the bot started. Before that, after a restart, after a hunt at another headbutt place on the file, or for a tree that gives nothing, the place shows every Pokémon and no shares.
 - A window with no game file shows every Pokémon, with no shares.
 - A milestone with no location, or a game file whose version the bot does not know, shows only the rows, with no shares.
 
