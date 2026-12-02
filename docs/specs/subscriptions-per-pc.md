@@ -1,6 +1,6 @@
 # Spec: dashboard subscriptions and the recent count per PC
 
-Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"). Being built on `feature/subscriptions-per-pc`; no code yet.
+Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"). Both tasks built on `feature/subscriptions-per-pc` (#736, PR #738; #737); the end-of-feature QA has not run yet. Not merged to main. Read "As built" first.
 Last updated: 2026-12-01
 Owner: Phil
 Related: issue #729, [appearance per PC](appearance-per-pc.md) (the same move for `appearance`, epic #478; its Open question 2 is this spec), [the dashboard guide page](../guide/03-dashboard.md), [storage decision](../decisions/global.md)
@@ -111,6 +111,36 @@ One task, size S to M: `AdminService.cs`, `MongoDashboardConfigDao.cs`, the file
 3. **The recent count moves too.** It is in the same document and has the same overwrite.
 4. **The old document is left in MongoDB**, unwritten, so the PC that updates second still gets the copy. Nothing deletes it.
 
+## As built, 2026-12-01
+
+- **The backend (#736, PR #738).** `SubscriptionsFile` (`ShinyBotHunter/Persistence/SubscriptionsFile.cs`) loads and saves `%LOCALAPPDATA%\ShinyBotHunter\subscriptions.json` with `AppearanceFile`'s JSON options, copied: web naming, indented, nullable annotations respected, enums as names. It writes only the subscriptions and the count:
+
+  ```json
+  {
+    "gamePhases": [
+      { "game": "HGSS", "phase": "Johto Starters", "gameFileName": null, "followsHunt": false },
+      { "game": "RS", "phase": "Route 101", "gameFileName": "Ruby", "followsHunt": true }
+    ],
+    "recentEncounterCount": 25
+  }
+  ```
+
+  No file loads as null. A file that cannot be read (a JSON error, a top-level `null`, no `gamePhases`, a null element, a subscription with no or a null `phase`) logs a warning with the path and loads as no subscriptions and count 10; the file is left as it is.
+- `AdminService` takes the subscriptions file's load and save in place of the MongoDB save; subscribe, unsubscribe, a follows-the-hunt move and the count save to it through `saveGate`, after the push. `InitAsync` reads the `DashboardConfig` document, then `appearance.json`, then `subscriptions.json`; each file that is missing takes the document's copy, the set and the count are applied under `gamePhasesLock`, and then the appearance copy and the subscriptions copy are each written once. The two copies are independent of each other.
+- `MongoDashboardConfigDao.SaveAsync` and `ToDocument` are deleted; `LoadAsync` and `FromDocument` stay for the copies. `Startup` registers `SubscriptionsFile`.
+- **QA (#737).** The frame's teardown (`milestones.ts`) removes the run's subscriptions from `subscriptions.json`, after the backend's tree is killed, with the same match as before (fixed cards by game, milestone and game file; follows-the-hunt cards by game file, on this run's copies only), and writes the rest of the file back as it was. It no longer runs `mongosh` for subscriptions. `dashboard-alive` copies `subscriptions.json` aside before the backend starts and, once the backend has stopped, puts it back byte for byte, or removes it when there was none.
+- New: one class, one file on disk. No package, interface, project, config key or folder. No file under `PokemonDashboard/` changed.
+
+## What diverged
+
+1. **Two tasks, not one.** The plan for one task came to 14 files, over the tripwire, so the orchestrator split it: #736 the backend and its tests, #737 the QA code and every doc edit.
+2. **Files the spec did not list.** `HeadbuttAvailabilityTests.cs`, `HuntPlanRunTests.cs` and `StaticEncounterRunTests.cs` each got one inserted constructor argument for the new load seam (#736). `ShinyBotHunter.Qa/dashboard/milestones.ts` and `dashboard-alive.spec.ts` changed (#737), because the teardown pulled subscriptions from the document and would have left every run's subscriptions in the PC's file.
+3. **A member missing from a hand-edited file is not "cannot be read"** (#736, Q4). A missing `game` loads as HGSS, a missing `recentEncounterCount` as 0, a missing `followsHunt` as false and a missing `gameFileName` as null. The bot always writes every member, so only a hand-edit that deletes one gets here. SP-5's nulls are caught.
+4. **The 2026-12-01 `dashboard-alive` failure**, read from the code and not yet confirmed on a run: its reset unsubscribed each pushed subscription without `followsHunt`, so the dev PC's follows-the-hunt card was matched as a fixed card, stayed, and kept its counts window open. The reset now passes `followsHunt`.
+5. **`dashboard-alive` now keeps the PC's subscriptions.** Before, its reset removed every subscription on the dev PC and its `finally` removed only its own two, so each run lost the owner's windows. It now puts `subscriptions.json` back after the run, which also keeps the recent count; its two unsubscribe calls in `finally` are gone.
+6. **SP-4 has no test of its own**: the existing `DefaultsBeforeAnyChange` already asserts that no file and no document give no subscriptions, count 10 and no save.
+7. **`[BsonIgnoreIfDefault]` on `GamePhase.followsHunt` stays**, though nothing writes a `GamePhase` to MongoDB now: it still describes how an old document's card reads.
+
 ## Open questions
 
 None beyond the four defaults.
@@ -119,3 +149,4 @@ None beyond the four defaults.
 
 - 2026-12-01: drafted from issue #729 on the owner's "Start 729".
 - 2026-12-01: approved by the owner with the go-ahead to build.
+- 2026-12-01: built on the feature branch (#736, PR #738; #737); As built and What diverged added. End-of-feature QA not run yet.
