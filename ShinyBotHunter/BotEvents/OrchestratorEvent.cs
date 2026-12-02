@@ -103,7 +103,7 @@ namespace ShinyBotHunter.BotEvents
                         await DecideOverworldAction(state, reader, metadataService.GetPokemonMoveMetadata, provider, cancellationToken, endsHere);
                         if (state.RatesSeen is { } seen)
                         {
-                            phaseInfoService.RecordLive(state.Bot.GameFileName, seen);
+                            phaseInfoService.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
                         }
                     }
                     else if(topState == EventState.Encountering)

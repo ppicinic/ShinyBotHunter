@@ -322,6 +322,68 @@ namespace ShinyBotHunter.Tests
             Assert.Null(MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "74-headbutt"), HgssRates.Compute, Seen(12)));
         }
 
+        private const int Spearow = 21, Exeggcute = 102, Aipom = 190, Pineco = 204, Heracross = 214;
+
+        private static Milestone AzaleaTown => Hgss[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
+        private static Milestone VioletCity => Hgss[RomVersion.HeartGold].Single(m => m.Id == "73-headbutt");
+
+        // What a headbutt hunt last saw: the tree's kind at its location, and a lead.
+        private static (RateInputs, bool) TreeSeen(SlotCondition? kind, string? location, bool live = false, Ability lead = Ability.None, int level = 20)
+            => (new RateInputs(1, 12, 0, null, (byte)lead, level, false, kind, location), live);
+
+        [Fact]
+        public void Shares_AzaleaTownCommonTree()
+        {
+            var shares = MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt"))!.Value;
+
+            Assert.Equal(0.5, shares.Species[Spearow].Share, 6);
+            Assert.Equal(0.3, shares.Species[Heracross].Share, 6);
+            Assert.Equal(0.2, shares.Species[Aipom].Share, 6);
+            Assert.Equal(1, shares.Survive, 6);
+        }
+
+        // A zero share is what leaves the row off the card (HS-6).
+        [Fact]
+        public void Shares_AzaleaTownRareTree_HeracrossZero()
+        {
+            var shares = MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(SlotCondition.RareTree, "74-headbutt"))!.Value;
+
+            Assert.Equal(0.8, shares.Species[Spearow].Share, 6);
+            Assert.Equal(0.2, shares.Species[Aipom].Share, 6);
+            Assert.Equal((0, null), shares.Species[Heracross]);
+        }
+
+        // Azalea Town's species share one level range, so only Violet City shows a Keen Eye lead's effect on the shares.
+        [Fact]
+        public void Shares_VioletCityCommonTree_KeenEyeLeadLive()
+        {
+            var live = MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: true, Ability.KeenEye, 10))!.Value;
+            var notLive = MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: false, Ability.KeenEye, 10))!.Value;
+
+            Assert.Equal(25.0 / 75, live.Species[Hoothoot].Share, 6);
+            Assert.Equal(30.0 / 75, live.Species[Pineco].Share, 6);
+            Assert.Equal(20.0 / 75, live.Species[Exeggcute].Share, 6);
+            Assert.Equal(0.75, live.Survive, 6);
+            Assert.Equal(0.5, notLive.Species[Hoothoot].Share, 6);
+            Assert.Equal(0.3, notLive.Species[Pineco].Share, 6);
+            Assert.Equal(0.2, notLive.Species[Exeggcute].Share, 6);
+        }
+
+        // None known (HS-5) and a tree that gives nothing (HS-7).
+        [Fact]
+        public void Shares_Headbutt_NoKind_Null()
+        {
+            Assert.Null(MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, null));
+            Assert.Null(MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(null, null, live: true)));
+        }
+
+        // The kind is of the location hunted, so another headbutt milestone on the file has none known.
+        [Fact]
+        public void Shares_KindSeenAtAzaleaTown_VioletCityNull()
+        {
+            Assert.Null(MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt", live: true)));
+        }
+
         private const int Staryu = 120, Corsola = 222;
 
         private static Milestone SuperRod38HeartGold => Hgss[RomVersion.HeartGold].Single(m => m.Id == "38-superrod");
