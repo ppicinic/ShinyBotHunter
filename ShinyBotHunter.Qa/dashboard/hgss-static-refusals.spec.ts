@@ -8,7 +8,7 @@ import {
   START_TILE, startFrame, teardown, type Frame
 } from './static'
 
-test('HGSS Static Encounter: a second Pokémon and a player off the stage are each refused at Start, nothing saved', async () => {
+test('Static Encounter: a second Pokémon and a player off the stage are each refused at Start, nothing saved', async () => {
   const frame: Frame = { backend: null, app: null }
   // Before the try, so the finally block never closes an emulator or restores over a save this run did not touch.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)

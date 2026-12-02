@@ -1,10 +1,10 @@
 import React from 'react'
 import type { Dispatch } from 'react'
-import type { BotMilestones, EventArgumentOptions, PartySlotInfo, PickerMilestone } from '../../types/api'
+import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PickerMilestone } from '../../types/api'
 import { requiredParamsFilled } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
-import { anchorHunt } from './PhaseEditorTab'
+import { anchorHunt, staticEncounterLine } from './PhaseEditorTab'
 
 // The Wild Encounter form's anchor line. At a headbutt location it names the file's tree chosen in the Milestone Editor, or
 // says the bot headbutts the tree it faces (E-13); a chosen tree with no stand any more has no anchor.
@@ -25,6 +25,7 @@ export function EmulatorCard({
   pos,
   name,
   milestones,
+  locations,
   actions: availableActions,
   params: posParams,
   legs: posLegs,
@@ -43,6 +44,8 @@ export function EmulatorCard({
   pos: number
   name: string
   milestones: BotMilestones | undefined
+  // The bot's game's locations, for the Static Encounter form's anchor line.
+  locations: LocationOption[]
   actions: EventArgumentOptions[]
   params: Record<string, Record<string, string>>
   legs: Record<string, Record<string, string>[]>
@@ -188,6 +191,11 @@ export function EmulatorCard({
                 {anchorMilestone && (
                   <div data-testid="milestone-anchor" className="text-xs text-slate-400">
                     {anchorLine(anchorMilestone)}
+                  </div>
+                )}
+                {action.requiredParameters?.includes('StaticEncounter') && (
+                  <div data-testid="milestone-anchor" className="text-xs text-slate-400">
+                    {staticEncounterLine(locations.find((l) => l.static?.choice === params['StaticEncounter'])?.static ?? undefined)}
                   </div>
                 )}
               </div>

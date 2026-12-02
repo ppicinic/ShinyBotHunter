@@ -1,15 +1,10 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
-using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -33,6 +28,10 @@ namespace ShinyBotHunter.Tests
         private const uint Printing = 0x021EF349;
         private const uint MenuChoice = 0x020477C1;
         private const uint Fade = 0x02041CA9;
+
+        // Primo's egg location, from the game data.
+        private static readonly StaticLocation Slugma = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
+            .Select(m => m.Static).OfType<StaticLocation>().Single(l => l.Kind == StaticKind.Egg);
 
         public HgssPrimoEggEventTests()
         {
@@ -171,9 +170,23 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new();
             Stand(memory, 158, 12, 12, Direction.Up);
 
-            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), CancellationToken.None);
+            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), Slugma, CancellationToken.None);
 
             Assert.Null(where);
+        }
+
+        [Fact]
+        public async Task WrongPlace_IsTheLocationsAnchor()
+        {
+            StaticLocation elsewhere = Slugma with { Anchor = new Anchor(158, 5, 7, 0, 0), Facing = Direction.Left };
+            FakeMemoryClient there = new();
+            Stand(there, 158, 5, 7, Direction.Left);
+            FakeMemoryClient primosTile = new();
+            Stand(primosTile, 158, 12, 12, Direction.Up);
+
+            Assert.Null(await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(there, Table), elsewhere, CancellationToken.None));
+            Assert.Equal("map 158, tile (12, 12), facing up",
+                await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(primosTile, Table), elsewhere, CancellationToken.None));
         }
 
         [Theory]
@@ -185,19 +198,28 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new();
             Stand(memory, map, x, y, facing);
 
-            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), CancellationToken.None);
+            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(new HgssOverworldReader(memory, Table), Slugma, CancellationToken.None);
 
             Assert.Equal(expected, where);
         }
 
-        [Fact]
-        public void TheSentenceIsTheSpecs()
-        {
-            Assert.Equal("Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.",
-                HgssPrimoEggEvent.StandFacingPrimo(PrimoEggConfig.Load(PrimoEggConfig.DefaultPath)));
-        }
-
         private static readonly GameSnapshot FieldFree = new(GameScreen.FieldFree, null, null, null, null);
+
+        [Fact]
+        public async Task TheWalkInGoesToTheAnchorThroughTheNavigator()
+        {
+            // As the line's walk: standing on the anchor, the navigator skips the walk, so Run there walks nowhere (FR-21).
+            FakeMemoryClient memory = new();
+            Stand(memory, 158, 12, 12, Direction.Up);
+            List<string> presses = [];
+            FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(FieldFree), Overworld = new HgssOverworldReader(memory, Table), Pressed = presses.Add };
+
+            await HgssPrimoEggEvent.NavigateAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask),
+                Slugma.Anchor.Map, Slugma.Anchor.X, Slugma.Anchor.Y, CancellationToken.None);
+
+            Assert.Empty(presses);
+            Assert.Empty(bot.Macros);
+        }
 
         [Fact]
         public async Task TheWalkGoesToTheConfigsLineThroughTheNavigator()
@@ -212,6 +234,133 @@ namespace ShinyBotHunter.Tests
                 CancellationToken.None);
 
             Assert.Empty(bot.Macros);
+        }
+
+        // -- The shiny's save ----------------------------------------------------------------------
+
+        // The gated save's presses (HgssStaticStart).
+        private const string SaveTouch = "S.125.75.3";
+        private const string SaveA = "W.5;H.A.6";
+        private const string SaveB = "W.5;H.B.6";
+
+        // Long enough for the scripted reads; a failed gate stops after it.
+        private static readonly TimeSpan Stale = TimeSpan.FromMilliseconds(200);
+
+        // A free field whose snapshot and save bytes follow the save's presses as reading 3 has it: the touch opens the start
+        // menu's save (7) and the save app at 4, the first A moves the app to 7, the second A raises the counter, flips the
+        // last good sector, frees the app and leaves the start menu idle (3), and B frees the field. takesSecondA false is a
+        // second A the game never takes.
+        private sealed class SavingGame(bool takesSecondA = true) : IGameStateReader
+        {
+            private GameSnapshot snapshot = FieldFree;
+            private uint counter = 22;
+            private ushort sector = 1;
+            private uint? app;
+
+            public List<string> Presses { get; } = [];
+
+            public FakeBot Bot => new(Task.CompletedTask) { State = this, Pressed = Press, ChainBlocks = _ => Read() };
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(snapshot);
+
+            private void Press(string macro)
+            {
+                Presses.Add(macro);
+                if (macro == SaveTouch)
+                {
+                    snapshot = Menu(7);
+                    app = 4;
+                }
+                else if (macro == SaveA && app == 4) app = 7;
+                else if (macro == SaveA && app == 7 && takesSecondA)
+                {
+                    counter++;
+                    sector = 0;
+                    app = null;
+                    snapshot = Menu(3);
+                }
+                else if (macro == SaveB) snapshot = FieldFree;
+            }
+
+            private ChainBlockResult[] Read() =>
+            [
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(counter)),
+                new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(sector)),
+                app is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 2, BitConverter.GetBytes(Table.SaveAppTaskFunction)),
+                app is null ? new(ChainBlockStatus.NullPointer, 1, []) : new(ChainBlockStatus.Ok, 3, BitConverter.GetBytes(app.Value)),
+            ];
+
+            private static GameSnapshot Menu(int state) => new(GameScreen.FieldTask, null, null, null, Table.StartMenuTask, StartMenuState: state);
+        }
+
+        // A hatched shiny on the hunt's stack, Running.
+        private static GameState Hatched()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+            state.TargetPokemon = new PersistPokemonData { PokemonData = new PokemonData { PID = 0x00010001 }, Phase = "", GameFileName = "" };
+            return state;
+        }
+
+        [Fact]
+        public async Task SaveShiny_SavesThenRecordsAndCompletes()
+        {
+            SavingGame game = new();
+            FakeBot bot = game.Bot;
+            GameState state = Hatched();
+            PersistPokemonData shiny = state.TargetPokemon!;
+            List<(PersistPokemonData Caught, int PressesBefore)> caught = [];
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.Null(stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
+            var (record, pressesBefore) = Assert.Single(caught);
+            Assert.Same(shiny, record);
+            Assert.Equal(4, pressesBefore);
+            Assert.Equal(EventState.Complete, state.State.Peek());
+            Assert.Null(state.TargetPokemon);
+        }
+
+        [Fact]
+        public async Task SaveShiny_AFailedGateParksAndRecordsNothing()
+        {
+            SavingGame game = new(takesSecondA: false);
+            FakeBot bot = game.Bot;
+            GameState state = Hatched();
+            int caught = 0;
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.StartsWith("Waited for the save counter to rise to 23 after the second A;", stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA], game.Presses);
+            Assert.DoesNotContain(MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SoftReset"), game.Presses);
+            Assert.Equal(0, caught);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(0x00010001u, state.TargetPokemon!.PokemonData.PID);
+        }
+
+        [Fact]
+        public async Task SaveShiny_OnResumeFromAFreeFieldIsTheSaveAlone()
+        {
+            SavingGame game = new();
+            FakeBot bot = game.Bot;
+            // Parked, then Resume: the top swapped from Waiting to Resume and to Running, the shiny kept.
+            GameState state = Hatched();
+            state.SwapState(EventState.Waiting);
+            state.SwapState(EventState.Resume);
+            state.SwapState(EventState.Running);
+            int caught = 0;
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+                Stale, Stale);
+
+            Assert.Null(stop);
+            Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
+            Assert.Equal(1, caught);
+            Assert.Equal(EventState.Complete, state.State.Peek());
         }
 
         [Fact]
@@ -245,59 +394,162 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, ex.Message);
         }
 
-        // Every party block parses, so the party check counts the blocks the bot returns.
-        private sealed class StubParser : IPokemonParser
+        // FR-29: the plan's hook gets the clock read after the reset, the pattern of HuntPlanRunTests.Clock; nothing is pressed.
+        [Theory]
+        [InlineData(4, true)]
+        [InlineData(23, false)]
+        public async Task PlanLeaves_AsksOnTheClockReadAfterTheReset_AndPressesNothing(int hour, bool picksAnother)
         {
-            public PokemonData? Parse(byte[] raw) => new PokemonData();
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask)
+            {
+                ChainBlocks = _ => [new(ChainBlockStatus.Ok, 0, [.. BitConverter.GetBytes(4u), .. BitConverter.GetBytes((uint)hour)]), new(ChainBlockStatus.NullPointer, 0, [])],
+                Pressed = pressed.Add,
+            };
+            bot.State = new HgssFieldSystemStateReader(bot, Table);
+            List<(DayOfWeek, int)> asked = [];
+
+            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(bot, (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, CancellationToken.None);
+
+            Assert.Equal(picksAnother, leaves);
+            Assert.Equal([(DayOfWeek.Thursday, hour)], asked);
+            Assert.Empty(pressed);
+            Assert.Empty(bot.Macros);
         }
 
-        private static readonly GameProfile EggProfile = new(
-            GameFlavor.HGSS, new GameCapabilities(false, false, false, true, false, false, false, false), [0], (_, _) => Table, new StubParser(), battleParser: null);
-
-        // A launched bot at position 0 with the given party, and the service whose Run checks see it.
-        private static async Task<(BotService Service, FakeBot Bot)> LaunchWithParty(int partySize)
-        {
-            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
-            var factory = new FakeBotFactory(settings, Task.CompletedTask, EggProfile);
-            var provider = new ServiceCollection()
-                .AddSingleton(new PokemonStateReader())
-                .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(EggProfile));
-            await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
-            FakeBot bot = factory.Bots[0];
-            bot.PartyBlocks = Enumerable.Range(0, partySize).Select(_ => new byte[0xEC]).ToArray();
-            return (service, bot);
-        }
-
-        private static readonly NewEventArguments RunPrimo = new() { EventName = "HGSS Primo Egg", PhaseName = "Slugma" };
-
+        // FR-28: a full party parks the step in Waiting before anything is saved.
         [Fact]
-        public async Task RunOffPrimosTileIs400WithTheSentence()
+        public void ParkOnFullParty_SixParksInWaitingAndNothingIsPressed()
         {
-            var (service, bot) = await LaunchWithParty(5);
-            FakeMemoryClient memory = new();
-            Stand(memory, 158, 12, 13, Direction.Up);
-            bot.Overworld = new HgssOverworldReader(memory, Table);
+            GameState state = new();
+            state.State.Push(EventState.Running);
 
-            var result = await new BotController(service).StartAction(0, RunPrimo);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.", content.Content);
-            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+            Assert.True(HgssPrimoEggEvent.ParkOnFullParty(state, 6));
+            Assert.Equal([EventState.Waiting], state.State);
         }
 
         [Fact]
-        public async Task RunWithAFullPartyIs400()
+        public void ParkOnFullParty_FiveGoesOn()
         {
-            var (service, _) = await LaunchWithParty(6);
+            GameState state = new();
+            state.State.Push(EventState.Running);
 
-            var result = await new BotController(service).StartAction(0, RunPrimo);
+            Assert.False(HgssPrimoEggEvent.ParkOnFullParty(state, 5));
+            Assert.Equal([EventState.Running], state.State);
+        }
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("Party is full (6/6)", content.Content);
-            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        [Fact]
+        public void PartyFull_IsStartsSentence()
+        {
+            Assert.Equal("Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.",
+                BotService.PartyFull(6));
+        }
+
+        // #723: the party parser reads the species from the block's first two bytes and the IV word, whose bit 30 is the egg
+        // flag, from the next four.
+        private sealed class SpeciesParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => new() { Species = BitConverter.ToUInt16(raw, 0), IVs = BitConverter.ToUInt32(raw, 2) };
+        }
+
+        private static byte[] Member(ushort species, bool egg = false) => [.. BitConverter.GetBytes(species), .. BitConverter.GetBytes(egg ? 1u << 30 : 0u)];
+
+        // A bot whose party is the blocks given and whose presses land in the list.
+        private static FakeBot PartyBot(List<string> presses, params byte[][] party)
+        {
+            GameProfile profile = new(GameFlavor.HGSS, new GameCapabilities(false, false, false, false, true, false, false, false), [0], (_, _) => Table,
+                new SpeciesParser(), battleParser: null);
+            return new FakeBot(Task.CompletedTask, profile) { Pressed = presses.Add, PartyBlocks = party };
+        }
+
+        private static GameState RunningState()
+        {
+            GameState state = new();
+            state.State.Push(EventState.Running);
+            return state;
+        }
+
+        // The walk the start begins with; the tests that refuse prove it is never reached.
+        private sealed class WalkReached : Exception;
+
+        private static Task<string?> StartAsync(GameState state, FakeBot bot, bool inPlan, Action walked)
+            => HgssPrimoEggEvent.StartAsync(state, bot, Table, new PokemonStateReader(), Slugma, inPlan, () =>
+            {
+                walked();
+                throw new WalkReached();
+            }, TimeSpan.Zero, CancellationToken.None);
+
+        [Fact]
+        public async Task Start_SlugmaEggInParty_StopsWithTheSentence_AndNothingIsPressed()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(218, egg: true));
+            int walks = 0;
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(RunningState(), bot, inPlan: false, () => walks++));
+
+            Assert.Equal(HgssPrimoEggEvent.Received, ex.Message);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_HatchedSlugmaInAPlan_ParksInWaiting_NothingSaved()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(218));
+            GameState state = RunningState();
+            int walks = 0;
+
+            string? parked = await StartAsync(state, bot, inPlan: true, () => walks++);
+
+            Assert.Equal(HgssPrimoEggEvent.Received, parked);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_FiveAndAnEggInAPlan_ParksWithTheReceivedSentenceNotPartyFull()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(152), Member(155), Member(158), Member(161), Member(218, egg: true));
+            int walks = 0;
+
+            string? parked = await StartAsync(RunningState(), bot, inPlan: true, () => walks++);
+
+            Assert.Equal(HgssPrimoEggEvent.Received, parked);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Start_FailedPartyRead_ThrowsAndNothingIsPressed(bool inPlan)
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses);
+            bot.PartyReadError = new InvalidOperationException("the party read failed");
+            int walks = 0;
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(RunningState(), bot, inPlan, () => walks++));
+
+            Assert.Equal("the party read failed", ex.Message);
+            Assert.Empty(presses);
+            Assert.Equal(0, walks);
+        }
+
+        [Fact]
+        public async Task Start_NoSlugma_GoesOnToTheWalk()
+        {
+            List<string> presses = [];
+            FakeBot bot = PartyBot(presses, Member(25), Member(152), Member(155), Member(158), Member(161));
+            int walks = 0;
+
+            await Assert.ThrowsAsync<WalkReached>(() => StartAsync(RunningState(), bot, inPlan: true, () => walks++));
+
+            Assert.Equal(1, walks);
         }
     }
 }

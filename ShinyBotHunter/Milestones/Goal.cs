@@ -23,9 +23,11 @@ namespace ShinyBotHunter.Milestones
         // E-5, FR-23 and E-13: at a headbutt location, the stand of the tree chosen for the file even when its species are no
         // longer wanted (E-11), else null, and a set anchor is not used there (E-9); elsewhere the milestone's set anchor, else the
         // generated spot with the facing the bot has; else null, which is hunted where the bot stands. A chosen tree left without a
-        // stand by a data change is refused, never replaced.
+        // stand by a data change is refused, never replaced. At a static location the data's anchor and facing, never a set one.
         public static MilestoneAnchor? For(MilestoneAnchor? set, TreeChoice? chosen, Milestone? generated)
-            => generated is { Modality: Modality.Headbutt }
+            => generated is { Static: { } s }
+                ? new MilestoneAnchor(s.Anchor, s.Facing)
+                : generated is { Modality: Modality.Headbutt }
                 ? chosen is { } c
                     ? HeadbuttTrees.HasStand(generated, c.Tree)
                         ? HeadbuttTrees.Stand(generated, c.Tree)

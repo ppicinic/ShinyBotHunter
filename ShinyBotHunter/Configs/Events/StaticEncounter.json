@@ -12,29 +12,24 @@
 
   // The Mystri Stage (map 522): one-tile coordinate events from files/fielddata/eventdata/zone_event/474_D51R0201.json.
   // The touches are the party menu route to the summary: POKéMON, slot 2, SUMMARY (docs/research/sinjoh-static.md).
+  // Each entry is found by species from the location in Data/HGSS/static-encounters.json, which holds its name and map.
   "encounters": [
     {
-      "name": "Dialga (Sinjoh Ruins)",
       "species": 483,
-      "mapId": 522,
       "spot": [12, 15],
       "pokemonTouch": [44, 77],
       "slotTouch": [195, 34],
       "summaryTouch": [195, 41]
     },
     {
-      "name": "Palkia (Sinjoh Ruins)",
       "species": 484,
-      "mapId": 522,
       "spot": [20, 15],
       "pokemonTouch": [44, 77],
       "slotTouch": [195, 34],
       "summaryTouch": [195, 41]
     },
     {
-      "name": "Giratina (Sinjoh Ruins)",
       "species": 487,
-      "mapId": 522,
       "spot": [16, 8],
       "pokemonTouch": [44, 77],
       "slotTouch": [195, 34],

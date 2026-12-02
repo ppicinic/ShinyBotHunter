@@ -29,13 +29,14 @@ namespace ShinyBotHunter.Milestones
 
         // FR-27 and FR-28: each slot species' share now, the reason a share is zero, and the survive share. Live, the inputs the
         // decision last read; otherwise the last-seen time of day with no Repel and no lead. Null with no rate rule, on headbutt
-        // (the tree the bot faces is not known), and when never seen on a milestone whose slots depend on the time of day.
+        // (the tree the bot faces is not known), on a static location (its one row is the whole table, FR-11), and when never seen
+        // on a milestone whose slots depend on the time of day.
         internal static (IReadOnlyDictionary<int, (double Share, string? Reason)> Species, double Survive)? Shares(Milestone m,
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates,
             (RateInputs Inputs, bool Live)? seen)
         {
             SlotCondition[] timed = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night, SlotCondition.NightFishing];
-            if (rates is null || m.Modality == Modality.Headbutt || (seen is null && m.Slots.Any(s => timed.Contains(s.Condition))))
+            if (rates is null || m.Modality is Modality.Headbutt or Modality.Static || (seen is null && m.Slots.Any(s => timed.Contains(s.Condition))))
             {
                 return null;
             }

@@ -245,7 +245,7 @@ The card's header holds the game file, the milestone, Encounters and the shiny c
 
 ## 2026-11-29: a plan saves at the anchor for the soft-reset hunts; a follow-up feature
 
-Status: Accepted, not built
+Status: Accepted; built, for Primo's egg only, by [2026-12-01: the static encounters are one action; Primo's egg is a plan step that saves on its anchor, the Sinjoh trio is not](#2026-12-01-the-static-encounters-are-one-action-primos-egg-is-a-plan-step-that-saves-on-its-anchor-the-sinjoh-trio-is-not) (2026-12-01)
 Date: 2026-11-29 (owner)
 
 ### Context
@@ -405,3 +405,22 @@ Otherwise Start is refused before any press, in one sentence. A plan step at a h
 - The editor's line, its Clear message and Bot Control's line speak of the tree the bot is facing, not of an automatic tree.
 - The owner's other words of that day, on short runs: "a 2 range is better than spin, even a 1 range is." This confirms R-2's order (a left-right run of range 1 or 2 comes before a spin) and needs no change.
 - The orchestrator's reading, not the owner's words: on Ruby and Sapphire every generated spot stays a spin, and the left-right rule of "2026-11-29: the hunting spot rule" is HGSS only.
+
+## 2026-12-01: the static encounters are one action; Primo's egg is a plan step that saves on its anchor, the Sinjoh trio is not
+
+Status: Accepted; built on `feature/static-encounters` (epic #699), not yet run on an emulator
+Date: 2026-11-30 (owner), built 2026-12-01
+
+### Context
+The section "2026-11-29: a plan saves at the anchor for the soft-reset hunts" left the follow-up as its own feature, with the orchestrator's reading of the owner's words to be confirmed there. The [static encounters spec](../specs/static-encounter-milestones.md) was written with the owner on 2026-11-30. On plan steps he said: "Yes as part of a plan should be allowed." He confirmed the spec's defaults: they "all look fine".
+
+### Decision
+Dialga, Palkia, Giratina and Primo's Slugma egg are one action, `Static Encounter`, whose four choices are hand-written locations of the game data, each with its anchor. Every Run of it, a plan's step or not, walks to the anchor, turns, and saves once there with a save gated on the bytes it writes; a shiny is saved the same way before it is recorded. Only an encounter that can be walked to can be a plan step: Primo's egg is one, the trio is not.
+
+### Consequences
+- The 2026-11-29 reading "a plan step for one of them saves on its anchor" holds for Primo's egg only. The Mystri Stage has no walking connection to Johto and its hunt needs a party of one Arceus, so a plan with a Sinjoh step is refused when saved, and the Plan Editor greys the three choices.
+- The save at the anchor is not a plan's own step: it is the action's start, standalone too, so the operator no longer saves on Primo's tile by hand.
+- A Primo step walks in as a wild step walks to its anchor, through the orchestrator, so a battle on the way is fled and logged under the step's milestone (#704, the orchestrator's answer 2). The party is read on arrival, and a full party parks the step before anything is saved.
+- The plan is asked only after a cycle's soft reset, never while an egg is in the party, so a rule can start up to one cycle (about 14 minutes) late.
+- A Primo step whose milestone is complete on the game file is never begun, since the game gives the egg once per save.
+- Existing hand-typed milestones for the four are attached to their locations by hand; nothing stored is migrated.

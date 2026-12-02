@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, TreeOption } from '../../types/api'
+import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, StaticLocation, TreeOption } from '../../types/api'
 import type { Draft } from './PhaseEditorTab'
 import {
-  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, toggleFile, treeLine,
-  treeRow, versionsOf
+  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, staticAnchorLine,
+  staticEncounterLine, toggleFile,
+  treeLine, treeRow, versionsOf
 } from './PhaseEditorTab'
 
 function phase(name: string): PhaseInfo {
@@ -164,6 +165,32 @@ describe('byModality', () => {
     const hoenn = { id: '34-land-hoennsound', name: 'Route 30 - Grass - Hoenn Sound', modality: 'Land' as const, sound: 'HoennSound' as const, anchor: null }
     const sinnoh = { id: '34-land-sinnohsound', name: 'Route 30 - Grass - Sinnoh Sound', modality: 'Land' as const, sound: 'SinnohSound' as const, anchor: null }
     expect(byModality([route30, tree, hoenn, sinnoh])).toEqual([['Land', [route30]], ['Headbutt', [tree]], ['HoennSound', [hoenn]], ['SinnohSound', [sinnoh]]])
+  })
+
+  it('puts the static locations under a Static heading after Headbutt and before the sound sections, in the order of the data file, as the server sends them', () => {
+    const route30 = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land' as const, sound: null, anchor: null }
+    const tree = { id: '34-headbutt', name: 'Route 30 - Headbutt', modality: 'Headbutt' as const, sound: null, anchor: null }
+    const statics = ['Sinjoh Ruins - Dialga', 'Sinjoh Ruins - Palkia', 'Sinjoh Ruins - Giratina', "Violet City - Primo's Slugma Egg"]
+      .map((name, i) => ({ id: `static-${i}`, name, modality: 'Static' as const, sound: null, anchor: null, static: null }))
+    const hoenn = { id: '34-land-hoennsound', name: 'Route 30 - Grass - Hoenn Sound', modality: 'Land' as const, sound: 'HoennSound' as const, anchor: null }
+    expect(byModality([route30, tree, ...statics, hoenn])).toEqual([['Land', [route30]], ['Headbutt', [tree]], ['Static', statics], ['HoennSound', [hoenn]]])
+  })
+})
+
+describe('staticAnchorLine', () => {
+  const entry = (map: number, x: number, y: number): StaticLocation => ({
+    name: '', choice: '', kind: 'Gift', species: 0, anchor: { map, x, y, xRange: 0, yRange: 0 }, facing: 'Up', walkable: false
+  })
+
+  it('the data\'s tile and facing, from the game data', () => {
+    expect(staticAnchorLine(entry(158, 12, 12))).toBe('Anchor: map 158 (12, 12), facing up, from the game data')
+    expect(staticAnchorLine(entry(522, 16, 14))).toBe('Anchor: map 522 (16, 14), facing up, from the game data')
+  })
+
+  it("Bot Control's line names the chosen encounter's tile, or asks for one", () => {
+    expect(staticEncounterLine(entry(522, 16, 14)))
+      .toBe('Anchor: map 522 (16, 14), facing up, from the game data. The bot walks there and saves before the first attempt.')
+    expect(staticEncounterLine(undefined)).toBe('Pick an encounter to see where the hunt starts.')
   })
 })
 

@@ -393,22 +393,65 @@ namespace ShinyBotHunter.Service
             IBot bot = slots.Entries[pos].Bot!;
             Plan plan = await provider.GetRequiredService<MongoHuntPlanDao>().LoadAsync(bot.GameFlavor, args.HuntPlan!)
                 ?? throw new ArgumentException($"No hunt plan named {args.HuntPlan}.");
-            var steps = new List<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor)>();
+            var steps = new List<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)>();
+            var doneAtStart = new List<NewEventArguments>();
             foreach (var (body, label) in plan.Rules.Select((r, i) => (r.Arguments, $"Rule {i + 1}")).Append((plan.Default, "The default")))
             {
                 if (body.EventName == Plan.Wait)
                 {
-                    steps.Add((body, Plan.Wait, null, null));
+                    steps.Add((body, Plan.Wait, null, null, null));
+                    continue;
+                }
+                if (body.EventName == "Static Encounter")
+                {
+                    var (location, complete) = await RefusedAsStepAsync(label, () => StaticStepAsync(bot, body, pos));
+                    // The walk to the anchor: never encounters, because the plan ends it at its first decision, on the anchor;
+                    // ShinyTarget, as a standalone Static start uses, so a shiny met on the walk stops it.
+                    EventLeg walk = new(new ShinyTarget(), body.PhaseName!, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
+                    steps.Add((body, body.PhaseName!, walk, new MilestoneAnchor(location.Anchor, location.Facing), location));
+                    if (complete)
+                    {
+                        doneAtStart.Add(body);
+                        Console.WriteLine($"[Plan] {plan.Name}: {label}, {body.PhaseName}, is complete on {bot.GameFileName}; it is never begun");
+                    }
                     continue;
                 }
                 var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body, planStep: true));
-                steps.Add((body, leg.PhaseName, leg, anchor));
+                steps.Add((body, leg.PhaseName, leg, anchor, null));
             }
             var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
             state.State.Push(EventState.Init);
             slots.Entries[pos].GameState = state;
-            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps), state, PlanEventName(plan.Name), removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), removeWhenDone: false);
             return GetBotDashboardState();
+        }
+
+        // A Static Encounter step's refusals at plan Start, as its own Start's (FR-26), and whether its milestone is complete on
+        // the file (FR-32). A complete step skips the free-slot check, so a full party after its shiny never blocks the plan.
+        private async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(IBot bot, NewEventArguments body, int pos)
+        {
+            StaticLocation location = StaticLocationFor(bot.Profile, body.StaticEncounter);
+            if (StaticChoiceRefusal(body.PhaseName!, Located(bot, body.PhaseName), location) is { } wrongChoice)
+            {
+                throw new ArgumentException(wrongChoice);
+            }
+            // A name that is no saved milestone counts as complete, as OrchestratorEvent.IsCompleteAsync has it.
+            bool complete = true;
+            if (provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, body.PhaseName!) is { } phase)
+            {
+                var caught = (await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor)).Where(c => c.GameFileName == bot.GameFileName);
+                complete = OrchestratorEvent.IsPhaseComplete(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version), caught);
+            }
+            if (!complete)
+            {
+                // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+                if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: true) is { } refusal)
+                {
+                    throw new InvalidOperationException(refusal);
+                }
+                await EnsurePartyHasRoomForEggAsync(pos);
+            }
+            return (location, complete);
         }
 
         // A step's refusal with the step's label in front, keeping its type and so its 400.
@@ -650,31 +693,28 @@ namespace ShinyBotHunter.Service
             return GetBotDashboardState();
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(NewEventArguments args, int pos)
+        // Static Encounter's egg branch: Primo's tile is the location's anchor.
+        private async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(string phase, StaticLocation location, int pos)
         {
-            if (args.PhaseName is null)
+            IBot bot = slots.Entries[pos].Bot!;
+            // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+            if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: false) is { } refusal)
             {
-                throw new ArgumentException("PhaseName cannot be null for the Primo egg hunt.");
+                throw new InvalidOperationException(refusal);
             }
             await EnsurePartyHasRoomForEggAsync(pos);
-            // Loaded once here, because the place check needs the start tile before the event exists.
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
-            IBot bot = slots.Entries[pos].Bot!;
-            if (await HgssPrimoEggEvent.WrongPlaceAsync(bot.Overworld, config, CancellationToken.None) is not null)
-            {
-                throw new InvalidOperationException(HgssPrimoEggEvent.StandFacingPrimo(config));
-            }
-            var eggEvent = new HgssPrimoEggEvent(bot, args.PhaseName, config, provider, this);
+            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,
                 BotService = this,
                 Bot = bot,
-                Milestone = args.PhaseName,
+                Milestone = phase,
                 // GameState requires a target; the event looks only at the egg.
                 Target = new ShinyTarget(),
             };
-            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Primo Egg: {args.PhaseName}", removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Primo Egg: {phase}", removeWhenDone: false);
 
             return GetBotDashboardState();
         }
@@ -690,9 +730,9 @@ namespace ShinyBotHunter.Service
 
         // Null when the live game can start the encounter, otherwise the sentence (FR-2). Each check is a fresh read.
         // Run calls it once; the hunt calls it again after every reset.
-        internal async Task<string?> StaticEncounterRefusalAsync(IBot bot, StaticEncounterConfig.Entry encounter, CancellationToken ct)
+        internal async Task<string?> StaticEncounterRefusalAsync(IBot bot, StaticLocation location, CancellationToken ct)
         {
-            if (await bot.Overworld.GetMapIdAsync(ct) != encounter.MapId)
+            if (await bot.Overworld.GetMapIdAsync(ct) != location.Anchor.Map)
             {
                 return OffTheStage;
             }
@@ -720,29 +760,49 @@ namespace ShinyBotHunter.Service
             return null;
         }
 
+        // The run's two searches (FR-16): from where Run stands to the anchor, and from the anchor, facing its way, to the
+        // circle. The hunt walks the first once and replays the second after every reset. Null when either has no path.
+        internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
+            short x, short y, Direction facing)
+        {
+            // Pathfind has no macro for a walk of no steps (it returns null), so the anchor's own tile is nothing to walk.
+            string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
+                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
+            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
+            if (toAnchor is null || toCircle is null)
+            {
+                return null;
+            }
+            return (toAnchor, toCircle);
+        }
+
         internal async Task<Dictionary<int, EmulatorState>> StartStaticEncounterAsync(NewEventArguments args, int pos)
         {
             if (args.PhaseName is null)
             {
                 throw new ArgumentException("PhaseName cannot be null for the static encounter hunt.");
             }
-            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-            StaticEncounterConfig.Entry encounter = config.Find(args.StaticEncounter);
             IBot bot = slots.Entries[pos].Bot!;
-            if (await StaticEncounterRefusalAsync(bot, encounter, CancellationToken.None) is { } refusal)
+            StaticLocation location = StaticLocationFor(bot.Profile, args.StaticEncounter);
+            if (StaticChoiceRefusal(args.PhaseName, Located(bot, args.PhaseName), location) is { } wrongChoice)
+            {
+                throw new ArgumentException(wrongChoice);
+            }
+            if (location.Kind == StaticKind.Egg)
+            {
+                return await StartPrimoEggAsync(args.PhaseName, location, pos);
+            }
+            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
+            StaticEncounterConfig.Entry encounter = config.Find(location.Species);
+            if (await StaticEncounterRefusalAsync(bot, location, CancellationToken.None) is { } refusal)
             {
                 throw new InvalidOperationException(refusal);
             }
-            ushort map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
-            // The run's one search (FR-4): the hunt replays this macro from this tile and facing after every reset.
-            string? walkMacro = bot.Profile.Pathfinding!.Pathfind(map, x, y, encounter.Spot[0], encounter.Spot[1], new Capability(), (byte)facing);
-            if (walkMacro is null)
-            {
-                throw new InvalidOperationException(NoPathToTheCircle);
-            }
-            var staticEvent = new HgssStaticEncounterEvent(bot, config, encounter, walkMacro, x, y, facing, provider, this);
+            var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
+                ?? throw new InvalidOperationException(NoPathToTheCircle);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,
@@ -752,7 +812,7 @@ namespace ShinyBotHunter.Service
                 // GameState requires a target; the event looks only at the encounter.
                 Target = new ShinyTarget(),
             };
-            runner.StartEvent(pos, slots.Entries[pos], staticEvent, slots.Entries[pos].GameState!, $"Static: {encounter.Name}", removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], staticEvent, slots.Entries[pos].GameState!, $"Static: {location.Name}", removeWhenDone: false);
 
             return GetBotDashboardState();
         }
@@ -800,10 +860,20 @@ namespace ShinyBotHunter.Service
             }
             if (party.Count >= fullPartySize)
             {
-                throw new InvalidOperationException(
-                    $"Party is full ({party.Count}/{fullPartySize}). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.");
+                throw new InvalidOperationException(PartyFull(party.Count));
             }
         }
+
+        // #723: a game whose party already holds Primo's egg, or its Slugma, is refused before anything starts. At a plan's Start
+        // a failed or empty read is refused too, as the trio's is: a wild step, or the walk to Primo, saves on a shiny before the
+        // event reads the party. At Run it refuses nothing: the event reads the party again before anything is pressed and stops
+        // on a failed read.
+        internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
+            => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
+
+        // The full-party sentence, for Start and for a plan's Static Encounter step when it begins (FR-28).
+        internal static string PartyFull(int count)
+            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
 
         /// <summary>
         /// Validates one encounter leg's arguments and resolves its target. Shared by the single
@@ -1066,12 +1136,31 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one.
+        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one. A static location is hunted
+        // only by Static Encounter, so every type, and a plan step with none, is refused there (FR-4).
         internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
         {
+            (Modality.Static, _) => $"{generated!.Name} is hunted with Static Encounter.",
             (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
             _ => null,
         };
+
+        // FR-4 for Static Encounter: a milestone at a location, static or wild, takes only that location's choice; one with no
+        // location takes any.
+        internal static string? StaticChoiceRefusal(string milestone, Milestone? generated, StaticLocation chosen)
+            => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
+
+        // The game data's static locations in file order; every version's list holds the same ones.
+        internal static IEnumerable<StaticLocation> StaticLocations(GameProfile profile)
+            => profile.Milestones?.Values.First().Select(m => m.Static).OfType<StaticLocation>() ?? [];
+
+        // The game data's location for a Static Encounter choice; Start and plan Start refuse any other choice with this sentence.
+        internal static StaticLocation StaticLocationFor(GameProfile profile, string? choice)
+        {
+            StaticLocation[] locations = [.. StaticLocations(profile)];
+            return locations.FirstOrDefault(l => l.Choice == choice)
+                ?? throw new ArgumentException($"'{choice}' is not a static encounter. Choose one of: {string.Join(", ", locations.Select(l => l.Choice))}.");
+        }
 
         // FR-24, checked at Start against the committed map data at the anchor's tile, before any walk: no memory read gives a
         // tile's kind, so a check after the walk would read the same data.
@@ -1196,6 +1285,10 @@ namespace ShinyBotHunter.Service
             {
                 return $"{name} is at a headbutt location; pick a tree instead.";
             }
+            if (modality == Modality.Static)
+            {
+                return $"{name} is at a static location; its anchor is the game data's.";
+            }
             if (!caps.HasOverworldNavigation)
             {
                 return $"{botGame} cannot walk to an anchor.";
@@ -1224,20 +1317,10 @@ namespace ShinyBotHunter.Service
         public async Task<List<EventArgumentOptions>> GetBotActionsAsync(int pos)
         {
             var actions = GetAvailableActions(pos);
-            // Read per listing, as Run reads it, so an edit shows without a restart. A bad file leaves
-            // the entry without choices, so its field is a text box, and Run returns the error as a 400.
-            int staticIndex = actions.FindIndex(a => a.Name == "HGSS Static Encounter");
+            int staticIndex = actions.FindIndex(a => a.Name == "Static Encounter");
             if (staticIndex >= 0)
             {
-                try
-                {
-                    StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-                    actions[staticIndex] = actions[staticIndex] with { Choices = new() { ["StaticEncounter"] = config.Encounters.Select(e => e.Name).ToArray() } };
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException)
-                {
-                    Console.WriteLine($"[BotService] {StaticEncounterConfig.DefaultPath} could not be read for the action list: {ex}");
-                }
+                actions[staticIndex] = actions[staticIndex] with { Choices = new() { ["StaticEncounter"] = StaticLocations(GetBotAt(pos)!.Profile).Select(l => l.Choice).ToArray() } };
             }
             // Only an idle bot is offered these (Wild Encounter needs HasWildEncounters, Chained Encounter
             // HasChainedEncounter), so the entry has a bot. It can still be closed between the two reads.

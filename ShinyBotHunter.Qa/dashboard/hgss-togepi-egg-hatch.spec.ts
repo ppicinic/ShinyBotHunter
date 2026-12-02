@@ -7,6 +7,7 @@ import {
   dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
+import { psql } from './static'
 
 // hgss.qa-togepi: on the Togepi hunt's start tile in the Violet Mart (map 157, (6, 9), facing up) with Elm's aide
 // there and the egg not yet received; the save the hunt itself made there, so it does not save again.
@@ -16,7 +17,6 @@ const ANCHOR_ADDR = 0x21d4158
 const MAP_ID_OFFSET = -0x22da4
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
-const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const ACTION = 'HGSS Togepi Egg'
 const PHASE = 'Togepi Egg'
 const MINUTE = 60 * 1000
@@ -60,11 +60,6 @@ function pgEnv(): NodeJS.ProcessEnv {
     ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
     PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
   }
-}
-function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const res = spawnSync(PSQL, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
 }
 
 test('HGSS Togepi Egg through the dashboard: one full cycle on the shared hatch step, no stall line', async () => {

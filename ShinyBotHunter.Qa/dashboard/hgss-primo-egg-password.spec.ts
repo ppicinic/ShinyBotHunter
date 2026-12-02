@@ -4,15 +4,19 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readMemory, readU16, readU32, runDir, shotAll,
+  dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
+import { assertLocalStores, stageCopy, teardown } from './milestones'
 import { encodePrimoPassword } from './primo-password'
+import { ACTION, SAVED } from './static'
 
-// The save is named by QA_PRIMO_ROM (hgss.qa-primo and its trainer-ID copies): five Pokémon, facing Primo. The
-// password is computed from the trainer ID read in RAM.
-const ROM = process.env.QA_PRIMO_ROM ?? 'SS-Slugma-Room'
+// A throwaway HeartGold copy under its own handle (plan approval on #705, answer 3), staged here and removed by the teardown,
+// with hgss.qa-primo-outside: made by the orchestrator from hgss.qa-route32, Violet City (game map 73) at (469, 258), five
+// Pokémon, the Slugma egg flag 0x15B clear, no Repel steps left, the field free. The bot walks in to Primo and saves there
+// before the first cycle. The password is computed from the trainer ID read in RAM.
+const ROM = 'HG-PrimoPassword'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const ANCHOR_ADDR = 0x21d4158
 const Y_ADDR = 0x21da6fc
@@ -25,8 +29,9 @@ const PARTY_OFFSET = -0x23f40
 // The script's special variables 0x8000 to 0x800D: [[[anchor] + 0x10] + 0x0C] + 0x8C (read table R33).
 const SPECIAL_VARS_CHAIN = [0x10, 0x0c]
 const SPECIAL_VARS_OFFSET = 0x8c
-const ACTION = 'HGSS Primo Egg'
 const PHASE = 'Primo Slugma'
+// Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
+const CHOICE = "Slugma (Primo's egg)"
 const MINUTE = 60 * 1000
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -60,21 +65,21 @@ async function waitForLine(pattern: RegExp, timeoutMs: number): Promise<string> 
   }
 }
 
-test('HGSS Primo Egg through the dashboard: the password entered, the script variables, outcome 5 and the egg', async () => {
+test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at Primo, the password entered, the script variables, outcome 5 and the egg', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
-  // Before the try, so the finally block never kills an emulator this run did not start.
+  // Before the try, so the finally block never closes an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
+  assertLocalStores()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
     fs.writeFileSync(path.join(runDir, 'dashboard-build.log'), build.stdout + build.stderr)
     expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
 
-    // 2. Preconditions.
-    expect(fs.existsSync(SAVE), `missing ${SAVE}`).toBe(true)
-    expect(fs.existsSync(SAVE + '.bak'), `missing ${SAVE}.bak`).toBe(true)
-    step(`SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')}`)
+    // 2. The copy, before the backend scans the ROMs. The staged SaveRAM is the reference: the save at Primo writes it.
+    stageCopy(ROM, { rom: 'HG-Route32.nds', save: 'hgss.qa-primo-outside' })
+    const pristine = sha256(SAVE)
 
     // 3. Backend, dashboard, Bot Control.
     backend = await startBackend()
@@ -84,7 +89,7 @@ test('HGSS Primo Egg through the dashboard: the password entered, the script var
     const pages: Record<string, Page> = { admin }
     await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
 
-    // 4. Launch Bot + Continue on the save facing Primo.
+    // 4. Launch Bot + Continue on the save outside the Center.
     const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
     await launch.locator('select').selectOption(ROM)
     await launch.getByRole('button', { name: 'Start', exact: true }).click()
@@ -100,15 +105,18 @@ test('HGSS Primo Egg through the dashboard: the password entered, the script var
     step(`${ROM}: trainer ID ${trainerId} from RAM, password ${password.join(' ')}`)
     await shotAll('01-launched', pages)
 
-    // 5. Run HGSS Primo Egg.
+    // 5. Run Static Encounter with Primo's egg.
     await picker.click()
     await card.getByTestId('param-PhaseName').locator('select').selectOption(PHASE)
+    await card.getByTestId('param-StaticEncounter').locator('select').selectOption(CHOICE)
     await card.getByRole('button', { name: 'Run', exact: true }).click()
     await expect(picker).toHaveCount(0, { timeout: 30_000 })
-    step('HGSS Primo Egg started')
+    step(`${ACTION} ${CHOICE} started`)
 
-    // 6. The password from the trainer ID (FR-3, FR-4).
-    const passwordLine = await waitForLine(/\[PrimoEgg\] trainer ID/, 2 * MINUTE)
+    // 6. The walk in (about 14 s, the line walk's length), the save at Primo (the write took up to 17.1 s in reading 3,
+    // then the 10 s post-save wait), then the password from the trainer ID (FR-3, FR-4), printed by
+    // HgssPrimoEggEvent.ExecuteWithResultAsync after HgssStaticStart.RunAsync returns.
+    const passwordLine = await waitForLine(/\[PrimoEgg\] trainer ID/, 3 * MINUTE)
     step(`logged: ${passwordLine}`)
     expect(passwordLine, `not the password for trainer ID ${trainerId}`)
       .toContain(`[PrimoEgg] trainer ID ${trainerId}, password ${password[0]} ${password[1]} / ${password[2]} ${password[3]}`)
@@ -173,7 +181,14 @@ test('HGSS Primo Egg through the dashboard: the password entered, the script var
     }
     for (const line of backendLines(/\[EasyChat\] .* not confirmed/)) step(`backend retry: ${line.trim()}`)
 
-    // 11. Cancel the event, then the bot; nothing was saved in game.
+    // 11. One save, at Primo's tile, before the password line (HgssStaticStart.RunAsync, then HgssPrimoEggEvent).
+    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    const saves = log.flatMap((l, i) => (SAVED.test(l) ? [i] : []))
+    expect(saves.length, 'not exactly one save at the anchor').toBe(1)
+    expect(SAVED.exec(log[saves[0]])!.slice(1, 4).map(Number), 'the save line: not Primo\'s tile').toEqual([158, 12, 12])
+    expect(saves[0], 'the save line is not ahead of the password line').toBeLessThan(log.findIndex((l) => /\[PrimoEgg\] trainer ID/.test(l)))
+
+    // 12. Cancel the event, then the bot; the save at Primo is on the SaveRAM.
     await card.getByRole('button', { name: 'Cancel', exact: true }).click()
     await card.getByRole('button', { name: 'Yes', exact: true }).click()
     await expect(picker).toBeVisible({ timeout: 60_000 })
@@ -184,10 +199,10 @@ test('HGSS Primo Egg through the dashboard: the password entered, the script var
     await expect.poll(emuHawkRunning, { timeout: 60_000 }).toBe(false)
     step('event and bot cancelled; no EmuHawk running')
     await shotAll('05-cancelled', pages)
-    expect(fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
-    step(`SaveRAM equals .bak (sha256 ${sha256(SAVE)})`)
+    expect(sha256(SAVE), `${ROM} SaveRAM still equals the staged qa-primo-outside`).not.toBe(pristine)
+    step(`${ROM} SaveRAM sha256 ${sha256(SAVE)} differs from the staged copy (${pristine})`)
 
-    // 12. Closing Electron finalises the videos, then the documented shutdown.
+    // 13. Closing Electron finalises the videos, then the documented shutdown.
     const video = admin.video()
     expect(video, 'no video for the Admin window').not.toBeNull()
     await app.close()
@@ -199,14 +214,7 @@ test('HGSS Primo Egg through the dashboard: the password entered, the script var
     backend = null
     step(`backend exited with ${exitCode}`)
   } finally {
-    // Failure path: leave nothing running. A forced kill does not flush SaveRAM.
-    await stopRecorder()
-    if (app) await app.close().catch(() => undefined)
-    if (backend && backend.exitCode === null) killTree(backend.pid!)
-    if (emuHawkRunning()) killEmuHawk()
-    if (fs.existsSync(SAVE) && fs.existsSync(SAVE + '.bak')) {
-      const same = fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak'))
-      step(`after teardown: SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')})`)
-    }
+    // Leaves nothing running and unstages the copy (its end-state SaveRAM and .bak kept in the run folder).
+    await teardown({ backend, app })
   }
 })

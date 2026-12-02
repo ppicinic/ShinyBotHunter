@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { shotAll, step, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import {
-  API, ATTEMPT, backendLines, backendLog, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, MACROS, MINUTE, PALKIA,
-  parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic,
+  API, ATTEMPT, backendLines, backendLog, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
+  MINUTE, PALKIA, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic,
   SAVED, saveOf, savedSha, settings, SHINY_SAVED, shotPages, shutdown, SID, slotAddr, START_TILE, startFrame, teardown, TID, waitForLine,
   waitForSummary, YES, type Frame
 } from './static'
@@ -33,7 +33,7 @@ const TARGETS: Record<string, { encounter: string; species: number }> = {
 const NAME = process.env.QA_STATIC_SHINY_ENCOUNTER ?? 'Palkia'
 const TARGET = TARGETS[NAME]
 
-test('HGSS Static Encounter shiny: slot 2 rewritten at the hand-over, the shiny summary, alert, catch, Complete, save', async () => {
+test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the hand-over, the shiny summary, alert, catch, Complete, save', async () => {
   expect(TARGET, 'QA_STATIC_SHINY_ENCOUNTER must be Dialga, Palkia or Giratina').toBeDefined()
   expect(Number.isInteger(SHINY_ATTEMPT) && SHINY_ATTEMPT >= 1 && SHINY_ATTEMPT <= 6, 'QA_STATIC_SHINY_ATTEMPT must be 1 to 6').toBe(true)
   test.setTimeout((20 + 5 * SHINY_ATTEMPT) * MINUTE)
@@ -50,10 +50,16 @@ test('HGSS Static Encounter shiny: slot 2 rewritten at the hand-over, the shiny 
     const card = await launchBot(admin, ROM, 'emulator')
     expect(await readTile(), 'not the save\'s start tile').toEqual(START_TILE)
     expect(await readPartyCount(), 'the save\'s party is not one').toBe(1)
+    const counter = await readSaveCounter()
+    step(`save counter at the launch: ${counter}`)
     await shotAll('01-launched', pages)
     const runStart = await runStatic(card, TARGET.encounter)
-    expect(parseRunLine(await waitForLine(RUN_LINE, 1, MINUTE)).macro, 'the walk').toBe(MACROS[TARGET.encounter])
-    await waitForLine(SAVED, 1, 90_000)
+    const run = parseRunLine(await waitForLine(RUN_LINE, 1, MINUTE))
+    expect([run.name, run.toAnchor, run.facing, run.macro], 'the Run line: no walk to the anchor, then the walk from it')
+      .toEqual([LOCATIONS[TARGET.encounter], '', 'up', MACROS[TARGET.encounter]])
+    // The save at the anchor, the counter one higher than at the launch (FR-19).
+    const anchorSave = SAVED.exec(await waitForLine(SAVED, 1, 90_000))!.slice(1).map(Number)
+    expect(anchorSave, 'the save line: the anchor and the counter').toEqual([522, 16, 14, counter + 1])
 
     // 1b. The attempts before the shiny one: each to its summary and its not-shiny result, then the reset to the start tile.
     const earlier: number[] = []
@@ -120,6 +126,12 @@ test('HGSS Static Encounter shiny: slot 2 rewritten at the hand-over, the shiny 
     await expect.poll(async () => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState,
       { message: 'the event is not Complete', timeout: 2 * MINUTE, intervals: [2000] }).toBe('Complete')
     await shotAll('03-complete', pages)
+    // The shiny's gated save (FR-20a) logs no counter (HgssStaticEncounterEvent.SaveShinyAsync): read with the event
+    // Complete, the counter is one higher than the anchor save's, and that was the only [Static] saved line.
+    const shinyCounter = await readSaveCounter()
+    step(`save counter after the shiny save: ${shinyCounter}`)
+    expect(shinyCounter, 'the save counter is not one higher than the anchor save\'s').toBe(anchorSave[3] + 1)
+    expect(backendLines(SAVED).length, 'not exactly one save at the anchor').toBe(1)
 
     // 6. Discord: exactly one alert for it newer than the Run in the shiny channel.
     let alerts: string[] = []

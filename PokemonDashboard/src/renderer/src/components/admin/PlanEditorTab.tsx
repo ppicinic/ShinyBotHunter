@@ -74,6 +74,17 @@ export function planBody(form: PlanForm, game: GameFlavor, steps: EventArgumentO
   }
 }
 
+// The step schemas with Static Encounter's choices filled from the game's static locations, in the server's order, and the ones
+// that cannot be walked to greyed: the plan's save refuses them.
+export function stepSchemas(steps: EventArgumentOptions[], locations: LocationOption[]): EventArgumentOptions[] {
+  const statics = locations.flatMap((l) => (l.static ? [l.static] : []))
+  return steps.map((s) => s.name !== 'Static Encounter' ? s : {
+    ...s,
+    choices: { StaticEncounter: statics.map((l) => l.choice) },
+    disabledChoices: { StaticEncounter: Object.fromEntries(statics.filter((l) => !l.walkable).map((l) => [l.choice, 'cannot be walked to'])) }
+  })
+}
+
 // A new action starts from its own seeds, so no field of the old action is sent with it.
 export function withAction(step: StepForm, schema: EventArgumentOptions): StepForm {
   return { ...step, action: schema.name, params: initialParamsFor(schema) }
@@ -97,14 +108,24 @@ export function toggled<T>(list: T[], value: T, order: T[]): T[] {
 
 // A plan belongs to a game, not a file, so every milestone of the game is offered whatever its game-file ticks; Start checks
 // those. An archived one is listed only while a step uses it, so the select never shows one milestone while holding another.
-// Each carries its location's modality and its anchor, the one set on it else the generated spot, which fill the step on a pick.
+// Each carries its location's modality, its anchor, the one set on it else the generated spot, and at a static location its
+// choice, which fill the step on a pick. One at a static location that cannot be walked to is left out: no step can hunt it.
 export function editorMilestones(phases: PhaseInfo[], used: string[], locations: LocationOption[]): PickerMilestone[] {
   return phases
     .filter((p) => !p.archived || used.includes(p.name))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    .map((p) => {
+    .flatMap((p) => {
       const location = locations.find((l) => l.id === p.location)
-      return { name: p.name, modality: location?.modality ?? null, huntable: true, complete: false, anchor: p.anchor?.anchor ?? location?.anchor ?? null, anchorSet: !!p.anchor }
+      if (location?.static?.walkable === false) return []
+      return [{
+        name: p.name,
+        modality: location?.modality ?? null,
+        huntable: true,
+        complete: false,
+        anchor: p.anchor?.anchor ?? location?.anchor ?? null,
+        anchorSet: !!p.anchor,
+        choice: location?.static?.choice ?? null
+      }]
     })
 }
 
@@ -265,6 +286,7 @@ export function PlanEditorTab(): JSX.Element {
   const nameTaken = editing === null && plans.some((p) => p.name === name)
   const used = [form.default, ...form.rules].map((s) => s.params['PhaseName']).filter((m): m is string => !!m)
   const milestones = editorMilestones(metadata.games[game]?.phases ?? [], used, locations)
+  const schemas = stepSchemas(steps, locations)
   const setRule = (index: number, rule: StepForm): void => setForm({ ...form, rules: form.rules.map((r, i) => (i === index ? rule : r)) })
 
   const save = (): Promise<void> => send(() => api.savePlan(apiUrl, game, saveName, planBody(form, game, steps, milestones)), () => {
@@ -370,12 +392,12 @@ export function PlanEditorTab(): JSX.Element {
             ))}
             {rule.weekdays.length === 0 && <span className="text-xs text-slate-500">none on: any day</span>}
           </div>
-          <StepFields step={rule} steps={steps} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, rules: f!.rules.map((r, j) => (j === i ? update(r) : r)) }))} />
+          <StepFields step={rule} steps={schemas} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, rules: f!.rules.map((r, j) => (j === i ? update(r) : r)) }))} />
         </div>
       ))}
       <div data-testid="plan-default" className="border border-slate-700/60 rounded px-2 py-1.5 space-y-1">
         <span className="text-xs text-slate-300">Default: when no rule matches</span>
-        <StepFields step={form.default} steps={steps} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, default: update(f!.default) }))} />
+        <StepFields step={form.default} steps={schemas} milestones={milestones} onChange={(update) => setForm((f) => ({ ...f!, default: update(f!.default) }))} />
       </div>
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 w-20 flex-shrink-0">Plan ends</span>
@@ -389,6 +411,12 @@ export function PlanEditorTab(): JSX.Element {
           <option value="complete">When every shiny-hunt step is complete</option>
         </select>
       </div>
+      {[form.default, ...form.rules].some((s) => s.action === 'Static Encounter') && (
+        <p data-testid="plan-static-hint" className="text-xs text-slate-500">
+          A Static Encounter step walks to Primo, saves on the anchor and hatches eggs. It can leave only after a cycle&apos;s reset, so a
+          rule can run up to one cycle (about 14 minutes) late.
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <button type="button" data-testid="plan-add-rule" onClick={() => setForm({ ...form, rules: [...form.rules, newStep(steps)] })} className={BUTTON}>+ Add a rule</button>
         <button

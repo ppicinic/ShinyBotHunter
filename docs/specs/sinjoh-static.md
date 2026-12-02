@@ -178,6 +178,7 @@ None.
 
 ## Changelog
 
+- 2026-12-01: changed by the [static encounters spec](static-encounter-milestones.md) (epic #699), on `feature/static-encounters`; the requirements above are left as written. FR-1: the three choices belong to the one `Static Encounter` action, filled from the game data's static locations (`Data/HGSS/static-encounters.json`), not from the config; the `HGSS Static Encounter` entry is deleted. FR-3 and FR-4: Run makes two searches, to the anchor (16, 14) and from it facing up to the circle; the bot walks to the anchor, turns up and saves with the gated save (`HgssStaticStart`), not the `SaveGame` macro. FR-10: `StaticEncounter.json`'s entries lose `name` and `mapId` and are found by species. FR-11: the shiny is saved with the same gated save after the three B; a failed gate parks in Waiting and Resume redoes only the save; a failed B before it stays an idle stop. FR-12: the log lines name the location, such as `Sinjoh Ruins - Dialga`. FR-15: the guide page is rewritten for the one action.
 - 2026-11-12: after the first close-out: the presser's box confirm (#374) and the Giratina form code (#376); "What diverged" and "Evidence" updated.
 - 2026-11-12: implemented. FR-3, FR-4, FR-5, FR-9, FR-11, FR-13, "Where it lives" and the QA section corrected to what was built; "As built", "What diverged" and "Evidence" added.
 - 2026-11-12: drafted from the spike.

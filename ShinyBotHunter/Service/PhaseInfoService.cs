@@ -308,13 +308,16 @@ namespace ShinyBotHunter.Service
 
         // A location's species as milestone rows, in slot order of the first included version, then any new ones from the second.
         // Each species' rows (GoalPresets.Rows) take the preset's amounts for the included versions, 0 where it has none, and
-        // whether the row is hidden on the card.
+        // whether the row is hidden on the card. A static location's one species is 1 under the living dex and 0 under the other
+        // presets: the game gives it once per save (FR-9).
         internal static List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> Seed(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones,
             string locationId, IReadOnlyList<RomVersion> versions, GoalPreset preset, PokemonMetadataService metadata)
         {
             var at = At(milestones, locationId);
             var included = versions.Where(at.ContainsKey).Select(v => at[v]).ToList();
-            var amounts = versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToDictionary(e => e.Key, e => e.Amount);
+            var amounts = included.Any(m => m.Modality == Modality.Static)
+                ? included[0].Slots.ToDictionary(s => CacheLoadRequest.SpeciesKey(s.Species), _ => preset == GoalPreset.LivingDex ? 1 : 0)
+                : versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToDictionary(e => e.Key, e => e.Amount);
             return included.SelectMany(m => m.Slots).Select(s => s.Species).Distinct().SelectMany(species =>
             {
                 var version = OnlyVersion(milestones, at, species);

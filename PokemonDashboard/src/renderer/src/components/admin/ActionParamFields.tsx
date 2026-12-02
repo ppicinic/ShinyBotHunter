@@ -21,6 +21,33 @@ export function milestoneFill(m: PickerMilestone | undefined): Record<string, st
   return { EncounterType: xRange === 0 && yRange === 0 ? 'Spin' : 'Run', xRange: String(xRange), yRange: String(yRange) }
 }
 
+// Which milestones a form lists. An encounter form (Wild Encounter, a chain's leg) lists all but those at a static location,
+// which are hunted with Static Encounter; a static encounter form lists those and the ones with no location; any other
+// (Togepi) only those with no location.
+export function offeredMilestones(schema: EventArgumentOptions, milestones: PickerMilestone[]): PickerMilestone[] {
+  const params = schema.requiredParameters ?? []
+  if (params.includes('EncounterType')) return milestones.filter((m) => m.modality !== 'Static')
+  if (params.includes('StaticEncounter')) return milestones.filter((m) => m.modality === 'Static' || m.modality === null)
+  return milestones.filter((m) => m.modality === null)
+}
+
+// What picking a milestone puts in the form: a Wild Encounter form's milestoneFill; a static encounter form's drop-down set
+// to the milestone's encounter, nothing for one with no location; a chain's leg is hunted where the bot stands, so nothing.
+export function launchFill(schema: EventArgumentOptions, m: PickerMilestone | undefined): Record<string, string> | null {
+  if (schema.name === 'Wild Encounter') return milestoneFill(m)
+  if (schema.requiredParameters?.includes('StaticEncounter') && m?.choice) return { StaticEncounter: m.choice }
+  return null
+}
+
+// A choices select's options: a choice the schema gives a reason for is greyed and reads "<choice> - <reason>".
+export function listedChoices(schema: EventArgumentOptions, param: string): { value: string; label: string; disabled: boolean }[] {
+  const reasons = schema.disabledChoices?.[param] ?? {}
+  return (schema.choices?.[param] ?? []).map((value) => {
+    const reason = reasons[value]
+    return { value, label: reason ? `${value} - ${reason}` : value, disabled: reason !== undefined }
+  })
+}
+
 /**
  * The inputs for one set of encounter parameters, driven entirely by the schema the server sent.
  * Rendered once for a single action and once per leg of a chained action.
@@ -51,11 +78,7 @@ export function ActionParamFields({
   offerIncompleteOnly?: boolean
 }): JSX.Element {
   const [incompleteOnly, setIncompleteOnly] = useState(false)
-  // A milestone with a location is a wild one, so only an encounter form (Wild Encounter, a chain's leg) offers it;
-  // Togepi, Primo and Static Encounter list milestones with no location only.
-  const offered = schema.requiredParameters?.includes('EncounterType')
-    ? availablePhases
-    : availablePhases.filter((m) => m.modality === null)
+  const offered = offeredMilestones(schema, availablePhases)
   const shownMilestones = launchMilestones(offered, params['PhaseName'] ?? '', incompleteOnly)
   const encounter = encounterTypeChoices(schema, params['EncounterType'])
   useEffect(() => {
@@ -94,8 +117,7 @@ export function ActionParamFields({
                   value={params[param] ?? ''}
                   onChange={(e) => {
                     onChange(param, e.target.value)
-                    // A chain's leg is hunted where the bot stands, so only a Wild Encounter form fills.
-                    const fill = schema.name === 'Wild Encounter' ? milestoneFill(availablePhases.find((m) => m.name === e.target.value)) : null
+                    const fill = launchFill(schema, availablePhases.find((m) => m.name === e.target.value))
                     if (fill) Object.entries(fill).forEach(([key, value]) => onChange(key, value))
                   }}
                   className="w-full bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
@@ -144,8 +166,8 @@ export function ActionParamFields({
               className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
             >
               <option value="">Select...</option>
-              {schema.choices[param].map((c) => (
-                <option key={c} value={c}>{c}</option>
+              {listedChoices(schema, param).map((o) => (
+                <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
               ))}
             </select>
           ) : (

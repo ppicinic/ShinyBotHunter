@@ -4,23 +4,26 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir, runMacro, shotAll,
+  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
+import { ACTION, ROUTE33_ROM } from './static'
 
-// hgss.qa-primo-full (six Pokémon, facing Primo) and hgss.qa-primo (five, facing Primo), both SoulSilver rev 0.
-const FULL_ROM = 'SS-Slugma'
-const ROOM_ROM = 'SS-Slugma-Room'
+// Pokemon HeartGold (hgss.qa-route33): six Pokémon, on Route 33. Start no longer checks where the player stands (FR-15),
+// so only the party check can refuse (plan approval on #705, answer 2).
+const FULL_ROM = ROUTE33_ROM
 const SAVERAM = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM')
 const saveOf = (rom: string): string => path.join(SAVERAM, `${rom}.SaveRAM`)
 const ANCHOR_ADDR = 0x21d4158
 const MAP_ID_OFFSET = -0x22da4
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
-const ACTION = 'HGSS Primo Egg'
 const PHASE = 'Primo Slugma'
-const FULL_SENTENCE = 'Party is full (6/6)'
-const PLACE_SENTENCE = 'Stand facing Primo in the Violet City Pokémon Center: map 158, tile (12, 12), facing up.'
+// Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
+const CHOICE = "Slugma (Primo's egg)"
+// BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
+// refuses a Slugma or a Slugma egg in the party first (#723), so the save's six must hold no Slugma.
+const FULL_SENTENCE = 'Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 const backendLines = (pattern: RegExp): string[] =>
@@ -31,7 +34,7 @@ async function readTile(): Promise<{ map: number; x: number; y: number }> {
   return { map, x: toS16(await readU32(X_ADDR)), y: toS16(await readU32(Y_ADDR)) }
 }
 
-test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\'s tile are refused at Run', async () => {
+test('Static Encounter Slugma (Primo\'s egg) through the dashboard: a full party is refused at Run', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
@@ -43,11 +46,9 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
     expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
 
     // 2. Preconditions.
-    for (const rom of [FULL_ROM, ROOM_ROM]) {
-      expect(fs.existsSync(saveOf(rom)), `missing ${saveOf(rom)}`).toBe(true)
-      expect(fs.existsSync(saveOf(rom) + '.bak'), `missing ${saveOf(rom)}.bak`).toBe(true)
-      step(`${rom}: SaveRAM sha256 ${sha256(saveOf(rom))}, .bak sha256 ${sha256(saveOf(rom) + '.bak')}`)
-    }
+    expect(fs.existsSync(saveOf(FULL_ROM)), `missing ${saveOf(FULL_ROM)}`).toBe(true)
+    expect(fs.existsSync(saveOf(FULL_ROM) + '.bak'), `missing ${saveOf(FULL_ROM)}.bak`).toBe(true)
+    step(`${FULL_ROM}: SaveRAM sha256 ${sha256(saveOf(FULL_ROM))}, .bak sha256 ${sha256(saveOf(FULL_ROM) + '.bak')}`)
 
     // 3. Backend, dashboard, Bot Control.
     backend = await startBackend()
@@ -76,6 +77,7 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
     const runRefused = async (name: string, sentence: string): Promise<string> => {
       await picker.click()
       await card.getByTestId('param-PhaseName').locator('select').selectOption(PHASE)
+      await card.getByTestId('param-StaticEncounter').locator('select').selectOption(CHOICE)
       await card.getByRole('button', { name: 'Run', exact: true }).click()
       const message = card.locator('div.text-red-400')
       await expect(message).toContainText(sentence, { timeout: 60_000 })
@@ -86,6 +88,7 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
       step(`${name}: dashboard state ${JSON.stringify(state)}`)
       expect(state['0']?.eventState, `${name}: an event is running`).toBe('None')
       expect(backendLines(/\[PrimoEgg\]/), `${name}: the Primo event logged`).toEqual([])
+      expect(backendLines(/\[Static\]/), `${name}: the start logged`).toEqual([])
       await shotAll(name, pages)
       return text
     }
@@ -101,23 +104,13 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
       step(`${rom}: bot cancelled, no EmuHawk, SaveRAM equals .bak (sha256 ${sha256(saveOf(rom))})`)
     }
 
-    // 4. A full party (FR-2): the save stands facing Primo, so only the party check can refuse.
+    // 4. A full party (FR-2). Start checks for a Slugma or a Slugma egg in the party first (#723), then the free slot.
     await launchBot(FULL_ROM, 'refusal-full')
     await shotAll('01-full-launched', pages)
-    await runRefused('02-full-party', FULL_SENTENCE)
+    expect(await runRefused('02-full-party', FULL_SENTENCE), 'the full-party message is not exactly the sentence').toBe(FULL_SENTENCE)
     await cancelBot(FULL_ROM)
 
-    // 5. Off Primo's tile (FR-2): one step down, then the exact sentence.
-    await launchBot(ROOM_ROM, 'refusal-place')
-    await runMacro(`M.Down.13.${Y_ADDR}`)
-    const tile = await readTile()
-    step(`stepped off Primo's tile: ${JSON.stringify(tile)}`)
-    expect(tile, 'the step down did not land on map 158 (12, 13)').toEqual({ map: 158, x: 12, y: 13 })
-    await shotAll('03-off-tile', pages)
-    expect(await runRefused('04-wrong-place', PLACE_SENTENCE), 'the wrong-place message is not exactly the sentence').toBe(PLACE_SENTENCE)
-    await cancelBot(ROOM_ROM)
-
-    // 6. Closing Electron finalises the videos.
+    // 5. Closing Electron finalises the videos.
     const video = admin.video()
     expect(video, 'no video for the Admin window').not.toBeNull()
     await app.close()
@@ -125,7 +118,7 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
     await video!.saveAs(path.join(runDir, 'admin.webm'))
     step('admin.webm saved')
 
-    // 7. The documented shutdown.
+    // 6. The documented shutdown.
     const exitCode = await stopBackend(backend)
     expect(exitCode, 'backend did not exit within 60 s of "end"').not.toBeNull()
     backend = null
@@ -136,11 +129,9 @@ test('HGSS Primo Egg through the dashboard: a full party and a player off Primo\
     if (app) await app.close().catch(() => undefined)
     if (backend && backend.exitCode === null) killTree(backend.pid!)
     if (emuHawkRunning()) killEmuHawk()
-    for (const rom of [FULL_ROM, ROOM_ROM]) {
-      if (fs.existsSync(saveOf(rom)) && fs.existsSync(saveOf(rom) + '.bak')) {
-        const same = fs.readFileSync(saveOf(rom)).equals(fs.readFileSync(saveOf(rom) + '.bak'))
-        step(`after teardown: ${rom} SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (SaveRAM sha256 ${sha256(saveOf(rom))})`)
-      }
+    if (fs.existsSync(saveOf(FULL_ROM)) && fs.existsSync(saveOf(FULL_ROM) + '.bak')) {
+      const same = fs.readFileSync(saveOf(FULL_ROM)).equals(fs.readFileSync(saveOf(FULL_ROM) + '.bak'))
+      step(`after teardown: ${FULL_ROM} SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (SaveRAM sha256 ${sha256(saveOf(FULL_ROM))})`)
     }
   }
 })

@@ -23,6 +23,7 @@ describe('getParamLabel', () => {
     expect(getParamLabel('PhaseName')).toBe('Milestone')
     expect(getParamLabel('SwitchSlot')).toBe('Battler')
     expect(getParamLabel('TargetLevel')).toBe('Target Level (101 = no end)')
+    expect(getParamLabel('StaticEncounter')).toBe('Static Encounter')
   })
 
   it('returns an unknown parameter unchanged', () => {

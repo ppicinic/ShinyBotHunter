@@ -22,7 +22,6 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(10, config.Egg);
             Assert.Equal(218, config.EggSpecies);
-            Assert.Equal((158, 12, 12, Direction.Up), (config.StartMapId, config.StartX, config.StartY, config.StartFacingDirection));
             Assert.Equal((73, 469, 258), (config.LineMapId, config.LineX, config.LineY));
             Assert.False(config.IsVerticalCorridor);
             Assert.Equal((458, 500), (config.HatchLow, config.HatchHigh));
@@ -34,7 +33,7 @@ namespace ShinyBotHunter.Tests
         {
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
 
-            foreach (string macro in new[] { config.SoftResetMacro, config.ContinueMacro, config.SaveMacro })
+            foreach (string macro in new[] { config.SoftResetMacro, config.ContinueMacro })
             {
                 string compiled = MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, macro);
                 Assert.False(string.IsNullOrWhiteSpace(compiled), $"Config names '{macro}', which compiled to nothing.");
@@ -46,7 +45,6 @@ namespace ShinyBotHunter.Tests
         {
             var cases = new (string Key, Action<PrimoEggConfig> Set)[]
             {
-                ("startFacing", c => c.StartFacing = "None"),
                 ("hatchAxis", c => c.HatchAxis = "z"),
                 ("hatchLow", c => c.HatchLow = c.HatchHigh),
                 ("egg", c => c.Egg = 11),
