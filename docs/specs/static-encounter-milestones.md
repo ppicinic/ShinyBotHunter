@@ -1,6 +1,6 @@
 # Spec: static encounters as one action, with game data and anchors
 
-Status: Implemented on `feature/static-encounters` (epic #699), 2026-12-01: every code task is merged (D1 #707, D2 #710, D3a #711, D3b #717, D4 #709, D4b-1 #720, D4b-2 #715). The end-of-feature QA ran on English HeartGold on 2026-12-01 at `c9130c9` and every scenario in [Evidence](#evidence) passed; SoulSilver, a file with no save and Primo's flag are still unread ([Emulator work owed](#emulator-work-owed): E2, E3, E13). The QA scenarios are D5a #721, D5b #724 and D5c #725, the docs are merged (D6 #722), and so is D7 (#726), the guard so that Run never saves a game that has already received the egg. Not merged to `main`.
+Status: Implemented on `feature/static-encounters` (epic #699), 2026-12-01: every code task is merged (D1 #707, D2 #710, D3a #711, D3b #717, D4 #709, D4b-1 #720, D4b-2 #715). The end-of-feature QA ran on English HeartGold on 2026-12-01 at `c9130c9` and every scenario in [Evidence](#evidence) passed; E2, E3 and E13 were read the same day ([Readings of 2026-12-01](#readings-of-2026-12-01)); Primo's flag on SoulSilver and on a save that already had the egg is still unread. The QA scenarios are D5a #721, D5b #724 and D5c #725, the docs are merged (D6 #722), and so is D7 (#726), the guard so that Run never saves a game that has already received the egg. Not merged to `main`.
 Last updated: 2026-12-01
 Owner: Phil
 Related: [research: the spike](../research/static-encounter-milestones.md), [mock](static-encounter-milestones-mock.html), [Sinjoh static spec](sinjoh-static.md), [Primo egg spec](primo-egg-hunt.md), [hunt plans and the milestone builder](hunt-plans-and-milestone-builder.md), [Milestone Editor follow-up](milestone-editor-hide-and-autofill.md), the decision [a plan saves at the anchor for the soft-reset hunts](../decisions/hunt-plans-and-milestones.md#2026-11-29-a-plan-saves-at-the-anchor-for-the-soft-reset-hunts-a-follow-up-feature), issue #614.
@@ -240,7 +240,7 @@ Each item with the decision that made it.
 
 ## Emulator work owed
 
-The end-of-feature QA of 2026-12-01 ([Evidence](#evidence)) ran the whole of both hunts on English HeartGold, so the readings below that a passing scenario depends on held there: the save chain and its states (E1, E4, E5, E6), the walks and the turn (E7 to E9, Primo's walk in from Violet City), and the plan's walk, clock read and walk back (E10 to E12). Still owed, on no run yet: E2 (SoulSilver), E3 (a file with no save), E13 (Primo's flag), a battle on the plan's walk to Primo (FR-27's logging), and the review items from #720, which no scenario checks. The list is kept as written. A reading that differs sends its task back to planning.
+The end-of-feature QA of 2026-12-01 ([Evidence](#evidence)) ran the whole of both hunts on English HeartGold, so the readings below that a passing scenario depends on held there: the save chain and its states (E1, E4, E5, E6), the walks and the turn (E7 to E9, Primo's walk in from Violet City), and the plan's walk, clock read and walk back (E10 to E12). E2, E3 and E13 (HeartGold) are read below. Still owed, on no run yet: E13 on SoulSilver and on a save that has already had the egg, a battle on the plan's walk to Primo (FR-27's logging), and the review items from #720, which no scenario checks. The list is kept as written. A reading that differs sends its task back to planning.
 
 From the #702 plan (https://github.com/ppicinic/ShinyBotHunter/issues/702#issuecomment-7302337580):
 
@@ -290,6 +290,14 @@ From #723:
     - clear again after the soft reset and Continue to the anchor save;
     - set from the first field read on a save that has already had the egg.
   - (c) No other bit of that byte changes across the conversation.
+
+### Readings of 2026-12-01
+
+Taken by the orchestrator with throwaway scenarios (not committed) at `320925e`. For E2 and E3 the scenario sent the save's own macros (`S.125.75.3`, `W.5;H.A.6`, `W.5;H.B.6`) and read the chains `HgssStaticStart.ReadSaveAsync` reads every 40 ms; the bot's own save step was not what pressed.
+
+- **E2, SoulSilver English rev 0** (`hgss.qa-ss-route30`, Route 30; run `20261202-020234-hgss-route33-dashboard`): every value is HeartGold's. After the Save touch the start menu task is `0x0203BEF1` with state 6, then 7; the save app's function is `0x0225D701`, state 2, then 4 at "Would you like to save the game?"; after the first A 5, 2, 6, then 7 at the overwrite question; after the second A the counter went 33 to 34 within 1.1 s; the last good sector went 1 to 0 after 7.5 s of write; the start menu read 3 and B left the field free. HGSS needs no per-game address part for the save.
+- **E3, a file with no save** (HeartGold, a new game saved in the player's house once Mom has given the menu; run `20261202-020353-hgss-route33-dashboard`): the save app reads 4 at the question; the first A takes it to 10, never 7, and the counter went 0 to 1 3.6 s after that A; the last good sector went 0 to 1 after 16.5 s of write (it does flip on a file's first save); the start menu read 3 and B left the field free. Before Mom's talk the menu has no Save and the touch does nothing.
+- **E13, English HeartGold** (`hgss.qa-primo-outside`, one full cycle of `hgss-primo-egg-hatch` with the byte polled each second; run `20261202-014513-hgss-route33-dashboard`): (a) the table entry reads id 4, size 0x450, offset 0xDE4. (b) the byte at `+ 0x10FF` read 0x00 from Violet City to Primo's tile, 0x08 from the egg (logged within a second of `outcome 5`), 0x08 through the walk and the hatch, and 0x00 after the soft reset and Continue. (c) no other bit changed. Not read: a save that has already had the egg, and SoulSilver.
 
 ## Evidence
 
@@ -351,6 +359,7 @@ None.
 - 2026-11-30: the owner: save at the anchor at the start and save on a shiny. FR-20a added; the shiny endings of the two hunts use the gated save.
 - 2026-11-30: after the emulator readings (owner: "you can open and spike with the emulator to resolve the not proved"): the save is a gated step (FR-19); Primo's reset before the first egg is dropped, since he stays on his tile (FR-20); the turn is confirmed needed and read (FR-18); "Not proved" rewritten.
 - 2026-11-30: approved by the owner.
-- 2026-12-01: the end-of-feature QA ran on HeartGold and passed; the Evidence table filled, Status and "Emulator work owed" updated. E2, E3 and E13 stay owed.
+- 2026-12-01: E2, E3 and E13 (HeartGold) read; "Readings of 2026-12-01" added.
+- 2026-12-01: the end-of-feature QA ran on HeartGold and passed; the Evidence table filled, Status and "Emulator work owed" updated. 
 - 2026-12-01: implemented on `feature/static-encounters` (D1 to D4b-2); not yet run on an emulator. Status updated; "As built", "What diverged", "Emulator work owed" and "Evidence" added (#706).
 - 2026-12-01: QA, `hgss.qa-primo-outside` is made on HeartGold from `hgss.qa-route32`, not from `hgss.qa-primo` (#705, answer 1).
