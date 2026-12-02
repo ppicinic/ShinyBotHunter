@@ -150,3 +150,4 @@ Not run: the by-hand check on two PCs (different themes on each, both bots resta
 - 2026-11-18: the owner kept the one-time copy; FR-8 is a Must.
 - 2026-11-18: recent encounters start empty at bot start (FR-9, G4), at the owner's choice; the task split is now two.
 - 2026-11-18: implemented (epic #478, PRs #481 and #482); As built, What diverged and Evidence added.
+- 2026-12-01: Open question 2 answered by [subscriptions-per-pc](subscriptions-per-pc.md) (#729): subscriptions and the recent count are per PC in a file.

@@ -309,7 +309,7 @@ A game file has at most one window that follows the hunt, beside any fixed ones.
 
 To close a counts window for good, click **Remove** beside its entry under **Active Subscriptions**.
 
-The bot remembers your subscriptions: after a restart of the bot, the counts windows open again by themselves.
+The bot remembers your subscriptions and the recent count on this PC, in `%LOCALAPPDATA%\ShinyBotHunter\subscriptions.json`: after a restart of the bot, the counts windows open again by themselves. A bot on another PC, even one on the same database, keeps its own list, and what you add or remove here does not change it. The first start after the update shows the list the two PCs shared before; remove the other PC's windows once, and from then on each PC's list is its own. Deleting the file, with the bot stopped, brings back that shared list from before the update once.
 
 Changes on this tab reach every dashboard connected to the bot.
 
@@ -324,6 +324,8 @@ To change how many it shows:
 1. In the Admin window, click the **Dashboard Config** tab.
 2. Under **Recent Encounter Count**, type a number from 1 to 100.
 3. Click **Update**.
+
+The count is this PC's own.
 
 Every encounter ever recorded is kept in the database; see [Your data](06-your-data.md).
 
