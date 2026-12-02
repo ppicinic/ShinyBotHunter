@@ -376,7 +376,8 @@ namespace ShinyBotHunter.Service
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
             if (generated is { Modality: Modality.Headbutt })
             {
-                await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep);
+                SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep);
+                leg = leg with { EncounterParams = leg.EncounterParams with { TreeKind = kind, TreeLocation = kind is null ? null : generated.Id } };
             }
             return (leg, anchor, lead);
         }
