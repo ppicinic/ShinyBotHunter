@@ -1,7 +1,7 @@
 # Spec: dashboard subscriptions and the recent count per PC
 
-Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"). Both tasks built on `feature/subscriptions-per-pc` (#736, PR #738; #737); the end-of-feature QA has not run yet. Not merged to main. Read "As built" first.
-Last updated: 2026-12-01
+Status: Approved by the owner on 2026-12-01 ("Approve, go ahead"). Both tasks built on `feature/subscriptions-per-pc` (#736, PR #738; #737, PR #739); the end-of-feature QA passed on 2026-12-02 (see Evidence). The two-PC check by hand is still owed. Not merged to main. Read "As built" first.
+Last updated: 2026-12-02
 Owner: Phil
 Related: issue #729, [appearance per PC](appearance-per-pc.md) (the same move for `appearance`, epic #478; its Open question 2 is this spec), [the dashboard guide page](../guide/03-dashboard.md), [storage decision](../decisions/global.md)
 
@@ -136,10 +136,23 @@ One task, size S to M: `AdminService.cs`, `MongoDashboardConfigDao.cs`, the file
 1. **Two tasks, not one.** The plan for one task came to 14 files, over the tripwire, so the orchestrator split it: #736 the backend and its tests, #737 the QA code and every doc edit.
 2. **Files the spec did not list.** `HeadbuttAvailabilityTests.cs`, `HuntPlanRunTests.cs` and `StaticEncounterRunTests.cs` each got one inserted constructor argument for the new load seam (#736). `ShinyBotHunter.Qa/dashboard/milestones.ts` and `dashboard-alive.spec.ts` changed (#737), because the teardown pulled subscriptions from the document and would have left every run's subscriptions in the PC's file.
 3. **A member missing from a hand-edited file is not "cannot be read"** (#736, Q4). A missing `game` loads as HGSS, a missing `recentEncounterCount` as 0, a missing `followsHunt` as false and a missing `gameFileName` as null. The bot always writes every member, so only a hand-edit that deletes one gets here. SP-5's nulls are caught.
-4. **The 2026-12-01 `dashboard-alive` failure**, read from the code and not yet confirmed on a run: its reset unsubscribed each pushed subscription without `followsHunt`, so the dev PC's follows-the-hunt card was matched as a fixed card, stayed, and kept its counts window open. The reset now passes `followsHunt`.
+4. **The 2026-12-01 `dashboard-alive` failure**, read from the code and confirmed by the passing run of 2026-12-02: its reset unsubscribed each pushed subscription without `followsHunt`, so the dev PC's follows-the-hunt card was matched as a fixed card, stayed, and kept its counts window open. The reset now passes `followsHunt`.
 5. **`dashboard-alive` now keeps the PC's subscriptions.** Before, its reset removed every subscription on the dev PC and its `finally` removed only its own two, so each run lost the owner's windows. It now puts `subscriptions.json` back after the run, which also keeps the recent count; its two unsubscribe calls in `finally` are gone.
 6. **SP-4 has no test of its own**: the existing `DefaultsBeforeAnyChange` already asserts that no file and no document give no subscriptions, count 10 and no save.
 7. **`[BsonIgnoreIfDefault]` on `GamePhase.followsHunt` stays**, though nothing writes a `GamePhase` to MongoDB now: it still describes how an old document's card reads.
+
+## Evidence
+
+End-of-feature QA on the feature tip `c161579`, 2026-12-02, on the dev PC against the dev database. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/` and are not committed.
+
+| Scenario | Result | Run folder | What it showed |
+|---|---|---|---|
+| `dashboard-alive` | Pass, 2.5 min | `20261202-184700-dashboard-alive` | The reset step that failed on 2026-12-01 passes; subscriptions open their windows and are back after the restarts; `subscriptions.json` was put back as found (327 bytes). |
+| `hgss-plan-ending` (`end`) | Pass, 0.8 min | `20261202-184932-hgss-route33-dashboard` | The frame's teardown removed the run's follows-the-hunt subscription (`QA Done` on `HG-Ending`) from `subscriptions.json`. |
+
+Not shown by a run: the one-time copy from the MongoDB document on a PC with no file (covered by the backend tests only), and the two-PC check, which is by hand on the owner's machines and has not been done.
+
+A first `dashboard-alive` run on 2026-12-01 was stopped partway on the owner's word, before its restore step; it left the dev PC's `subscriptions.json` holding its two test windows, which the passing run then kept as the state it found.
 
 ## Open questions
 
@@ -150,3 +163,4 @@ None beyond the four defaults.
 - 2026-12-01: drafted from issue #729 on the owner's "Start 729".
 - 2026-12-01: approved by the owner with the go-ahead to build.
 - 2026-12-01: built on the feature branch (#736, PR #738; #737); As built and What diverged added. End-of-feature QA not run yet.
+- 2026-12-02: end-of-feature QA passed (`dashboard-alive`, `hgss-plan-ending` end); Evidence added.
