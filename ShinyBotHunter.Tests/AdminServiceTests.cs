@@ -347,6 +347,87 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task SubscriptionsFileRoundTrips()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(folder, "sub", "subscriptions.json");
+            try
+            {
+                var saved = new DashboardConfig([
+                    new GamePhase(GameFlavor.HGSS, "Route 32", "HG-TimeMove"),
+                    new GamePhase(GameFlavor.HGSS, "Johto Starters", null),
+                    new GamePhase(GameFlavor.RS, "Route 101", "Ruby") { followsHunt = true },
+                ])
+                {
+                    RecentEncounterCount = 25,
+                    Appearance = new Appearance { Default = new ThemeChoice { Theme = "ruby" } },
+                };
+                var file = new SubscriptionsFile(path, NullLogger.Instance);
+
+                await file.SaveAsync(saved);
+                DashboardConfig? loaded = await file.LoadAsync();
+
+                JsonObject json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+                Assert.Equal(["gamePhases", "recentEncounterCount"], json.Select(member => member.Key));
+                Assert.Equal("HGSS", (string?)json["gamePhases"]![0]!["game"]);
+                Assert.Equal(saved.GamePhases, loaded!.GamePhases);
+                Assert.Equal(saved.GamePhases.Select(gp => gp.followsHunt), loaded.GamePhases.Select(gp => gp.followsHunt));
+                Assert.Equal(25, loaded.RecentEncounterCount);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task MissingSubscriptionsFileLoadsNull()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(folder, "subscriptions.json");
+
+            DashboardConfig? loaded = await new SubscriptionsFile(path, NullLogger.Instance).LoadAsync();
+
+            Assert.Null(loaded);
+            Assert.False(Directory.Exists(folder));
+        }
+
+        [Theory]
+        [InlineData("""{"gamePhases":[{"game":"HGSS","pha""")]
+        [InlineData("null")]
+        [InlineData("{}")]
+        [InlineData("""{"gamePhases":null,"recentEncounterCount":25}""")]
+        [InlineData("""{"gamePhases":[null],"recentEncounterCount":25}""")]
+        [InlineData("""{"gamePhases":[{"game":"HGSS","phase":null,"gameFileName":null,"followsHunt":false}],"recentEncounterCount":25}""")]
+        [InlineData("""{"gamePhases":[{"game":"HGSS","gameFileName":null,"followsHunt":false}],"recentEncounterCount":25}""")]
+        [InlineData("""{"gamePhases":[],"recentEncounterCount":null}""")]
+        public async Task UnreadableSubscriptionsFileLoadsDefaultsAndIsLeftAlone(string text)
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(folder, "subscriptions.json");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                File.WriteAllText(path, text);
+                var logger = new RecordingLogger();
+
+                DashboardConfig loaded = (await new SubscriptionsFile(path, logger).LoadAsync())!;
+
+                Assert.Empty(loaded.GamePhases);
+                Assert.Equal(10, loaded.RecentEncounterCount);
+                Assert.Equal(text, File.ReadAllText(path));
+                var entry = Assert.Single(logger.Entries);
+                Assert.Equal(LogLevel.Warning, entry.Level);
+                Assert.Contains(path, entry.Message);
+                Assert.True(entry.Exception == null || entry.Exception is JsonException);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
         public async Task EachChangeSavesOnlyItsStore()
         {
             List<DashboardConfig> pushes = [];
