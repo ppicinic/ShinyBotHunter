@@ -28,19 +28,22 @@ namespace ShinyBotHunter.Milestones
             => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
 
         // FR-27 and FR-28: each slot species' share now, the reason a share is zero, and the survive share. Live, the inputs the
-        // decision last read; otherwise the last-seen time of day with no Repel and no lead. Null with no rate rule, on headbutt
-        // (the tree the bot faces is not known), on a static location (its one row is the whole table, FR-11), and when never seen
+        // decision last read; otherwise the last-seen time of day with no Repel and no lead. On headbutt the condition is the kind
+        // of the tree last hunted, only when that hunt was at this milestone's location (HS-4, HS-5). Null with no rate rule, on
+        // headbutt with no kind known there, on a static location (its one row is the whole table, FR-11), and when never seen
         // on a milestone whose slots depend on the time of day.
         internal static (IReadOnlyDictionary<int, (double Share, string? Reason)> Species, double Survive)? Shares(Milestone m,
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates,
             (RateInputs Inputs, bool Live)? seen)
         {
             SlotCondition[] timed = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night, SlotCondition.NightFishing];
-            if (rates is null || m.Modality is Modality.Headbutt or Modality.Static || (seen is null && m.Slots.Any(s => timed.Contains(s.Condition))))
+            SlotCondition? kind = seen?.Inputs.TreeLocation == m.Id ? seen?.Inputs.TreeKind : null;
+            if (rates is null || m.Modality is Modality.Static || (m.Modality is Modality.Headbutt && kind is null)
+                || (seen is null && m.Slots.Any(s => timed.Contains(s.Condition))))
             {
                 return null;
             }
-            SlotCondition cond = seen?.Inputs.Hour is int h ? Plan.TimeOfDay(h) : SlotCondition.None;
+            SlotCondition cond = kind ?? (seen?.Inputs.Hour is int h ? Plan.TimeOfDay(h) : SlotCondition.None);
             RateInputs? live = seen is { Live: true } l ? l.Inputs : null;
             var (shares, survive) = live is null
                 ? rates(m, cond, null, 0, 1, false)
