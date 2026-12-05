@@ -288,6 +288,8 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
             }
             var started = await entry.Create(this, args, pos);
+            // PC-2: a Run or Resume on a bot ends the held phase counts of its game file.
+            if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
             // FR-39b: a hunt that started on a game file moves that file's follows-the-hunt card to its milestone.
             if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;

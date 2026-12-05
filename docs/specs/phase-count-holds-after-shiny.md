@@ -1,6 +1,6 @@
 # Spec: the phase count holds after a shiny
 
-Status: Approved by the owner, 2026-12-05. Not implemented.
+Status: Approved by the owner, 2026-12-05. Implemented 2026-12-05 (task #743).
 Last updated: 2026-12-05
 Owner: Phil
 Related: [count queries](count-queries.md) (where `PhaseCount` is defined and loaded).
@@ -97,6 +97,14 @@ Nothing added: no package, interface, config key, store or folder. No emulator i
 
 None.
 
+## As built
+
+As designed, with two details:
+
+- A failed dashboard push after a release is logged with the game, game file and milestone and does not fail the press, as `AdminService.FollowHuntAsync` does for its card.
+- `HeadbuttAvailabilityTests`' stub provider registers a `PokemonPersistenceService`, because a start in that test now reaches the release.
+
 ## Changelog
 
 - 2026-12-05: drafted from the spike; approved by the owner the same day.
+- 2026-12-05: implemented (#743); As built added.

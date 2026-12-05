@@ -68,7 +68,9 @@ namespace ShinyBotHunter.Tests
             // A start moves the follows-the-hunt card, so the provider needs an AdminService; nothing here watches it.
             var admin = new AdminService(_ => Task.CompletedTask, () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(admin).BuildServiceProvider();
+            // A start releases held phase counts, so the provider needs a PokemonPersistenceService; with no cache loaded it does nothing.
+            var persistence = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
             var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
