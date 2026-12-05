@@ -156,7 +156,7 @@ namespace ShinyBotHunter.Tests
         {
             var cache = PokemonPersistenceService.BuildGameCache(
                 new List<CountRow> { new("P1", "F1", "a", 1, 10, 0) },
-                new List<ProgressRow> { new("P1", null, 10), new("P1", "F1", 10) },
+                new List<ProgressRow> { new("P1", null, 10, false), new("P1", "F1", 10, false) },
                 new List<CaughtPokemon>());
             // A default PokemonData has ShinyValue 0: shiny by its bytes, but it failed the legality check.
             var encounter = new PersistPokemonData()
@@ -177,6 +177,7 @@ namespace ShinyBotHunter.Tests
             AssertCounts(cache.GameLevelCache["F1"].AllPokemonCounts, 11, 0, 0);
             AssertCounts(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PokemonEncounterCache["a"], 11, 0, 0);
             Assert.Equal(11, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.False(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Release());
             var row = new PersistPokemonDataDao(encounter);
             Assert.False(row.IsShiny);
             Assert.Equal(0, row.ShinyValue);
@@ -193,9 +194,9 @@ namespace ShinyBotHunter.Tests
             };
             var progress = new List<ProgressRow>
             {
-                new("P1", null, 5),
-                new("P1", "F1", 2),
-                new("P1", "F2", 3),
+                new("P1", null, 5, false),
+                new("P1", "F1", 2, false),
+                new("P1", "F2", 3, false),
             };
 
             var cache = PokemonPersistenceService.BuildGameCache(counts, progress, new List<CaughtPokemon>());
@@ -205,6 +206,38 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(3, cache.GameLevelCache["F2"].PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(0, cache.PhaseEncounterCache["P2"].PhaseCount);
             Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
+        }
+
+        [Fact]
+        public void BuildGameCache_HeldRow_LoadsHeld()
+        {
+            var progress = new List<ProgressRow>
+            {
+                new("P1", "F1", 16, true),
+                new("P1", null, 16, true),
+                new("P2", "F1", 10, false),
+            };
+            var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), progress, new List<CaughtPokemon>());
+            // TID 100 keeps ShinyValue at 100: not a shiny.
+            PersistPokemonData Encounter(string milestone) => new()
+            {
+                PokemonData = new PokemonData() { FormCode = "a", Species = 1, TID = 100 },
+                Game = GameFlavor.HGSS,
+                Phase = milestone,
+                GameFileName = "F1"
+            };
+            PokemonPersistenceService.EnsureKeys(cache, new CacheLoadRequest(new List<PersistPokemonData> { Encounter("P1"), Encounter("P2") }));
+
+            Assert.Equal(16, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(16, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(10, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
+
+            cache.Increment(Encounter("P1"));
+            cache.Increment(Encounter("P2"));
+
+            Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(11, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
         }
 
         [Fact]

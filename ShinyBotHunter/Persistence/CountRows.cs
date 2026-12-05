@@ -4,5 +4,5 @@ namespace ShinyBotHunter.Persistence
     public record CountRow(string Milestone, string GameFileName, string FormCode, int Species, long Encounters, long ShinyEncounters);
 
     // Encounters since the last shiny. GameFileName null is the phase across all ROM copies.
-    public record ProgressRow(string Milestone, string? GameFileName, int SinceLastShiny);
+    public record ProgressRow(string Milestone, string? GameFileName, int SinceLastShiny, bool Held);
 }

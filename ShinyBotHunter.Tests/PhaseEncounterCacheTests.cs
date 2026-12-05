@@ -1,0 +1,153 @@
+using ShinyBotHunter.Macro;
+using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Service;
+
+namespace ShinyBotHunter.Tests
+{
+    public class PhaseEncounterCacheTests
+    {
+        // A default PokemonData has ShinyValue 0 and reads as shiny; TID 100 keeps ShinyValue at 100.
+        private static PersistPokemonData Encounter(string milestone, string gameFileName, bool shiny) => new()
+        {
+            PokemonData = shiny ? new PokemonData() { FormCode = "a", Species = 1 } : new PokemonData() { FormCode = "a", Species = 1, TID = 100 },
+            Game = GameFlavor.HGSS,
+            Phase = milestone,
+            GameFileName = gameFileName
+        };
+
+        private static GameEncounterCache Build(List<ProgressRow> progress, params PersistPokemonData[] keys)
+        {
+            var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), progress, new List<CaughtPokemon>());
+            PokemonPersistenceService.EnsureKeys(cache, new CacheLoadRequest(keys.ToList()));
+            return cache;
+        }
+
+        [Fact]
+        public void Increment_Shiny_AddsOneAndHoldsBothCounts()
+        {
+            var shiny = Encounter("P1", "F1", true);
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 1233, false), new("P1", null, 1233, false) }, shiny);
+
+            cache.Increment(shiny);
+
+            Assert.Equal(1234, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(1234, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.True(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Release());
+            Assert.True(cache.PhaseEncounterCache["P1"].Release());
+        }
+
+        [Fact]
+        public void Increment_AfterShiny_StartsNewPhaseAtOne()
+        {
+            var shiny = Encounter("P1", "F1", true);
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 1233, false), new("P1", null, 1233, false) }, shiny);
+
+            cache.Increment(shiny);
+            cache.Increment(Encounter("P1", "F1", false));
+
+            Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.False(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Release());
+            Assert.False(cache.PhaseEncounterCache["P1"].Release());
+        }
+
+        [Fact]
+        public void Increment_ShinyOnHeldCount_HoldsAgainAtOne()
+        {
+            var shiny = Encounter("P1", "F1", true);
+            var cache = Build(new List<ProgressRow>(), shiny);
+
+            cache.Increment(shiny);
+            cache.Increment(shiny);
+
+            var phase = cache.GameLevelCache["F1"].PhaseEncounterCache["P1"];
+            Assert.Equal(1, phase.PhaseCount);
+            Assert.True(phase.Release());
+            Assert.Equal(0, phase.PhaseCount);
+        }
+
+        [Fact]
+        public void ReleaseHeld_HeldOnAnyMilestone_GoesToZero()
+        {
+            var shinyP1 = Encounter("P1", "F1", true);
+            var shinyP2 = Encounter("P2", "F1", true);
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 40, false), new("P1", null, 40, false) }, shinyP1, shinyP2);
+            cache.Increment(shinyP1);
+            cache.Increment(shinyP2);
+
+            var released = cache.ReleaseHeld("F1");
+
+            Assert.Equal(new[] { "P1", "P2" }, released.Order());
+            Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(0, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
+            Assert.Equal(0, cache.PhaseEncounterCache["P2"].PhaseCount);
+
+            cache.Increment(Encounter("P1", "F1", false));
+
+            Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
+        }
+
+        [Fact]
+        public void ReleaseHeld_NotHeld_LeavesCount()
+        {
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 500, false), new("P1", null, 500, false) }, Encounter("P1", "F1", false));
+
+            var released = cache.ReleaseHeld("F1");
+
+            Assert.Empty(released);
+            Assert.Equal(500, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(500, cache.PhaseEncounterCache["P1"].PhaseCount);
+        }
+
+        [Fact]
+        public void ReleaseHeld_FileWithNoNode_ReleasesNothing()
+        {
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 500, true), new("P1", null, 500, true) }, Encounter("P1", "F1", true));
+
+            Assert.Empty(cache.ReleaseHeld("F9"));
+            Assert.Equal(500, cache.PhaseEncounterCache["P1"].PhaseCount);
+        }
+
+        [Fact]
+        public void TwoFiles_AllFilesCount_ReleasedByOtherFilesEncounter()
+        {
+            var shinyF1 = Encounter("P1", "F1", true);
+            var encounterF2 = Encounter("P1", "F2", false);
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 9, false), new("P1", "F2", 20, false), new("P1", null, 29, false) }, shinyF1, encounterF2);
+            cache.Increment(shinyF1);
+
+            cache.Increment(encounterF2);
+
+            Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(10, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(21, cache.GameLevelCache["F2"].PhaseEncounterCache["P1"].PhaseCount);
+
+            Assert.Equal(new[] { "P1" }, cache.ReleaseHeld("F1"));
+
+            Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
+        }
+
+        [Fact]
+        public void TwoFiles_AllFilesCount_ReleasedByFindersPress()
+        {
+            var shinyF1 = Encounter("P1", "F1", true);
+            var cache = Build(new List<ProgressRow> { new("P1", "F1", 9, false), new("P1", "F2", 20, false), new("P1", null, 29, false) }, shinyF1);
+            cache.Increment(shinyF1);
+
+            Assert.Empty(cache.ReleaseHeld("F2"));
+            Assert.Equal(30, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(20, cache.GameLevelCache["F2"].PhaseEncounterCache["P1"].PhaseCount);
+
+            Assert.Equal(new[] { "P1" }, cache.ReleaseHeld("F1"));
+
+            Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(0, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(20, cache.GameLevelCache["F2"].PhaseEncounterCache["P1"].PhaseCount);
+        }
+    }
+}
