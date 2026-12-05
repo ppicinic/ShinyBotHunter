@@ -286,7 +286,7 @@ A counts window opens for that milestone, and it is listed under **Active Subscr
 
 The window's header shows the game file (or the game), the milestone, **Encounters** (every encounter filed under the milestone) and, once there is one, the number of shinies met under it (✨). Its footer shows **Phase** and **Rate** (encounters an hour), with `—` until there is a number.
 
-**Phase** is the encounters since the milestone's last shiny, on that game file or, with **No game file**, across all of them. A shiny counts as the last encounter of its phase, so after a shiny the window keeps that phase's length, for example 1,234. It goes back to 0 when you press **Run** (any action) or **Resume** on that game file's bot, or becomes 1 at the next encounter on the milestone, whichever comes first. A Run after a cancel keeps the count. After a backend restart a phase that ended in a shiny shows its length again until the next encounter.
+**Phase** is the encounters since the milestone's last shiny, on that game file or, with **No game file**, across all of them. A shiny counts as the last encounter of its phase, so after a shiny the window keeps that phase's length, for example 1,234. It goes back to 0 when you press **Run** (any action) or **Resume** on that game file's bot, or becomes 1 at the next encounter on the milestone, whichever comes first. A window with **No game file** goes back to 0 at the press on the bot of a game file that found a shiny on the milestone, or becomes 1 at the next encounter on the milestone from any game file. A Run after a cancel keeps the count. After a backend restart a phase that ended in a shiny shows its length again until the next encounter.
 
 A window with a game file, on a milestone with a location, shows more:
 

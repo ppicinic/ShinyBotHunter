@@ -1,6 +1,6 @@
 # Spec: the phase count holds after a shiny
 
-Status: Approved by the owner, 2026-12-05. Implemented 2026-12-05 (task #743).
+Status: Approved by the owner, 2026-12-05. Implemented 2026-12-05 (task #743, PR #744) on `feature/phase-count-holds-after-shiny`.
 Last updated: 2026-12-05
 Owner: Phil
 Related: [count queries](count-queries.md) (where `PhaseCount` is defined and loaded).
@@ -103,8 +103,16 @@ As designed, with two details:
 
 - A failed dashboard push after a release is logged with the game, game file and milestone and does not fail the press, as `AdminService.FollowHuntAsync` does for its card.
 - `HeadbuttAvailabilityTests`' stub provider registers a `PokemonPersistenceService`, because a start in that test now reaches the release.
+- PC-4 says the milestone's count across all game files is released by the press "on the game file that found the shiny". As built, and as the Design section says, it is released by any press that releases a held count of that milestone on its game file; the count does not remember which game file found its shiny. The two differ in one sequence: file A finds a shiny and waits, file B finds a shiny on the same milestone (the all-files count is now held at 1 for B's phase), and A's press sets the all-files count to 0. The reviewer raised it; it is left as built for the owner to correct.
+
+## Evidence
+
+- `Scripts/ci-local.ps1`: pass, 8 of 8 steps, 1885 tests, on the task tip `7d43e13` (coder and reviewer, separately) and on the feature tip.
+- The load query as merged, run read-only on the local encounter log (localhost) on 2026-12-05 beside the query on `main`, both games and both groupings: 86 groups whose last row is not a shiny, all 86 the same number as before; 7 groups whose last row is a shiny, none of which returned a row before, now 1 to 16 and held. The spike's figures above were 60 and 5; the difference in the group totals was not looked into.
+- No emulator run, by the spec. The release on a press (`ReleaseHeldPhasesAsync` and the line in `BotService`) is covered by review and by the cache tests under it, not by a test of its own.
 
 ## Changelog
 
 - 2026-12-05: drafted from the spike; approved by the owner the same day.
 - 2026-12-05: implemented (#743); As built added.
+- 2026-12-05: PR number, the PC-4 note in As built, and Evidence added at close-out.
