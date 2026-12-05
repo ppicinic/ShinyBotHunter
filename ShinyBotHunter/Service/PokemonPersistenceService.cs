@@ -95,6 +95,25 @@ namespace ShinyBotHunter.Service
             }
         }
 
+        // PC-2: a Run or Resume on this game file ends its finished phases. A game whose cache is not loaded is skipped:
+        // no card shows it, and its load marks the counts held, so the next encounter starts them at 1 (PC-3).
+        public async Task ReleaseHeldPhasesAsync(GameFlavor game, string gameFileName)
+        {
+            if (!gameCache.TryGetValue(game, out var cache)) return;
+            foreach (var milestone in cache.ReleaseHeld(gameFileName))
+            {
+                // A dashboard card never fails a hunt: the press has already started it, so a failed push is logged.
+                try
+                {
+                    await NotifyEncountersAsync(game, milestone, gameFileName);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Releasing the held phase count of {Game} {GameFile} {Milestone} was not pushed to the dashboard", game, gameFileName, milestone);
+                }
+            }
+        }
+
         public void SubscribeToNotifications(INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse> notify)
         {
             this.notifies.Add(notify);
