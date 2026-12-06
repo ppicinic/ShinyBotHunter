@@ -27,7 +27,7 @@ Stop and report, whatever was approved, if: a check fails, `main` moved under yo
 
 ## 0. Can this PC build a release?
 
-Check this first, so the run does not stop after the tag is already public. `Scriptsuild-release.ps1` needs all of:
+Check this first, so the run does not stop after the tag is already public. `Scripts\build-release.ps1` needs all of:
 
 - the fork's files in `ApiHawk\lib` (`Test-Path ApiHawk\lib\EmuHawk.exe`);
 - the .NET 10 SDK and the `dotnet-ef` tool (`dotnet ef --version`);
@@ -147,7 +147,7 @@ The files must be built from the tagged commit, and the script names them from t
 2. Run, from the repository folder:
 
    ```
-   powershell -NoProfile -ExecutionPolicy Bypass -File Scriptsuild-release.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\build-release.ps1
    ```
 
    It takes several minutes; run it in the background if your shell has a time limit. It ends with `Release assets in <repo>
