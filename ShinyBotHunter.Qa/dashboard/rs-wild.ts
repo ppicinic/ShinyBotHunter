@@ -617,7 +617,7 @@ const owned = (flags: Buffer, national: number): boolean => ((flags[(national - 
 const MUDKIP = 258
 const WURMPLE = 265
 const START_MENU = /\[StartMenu\] Start menu: .*; SAVE is at position (\d+)\.\s*$/
-const FOUND_POKEMON = /Found pokemon: (True|False)\s*$/
+export const FOUND_POKEMON =/Found pokemon: (True|False)\s*$/
 
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 function mongo(uri: string, script: string): any {
