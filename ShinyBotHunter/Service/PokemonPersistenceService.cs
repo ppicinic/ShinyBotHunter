@@ -569,7 +569,7 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // MC-3a: the counts go first, so a reader that sees the wait ended also sees the catch counted.
+        // MC-3a: this milestone's counts go first, then the wait ends. The row counts the card's missed number reads go up after this returns, so a load in between reads one miss too many until the catch's push replaces it.
         internal void Increment(CaughtPokemon caughtPokemon, PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(caughtPokemon, encounter);

@@ -1,6 +1,6 @@
 # Spec: the missed count waits for the catch check
 
-Status: Implemented (#751). Approved by the owner, 2026-12-06 ("Yes, write the spec", with the three defaults below as proposed).
+Status: Implemented 2026-12-06 (task #751, PR #752) on `feature/missed-count-waits`. Approved by the owner, 2026-12-06 ("Yes, write the spec", with the three defaults below as proposed).
 Last updated: 2026-12-06
 Owner: Phil
 Related: [the phase count holds after a shiny](phase-count-holds-after-shiny.md) (the held count this builds on), [count queries](count-queries.md).
@@ -106,8 +106,17 @@ None.
 - `GameEncounterCache.EndWait` looks the game file's node up with `TryGetValue`: a game file with no node (possible after a restart) has nothing waiting, and nothing ends.
 - MC-5 as built: the all-files count's wait ends at any game file's encounter (c) and at any catch on the milestone (a), but at a catch check (b) only when that check ended a wait on its own game file's count, as a held count is released. A check on a game file with nothing waiting, such as a Resume after a wipe, does not end another file's shiny on the all-files card.
 - Wishmaker Jirachi logs its encounter under the game file and records its catch under `<game file>-WISHMKR`. Its catch ends the all-files wait, but the game file's card keeps the shiny waiting, and reads one miss fewer, until the next Jirachi encounter on that file or a restart. Before this change that card read "(1 missed)" for good. Left as is.
+- One waiting shiny per count has one case where the all-files card is early: game file A's shiny is waiting, then game file B meets a shiny on the same milestone, so the all-files wait is now B's. A's catch check then ends the all-files wait before B's own check. It needs two bots parked on shinies of one milestone at once. The reviewer raised it; accepted.
+- A dashboard load that runs in the instant a catch is being counted can read one miss too many until the catch's own push replaces it. Every count on the card can be off this way already; accepted, no reordering.
+
+## Evidence
+
+- `Scripts/ci-local.ps1`: pass, 8 of 8 steps, on the task tip `9b72031` (coder and reviewer, separately; 1894 backend tests, 182 dashboard tests) and on the feature tip.
+- MC-4, the order behind the catch on Resume, has no test of its own: the persistence service's catch loop cannot run in a test without the Mongo DAO. The reviewer traced it through `OrchestratorEvent`'s Resume and the catch channel's one consumer.
+- No emulator run has been made. The check on an emulator is: park on a shiny, catch it, press Resume (the row never reads a new miss); park on a shiny, run from it, press Resume (the miss appears after the check).
 
 ## Changelog
 
 - 2026-12-06: written from the owner's request; the three defaults accepted the same day.
 - 2026-12-06: implemented (#751); status and As built.
+- 2026-12-06: PR number, two accepted cases in As built, and Evidence added at close-out.
