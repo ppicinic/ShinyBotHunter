@@ -1,7 +1,7 @@
 # Count Queries Spec
 
 Status: Implemented 2026-10-21 (plan phase 3, epic #67) with the divergences in the Implementation section
-Last updated: 2026-10-21
+Last updated: 2026-12-05
 Related: [Code review 2026-10, section 1](../reviews/2026-10-code-review.md#1-query-performance-slow-first-load-of-counts), [Improvement plan, phase 3](../plans/2026-10-cleanup-and-hardening.md), [Decisions](../decisions/global.md)
 
 ## Summary
@@ -46,7 +46,7 @@ GameEncounterCache
   PhaseEncounterCache[phase]
     AllPokemonCounts                      totals for the phase
     PokemonEncounterCache[key]            per Pokemon key within the phase
-    PhaseCount                            encounters since the last shiny in the phase
+    PhaseCount                            encounters in the phase since the last shiny; after a shiny, that phase's length, the shiny included, until Run/Resume on the game file or the next encounter
   LatestEncounters                        last 20
   CaughtPokemon                           caught list
   GameLevelCache[gameFileName]            the same tree again, per ROM copy (no LatestEncounters)
@@ -82,7 +82,7 @@ The builder is a pure function `rows -> GameEncounterCache`, which is what the u
 
 ### Postgres: one phase-progress query per game
 
-`PhaseCount` is "encounters in this phase since its last shiny", for the phase across all ROM copies and for each ROM copy. One query gives both:
+`PhaseCount` is "encounters in this phase since its last shiny", for the phase across all ROM copies and for each ROM copy; since 2026-12-05, after a shiny it is that phase's length, the shiny included, until Run/Resume on the game file or the next encounter, and a group whose last row is a shiny loads that way ([phase-count-holds-after-shiny.md](phase-count-holds-after-shiny.md)). One query gives both (the 2026-10 design as written then):
 
 ```sql
 WITH last_shiny AS (
@@ -149,7 +149,7 @@ The static semaphore becomes one `SemaphoreSlim` per game (or one global, held o
 
 ```
 Task<List<CountRow>>      GetCountsAsync(GameFlavor game);          // grouped counts
-Task<List<ProgressRow>>   GetPhaseProgressAsync(GameFlavor game);   // since-last-shiny, per phase and per phase+file
+Task<List<ProgressRow>>   GetPhaseProgressAsync(GameFlavor game);   // phase count (held after a shiny), per phase and per phase+file
 Task<List<PokemonData>>   GetLatestEncounters(GameFlavor game);     // unchanged
 Task<double>              GetEncountersPerHour(GameFlavor game, string phase, string? gameFileName);
 void Init(); Task WriteToQueueAsync(...)                            // unchanged
@@ -185,7 +185,9 @@ Shipped as plan rows 3.2 to 3.5 under epic #67 (PRs #94, #101, #104). Divergence
 - Caught documents without a `GameFileName` (written before May 2026) count at the game, phase and form levels and create no per-ROM-copy node, as the old loaders did.
 - Phase progress is one statement with `UNION ALL` for the two groupings, because `GROUPING SETS` would apply one "since last shiny" filter to both.
 - Measurement on the local QA database (2M synthetic rows, 366 chunks): the grouped query ran in 850 ms before and after the index (planner kept seq scans; 353 ms index-only with `enable_seqscan = off`); a cold phase load went from 18.6 s to 5.2 s and a warm load is about 40 ms. FR-3 is measured by the owner on the real database.
+- 2026-12-05: `ProgressRow.Held`; a group whose last row is a shiny loads held with the length of the phase that shiny ended ([phase-count-holds-after-shiny.md](phase-count-holds-after-shiny.md)).
 
 ## Changelog
 - 2026-10-21: first draft from the review findings and the owner's direction (query shape over indexes alone; no cache invalidation).
 - 2026-10-21: implemented; divergences recorded in the Implementation section.
+- 2026-12-05: the phase count holds after a shiny (#743); the PhaseCount definition, the progress query's comment and an Implementation bullet updated.

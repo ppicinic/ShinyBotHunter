@@ -58,32 +58,50 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
 
         // One statement, two groupings: per ROM copy against that copy's last shiny, and per phase against the
         // last shiny across all copies. GROUPING SETS cannot do it because the since-filter differs per grouping.
+        // A group whose last row is its last shiny is Held and counts from the shiny before it, so that shiny is included.
         public async Task<List<ProgressRow>> GetPhaseProgressAsync(GameFlavor game)
         {
             using var context = await _contextFactory.CreateDbContextAsync();
             return await context.Database
                 .SqlQuery<ProgressRow>($@"
             WITH per_file AS (
-                SELECT ""Milestone"", ""GameFileName"", MAX(""Timestamp"") FILTER (WHERE ""IsShiny"") AS last_shiny_at
+                SELECT ""Milestone"", ""GameFileName"", MAX(""Timestamp"") AS last_at,
+                       MAX(""Timestamp"") FILTER (WHERE ""IsShiny"") AS last_shiny_at
                 FROM ""encounters""
                 WHERE ""Game"" = {(int)game}
                 GROUP BY 1, 2
             ), per_phase AS (
-                SELECT ""Milestone"", MAX(last_shiny_at) AS last_shiny_at
+                SELECT ""Milestone"", MAX(last_at) AS last_at, MAX(last_shiny_at) AS last_shiny_at
                 FROM per_file
                 GROUP BY 1
+            ), file_from AS (
+                SELECT l.""Milestone"", l.""GameFileName"", COALESCE(l.last_shiny_at = l.last_at, false) AS held,
+                       CASE WHEN l.last_shiny_at = l.last_at
+                            THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
+                                  WHERE s.""Game"" = {(int)game} AND s.""Milestone"" = l.""Milestone"" AND s.""GameFileName"" = l.""GameFileName""
+                                    AND s.""IsShiny"" AND s.""Timestamp"" < l.last_shiny_at)
+                            ELSE l.last_shiny_at END AS since
+                FROM per_file l
+            ), phase_from AS (
+                SELECT p.""Milestone"", COALESCE(p.last_shiny_at = p.last_at, false) AS held,
+                       CASE WHEN p.last_shiny_at = p.last_at
+                            THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
+                                  WHERE s.""Game"" = {(int)game} AND s.""Milestone"" = p.""Milestone""
+                                    AND s.""IsShiny"" AND s.""Timestamp"" < p.last_shiny_at)
+                            ELSE p.last_shiny_at END AS since
+                FROM per_phase p
             )
-            SELECT e.""Milestone"" AS ""Milestone"", e.""GameFileName"" AS ""GameFileName"", COUNT(*)::int AS ""SinceLastShiny""
+            SELECT e.""Milestone"" AS ""Milestone"", e.""GameFileName"" AS ""GameFileName"", COUNT(*)::int AS ""SinceLastShiny"", f.held AS ""Held""
             FROM ""encounters"" e
-            JOIN per_file l ON l.""Milestone"" = e.""Milestone"" AND l.""GameFileName"" = e.""GameFileName""
-            WHERE e.""Game"" = {(int)game} AND (l.last_shiny_at IS NULL OR e.""Timestamp"" > l.last_shiny_at)
-            GROUP BY 1, 2
+            JOIN file_from f ON f.""Milestone"" = e.""Milestone"" AND f.""GameFileName"" = e.""GameFileName""
+            WHERE e.""Game"" = {(int)game} AND (f.since IS NULL OR e.""Timestamp"" > f.since)
+            GROUP BY e.""Milestone"", e.""GameFileName"", f.held
             UNION ALL
-            SELECT e.""Milestone"", NULL, COUNT(*)::int
+            SELECT e.""Milestone"", NULL, COUNT(*)::int, p.held
             FROM ""encounters"" e
-            JOIN per_phase p ON p.""Milestone"" = e.""Milestone""
-            WHERE e.""Game"" = {(int)game} AND (p.last_shiny_at IS NULL OR e.""Timestamp"" > p.last_shiny_at)
-            GROUP BY 1")
+            JOIN phase_from p ON p.""Milestone"" = e.""Milestone""
+            WHERE e.""Game"" = {(int)game} AND (p.since IS NULL OR e.""Timestamp"" > p.since)
+            GROUP BY e.""Milestone"", p.held")
                 .ToListAsync();
         }
 

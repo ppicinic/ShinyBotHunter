@@ -35,7 +35,7 @@ namespace ShinyBotHunter.Service
          *          -> Pokemon
          *          -> All Pokemon
         **/
-        // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd and counts change only through Interlocked.
+        // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd; counts change through Interlocked, the phase count under its PhaseEncounterCache lock.
         private ConcurrentDictionary<GameFlavor, GameEncounterCache> gameCache = new();
 
         public PokemonPersistenceService(IEncounterDao encounterDao, MongoCaughtPokemonDao mongoCaughtPokemonDao, ILogger<PokemonPersistenceService> logger)
@@ -92,6 +92,25 @@ namespace ShinyBotHunter.Service
                 CacheLoadRequest request = await notify.BuildNotificationRequestAsync(gameEvent);
                 GameEncounterResponse rsp = await DashboardLoadRequestAsync(request);
                 await notify.NotifyAsync(rsp, gameEvent);
+            }
+        }
+
+        // PC-2: a Run or Resume on this game file ends its finished phases. A game whose cache is not loaded is skipped:
+        // no card shows it, and its load marks the counts held, so the next encounter starts them at 1 (PC-3).
+        public async Task ReleaseHeldPhasesAsync(GameFlavor game, string gameFileName)
+        {
+            if (!gameCache.TryGetValue(game, out var cache)) return;
+            foreach (var milestone in cache.ReleaseHeld(gameFileName))
+            {
+                // A dashboard card never fails a hunt: the press has already started it, so a failed push is logged.
+                try
+                {
+                    await NotifyEncountersAsync(game, milestone, gameFileName);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Releasing the held phase count of {Game} {GameFile} {Milestone} was not pushed to the dashboard", game, gameFileName, milestone);
+                }
             }
         }
 
@@ -242,7 +261,7 @@ namespace ShinyBotHunter.Service
                 GameEncounterCacheBase node = row.GameFileName == null
                     ? cache
                     : cache.GameLevelCache.GetOrAdd(row.GameFileName, _ => new GameEncounterCacheBase());
-                node.PhaseEncounterCache.GetOrAdd(row.Milestone, _ => new PhaseEncounterCache()).PhaseCount = row.SinceLastShiny;
+                node.PhaseEncounterCache.GetOrAdd(row.Milestone, _ => new PhaseEncounterCache()).Load(row.SinceLastShiny, row.Held);
             }
             return cache;
         }
@@ -395,6 +414,26 @@ namespace ShinyBotHunter.Service
             base.Increment(caughtPokemon, encounter);
             GameLevelCache[encounter.GameFileName].Increment(caughtPokemon, encounter);
         }
+
+        // PC-2: releases every held count of the game file and, for each, the milestone's all-files count if it is held.
+        // Returns the milestones released. A game file with no logged encounter and no card has no node, so nothing.
+        internal List<string> ReleaseHeld(string gameFileName)
+        {
+            var released = new List<string>();
+            if (!GameLevelCache.TryGetValue(gameFileName, out var fileNode))
+            {
+                return released;
+            }
+            foreach (var (milestone, phase) in fileNode.PhaseEncounterCache)
+            {
+                if (phase.Release())
+                {
+                    PhaseEncounterCache[milestone].Release();
+                    released.Add(milestone);
+                }
+            }
+            return released;
+        }
     }
 
     public class GameEncounterCacheBase
@@ -425,21 +464,51 @@ namespace ShinyBotHunter.Service
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
         public ConcurrentDictionary<string, PokemonCounts> PokemonEncounterCache { get; set; } = new();
+        // phaseCount and held: written by the persistence consumer loop (Increment) and by a Run or Resume request
+        // (Release), read by dashboard loads; read and written only under phaseLock, and nothing awaits inside it.
+        private readonly object phaseLock = new();
         private int phaseCount = 0;
-        public int PhaseCount { get => phaseCount; set => Interlocked.Exchange(ref phaseCount, value); }
+        // The last encounter counted here was a shiny: the count is a finished phase, kept until Release or the next Increment.
+        private bool held = false;
+        public int PhaseCount { get { lock (phaseLock) return phaseCount; } }
+
+        internal void Load(int count, bool isHeld)
+        {
+            lock (phaseLock)
+            {
+                phaseCount = count;
+                held = isHeld;
+            }
+        }
 
         internal void Increment(PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(encounter);
             PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(encounter);
             PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(encounter);
-            if (encounter.CountsAsShiny)
+            lock (phaseLock)
             {
-                PhaseCount = 0;
+                if (held)
+                {
+                    phaseCount = 0;
+                }
+                phaseCount++;
+                held = encounter.CountsAsShiny;
             }
-            else
+        }
+
+        // Ends a finished phase: a held count goes to 0. Returns whether it was held.
+        internal bool Release()
+        {
+            lock (phaseLock)
             {
-                Interlocked.Increment(ref phaseCount);
+                if (!held)
+                {
+                    return false;
+                }
+                phaseCount = 0;
+                held = false;
+                return true;
             }
         }
 
