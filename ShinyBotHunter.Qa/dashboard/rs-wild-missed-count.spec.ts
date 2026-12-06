@@ -45,21 +45,25 @@ async function readCard(page: Page): Promise<Card> {
 }
 
 // One card read, then the encounter lines after the shiny's (`after`): card first, so `after` 0 proves the sample had no next
-// encounter in it. Every 250 ms from before the Resume press to stop(); each distinct value goes to steps.log.
+// encounter in it. Every 250 ms from before the Resume press to stop(), and once more in stop(), after the caller's own read saw
+// the change, so the change is always in a sample; each distinct value goes to steps.log.
 type Sample = Card & { after: number }
 type Watcher = { stop: () => Promise<Sample[]> }
 function watch(page: Page, n: number): Watcher {
   const samples: Sample[] = []
   // Read and written on the test's one thread: the loop below and stop().
   let running = true
+  let last = ''
+  const take = async (): Promise<void> => {
+    const sample = { ...(await readCard(page)), after: encounters() - n }
+    samples.push(sample)
+    const value = JSON.stringify(sample)
+    if (value !== last) step(`card sample: ${value}`)
+    last = value
+  }
   const loop = (async () => {
-    let last = ''
     while (running) {
-      const sample = { ...(await readCard(page)), after: encounters() - n }
-      samples.push(sample)
-      const value = JSON.stringify(sample)
-      if (value !== last) step(`card sample: ${value}`)
-      last = value
+      await take()
       await sleep(250)
     }
   })()
@@ -70,6 +74,7 @@ function watch(page: Page, n: number): Watcher {
       running = false
       const failure = await done
       if (failure) throw failure
+      await take()
       step(`watcher stopped after ${samples.length} samples`)
       return samples
     }
@@ -167,9 +172,9 @@ test(`rs-wild-missed-count ${VARIANT}: the shiny ${VARIANT === 'catch' ? 'caught
         .toEqual([caughtBefore + 1, base.caught + 1, base.missed])
       const samples = await watcher.stop()
 
-      // MC-4: never a miss above the baseline. One below it is the moment between the catch's push and the end of the wait.
-      const off = samples.filter((s) => s.missed > base.missed || s.missed < base.missed - 1)
-      expect(off, `"MC-4": samples with missed outside ${base.missed - 1} to ${base.missed}, ${at}`).toEqual([])
+      // MC-4: every sample reads the baseline miss.
+      const off = samples.filter((s) => s.missed !== base.missed)
+      expect(off, `"MC-4": samples with missed other than ${base.missed}, ${at}`).toEqual([])
       await phaseChecks(cardPage, n, samples)
       await shotAll('04-recorded', pages)
       if (ended === 'Complete') await cancelBot(card)
