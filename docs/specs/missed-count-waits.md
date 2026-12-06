@@ -113,8 +113,12 @@ None.
 
 - `Scripts/ci-local.ps1`: pass, 8 of 8 steps, on the task tip `9b72031` (coder and reviewer, separately; 1894 backend tests, 182 dashboard tests) and on the feature tip.
 - MC-4, the order behind the catch on Resume, has no test of its own: the persistence service's catch loop cannot run in a test without the Mongo DAO. The reviewer traced it through `OrchestratorEvent`'s Resume and the catch channel's one consumer.
-- No emulator run has been made. The check on an emulator is: park on a shiny, catch it, press Resume (the row never reads a new miss); park on a shiny, run from it, press Resume (the miss appears after the check).
-- The QA scenario `rs-wild-missed-count` (#754) makes that check on `SA-Wild`, variants `catch` and `flee` (`QA_RS_VARIANT`); see [QA automation](qa-automation.md). Run folders: to be added when it has run.
+- The check on an emulator is: park on a shiny, catch it, press Resume (the row never reads a new miss); park on a shiny, run from it, press Resume (the miss appears after the check).
+- The QA scenario `rs-wild-missed-count` (#754) makes that check on `SA-Wild`, variants `catch` and `flee` (`QA_RS_VARIANT`); see [QA automation](qa-automation.md). It ran on 2026-12-06 on Sapphire, dev PC and local databases, on the scenario's tip `65dd6ff` (the feature's code plus the scenario); all four runs passed:
+  - `catch`, `qa-runs/20261206-220523-hgss-route33-dashboard`: missed 10 before the shiny, at Waiting, after the catch, at the Resume press and in all 82 samples of the card until the catch was recorded 18 s later (caught 9 to 10). Phase 0 at the press.
+  - `flee`, three runs in a row, `qa-runs/20261206-220103-`, `-220229-` and `-220357-hgss-route33-dashboard`: missed unchanged at Waiting and after the flee, then +1 (7 to 8, 8 to 9, 9 to 10) in the first sample after the Resume press, with `Found pokemon: False` logged. Phase 3 to 0 at the press.
+  - Two earlier runs on the scenario before its review fixes (`65dd6ff` changed only its asserts) also passed and have a composed video each (`combined.mp4`: card, Admin, emulator): `qa-runs/20261206-214727-` (`catch`) and `-214940-hgss-route33-dashboard` (`flee`).
+  - Not shown: the `flee` runs cannot tell the press from the catch check, which finishes about 0.2 s after it; the `catch` runs show the wait outlasting the press. MC-5 (two game files) and the Jirachi case were not run.
 
 ## Changelog
 
@@ -122,3 +126,4 @@ None.
 - 2026-12-06: implemented (#751); status and As built.
 - 2026-12-06: PR number, two accepted cases in As built, and Evidence added at close-out.
 - 2026-12-06: Evidence names the QA scenario `rs-wild-missed-count` (#754).
+- 2026-12-06: the scenario's run folders and results.
