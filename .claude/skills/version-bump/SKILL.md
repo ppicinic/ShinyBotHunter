@@ -150,8 +150,7 @@ The files must be built from the tagged commit, and the script names them from t
    powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\build-release.ps1
    ```
 
-   It takes several minutes; run it in the background if your shell has a time limit. It ends with `Release assets in <repo>
-elease:` and the two files with their sizes.
+   It takes several minutes; run it in the background if your shell has a time limit. It ends with `Release assets in <repo>\release:` and the two files with their sizes.
 3. Check both files exist in `release\`, carry the new version in their names, and are not a few bytes long. An older version's files may still be in that folder; use only the two for this version. Nothing under `release\` is committed.
 
 If the build fails, stop: the tag is already public, so report that the version is tagged but has no release files, with the error.
