@@ -77,8 +77,13 @@ namespace ShinyBotHunter.BotEvents
             // back to it lets that leg carry on instead of spinning on a state nothing handles.
             if(state.State.Count > 0 && state.State.Peek() == EventState.Resume)
             {
-                await ResumeAsync(state, () => CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState),
-                    TrainerResumeStale, cancellationToken);
+                await ResumeAsync(state, async () =>
+                {
+                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState)) return false;
+                    // MC-3b, MC-4: queued after the check, so it runs behind any catch the check queued.
+                    await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
+                    return true;
+                }, TrainerResumeStale, cancellationToken);
             }
             if(state.State.Count > 0 && state.State.Peek() == EventState.Init)
             {

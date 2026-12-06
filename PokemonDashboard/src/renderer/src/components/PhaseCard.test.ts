@@ -186,4 +186,31 @@ describe('phaseCardRows', () => {
 
     expect(result.map((r) => [r.key, r.name])).toEqual([['unown-a', 'Unown (A)'], ['unown-question', 'Unown (?)'], ['#201', 'Unown']])
   })
+
+  it("leaves a waiting shiny out of its row's missed number and changes nothing else", () => {
+    const pokemon: PhasePokemonInfo[] = [
+      { name: 'Spinarak', speciesId: 167, amount: 1, formCode: 'spinarak', requireSpecificForm: false, hasFemaleForm: false, hidden: false },
+      { name: 'Bidoof', speciesId: 399, amount: 1, formCode: 'bidoof;f', requireSpecificForm: true, hasFemaleForm: true, hidden: false }
+    ]
+    const pokemonEncounters = { '#167': counts(4, 1, 0), 'bidoof;f': counts(2, 0, 0) }
+    const scopedData = { pokemonEncounters: { '#167': counts(10, 3, 1), 'bidoof;f': counts(6, 2, 1) } } as unknown as GameEncounterResponseBase
+    const notWaiting = { pokemonEncounters } as unknown as PhaseEncounterResponse
+    const waiting = { pokemonEncounters, waitingKeys: ['#167', 'spinarak'] } as unknown as PhaseEncounterResponse
+
+    const before = phaseCardRows(pokemon, ['Spinarak', 'Bidoof'], notWaiting, scopedData, null)
+    const result = phaseCardRows(pokemon, ['Spinarak', 'Bidoof'], waiting, scopedData, null)
+
+    expect(before.map((r) => r.missed)).toEqual([2, 1])
+    expect(result.map((r) => r.missed)).toEqual([1, 1])
+    expect(result.map((r) => ({ ...r, missed: 0 }))).toEqual(before.map((r) => ({ ...r, missed: 0 })))
+  })
+
+  it('a waiting shiny never makes missed negative', () => {
+    const phaseData = { pokemonEncounters: { '#167': counts(1, 1, 0) }, waitingKeys: ['spinarak', '#167'] } as unknown as PhaseEncounterResponse
+    const scopedData = { pokemonEncounters: { '#167': counts(5, 1, 1) } } as unknown as GameEncounterResponseBase
+
+    const result = phaseCardRows([pokemon('Spinarak', 167)], ['Spinarak'], phaseData, scopedData, null)
+
+    expect(result[0].missed).toBe(0)
+  })
 })

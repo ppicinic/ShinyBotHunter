@@ -53,6 +53,8 @@ export interface PhaseEncounterResponse {
   pokemonEncounters: Record<string, PokemonCounts>
   // Number of pokemon encountered since the last shiny seen for this milestone
   phaseCount: number
+  // The waiting shiny's form code and `#species`, or empty: its catch is not yet checked
+  waitingKeys: string[]
 }
 
 export interface CaughtPokemon {
