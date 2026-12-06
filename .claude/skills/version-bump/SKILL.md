@@ -1,6 +1,6 @@
 ---
 name: version-bump
-description: Bump ShinyBotHunter to a new version. Checks whether the new version needs a database migration, updates the dashboard's version and the guide's versions table, and prepares the PR and the tag. Use when the user asks to bump, cut, tag or release a version.
+description: Bump ShinyBotHunter to a new version. Checks whether the new version needs a database migration, updates the dashboard's version and the guide's versions table, and merges it, tags it, builds the release files and publishes the GitHub release. Use when the user asks to bump, cut, tag or release a version.
 argument-hint: [<version> | patch | minor | major]
 ---
 
@@ -8,20 +8,34 @@ argument-hint: [<version> | patch | minor | major]
 
 Argument given: `$ARGUMENTS`
 
-You are preparing a new version of ShinyBotHunter in its repository. A version here is three things: the dashboard's version number, one row in the guide's versions table, and an annotated git tag `v<version>` on `main`. The row tells the operator whether their encounter database needs a migration before the bot starts, so getting that answer right is the main job of this skill.
+You are preparing a new version of ShinyBotHunter in its repository. A version here is four things: the dashboard's version number, one row in the guide's versions table, an annotated git tag `v<version>` on `main`, and a GitHub release with the built zip and the dashboard installer. This skill does all four in one run. The row tells the operator whether their encounter database needs a migration before the bot starts, so getting that answer right is the main job of this skill.
 
 Run this from the repository folder. PowerShell 5.1 is the usual shell: no `&&` between commands.
 
-## What needs the user's word
+## One go-ahead, then straight through
 
-Preparing the change is yours. These are the user's, each time, and a go-ahead for one is not a go-ahead for the next:
+The bump, the merge, the tag, the build and the GitHub release are one run. The user gives one go-ahead, at the end of step 3, after they have seen:
 
-- committing and pushing the branch and opening the PR;
-- merging the PR to `main`;
-- creating and pushing the tag;
-- building release files or publishing a GitHub release.
+- the new version;
+- migration needed, yes or no, and the evidence;
+- the row for the versions table;
+- the release title and notes.
 
-If the user's request already names a step ("bump and tag 0.1.6"), that step is approved; ask for the others when you reach them.
+Before that point you change nothing outside your working tree: no commit, no push. After it you carry on through steps 4 to 7 without asking again. Merging to `main`, pushing a tag and publishing a release are public and hard to take back, so if the user has not clearly said yes to that summary, wait.
+
+Stop and report, whatever was approved, if: a check fails, `main` moved under you, the build fails, or anything is not as this skill says it should be. Say exactly how far the run got (merged or not, tagged or not, released or not). Never move or delete a pushed tag, and never delete or replace a published release, without the user's say-so.
+
+## 0. Can this PC build a release?
+
+Check this first, so the run does not stop after the tag is already public. `Scriptsuild-release.ps1` needs all of:
+
+- the fork's files in `ApiHawk\lib` (`Test-Path ApiHawk\lib\EmuHawk.exe`);
+- the .NET 10 SDK and the `dotnet-ef` tool (`dotnet ef --version`);
+- Node.js (`node --version`);
+- `gh` signed in (`gh auth status`);
+- a clean working tree (`git status --short` shows no tracked changes).
+
+If one is missing, tell the user and ask whether to fix it or to bump without a release. Do not start the bump and find out later.
 
 ## 1. Find the last version and choose the new one
 
@@ -92,34 +106,66 @@ For the "what the version brings" sentence, read `git log --oneline <last tag>..
 
 The backend has no version number of its own: nothing in `ShinyBotHunter.csproj` changes, and the release zip is named from the tag.
 
-## 4. Check, commit, PR
+### The release notes
+
+Draft them now, so the user approves them with the rest. Write them to a file outside the repository. Follow the shape of the existing release (`gh release view v0.1.1`):
+
+- **Title**: `v<version>: <a few words on what it brings>`.
+- One opening sentence on what the version is.
+- `## Assets`: the two files and what each is. Their names are `ShinyBotHunter-v<version>-win-x64.zip` and `Pokemon.Dashboard.Setup.<version>.exe` (GitHub shows the installer's spaces as dots). Link "Install from a release" in `docs/guide/01-install.md` at the tag.
+- `## Database migration needed`: the answer from step 2. With a migration: what it changes, and the two ways to run it (`migrate.exe` from the `backend` folder, or `dotnet ef database update --project ShinyBotHunter`). Without: "No. This version brings no new migration." Link `docs/guide/09-versions.md` at the tag.
+- `## Since v<last version>`: what an operator would notice, from the merged PRs, and anything from check C they must do. If the newest GitHub release is older than the last tag (`gh release list`), say which versions had no release files and that this release includes their changes.
+
+Then show the user the summary named under "One go-ahead" and wait for their yes.
+
+## 4. Check, commit, PR, merge
 
 1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1`. It is the project's definition of "CI passes"; there is no CI on GitHub. All steps must pass.
-2. With the user's go-ahead: commit as `Version <version>` (with the attribution line the session provides), push, and open a PR with `--base main`. The repository's default branch is not `main`, so always pass `--base main`.
+2. Commit as `Version <version>` (with the attribution line the session provides), push, and open a PR with `--base main`. The repository's default branch is not `main`, so always pass `--base main`.
 3. The PR body says: the version, migration needed yes or no and the evidence, the check C list, the files changed, and the `ci-local` result. Write it to a file and pass `--body-file`.
+4. Merge it with a merge commit (`gh pr merge <n> --merge`), then confirm its state is `MERGED`.
 
-## 5. Merge and tag
+## 5. Tag
 
-Only on the user's word for each.
+Tag the merge commit on `main`, annotated, with the version as the message, as the earlier tags are:
 
-1. Merge the PR with a merge commit (`gh pr merge <n> --merge`), then confirm its state is `MERGED`.
-2. Tag the merge commit on `main`, annotated, with the version as the message, as the earlier tags are:
+```
+git fetch origin
+git tag -a v<version> -m "v<version>" origin/main
+git push origin v<version>
+```
+
+Before tagging, check that `origin/main` is the merge commit of the bump PR. If something else was merged after it, stop and ask the user which commit to tag.
+
+`git describe --tags origin/main` now prints `v<version>`.
+
+## 6. Build the release files
+
+The files must be built from the tagged commit, and the script names them from the tag.
+
+1. `git checkout main`, `git pull --ff-only`, and check `git describe --tags` prints exactly `v<version>` (no `-<n>-g<hash>` after it) and `git status --short` shows no tracked changes.
+2. Run, from the repository folder:
 
    ```
-   git fetch origin
-   git tag -a v<version> -m "v<version>" origin/main
-   git push origin v<version>
+   powershell -NoProfile -ExecutionPolicy Bypass -File Scriptsuild-release.ps1
    ```
 
-   Before tagging, check that `origin/main` is the merge commit of the bump PR. If something else was merged after it, ask the user which commit to tag.
-3. `git describe --tags origin/main` now prints `v<version>`.
+   It takes several minutes; run it in the background if your shell has a time limit. It ends with `Release assets in <repo>
+elease:` and the two files with their sizes.
+3. Check both files exist in `release\`, carry the new version in their names, and are not a few bytes long. An older version's files may still be in that folder; use only the two for this version. Nothing under `release\` is committed.
 
-A tag that has been pushed is not moved or deleted without the user's say-so.
+If the build fails, stop: the tag is already public, so report that the version is tagged but has no release files, with the error.
 
-## 6. Release files (only if asked)
+## 7. Publish the GitHub release
 
-`Scripts\build-release.ps1` builds the zip and the dashboard installer into `release\`, named from the tag, so it runs after the tag exists. It needs the fork's DLLs in `ApiHawk\lib` and the `dotnet-ef` tool. Publishing them as a GitHub release (`gh release create`) is a separate, public step: do it only when the user asks, and show them the title and notes first.
+```
+gh release create v<version> "release\ShinyBotHunter-v<version>-win-x64.zip" "release\Pokemon Dashboard Setup <version>.exe" --verify-tag --title "<the approved title>" --notes-file <the approved notes file>
+```
+
+`--verify-tag` makes it fail instead of creating a tag if the tag is not on GitHub. Use the title and notes the user approved; if the "Released" date or anything else in them changed since, fix the notes first.
+
+Then `gh release view v<version>` and check both assets are listed and the release is not a draft.
 
 ## Finish
 
-Report: the old and new version; migration needed, yes or no, and why; anything from check C; the PR; whether it is merged; whether the tag exists and is pushed; whether release files were built or published. Say plainly which of those were not done.
+Report: the old and new version; migration needed, yes or no, and why; anything from check C; the PR and that it is merged; the tag; the release's URL and its two files. If the run stopped early, say plainly which of these were not done.
