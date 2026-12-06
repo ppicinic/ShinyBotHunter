@@ -241,6 +241,24 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void BuildGameCache_HeldRow_LoadsNotWaiting()
+        {
+            var progress = new List<ProgressRow>
+            {
+                new("P1", "F1", 16, true),
+                new("P1", null, 16, true),
+            };
+
+            var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), progress, new List<CaughtPokemon>());
+
+            Assert.Equal(16, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Equal(16, cache.PhaseEncounterCache["P1"].PhaseCount);
+            Assert.Empty(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Waiting);
+            Assert.Empty(cache.PhaseEncounterCache["P1"].Waiting);
+            Assert.False(cache.EndWait("F1", "P1"));
+        }
+
+        [Fact]
         public void BuildGameCache_SpeciesKeySumsFormsOfOneSpecies()
         {
             var counts = new List<CountRow>

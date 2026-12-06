@@ -434,6 +434,21 @@ namespace ShinyBotHunter.Service
             }
             return released;
         }
+
+        // MC-3b: the catch check on this game file ended, so its shiny on the milestone has had its check. The all-files
+        // count's wait ends only when the file's own did (MC-5): a check on a file with nothing waiting ends no other file's shiny.
+        // A game file with no node has nothing waiting.
+        internal bool EndWait(string gameFileName, string milestone)
+        {
+            if (!GameLevelCache.TryGetValue(gameFileName, out var fileNode)
+                || !fileNode.PhaseEncounterCache.TryGetValue(milestone, out var phase)
+                || !phase.EndWait())
+            {
+                return false;
+            }
+            PhaseEncounterCache[milestone].EndWait();
+            return true;
+        }
     }
 
     public class GameEncounterCacheBase
@@ -464,13 +479,17 @@ namespace ShinyBotHunter.Service
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
         public ConcurrentDictionary<string, PokemonCounts> PokemonEncounterCache { get; set; } = new();
-        // phaseCount and held: written by the persistence consumer loop (Increment) and by a Run or Resume request
+        // phaseCount, held and waiting: written by the persistence consumer loop (Increment) and by a Run or Resume request
         // (Release), read by dashboard loads; read and written only under phaseLock, and nothing awaits inside it.
         private readonly object phaseLock = new();
         private int phaseCount = 0;
         // The last encounter counted here was a shiny: the count is a finished phase, kept until Release or the next Increment.
         private bool held = false;
+        // The shiny last counted here whose catch is not yet checked: its form code and species key, or empty (MC-1).
+        // Replaced, never changed in place, so Waiting can hand out the array.
+        private string[] waiting = [];
         public int PhaseCount { get { lock (phaseLock) return phaseCount; } }
+        public string[] Waiting { get { lock (phaseLock) return waiting; } }
 
         internal void Load(int count, bool isHeld)
         {
@@ -494,6 +513,7 @@ namespace ShinyBotHunter.Service
                 }
                 phaseCount++;
                 held = encounter.CountsAsShiny;
+                waiting = encounter.CountsAsShiny ? [encounter.PokemonData.FormCode, CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)] : [];
             }
         }
 
@@ -512,11 +532,27 @@ namespace ShinyBotHunter.Service
             }
         }
 
+        // MC-3b: ends the wait. Returns whether a shiny was waiting.
+        internal bool EndWait()
+        {
+            lock (phaseLock)
+            {
+                if (waiting.Length == 0)
+                {
+                    return false;
+                }
+                waiting = [];
+                return true;
+            }
+        }
+
+        // MC-3a: the counts go first, so a reader that sees the wait ended also sees the catch counted.
         internal void Increment(CaughtPokemon caughtPokemon, PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(caughtPokemon, encounter);
             PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(caughtPokemon, encounter);
             PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(caughtPokemon, encounter);
+            lock (phaseLock) waiting = [];
         }
     }
 
