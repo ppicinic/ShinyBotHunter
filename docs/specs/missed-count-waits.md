@@ -1,0 +1,104 @@
+# Spec: the missed count waits for the catch check
+
+Status: Approved by the owner, 2026-12-06 ("Yes, write the spec", with the three defaults below as proposed). Not implemented.
+Last updated: 2026-12-06
+Owner: Phil
+Related: [the phase count holds after a shiny](phase-count-holds-after-shiny.md) (the held count this builds on), [count queries](count-queries.md).
+
+## Summary
+
+The owner, 2026-12-06: "the missed count goes up too early. we should increase the missed count on the run resume the same as the phase count going to 0."
+
+Today a row on the counts window reads "(1 missed)" from the moment a shiny appears until its catch is recorded. On a wild hunt the bot only checks for the catch when the operator presses Resume, so the card calls the shiny missed for the whole time the operator is catching it. After this change that shiny is waiting, not missed: the row's missed number leaves it out until the bot has checked for the catch, or until the next encounter. If it was caught, no miss is ever shown; if it was not, the miss appears then.
+
+Example: a row with 3 shinies met and 2 caught reads "(1 missed)". A fourth shiny appears. Today: "(2 missed)" at once. After: "(1 missed)" while the bot is parked; the operator catches it and presses Resume; the row reads "(1 missed)" with 3 caught. Had they run from it and pressed Resume, the row would read "(2 missed)" after the check.
+
+## What is there today (read on `main` at 51e3f63)
+
+- "Missed" is not stored or sent. The card works it out per row: shinies met minus shinies caught, never below 0 (`PokemonDashboard/src/renderer/src/components/PhaseCard.tsx:53`). Both numbers are the row's totals for the card's scope: the game file, or the game when the card has no game file.
+- A shiny is counted as met when its encounter is recorded (`PokemonCounts.Increment`, `Service/PokemonPersistenceService.cs`).
+- A catch is counted when an event calls `AddCaughtPokemonAsync`. On a wild or chained hunt that happens in `OrchestratorEvent.CheckForCatchAsync`, which runs at the start of a Resume (`BotEvents/OrchestratorEvent.cs:80`). Hunts where the bot keeps the shiny itself (static encounters, eggs, starters, Jirachi) record the catch without a press.
+- Since v0.1.6 `PhaseEncounterCache` marks its count held when the last encounter counted was a shiny, on the game file's node and on the milestone's all-files node. A Run or Resume press on the game file releases a held count (`ReleaseHeldPhasesAsync`).
+- `PhaseEncounterResponse` carries `PhaseCount` and the per-row counts to the card.
+
+## Requirements
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| MC-1 | When a shiny is counted on a milestone, that shiny is waiting on the game file's count and on the milestone's all-files count. | Unit test on the cache. |
+| MC-2 | While a shiny is waiting, the card leaves it out of the missed number of the row it belongs to. No other number on the card changes: shinies met, caught, encounters and phase are as today. | Unit test on the card's rows; unit test that the response names the waiting shiny. |
+| MC-3 | The wait ends when the first of these happens: (a) a catch is recorded on that game file and milestone; (b) the bot's catch check on Resume finishes, whether or not it found a catch; (c) the next encounter is counted on that count. The dashboard is told at once in each case. | Unit tests on the cache for (a) and (c); (b) by the test the plan names. |
+| MC-4 | The wait does not end at the press itself. On a hunt that checks for the catch on Resume, a caught shiny never shows as missed, not even for a moment between the press and the check. | Unit test: release of a held count leaves the wait; review of the order in the event. |
+| MC-5 | The all-files count's wait ends the same ways, from whichever game file's catch, check or encounter comes first on that milestone. | Unit test with two game files. |
+| MC-6 | After a backend restart nothing is waiting. A shiny that was not caught shows as missed straight away, as today. | Unit test on `BuildGameCache`: a held row loads held and not waiting. |
+| MC-7 | The guide's card page and `docs/specs/count-queries.md` say what "missed" means now. | Reviewer. |
+
+## Design
+
+### In memory
+
+`PhaseEncounterCache` gains, beside the held mark and under the same lock, the waiting shiny: its form code and species, or nothing. `Increment` for an encounter sets it when the encounter counts as a shiny and clears it otherwise. `Increment` for a catch clears it. A new method ends the wait and reports whether there was one. `Release` (the press) does not touch it.
+
+One waiting shiny per count is enough: the next encounter ends the wait, so two never wait at once on one count.
+
+### To the card
+
+`PhaseEncounterResponse` gains the keys of the waiting shiny, in the same two namespaces the rows are keyed by: its form code and `#<species id>`. Empty when nothing is waiting. The card subtracts one from a row's missed number when the row's key is among them, still never below 0.
+
+The card reads this from the milestone it shows. A waiting shiny on another milestone of the same game file is not left out of this card's number; that case needs two milestones sharing a species on one file with a shiny parked on the other, and is accepted.
+
+### The catch check
+
+On Resume, after `CheckForCatchAsync` has finished and any catch it found has been recorded, the event ends the wait for its game file and milestone through `PokemonPersistenceService`, which notifies the dashboard as an encounter does. Ordering matters: a catch goes through the catch channel, so the end of the wait must not overtake it (MC-4). The plan says how: for example by sending the end of the wait through the same channel, behind the catch.
+
+Hunts that record their own catch end the wait by (a). Hunts with no bot on their entry end it by (a) or (c).
+
+### At load
+
+Nothing. The held mark is loaded as today; the waiting shiny is not, so it starts empty (MC-6).
+
+## Cases
+
+| Situation | Missed today | Missed after |
+|---|---|---|
+| A shiny appears, the bot is parked | +1 at once | unchanged |
+| The operator catches it and presses Resume | back down after the check | unchanged throughout |
+| The operator does not catch it and presses Resume | stays +1 | +1 when the check finishes |
+| A static encounter shiny, saved by the bot | +1, then back down when the save is recorded | unchanged throughout |
+| A hunt that goes on with no press | +1 at once | +1 at the next encounter |
+| A shiny appears, the backend is restarted before the press | +1 | +1 after the restart |
+| Two game files on one milestone, file A's shiny is waiting, file B logs an encounter | all-files card +1 at once | all-files card +1 at B's encounter; file A's card unchanged until A's check |
+
+## Suggested task
+
+One task, one PR.
+
+| File | Change |
+|---|---|
+| `ShinyBotHunter/Service/PokemonPersistenceService.cs` | the waiting shiny in `PhaseEncounterCache`, the keys on `PhaseEncounterResponse`, the method that ends the wait and notifies |
+| `ShinyBotHunter/BotEvents/OrchestratorEvent.cs` | the end of the wait after the catch check on Resume |
+| `ShinyBotHunter.Tests/PhaseEncounterCacheTests.cs`, `GameEncounterCacheBuilderTests.cs` | MC-1, MC-3 to MC-6 |
+| `PokemonDashboard/src/renderer/src/components/PhaseCard.tsx`, `PhaseCard.test.ts`, `types/api.ts` | MC-2 |
+| `docs/guide/03-dashboard.md`, `docs/specs/count-queries.md`, this doc | MC-7 |
+
+Nothing added: no package, interface, config key, store or folder.
+
+## Not in scope
+
+- Any sign on the card that a shiny is waiting.
+- Remembering a waiting shiny across a restart.
+- Changing when a shiny is counted as met, or the ✨ number in the header.
+
+## Defaults, accepted by the owner on 2026-12-06
+
+1. A next encounter with no press also ends the wait (MC-3c).
+2. After a backend restart nothing is waiting (MC-6).
+3. The wait ends when the catch check finishes, not at the press, so a caught shiny never flashes as missed (MC-3b, MC-4).
+
+## Open questions
+
+None.
+
+## Changelog
+
+- 2026-12-06: written from the owner's request; the three defaults accepted the same day.
