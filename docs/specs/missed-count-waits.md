@@ -114,9 +114,11 @@ None.
 - `Scripts/ci-local.ps1`: pass, 8 of 8 steps, on the task tip `9b72031` (coder and reviewer, separately; 1894 backend tests, 182 dashboard tests) and on the feature tip.
 - MC-4, the order behind the catch on Resume, has no test of its own: the persistence service's catch loop cannot run in a test without the Mongo DAO. The reviewer traced it through `OrchestratorEvent`'s Resume and the catch channel's one consumer.
 - No emulator run has been made. The check on an emulator is: park on a shiny, catch it, press Resume (the row never reads a new miss); park on a shiny, run from it, press Resume (the miss appears after the check).
+- The QA scenario `rs-wild-missed-count` (#754) makes that check on `SA-Wild`, variants `catch` and `flee` (`QA_RS_VARIANT`); see [QA automation](qa-automation.md). Run folders: to be added when it has run.
 
 ## Changelog
 
 - 2026-12-06: written from the owner's request; the three defaults accepted the same day.
 - 2026-12-06: implemented (#751); status and As built.
 - 2026-12-06: PR number, two accepted cases in As built, and Evidence added at close-out.
+- 2026-12-06: Evidence names the QA scenario `rs-wild-missed-count` (#754).
