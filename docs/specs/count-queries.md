@@ -186,8 +186,10 @@ Shipped as plan rows 3.2 to 3.5 under epic #67 (PRs #94, #101, #104). Divergence
 - Phase progress is one statement with `UNION ALL` for the two groupings, because `GROUPING SETS` would apply one "since last shiny" filter to both.
 - Measurement on the local QA database (2M synthetic rows, 366 chunks): the grouped query ran in 850 ms before and after the index (planner kept seq scans; 353 ms index-only with `enable_seqscan = off`); a cold phase load went from 18.6 s to 5.2 s and a warm load is about 40 ms. FR-3 is measured by the owner on the real database.
 - 2026-12-05: `ProgressRow.Held`; a group whose last row is a shiny loads held with the length of the phase that shiny ended ([phase-count-holds-after-shiny.md](phase-count-holds-after-shiny.md)).
+- 2026-12-06: `PhaseEncounterResponse.WaitingKeys`, the shiny on a milestone's count whose catch is not yet checked; the card leaves it out of the row's missed number ([missed-count-waits.md](missed-count-waits.md)).
 
 ## Changelog
 - 2026-10-21: first draft from the review findings and the owner's direction (query shape over indexes alone; no cache invalidation).
 - 2026-10-21: implemented; divergences recorded in the Implementation section.
 - 2026-12-05: the phase count holds after a shiny (#743); the PhaseCount definition, the progress query's comment and an Implementation bullet updated.
+- 2026-12-06: the missed count waits for the catch check (#751); an Implementation bullet for `WaitingKeys`.

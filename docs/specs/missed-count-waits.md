@@ -1,6 +1,6 @@
 # Spec: the missed count waits for the catch check
 
-Status: Approved by the owner, 2026-12-06 ("Yes, write the spec", with the three defaults below as proposed). Not implemented.
+Status: Implemented (#751). Approved by the owner, 2026-12-06 ("Yes, write the spec", with the three defaults below as proposed).
 Last updated: 2026-12-06
 Owner: Phil
 Related: [the phase count holds after a shiny](phase-count-holds-after-shiny.md) (the held count this builds on), [count queries](count-queries.md).
@@ -99,6 +99,15 @@ Nothing added: no package, interface, config key, store or folder.
 
 None.
 
+## As built
+
+- `PhaseEncounterCache` keeps the waiting shiny as `waiting` (its form code and `#species` key) under `phaseLock`, read through `Waiting`. `PhaseEncounterResponse.WaitingKeys` (`waitingKeys` on the card) copies it in both the game and the game-file builds.
+- The catch channel is a `Channel<Func<Task>>`: it carries catches and ends of waits, run in queue order by its one consumer. `EndWaitAsync`, called by `OrchestratorEvent` after `CheckForCatchAsync` returns true, queues the end of the wait behind any catch the check queued (MC-4). A check that could not read the party returns false and ends no wait.
+- `GameEncounterCache.EndWait` looks the game file's node up with `TryGetValue`: a game file with no node (possible after a restart) has nothing waiting, and nothing ends.
+- MC-5 as built: the all-files count's wait ends at any game file's encounter (c) and at any catch on the milestone (a), but at a catch check (b) only when that check ended a wait on its own game file's count, as a held count is released. A check on a game file with nothing waiting, such as a Resume after a wipe, does not end another file's shiny on the all-files card.
+- Wishmaker Jirachi logs its encounter under the game file and records its catch under `<game file>-WISHMKR`. Its catch ends the all-files wait, but the game file's card keeps the shiny waiting, and reads one miss fewer, until the next Jirachi encounter on that file or a restart. Before this change that card read "(1 missed)" for good. Left as is.
+
 ## Changelog
 
 - 2026-12-06: written from the owner's request; the three defaults accepted the same day.
+- 2026-12-06: implemented (#751); status and As built.
