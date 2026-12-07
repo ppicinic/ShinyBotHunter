@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Macro;
@@ -195,6 +196,19 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(new[] { "number", "pokemon" }, json.Select(x => x.Key));
             Assert.Equal(7, json["number"]!.GetValue<long>());
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS, "HGSS")]
+        [InlineData(GameFlavor.RS, "RS")]
+        public void EncounterResponseNamesItsGameSet(GameFlavor game, string expected)
+        {
+            JsonSerializerOptions options = new JsonHubProtocolOptions().PayloadSerializerOptions;
+            options.Converters.Add(new JsonStringEnumConverter());
+
+            JsonObject json = JsonSerializer.SerializeToNode(new GameEncounterResponse() { Game = game }, options)!.AsObject();
+
+            Assert.Equal(expected, (string?)json["game"]);
         }
 
         [Fact]

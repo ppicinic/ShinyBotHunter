@@ -158,6 +158,7 @@ namespace ShinyBotHunter.Service
             var cache = await GetOrLoadCacheAsync(request);
             var toReturn = new GameEncounterResponse()
             {
+                Game = request.Game,
                 AllPokemonCounts = cache.AllPokemonCounts.Clone(),
                 PokemonEncounters = cache.PokemonEncounterCache.Where(x => request.FormCodes.Contains(x.Key)).Select(x => new KeyValuePair<string, PokemonCounts>(x.Key, x.Value.Clone())).ToDictionary(),
                 PhaseEncounters = cache.PhaseEncounterCache.Where(x => request.Phases.Contains(x.Key)).Select(x => new KeyValuePair<string, PhaseEncounterResponse>(x.Key, new PhaseEncounterResponse()
@@ -394,6 +395,7 @@ namespace ShinyBotHunter.Service
 
     public class GameEncounterResponse : GameEncounterResponseBase
     {
+        public GameFlavor Game { get; set; }
         public RecentEncounter[] LatestEncounters { get; set; } = [];
         public Dictionary<string, GameEncounterResponseBase> GameSpecificResponse { get; set; } = new();
     }
