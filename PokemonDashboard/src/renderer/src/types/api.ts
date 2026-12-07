@@ -79,10 +79,18 @@ export interface GameEncounterResponseBase {
 }
 
 export interface GameEncounterResponse extends GameEncounterResponseBase {
-  // C# PokemonData[] — the most recent encounters for this game
-  latestEncounters: PokemonData[]
+  // C# GameFlavor — the game set this response is for
+  game: GameFlavor
+  // C# RecentEncounter[] — the most recent encounters for this game set, newest first
+  latestEncounters: RecentEncounter[]
   // C# Dictionary<string, GameEncounterResponseBase> — per-game-file encounter data
   gameSpecificResponse: Record<string, GameEncounterResponseBase>
+}
+
+// Matches C# RecentEncounter: number rises across all game sets, from 1 at each bot start, so it orders a merge of game sets
+export interface RecentEncounter {
+  number: number
+  pokemon: PokemonData
 }
 
 // ============================================================

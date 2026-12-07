@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { phaseCardRows } from '../components/PhaseCard'
-import type { GameEncounterResponse, PhaseInfoResponse, PhasePokemonInfo, SubscriptionState } from '../types/api'
-import { applyEncounters, applyReread, milestonesToReread, syncSubscriptions } from './AppContext'
+import type { GameEncounterResponse, PhaseInfoResponse, PhasePokemonInfo, PokemonData, RecentEncounter, SubscriptionState } from '../types/api'
+import { applyEncounters, applyReread, mergeRecent, milestonesToReread, syncSubscriptions } from './AppContext'
 
 function sub(phase: string, gameName: string | null, withData = false): SubscriptionState {
   return {
@@ -182,5 +182,38 @@ describe('applyReread', () => {
     const [after] = applyReread([before], sub('M', 'A'), response)
 
     expect(after.location).toEqual(location)
+  })
+})
+
+describe('mergeRecent', () => {
+  const recent = (...numbers: number[]): RecentEncounter[] =>
+    numbers.map((number) => ({ number, pokemon: { pid: number } as PokemonData }))
+  const byGame = { HGSS: recent(5, 3, 1), RS: recent(4, 2) }
+  const numbers = (rows: RecentEncounter[]): number[] => rows.map((r) => r.number)
+
+  it('merges two game sets by running number, newest first', () => {
+    const merged = mergeRecent(byGame, null, 0)
+
+    expect(numbers(merged)).toEqual([5, 4, 3, 2, 1])
+    expect(merged[1].pokemon).toBe(byGame.RS[0].pokemon)
+  })
+
+  it('cuts the merge to the recent count', () => {
+    expect(numbers(mergeRecent(byGame, null, 3))).toEqual([5, 4, 3])
+  })
+
+  it("keeps the other game set's rows when one set's list is replaced", () => {
+    const replaced = { ...byGame, HGSS: recent(7, 5, 3) }
+
+    expect(numbers(mergeRecent(replaced, null, 5))).toEqual([7, 5, 4, 3, 2])
+  })
+
+  it('gives a named window only its own game sets', () => {
+    expect(numbers(mergeRecent(byGame, ['RS'], 0))).toEqual([4, 2])
+    expect(numbers(mergeRecent(byGame, ['RS', 'HGSS'], 0))).toEqual([5, 4, 3, 2, 1])
+  })
+
+  it('gives no rows for a game set with no list yet', () => {
+    expect(mergeRecent({ HGSS: byGame.HGSS }, ['RS'], 0)).toEqual([])
   })
 })

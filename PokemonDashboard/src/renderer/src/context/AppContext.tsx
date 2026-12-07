@@ -8,7 +8,7 @@ import type {
   DashboardConfig,
   GameEncounterResponse,
   PhaseInfoResponse,
-  PokemonData,
+  RecentEncounter,
   SubscriptionState
 } from '../types/api'
 
@@ -17,7 +17,8 @@ interface AppContextValue {
   connectionState: 'connected' | 'disconnected' | 'reconnecting'
   dashboardConfig: DashboardConfig
   subscriptions: SubscriptionState[]
-  recentEncounters: PokemonData[]
+  // The latest list per game set, keyed by the response's game
+  recentByGame: Record<string, RecentEncounter[]>
   signalR: IpcSignalRService | null
 }
 
@@ -35,7 +36,7 @@ const AppContext = createContext<AppContextValue>({
   connectionState: 'disconnected',
   dashboardConfig: emptyDashboardConfig,
   subscriptions: [],
-  recentEncounters: [],
+  recentByGame: {},
   signalR: null
 })
 
@@ -109,16 +110,23 @@ export function milestonesToReread(
   return subs.filter((sub) => sub.location !== null && receivesPush(sub, response, game, phase))
 }
 
+// RW-2, RW-6: a window's rows are its game sets' lists merged by the bot's running number, newest first, cut to the count.
+// null is every game set (the default window). A count of 0 (before the first config push) cuts nothing.
+export function mergeRecent(byGame: Record<string, RecentEncounter[]>, games: string[] | null, count: number): RecentEncounter[] {
+  const lists = games === null ? Object.values(byGame) : games.map((g) => byGame[g] ?? [])
+  const merged = lists.flat().sort((a, b) => b.number - a.number)
+  return count > 0 ? merged.slice(0, count) : merged
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }): JSX.Element {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [connectionState, setConnectionState] = useState<'connected' | 'disconnected' | 'reconnecting'>('disconnected')
   const [dashboardConfig, setDashboardConfig] = useState<DashboardConfig>(emptyDashboardConfig)
   const [subscriptions, setSubscriptions] = useState<SubscriptionState[]>([])
-  const [recentEncounters, setRecentEncounters] = useState<PokemonData[]>([])
+  const [recentByGame, setRecentByGame] = useState<Record<string, RecentEncounter[]>>({})
   const signalRRef = useRef<IpcSignalRService | null>(null)
   // Refs so async callbacks always have the latest values without stale closures
   const configRef = useRef<AppConfig | null>(null)
-  const dashboardConfigRef = useRef<DashboardConfig>(emptyDashboardConfig)
   // Written only by the effect below, read by the SignalR callbacks and the rows' re-read timer
   const subscriptionsRef = useRef<SubscriptionState[]>([])
 
@@ -131,11 +139,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
     }
     loadConfig()
   }, [])
-
-  // Keep dashboardConfigRef in sync
-  useEffect(() => {
-    dashboardConfigRef.current = dashboardConfig
-  }, [dashboardConfig])
 
   useEffect(() => {
     subscriptionsRef.current = subscriptions
@@ -169,7 +172,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
     const service = new IpcSignalRService()
     signalRRef.current = service
 
-    const unsubState = service.onConnectionState(setConnectionState)
+    // The bot's running number starts again at 1 when it restarts, so the lists go with the connection (RW-2)
+    const unsubState = service.onConnectionState((state) => {
+      setConnectionState(state)
+      if (state !== 'connected') setRecentByGame({})
+    })
 
     // ReceiveDashboardConfig: backend sends this on connect and on any admin change.
     // Payload (camelCased by SignalR): { gamePhases: [{game, phase}], recentEncounterCount: N }
@@ -183,15 +190,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
 
       rereadMilestones(config.apiUrl, milestonesToReread(subscriptionsRef.current, response, game, phase))
 
-      // Extract latest encounters from the payload, trimmed to the configured count.
-      // Use the ref to get the current recentEncounterCount without stale closure.
-      if (response.latestEncounters && response.latestEncounters.length > 0) {
-        const maxCount = dashboardConfigRef.current.recentEncounterCount
-        const trimmed = maxCount > 0
-          ? response.latestEncounters.slice(0, maxCount)
-          : response.latestEncounters
-        setRecentEncounters(trimmed)
-      }
+      setRecentByGame((prev) => ({ ...prev, [response.game]: response.latestEncounters }))
     })
 
     service.start().catch((err) => {
@@ -240,13 +239,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
             )
           )
 
-          // Also populate recent encounters from the initial REST load
-          if (fill.encounterData.latestEncounters && fill.encounterData.latestEncounters.length > 0) {
-            const maxCount = dashboardConfigRef.current.recentEncounterCount
-            const trimmed = maxCount > 0
-              ? fill.encounterData.latestEncounters.slice(0, maxCount)
-              : fill.encounterData.latestEncounters
-            setRecentEncounters(trimmed)
+          // Also populate the game set's recent list from the initial REST load
+          const { game, latestEncounters } = fill.encounterData
+          if (latestEncounters.length > 0) {
+            setRecentByGame((prev) => ({ ...prev, [game]: latestEncounters }))
           }
         }
       })
@@ -262,14 +258,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
     }
   }, [dashboardConfig.appearance])
 
-  // Trim recentEncounters when recentEncounterCount changes
-  useEffect(() => {
-    const maxCount = dashboardConfig.recentEncounterCount
-    if (maxCount > 0) {
-      setRecentEncounters((prev) => (prev.length > maxCount ? prev.slice(0, maxCount) : prev))
-    }
-  }, [dashboardConfig.recentEncounterCount])
-
   return (
     <AppContext.Provider
       value={{
@@ -277,7 +265,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
         connectionState,
         dashboardConfig,
         subscriptions,
-        recentEncounters,
+        recentByGame,
         signalR: signalRRef.current
       }}
     >
