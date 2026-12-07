@@ -333,7 +333,7 @@ The count is this PC's own.
 
 Every encounter ever recorded is kept in the database; see [Your data](06-your-data.md).
 
-The Recent Encounters windows open once the dashboard is connected to the bot. With the bot not running, none is open.
+When the dashboard starts, the Recent Encounters windows open once it is connected to the bot. If the bot stops later, they stay open and show "No encounters yet..." until the bot is back.
 
 ### One Recent Encounters window per stream
 
