@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Service
     {
         private static readonly string[] ThemeIds = ["midnight", "hgss-drift", "hgss-dusk", "rs-drift", "ruby", "sapphire", "christmas", "christmas-night"];
 
-        // Guards gamePhases, RecentEncounterCount and appearance. Held only around the mutation or the snapshot copy, never across an await.
+        // Guards gamePhases, RecentEncounterCount, recentWindows and appearance. Held only around the mutation or the snapshot copy, never across an await.
         private readonly object gamePhasesLock = new();
         // Mutated by concurrent dashboard requests (subscribe/unsubscribe) and by FollowHuntAsync (a hunt's start and each Chained leg, on bot threads), and copied by UpdateDashboardsAsync (requests and every SignalR connect): read and written only under gamePhasesLock.
         private readonly HashSet<GamePhase> gamePhases = new HashSet<GamePhase>();
@@ -28,6 +28,8 @@ namespace ShinyBotHunter.Service
         private int RecentEncounterCount = 10;
         // Replaced whole by SetAppearanceAsync and InitAsync, never changed in place, so a snapshot may share it; read and written only under gamePhasesLock.
         private Appearance appearance = new();
+        // Replaced whole by SetRecentWindowsAsync and InitAsync, never changed in place, so a snapshot may share it; read and written only under gamePhasesLock.
+        private RecentWindow[] recentWindows = [];
         // Orders the saves: held from taking the snapshot to the end of the write, so the last write is always the newest snapshot.
         // A semaphore, not a lock, because it is held across an await; gamePhasesLock is taken inside it only for the copy.
         private readonly SemaphoreSlim saveGate = new(1, 1);
@@ -74,6 +76,7 @@ namespace ShinyBotHunter.Service
                 {
                     gamePhases.UnionWith(subscriptions.GamePhases);
                     RecentEncounterCount = subscriptions.RecentEncounterCount;
+                    recentWindows = subscriptions.RecentWindows;
                 }
                 appearance = restored;
             }
@@ -230,6 +233,7 @@ namespace ShinyBotHunter.Service
                 return new DashboardConfig(gamePhases.ToArray())
                 {
                     RecentEncounterCount = RecentEncounterCount,
+                    RecentWindows = recentWindows,
                     Appearance = appearance,
                 };
             }

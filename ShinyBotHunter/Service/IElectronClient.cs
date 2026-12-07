@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Serialization;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using static ShinyBotHunter.Service.PhaseInfoService;
 
@@ -16,8 +17,12 @@ namespace ShinyBotHunter.Service
 
         public GamePhase[] GamePhases { get; private set; }
         public int RecentEncounterCount { get; set; }
+        public RecentWindow[] RecentWindows { get; set; } = [];
         public Appearance Appearance { get; set; } = new();
     }
+
+    // A named Recent Encounters window and the game sets it shows (docs/specs/recent-encounter-windows.md RW-4).
+    public record RecentWindow(string Name, GameFlavor[] Games);
 
     // The dashboard themes (docs/specs/dashboard-alive.md FR-12): the day and night times, the default choice and the per-window overrides.
     public class Appearance
