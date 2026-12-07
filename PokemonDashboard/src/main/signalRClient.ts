@@ -9,7 +9,7 @@ import {
   type SharedDashboardConfig,
   type SignalRSnapshot
 } from '../shared/windowContracts'
-import { broadcast, receivePickupTally, syncPhaseWindows } from './windowManager'
+import { broadcast, receivePickupTally, syncPhaseWindows, syncRecentWindows } from './windowManager'
 
 const emptyDashboardConfig: SharedDashboardConfig = {
   gamePhases: [],
@@ -125,6 +125,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
 
       broadcast(IPC.signalRDashboardConfig, config)
       syncPhaseWindows(config.gamePhases)
+      syncRecentWindows(config.recentWindows)
     }
   )
 

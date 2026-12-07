@@ -4,14 +4,17 @@ import { flushLayout, getSavedBounds, setSavedBounds } from './layoutStore'
 import {
   ADMIN_WINDOW,
   IPC,
-  RECENT_WINDOW,
   phaseWindowName,
   phaseWindowTitle,
   pickupWindowName,
   pickupWindowTitle,
+  recentWindowName,
+  recentWindowTitle,
+  recentWindowsToOpen,
   type CardKind,
   type PhaseWindowRequest,
   type PickupTally,
+  type RecentWindowSetting,
   type WindowBounds,
   type WindowInfo
 } from '../shared/windowContracts'
@@ -46,6 +49,10 @@ let mainConfig: MainConfig | null = null
 let pickupWindowsOn = false
 const pickupTallies = new Map<string, PickupTally>()
 const closedPickupByUser = new Set<string>()
+
+// The Recent Encounters windows closed by hand, by window name. Touched only on the main-process event loop (SignalR
+// callbacks and window events), so it needs no lock. Not closedByUser: syncPhaseWindows drops every name it does not want.
+const closedRecentByUser = new Set<string>()
 
 const DEFAULTS: Record<CardKind, { width: number; height: number; minWidth: number; minHeight: number }> = {
   admin: { width: 820, height: 900, minWidth: 520, minHeight: 480 },
@@ -177,6 +184,9 @@ function openCardWindow({ name, kind, title, query }: OpenCardWindowOptions): vo
     if (kind === 'pickup' && !managerClosing.has(name)) {
       closedPickupByUser.add(name)
     }
+    if (kind === 'recent' && !managerClosing.has(name)) {
+      closedRecentByUser.add(name)
+    }
     managerClosing.delete(name)
     broadcast(IPC.windowBoundsChanged, listWindows())
   })
@@ -198,15 +208,6 @@ export function bootstrapWindows(config: MainConfig): void {
       kind: 'admin',
       title: 'Pokemon Dashboard — Admin',
       query: { card: 'admin' }
-    })
-  }
-
-  if (config.cards.recentPokemonCard.enabled) {
-    openCardWindow({
-      name: RECENT_WINDOW,
-      kind: 'recent',
-      title: 'Pokemon Dashboard — Recent Encounters',
-      query: { card: 'recent' }
     })
   }
 }
@@ -240,6 +241,37 @@ export function syncPhaseWindows(requests: PhaseWindowRequest[]): void {
         ...(request.followsHunt ? {} : { phase: request.phase }),
         ...(request.gameName ? { gameName: request.gameName } : {})
       }
+    })
+  }
+}
+
+// The Recent Encounters windows open from the pushed list, not at start, so the default window never flashes open
+// while named windows are set up (docs/specs/recent-encounter-windows.md RW-8).
+export function syncRecentWindows(windows: RecentWindowSetting[]): void {
+  if (!mainConfig?.cards.recentPokemonCard.enabled) return
+
+  const wanted = recentWindowsToOpen(windows)
+  const desired = new Set(wanted.map(recentWindowName))
+
+  for (const [name, { win, kind }] of open) {
+    if (kind === 'recent' && !desired.has(name)) {
+      managerClosing.add(name)
+      if (!win.isDestroyed()) win.close()
+    }
+  }
+
+  for (const name of closedRecentByUser) {
+    if (!desired.has(name)) closedRecentByUser.delete(name)
+  }
+
+  for (const windowName of wanted) {
+    const name = recentWindowName(windowName)
+    if (open.has(name) || closedRecentByUser.has(name)) continue
+    openCardWindow({
+      name,
+      kind: 'recent',
+      title: recentWindowTitle(windowName),
+      query: windowName === '' ? { card: 'recent' } : { card: 'recent', name: windowName }
     })
   }
 }
