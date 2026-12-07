@@ -15,20 +15,92 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runDir, shotAll, step } from './driver'
-import { assertLocalStores, clockConfig, launchHgss, stageCopy, startWild as startHgss, teardown, WILD } from './milestones'
+import { runDir, shotAll, step, windowByTitle } from './driver'
+import {
+  assertLocalStores, cardWindow, clockConfig, launchHgss, stageCopy, startWild as startHgss, subscribe, teardown, WILD, windowInfo
+} from './milestones'
 import { cancelEventAndBot, installPristine, keepAndRestore, launchRs, startWild as startRs } from './rs-wild'
-import { MINUTE, startFrame, type Frame } from './static'
+import { API, MINUTE, startFrame, type Frame } from './static'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-const HGSS = { game: 'HGSS', phase: 'Route 29', handle: 'HG-RW' } as const
-const RS = { game: 'RS', phase: 'Route 101', handle: 'SA-Wild' } as const
+const HGSS = { game: 'HGSS', phase: 'Route 29', handle: 'HG-RW', window: 'QA RW HGSS' } as const
+const RS = { game: 'RS', phase: 'Route 101', handle: 'SA-Wild', window: 'QA RW RS' } as const
+type GameSet = typeof HGSS | typeof RS
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 const HGSS_SHOTS = path.join(runDir, 'hgss-shots')
 const HGSS_STOP = path.join(runDir, 'stop-hgss-recorder')
+const DEFAULT_TITLE = 'Pokemon Dashboard — Recent Encounters'
+const titleOf = (set: GameSet): string => `${DEFAULT_TITLE}: ${set.window}`
+const NAMED_TITLES = [titleOf(HGSS), titleOf(RS)].sort()
+const SAVED_WINDOWS = [{ name: HGSS.window, games: [HGSS.game] }, { name: RS.window, games: [RS.game] }]
+const SAVED = 'Recent Encounters windows saved'
+// AdminService: the second name is the one the check fails on.
+const REFUSED = "Two Recent Encounters windows are named 'qa rw hgss'; names must differ, ignoring case."
+// RecentPokemonCard's NATURE_NAMES, by the nature number the row shows as a name.
+const NATURES = ['Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty', 'Bold', 'Docile', 'Relaxed', 'Impish', 'Lax', 'Timid', 'Hasty', 'Serious',
+  'Jolly', 'Naive', 'Modest', 'Mild', 'Quiet', 'Bashful', 'Rash', 'Calm', 'Gentle', 'Sassy', 'Careful', 'Quirky']
 
-type Subscriptions = { gamePhases: { game: string; phase: string; gameFileName: string | null; followsHunt: boolean }[]; recentWindows?: unknown[] }
+type Subscriptions = {
+  gamePhases: { game: string; phase: string; gameFileName: string | null; followsHunt: boolean }[]
+  recentEncounterCount: number
+  recentWindows?: unknown[]
+}
 const readSubscriptions = (): Subscriptions | null => (fs.existsSync(SUBSCRIPTIONS) ? JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) : null)
+
+type Entry = { number: number; pokemon: Record<string, any> }
+/** The game set's REST list (the card's GET phaseinfo), newest first. Not milestones.ts phaseInfo, which logs every poll. */
+async function latest(set: GameSet): Promise<Entry[]> {
+  const route = `phaseinfo/${set.game}/${encodeURIComponent(set.phase)}/${encodeURIComponent(set.handle)}`
+  const res = await fetch(`${API}/${route}`)
+  if (!res.ok) throw new Error(`GET ${route} -> ${res.status}`)
+  return ((await res.json()) as { data: { latestEncounters: Entry[] } }).data.latestEncounters
+}
+
+// A row as the card draws it: name, level, nature, shiny value and the six IVs (the running number is not shown).
+const signature = (p: Record<string, any>): string =>
+  `${p.name} Lv.${p.level} ${NATURES[p.nature]} SV ${p.shinyValue} ${[p.ivHp, p.ivAtk, p.ivDef, p.ivSpAtk, p.ivSpDef, p.ivSpe].join('/')}`
+
+async function shownRows(page: Page): Promise<string[]> {
+  return page.evaluate(() => Array.from(document.querySelectorAll('.card-body > div.rounded-lg')).map((row) => {
+    const t = (e: Element | null | undefined): string => (e?.textContent ?? '').trim()
+    const level = Array.from(row.querySelectorAll('span')).find((s) => t(s).startsWith('Lv.'))
+    const ivs = Array.from(row.querySelectorAll('.stat-value')).map(t)
+    return `${t(row.querySelector('span.font-semibold'))} ${t(level)} ${t(row.querySelector('span.ml-auto'))} SV ${t(row.querySelector('span.font-bold'))} ${ivs.join('/')}`
+  }))
+}
+
+/**
+ * Polls until the window's rows equal its game sets' REST lists merged by running number, newest first, cut to the recent
+ * count, with a row of each set (an encounter can land between the two reads); then logs the rows and checks the header.
+ */
+async function expectRows(page: Page, sets: GameSet[], what: string): Promise<void> {
+  let expected: (Entry & { game: string })[] = []
+  await expect.poll(async () => {
+    const lists = await Promise.all(sets.map(async (s) => (await latest(s)).map((e) => ({ ...e, game: s.game }))))
+    const count = readSubscriptions()!.recentEncounterCount
+    const merged = lists.flat().sort((a, b) => b.number - a.number)
+    expected = count > 0 ? merged.slice(0, count) : merged
+    const want = expected.map((e) => signature(e.pokemon))
+    const shown = await shownRows(page)
+    if (JSON.stringify(shown) !== JSON.stringify(want)) return `shown ${JSON.stringify(shown)}; expected ${JSON.stringify(want)}`
+    const missing = sets.filter((s) => !expected.some((e) => e.game === s.game)).map((s) => s.game)
+    return missing.length > 0 ? `no ${missing.join(' or ')} row among the ${expected.length} shown` : 'equal'
+  }, { message: `${what}: the rows against the REST lists`, timeout: 5 * MINUTE, intervals: [1000] }).toBe('equal')
+  step(`${what}: ${expected.map((e) => `#${e.number} ${e.game} ${signature(e.pokemon)}`).join('; ')}`)
+  expect(expected.every((e, i) => i === 0 || expected[i - 1].number > e.number), `${what}: the running numbers are not strictly descending`).toBe(true)
+  await expect(page.locator('.card-header-title'), `${what}: the card header`).toHaveText('Recent Encounters')
+}
+
+/** The video of a window, saved in the run folder once the window closes; awaited where the window is known closed. */
+function keepVideo(page: Page, file: string): Promise<void> {
+  const video = page.video()
+  expect(video, `no video for ${file}`).not.toBeNull()
+  const saving = video!.saveAs(path.join(runDir, file))
+  // Handled here so a failure before it is awaited is not an unhandled rejection; the await still sees it.
+  saving.catch(() => undefined)
+  step(`${file}: saved when its window closes`)
+  return saving
+}
 
 // As driver.ts runs its scripts. Text comes back as base64 of its UTF-8 bytes, so the em dash survives the console code page.
 function powershell(script: string): string {
@@ -41,6 +113,32 @@ const decode = (b64: string): string => Buffer.from(b64, 'base64').toString('utf
 function emuHawks(): { id: number; title: string }[] {
   return lines(powershell('Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.MainWindowTitle)))" }'))
     .map((l) => ({ id: Number(l.split(' ')[0]), title: decode(l.split(' ')[1] ?? '') }))
+}
+
+/** The Recent Encounters titles, sorted, of the visible top-level windows Windows has for the process: what OBS matches. */
+function recentTitles(pid: number): string[] {
+  const out = powershell(`
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class W {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  public static List<string> Titles(uint pid) {
+    var titles = new List<string>();
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      if (owner == pid && IsWindowVisible(h)) { var s = new StringBuilder(512); GetWindowText(h, s, 512); titles.Add(s.ToString()); }
+      return true;
+    }, IntPtr.Zero);
+    return titles;
+  }
+}
+'@
+[W]::Titles(${pid}) | ForEach-Object { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_)) }`)
+  return lines(out).map(decode).filter((t) => t.startsWith(DEFAULT_TITLE)).sort()
 }
 
 test('Recent Encounters windows: two game sets, named windows, OS titles across a dashboard restart', async () => {
@@ -103,7 +201,19 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
 
   try {
     const admin = await startFrame(frame)
-    const pages: Record<string, Page> = { admin }
+    const app = frame.app!
+    const pid = app.process().pid!
+    // The bot pushes a game set's encounters to a counts window's group only, so each set gets one while it hunts.
+    for (const set of [HGSS, RS]) {
+      expect((await subscribe({ game: set.game, phase: set.phase, gameName: set.handle })).status, `subscribe ${set.game} ${set.phase} for ${set.handle}`).toBe(200)
+    }
+    const pages: Record<string, Page> = {
+      admin,
+      hgssCounts: await windowByTitle(app, `HGSS — ${HGSS.phase} (${HGSS.handle})`, MINUTE),
+      rsCounts: await windowByTitle(app, `RS — ${RS.phase} (${RS.handle})`, MINUTE),
+      // Opened once the dashboard is connected to the bot; its first life is card.webm.
+      default: await cardWindow(app, DEFAULT_TITLE)
+    }
 
     // RS first, at position 0: launchRs reads its tile through position 0's port, and the driver's recorder takes the only EmuHawk.
     const rsCard = await launchRs(admin, RS.handle, 'emulator')
@@ -127,10 +237,90 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     await startRs(rsCard, { mode: 'Spin' })
     await startHgss(hgssCard, { phase: HGSS.phase, target: 'ShinyTarget', mode: 'Run', xRange: 3 })
 
+    // RW-1, RW-2: one window with both game sets, newest first by the bot's running number.
+    await expect.poll(async () => {
+      const [h, r] = await Promise.all([latest(HGSS), latest(RS)])
+      return h.length >= 3 && r.length >= 3 ? 'ready' : `HGSS ${h.length}, RS ${r.length} entries`
+    }, { message: 'three REST entries per game set', timeout: 10 * MINUTE, intervals: [2000] }).toBe('ready')
+    await expectRows(pages.default, [HGSS, RS], 'the default window')
+    await expect.poll(() => recentTitles(pid), { message: 'the OS titles with no named window', timeout: 30_000 }).toEqual([DEFAULT_TITLE])
+    await shots('02-default-both-sets', pages)
+
+    // RW-3, RW-6, RW-7, RW-8: two named windows, one game set each, replace the default window.
+    await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
+    const section = admin.getByRole('heading', { name: 'Recent Encounters Windows' }).locator('..')
+    const entries = section.getByRole('listitem')
+    for (const set of [HGSS, RS]) {
+      await section.getByRole('button', { name: 'Add window', exact: true }).click()
+      await entries.last().getByLabel('Window name', { exact: true }).fill(set.window)
+      await entries.last().getByLabel(set.game, { exact: true }).check()
+    }
+    const defaultClosed = pages.default.waitForEvent('close', { timeout: MINUTE })
+    await section.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(admin.getByText(SAVED, { exact: true }), 'the Save of two named windows').toBeVisible()
+    await defaultClosed.catch(() => { throw new Error('the default Recent Encounters window was still open 60 s after the Save of two named windows') })
+    delete pages.default
+    pages.hgss = await windowByTitle(app, titleOf(HGSS), MINUTE)
+    pages.rs = await windowByTitle(app, titleOf(RS), MINUTE)
+    const firstVideos = [keepVideo(pages.hgss, 'recent-hgss-1.webm'), keepVideo(pages.rs, 'recent-rs-1.webm')]
+    await expect.poll(() => readSubscriptions()?.recentWindows, { message: 'recentWindows in subscriptions.json', timeout: 30_000 }).toEqual(SAVED_WINDOWS)
+    await expectRows(pages.hgss, [HGSS], `window ${HGSS.window}`)
+    await expectRows(pages.rs, [RS], `window ${RS.window}`)
+    await shots('03-named', pages)
+
+    // RW-5: the titles Windows has, which OBS matches; the BrowserWindow's and the page's are kept for the record.
+    await expect.poll(() => recentTitles(pid), { message: 'the OS titles with two named windows', timeout: 30_000 }).toEqual(NAMED_TITLES)
+    const titles = {
+      os: recentTitles(pid),
+      windows: await Promise.all([HGSS, RS].map(async (set) => ({
+        browserWindow: (await windowInfo(app, titleOf(set))).title, page: await pages[set === HGSS ? 'hgss' : 'rs'].title()
+      })))
+    }
+    fs.writeFileSync(path.join(runDir, 'titles-1.json'), JSON.stringify(titles, null, 2))
+    step(`titles: ${JSON.stringify(titles)}`)
+
+    // RW-4 through the dashboard: a name equal to another ignoring case is refused with the bot's sentence; nothing changes.
+    const subscriptionsBefore = readSubscriptions()
+    await section.getByRole('button', { name: 'Add window', exact: true }).click()
+    await entries.nth(2).getByLabel('Window name', { exact: true }).fill('qa rw hgss')
+    await entries.nth(2).getByLabel(RS.game, { exact: true }).check()
+    await section.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(admin.getByText(REFUSED, { exact: true }), 'the refusal of a name equal to another ignoring case').toBeVisible({ timeout: 30_000 })
+    expect(readSubscriptions()?.recentWindows, 'recentWindows after the refused Save').toEqual(SAVED_WINDOWS)
+    expect(readSubscriptions()?.gamePhases, 'the subscriptions after the refused Save').toEqual(subscriptionsBefore?.gamePhases)
+    expect(recentTitles(pid), 'the OS titles after the refused Save').toEqual(NAMED_TITLES)
+    await entries.nth(2).getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(entries, 'the refused draft entry is still there after Remove').toHaveCount(2)
+    await shots('04-refused', pages)
+
     await cancelHgss(hgssCard)
     await cancelEventAndBot(rsCard)
   } finally {
     await stopHgssRecorder()
-    await teardown(frame, () => keepAndRestore(RS.handle))
+    // Run by the teardown with the dashboard closed and EmuHawk gone, before the backend is killed.
+    const cleanup = async (): Promise<void> => {
+      try {
+        const saved = readSubscriptions()
+        if ((saved?.recentWindows ?? []).length > 0) {
+          try {
+            const res = await fetch(`${API}/updateRecentEncounterWindows`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })
+            if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+            step('teardown: the named windows removed through the bot')
+          } catch (e) {
+            fs.writeFileSync(SUBSCRIPTIONS, JSON.stringify({ ...saved, recentWindows: [] }, null, 2))
+            step(`teardown: the bot did not take [] (${(e as Error).message}); recentWindows [] written into subscriptions.json`)
+          }
+        }
+      } finally {
+        keepAndRestore(RS.handle)
+      }
+    }
+    try {
+      await teardown(frame, cleanup)
+    } finally {
+      const after = readSubscriptions()
+      const same = JSON.stringify(after?.gamePhases ?? []) === JSON.stringify(before?.gamePhases ?? []) && (after?.recentWindows ?? []).length === 0
+      step(`subscriptions.json after the teardown ${same ? 'equals' : 'differs from'} the one at start: ${JSON.stringify(after)}`)
+    }
   }
 })
