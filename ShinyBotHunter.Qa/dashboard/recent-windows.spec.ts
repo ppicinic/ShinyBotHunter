@@ -216,7 +216,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     clockConfig('2026-12-07T12:00:00')
     const admin = await startFrame(frame)
     const app = frame.app!
-    const pid = app.process().pid!
+    const pid = await app.evaluate(() => process.pid)
     const layoutFile = path.join(await app.evaluate(({ app: electron }) => electron.getPath('userData')), 'window-layout.json')
     layout = { file: layoutFile, before: fs.existsSync(layoutFile) ? fs.readFileSync(layoutFile) : null }
     if (layout.before) fs.writeFileSync(path.join(runDir, 'window-layout.before.json'), layout.before)
@@ -276,7 +276,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     }
     const defaultClosed = pages.default.waitForEvent('close', { timeout: MINUTE })
     await section.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(admin.getByText(SAVED, { exact: true }), 'the Save of two named windows').toBeVisible()
+    await expect.poll(async () => await admin.getByText(SAVED, { exact: true }).isVisible()
+      ? 'saved' : `the bot answered ${JSON.stringify(await admin.locator('.text-red-400').allInnerTexts())}`, { message: 'the Save of two named windows' }).toBe('saved')
     await defaultClosed.catch(() => { throw new Error('the default Recent Encounters window was still open 60 s after the Save of two named windows') })
     delete pages.default
     pages.hgss = await windowByTitle(app, titleOf(HGSS), MINUTE)
@@ -350,7 +351,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
 
     frame.app = await launchDashboard(path.join(runDir, 'videos-2'))
     const app2 = frame.app
-    const pid2 = app2.process().pid!
+    const pid2 = await app2.evaluate(() => process.pid)
     const admin2 = await windowByTitle(app2, 'Pokemon Dashboard — Admin', MINUTE)
     const pages2: Record<string, Page> = {
       admin: admin2, hgss: await windowByTitle(app2, titleOf(HGSS), MINUTE), rs: await windowByTitle(app2, titleOf(RS), MINUTE)
