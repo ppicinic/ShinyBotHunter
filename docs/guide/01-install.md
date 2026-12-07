@@ -44,7 +44,7 @@ You also need your own game files. This guide names only the formats the bot exp
 
 ## Install from a release instead of building
 
-Every version of the bot is also published as ready-built files on the repository's Releases page, so you can skip the build steps on this page. You still need, from [What you need](#what-you-need): Windows, PostgreSQL with TimescaleDB, MongoDB, Python, the BizHawk fork, and the .NET 10 runtime (the "ASP.NET Core Runtime", which is smaller than the SDK). You do not need Node.js. Game files are the same as for a build.
+Every version of the bot is also published as ready-built files on the repository's Releases page, so you can skip the build steps on this page. You still need, from [What you need](#what-you-need): Windows, PostgreSQL with TimescaleDB, MongoDB, Python, the BizHawk fork, and the .NET 10 runtime. The runtime is two downloads from the .NET 10 download page, both smaller than the SDK: the ".NET Runtime" and the "ASP.NET Core Runtime". The bot needs both, and `dotnet --list-runtimes` then lists a `Microsoft.NETCore.App 10.` line and a `Microsoft.AspNetCore.App 10.` line. You do not need Node.js. Game files are the same as for a build.
 
 1. Open <https://github.com/ppicinic/ShinyBotHunter/releases> and, from the newest release, download `ShinyBotHunter-<version>-win-x64.zip` and `Pokemon.Dashboard.Setup.<version>.exe` (GitHub shows the installer's name with dots in place of spaces).
 2. Unzip the zip into a folder of your choice.
@@ -89,7 +89,9 @@ Every version of the bot is also published as ready-built files on the repositor
    ShinyBotHunter.exe
    ```
 
-   **Expected result:** as under [Start the bot for the first time](#start-the-bot-for-the-first-time).
+   **Expected result:** as under [Start the bot for the first time](#start-the-bot-for-the-first-time), with a `Now listening on:` line for port 5000 and one for port 5001. It needs no environment variable or extra argument for that.
+
+   If it exits with `Your Windows doesn't fully support CET. Please install all available Windows updates.`, do what it says: this was seen on a Windows Server 2022 that had never been updated, and installing the cumulative updates fixed it.
 
 10. Run `Pokemon.Dashboard.Setup.<version>.exe` and start **Pokemon Dashboard** from the Start menu.
 
@@ -278,7 +280,7 @@ The bot does not make its tables when it starts. You make them with one command,
    dotnet run --project ShinyBotHunter -c Release
    ```
 
-   Start it this way, with `dotnet run`. It makes the bot listen on ports 5000 and 5001, which the dashboard expects.
+   The bot listens on ports 5000 and 5001, which the dashboard expects, on every network address of the PC, so a dashboard on another PC can reach it.
 
 **Expected result:** the window shows `Scanned N ROM(s) in <your ROM folder>.`, where N is the number of games found. If you set the Discord token to an empty value (see [Configure](02-configure.md)), it also shows `Discord bot token is not configured. Skipping Discord bot startup.`
 

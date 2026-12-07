@@ -33,6 +33,11 @@ namespace ShinyBotHunter
             CreateServices(builder.Services);
             var app = builder.Build();
             var services = app.Services;
+            // Set here, not in launchSettings.json, which a published build never reads, and on the app, not
+            // the builder: CreateServices replaces the host's IConfiguration, which drops the builder's urls.
+            // All interfaces, so a dashboard on another PC reaches the bot. The ports match AsRequiredPort below.
+            app.Urls.Add("http://*:5000");
+            app.Urls.Add("http://*:5001");
             app.MapControllers().AsRequiredPort(5000);
             app.MapHub<ElectronHub>("/socket-api").AsRequiredPort(5001);
 
