@@ -1,6 +1,6 @@
 # Spec: Recent Encounters windows per stream
 
-Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Both sides are built: the bot in #761, the dashboard in #762. QA passed on the feature tip on 2026-12-07 (see Evidence). The two open questions stand as written until the owner answers them; the build follows this spec's reading of both.
+Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Both sides are built: the bot in #761, the dashboard in #762. QA passed on the feature tip on 2026-12-07 (see Evidence). The owner answered both open questions on 2026-12-07: this spec's reading stands.
 Last updated: 2026-12-07
 Owner: Phil
 Related: [subscriptions per PC](subscriptions-per-pc.md) (where the new setting is saved), [Pickup items windows](pickup-items-dashboard.md) (the model for one window per name), [the dashboard guide page](../guide/03-dashboard.md)
@@ -156,7 +156,7 @@ QA scenario `recent-windows` (#764, `ShinyBotHunter.Qa/dashboard/recent-windows.
 - **Refusal (RW-4).** A third entry `qa rw hgss` was refused with the bot's sentence and changed neither `subscriptions.json` nor the titles.
 - Not covered by the run: a theme per named window (RW-9's theme part, unit tests only), and a game set in two named windows.
 
-## Open questions
+## Open questions (answered)
 
-1. **RW-8, the default window when named windows exist.** This spec hides it, on the reading that a second stream's operator does not want a third window reopening at every start. The other choice is to keep it open always, and let the owner close it. Which?
-2. **A game set in two windows.** Nothing stops `HGSS` being in two named windows. This spec allows it. Say so if it should be refused.
+1. **RW-8, the default window when named windows exist.** This spec hides it, on the reading that a second stream's operator does not want a third window reopening at every start. The other choice is to keep it open always, and let the owner close it. Which? **Answered 2026-12-07: "the open questions, the assumptions were correct."** The default window stays hidden while a named window exists.
+2. **A game set in two windows.** Nothing stops `HGSS` being in two named windows. This spec allows it. Say so if it should be refused. **Answered 2026-12-07: "the open questions, the assumptions were correct."** A game set may be in two named windows.
