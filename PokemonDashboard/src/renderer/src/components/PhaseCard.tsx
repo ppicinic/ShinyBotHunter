@@ -49,8 +49,8 @@ export function phaseCardRows(
     const totalCounts = scopedData?.pokemonEncounters?.[countKey]
     const shiniesCaught = totalCounts?.shiniesCaught ?? 0
     const shiniesEncountered = totalCounts?.shinyEncounters ?? 0
-    // Missed = shiny encounters that were not caught
-    const shiniesMissed = Math.max(0, shiniesEncountered - shiniesCaught)
+    // Missed = shiny encounters not caught, less one still waiting for its catch check
+    const shiniesMissed = Math.max(0, shiniesEncountered - shiniesCaught - (phaseData?.waitingKeys?.includes(countKey) ? 1 : 0))
     // Only shown when the row actually pins a form -- otherwise it accepts either
     // gender and marking it would be a lie. Within a pinned row, ";f" is the only thing
     // ever encoded, so a plain code means male when the species has a female form.

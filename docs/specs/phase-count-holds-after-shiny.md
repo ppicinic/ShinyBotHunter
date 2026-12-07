@@ -110,9 +110,11 @@ As designed, with two details:
 - `Scripts/ci-local.ps1`: pass, 8 of 8 steps, 1885 tests, on the task tip `7d43e13` (coder and reviewer, separately) and on the feature tip.
 - The load query as merged, run read-only on the local encounter log (localhost) on 2026-12-05 beside the query on `main`, both games and both groupings: 86 groups whose last row is not a shiny, all 86 the same number as before; 7 groups whose last row is a shiny, none of which returned a row before, now 1 to 16 and held. The spike's figures above were 60 and 5; the difference in the group totals was not looked into.
 - No emulator run, by the spec. The release on a press (`ReleaseHeldPhasesAsync` and the line in `BotService`) is covered by review and by the cache tests under it, not by a test of its own.
+- 2026-12-06, after the release: the QA scenario `rs-wild-missed-count` (see [the missed count spec](missed-count-waits.md), Evidence) shows it on Sapphire. The Phase number held with the shiny counted (595 to 598 over three encounters, the third the shiny), went to 0 at the Resume press, and after a backend restart a count whose last row was a shiny loaded with its length (3) and restarted from 0 at Run.
 
 ## Changelog
 
 - 2026-12-05: drafted from the spike; approved by the owner the same day.
 - 2026-12-05: implemented (#743); As built added.
 - 2026-12-05: PR number, the PC-4 note in As built, and Evidence added at close-out.
+- 2026-12-06: Evidence gains the emulator run of `rs-wild-missed-count`.
