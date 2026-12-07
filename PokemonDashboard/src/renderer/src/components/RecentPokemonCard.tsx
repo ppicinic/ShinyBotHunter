@@ -1,6 +1,6 @@
 import React from 'react'
 import FlipMove from 'react-flip-move'
-import type { PokemonData } from '../types/api'
+import type { PokemonData, RecentEncounter } from '../types/api'
 import { useAppContext } from '../context/AppContext'
 import { PokemonSprite } from './PokemonSprite'
 import { WindowCloseButton } from './WindowChrome'
@@ -82,41 +82,20 @@ const PokemonEntryRow = React.forwardRef<HTMLDivElement, PokemonEntryRowProps>(
   }
 )
 
-/**
- * Pairs each encounter with a key that is unique within the list.
- *
- * A PID is not unique. Ruby/Sapphire reach a limited set of RNG outcomes, so the same PID -- and
- * with it the same nature and IVs, a genuinely identical pokemon -- turns up repeatedly across
- * emulators; a ten-row window has held four repeats. Keying rows by PID alone therefore handed
- * FlipMove duplicate keys, which broke reconciliation and left stale rows pinned to the top of the
- * list while newer encounters arrived beneath them.
- *
- * The first occurrence keeps the bare PID so a row's identity survives the list shifting down,
- * which is what lets FlipMove animate it into its new position instead of remounting it.
- */
-function encounterKeys(encounters: PokemonData[]): { pokemon: PokemonData; key: string }[] {
-  const seen = new Map<string, number>()
-  return encounters.map((pokemon) => {
-    const pid = String(pokemon.pid)
-    const occurrence = seen.get(pid) ?? 0
-    seen.set(pid, occurrence + 1)
-    return { pokemon, key: occurrence === 0 ? pid : `${pid}#${occurrence}` }
-  })
-}
-
 interface RecentPokemonCardProps {
+  encounters: RecentEncounter[]
   windowChrome?: boolean
 }
 
-export function RecentPokemonCard({ windowChrome }: RecentPokemonCardProps = {}): JSX.Element {
-  const { recentEncounters, connectionState } = useAppContext()
+export function RecentPokemonCard({ encounters, windowChrome }: RecentPokemonCardProps): JSX.Element {
+  const { connectionState } = useAppContext()
 
   return (
     <div className="dashboard-card h-full">
       <div className={`card-header ${windowChrome ? 'window-drag-region' : ''}`}>
         <span className="card-header-title">Recent Encounters</span>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-500">{recentEncounters.length} shown</span>
+          <span className="text-xs text-slate-500">{encounters.length} shown</span>
           {windowChrome && (
             <>
               <span className={`status-dot ${connectionState}`} />
@@ -127,7 +106,7 @@ export function RecentPokemonCard({ windowChrome }: RecentPokemonCardProps = {})
       </div>
 
       <div className="card-body">
-        {recentEncounters.length === 0 ? (
+        {encounters.length === 0 ? (
           <div className="flex items-center justify-center h-full text-slate-500 text-sm">
             No encounters yet...
           </div>
@@ -139,8 +118,8 @@ export function RecentPokemonCard({ windowChrome }: RecentPokemonCardProps = {})
             leaveAnimation="fade"
             typeName={null}
           >
-            {encounterKeys(recentEncounters).map(({ pokemon, key }) => (
-              <PokemonEntryRow key={key} pokemon={pokemon} />
+            {encounters.map(({ number, pokemon }) => (
+              <PokemonEntryRow key={number} pokemon={pokemon} />
             ))}
           </FlipMove>
         )}

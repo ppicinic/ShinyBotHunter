@@ -3,6 +3,7 @@ import {
   RECENT_WINDOW,
   phaseWindowName,
   pickupWindowName,
+  recentWindowName,
   type Appearance
 } from '../../../shared/windowContracts'
 
@@ -30,7 +31,7 @@ export function windowNameFromSearch(search: string): string {
   const params = new URLSearchParams(search)
   switch (params.get('card')) {
     case 'recent':
-      return RECENT_WINDOW
+      return recentWindowName(params.get('name') ?? '')
     case 'phase':
       return phaseWindowName({
         game: params.get('game') ?? '',
@@ -53,7 +54,8 @@ export function windowLabel(name: string): string {
     return `${game} / ${phase}${gameFile ? ` (${gameFile})` : ''}`
   }
   if (kind === 'pickup') return `Pickup Items (${parts[0]})`
-  return kind === RECENT_WINDOW ? 'Recent Encounters' : 'Admin'
+  if (kind === RECENT_WINDOW) return parts.length ? `Recent Encounters: ${parts[0]}` : 'Recent Encounters'
+  return 'Admin'
 }
 
 function minutes(hhmm: string): number {

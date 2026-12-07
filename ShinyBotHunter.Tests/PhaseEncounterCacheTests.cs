@@ -30,7 +30,7 @@ namespace ShinyBotHunter.Tests
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow> { new("P1", "F1", 1233, false), new("P1", null, 1233, false) }, shiny);
 
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
 
             Assert.Equal(1234, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(1234, cache.PhaseEncounterCache["P1"].PhaseCount);
@@ -44,8 +44,8 @@ namespace ShinyBotHunter.Tests
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow> { new("P1", "F1", 1233, false), new("P1", null, 1233, false) }, shiny);
 
-            cache.Increment(shiny);
-            cache.Increment(Encounter("P1", "F1", false));
+            cache.Increment(shiny, 1);
+            cache.Increment(Encounter("P1", "F1", false), 2);
 
             Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
@@ -59,8 +59,8 @@ namespace ShinyBotHunter.Tests
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
 
-            cache.Increment(shiny);
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
+            cache.Increment(shiny, 2);
 
             var phase = cache.GameLevelCache["F1"].PhaseEncounterCache["P1"];
             Assert.Equal(1, phase.PhaseCount);
@@ -74,8 +74,8 @@ namespace ShinyBotHunter.Tests
             var shinyP1 = Encounter("P1", "F1", true);
             var shinyP2 = Encounter("P2", "F1", true);
             var cache = Build(new List<ProgressRow> { new("P1", "F1", 40, false), new("P1", null, 40, false) }, shinyP1, shinyP2);
-            cache.Increment(shinyP1);
-            cache.Increment(shinyP2);
+            cache.Increment(shinyP1, 1);
+            cache.Increment(shinyP2, 2);
 
             var released = cache.ReleaseHeld("F1");
 
@@ -85,7 +85,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
             Assert.Equal(0, cache.PhaseEncounterCache["P2"].PhaseCount);
 
-            cache.Increment(Encounter("P1", "F1", false));
+            cache.Increment(Encounter("P1", "F1", false), 3);
 
             Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
@@ -118,9 +118,9 @@ namespace ShinyBotHunter.Tests
             var shinyF1 = Encounter("P1", "F1", true);
             var encounterF2 = Encounter("P1", "F2", false);
             var cache = Build(new List<ProgressRow> { new("P1", "F1", 9, false), new("P1", "F2", 20, false), new("P1", null, 29, false) }, shinyF1, encounterF2);
-            cache.Increment(shinyF1);
+            cache.Increment(shinyF1, 1);
 
-            cache.Increment(encounterF2);
+            cache.Increment(encounterF2, 2);
 
             Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(10, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Tests
         {
             var shinyF1 = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow> { new("P1", "F1", 9, false), new("P1", "F2", 20, false), new("P1", null, 29, false) }, shinyF1);
-            cache.Increment(shinyF1);
+            cache.Increment(shinyF1, 1);
 
             Assert.Empty(cache.ReleaseHeld("F2"));
             Assert.Equal(30, cache.PhaseEncounterCache["P1"].PhaseCount);
@@ -156,7 +156,7 @@ namespace ShinyBotHunter.Tests
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
 
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
 
             Assert.Equal(new[] { "a", "#1" }, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Waiting);
             Assert.Equal(new[] { "a", "#1" }, cache.PhaseEncounterCache["P1"].Waiting);
@@ -167,9 +167,9 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
 
-            cache.Increment(Encounter("P1", "F1", false));
+            cache.Increment(Encounter("P1", "F1", false), 2);
 
             Assert.Empty(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Waiting);
             Assert.Empty(cache.PhaseEncounterCache["P1"].Waiting);
@@ -180,7 +180,7 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
             var caught = new CaughtPokemon() { Pokemon = shiny.PokemonData, Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
 
             cache.Increment(caught, shiny);
@@ -195,7 +195,7 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
 
             Assert.True(cache.EndWait("F1", "P1"));
 
@@ -217,7 +217,7 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shiny);
-            cache.Increment(shiny);
+            cache.Increment(shiny, 1);
 
             cache.ReleaseHeld("F1");
 
@@ -233,9 +233,9 @@ namespace ShinyBotHunter.Tests
             var shinyF1 = Encounter("P1", "F1", true);
             var encounterF2 = Encounter("P1", "F2", false);
             var cache = Build(new List<ProgressRow>(), shinyF1, encounterF2);
-            cache.Increment(shinyF1);
+            cache.Increment(shinyF1, 1);
 
-            cache.Increment(encounterF2);
+            cache.Increment(encounterF2, 2);
 
             Assert.Empty(cache.PhaseEncounterCache["P1"].Waiting);
             Assert.Equal(new[] { "a", "#1" }, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Waiting);
@@ -246,7 +246,7 @@ namespace ShinyBotHunter.Tests
         {
             var shinyF1 = Encounter("P1", "F1", true);
             var cache = Build(new List<ProgressRow>(), shinyF1, Encounter("P1", "F2", false));
-            cache.Increment(shinyF1);
+            cache.Increment(shinyF1, 1);
 
             Assert.False(cache.EndWait("F2", "P1"));
             Assert.Equal(new[] { "a", "#1" }, cache.PhaseEncounterCache["P1"].Waiting);

@@ -14,7 +14,7 @@ export default function App(): JSX.Element {
   return (
     <AppProvider>
       {card === 'admin' && <AdminWindow />}
-      {card === 'recent' && <RecentWindow />}
+      {card === 'recent' && <RecentWindow name={params.get('name') ?? ''} />}
       {card === 'phase' && (
         <PhaseWindow
           game={params.get('game') ?? ''}

@@ -3,7 +3,6 @@ import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
 import {
   ADMIN_WINDOW,
-  RECENT_WINDOW,
   phaseWindowName,
   type AnimationLevel,
   type Appearance,
@@ -42,7 +41,7 @@ interface Props {
 export function AppearanceSection({ showFeedback }: Props): JSX.Element {
   const { dashboardConfig, config } = useAppContext()
   const appearance = dashboardConfig.appearance
-  const [pickupNames, setPickupNames] = useState<string[]>([])
+  const [openWindows, setOpenWindows] = useState<WindowInfo[]>([])
   // Rows ticked for "Switch at night" whose night theme is not picked yet; nothing is posted for them.
   const [pendingNight, setPendingNight] = useState<Set<string>>(new Set())
   // The newest of the pushed appearance and the last posted one, so a second change made
@@ -55,10 +54,8 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
 
   // Main broadcasts the window list whenever a window opens, closes, moves or resizes.
   useEffect(() => {
-    const read = (list: WindowInfo[]): void =>
-      setPickupNames(list.filter((w) => w.kind === 'pickup').map((w) => w.name))
-    window.api.getWindowList().then(read).catch(console.error)
-    return window.api.onWindowBoundsChanged(read)
+    window.api.getWindowList().then(setOpenWindows).catch(console.error)
+    return window.api.onWindowBoundsChanged(setOpenWindows)
   }, [])
 
   const heading = (
@@ -138,11 +135,12 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
     post({ ...(latest.current as Appearance), [field]: value })
   }
 
+  const namesOf = (kind: WindowInfo['kind']): string[] => openWindows.filter((w) => w.kind === kind).map((w) => w.name)
   const openRows = [
     ADMIN_WINDOW,
-    RECENT_WINDOW,
+    ...namesOf('recent'),
     ...dashboardConfig.gamePhases.map(phaseWindowName),
-    ...pickupNames
+    ...namesOf('pickup')
   ]
   const goneRows = Object.keys(appearance.windows).filter((name) => !openRows.includes(name))
   const showTimes =

@@ -23,6 +23,7 @@ namespace ShinyBotHunter.Tests
             var config = new DashboardConfig([new GamePhase(GameFlavor.HGSS, "Johto Starters", "HeartGold")])
             {
                 RecentEncounterCount = 10,
+                RecentWindows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS])],
                 Appearance = new Appearance
                 {
                     Default = new ThemeChoice { Theme = "hgss-drift", Night = "hgss-dusk" },
@@ -37,6 +38,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("HeartGold", (string?)json["gamePhases"]![0]!["gameFileName"]);
             Assert.False((bool?)json["gamePhases"]![0]!["followsHunt"]);
             Assert.Equal(10, (int?)json["recentEncounterCount"]);
+            Assert.Equal("HGSS stream", (string?)json["recentWindows"]![0]!["name"]);
+            Assert.Equal("HGSS", (string?)json["recentWindows"]![0]!["games"]![0]);
             JsonNode appearance = json["appearance"]!;
             Assert.Equal("07:00", (string?)appearance["dayStart"]);
             Assert.Equal("19:00", (string?)appearance["nightStart"]);
@@ -332,6 +335,7 @@ namespace ShinyBotHunter.Tests
                 ])
                 {
                     RecentEncounterCount = 25,
+                    RecentWindows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS]), new RecentWindow("Both", [GameFlavor.RS, GameFlavor.HGSS])],
                     Appearance = new Appearance { Default = new ThemeChoice { Theme = "ruby" } },
                 };
                 var file = new SubscriptionsFile(path, NullLogger.Instance);
@@ -340,11 +344,37 @@ namespace ShinyBotHunter.Tests
                 DashboardConfig? loaded = await file.LoadAsync();
 
                 JsonObject json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-                Assert.Equal(["gamePhases", "recentEncounterCount"], json.Select(member => member.Key));
+                Assert.Equal(["gamePhases", "recentEncounterCount", "recentWindows"], json.Select(member => member.Key));
                 Assert.Equal("HGSS", (string?)json["gamePhases"]![0]!["game"]);
+                Assert.Equal("HGSS", (string?)json["recentWindows"]![0]!["games"]![0]);
                 Assert.Equal(saved.GamePhases, loaded!.GamePhases);
                 Assert.Equal(saved.GamePhases.Select(gp => gp.followsHunt), loaded.GamePhases.Select(gp => gp.followsHunt));
                 Assert.Equal(25, loaded.RecentEncounterCount);
+                Assert.Equal(saved.RecentWindows.Select(w => w.Name), loaded.RecentWindows.Select(w => w.Name));
+                Assert.Equal(saved.RecentWindows.Select(w => w.Games), loaded.RecentWindows.Select(w => w.Games));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task OldSubscriptionsFileLoadsWithNoRecentWindows()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(folder, "subscriptions.json");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                File.WriteAllText(path, """{"gamePhases":[],"recentEncounterCount":25}""");
+                var logger = new RecordingLogger();
+
+                DashboardConfig loaded = (await new SubscriptionsFile(path, logger).LoadAsync())!;
+
+                Assert.Empty(loaded.RecentWindows);
+                Assert.Equal(25, loaded.RecentEncounterCount);
+                Assert.Empty(logger.Entries);
             }
             finally
             {
@@ -427,6 +457,108 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(25, subscriptionSaves[2].RecentEncounterCount);
             Assert.Equal([new GamePhase(GameFlavor.HGSS, "Route 30 Night", "HG-TimeMove") { followsHunt = true }], subscriptionSaves[4].GamePhases);
             Assert.Same(appearance, Assert.Single(appearanceSaves));
+        }
+
+        [Fact]
+        public async Task RecentWindowsAreReplacedPushedAndSaved()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            List<Appearance> appearanceSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("  HGSS stream ", [GameFlavor.HGSS]),
+                new RecentWindow("RS stream", [GameFlavor.RS]),
+            ]);
+
+            Assert.Null(refused);
+            RecentWindow[] pushed = Assert.Single(pushes).RecentWindows;
+            Assert.Equal(["HGSS stream", "RS stream"], pushed.Select(w => w.Name));
+            Assert.Equal([[GameFlavor.HGSS], [GameFlavor.RS]], pushed.Select(w => w.Games));
+            Assert.Equal(["HGSS stream", "RS stream"], Assert.Single(subscriptionSaves).RecentWindows.Select(w => w.Name));
+            Assert.Empty(appearanceSaves);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task RecentWindowWithABlankNameIsRefused(string name)
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+            await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [GameFlavor.HGSS])]);
+            pushes.Clear();
+            subscriptionSaves.Clear();
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow(name, [GameFlavor.RS])]);
+
+            Assert.Equal("A Recent Encounters window needs a name.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+            await service.UpdateDashboardsAsync();
+            Assert.Equal(["HGSS stream"], Assert.Single(pushes).RecentWindows.Select(w => w.Name));
+        }
+
+        [Fact]
+        public async Task RecentWindowNamesEqualIgnoringCaseAreRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("HGSS stream", [GameFlavor.HGSS]),
+                new RecentWindow(" hgss STREAM ", [GameFlavor.RS]),
+            ]);
+
+            Assert.Equal("Two Recent Encounters windows are named 'hgss STREAM'; names must differ, ignoring case.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task RecentWindowWithNoGameSetIsRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [])]);
+
+            Assert.Equal("The Recent Encounters window 'HGSS stream' needs at least one game set.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task RecentWindowWithAGameSetTheBotDoesNotKnowIsRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [GameFlavor.HGSS, (GameFlavor)7])]);
+
+            Assert.Equal("The Recent Encounters window 'HGSS stream' has a game set the bot does not know: 7.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task AGameSetInTwoRecentWindowsIsAllowed()
+        {
+            List<DashboardConfig> pushes = [];
+            AdminService service = Service(pushes, [], []);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("HGSS stream", [GameFlavor.HGSS]),
+                new RecentWindow("Both", [GameFlavor.HGSS, GameFlavor.RS]),
+            ]);
+
+            Assert.Null(refused);
+            Assert.Equal(2, Assert.Single(pushes).RecentWindows.Length);
         }
 
         [Fact]
@@ -514,7 +646,8 @@ namespace ShinyBotHunter.Tests
         {
             GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
             GamePhase hoenn = new(GameFlavor.RS, "Hoenn Starters", "Ruby");
-            var subscriptions = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25 };
+            RecentWindow[] windows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS])];
+            var subscriptions = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25, RecentWindows = windows };
             var file = new Appearance
             {
                 DayStart = "06:30",
@@ -538,6 +671,7 @@ namespace ShinyBotHunter.Tests
             DashboardConfig pushed = Assert.Single(pushes);
             Assert.Equal([johto, hoenn], pushed.GamePhases.OrderBy(p => p.game));
             Assert.Equal(25, pushed.RecentEncounterCount);
+            Assert.Equal(windows, pushed.RecentWindows);
             AssertSameAppearance(file, pushed.Appearance);
             Assert.Empty(subscriptionSaves);
             Assert.Empty(appearanceSaves);

@@ -46,6 +46,13 @@ namespace ShinyBotHunter.Controllers
             return Ok();
         }
 
+        [HttpPost("updateRecentEncounterWindows")]
+        public async Task<IActionResult> UpdateRecentEncounterWindows([FromBody] RecentWindow[] windows)
+        {
+            string? refused = await adminService.SetRecentWindowsAsync(windows);
+            return refused == null ? Ok() : BadRequest(refused);
+        }
+
         [HttpPost("admin/appearance")]
         public async Task<IActionResult> SetAppearance([FromBody] Appearance appearance)
         {

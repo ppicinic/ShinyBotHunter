@@ -1,4 +1,4 @@
-import type { Appearance } from '../../../shared/windowContracts'
+import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
 
 // ============================================================
 // Static App Config (loaded from config.json via IPC)
@@ -32,6 +32,8 @@ export interface DashboardConfig {
   // C# GamePhase[] — each has game (GameFlavor enum) and phase (string)
   gamePhases: ActiveSubscription[]
   recentEncounterCount: number
+  // C# RecentWindow[]: the named Recent Encounters windows, [] when none
+  recentWindows: RecentWindowSetting[]
   // null until the backend's first push
   appearance: Appearance | null
 }
@@ -77,10 +79,18 @@ export interface GameEncounterResponseBase {
 }
 
 export interface GameEncounterResponse extends GameEncounterResponseBase {
-  // C# PokemonData[] — the most recent encounters for this game
-  latestEncounters: PokemonData[]
+  // C# GameFlavor — the game set this response is for
+  game: GameFlavor
+  // C# RecentEncounter[] — the most recent encounters for this game set, newest first
+  latestEncounters: RecentEncounter[]
   // C# Dictionary<string, GameEncounterResponseBase> — per-game-file encounter data
   gameSpecificResponse: Record<string, GameEncounterResponseBase>
+}
+
+// Matches C# RecentEncounter: number rises across all game sets, from 1 at each bot start, so it orders a merge of game sets
+export interface RecentEncounter {
+  number: number
+  pokemon: PokemonData
 }
 
 // ============================================================

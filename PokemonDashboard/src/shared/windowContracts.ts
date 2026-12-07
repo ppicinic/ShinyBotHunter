@@ -39,9 +39,16 @@ export interface Appearance {
   animations: { gradients: AnimationLevel; snow: AnimationLevel; stars: AnimationLevel }
 }
 
+// A named Recent Encounters window and the game sets it shows; mirrors C# RecentWindow (docs/specs/recent-encounter-windows.md).
+export interface RecentWindowSetting {
+  name: string
+  games: string[]
+}
+
 export interface SharedDashboardConfig {
   gamePhases: PhaseWindowRequest[]
   recentEncounterCount: number
+  recentWindows: RecentWindowSetting[]
   // null until the backend's first push
   appearance: Appearance | null
 }
@@ -111,4 +118,18 @@ export function pickupWindowName(gameFileName: string): string {
 
 export function pickupWindowTitle(gameFileName: string): string {
   return `Pokemon Dashboard — Pickup: ${gameFileName}`
+}
+
+// The default window has no name. A named window's name is never blank (the bot refuses one, RW-4), so the two cannot collide.
+export function recentWindowName(name: string): string {
+  return name === '' ? RECENT_WINDOW : `${RECENT_WINDOW}:${encodeURIComponent(name)}`
+}
+
+export function recentWindowTitle(name: string): string {
+  return name === '' ? 'Pokemon Dashboard — Recent Encounters' : `Pokemon Dashboard — Recent Encounters: ${name}`
+}
+
+// RW-1, RW-8: the default window only while no named window is set up.
+export function recentWindowsToOpen(windows: RecentWindowSetting[]): string[] {
+  return windows.length === 0 ? [''] : windows.map((w) => w.name)
 }

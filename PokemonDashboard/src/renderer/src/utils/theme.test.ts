@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { phaseWindowName, pickupWindowName, type Appearance } from '../../../shared/windowContracts'
+import { phaseWindowName, pickupWindowName, recentWindowName, type Appearance } from '../../../shared/windowContracts'
 import {
   NIGHT_THEME_ORDER,
   THEMES,
@@ -30,8 +30,9 @@ describe('windowNameFromSearch', () => {
     expect(windowNameFromSearch('')).toBe('admin')
   })
 
-  it('gives recent for the recent card', () => {
+  it('gives the recent window names main uses', () => {
     expect(windowNameFromSearch(search({ card: 'recent' }))).toBe('recent')
+    expect(windowNameFromSearch(search({ card: 'recent', name: 'HGSS stream' }))).toBe(recentWindowName('HGSS stream'))
   })
 
   it('gives the phase window name main uses', () => {
@@ -66,6 +67,10 @@ describe('windowLabel', () => {
     expect(windowLabel('pickup:Ruby')).toBe('Pickup Items (Ruby)')
     expect(windowLabel('admin')).toBe('Admin')
     expect(windowLabel('recent')).toBe('Recent Encounters')
+  })
+
+  it('labels a named recent window', () => {
+    expect(windowLabel('recent:HGSS%20stream')).toBe('Recent Encounters: HGSS stream')
   })
 
   it('labels a follows-the-hunt window by its game file', () => {
