@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
 import { AppearanceSection } from './AppearanceSection'
+import type { RecentWindowSetting } from '../../../../shared/windowContracts'
 import type { AdminMetadata, GameRomInfo } from '../../types/api'
 import { romLabel } from '../../types/api'
 
@@ -14,6 +15,7 @@ export function DashboardConfigTab(): JSX.Element {
   const [followsHunt, setFollowsHunt] = useState(false)
   const [allGames, setAllGames] = useState<GameRomInfo[]>([])
   const [recentCount, setRecentCount] = useState<number>(dashboardConfig.recentEncounterCount)
+  const [recentWindows, setRecentWindows] = useState<RecentWindowSetting[]>(dashboardConfig.recentWindows)
   const [loading, setLoading] = useState(false)
   const [pickupWindowsOn, setPickupWindowsOn] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,6 +54,13 @@ export function DashboardConfigTab(): JSX.Element {
   useEffect(() => {
     setRecentCount(dashboardConfig.recentEncounterCount)
   }, [dashboardConfig.recentEncounterCount])
+
+  // Keep the draft in sync with the pushed list. Keyed on its JSON: every push, a theme change included, brings a new
+  // array, and an edit in progress must survive the pushes that do not change the list.
+  const pushedRecentWindows = JSON.stringify(dashboardConfig.recentWindows)
+  useEffect(() => {
+    setRecentWindows(JSON.parse(pushedRecentWindows))
+  }, [pushedRecentWindows])
 
   // Update phase dropdown when game changes
   const handleGameChange = (game: string): void => {
@@ -114,6 +123,29 @@ export function DashboardConfigTab(): JSX.Element {
       const res = await api.updateRecentEncounterCount(apiUrl, recentCount)
       if (!res.ok) throw new Error(`Server returned ${res.status}`)
       showFeedback(`Recent encounter count updated to ${recentCount}`)
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Unknown error', true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const setRecentWindow = (index: number, entry: RecentWindowSetting): void => {
+    setRecentWindows((prev) => prev.map((w, i) => (i === index ? entry : w)))
+  }
+
+  const toggleRecentWindowGame = (index: number, game: string, on: boolean): void => {
+    const entry = recentWindows[index]
+    setRecentWindow(index, { ...entry, games: on ? [...entry.games, game] : entry.games.filter((g) => g !== game) })
+  }
+
+  // The bot checks the names and game sets (RW-4); a refusal is shown as the bot words it.
+  const handleSaveRecentWindows = async (): Promise<void> => {
+    setLoading(true)
+    try {
+      const res = await api.updateRecentEncounterWindows(apiUrl, recentWindows)
+      if (!res.ok) throw new Error((await res.text()) || `Server returned ${res.status}`)
+      showFeedback('Recent Encounters windows saved')
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Unknown error', true)
     } finally {
@@ -267,6 +299,64 @@ export function DashboardConfigTab(): JSX.Element {
             Current: {dashboardConfig.recentEncounterCount}
           </span>
         </div>
+      </div>
+
+      {/* Recent Encounters windows */}
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+          Recent Encounters Windows
+        </h3>
+        <ul className="space-y-1">
+          {recentWindows.map((entry, index) => (
+            <li key={index} className="flex items-center gap-2 flex-wrap bg-card-border/30 rounded px-3 py-1.5">
+              <input
+                type="text"
+                aria-label="Window name"
+                placeholder="Name"
+                value={entry.name}
+                onChange={(e) => setRecentWindow(index, { ...entry, name: e.target.value })}
+                className="flex-1 min-w-[8rem] bg-card-border text-white text-sm rounded px-2 py-1 border border-slate-600 focus:outline-none focus:border-indigo-500"
+              />
+              {availableGames.map((g) => (
+                <label key={g} className="flex items-center gap-1 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={entry.games.includes(g)}
+                    onChange={(e) => toggleRecentWindowGame(index, g, e.target.checked)}
+                  />
+                  {g}
+                </label>
+              ))}
+              <button
+                onClick={() => setRecentWindows((prev) => prev.filter((_, i) => i !== index))}
+                disabled={loading}
+                className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2 mt-2">
+          <button
+            onClick={() => setRecentWindows((prev) => [...prev, { name: '', games: [] }])}
+            disabled={loading}
+            className="px-3 py-1.5 bg-card-border hover:bg-slate-600 disabled:opacity-50 text-white text-sm rounded transition-colors"
+          >
+            Add window
+          </button>
+          <button
+            onClick={handleSaveRecentWindows}
+            disabled={loading}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors"
+          >
+            Save
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 mt-1">
+          With no named window, one window shows every game set. Each named window&apos;s OBS title is
+          &quot;Pokemon Dashboard — Recent Encounters: NAME&quot;.
+        </p>
       </div>
 
       {/* Pickup items windows */}
