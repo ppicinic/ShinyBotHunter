@@ -19,10 +19,14 @@ if (Get-Process EmuHawk -ErrorAction SilentlyContinue) {
     throw "EmuHawk is running. Close it first: the DLL is locked, and a config written now would be overwritten when it exits."
 }
 
-dotnet build "$RepoDir\ApiHawk\ApiHawk.csproj" -c Release --nologo -v q
-if ($LASTEXITCODE -ne 0) { throw "ApiHawk build failed." }
-
-$dll = "$RepoDir\ApiHawk\bin\Release\net48\BotServer.dll"
+if ($BotServerDll) {
+    if (-not (Test-Path $BotServerDll)) { throw "BotServer.dll not found at $BotServerDll." }
+    $dll = $BotServerDll
+} else {
+    dotnet build "$RepoDir\ApiHawk\ApiHawk.csproj" -c Release --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "ApiHawk build failed." }
+    $dll = "$RepoDir\ApiHawk\bin\Release\net48\BotServer.dll"
+}
 $target = "$BizHawkDir\ExternalTools\BotServer.dll"
 Copy-Item $dll $target -Force
 
