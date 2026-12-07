@@ -14,8 +14,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runDir, shotAll, step, windowByTitle } from './driver'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { launchDashboard, runDir, shotAll, step, stopBackend, windowByTitle } from './driver'
 import {
   assertLocalStores, cardWindow, clockConfig, launchHgss, stageCopy, startWild as startHgss, subscribe, teardown, WILD, windowInfo
 } from './milestones'
@@ -91,6 +91,17 @@ async function expectRows(page: Page, sets: GameSet[], what: string): Promise<vo
   await expect(page.locator('.card-header-title'), `${what}: the card header`).toHaveText('Recent Encounters')
 }
 
+type Bounds = { x: number; y: number; width: number; height: number }
+const sameBounds = (a: Bounds | null | undefined, b: Bounds): boolean => !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+/** The BrowserWindow's bounds, read in Electron's main; not windowInfo, which logs every poll. */
+async function boundsOf(app: ElectronApplication, title: string): Promise<Bounds> {
+  return app.evaluate(({ BrowserWindow }, t) => {
+    const win = BrowserWindow.getAllWindows().find((w: { getTitle(): string }) => w.getTitle() === t)
+    if (!win) throw new Error(`no window titled "${t}"`)
+    return win.getBounds()
+  }, title)
+}
+
 /** The video of a window, saved in the run folder once the window closes; awaited where the window is known closed. */
 function keepVideo(page: Page, file: string): Promise<void> {
   const video = page.video()
@@ -146,6 +157,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
   const frame: Frame = { backend: null, app: null }
   // Set and cleared on the one test thread only.
   let hgssRecorder: ChildProcess | null = null
+  // The dashboard's window-layout.json (the real user data folder) and its bytes before the run, put back by the cleanup.
+  let layout: { file: string; before: Buffer | null } | null = null
 
   assertLocalStores()
   const before = readSubscriptions()
@@ -156,9 +169,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
   }
   const bizHawkConfig = 'C:\\BizHawk-2.11\\config.ini'
   expect(fs.readFileSync(bizHawkConfig, 'utf8').includes('"SoundEnabled": false'), `${bizHawkConfig} does not have "SoundEnabled": false`).toBe(true)
+  // Before the try: it refuses while any EmuHawk runs, so the teardown never closes an emulator this run did not start.
   installPristine(RS.handle)
-  stageCopy(HGSS.handle, { rom: 'Pokemon HeartGold.nds', save: 'hgss.qa-route29' })
-  clockConfig('2026-12-07T12:00:00')
 
   const stopHgssRecorder = async (): Promise<void> => {
     if (!hgssRecorder) return
@@ -200,9 +212,15 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
   }
 
   try {
+    stageCopy(HGSS.handle, { rom: 'Pokemon HeartGold.nds', save: 'hgss.qa-route29' })
+    clockConfig('2026-12-07T12:00:00')
     const admin = await startFrame(frame)
     const app = frame.app!
     const pid = app.process().pid!
+    const layoutFile = path.join(await app.evaluate(({ app: electron }) => electron.getPath('userData')), 'window-layout.json')
+    layout = { file: layoutFile, before: fs.existsSync(layoutFile) ? fs.readFileSync(layoutFile) : null }
+    if (layout.before) fs.writeFileSync(path.join(runDir, 'window-layout.before.json'), layout.before)
+    step(`${layoutFile} ${layout.before ? 'kept as window-layout.before.json' : 'absent'} before anything moves`)
     // The bot pushes a game set's encounters to a counts window's group only, so each set gets one while it hunts.
     for (const set of [HGSS, RS]) {
       expect((await subscribe({ game: set.game, phase: set.phase, gameName: set.handle })).status, `subscribe ${set.game} ${set.phase} for ${set.handle}`).toBe(200)
@@ -219,6 +237,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     const rsCard = await launchRs(admin, RS.handle, 'emulator')
     const rsPid = emuHawks()[0].id
     const hgssCard = await launchHgss(admin, HGSS.handle, { clock: true })
+    const hgssPos = (await hgssCard.getAttribute('data-testid'))!.replace('emulator-card-', '')
     let hgssTitle = ''
     const deadline = Date.now() + 30_000
     while (hgssTitle === '' && Date.now() < deadline) {
@@ -293,8 +312,92 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     await expect(entries, 'the refused draft entry is still there after Remove').toHaveCount(2)
     await shots('04-refused', pages)
 
-    await cancelHgss(hgssCard)
-    await cancelEventAndBot(rsCard)
+    // RW-9: move the RS window; the move is saved after two 500 ms debounces, so the saved state is waited for.
+    const rsKey = `recent:${encodeURIComponent(RS.window)}`
+    const unmoved = await boundsOf(app, titleOf(RS))
+    await app.evaluate(({ BrowserWindow, screen }, t) => {
+      const win = BrowserWindow.getAllWindows().find((w: { getTitle(): string }) => w.getTitle() === t)
+      if (!win) throw new Error(`no window titled "${t}"`)
+      const area = screen.getPrimaryDisplay().workArea
+      const b = win.getBounds()
+      const d = b.x === area.x + 120 && b.y === area.y + 90 ? 200 : 0
+      win.setPosition(area.x + 120 + d, area.y + 90 + d)
+    }, titleOf(RS))
+    let moved = unmoved
+    await expect.poll(async () => {
+      moved = await boundsOf(app, titleOf(RS))
+      const saved: Bounds | null = fs.existsSync(layoutFile) ? (JSON.parse(fs.readFileSync(layoutFile, 'utf8')).windows?.[rsKey] ?? null) : null
+      if (sameBounds(moved, unmoved)) return `the window has not moved from ${JSON.stringify(unmoved)}`
+      return sameBounds(saved, moved) ? 'saved' : `bounds ${JSON.stringify(moved)}, ${rsKey} saved as ${JSON.stringify(saved)}`
+    }, { message: `the moved ${RS.window} window in window-layout.json`, timeout: 30_000, intervals: [500] }).toBe('saved')
+    step(`${RS.window} moved from ${JSON.stringify(unmoved)} to ${JSON.stringify(moved)}, saved`)
+
+    // RW-5, RW-9 across a restart: the dashboard closes while both bots hunt, then starts again.
+    const highest = async (): Promise<number> => Math.max(0, ...(await Promise.all([latest(HGSS), latest(RS)])).flat().map((e) => e.number))
+    const beforeClose = await highest()
+    const adminVideo = admin.video()
+    expect(adminVideo, 'no video for the Admin window').not.toBeNull()
+    await app.close()
+    frame.app = null
+    await adminVideo!.saveAs(path.join(runDir, 'admin.webm'))
+    await Promise.all(firstVideos)
+    step(`dashboard closed; admin.webm, recent-hgss-1.webm and recent-rs-1.webm saved; highest running number ${beforeClose}`)
+    const state = (await (await fetch(`${API}/bot/getDashboardState`)).json()) as Record<string, { eventState: string }>
+    for (const pos of ['0', hgssPos]) {
+      expect(['None', 'Waiting', 'no bot'], `the bot at position ${pos} while the dashboard is closed: ${JSON.stringify(state)}`)
+        .not.toContain(state[pos]?.eventState ?? 'no bot')
+    }
+
+    frame.app = await launchDashboard(path.join(runDir, 'videos-2'))
+    const app2 = frame.app
+    const pid2 = app2.process().pid!
+    const admin2 = await windowByTitle(app2, 'Pokemon Dashboard — Admin', MINUTE)
+    const pages2: Record<string, Page> = {
+      admin: admin2, hgss: await windowByTitle(app2, titleOf(HGSS), MINUTE), rs: await windowByTitle(app2, titleOf(RS), MINUTE)
+    }
+    const secondVideos = [keepVideo(pages2.hgss, 'recent-hgss-2.webm'), keepVideo(pages2.rs, 'recent-rs-2.webm')]
+    await expect.poll(() => recentTitles(pid2), { message: 'the OS titles after the restart (the default window not back)', timeout: 30_000 }).toEqual(titles.os)
+    const titles2 = { pid: pid2, pidBefore: pid, os: recentTitles(pid2) }
+    fs.writeFileSync(path.join(runDir, 'titles-2.json'), JSON.stringify(titles2, null, 2))
+    step(`titles after the restart: ${JSON.stringify(titles2)}`)
+    const back = await boundsOf(app2, titleOf(RS))
+    expect(sameBounds(back, moved), `${RS.window} after the restart at ${JSON.stringify(back)}, saved at ${JSON.stringify(moved)}`).toBe(true)
+    await expect.poll(async () => {
+      const now = await highest()
+      return now > beforeClose ? 'higher' : `highest running number ${now}, ${beforeClose} before the close`
+    }, { message: 'the bots recorded while the dashboard was closed', timeout: 5 * MINUTE, intervals: [2000] }).toBe('higher')
+    await expectRows(pages2.hgss, [HGSS], `window ${HGSS.window} after the restart`)
+    await expectRows(pages2.rs, [RS], `window ${RS.window} after the restart`)
+    await shots('05-after-restart', pages2)
+
+    // RW-8 the other way: both entries removed, the default window opens again.
+    await admin2.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
+    const section2 = admin2.getByRole('heading', { name: 'Recent Encounters Windows' }).locator('..')
+    const entries2 = section2.getByRole('listitem')
+    await expect(entries2, 'the named windows in the new Admin\'s Dashboard Config').toHaveCount(2)
+    for (let i = 0; i < 2; i++) await entries2.first().getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(entries2, 'entries left after two Removes').toHaveCount(0)
+    await section2.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(admin2.getByText(SAVED, { exact: true }), 'the Save of an empty list').toBeVisible()
+    const default2 = await windowByTitle(app2, DEFAULT_TITLE, MINUTE)
+    const defaultVideo = keepVideo(default2, 'recent-default-2.webm')
+    await expect.poll(() => recentTitles(pid2), { message: 'the OS titles with the list empty', timeout: 30_000 }).toEqual([DEFAULT_TITLE])
+    await expect.poll(() => readSubscriptions()?.recentWindows, { message: 'recentWindows in subscriptions.json', timeout: 30_000 }).toEqual([])
+    await shots('06-default-back', { admin: admin2, default: default2 })
+
+    await cancelHgss(admin2.getByTestId(`emulator-card-${hgssPos}`))
+    await cancelEventAndBot(admin2.getByTestId('emulator-card-0'))
+    const admin2Video = admin2.video()
+    expect(admin2Video, 'no video for the second Admin window').not.toBeNull()
+    await app2.close()
+    frame.app = null
+    await admin2Video!.saveAs(path.join(runDir, 'admin-2.webm'))
+    await Promise.all([...secondVideos, defaultVideo])
+    step('admin-2.webm, recent-hgss-2.webm, recent-rs-2.webm and recent-default-2.webm saved')
+    const exitCode = await stopBackend(frame.backend!)
+    expect(exitCode, 'backend did not exit within 60 s of "end"').not.toBeNull()
+    frame.backend = null
+    step(`backend exited with ${exitCode}`)
   } finally {
     await stopHgssRecorder()
     // Run by the teardown with the dashboard closed and EmuHawk gone, before the backend is killed.
@@ -312,7 +415,15 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
           }
         }
       } finally {
-        keepAndRestore(RS.handle)
+        try {
+          keepAndRestore(RS.handle)
+        } finally {
+          // After the last dashboard has closed: its before-quit writes the layout once more.
+          if (!layout) step('window-layout.json not read at start, so not restored')
+          else if (layout.before) fs.writeFileSync(layout.file, layout.before)
+          else fs.rmSync(layout.file, { force: true })
+          if (layout) step(`${layout.file} ${layout.before ? 'restored byte for byte' : 'deleted, as it was absent at start'}`)
+        }
       }
     }
     try {
