@@ -4,7 +4,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Persistence
 {
-    // The dashboard subscriptions and the recent count of this PC, saved as JSON beside appearance.json (docs/specs/subscriptions-per-pc.md SP-1).
+    // The dashboard subscriptions, the recent count and the named Recent Encounters windows of this PC, saved as JSON beside appearance.json (docs/specs/subscriptions-per-pc.md SP-1).
     public class SubscriptionsFile
     {
         // The same options as AppearanceFile, copied rather than shared so that file stays as it is.
@@ -62,7 +62,7 @@ namespace ShinyBotHunter.Persistence
         public async Task SaveAsync(DashboardConfig config)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { config.GamePhases, config.RecentEncounterCount }, Options));
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { config.GamePhases, config.RecentEncounterCount, config.RecentWindows }, Options));
         }
 
         // The count is AdminService's default; a file that cannot be read starts like a new install.

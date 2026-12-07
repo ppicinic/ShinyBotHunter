@@ -12,6 +12,7 @@ namespace ShinyBotHunter.Service
 {
 
     public record EncounterNotification(GameFlavor game, string phase, string gameFileName);
+    public record RecentEncounter(long Number, PokemonData Pokemon);
     public class PokemonPersistenceService : IAsyncDisposable
     {
         private IEncounterDao _encounterDao;
@@ -39,6 +40,8 @@ namespace ShinyBotHunter.Service
         **/
         // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd; counts change through Interlocked, the phase count under its PhaseEncounterCache lock.
         private ConcurrentDictionary<GameFlavor, GameEncounterCache> gameCache = new();
+        // Written only by the persistence consumer loop (ProcessEncounterAsync, through RecordInCache); read nowhere else, so no lock. Starts at zero at bot start, as the recent lists do.
+        private long encounterNumber;
 
         public PokemonPersistenceService(IEncounterDao encounterDao, MongoCaughtPokemonDao mongoCaughtPokemonDao, ILogger<PokemonPersistenceService> logger)
         {
@@ -155,6 +158,7 @@ namespace ShinyBotHunter.Service
             var cache = await GetOrLoadCacheAsync(request);
             var toReturn = new GameEncounterResponse()
             {
+                Game = request.Game,
                 AllPokemonCounts = cache.AllPokemonCounts.Clone(),
                 PokemonEncounters = cache.PokemonEncounterCache.Where(x => request.FormCodes.Contains(x.Key)).Select(x => new KeyValuePair<string, PokemonCounts>(x.Key, x.Value.Clone())).ToDictionary(),
                 PhaseEncounters = cache.PhaseEncounterCache.Where(x => request.Phases.Contains(x.Key)).Select(x => new KeyValuePair<string, PhaseEncounterResponse>(x.Key, new PhaseEncounterResponse()
@@ -196,8 +200,10 @@ namespace ShinyBotHunter.Service
         private async Task AddEncounterToCacheAsync(PersistPokemonData encounter)
         {
             var cache = await GetOrLoadCacheAsync(new CacheLoadRequest(encounter));
-            cache.Increment(encounter);
+            RecordInCache(cache, encounter);
         }
+
+        internal void RecordInCache(GameEncounterCache cache, PersistPokemonData encounter) => cache.Increment(encounter, ++encounterNumber);
 
         private async Task AddCatchToCacheAsync(PersistPokemonData encounter, CaughtPokemon caughtPokemon)
         {
@@ -389,7 +395,8 @@ namespace ShinyBotHunter.Service
 
     public class GameEncounterResponse : GameEncounterResponseBase
     {
-        public PokemonData[] LatestEncounters { get; set; } = [];
+        public GameFlavor Game { get; set; }
+        public RecentEncounter[] LatestEncounters { get; set; } = [];
         public Dictionary<string, GameEncounterResponseBase> GameSpecificResponse { get; set; } = new();
     }
 
@@ -416,18 +423,18 @@ namespace ShinyBotHunter.Service
     public class GameEncounterCache : GameEncounterCacheBase
     {
         // Only the persistence consumer loop writes it, through Increment; readers take a snapshot with ToArray.
-        public ConcurrentQueue<PokemonData> LatestEncounters { get; set; } = new();
+        public ConcurrentQueue<RecentEncounter> LatestEncounters { get; set; } = new();
         public ConcurrentDictionary<string, GameEncounterCacheBase> GameLevelCache { get; set; } = new();
 
-        internal override void Increment(PersistPokemonData encounter)
+        internal void Increment(PersistPokemonData encounter, long number)
         {
             // The only place LatestEncounters is filled: it starts empty at load and keeps the last 20 recorded here.
-            PokemonData? remove;
+            RecentEncounter? remove;
             if (LatestEncounters.Count() > 19)
             {
                 LatestEncounters.TryDequeue(out remove);
             }
-            LatestEncounters.Enqueue(encounter.PokemonData);
+            LatestEncounters.Enqueue(new RecentEncounter(number, encounter.PokemonData));
             base.Increment(encounter);
             GameLevelCache[encounter.GameFileName].Increment(encounter);
         }
@@ -481,7 +488,7 @@ namespace ShinyBotHunter.Service
         public ConcurrentDictionary<string, PokemonCounts> PokemonEncounterCache { get; set; } = new();
         public ConcurrentBag<CaughtPokemon> CaughtPokemon { get; set; } = new();
 
-        internal virtual void Increment(PersistPokemonData encounter)
+        internal void Increment(PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(encounter);
             PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(encounter);

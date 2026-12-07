@@ -1,3 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
@@ -115,7 +120,7 @@ namespace ShinyBotHunter.Tests
             AssertCounts(cache.GameLevelCache["F9"].PokemonEncounterCache["z"], 0, 0, 0);
             AssertCounts(cache.GameLevelCache["F9"].PhaseEncounterCache["P9"].PokemonEncounterCache["#9"], 0, 0, 0);
 
-            cache.Increment(encounter);
+            cache.Increment(encounter, 1);
 
             AssertCounts(cache.AllPokemonCounts, 11, 0, 0);
             AssertCounts(cache.PokemonEncounterCache["z"], 1, 0, 0);
@@ -146,9 +151,64 @@ namespace ShinyBotHunter.Tests
             };
             PokemonPersistenceService.EnsureKeys(cache, new CacheLoadRequest(encounter));
 
-            cache.Increment(encounter);
+            cache.Increment(encounter, 42);
 
-            Assert.Same(encounter.PokemonData, Assert.Single(cache.LatestEncounters));
+            RecentEncounter recent = Assert.Single(cache.LatestEncounters);
+            Assert.Equal(42, recent.Number);
+            Assert.Same(encounter.PokemonData, recent.Pokemon);
+        }
+
+        [Fact]
+        public void RecordInCache_TwoGameSetsInTurnGiveRisingNumbers()
+        {
+            // The constructor only stores its arguments; RecordInCache touches neither database.
+            var service = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
+            PersistPokemonData Encounter(GameFlavor game) => new()
+            {
+                PokemonData = new PokemonData() { FormCode = "a", Species = 1, TID = 100 },
+                Game = game,
+                Phase = "P1",
+                GameFileName = "F1"
+            };
+            GameEncounterCache Cache(GameFlavor game)
+            {
+                var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), new List<ProgressRow>(), new List<CaughtPokemon>());
+                PokemonPersistenceService.EnsureKeys(cache, new CacheLoadRequest(Encounter(game)));
+                return cache;
+            }
+            var hgss = Cache(GameFlavor.HGSS);
+            var rs = Cache(GameFlavor.RS);
+
+            service.RecordInCache(hgss, Encounter(GameFlavor.HGSS));
+            service.RecordInCache(rs, Encounter(GameFlavor.RS));
+            service.RecordInCache(hgss, Encounter(GameFlavor.HGSS));
+
+            Assert.Equal(new long[] { 1, 3 }, hgss.LatestEncounters.Select(x => x.Number));
+            Assert.Equal(new long[] { 2 }, rs.LatestEncounters.Select(x => x.Number));
+        }
+
+        [Fact]
+        public void RecentEncounterHasTheSpecJsonNames()
+        {
+            JsonSerializerOptions options = new JsonHubProtocolOptions().PayloadSerializerOptions;
+
+            JsonObject json = JsonSerializer.SerializeToNode(new RecentEncounter(7, new PokemonData()), options)!.AsObject();
+
+            Assert.Equal(new[] { "number", "pokemon" }, json.Select(x => x.Key));
+            Assert.Equal(7, json["number"]!.GetValue<long>());
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS, "HGSS")]
+        [InlineData(GameFlavor.RS, "RS")]
+        public void EncounterResponseNamesItsGameSet(GameFlavor game, string expected)
+        {
+            JsonSerializerOptions options = new JsonHubProtocolOptions().PayloadSerializerOptions;
+            options.Converters.Add(new JsonStringEnumConverter());
+
+            JsonObject json = JsonSerializer.SerializeToNode(new GameEncounterResponse() { Game = game }, options)!.AsObject();
+
+            Assert.Equal(expected, (string?)json["game"]);
         }
 
         [Fact]
@@ -168,7 +228,7 @@ namespace ShinyBotHunter.Tests
                 LegalityFailed = true
             };
 
-            cache.Increment(encounter);
+            cache.Increment(encounter, 1);
 
             AssertCounts(cache.AllPokemonCounts, 11, 0, 0);
             AssertCounts(cache.PokemonEncounterCache["a"], 11, 0, 0);
@@ -232,8 +292,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(16, cache.PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(10, cache.GameLevelCache["F1"].PhaseEncounterCache["P2"].PhaseCount);
 
-            cache.Increment(Encounter("P1"));
-            cache.Increment(Encounter("P2"));
+            cache.Increment(Encounter("P1"), 1);
+            cache.Increment(Encounter("P2"), 2);
 
             Assert.Equal(1, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PhaseCount);
             Assert.Equal(1, cache.PhaseEncounterCache["P1"].PhaseCount);
