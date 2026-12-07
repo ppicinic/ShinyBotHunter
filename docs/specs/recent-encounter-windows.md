@@ -112,6 +112,28 @@ A rename is a new window to the dashboard and to OBS: the old title is gone, and
 
 About five bot files and ten dashboard files, plus the guide page. That is past the ten-file tripwire for one task, so it is a small feature: one bot task (RW-4, RW-10, RW-11) and one dashboard task (the rest), with disjoint file lists.
 
+## As built (bot side)
+
+Built in #761. What the dashboard task (#762) builds on:
+
+- **Route.** `POST /api/updateRecentEncounterWindows` on `AdminController`. The body is the whole list as a bare JSON array, and it replaces the list; `[]` removes every named window.
+
+  ```json
+  [ { "name": "HGSS stream", "games": ["HGSS"] },
+    { "name": "RS stream",   "games": ["RS"] } ]
+  ```
+
+  200 with no body when the list is taken: the bot pushes `ReceiveDashboardConfig` once, then saves `subscriptions.json`. Names are saved and pushed trimmed. A game set may be in two windows.
+- **400.** A plain-text message, and nothing changes, is pushed or is saved. The first check that fails gives the message:
+  1. `A Recent Encounters window needs a name.` (null or blank after trimming)
+  2. `Two Recent Encounters windows are named '<name>'; names must differ, ignoring case.`
+  3. `The Recent Encounters window '<name>' needs at least one game set.` (`games` missing or empty)
+  4. `The Recent Encounters window '<name>' has a game set the bot does not know: <value>.` (a number that is not a `GameFlavor`)
+
+  A game set name the bot does not have (`"DPPT"`) fails JSON binding before the action runs, and `[ApiController]`'s automatic 400 answers: a ProblemDetails whose error names the path, such as `$[0].games[0]`. There is no second request type for it; the dashboard sends only names the bot gave it.
+- **`recentWindows`.** Always present in the pushed config, `[]` when none is set up: `"recentWindows": [ { "name": "HGSS stream", "games": ["HGSS"] } ]`, game sets as `GameFlavor` names. `subscriptions.json` holds the same member with the same shape; a file without it loads as `[]`.
+- **Recent entries.** On `RecieveEncounters` and on the REST initial fill alike, the response names its game set, `"game": "HGSS"`, and each element of `latestEncounters` is a pair, newest first, at most 20 per game set: `{ "number": 42, "pokemon": { ...the PokemonData fields... } }`. `number` is an integer that rises across all game sets, from 1 for the first encounter recorded after the bot starts. It is not saved.
+
 ## Open questions
 
 1. **RW-8, the default window when named windows exist.** This spec hides it, on the reading that a second stream's operator does not want a third window reopening at every start. The other choice is to keep it open always, and let the owner close it. Which?
