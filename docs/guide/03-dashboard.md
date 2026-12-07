@@ -1,4 +1,4 @@
-<!-- Derived from: PokemonDashboard/src/renderer/src/components/admin/*, ShinyBotHunter/Games/EventRegistry.cs, ShinyBotHunter/Service/BotDtos.cs, PokemonDashboard/README.md, PokemonDashboard/src/renderer/src/components/AdminCard.tsx, PokemonDashboard/src/renderer/src/components/PhaseCard.tsx, PokemonDashboard/src/renderer/src/components/RecentPokemonCard.tsx, PokemonDashboard/src/renderer/src/components/WindowLayoutTab.tsx, PokemonDashboard/src/renderer/src/windows/PickupWindow.tsx, PokemonDashboard/src/renderer/src/components/admin/AppearanceSection.tsx, PokemonDashboard/src/renderer/src/utils/theme.ts, PokemonDashboard/src/renderer/src/components/PokemonSprite.tsx, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Service/BotEventRunner.cs, ShinyBotHunter/Controllers/BotController.cs, ShinyBotHunter/Controllers/AdminController.cs, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs, ShinyBotHunter/Service/PhaseInfoService.cs, ShinyBotHunter/Milestones/MilestonePicker.cs, ShinyBotHunter/Controllers/PhaseMetadataController.cs (phaseinfo/{game}/{phase}/{gameFileName?}, RowNames, updatePhaseInfo, milestones/{game}/locations, milestones/{game}/locations/{locationId}/seed, milestones/{game}/{name}/location/{locationId} PUT, milestones/{game}/{name}/location DELETE, plans/steps, plans/{game}, PUT plans/{game}/{name} and PlanError, plans/{game}/{name}/rename), ShinyBotHunter/Service/PhaseInfoService.cs (Seed, HiddenNow), ShinyBotHunter/Service/PokemonMetadataService.cs (RowName), ShinyBotHunter/Milestones/GoalPresets.cs, ShinyBotHunter/Milestones/MilestoneRows.cs (Counted, Shares), ShinyBotHunter/Milestones/Backfill.cs (Suggestion), ShinyBotHunter/Milestones/HuntPlan.cs (Plan.StepActions, Plan.TimeOfDay), ShinyBotHunter/BotEvents/PlanEvent.cs (StepName, FollowHuntAsync), ShinyBotHunter/Service/BotService.cs (StartPlanAsync, OffFileRefusal, PlanInUseRefusal, SavePlanAsync, RenamePlanAsync, DeletePlanAsync, GetBotDashboardState), PokemonDashboard/src/renderer/src/context/AppContext.tsx, docs/guide/01-install.md (Get the BizHawk fork, step 4), ShinyBotHunter/Data/HGSS/static-encounters.json, PokemonDashboard/src/renderer/src/components/admin/PlanEditorTab.tsx (stepSchemas, editorMilestones, the Static Encounter hint), PokemonDashboard/src/renderer/src/components/admin/PhaseEditorTab.tsx (staticAnchorLine, staticEncounterLine, the static Anchor section and hint), ShinyBotHunter/Service/BotService.cs (AnchorRefusal's static sentence), docs/specs/static-encounter-milestones.md (FR-8 to FR-13, FR-24, FR-25), ShinyBotHunter/Service/PokemonPersistenceService.cs (PhaseEncounterCache) -->
+<!-- Derived from: PokemonDashboard/src/renderer/src/components/admin/*, ShinyBotHunter/Games/EventRegistry.cs, ShinyBotHunter/Service/BotDtos.cs, PokemonDashboard/README.md, PokemonDashboard/src/renderer/src/components/AdminCard.tsx, PokemonDashboard/src/renderer/src/components/PhaseCard.tsx, PokemonDashboard/src/renderer/src/components/RecentPokemonCard.tsx, PokemonDashboard/src/renderer/src/components/WindowLayoutTab.tsx, PokemonDashboard/src/renderer/src/windows/PickupWindow.tsx, PokemonDashboard/src/renderer/src/components/admin/AppearanceSection.tsx, PokemonDashboard/src/renderer/src/utils/theme.ts, PokemonDashboard/src/renderer/src/components/PokemonSprite.tsx, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Service/BotEventRunner.cs, ShinyBotHunter/Controllers/BotController.cs, ShinyBotHunter/Controllers/AdminController.cs, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs, ShinyBotHunter/Service/PhaseInfoService.cs, ShinyBotHunter/Milestones/MilestonePicker.cs, ShinyBotHunter/Controllers/PhaseMetadataController.cs (phaseinfo/{game}/{phase}/{gameFileName?}, RowNames, updatePhaseInfo, milestones/{game}/locations, milestones/{game}/locations/{locationId}/seed, milestones/{game}/{name}/location/{locationId} PUT, milestones/{game}/{name}/location DELETE, plans/steps, plans/{game}, PUT plans/{game}/{name} and PlanError, plans/{game}/{name}/rename), ShinyBotHunter/Service/PhaseInfoService.cs (Seed, HiddenNow), ShinyBotHunter/Service/PokemonMetadataService.cs (RowName), ShinyBotHunter/Milestones/GoalPresets.cs, ShinyBotHunter/Milestones/MilestoneRows.cs (Counted, Shares), ShinyBotHunter/Milestones/Backfill.cs (Suggestion), ShinyBotHunter/Milestones/HuntPlan.cs (Plan.StepActions, Plan.TimeOfDay), ShinyBotHunter/BotEvents/PlanEvent.cs (StepName, FollowHuntAsync), ShinyBotHunter/Service/BotService.cs (StartPlanAsync, OffFileRefusal, PlanInUseRefusal, SavePlanAsync, RenamePlanAsync, DeletePlanAsync, GetBotDashboardState), PokemonDashboard/src/renderer/src/context/AppContext.tsx, PokemonDashboard/src/shared/windowContracts.ts (recentWindowTitle, recentWindowsToOpen), PokemonDashboard/src/main/windowManager.ts (syncRecentWindows), ShinyBotHunter/Service/AdminService.cs (SetRecentWindowsAsync), docs/guide/01-install.md (Get the BizHawk fork, step 4), ShinyBotHunter/Data/HGSS/static-encounters.json, PokemonDashboard/src/renderer/src/components/admin/PlanEditorTab.tsx (stepSchemas, editorMilestones, the Static Encounter hint), PokemonDashboard/src/renderer/src/components/admin/PhaseEditorTab.tsx (staticAnchorLine, staticEncounterLine, the static Anchor section and hint), ShinyBotHunter/Service/BotService.cs (AnchorRefusal's static sentence), docs/specs/static-encounter-milestones.md (FR-8 to FR-13, FR-24, FR-25), ShinyBotHunter/Service/PokemonPersistenceService.cs (PhaseEncounterCache) -->
 # The dashboard
 
 Part of the [ShinyBotHunter guide](README.md)
@@ -10,7 +10,7 @@ The dashboard is where you start and stop everything the bot does. This page wal
 The dashboard is a set of separate windows:
 
 - **Admin**: the control panel. Everything on this page except the counts happens here.
-- **Recent Encounters**: the latest Pokémon the bot has met.
+- **Recent Encounters**: the latest Pokémon the bot has met, in one window for every game set, or one window per named Recent Encounters window (see [One Recent Encounters window per stream](#one-recent-encounters-window-per-stream)).
 - **One counts window per subscription**: the counts for one milestone, or for whatever milestone a game file is hunting (see [Watch the counts](#watch-the-counts)).
 - **One Pickup items window per game file, when switched on**: the items a Pickup hunt has taken (see [Watch the Pickup items](#watch-the-pickup-items)).
 
@@ -18,7 +18,7 @@ Each is its own window. Move and resize them like any other window; the dashboar
 
 The Admin window has five tabs, in this order:
 
-1. **Dashboard Config**: the look of the windows (themes), which counts windows are open, how many recent encounters to show, and the Pickup items windows.
+1. **Dashboard Config**: the look of the windows (themes), which counts windows are open, how many recent encounters to show, the Recent Encounters windows, and the Pickup items windows.
 2. **Bot Control**: launch emulators, and start, resume and cancel hunts.
 3. **Milestone Editor**: make and change milestones (see [Make a milestone](#make-a-milestone)).
 4. **Plan Editor**: make and change plans, which switch a HeartGold or SoulSilver hunt by the in-game clock (see [Make a plan](#make-a-plan)).
@@ -313,7 +313,7 @@ A game file has at most one window that follows the hunt, beside any fixed ones.
 
 To close a counts window for good, click **Remove** beside its entry under **Active Subscriptions**.
 
-The bot remembers your subscriptions and the recent count on this PC, in `%LOCALAPPDATA%\ShinyBotHunter\subscriptions.json`: after a restart of the bot, the counts windows open again by themselves. A bot on another PC, even one on the same database, keeps its own list, and what you add or remove here does not change it. The first start after the update shows the list the two PCs shared before; remove the other PC's windows once, and from then on each PC's list is its own. Deleting the file, with the bot stopped, brings back that shared list from before the update once.
+The bot remembers your subscriptions, the recent count and the named Recent Encounters windows on this PC, in `%LOCALAPPDATA%\ShinyBotHunter\subscriptions.json`: after a restart of the bot, the counts windows open again by themselves. A bot on another PC, even one on the same database, keeps its own list, and what you add or remove here does not change it. The first start after the update shows the list the two PCs shared before; remove the other PC's windows once, and from then on each PC's list is its own. Deleting the file, with the bot stopped, brings back that shared list from before the update once.
 
 Changes on this tab reach every dashboard connected to the bot.
 
@@ -332,6 +332,28 @@ To change how many it shows:
 The count is this PC's own.
 
 Every encounter ever recorded is kept in the database; see [Your data](06-your-data.md).
+
+When the dashboard starts, the Recent Encounters windows open once it is connected to the bot. If the bot stops later, they stay open and show "No encounters yet..." until the bot is back.
+
+### One Recent Encounters window per stream
+
+With nothing set up, one Recent Encounters window shows the encounters of every game set, newest first across them. To give each stream its own window:
+
+1. In the Admin window, click the **Dashboard Config** tab.
+2. Under **Recent Encounters Windows**, click **Add window**.
+3. Type the window's name, and tick the game sets it shows.
+4. Click **Save**.
+
+A red message is the bot's reason for refusing the list, word for word: a name is missing or used twice, or a window has no game set. Nothing changes until the list is taken.
+
+- While any named window is set up, the window for every game set does not open. Removing the last named window brings it back.
+- A game set may be in two windows.
+- Each window shows its game sets' encounters, newest first, cut to the recent count. Every window's header reads **Recent Encounters**.
+- A window you close yourself stays closed until the dashboard restarts, or its entry is removed or renamed.
+
+**Point OBS at a window**: add a Window Capture source and pick the window by its title, `Pokemon Dashboard — Recent Encounters: NAME`, or `Pokemon Dashboard — Recent Encounters` for the window of every game set. The title comes from the name only, so the source keeps matching across restarts.
+
+**After a rename**: re-pick the window in OBS. The renamed window starts at the default position and theme, and the old name's theme shows greyed with **Remove**.
 
 ## Watch the Pickup items
 
@@ -385,7 +407,7 @@ To choose a theme:
 
 1. In the Admin window, click the **Dashboard Config** tab.
 2. **Appearance** is at the top. In the **Default** row, pick a **Theme**. Every window takes it.
-3. To give one window its own theme, pick a **Theme** in that window's row. There is a row for Admin, Recent Encounters, each counts window and each open Pickup items window. A row's first choice, **Default**, follows the Default row; any other choice is for that window only.
+3. To give one window its own theme, pick a **Theme** in that window's row. There is a row for Admin, each open Recent Encounters window, each counts window and each open Pickup items window. A row's first choice, **Default**, follows the Default row; any other choice is for that window only.
 
 To switch at night:
 

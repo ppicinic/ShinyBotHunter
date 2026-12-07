@@ -102,7 +102,7 @@ Produces a Windows NSIS installer in `release/`. The `config.json` is bundled al
 
 ### One window per card
 
-Each card opens as its own OS window: Admin and Recent Encounters at startup when enabled in `config.json`, and one Phase window per active subscription. Move and resize them like any window; positions and sizes are saved to `window-layout.json` in the Electron userData folder and restored on next launch.
+Each card opens as its own OS window: Admin at startup and Recent Encounters once connected to the bot, when enabled in `config.json`, and one Phase window per active subscription. Move and resize them like any window; positions and sizes are saved to `window-layout.json` in the Electron userData folder and restored on next launch.
 
 ### SignalR API
 

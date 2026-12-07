@@ -1,6 +1,6 @@
 # Spec: Recent Encounters windows per stream
 
-Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Nothing is built. The two open questions stand as written until the owner answers them.
+Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Both sides are built: the bot in #761, the dashboard in #762. QA on the feature tip is pending. The two open questions stand as written until the owner answers them; the build follows this spec's reading of both.
 Last updated: 2026-12-07
 Owner: Phil
 Related: [subscriptions per PC](subscriptions-per-pc.md) (where the new setting is saved), [Pickup items windows](pickup-items-dashboard.md) (the model for one window per name), [the dashboard guide page](../guide/03-dashboard.md)
@@ -133,6 +133,17 @@ Built in #761. What the dashboard task (#762) builds on:
   A game set name the bot does not have (`"DPPT"`) fails JSON binding before the action runs, and `[ApiController]`'s automatic 400 answers: a ProblemDetails whose error names the path, such as `$[0].games[0]`. There is no second request type for it; the dashboard sends only names the bot gave it.
 - **`recentWindows`.** Always present in the pushed config, `[]` when none is set up: `"recentWindows": [ { "name": "HGSS stream", "games": ["HGSS"] } ]`, game sets as `GameFlavor` names. `subscriptions.json` holds the same member with the same shape; a file without it loads as `[]`.
 - **Recent entries.** On `RecieveEncounters` and on the REST initial fill alike, the response names its game set, `"game": "HGSS"`, and each element of `latestEncounters` is a pair, newest first, at most 20 per game set: `{ "number": 42, "pokemon": { ...the PokemonData fields... } }`. `number` is an integer that rises across all game sets, from 1 for the first encounter recorded after the bot starts. It is not saved.
+
+## As built (dashboard side)
+
+Built in #762, on the bot side above.
+
+- **Names and titles.** `windowContracts.ts` has `recentWindowName(name)` (`recent` for the default, `''`; `recent:<encoded name>` for a named window), `recentWindowTitle(name)` (RW-1, RW-5) and `recentWindowsToOpen(windows)` (`['']` with no named window, else the names, RW-8). Main and the renderer both use them, so the `BrowserWindow` title, `document.title` and the Window Layout tab agree.
+- **Windows.** `windowManager.syncRecentWindows` runs on every `ReceiveDashboardConfig`, beside `syncPhaseWindows`, while `cards.recentPokemonCard.enabled`. It closes the Recent Encounters windows no longer wanted and opens the rest. A window closed by hand stays closed (`closedRecentByUser`) until its name leaves the list (removed or renamed) or the dashboard restarts; a change of game sets alone does not reopen it. `bootstrapWindows` no longer opens `recent` at start, so **no Recent Encounters window is open until the dashboard is connected to the bot**.
+- **Lists.** `AppContext` keeps `recentByGame`, the latest list per game set, keyed by the response's `game`, on the push and on the REST fill. `mergeRecent(byGame, games, count)` gives a window's rows: its game sets' lists merged by `number`, newest first, cut to the recent count; `null` is every game set (the default window). The lists are cleared when the connection leaves `connected`, because the bot's running number starts again at 1 after a restart. The count of the counts windows still comes from the phase match in `signalRClient.ts`, unchanged.
+- **Card.** `RecentPokemonCard` takes the rows as a prop and keys them by `number`. Its header is the literal `Recent Encounters` on every window (RW-7). `encounterKeys`, the PID de-duplication, is gone.
+- **Dashboard Config.** A **Recent Encounters Windows** section: per entry a name, a checkbox per game set from `GET /api/metadata`, and **Remove**; **Add window**; **Save** posts the whole list with `apiClient.updateRecentEncounterWindows`. A refusal shows the response body as the bot words it. The dashboard checks nothing itself (RW-4 is the bot's).
+- **Themes.** `windowNameFromSearch` gives a named window its own name, so its theme is saved under it (RW-9). The Appearance rows list the Recent Encounters windows that are open, from main's window list; `windowLabel` labels one `Recent Encounters: <name>`.
 
 ## Open questions
 

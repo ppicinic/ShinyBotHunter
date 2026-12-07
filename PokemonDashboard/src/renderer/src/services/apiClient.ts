@@ -1,4 +1,4 @@
-import type { Appearance } from '../../../shared/windowContracts'
+import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
 import type { GoalPreset, PhaseInfo, Plan, RomVersion } from '../types/api'
 
 // Every request the dashboard makes to the backend, one function per endpoint. Each goes through
@@ -27,6 +27,11 @@ export function unsubscribeGamePhase(apiUrl: string, body: { game: string; phase
 
 export function updateRecentEncounterCount(apiUrl: string, count: number): Promise<Response> {
   return request('POST', `${apiUrl}/api/updateRecentEncounterConfig`, count)
+}
+
+// The whole list of named Recent Encounters windows; it replaces the bot's. A 400's body says which rule broke.
+export function updateRecentEncounterWindows(apiUrl: string, windows: RecentWindowSetting[]): Promise<Response> {
+  return request('POST', `${apiUrl}/api/updateRecentEncounterWindows`, windows)
 }
 
 export function setAppearance(apiUrl: string, appearance: Appearance): Promise<Response> {
