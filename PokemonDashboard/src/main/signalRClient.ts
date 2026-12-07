@@ -5,6 +5,7 @@ import {
   type ConnectionState,
   type PhaseWindowRequest,
   type PickupTally,
+  type RecentWindowSetting,
   type SharedDashboardConfig,
   type SignalRSnapshot
 } from '../shared/windowContracts'
@@ -13,6 +14,7 @@ import { broadcast, receivePickupTally, syncPhaseWindows } from './windowManager
 const emptyDashboardConfig: SharedDashboardConfig = {
   gamePhases: [],
   recentEncounterCount: 0,
+  recentWindows: [],
   appearance: null
 }
 
@@ -101,6 +103,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
     (rawConfig: {
       gamePhases: Array<{ game: string; phase: string; gameFileName?: string | null; followsHunt?: boolean }>
       recentEncounterCount: number
+      recentWindows: RecentWindowSetting[]
       appearance: Appearance
     }) => {
       const config: SharedDashboardConfig = {
@@ -111,6 +114,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
           followsHunt: gp.followsHunt ?? false
         })),
         recentEncounterCount: rawConfig.recentEncounterCount ?? 0,
+        recentWindows: rawConfig.recentWindows,
         appearance: rawConfig.appearance
       }
       lastDashboardConfig = config

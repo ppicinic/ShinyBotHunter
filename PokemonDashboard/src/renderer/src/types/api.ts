@@ -1,4 +1,4 @@
-import type { Appearance } from '../../../shared/windowContracts'
+import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
 
 // ============================================================
 // Static App Config (loaded from config.json via IPC)
@@ -32,6 +32,8 @@ export interface DashboardConfig {
   // C# GamePhase[] — each has game (GameFlavor enum) and phase (string)
   gamePhases: ActiveSubscription[]
   recentEncounterCount: number
+  // C# RecentWindow[]: the named Recent Encounters windows, [] when none
+  recentWindows: RecentWindowSetting[]
   // null until the backend's first push
   appearance: Appearance | null
 }

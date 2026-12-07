@@ -26,6 +26,7 @@ interface AppContextValue {
 const emptyDashboardConfig: DashboardConfig = {
   gamePhases: [],
   recentEncounterCount: 0,
+  recentWindows: [],
   appearance: null,
 }
 
