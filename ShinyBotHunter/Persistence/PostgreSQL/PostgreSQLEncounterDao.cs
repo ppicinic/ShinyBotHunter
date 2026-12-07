@@ -59,6 +59,8 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
         // One statement, two groupings: per ROM copy against that copy's last shiny, and per phase against the
         // last shiny across all copies. GROUPING SETS cannot do it because the since-filter differs per grouping.
         // A group whose last row is its last shiny is Held and counts from the shiny before it, so that shiny is included.
+        // file_from and phase_from are MATERIALIZED: inlined, their sub-select for the shiny before runs once per joined
+        // encounter row, not once per group, and the query times out on a few million rows.
         public async Task<List<ProgressRow>> GetPhaseProgressAsync(GameFlavor game)
         {
             using var context = await _contextFactory.CreateDbContextAsync();
@@ -74,7 +76,7 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                 SELECT ""Milestone"", MAX(last_at) AS last_at, MAX(last_shiny_at) AS last_shiny_at
                 FROM per_file
                 GROUP BY 1
-            ), file_from AS (
+            ), file_from AS MATERIALIZED (
                 SELECT l.""Milestone"", l.""GameFileName"", COALESCE(l.last_shiny_at = l.last_at, false) AS held,
                        CASE WHEN l.last_shiny_at = l.last_at
                             THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
@@ -82,7 +84,7 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                                     AND s.""IsShiny"" AND s.""Timestamp"" < l.last_shiny_at)
                             ELSE l.last_shiny_at END AS since
                 FROM per_file l
-            ), phase_from AS (
+            ), phase_from AS MATERIALIZED (
                 SELECT p.""Milestone"", COALESCE(p.last_shiny_at = p.last_at, false) AS held,
                        CASE WHEN p.last_shiny_at = p.last_at
                             THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
