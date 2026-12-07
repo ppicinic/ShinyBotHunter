@@ -1,6 +1,6 @@
 # Spec: Recent Encounters windows per stream
 
-Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Both sides are built: the bot in #761, the dashboard in #762. QA on the feature tip is pending. The two open questions stand as written until the owner answers them; the build follows this spec's reading of both.
+Status: Approved by the owner on 2026-12-07 ("Can we merge the recent encounters spec"). Both sides are built: the bot in #761, the dashboard in #762. QA passed on the feature tip on 2026-12-07 (see Evidence). The two open questions stand as written until the owner answers them; the build follows this spec's reading of both.
 Last updated: 2026-12-07
 Owner: Phil
 Related: [subscriptions per PC](subscriptions-per-pc.md) (where the new setting is saved), [Pickup items windows](pickup-items-dashboard.md) (the model for one window per name), [the dashboard guide page](../guide/03-dashboard.md)
@@ -144,6 +144,17 @@ Built in #762, on the bot side above.
 - **Card.** `RecentPokemonCard` takes the rows as a prop and keys them by `number`. Its header is the literal `Recent Encounters` on every window (RW-7). `encounterKeys`, the PID de-duplication, is gone.
 - **Dashboard Config.** A **Recent Encounters Windows** section: per entry a name, a checkbox per game set from `GET /api/metadata`, and **Remove**; **Add window**; **Save** posts the whole list with `apiClient.updateRecentEncounterWindows`. A refusal shows the response body as the bot words it. The dashboard checks nothing itself (RW-4 is the bot's).
 - **Themes.** `windowNameFromSearch` gives a named window its own name, so its theme is saved under it (RW-9). The Appearance rows list the Recent Encounters windows that are open, from main's window list; `windowLabel` labels one `Recent Encounters: <name>`.
+
+## Evidence
+
+QA scenario `recent-windows` (#764, `ShinyBotHunter.Qa/dashboard/recent-windows.spec.ts`), run on this PC on 2026-12-07 against the real dashboard, the bot and two emulators (an RS bot on Route 101 and an HGSS bot on Route 29 hunting at once), local databases. Run folder `qa-runs/20261207-173357-hgss-route33-dashboard`, 1 passed in 2.2 minutes.
+
+- **Default window, both sets in order (RW-1, RW-2).** With no named window, the one window listed running numbers 7 to 1, HGSS and RS rows interleaved as the bot recorded them, equal to both sets' `phaseinfo` lists merged by number.
+- **Named windows (RW-3, RW-6, RW-7, RW-8).** After Dashboard Config saved `QA RW HGSS` and `QA RW RS`, the default window closed; the first showed numbers 7, 4, 2 (HGSS only), the second 6, 5, 3, 1 (RS only). Removing both entries brought the default window back.
+- **The title OBS sees (RW-5).** Read from Windows with EnumWindows on the dashboard's main process, not from the page: exactly `Pokemon Dashboard — Recent Encounters: QA RW HGSS` and `Pokemon Dashboard — Recent Encounters: QA RW RS`. The `BrowserWindow` title and the page title were the same string, so the question of which of the two places wins does not change what OBS sees. OBS itself was not started.
+- **Across a dashboard restart (RW-5, RW-9).** With both bots still hunting, the dashboard was closed and started again: the same two OS titles, the default window not back, the moved `QA RW RS` window at its saved bounds, and the rows filled again.
+- **Refusal (RW-4).** A third entry `qa rw hgss` was refused with the bot's sentence and changed neither `subscriptions.json` nor the titles.
+- Not covered by the run: a theme per named window (RW-9's theme part, unit tests only), and a game set in two named windows.
 
 ## Open questions
 
