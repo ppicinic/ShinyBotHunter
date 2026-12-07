@@ -460,6 +460,108 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task RecentWindowsAreReplacedPushedAndSaved()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            List<Appearance> appearanceSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("  HGSS stream ", [GameFlavor.HGSS]),
+                new RecentWindow("RS stream", [GameFlavor.RS]),
+            ]);
+
+            Assert.Null(refused);
+            RecentWindow[] pushed = Assert.Single(pushes).RecentWindows;
+            Assert.Equal(["HGSS stream", "RS stream"], pushed.Select(w => w.Name));
+            Assert.Equal([[GameFlavor.HGSS], [GameFlavor.RS]], pushed.Select(w => w.Games));
+            Assert.Equal(["HGSS stream", "RS stream"], Assert.Single(subscriptionSaves).RecentWindows.Select(w => w.Name));
+            Assert.Empty(appearanceSaves);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task RecentWindowWithABlankNameIsRefused(string name)
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+            await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [GameFlavor.HGSS])]);
+            pushes.Clear();
+            subscriptionSaves.Clear();
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow(name, [GameFlavor.RS])]);
+
+            Assert.Equal("A Recent Encounters window needs a name.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+            await service.UpdateDashboardsAsync();
+            Assert.Equal(["HGSS stream"], Assert.Single(pushes).RecentWindows.Select(w => w.Name));
+        }
+
+        [Fact]
+        public async Task RecentWindowNamesEqualIgnoringCaseAreRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("HGSS stream", [GameFlavor.HGSS]),
+                new RecentWindow(" hgss STREAM ", [GameFlavor.RS]),
+            ]);
+
+            Assert.Equal("Two Recent Encounters windows are named 'hgss STREAM'; names must differ, ignoring case.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task RecentWindowWithNoGameSetIsRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [])]);
+
+            Assert.Equal("The Recent Encounters window 'HGSS stream' needs at least one game set.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task RecentWindowWithAGameSetTheBotDoesNotKnowIsRefused()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, []);
+
+            string? refused = await service.SetRecentWindowsAsync([new RecentWindow("HGSS stream", [GameFlavor.HGSS, (GameFlavor)7])]);
+
+            Assert.Equal("The Recent Encounters window 'HGSS stream' has a game set the bot does not know: 7.", refused);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task AGameSetInTwoRecentWindowsIsAllowed()
+        {
+            List<DashboardConfig> pushes = [];
+            AdminService service = Service(pushes, [], []);
+
+            string? refused = await service.SetRecentWindowsAsync([
+                new RecentWindow("HGSS stream", [GameFlavor.HGSS]),
+                new RecentWindow("Both", [GameFlavor.HGSS, GameFlavor.RS]),
+            ]);
+
+            Assert.Null(refused);
+            Assert.Equal(2, Assert.Single(pushes).RecentWindows.Length);
+        }
+
+        [Fact]
         public async Task ConnectPushDoesNotSave()
         {
             List<DashboardConfig> pushes = [];

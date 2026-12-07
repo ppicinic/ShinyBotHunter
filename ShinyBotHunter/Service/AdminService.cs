@@ -159,6 +159,44 @@ namespace ShinyBotHunter.Service
             await SaveAsync(saveSubscriptions);
         }
 
+        // RW-4: the whole list is replaced, pushed and saved, with names trimmed. Returns why it is refused, or null when it is taken.
+        public async Task<string?> SetRecentWindowsAsync(RecentWindow[] windows)
+        {
+            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+            RecentWindow[] trimmed = new RecentWindow[windows.Length];
+            for (int i = 0; i < windows.Length; i++)
+            {
+                string? name = windows[i].Name?.Trim();
+                if (string.IsNullOrEmpty(name))
+                {
+                    return "A Recent Encounters window needs a name.";
+                }
+                if (!names.Add(name))
+                {
+                    return $"Two Recent Encounters windows are named '{name}'; names must differ, ignoring case.";
+                }
+                if (windows[i].Games == null || windows[i].Games.Length == 0)
+                {
+                    return $"The Recent Encounters window '{name}' needs at least one game set.";
+                }
+                foreach (GameFlavor game in windows[i].Games)
+                {
+                    if (!Enum.IsDefined(game))
+                    {
+                        return $"The Recent Encounters window '{name}' has a game set the bot does not know: {game}.";
+                    }
+                }
+                trimmed[i] = windows[i] with { Name = name };
+            }
+            lock (gamePhasesLock)
+            {
+                recentWindows = trimmed;
+            }
+            await UpdateDashboardsAsync();
+            await SaveAsync(saveSubscriptions);
+            return null;
+        }
+
         public async Task SetAppearanceAsync(Appearance appearance)
         {
             lock (gamePhasesLock)
