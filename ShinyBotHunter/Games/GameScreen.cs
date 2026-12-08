@@ -1,6 +1,7 @@
 namespace ShinyBotHunter.Games
 {
-    // What each screen means: the state table in docs/specs/hgss-state-reader.md.
+    // What each screen means: the state table in docs/specs/hgss-state-reader.md. StarterChoice is DPPt's starter choice
+    // app (DpptStateReader).
     public enum GameScreen
     {
         Transitioning,
@@ -10,5 +11,6 @@ namespace ShinyBotHunter.Games
         BattleMenu,
         BattleTurn,
         Evolution,
+        StarterChoice,
     }
 }

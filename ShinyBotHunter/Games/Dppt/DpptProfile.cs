@@ -31,6 +31,7 @@ namespace ShinyBotHunter.Games.Dppt
                 ? table
                 : throw new NotSupportedException($"{flavor} revision {revision}: no address table. Hunts run on revision {testedRevision}."),
             new HgssPokemonParser(metadata),
+            createStateReader: (memory, table) => new DpptStateReader(memory, (DpptPointerService)table),
             battleParser: null,
             milestones: milestones);
     }
