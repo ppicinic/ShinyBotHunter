@@ -36,6 +36,12 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.RS, "SelectStarterMudkip")]
         [InlineData(GameFlavor.RS, "MashB")]
         [InlineData(GameFlavor.RS, "SaveGame")]
+        [InlineData(GameFlavor.DP, "SoftReset")]
+        [InlineData(GameFlavor.DP, "ContinueGame")]
+        [InlineData(GameFlavor.DP, "ContinueGameWithRandom")]
+        [InlineData(GameFlavor.Pt, "SoftReset")]
+        [InlineData(GameFlavor.Pt, "ContinueGame")]
+        [InlineData(GameFlavor.Pt, "ContinueGameWithRandom")]
         public void EveryExpectedMacroCompiles(GameFlavor flavor, string name)
         {
             string macro = MacroRegistry.Instance.GetMacro(flavor, name);
@@ -66,6 +72,21 @@ namespace ShinyBotHunter.Tests
             // L and R are the DS combo; pressing them on GBA would not reset anything.
             Assert.DoesNotContain(".L.", macro);
             Assert.DoesNotContain(".R.", macro);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public void DpptContinueWithRandom_IsContinueGameWithTheRandomWaitBeforeTheLoadPress(GameFlavor flavor)
+        {
+            string continueGame = MacroRegistry.Instance.GetMacro(flavor, "ContinueGame");
+            string withRandom = MacroRegistry.Instance.GetMacro(flavor, "ContinueGameWithRandom");
+
+            Assert.Equal(continueGame, withRandom.Replace("W.R[0,120];", ""));
+            // The random wait sits directly before the last A, the CONTINUE press that loads the save.
+            string afterRandom = withRandom[(withRandom.IndexOf("W.R[0,120];") + "W.R[0,120];".Length)..];
+            Assert.StartsWith("H.A.4;", afterRandom);
+            Assert.DoesNotContain("H.A.4", afterRandom["H.A.4;".Length..]);
         }
     }
 }

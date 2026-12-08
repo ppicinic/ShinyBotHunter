@@ -1,0 +1,13 @@
+# ContinueGame with W.R[0,120] before the CONTINUE press, the one that loads the save, as on Platinum
+# (docs/research/dppt-starter.md, "Generated macros, Platinum"). Derived, not soaked on Diamond.
+name: ContinueGameWithRandom
+flavor: DP
+steps:
+  - W.544
+  - H.A.4
+  - W.84
+  - H.A.4
+  - W.181
+  - W.R[0,120]
+  - H.A.4
+  - W.140

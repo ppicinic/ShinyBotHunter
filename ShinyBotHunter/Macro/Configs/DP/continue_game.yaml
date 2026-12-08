@@ -1,0 +1,12 @@
+# Title screen -> loaded save, on the save tile. docs/research/dppt-starter.md, "Diamond" under "Macros":
+# swept frames + 5 (sweep_d.log), used to load the save in the traces, not soaked.
+name: ContinueGame
+flavor: DP
+steps:
+  - W.544
+  - H.A.4
+  - W.84
+  - H.A.4
+  - W.181
+  - H.A.4
+  - W.140
