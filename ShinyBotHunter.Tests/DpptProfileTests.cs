@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
@@ -54,6 +55,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(starterHuntOnly, pt.Capabilities);
             Assert.IsType<HgssPokemonParser>(dp.Parser);
             Assert.IsType<HgssPokemonParser>(pt.Parser);
+        }
+
+        [Fact]
+        public void Profiles_HaveStarterHuntSteps()
+        {
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            foreach (GameProfile profile in new[] { DpptProfile.CreateDp(Metadata), DpptProfile.CreatePt(Metadata) })
+            {
+                Assert.IsType<DpptStarterHuntSteps>(profile.CreateStarterHuntSteps!(null!, new FakeBot(Task.CompletedTask, profile), entry, new StarterHuntConfig()));
+            }
         }
 
         [Fact]

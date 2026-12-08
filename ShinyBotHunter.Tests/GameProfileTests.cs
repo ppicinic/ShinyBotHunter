@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
@@ -259,6 +260,28 @@ namespace ShinyBotHunter.Tests
                 new HgssBattlePokemonParser()));
 
             Assert.Contains("declares HasChainedEncounter but not HasTraining", error.Message);
+        }
+
+        [Fact]
+        public void SoftResetStarterHuntWithoutStepsThrows()
+        {
+            var error = Assert.Throws<ArgumentException>(() => new GameProfile(
+                GameFlavor.DP,
+                new GameCapabilities(
+                    HasOverworldNavigation: false,
+                    HasWildEncounters: false,
+                    HasTraining: false,
+                    HasEggs: false,
+                    CanReadBoxes: false,
+                    HasSoftResetStarterHunt: true,
+                    HasShinyStarterHunt: false,
+                    HasWishmakerJirachi: false),
+                [5],
+                (_, _) => DpptPointerService.Dp,
+                new HgssPokemonParser(Metadata()),
+                battleParser: null));
+
+            Assert.Equal("DP declares HasSoftResetStarterHunt but has no starter hunt steps.", error.Message);
         }
 
         // Navigation and training as RS will declare them (FR-18b): maps, an overworld reader and a navigator part, and no
