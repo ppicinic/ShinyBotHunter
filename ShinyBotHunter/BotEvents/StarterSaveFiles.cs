@@ -138,7 +138,15 @@ namespace ShinyBotHunter.BotEvents
         }
 
         private string SaveRamDirectory
-            => Path.Combine(bizHawkDirectory, context.ConsoleType.ToString(), "SaveRAM");
+            => Path.Combine(bizHawkDirectory, BizHawkSystemFolder(context.ConsoleType), "SaveRAM");
+
+        // BizHawk's own per-system folder names under its install (GBA, NDS), not ours: DS is "NDS" there.
+        private static string BizHawkSystemFolder(ConsoleType console) => console switch
+        {
+            ConsoleType.GBA => "GBA",
+            ConsoleType.DS => "NDS",
+            _ => throw new InvalidOperationException($"No BizHawk folder known for console {console}.")
+        };
 
         /// <summary>
         /// Where this copy's save lives. The fork names SaveRAM after the ROM file, so the path is
