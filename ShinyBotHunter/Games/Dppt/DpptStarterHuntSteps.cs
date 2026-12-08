@@ -206,7 +206,31 @@ namespace ShinyBotHunter.Games.Dppt
                     $"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}. The shiny is still parked; nothing was saved.", timeout);
             }
 
-            throw new NotSupportedException($"{copy}: the cursor is on SAVE (save counter {before}); the save itself is #781's step 4.");
+            // The save is fixed waits; no state is read while it runs. Its check is the player free to move again.
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SaveConfirmMacro));
+            await bot.WaitForMacroAsync(cancellationToken);
+            try
+            {
+                await GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
+                    x => x.Screen == GameScreen.FieldFree, stale, cancellationToken);
+            }
+            catch (GameStateTimeoutException timeout)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: {config.SaveConfirmMacro} ran but the game stayed {timeout.Last}. " +
+                    "The shiny is still on the emulator; save it by hand before closing anything.", timeout);
+            }
+
+            // The proof is the file: the counter rises only when the game wrote a save.
+            await bot.FlushSave(cancellationToken);
+            uint? after = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.SaveCounter;
+            if (after is null || after <= before)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: the save counter did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
+                    "The shiny is still on the emulator; save it by hand before closing anything.");
+            }
+            Console.WriteLine($"[StarterHunt] {copy}: saved, save counter {before} -> {after}.");
         }
 
         /// <summary>
