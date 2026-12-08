@@ -4,7 +4,8 @@ namespace ShinyBotHunter.Games
         GameScreen Screen,
         BattleOutcome? Outcome, int? Script, int? Prompt, uint? TaskFunction, uint? Native = null, int? SummaryState = null,
         int? TextPrinter = null, int? AppState = null, int? PartyMonIndex = null, uint? AppInit = null,
-        int? StartMenuState = null, uint? TextCursor = null, int? Question = null, string? MenuEntries = null)
+        int? StartMenuState = null, uint? TextCursor = null, int? Question = null, string? MenuEntries = null,
+        (int Map, int X, int Y)? Tile = null)
     {
         // RenderText's waits for A or B at the arrow (pointer-discovery.md, "Text printer state (2026-10-24)"); 3, 7 and 8
         // are decomp only.
@@ -41,4 +42,9 @@ namespace ShinyBotHunter.Games
     // level-up box page, 1 or 2) and PartyMonIndex (the getter's slot) on BattleExpPrompt; Prompt (1), PartyMonIndex
     // (the getter's slot) and Question (5 "Delete a move?", 10 "Stop learning?") on BattleMoveLearnPrompt; Outcome and
     // PartyMonIndex (the fainted slot) on BattleScript, "Use next POKéMON?".
+    // On DPPt (DpptStateReader): Tile (the save data's map, x and y) on FieldFree and FieldTask; TaskFunction on FieldTask,
+    // with TextPrinter (printer slot 0's state, null when the slot is NULL) and Native (script context 0's waiting
+    // function) under the script task, and Prompt (the cursor), StartMenuState and MenuEntries (all 7 item bytes; how many
+    // are shown and what fills the tail is unconfirmed) under the start menu; Prompt (the cursor) and AppState (the step)
+    // on StarterChoice; AppState on BattleStarting and OtherApp.
 }
