@@ -71,8 +71,7 @@ namespace ShinyBotHunter.Games.Dppt
         private const int AppBlock = 5;
         private const int AppWorkBlock = 6;
         private const int BattleContextBlock = 7;
-        private const int PrinterBlock = 8;
-        private const int TileBlock = 9;
+        private const int TileBlock = 8;
 
         private readonly IMemoryClient memory;
         private readonly DpptPointerService addresses;
@@ -93,8 +92,6 @@ namespace ShinyBotHunter.Games.Dppt
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, StructStart], AppWorkOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, StructStart], StarterCursorOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, StructStart], BattleCommandOffset + 4),
-                // Slot 0, as on HGSS, where every message observed used it.
-                new(a.TextPrinterSlots, [StructStart], a.PrinterStateOffset + 1),
                 new(a.Anchor, [a.MapAndTileOffset], TileYOffset + 4),
             ];
         }
@@ -159,13 +156,10 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 ChainBlockResult work = r[TaskWorkBlock];
                 if (!Ok(work) || U32(work.Bytes, ScriptMagicOffset) != ScriptMagic) return Snapshot(GameScreen.Transitioning);
-                ChainBlockResult printer = r[PrinterBlock];
                 ChainBlockResult context = r[ScriptContextBlock];
-                if (!Ok(printer) && printer.Status != ChainBlockStatus.NullPointer) return Snapshot(GameScreen.Transitioning);
                 if (!Ok(context) && context.Status != ChainBlockStatus.NullPointer) return Snapshot(GameScreen.Transitioning);
                 task = task with
                 {
-                    TextPrinter = Ok(printer) ? printer.Bytes[addresses.PrinterStateOffset] : null,
                     Native = Ok(context) && context.Bytes[ScriptContextModeOffset] == WaitingInNative
                         ? U32(context.Bytes, ScriptContextNativeOffset)
                         : null,

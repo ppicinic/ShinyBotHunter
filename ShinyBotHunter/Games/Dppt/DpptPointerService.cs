@@ -21,8 +21,6 @@ namespace ShinyBotHunter.Games.Dppt
             RunWatchX = 0x021CEF70,
             RunWatchY = 0x021CEF78,
             FieldSystem = 0x021C5A08,
-            TextPrinterSlots = 0x021C5714,
-            PrinterStateOffset = 0x24,
             MapRunningOffset = 0x64,
             BattleOverlayId = 11,
             StarterChoiceOverlayId = 64,
@@ -39,8 +37,6 @@ namespace ShinyBotHunter.Games.Dppt
             RunWatchX = 0x021C5CE4,
             RunWatchY = 0x021C5CEC,
             FieldSystem = 0x021C07DC,
-            TextPrinterSlots = 0x021C04E0,
-            PrinterStateOffset = 0x28,
             MapRunningOffset = 0x68,
             BattleOverlayId = 16,
             StarterChoiceOverlayId = 78,
@@ -78,14 +74,6 @@ namespace ShinyBotHunter.Games.Dppt
         // no symbol; static pointer (Diamond 0x021C5A08, Platinum 0x021C07DC); research "The pointer chain"; Pearl's
         // read the same
         public uint FieldSystem { get; private init; }
-
-        // Eight printer pointers; the reader reads slot 0.
-        // no symbol; static (Diamond 0x021C5714, Platinum 0x021C04E0); research "The pointer chain"
-        public uint TextPrinterSlots { get; private init; }
-
-        // The printer's state byte, 2 while it waits for A.
-        // no symbol; offset from the printer (Diamond 0x24, Platinum 0x28); research "The pointer chain"
-        public int PrinterStateOffset { get; private init; }
 
         // 1 while the field map runs.
         // no symbol; offset from FS (Diamond 0x64, Platinum 0x68); research "The pointer chain"; seen on both in

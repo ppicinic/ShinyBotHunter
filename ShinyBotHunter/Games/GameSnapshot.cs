@@ -43,8 +43,7 @@ namespace ShinyBotHunter.Games
     // (the getter's slot) and Question (5 "Delete a move?", 10 "Stop learning?") on BattleMoveLearnPrompt; Outcome and
     // PartyMonIndex (the fainted slot) on BattleScript, "Use next POKéMON?".
     // On DPPt (DpptStateReader): Tile (the save data's map, x and y) on FieldFree and FieldTask; TaskFunction on FieldTask,
-    // with TextPrinter (printer slot 0's state, null when the slot is NULL) and Native (script context 0's waiting
-    // function) under the script task, and Prompt (the cursor), StartMenuState and MenuEntries (all 7 item bytes; how many
-    // are shown and what fills the tail is unconfirmed) under the start menu; Prompt (the cursor) and AppState (the step)
-    // on StarterChoice; AppState on BattleStarting and OtherApp.
+    // with Native (script context 0's waiting function) under the script task, and Prompt (the cursor), StartMenuState
+    // and MenuEntries (all 7 item bytes; how many are shown and what fills the tail is unconfirmed) under the start menu;
+    // Prompt (the cursor) and AppState (the step) on StarterChoice; AppState on BattleStarting and OtherApp.
 }

@@ -15,7 +15,6 @@ namespace ShinyBotHunter.Tests
         private const uint App = 0x02150000;
         private const uint AppWork = 0x02160000;
         private const uint BattleContext = 0x02170000;
-        private const uint Printer = 0x02180000;
         private const uint TopApp = 0x02190000;
 
         // Research "The pointer chain".
@@ -35,7 +34,6 @@ namespace ShinyBotHunter.Tests
             ushort cursor = 0, ushort startMenuState = 0, byte[]? items = null,
             uint overlay = 0, uint appState = 0, uint step = 0, uint starterCursor = 0,
             uint battleContext = BattleContext, byte menu = 0, uint command = 0,
-            uint printer = 0, byte printerState = 0,
             uint map = 0, int x = 0, int y = 0)
         {
             FakeMemoryClient memory = new();
@@ -62,8 +60,6 @@ namespace ShinyBotHunter.Tests
             memory.Place(At(AppWork, 0x54), BitConverter.GetBytes(starterCursor));
             memory.Place(At(BattleContext, 0x00), [menu]);
             memory.Place(At(BattleContext, 0x08), BitConverter.GetBytes(command));
-            memory.Place(t.TextPrinterSlots, BitConverter.GetBytes(printer));
-            memory.Place(At(Printer, t.PrinterStateOffset), [printerState]);
             memory.Place(t.Anchor, BitConverter.GetBytes(TopApp));
             memory.Place(At(TopApp, t.MapAndTileOffset), BitConverter.GetBytes(map));
             memory.Place(At(TopApp, t.MapAndTileOffset + 8), BitConverter.GetBytes(x));
@@ -85,13 +81,13 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Dp")]
         [InlineData("Pt")]
-        public async Task ReadAsync_IsOneRequestOfTenBlocks(string table)
+        public async Task ReadAsync_IsOneRequestOfNineBlocks(string table)
         {
             FakeMemoryClient memory = Memory(TableOf(table));
 
             await SnapshotOf(memory, TableOf(table));
 
-            Assert.Equal(10, memory.ChainReads[0].Blocks.Count);
+            Assert.Equal(9, memory.ChainReads[0].Blocks.Count);
             Assert.Empty(memory.ByteReads);
             Assert.Empty(memory.UIntReads);
             Assert.Empty(memory.PointerReads);
@@ -150,21 +146,19 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Dp")]
         [InlineData("Pt")]
-        public async Task ScriptTask_WaitingForA_CarriesFunctionNativeAndPrinter(string table)
+        public async Task ScriptTask_WaitingForA_CarriesFunctionAndNative(string table)
         {
             DpptPointerService t = TableOf(table);
 
             GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table),
-                printer: Printer, printerState: 2, map: 1, x: 2, y: 3), t);
+                map: 1, x: 2, y: 3), t);
 
             Assert.Equal(Screen(GameScreen.FieldTask) with
             {
                 TaskFunction = t.ScriptTask,
                 Native = MessageWait(table),
-                TextPrinter = 2,
                 Tile = (1, 2, 3),
             }, snapshot);
-            Assert.True(snapshot.AtTextArrow());
         }
 
         [Theory]
@@ -174,11 +168,9 @@ namespace ShinyBotHunter.Tests
         {
             DpptPointerService t = TableOf(table);
 
-            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 0, native: MessageWait(table),
-                printer: Printer, printerState: 2), t);
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 0, native: MessageWait(table)), t);
 
             Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
-            Assert.Equal(2, snapshot.TextPrinter);
             Assert.Null(snapshot.Native);
         }
 
@@ -189,24 +181,9 @@ namespace ShinyBotHunter.Tests
         {
             DpptPointerService t = TableOf(table);
 
-            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, magic: 0, mode: 2, native: MessageWait(table),
-                printer: Printer, printerState: 2), t);
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, magic: 0, mode: 2, native: MessageWait(table)), t);
 
             Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
-        }
-
-        [Theory]
-        [InlineData("Dp")]
-        [InlineData("Pt")]
-        public async Task ScriptTask_NoPrinter_HasNoTextPrinter(string table)
-        {
-            DpptPointerService t = TableOf(table);
-
-            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table)), t);
-
-            Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
-            Assert.Equal(MessageWait(table), snapshot.Native);
-            Assert.Null(snapshot.TextPrinter);
         }
 
         [Theory]
@@ -237,7 +214,7 @@ namespace ShinyBotHunter.Tests
             DpptPointerService t = TableOf(table);
 
             GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: 0x02050001, mode: 2, native: MessageWait(table),
-                cursor: 3, startMenuState: 1, items: [4], printer: Printer, printerState: 2, map: 1, x: 2, y: 3), t);
+                cursor: 3, startMenuState: 1, items: [4], map: 1, x: 2, y: 3), t);
 
             Assert.Equal(Screen(GameScreen.FieldTask) with { TaskFunction = 0x02050001, Tile = (1, 2, 3) }, snapshot);
         }
