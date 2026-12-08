@@ -267,7 +267,7 @@ export interface AdminMetadata {
 export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'Static'
 
 // Matches C# RomVersion (RomInfo.cs)
-export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
+export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire' | 'Diamond' | 'Pearl' | 'Platinum'
 
 // GET /api/milestones/{game}/locations: one entry per location id, by modality then name
 export interface LocationOption {
@@ -477,7 +477,7 @@ export interface EmulatorState {
 }
 
 // Matches C# GameFlavor enum in Macro/GameFlavor.cs
-export type GameFlavor = 'HGSS' | 'RS'
+export type GameFlavor = 'HGSS' | 'RS' | 'DP' | 'Pt'
 
 // Bot dashboard state returned by GET /api/bot/getDashboardState,
 // POST /api/startTopLevelAction, and POST /api/bot/cancelAction.

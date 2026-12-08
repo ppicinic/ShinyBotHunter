@@ -6,7 +6,9 @@ import { PokemonSprite } from './PokemonSprite'
 import { WindowCloseButton } from './WindowChrome'
 
 const GAME_DISPLAY_NAMES: Record<string, string> = {
-  HGSS: 'HeartGold & SoulSilver'
+  HGSS: 'HeartGold & SoulSilver',
+  DP: 'Diamond & Pearl',
+  Pt: 'Platinum'
 }
 
 function getGameDisplayName(game: string): string {
