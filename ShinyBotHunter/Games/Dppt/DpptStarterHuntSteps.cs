@@ -18,6 +18,18 @@ namespace ShinyBotHunter.Games.Dppt
         // The continue is run again after a missed one up to this many times in a row; the next miss stops (FR-15).
         private const int MissedContinues = 3;
 
+        // The save after a shiny (FR-18). A press whose snapshot has not changed within DropWindow was dropped and is sent
+        // once more (rule 16); every wait there runs out after SaveStale of nothing new. The emulator may change both (#781).
+        private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
+
+        // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
+        private const int StartMenuTakingInput = 1;
+
+        private const string X = "H.X.4";
+        private const string Down = "H.Down.4";
+        private const string Up = "H.Up.4";
+
         private readonly IBot bot;
         private readonly DpptPointerService addresses;
         private readonly StarterHuntEntry entry;
@@ -139,8 +151,87 @@ namespace ShinyBotHunter.Games.Dppt
             return true;
         }
 
-        public Task SaveAfterShinyAsync(CancellationToken cancellationToken)
-            => throw new NotSupportedException("Saving after a Diamond, Pearl or Platinum shiny lands with #781.");
+        public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
+            => SaveAfterShinyAsync(saveRamFile, DropWindow, SaveStale, cancellationToken);
+
+        /// <summary>
+        /// FR-18: refused unless the player is free to move; then X, the cursor walked to SAVE one row at a time, the save
+        /// macro, free to move again, and the flushed file's save counter above the one before. Every refusal and stop is an
+        /// InvalidOperationException naming what it saw, so the Resume answers with its sentence and the shiny stays parked.
+        /// </summary>
+        internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
+        {
+            string copy = bot.GameFileName;
+            GameSnapshot s = await bot.State.ReadAsync(cancellationToken);
+            if (s.Screen != GameScreen.FieldFree)
+            {
+                Console.WriteLine($"[StarterHunt] {copy}: Resume refused; the game is {s}.");
+                throw new InvalidOperationException("Finish the battle and the scene after it, then press Resume.");
+            }
+
+            // The file holds the save the copy launched from until a flush. Flushing first makes "before" the emulator's own
+            // save now, one made by hand while parked included, so the flush after the save cannot pass a hand save off as it.
+            await bot.FlushSave(cancellationToken);
+            uint before = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.SaveCounter
+                ?? throw new InvalidOperationException(
+                    $"{copy}: the save file {saveRamFile} could not be read before saving; nothing was pressed. Press Resume again.");
+
+            bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuTask
+                && x.StartMenuState == StartMenuTakingInput;
+            Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
+                => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, cancellationToken, "StarterHunt");
+
+            try
+            {
+                (s, _) = await Press(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu);
+
+                // The game remembers the start cursor; it is walked to SAVE one press at a time, never through the wrap.
+                int save = Array.IndexOf(s.MenuEntries!.Split(','), config.SaveMenuActionId.ToString());
+                if (save < 0)
+                {
+                    throw new InvalidOperationException(
+                        $"{copy}: the start menu shows no SAVE ({config.SaveMenuActionId}) in [{s.MenuEntries}]. The shiny is still parked; nothing was saved.");
+                }
+                while (s.Prompt != save)
+                {
+                    int from = s.Prompt!.Value;
+                    (string macro, string name, int next) = from > save ? (Up, "Up", from - 1) : (Down, "Down", from + 1);
+                    (s, _) = await Press(macro, $"{copy}: {name} on the start menu {from} -> {next}", $"start cursor {next}", s,
+                        x => StartMenu(x) && x.Prompt == next);
+                }
+            }
+            catch (GameStateTimeoutException timeout)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}. The shiny is still parked; nothing was saved.", timeout);
+            }
+
+            // The save is fixed waits; no state is read while it runs. Its check is the player free to move again.
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SaveConfirmMacro));
+            await bot.WaitForMacroAsync(cancellationToken);
+            try
+            {
+                await GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
+                    x => x.Screen == GameScreen.FieldFree, stale, cancellationToken);
+            }
+            catch (GameStateTimeoutException timeout)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: {config.SaveConfirmMacro} ran but the game stayed {timeout.Last}. " +
+                    "The shiny is still on the emulator; save it by hand before closing anything.", timeout);
+            }
+
+            // The proof is the file: the counter rises only when the game wrote a save.
+            await bot.FlushSave(cancellationToken);
+            uint? after = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.SaveCounter;
+            if (after is null || after <= before)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: the save counter did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
+                    "The shiny is still on the emulator; save it by hand before closing anything.");
+            }
+            Console.WriteLine($"[StarterHunt] {copy}: saved, save counter {before} -> {after}.");
+        }
 
         /// <summary>
         /// Read in this flavor's layout, then the other's: Diamond, Pearl and Platinum share the NDS SaveRAM folder,

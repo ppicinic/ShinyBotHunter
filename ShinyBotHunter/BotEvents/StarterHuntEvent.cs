@@ -344,7 +344,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task FinishShinyAsync(GameState state, CancellationToken cancellationToken)
         {
-            await steps.SaveAfterShinyAsync(cancellationToken);
+            await steps.SaveAfterShinyAsync(saveFiles.SaveRamFile, cancellationToken);
 
             // The save either produced this copy's file or it did not; saying "saved" on faith is how
             // a failed save went unnoticed until the shiny was gone.

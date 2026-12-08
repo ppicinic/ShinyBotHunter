@@ -24,9 +24,9 @@ namespace ShinyBotHunter.Games
 
         /// <summary>
         /// From the game after the owner played the shiny's battle: saves. Done when the save is flushed to disk.
-        /// Throws to refuse the Resume; the shiny stays parked.
+        /// Throws to refuse the Resume; the shiny stays parked. saveRamFile is the copy's SaveRAM file.
         /// </summary>
-        Task SaveAfterShinyAsync(CancellationToken cancellationToken);
+        Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken);
 
         /// <summary>The trainer ID in a save file, or null when the file holds no readable save.</summary>
         ushort? ReadTrainerId(string saveRamFile);
