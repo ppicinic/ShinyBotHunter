@@ -204,7 +204,7 @@ Added 2026-12-07. Both decompilations were read (`pret/pokeplatinum`, `pret/poke
 | Top application (`A`) | `[0x02106FAC]` | `[0x02101D2C]` |
 | Field system (`FS`) | `[0x021C5A08]` | `[0x021C07DC]` |
 | Text printer slots (8 pointers) | `0x021C5714` | `0x021C04E0` |
-| Printer state byte, 2 while waiting for A | printer `+0x24` | printer `+0x28` |
+| Printer state byte: does not mark a waiting message (see "The text printer byte") | printer `+0x24` | printer `+0x28` |
 | Name screen work | `[0x021C5C54]` | `[0x021C0A30]` |
 | Save data (`SD`) | `[FS + 0x0C]`, also `[0x021C59C8]` | `[FS + 0x0C]`, also `[0x021C0794]` |
 | Trainer name in `SD` | `SD + 0x278` | `SD + 0x7C` |
