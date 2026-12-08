@@ -59,12 +59,13 @@ Two more boxes under **Start Action** start a hunt that opens its own emulators.
 
 This hunt has to be the only thing running, so close any emulators first.
 
-1. In **Game**, pick the game family: **HeartGold / SoulSilver** or **Ruby / Sapphire**.
+1. In **Game**, pick the game family: **HeartGold / SoulSilver**, **Ruby / Sapphire**, **Diamond / Pearl** or **Platinum**.
 2. HeartGold / SoulSilver needs nothing else. Click **Start**.
-3. Ruby / Sapphire shows more fields:
-   - **Milestone**: where the encounters are filed.
+3. The other three show more fields:
+   - **Milestone** (Ruby / Sapphire only): where the encounters are filed.
    - **Emulators**: how many emulators to run at once.
-   - One or more **Starter** entries, each with **Game** (the game file), **Starter**, and the optional **RecordingName** and **RequireFemale**. Click **+ Starter** to add an entry; **Remove** takes one away.
+   - One or more **Starter** entries, each with **Game** (only the game files of the chosen family), **Starter** (a list), and the optional **RecordingName** and **RequireFemale**. Click **+ Starter** to add an entry; **Remove** takes one away.
+   - On Diamond / Pearl and Platinum each entry also has **Milestone** (the milestones of that entry's game file), **TrainerName**, **TrainerGender** (Boy or Girl) and **RivalName**. **Start** stays greyed until Milestone, TrainerName and RivalName are filled in every entry.
 4. Click **Start**.
 
 **Wishmaker Jirachi Hunt**
@@ -121,7 +122,7 @@ The actions, in the order the dashboard lists them. "Start Action" is the list o
 |---|---|---|---|
 | Launch Bot | Start Action | **Game**; optional **Sound On** | [Launch an emulator](#launch-an-emulator) |
 | Launch Bot + Continue | Start Action | **Game**; optional **Sound On** | [Launch an emulator](#launch-an-emulator) |
-| Shiny Starter Hunt | Start Action | **Game** (HeartGold / SoulSilver or Ruby / Sapphire). For Ruby / Sapphire only: **Milestone**, **Emulators**, and one or more **Starter** entries, each with **Game**, **Starter**, optional **RecordingName** and optional **RequireFemale** | [HGSS starter](04-hunts/02-hgss-starter.md), [RS starter](04-hunts/03-rs-starter.md) |
+| Shiny Starter Hunt | Start Action | **Game** (HeartGold / SoulSilver, Ruby / Sapphire, Diamond / Pearl or Platinum). For all but HeartGold / SoulSilver: **Emulators** and one or more **Starter** entries, each with **Game**, **Starter**, optional **RecordingName** and optional **RequireFemale**. Ruby / Sapphire also takes **Milestone** for the hunt; on Diamond / Pearl and Platinum each entry takes **Milestone**, **TrainerName**, optional **TrainerGender** (Boy or Girl) and **RivalName** instead | [HGSS starter](04-hunts/02-hgss-starter.md), [RS starter](04-hunts/03-rs-starter.md) |
 | Wishmaker Jirachi Hunt | Start Action | **Game**, **Milestone** | [Wishmaker Jirachi](04-hunts/05-wishmaker-jirachi.md) |
 | Wild Encounter | Emulator | **Milestone** (see [The Milestone field](#the-milestone-field)); **Target Type** (PhaseTarget, ShinyTarget or NoTarget); **Encounter Type** (Spin, Run or Headbutt); optional **Train Type** (None, Standard or Switch; starts at None). Only when Encounter Type is Run: **X Range** and **Y Range** (start at 0). Only when Train Type is not None: **Target Level (101 = no end)** and **Pickup** (a checkbox, greyed out with the reason when no Pokémon in your party has the Pickup ability). Only when Train Type is Switch: **Battler**, a list of the Pokémon in the game's party right now (slot 1 is never offered; starts at slot 2), with a reload button beside it. For Ruby and Sapphire, Headbutt is greyed out with the reason in brackets | [Wild and chained encounters](04-hunts/01-wild-encounter.md), [RS wild encounters](04-hunts/08-rs-wild-encounter.md) |
 | Chained Encounter | Emulator | The same fields as Wild Encounter, once per leg. **+ Leg** adds a leg, **Remove** drops one. Every leg must be filled in before **Run** works. HeartGold and SoulSilver only | [Wild and chained encounters](04-hunts/01-wild-encounter.md) |
