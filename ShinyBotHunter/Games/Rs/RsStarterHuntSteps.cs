@@ -25,6 +25,8 @@ namespace ShinyBotHunter.Games.Rs
             pointers = (RsPointerService)bot.Addresses;
         }
 
+        public string ParkInstruction => "Play out the battle, then Resume to save.";
+
         public async Task MakeSaveAsync(CancellationToken cancellationToken)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));

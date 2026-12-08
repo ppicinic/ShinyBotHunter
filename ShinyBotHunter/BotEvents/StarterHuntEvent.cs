@@ -6,6 +6,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
+using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -83,31 +84,12 @@ namespace ShinyBotHunter.BotEvents
                 // Throws rather than returning nothing, so reaching here means the pokemon is known.
                 PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
 
-                if (!starter.IsShiny)
+                if (ResetLine(starter, entry, lastVerdict) is { } line)
                 {
-                    await SoftResetAsync(cancellationToken);
-                    continue;
-                }
-
-                // Gender is decided by the same PID as shininess, so a hunt that needs a female
-                // (RS has no Ditto, and only a female passes the species on at the daycare) has to
-                // fold it into the keep condition rather than fix it afterwards.
-                if (entry.RequireFemale && starter.Gender != 2)
-                {
-                    // A deliberate discard of a real shiny, so it is said as loudly as possible. The
-                    // encounter row already recorded it, PID and all.
-                    Console.WriteLine(
-                        $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
-                        "not female and RequireFemale is set. Resetting past it, as configured.");
-                    await SoftResetAsync(cancellationToken);
-                    continue;
-                }
-
-                // An illegal shiny is not kept: a catch no real game could have produced corrupts
-                // exactly the data the hunt exists to collect, so its row is marked as failed and it is hunted past.
-                if (lastVerdict is not null && !lastVerdict.IsLegal)
-                {
-                    Console.WriteLine($"[StarterHunt] {entry.RecordingName}: skipping illegal shiny and continuing.");
+                    if (line.Length > 0)
+                    {
+                        Console.WriteLine(line);
+                    }
                     await SoftResetAsync(cancellationToken);
                     continue;
                 }
@@ -126,9 +108,42 @@ namespace ShinyBotHunter.BotEvents
                 // instance alive so Resume re-enters it with the battle already won.
                 Console.WriteLine(
                     $"[StarterHunt] Shiny {starter.Name} on {entry.RecordingName}. " +
-                    "Play out the battle, then Resume to save.");
+                    steps.ParkInstruction);
                 state.State.Push(EventState.Waiting);
                 return Result;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The keep decision: null keeps the starter, "" is a plain reset, anything else is the line to log before
+        /// the reset.
+        /// </summary>
+        internal static string? ResetLine(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict)
+        {
+            if (!starter.IsShiny)
+            {
+                return "";
+            }
+
+            // Gender is decided by the same PID as shininess, so a hunt that needs a female
+            // (RS has no Ditto, and only a female passes the species on at the daycare) has to
+            // fold it into the keep condition rather than fix it afterwards.
+            if (entry.RequireFemale && starter.Gender != 2)
+            {
+                // A deliberate discard of a real shiny, so it is said as loudly as possible. The
+                // encounter row already recorded it, PID and all.
+                return
+                    $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
+                    "not female and RequireFemale is set. Resetting past it, as configured.";
+            }
+
+            // An illegal shiny is not kept: a catch no real game could have produced corrupts
+            // exactly the data the hunt exists to collect, so its row is marked as failed and it is hunted past.
+            if (verdict is not null && !verdict.IsLegal)
+            {
+                return $"[StarterHunt] {entry.RecordingName}: skipping illegal shiny and continuing.";
             }
 
             return null;
@@ -176,19 +191,23 @@ namespace ShinyBotHunter.BotEvents
                 lastVerdict = null;
             }
 
-            // An illegal shiny is kept in the log but does not count as a shiny (docs/decisions/global.md).
-            await persistence.AddEncounterAsync(new PersistPokemonData
-            {
-                PokemonData = starter,
-                Game = bot.GameFlavor,
-                Phase = milestone,
-                GameFileName = entry.RecordingName,
-                DateTime = DateTime.UtcNow,
-                LegalityFailed = starter.IsShiny && lastVerdict is { IsLegal: false },
-            });
+            await persistence.AddEncounterAsync(EncounterRow(starter, bot.GameFlavor, milestone, entry, lastVerdict));
 
             return starter;
         }
+
+        /// <summary>The attempt's encounter row.</summary>
+        internal static PersistPokemonData EncounterRow(PokemonData starter, GameFlavor flavor, string milestone, StarterHuntEntry entry, LegalityResult? verdict)
+            // An illegal shiny is kept in the log but does not count as a shiny (docs/decisions/global.md).
+            => new()
+            {
+                PokemonData = starter,
+                Game = flavor,
+                Phase = milestone,
+                GameFileName = entry.RecordingName,
+                DateTime = DateTime.UtcNow,
+                LegalityFailed = starter.IsShiny && verdict is { IsLegal: false },
+            };
 
         /// <summary>
         /// Waits for the emulator to actually be running the game before any macro is sent.
@@ -282,7 +301,7 @@ namespace ShinyBotHunter.BotEvents
             // does not say that -- the pokemon sitting there could be the shiny this hunt exists to
             // find, and resetting would destroy it with no record that it ever existed. Unknown is
             // not the same as uninteresting, so the hunt stops and says so instead.
-            string diagnostic = await DescribePartyMemoryAsync();
+            string diagnostic = await DescribePartyMemoryAsync(bot, bot.Addresses);
             throw new InvalidOperationException(
                 $"Could not read the starter on {entry.RecordingName} within {config.StarterReadTimeoutMs}ms " +
                 $"({lastProblem}). Refusing to reset, because the pokemon on screen may be a shiny and " +
@@ -293,12 +312,24 @@ namespace ShinyBotHunter.BotEvents
         /// Dumps the party memory a failed read was looking at, so the cause is diagnosable from the
         /// log rather than by reproducing it.
         /// </summary>
-        private async Task<string> DescribePartyMemoryAsync()
+        internal static async Task<string> DescribePartyMemoryAsync(IMemoryClient memory, IPointerService addresses)
         {
             try
             {
-                byte count = await bot.ReadByteAsync((uint)(bot.Addresses.Anchor + bot.Addresses.PartySize));
-                byte[] head = await bot.ReadBytesAsync((uint)(bot.Addresses.Anchor + bot.Addresses.PartySlots), 32);
+                // Anchor addressing (Diamond, Pearl, Platinum) points at the block the party sits in; absolute (Ruby,
+                // Sapphire) is the party's own address.
+                byte count;
+                byte[] head;
+                if (addresses.PartyAddressing == PartyAddressing.Anchor)
+                {
+                    count = await memory.ReadByteViaPointerAsync(addresses.Anchor, addresses.PartySize);
+                    head = await memory.ReadBytesViaPointerAsync(addresses.Anchor, 32, CancellationToken.None, addresses.PartySlots);
+                }
+                else
+                {
+                    count = await memory.ReadByteAsync((uint)(addresses.Anchor + addresses.PartySize));
+                    head = await memory.ReadBytesAsync((uint)(addresses.Anchor + addresses.PartySlots), 32);
+                }
                 return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
             }
             catch (Exception ex)
