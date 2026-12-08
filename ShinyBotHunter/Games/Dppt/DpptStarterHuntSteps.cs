@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Dppt
@@ -8,20 +11,128 @@ namespace ShinyBotHunter.Games.Dppt
     /// <summary>Diamond, Pearl and Platinum's starter hunt steps.</summary>
     public sealed class DpptStarterHuntSteps : IStarterHuntSteps
     {
-        private readonly IBot bot;
-        private readonly StarterHuntEntry entry;
+        // How long the snapshot may stay unchanged before the continue counts as missed. The continue macro's last wait ends
+        // as the player stands (research doc, "Frame sweep of the reset cycle"), so 10 s of nothing new means it missed.
+        private static readonly TimeSpan AnchorStale = TimeSpan.FromSeconds(10);
 
-        public DpptStarterHuntSteps(IBot bot, StarterHuntEntry entry)
+        // The continue is run again after a missed one up to this many times in a row; the next miss stops (FR-15).
+        private const int MissedContinues = 3;
+
+        private readonly IBot bot;
+        private readonly DpptPointerService addresses;
+        private readonly StarterHuntEntry entry;
+        private readonly StarterHuntConfig config;
+
+        public DpptStarterHuntSteps(IBot bot, DpptPointerService addresses, StarterHuntEntry entry, StarterHuntConfig config)
         {
             this.bot = bot;
+            this.addresses = addresses;
             this.entry = entry;
+            this.config = config;
         }
 
         public Task MakeSaveAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException("Making a Diamond, Pearl or Platinum save lands with #779.");
 
         public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
-            => throw new NotSupportedException("Taking a Diamond, Pearl or Platinum starter lands with #780.");
+            => TakeStarterAsync(species, AnchorStale, cancellationToken);
+
+        /// <summary>
+        /// FR-13's steps 1 to 5 up to the read: the continue, free to move on the anchor tile, the entry's macro and its
+        /// check (the battle open with one Pokémon in the party), the battle menu with the starter out, the settle. Nothing
+        /// is pressed after the macro. Never returns false: every wait that runs out with a Pokémon in the party throws,
+        /// naming the screen, and only a missed continue (an empty party at the anchor wait) resets.
+        /// </summary>
+        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan anchorStale, CancellationToken cancellationToken)
+        {
+            Anchor anchor = bot.Profile.Milestones!.Values.SelectMany(m => m).First(m => m.Static?.Species == species).Static!.Anchor;
+            (int Map, int X, int Y) anchorTile = (anchor.Map, anchor.X, anchor.Y);
+            string copy = bot.GameFileName;
+            string continueMacro = MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro);
+            string starterMacro = config.MacroForStarter(entry.Starter);
+            TimeSpan battleStale = TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs);
+
+            Stopwatch sinceContinue = new();
+            for (int miss = 1; ; miss++)
+            {
+                bot.RunMacroString(continueMacro);
+                sinceContinue.Restart();
+                await bot.WaitForMacroAsync(cancellationToken);
+                try
+                {
+                    await GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile}",
+                        s => s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, anchorStale, cancellationToken);
+                    break;
+                }
+                catch (GameStateTimeoutException timeout)
+                {
+                    // Transitioning is the title screen, the boot or the reset: no save is loaded, so no Pokémon can be lost.
+                    int count = timeout.Last.Screen == GameScreen.Transitioning ? 0 : await PartyCountAsync(cancellationToken);
+                    if (count != 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"{copy}: waited for free to move on the anchor tile {anchorTile}; the game stayed {timeout.Last} " +
+                            $"with {count} Pokémon in the party. Not resetting.", timeout);
+                    }
+                    if (miss == MissedContinues)
+                    {
+                        throw new InvalidOperationException(
+                            $"{copy}: the continue missed the anchor tile {anchorTile} {MissedContinues} times in a row; " +
+                            $"the game stayed {timeout.Last}.", timeout);
+                    }
+                    Console.WriteLine(
+                        $"[StarterHunt] {copy}: the continue missed the anchor tile {anchorTile}; the game stayed {timeout.Last}. " +
+                        $"Soft reset {miss} of {MissedContinues - 1}.");
+                    bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
+                    await Task.Delay(config.SoftResetSettleMs, cancellationToken);
+                }
+            }
+            TimeSpan atAnchor = sinceContinue.Elapsed;
+
+            // FR-14: the macro presses through to the last press before the battle; no state is read while it runs.
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, starterMacro));
+            await bot.WaitForMacroAsync(cancellationToken);
+
+            // The macro's check. From here on nothing is pressed: the battle's opening runs to the menu by itself.
+            GameSnapshot opened;
+            try
+            {
+                opened = await GameStateWait.UntilAsync(bot.State, "the battle to open",
+                    s => s.Screen is GameScreen.BattleStarting or GameScreen.BattleMenu, battleStale, cancellationToken);
+            }
+            catch (GameStateTimeoutException timeout)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: waited for the battle to open after {starterMacro}; the game stayed {timeout.Last} " +
+                    $"with {await PartyCountAsync(cancellationToken)} Pokémon in the party. Not resetting.", timeout);
+            }
+            int given = await PartyCountAsync(cancellationToken);
+            if (given != 1)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: the battle opened after {starterMacro} as {opened} with {given} Pokémon in the party. Not resetting.");
+            }
+            TimeSpan atGiven = sinceContinue.Elapsed;
+
+            try
+            {
+                await GameStateWait.UntilAsync(bot.State, $"the battle menu with {entry.Starter} out",
+                    s => s.Screen == GameScreen.BattleMenu, battleStale, cancellationToken);
+            }
+            catch (GameStateTimeoutException timeout)
+            {
+                throw new InvalidOperationException(
+                    $"{copy}: waited for the battle menu with {entry.Starter} out; the game stayed {timeout.Last}. " +
+                    "One Pokémon is in the party and has not been read. Not resetting.", timeout);
+            }
+            TimeSpan atOut = sinceContinue.Elapsed;
+
+            Console.WriteLine(
+                $"[StarterHunt] {copy}: {entry.Starter} anchor {atAnchor.TotalSeconds:F1} s, given {atGiven.TotalSeconds:F1} s, " +
+                $"out {atOut.TotalSeconds:F1} s after the continue.");
+            await Task.Delay(config.StarterOnFieldSettleMs, cancellationToken);
+            return true;
+        }
 
         public Task SaveAfterShinyAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException("Saving after a Diamond, Pearl or Platinum shiny lands with #781.");
@@ -38,5 +149,14 @@ namespace ShinyBotHunter.Games.Dppt
             => DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor) is { } save
                 ? DpptSaveFile.Difference(save, entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!)
                 : "the file holds no save";
+
+        // The party count, [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot.
+        private async Task<int> PartyCountAsync(CancellationToken cancellationToken)
+        {
+            ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
+            if (read.Status != ChainBlockStatus.Ok)
+                throw new InvalidOperationException($"{bot.GameFileName}: the party count read failed: {read.Status} at hop {read.Hop}.");
+            return read.Bytes[0];
+        }
     }
 }
