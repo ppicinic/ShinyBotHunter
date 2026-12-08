@@ -38,8 +38,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const byte FightBagPokemonRun = 1;
 
         // The start menu's work: u16 +0x28 cursor, u16 +0x2A state, u8[] +0x30 the items shown. The research gives no count
-        // or end marker; pret/pokeplatinum's MAX_START_MENU_OPTIONS is 7, so all 7 are read. How many are shown, and what
-        // fills the tail, is unconfirmed.
+        // or end marker; pret/pokeplatinum's MAX_START_MENU_OPTIONS is 7, so all 7 are read. Five are shown before the first
+        // battle and six after it, with 0 filling the tail; no byte near the list holds the count ("The save after a shiny").
         private const int StartMenuCursorOffset = 0x28;
         private const int StartMenuStateOffset = 0x2A;
         private const int StartMenuItemsOffset = 0x30;

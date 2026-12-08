@@ -19,7 +19,9 @@ namespace ShinyBotHunter.Games.Dppt
         private const int MissedContinues = 3;
 
         // The save after a shiny (FR-18). A press whose snapshot has not changed within DropWindow was dropped and is sent
-        // once more (rule 16); every wait there runs out after SaveStale of nothing new. The emulator may change both (#781).
+        // once more (rule 16); every wait there runs out after SaveStale of nothing new. On the emulator X, Down and Up change
+        // the snapshot on their last held frame, and the longest unchanged stretch is the write, 5.8 s (research doc, "The
+        // save after a shiny").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
 
@@ -156,7 +158,7 @@ namespace ShinyBotHunter.Games.Dppt
 
         /// <summary>
         /// FR-18: refused unless the player is free to move; then X, the cursor walked to SAVE one row at a time, the save
-        /// macro, free to move again, and the flushed file's save counter above the one before. Every refusal and stop is an
+        /// macro, free to move again, and the flushed file's save counters above the ones before. Every refusal and stop is an
         /// InvalidOperationException naming what it saw, so the Resume answers with its sentence and the shiny stays parked.
         /// </summary>
         internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
@@ -172,7 +174,7 @@ namespace ShinyBotHunter.Games.Dppt
             // The file holds the save the copy launched from until a flush. Flushing first makes "before" the emulator's own
             // save now, one made by hand while parked included, so the flush after the save cannot pass a hand save off as it.
             await bot.FlushSave(cancellationToken);
-            uint before = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.SaveCounter
+            (uint Save, uint Block) before = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.Counters
                 ?? throw new InvalidOperationException(
                     $"{copy}: the save file {saveRamFile} could not be read before saving; nothing was pressed. Press Resume again.");
 
@@ -221,16 +223,17 @@ namespace ShinyBotHunter.Games.Dppt
                     "The shiny is still on the emulator; save it by hand before closing anything.", timeout);
             }
 
-            // The proof is the file: the counter rises only when the game wrote a save.
+            // The proof is the file: the counters (save, block) rise only when the game wrote a save; an ordinary save
+            // raises the block counter alone (research doc, "The save after a shiny").
             await bot.FlushSave(cancellationToken);
-            uint? after = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.SaveCounter;
-            if (after is null || after <= before)
+            (uint Save, uint Block)? after = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.Counters;
+            if (after is null || after.Value.CompareTo(before) <= 0)
             {
                 throw new InvalidOperationException(
-                    $"{copy}: the save counter did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
+                    $"{copy}: the save counters did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
                     "The shiny is still on the emulator; save it by hand before closing anything.");
             }
-            Console.WriteLine($"[StarterHunt] {copy}: saved, save counter {before} -> {after}.");
+            Console.WriteLine($"[StarterHunt] {copy}: saved, save counters {before} -> {after}.");
         }
 
         /// <summary>
