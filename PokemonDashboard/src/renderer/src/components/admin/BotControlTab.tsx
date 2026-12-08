@@ -5,7 +5,7 @@ import type { AdminMetadata, BotDashboardState, BotMilestones, EmulatorState, Ev
 import { buildLegBody, initialParamsFor, LEG_PARAM_KEYS, legsVisible, visibleParamNames } from './actionSchema'
 import { botPositionsReducer, initialBotPositions } from './botPositions'
 import { EmulatorCard } from './EmulatorCard'
-import { TopLevelActionForm } from './TopLevelActionForm'
+import { boxParams, TopLevelActionForm } from './TopLevelActionForm'
 
 // C# EventState names (IBotEvent.cs) in which a position can take a new action
 const ACTIONABLE_STATES = new Set(['None', 'Waiting', 'Complete'])
@@ -290,7 +290,7 @@ export function BotControlTab(): JSX.Element {
       const body: Record<string, unknown> = { eventName: action.name }
       if (action.legParameters && legsVisible(action, params)) {
         const legs = topLegs[action.name] ?? [initialParamsFor(action.legParameters)]
-        body['legs'] = legs.map(buildLegBody)
+        body['legs'] = legs.map((leg) => buildLegBody(boxParams(action.legParameters!, leg, params)))
       }
       if (params['GameName'] !== undefined) {
         body['gameName'] = params['GameName']

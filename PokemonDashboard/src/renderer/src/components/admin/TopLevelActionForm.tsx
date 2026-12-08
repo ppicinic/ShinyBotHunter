@@ -1,15 +1,41 @@
 import React from 'react'
-import type { EventArgumentOptions, GameRomInfo, PhaseInfo } from '../../types/api'
+import type { ConditionalParameter, EventArgumentOptions, GameRomInfo, PhaseInfo } from '../../types/api'
 import { romLabel } from '../../types/api'
-import { gamesFor, getParamLabel, initialParamsFor, legsVisible, requiredParamsFilled, visibleConditionalsOf } from './actionSchema'
+import { gamesFor, getParamLabel, initialParamsFor, legsVisible, requiredParamsFilled, visibleConditionalsOf, visibleParamNames } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 
 // Which hunt a mode-carrying action runs. Values are C# GameFlavor names; the label is what the
 // games are actually called.
-const MODE_OPTIONS: { value: string; label: string }[] = [
+export const MODE_OPTIONS: { value: string; label: string }[] = [
   { value: 'HGSS', label: 'HeartGold / SoulSilver' },
-  { value: 'RS', label: 'Ruby / Sapphire' }
+  { value: 'RS', label: 'Ruby / Sapphire' },
+  { value: 'DP', label: 'Diamond / Pearl' },
+  { value: 'Pt', label: 'Platinum' }
 ]
+
+// A box's conditions read the action's own fields as well as the box's: the starter boxes' fields come and go with Mode.
+export function boxConditionals(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>): ConditionalParameter[] {
+  return visibleConditionalsOf(legSchema, { ...params, ...leg })
+}
+
+// A box is filled when its required fields are, its Game is one its list offers (a Mode switch can leave it holding
+// a ROM the list no longer shows), and every shown conditional marked required is.
+export function boxFilled(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>, games: GameRomInfo[]): boolean {
+  return requiredParamsFilled(legSchema, leg)
+    && (!legSchema.requiredParameters?.includes('GameName') || games.some((g) => g.handle === leg['GameName']))
+    && boxConditionals(legSchema, leg, params).every((cp) => !cp.required || leg[cp.name]?.trim())
+}
+
+// The box's values the form shows, which is what Start sends: a field typed under one Mode and hidden by another is left out.
+export function boxParams(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>): Record<string, string> {
+  const visible = visibleParamNames(legSchema, { ...params, ...leg })
+  return Object.fromEntries(Object.entries(leg).filter(([key]) => visible.has(key)))
+}
+
+// The ROMs a box's Game list offers: on an action with a Mode, only those of the chosen Mode's flavor.
+export function boxGames(action: EventArgumentOptions, params: Record<string, string>, games: GameRomInfo[]): GameRomInfo[] {
+  return action.requiredParameters?.includes('Mode') ? games.filter((g) => g.flavor === params['Mode']) : games
+}
 
 export function TopLevelActionForm({
   action,
@@ -52,7 +78,7 @@ export function TopLevelActionForm({
   // leg that could never be added.
   const showLegs = !!action.legParameters && legsVisible(action, params)
   const legsFilled = !showLegs
-    || (actionLegs.length > 0 && actionLegs.every((leg) => requiredParamsFilled(action.legParameters!, leg)))
+    || (actionLegs.length > 0 && actionLegs.every((leg) => boxFilled(action.legParameters!, leg, params, boxGames(action, params, allGames))))
   const allParamsFilled = flatFilled && legsFilled
   const isSubmitting = submitting === action.name
   const legLabel = action.legParameters?.name ?? 'Entry'
@@ -138,7 +164,15 @@ export function TopLevelActionForm({
       </div>
       {feedback}
 
-      {showLegs && actionLegs.map((leg, legIndex) => (
+      {showLegs && actionLegs.map((leg, legIndex) => {
+        const legSchema = action.legParameters!
+        const games = boxGames(action, params, allGames)
+        const gamePicked = games.some((g) => g.handle === leg['GameName'])
+        const changeLeg = (param: string, value: string): void => {
+          if (!storedLegs) onSeedLegs(actionLegs)
+          onLegChange(legIndex, param, value)
+        }
+        return (
         <div key={legIndex} className="border border-slate-700/60 rounded px-2 py-1.5 space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400">{legLabel} {legIndex + 1}</span>
@@ -151,21 +185,57 @@ export function TopLevelActionForm({
               </button>
             )}
           </div>
+          {/* Without its conditionals: those are judged with the action's Mode, so they are drawn below. */}
           <ActionParamFields
-            schema={action.legParameters!}
+            schema={{ ...legSchema, conditionalParameters: [] }}
             params={leg}
-            onChange={(param, value) => {
-              if (!storedLegs) onSeedLegs(actionLegs)
-              onLegChange(legIndex, param, value)
-            }}
+            onChange={changeLeg}
             availablePhases={[]}
             party={undefined}
             onReloadParty={() => undefined}
             partyLoading={false}
-            games={allGames}
+            games={games}
           />
+          {boxConditionals(legSchema, leg, params).map((cp) => (
+            <div key={cp.name} className="flex items-center gap-2">
+              <label className="text-xs text-slate-500 w-20 flex-shrink-0">{getParamLabel(cp.name)}</label>
+              {cp.name === 'PhaseName' ? (
+                <select
+                  value={leg[cp.name] ?? ''}
+                  onChange={(e) => changeLeg(cp.name, e.target.value)}
+                  disabled={!gamePicked}
+                  className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
+                >
+                  <option value="">{gamePicked ? 'Select a milestone...' : 'Pick a game first'}</option>
+                  {(gamePicked ? phasesFor({ GameName: leg['GameName'] }) : []).map((phase) => (
+                    <option key={phase.name} value={phase.name}>{phase.name}</option>
+                  ))}
+                </select>
+              ) : legSchema.choices?.[cp.name] ? (
+                <select
+                  value={leg[cp.name] ?? ''}
+                  onChange={(e) => changeLeg(cp.name, e.target.value)}
+                  className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="">Select...</option>
+                  {legSchema.choices[cp.name].map((choice) => (
+                    <option key={choice} value={choice}>{choice}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={leg[cp.name] ?? ''}
+                  onChange={(e) => changeLeg(cp.name, e.target.value)}
+                  placeholder={cp.name}
+                  className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500 placeholder-slate-500"
+                />
+              )}
+            </div>
+          ))}
         </div>
-      ))}
+        )
+      })}
 
       {action.requiredParameters?.map((param) => renderTopField(param))}
       {shownConditionals.map((cp) => renderTopField(cp.name))}
