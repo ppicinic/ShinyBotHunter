@@ -1,0 +1,432 @@
+# Research: the shiny starter hunt in Diamond, Pearl and Platinum (spike)
+
+Date: 2026-12-07. Spike on the QA install's EmuHawk (`C:\BizHawk-2.11`, sound off) with its own config copy, its own Save RAM folder and its own ports (20600 to 20603), on copies of the owner's ROMs:
+
+| Game | Header | Revision byte (`0x1E`) | sha1 |
+|---|---|---|---|
+| Diamond | `ADAE` | 5 | `a46233d8…` |
+| Pearl | `APAE` | 5 | `99083bf1…` |
+| Platinum | `CPUE` | 1 | `0862ec35…` |
+
+No backend and no dashboard were started. Nothing here is built into the bot. The orchestrator session was asked first and reported no conflict.
+
+What was run: Diamond from a new game to the battle menu twice, a Diamond save, and three timed reset cycles; Platinum from a new game to the battle menu once, a Platinum save, and three timed reset cycles; on Pearl, only the intro and the name screen, as a replay test of a generated macro.
+
+## What was found
+
+1. **A trainer name chosen at run time works.** On all three games the name screen is a 13 by 6 grid moved with the D-pad. A driver typed `Spike` on Diamond (twice) and Platinum (twice) with every press confirmed in memory, and the game accepted it ("Your name is Spike?"). A macro generated from the name alone, with no memory reads, typed `Pearl7` on Pearl in one string from boot. See "The name screen".
+2. **Diamond and Pearl need one set of macros, Platinum another.** Up to Route 201 the three games are the same: same text boxes, same name screen, same maps and tiles. After that they differ in where the starter is given, where the last save can be made, and which battle follows. Every address differs between Diamond and Platinum. See "Where the games differ".
+3. **A Diamond reset takes about 100 s, a Platinum reset about 64 s**, from the soft reset to the starter standing in its first battle, at normal speed with text speed set to fast in the save. The starter is in memory earlier (26 s on Platinum), but the owner decided the hunt reads it only once it is on screen in the battle. See "Reset cycles" and "Decided by the owner".
+4. **Every reset gave a different personality value**: 5 of 5 on Diamond, 4 of 4 on Platinum. Each new save got a different trainer ID.
+5. **A macro that advances text with A is not safe.** Twice a counted run of A presses arrived while the info menu was up, picked CONTROL INFO and went into the tutorial. Advancing text with B fixed it: B does nothing on the menus in the intro. See "The intro".
+6. **Addresses on the heap move between boots.** The name screen, the briefcase cursor and the battle state moved by `0x18` between two boots of Diamond, and again after a boot that continued a save. Static pointers were found for the name screen and the save data. The briefcase cursor and the battle menu have none yet. See "Memory".
+
+## Where the games differ
+
+| | Diamond (Pearl not run past the name) | Platinum |
+|---|---|---|
+| Rival's visit to the bedroom | Before the player has control | When the player first moves |
+| Twinleaf Town, the rival's house, Route 201 | Same maps (411 to 415, 342) and the same tiles in both | |
+| What starts the starter scene | Walking onto Verity Lakefront (334) tile (81, 844) | Walking onto Route 201 (342) tile (113, 857) |
+| Where the starter is chosen | Lake Verity (311), after Rowan's scene; the game walks the player to the briefcase | Route 201, after Rowan's scene; the player is given control beside the briefcase and opens it with A |
+| Last tile where the game can be saved | (334, 81, 845), before the scene | (342, 113, 854), after the scene, facing the briefcase |
+| Replayed on every reset | The whole lake scene, 46 s | Nothing before the briefcase |
+| Text boxes in the briefcase before the choice | About six | One |
+| The choice | Left Turtwig, middle Chimchar, right Piplup; cursor starts left; then YES (the default) | Same |
+| Starter in the party | Within 1 s of YES | 0.6 s after YES |
+| First battle | Wild Starly, at once | The rival, after about 25 s of dialogue |
+| First battle's menu | FIGHT only | FIGHT only |
+
+Battle Scene was left ON. Whether a shiny shows its sparkle was not seen, since no shiny came up.
+
+## The intro
+
+The same on Diamond and Platinum, box for box:
+
+1. Title: A, Start, A. With no Save RAM file the game goes straight to Rowan.
+2. Six text boxes, then a menu: CONTROL INFO, ADVENTURE INFO, NO INFO NEEDED. The cursor starts on CONTROL INFO.
+3. Down, Down, A.
+4. Four boxes, then "Touch the button on the middle of the Poké Ball". Only a touch works (128, 98 on the lower screen). A answers "No, no! Not that button!".
+5. About twelve boxes, then boy or girl. A takes boy.
+6. "All right, so you're a boy?", A, YES.
+7. "Tell me, what is your name?", then the name screen.
+8. After the name: "Your name is …?", YES, about four boxes, "What might his name be?", a list (New name!, Barry, Damion, Tyson, Markus). Down, A takes Barry.
+9. About 150 presses of text and the TV programme, then the bedroom.
+
+A leftover Save RAM file changes step 1, even an empty one that EmuHawk writes when it closes. The bot's `WipeSaveSlot` already covers that.
+
+Counting A presses failed twice at step 2 (Diamond run 2, Platinum run 2): the menu came up one press early and the next A picked CONTROL INFO. Text printing ignores a press that arrives while a box is still printing, so the count depends on the frame the first press lands on. The version that worked presses B for text and A only where something is picked. It ran clean from boot on Platinum (to Route 201, 155 s unthrottled) and twice on Pearl (to the name screen).
+
+## The name screen
+
+- A 13 by 6 grid. Row 0 is the buttons (UPPER, lower, Others, BACK, OK). Rows 1 to 3 are A to J, K to T, U to Z. Row 4 is empty. Row 5 is 0 to 9. The cursor starts on A, at (0, 1).
+- The D-pad wraps in both directions. Wrapping through row 0 changes the column, because the button row has its own columns.
+- Select changes the page: UPPER, lower, Others. Start moves the cursor to OK. B deletes a letter.
+- The screen draws on the upper display. It takes no touch input.
+
+Memory, relative to one static pointer (`P`):
+
+| What | Where | Notes |
+|---|---|---|
+| `P` | Diamond and Pearl `0x021C5C54`, Platinum `0x021C0A30` | Held on two boots of Diamond, two of Platinum, two of Pearl |
+| Cursor column, row | `P + 0x1C`, `P + 0x20` (u32 each) | |
+| The page's keys | `P + 0x54`, 5 rows of 13 u16 | The character code under each key; changes with the page |
+| The typed name | `P + 0xD8`, u16 each | A is `0x012B`, a is `0x0145`, 0 is `0x0121` |
+| The name's length | `P + 0x158` (u16) | |
+
+Two ways to type a name were tried:
+
+- **Confirmed in memory** (`name.py`). For each letter: read the keys, press Select until the letter is on the page, move one step at a time until the cursor bytes say so, press A until the length goes up by one and the buffer holds the letter. `Spike` took 31 presses and 4.4 s unthrottled. A press sent in the first frames after an A or a Select was dropped five times across four runs; the bytes showed it and the press was sent again.
+- **Generated macro** (`gen.py`). From the fixed layout, with no memory read. The first try on Pearl typed `PEBSM` for `Pearl7`: the Select was dropped, one Left after an A was dropped, and a wrap through row 0 moved the column. With 30 frames after an A, 45 after a Select held 6 frames, and no wrap through row 0, the second try typed `Pearl7` exactly.
+
+## Diamond: the walk and the save
+
+All moves used the existing `M` macro action on Diamond's 16.16 position (see Memory).
+
+1. Bedroom (415): from (4, 6) down to row 8, right to column 8, up to row 4, right onto the stairs.
+2. Downstairs (414): Mom talks. Down to row 9, left to column 6, down to the door. Mom talks again at (6, 10). Down and out.
+3. Twinleaf Town (411), from (116, 886): down to row 888, left to column 113, up to row 877, left to column 105, up. The rival runs out of his door and bumps into the player.
+4. Rival's house (412): from the door (6, 10) up to row 7, left to 3, up to 5, left to 1, up to 4, right to 2, up to 3, right onto the stairs. His room (413): he talks and leaves. Back the same way.
+5. From (105, 876): down to 877, right to 113, up. Route 201 (342) starts at row 866. At (113, 857) the rival talks.
+6. Up to row 855, left to column 82 (Verity Lakefront, 334), up to 846, left to 81, up to 845. Stop.
+7. X opens the menu: BAG, the trainer's name, SAVE, OPTIONS, EXIT. OPTIONS, Right on TEXT SPEED (FAST), Up to CONFIRM, A. SAVE, YES. The first save takes about 15 s.
+
+One more step up starts the scene: "To the lake!", the game walks into Lake Verity, Rowan's scene, and the game walks the player to the briefcase at (311, 48, 44).
+
+## Platinum: the walk and the save
+
+Steps 1 to 5 are Diamond's, with two changes: the rival comes into the bedroom when the player first moves, and a man stops the player at the north exit until the rival's house has been visited.
+
+6. On Route 201, OPTIONS as above. The bottom entry is CLOSE, and it asks "Switch to the selected settings?".
+7. Up to row 857. The rival talks, the game walks both to the grass, and Rowan's scene runs. With fast text and A pressed throughout it took 30 s unthrottled.
+8. The scene ends with the briefcase on the ground and the player free at (114, 854). One step left to (113, 854) faces it.
+9. X, SAVE, YES. The first save takes over 15 s; the spike pressed A too early and opened the briefcase, after the save had finished.
+
+## Reset cycles
+
+Normal speed, three cycles each, driven from memory. Soft reset is L + R + Start + Select held 12 frames.
+
+**Diamond** (Chimchar each time):
+
+| Part | Time |
+|---|---|
+| Soft reset to standing on the save tile (A pressed every 24 frames) | 14.4 s (7.0 s from a cold boot) |
+| One step up to the briefcase tile (the lake scene) | 46.0, 47.4, 46.0 s |
+| Briefcase to the starter in the party | 26.8 to 29.8 s; about 20 s of that is the spike finding the cursor by reading 256 KB twice per try |
+| Starter in the party to the battle menu | 12.0 s each |
+| Whole cycle as measured | 94.8 (cold boot), 100.6, 102.1 s |
+
+Personality values: `78764ECC`, `4575F6E1`, `99301055`; earlier runs gave `EF1F7D74` and `53D73389`. With a real cursor address the briefcase part should be about 8 s, so about 80 s a cycle.
+
+**Platinum** (Turtwig each time, no cursor move):
+
+| Part | Time |
+|---|---|
+| Soft reset to standing beside the briefcase | 14.9 s (10.4 s from a cold boot) |
+| A on the briefcase to the starter in the party | 11.0 s each (16 presses 34 frames apart, after a 1 s pause) |
+| Starter in the party to "Go! TURTWIG!" | about 35 s (from screenshots 4 s apart); the menu about 4 s later |
+| Whole cycle | about 64 s to the battle menu; 26 s to the read |
+
+Personality values: `43B939E4`, `2686C121`, `FC862F21`; the first run gave `F682D8F8`.
+
+At 8 DS emulators (the `MaxEmulators.DS` setting) that is about 290 resets an hour on Diamond as measured, and about 450 on Platinum to the battle. Reading the starter when it is given would make Platinum about 1,100 an hour; that was turned down (see "Decided by the owner").
+
+## Frame sweep of the reset cycle
+
+Done on 2026-12-07 after the cycles above, to find how early each press can be. A Lua script in BizHawk's Lua console steps the game a frame at a time from the soft reset. On every frame it saves a state, runs 20 frames with the press and 20 without, and counts the 4 KB blocks of main RAM that differ. A press the game takes changes 8 to 51 blocks; one it ignores changes 0 to 2. The earliest taken press is kept and the walk goes on from there. The clock was fixed (`UseRealTime` off) so the two runs can be compared. Frame 0 is the first frame of the 12-frame reset hold; A is held 4 frames. 60 frames is one second.
+
+**Platinum, Turtwig:**
+
+| Frame | Press | What it does |
+|---|---|---|
+| 571 | A | Skips the copyright screen |
+| 657 | A | Title screen |
+| 818 | A | CONTINUE |
+| 961 | | Standing beside the briefcase (read from memory) |
+| 974 | A | Opens the briefcase |
+| 1284 | A | Ends "Look! These are Poké Balls!" |
+| 1332 | A | Picks the ball (Right goes here for the other two) |
+| 1351 | A | Confirms |
+| 1465 | | Starter in the party |
+| 1538 to 2922 | 18 A presses | The rival's talk; the "are you up for a battle" question is one of them |
+| 3237, 3335 | A, A | "You are challenged by", "sent out" |
+| 3708 or earlier | | Battle menu up, starter out |
+
+The floor is 3,708 frames, about 62 s. The mash measured about 64 s, so there are about 2 s to gain on Platinum. The rest is the game: 9.5 s of boot before the first press is taken, 5 s for the briefcase to open, about 37 s from the starter to the battle menu.
+
+**Diamond, Turtwig:** 37 presses. Standing on the save tile at frame 951, Up at 953, 26 A presses through the lake scene to frame 3949, the briefcase presses at 4226, 4272 and 4291, starter in the party at 4381, battle menu at 5142. The floor is about 86 s against about 100 s measured; most of the gain is the cursor search the spike's script did.
+
+**What the replays showed** (the chain run again from a savestate with changes):
+
+- On Platinum each of the seven presses up to the starter fails if it comes one frame earlier, so the chain is the floor.
+- With no margin the Platinum chain failed from 5 of 7 starting states: the reset lands one frame off depending on when it is pressed.
+- One frame added to every wait was enough on both states tried; 2 and 4 frames worked on all seven states tried, and 8 and 12 on the ones they were run on. Each added frame costs one frame per press.
+- On Diamond the chain up to the starter (34 presses) reached the starter in all 20 runs: margins of 0, 1, 2, 4 and 8 frames from four starting states. Eight frames a wait costs 4.5 s there, because the lake scene has so many presses.
+- A trainer name of 1, 5 or 7 letters gave the same frames up to the starter on Platinum. No text before the starter prints the name. The text after it was not compared.
+- The other starters on Platinum: Right at 1332, A at 1336 and 1355 for the middle ball (starter at 1469); Right at 1332 and 1338, A at 1342 and 1361 for the right ball (starter at 1476). The species were not read back in this run.
+- A press during the boot (frame 56) changes memory but is not needed.
+- B cannot be used after the starter on Platinum: at the rival's question B answers no and the talk loops.
+
+**The personality value follows the timing.** With the clock fixed, the same press frames gave the same personality value every time, and changing the waits changed it. On Platinum the three balls gave the same value at three different pick times, so it is set by what happens before the pick. This is why the hunt needs the random wait in `ContinueGameWithRandom`, and why it belongs before the press that loads the save.
+
+**What this means for the macros:**
+
+1. From the reset to the starter the waits can be fixed: the frames above plus a margin. No text there depends on a name. The owner set the margin at 5 frames a wait on both flavors (see "Decided by the owner").
+2. From the starter to the battle the text does depend on names (the trainer, the rival, the Pokémon). That part should stay a press repeated until the battle state says the starter is out, not a list of fixed waits. Repeating costs about a second against the floor and does not care how long a line is.
+3. On Platinum that repeated press has to be A. The later pointer work showed the press can stop as soon as the battle app appears, because the battle's opening needs no input; see "The pointer chain".
+
+Not done in the sweep: Pearl, and the margin replays for the other starters. The soak at normal speed is under "Macros". Scripts and logs: `sweep.lua`, `replay.lua`, `sweep_pt.log`, `replay_pt.log`, `replay_pt2.log`, `replay_pt3.log`, `sweep_d.log`, `replay_d.log` in the spike folder.
+
+## Memory
+
+Diamond and Pearl are the US revision 5 ROMs, Platinum US revision 1. Pearl was checked only for the name screen's pointer.
+
+| What | Diamond | Platinum | Kind |
+|---|---|---|---|
+| Save data base (`B`) | `[0x02106FAC]` | `[0x02101D2C]` | Static pointer; the value moved between boots |
+| Trainer name (u16 each) | `B + 0xD278` | `B + 0xD05C` | |
+| Trainer ID, secret ID (u16, u16) | `B + 0xD288` | `B + 0xD06C` | |
+| Party size | `B + 0xD2A8` | `B + 0xD090` | |
+| Party slot 1 (236 bytes, personality value first) | `B + 0xD2AC` | `B + 0xD094` | |
+| Map, x, y (u32, skip 4, i32, i32) | `B + 0xE44C` | `B + 0xE274` | Tile coordinates |
+| Position x, y as 16.16, for `M` | `0x021CEF70`, `0x021CEF78` | `0x021C5CE4`, `0x021C5CEC` | Static |
+| Name screen pointer | `0x021C5C54` | `0x021C0A30` | Static |
+| Briefcase cursor, battle menu | See "The pointer chain" | See "The pointer chain" | The heap addresses the first pass used are replaced by the chain |
+
+The party block is the same 236-byte format HGSS uses. It was not run through `HgssPokemonParser`.
+
+## The pointer chain
+
+Added 2026-12-07. Both decompilations were read (`pret/pokeplatinum`, `pret/pokediamond`, cloned beside the HeartGold one) and every line marked "seen" below was read from the running game. The shape is the HeartGold chain in `pointer-discovery.md`; the statics and a few offsets differ.
+
+| | Diamond and Pearl | Platinum |
+|---|---|---|
+| Top application (`A`) | `[0x02106FAC]` | `[0x02101D2C]` |
+| Field system (`FS`) | `[0x021C5A08]` | `[0x021C07DC]` |
+| Text printer slots (8 pointers) | `0x021C5714` | `0x021C04E0` |
+| Printer state byte, 2 while waiting for A | printer `+0x24` | printer `+0x28` |
+| Name screen work | `[0x021C5C54]` | `[0x021C0A30]` |
+| Save data (`SD`) | `[FS + 0x0C]`, also `[0x021C59C8]` | `[FS + 0x0C]`, also `[0x021C0794]` |
+| Trainer name in `SD` | `SD + 0x278` | `SD + 0x7C` |
+| Field map running | `[FS + 0x64]` | `[FS + 0x68]` |
+| Start menu item under the cursor | `[FS + 0x8C]` | `[FS + 0x90]` |
+| Battle overlay id | 11 | 16 |
+| Starter choice overlay id | 64 | 78 |
+| Start menu task function | `0x020352E5` | `0x0203AC45` |
+| Script task function | `0x02038D49` | `0x0203E951` |
+
+The "save base" of the first pass (`[0x02106FAC]`, `[0x02101D2C]`) is the top application, not the save data. Its offsets in the Memory table still hold, because the save data sits at a fixed distance from it, but new code should go through `FS + 0x0C`.
+
+Pearl uses Diamond's addresses: the top application, the name screen, the field system and the save data statics were all read on Pearl and are the same.
+
+The same on all three games:
+
+```
+slots    = [FS + 0x00]        +0 field map app, +4 launched app, +8 paused
+task     = [FS + 0x10]        0 when no task; +4 function, +8 state, +0x0C its work
+app      = [slots + 4]        +0x0C overlay id, +0x10 run state, +0x14 state, +0x18 args, +0x1C work
+
+free to move:   paused == 0, field map running == 1, task == 0          (seen on both)
+
+starter choice (app overlay 64 or 78), work = [app + 0x1C]:
+  +0x00 step      3 choosing, 4 confirming, 5 done
+  +0x04 sub-step  in step 3: 4 and 6 are text waiting for A, 8 takes input; in step 4: 3 is the yes/no
+  +0x08 input lock (0 when the cursor can move)
+  +0x54 cursor    0 Turtwig, 1 Chimchar, 2 Piplup                        (seen on both)
+
+battle (app overlay 11 or 16), valid while app state is 8 or 9:
+  ctx = [[app + 0x1C] + 0x30]
+  [ctx + 0x08] command   21 while the opening script runs, 5 waiting for the player
+  [ctx + 0x0C] next command
+  u8 [ctx]     menu      1 is the FIGHT / BAG / POKéMON / RUN menu; the move list is 3 on Diamond, 4 on Platinum
+  u8 [[app + 0x1C] + 0x241C] result                                      (0 during the battle, 1 seen after a win on Diamond)
+
+start menu, work = [task + 0x0C] while the task function is the start menu's:
+  u16 +0x28 cursor, u16 +0x2A state (1 taking input), u8[] +0x30 the items shown, 4 is SAVE   (seen on both)
+
+field script, work = [task + 0x0C] while the task function is the script's:
+  [work] == 0x3643F, u8 +0x08 message box open, [+0x24] the yes/no menu, [+0x38] context 0
+  context: u8 +1 mode (2 waiting), [+4] the function it waits in
+
+new game intro, work = [A + 0x1C]:
+  [+0x0C] state    67 boy or girl, 73 its yes/no, 76 and 77 the name keyboard, 80 the name's yes/no,
+                   90 the rival list, 92 and 93 the rival keyboard, 96 its yes/no, 109 leaving
+  [+0x84] gender   0 boy, 1 girl; Left and Right change it                (seen on Pearl and Platinum)
+  [+0x2C] 1 while a yes/no or list waits
+  [[+0x40] + 0x2E] u16 list cursor; the rival list is "New name" then four names   (seen on Pearl and Platinum; the Platinum source's +0x2A is wrong)
+```
+
+**The starter is out.** The check the hunt needs is: the launched app is the battle, its state is 9, command is 5 and the menu byte is 1. On both games the command stays 21 through the opening (about 10 s) and the first 5 comes with the starter on screen and the menu up. Diamond showed command 3 for half a second before it; Platinum showed menu byte 2 for half a second before 1.
+
+**No press is needed inside the battle.** On both games the opening ran to the menu with no input. So the hunt presses A until the battle app appears, then only waits. That removes the risk of A picking FIGHT, and it settles that the repeated press is A on both games.
+
+**Seen on a full cycle:** Platinum, Turtwig, from the briefcase to the battle menu (`trace_pt.log`); Diamond, Chimchar picked by reading the cursor, from the save tile to the battle menu (`trace_d.log`, `trace_d2.log`). The species was read back as 390.
+
+**Script waits seen** (the function a waiting script context points at). Diamond: `0x0203A2F1` while a message waits for A, `0x0203BC05` while the starter choice is open. Platinum: `0x02040015` message, `0x02041D61` starter choice, `0x02040825` the yes/no at the rival's question. These were matched to what was on screen, not to the source's function names.
+
+**A new game made from the game's own state.** `create.py` ran a new game on Pearl and on Platinum as a girl, with a typed trainer name and a typed rival name, pressing only on what the intro's state showed, and reached "free to move" in the bedroom. Read back from the save data: `Pearl7`, girl, rival `Rvl`; `Plat7`, girl, rival `Rvl`. Neither game was saved.
+
+**After the first battle.** A script fought the battle with the first move and then pressed B until "free to move". Diamond: the result byte read 1, and 39 s after the battle the player stood on the save tile again with POKéMON added to the start menu (SAVE third from the top became fourth). Platinum: 37 s after the battle the player stood in their own house. So on both games the scene after the battle is only text. The owner has decided to play the battle and that scene by hand; this is noted in case that changes.
+
+**Save file** (read from the spike's two save files). The first save is written to the copy at `0x40000` only; the copy at `0` is empty until the second save, so a reader has to pick the copy by its footer. Each block ends in a 20-byte footer: save counter, block counter, size, the magic `0x20060623`, block index, CRC16.
+
+| In the general block | Diamond and Pearl | Platinum |
+|---|---|---|
+| Block size | `0xC100` | `0xCF2C` |
+| Options (text speed in the low 4 bits; 1 is the default) | `0x60` | `0x64` |
+| Trainer name | `0x64` | `0x68` |
+| Trainer ID, secret ID | `0x74`, `0x76` | `0x78`, `0x7A` |
+| Gender (one byte) | `0x7C` | `0x80` |
+| Rival name | `0x25A8` | `0x27E8` |
+
+The same offsets hold in memory from the save data's body: `SD + 0x214` on Diamond and Pearl, `SD + 0x14` on Platinum. The trainer name, gender and rival name were read there on Pearl and Platinum.
+
+### Pointers still to find
+
+1. The battle result byte on Platinum after a battle ends; the script's reads were too far apart to catch it before the battle closed.
+2. The name screen's page field. `+0x460` read 1 after typing lower-case letters on Pearl and Platinum, which fits, but it was not watched through a page change.
+3. The trainer ID offsets in the save file were taken from the sources and not compared with the value in memory.
+
+## Recommendations
+
+### Flavors: add two, `DP` and `Pt`
+
+Decided by the owner on 2026-12-07: two flavors.
+
+In this code a flavor is one set of macros, one profile, one phase folder, and the game set that encounters are filed under. Ruby and Sapphire share one, HeartGold and SoulSilver share one, and each pair runs the same macros. Diamond and Pearl fit that (Pearl to be confirmed past the name screen). Platinum does not: its save tile, its reset path and its battle differ, so its macros differ.
+
+The other choice is one `DPPt` flavor with macros picked by ROM version. That adds a second thing macros are looked up by, which the flavor axis exists to avoid.
+
+What the two flavors should share, as code and not as a flavor: the Gen 4 party parser, the name typing, the briefcase choice, and the starter hunt event. The Recent Encounters windows spec already lets one window show both.
+
+`RomInfoService` needs the codes `ADA`, `APA` and `CPU`, and `RomVersion` needs Diamond, Pearl and Platinum.
+
+### The hunt: one event for all three flavors
+
+`StarterHuntEvent` names `GameFlavor.RS` five times and uses `RsPointerService`, `RsStartMenuService` and `Gen3SaveFile` directly. To mimic it rather than copy it, the event takes its flavor from the ROM and gets four things from the flavor's profile: the check that the starter is out in battle, the party read, the save after the battle, and the trainer ID read from a save file. Settings go in a file per flavor, as `RsStarterHunt.json` is today.
+
+The Diamond and Platinum cycles then look the same to the event: continue, run the "to the briefcase" macro, choose, advance until the starter is out, read, reset.
+
+### The trainer name
+
+One optional `TrainerName` on each starter entry of the hunt (the owner's decision, see "Decided by the owner"), so every copy made for that entry gets that name. Checked at Start: 1 to 7 characters, A to Z, a to z, 0 to 9 (the Others page was not mapped). Empty keeps a default name.
+
+Type it the confirmed way, not as a generated macro. The generated macro worked once after tuning, but its first try typed the wrong name with nothing to notice it, and the confirmed way needs only the one static pointer per game. It also follows rule 16. The save macro splits where the name is typed, as the RS one already does at `SetOTName`.
+
+After the save is made, read the name back from the save data and remake the save if it differs, next to the existing trainer ID check.
+
+Ruby and Sapphire could get the same field later; their name screen was not looked at.
+
+### Macros
+
+Not delivered as finished macro files. What exists in the spike folder:
+
+- `gen.py`: the intro up to the name screen with B for text, and the generated name macro. Ran from boot twice on Pearl and, as the same press list in `mkpt.py`, once on Platinum.
+- `mkpt.py`: Platinum from boot to the save tile. Its walk is `M` moves with the tiles above; they are the same on Diamond.
+- `cyc.py`, `cycpt.py`: the reset cycles.
+
+**Two continue macros per flavor (the owner's decision, 2026-12-07)**, the same pair RS and HGSS have:
+
+- `ContinueGame`: fixed waits, title screen to standing on the save tile. This is what Launch Bot + Continue runs.
+- `ContinueGameWithRandom`: the same presses with `W.R[min,max]` waits, used by the hunt after every soft reset (`ContinueMacro` in the hunt's settings file). The wide random wait goes before the last press that loads the save, and not on the title screen, where a long wait lets the opening demo take over.
+
+The spike's continue was neither: it pressed A every 24 frames until the save's tile read back. Every reset still gave a different personality value, so how wide the random wait needs to be on these games is not measured.
+
+**Generated macros, Platinum (2026-12-07).** Built from the swept frames plus 5, run through ApiHawk at normal speed with the real clock, as one macro per cycle: 30 of 30 cycles gave the wanted starter (10 each, species read back), 30 different personality values, 26 to 28 s from the reset to the starter. A random wait of 0 to 120 frames sat before the CONTINUE press.
+
+```
+SoftReset                H.L.12:H.R.12:H.Start.12:H.Select.12
+ContinueGame             W.564;H.A.4;W.87;H.A.4;W.162;H.A.4;W.157
+ContinueGameWithRandom   W.564;H.A.4;W.87;H.A.4;W.162;W.R[0,120];H.A.4;W.157
+SelectStarterTurtwig     H.A.4;W.311;H.A.4;W.49;H.A.4;W.20;H.A.4
+SelectStarterChimchar    H.A.4;W.311;H.A.4;W.49;H.Right.4;W.5;H.A.4;W.20;H.A.4
+SelectStarterPiplup      H.A.4;W.311;H.A.4;W.49;H.Right.4;W.7;H.Right.4;W.5;H.A.4;W.20;H.A.4
+```
+
+**Diamond.** `ContinueGame` is `W.544;H.A.4;W.84;H.A.4;W.181;H.A.4;W.140` (swept frames plus 5, used to load the save in the traces, not soaked). From the save tile on, a pointer-gated driver (`drive_d.py`) did the cycle with no fixed waits: Up, A until the starter choice opens, the pick by the cursor, A until the battle app, then wait. The lake scene is 50 s of text that names the trainer and the rival. The spike's advice was to drive the pick that way; the owner decided on macros instead (see "Decided by the owner", 2026-12-08), swept with 7-letter names.
+
+For the owner's recording: advance text with B, press A only to pick; keep Options (fast text) before the save; on Diamond stop at (81, 845); on Platinum save at (113, 854) facing the briefcase.
+
+### Static encounter game data for the starters
+
+Asked for by the owner on 2026-12-07: each starter is an entry of the static encounter game data, for both flavors. The shape is the one `ShinyBotHunter/Data/HGSS/static-encounters.json` already has (`StaticLocation` in `Milestones/Milestone.cs`), so nothing new is needed to hold them. The anchor is the save tile the spike used, the tile every soft reset comes back to.
+
+`Data/DP/static-encounters.json` (Diamond and Pearl; the tile was read on Diamond):
+
+```json
+[
+  { "Name": "Lake Verity - Turtwig",  "Choice": "Turtwig (Lake Verity)",  "Kind": "Gift", "Species": 387, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Lake Verity - Chimchar", "Choice": "Chimchar (Lake Verity)", "Kind": "Gift", "Species": 390, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Lake Verity - Piplup",   "Choice": "Piplup (Lake Verity)",   "Kind": "Gift", "Species": 393, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false }
+]
+```
+
+`Data/Pt/static-encounters.json`:
+
+```json
+[
+  { "Name": "Route 201 - Turtwig",  "Choice": "Turtwig (Route 201)",  "Kind": "Gift", "Species": 387, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false },
+  { "Name": "Route 201 - Chimchar", "Choice": "Chimchar (Route 201)", "Kind": "Gift", "Species": 390, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false },
+  { "Name": "Route 201 - Piplup",   "Choice": "Piplup (Route 201)",   "Kind": "Gift", "Species": 393, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false }
+]
+```
+
+Notes for the feature doc:
+
+- **The anchor map on Diamond and Pearl is Verity Lakefront (334), not Lake Verity (311).** The save has to be before the scene, and the scene starts one step up from the anchor. The name says Lake Verity because that is where the starter is given.
+- **`Walkable` is false.** The hunt makes its own save from a new game; no plan step walks there.
+- **The loader needs a change.** `MilestoneFile.Load` reads `milestones.json.gz` and `map-names.json` before it adds the static entries, and neither exists for these flavors. Either the loader accepts a folder with only `static-encounters.json`, or the wild tables are generated for the two flavors first. The first is the small one.
+- **The starter entry of the hunt can pick from this list.** Game, starter and anchor then come from the data, and a milestone for the hunt can be made with **New from game data**.
+
+### The game file name
+
+Asked for by the owner on 2026-12-07: each starter entry sets its own game file name, the name its encounters are filed under. The RS starter hunt already has this as the entry's optional `RecordingName`, which falls back to the ROM's name (`StarterHuntEntry` in `BotEvents/StarterHuntEvent.cs`). The same field carries over.
+
+### Things the feature will need that the spike did not do
+
+1. **A Gen 4 state reader for these games.** The chain is now mapped and seen on all three games (see "The pointer chain"); the reader itself is still to be written, as the HGSS one with a table per flavor.
+2. **A Gen 4 save file reader** for the trainer ID, so two copies with one trainer ID can be remade as on RS.
+3. **Resume after a shiny.** After the first battle both games run a long scene before the player can save. The start menu also gains a POKéMON entry, so SAVE moves; read the live menu as RS does.
+4. **Legality** for a gift starter met at Lake Verity or Route 201.
+5. **Phase files, milestones and the dashboard's Mode list** for the two flavors, and Turtwig, Chimchar, Piplup as the starter names.
+6. **Pearl** from the name screen on, and any other revision or language.
+
+## Decided by the owner
+
+**The starter is read only after it is seen (2026-12-07).** The starter is in the party before the battle, and reading it then would make Platinum 2.4 times faster (26 s against 64 s) and Diamond about 12 s faster. The owner turned that down: the starter has to be visible on screen before its memory is read, as on Ruby and Sapphire. Neither game shows the starter itself before the battle, so the first moment is the send-out ("Go! TURTWIG!"), and the read is gated on the starter being out in battle. The cycle times that count are therefore about 100 s on Diamond (about 80 s with a real cursor address) and about 64 s on Platinum.
+
+This makes the "battle is up and the starter is out" check a requirement of the hunt, and neither game has a usable address for it yet (see "Memory" and item 1 of the list above).
+
+**Two flavors, `DP` and `Pt` (2026-12-07).** Diamond and Pearl share `DP`; Platinum is `Pt`. One `DPPt` flavor with macros picked by ROM version was turned down. See "Flavors" under the recommendations.
+
+**Five frames of margin on every fixed wait, both flavors (2026-12-07).** The fixed waits from the reset to the starter are the swept frames plus 5. If QA fails on timing, the orchestrator may raise it. Not replayed at exactly 5: the sweep ran 4 and 8, and both reached the starter. The cost is about 35 frames a cycle on Platinum and about 170 on Diamond (2.8 s).
+
+**On a shiny the bot stops and the owner plays on (2026-12-07).** The owner plays the battle and the scene after it by hand. When the game can be saved, the owner presses Resume and the bot saves and logs the shiny.
+
+**Gender and rival name are settable, like the trainer name (2026-12-07).** Each starter entry carries the trainer name, the trainer's gender and the rival's name, and save creation sets all three.
+
+**A required gender for the starter (2026-12-07).** The spec has to offer, per starter entry, forcing a female starter, for breeding. A shiny of the other gender does not stop the hunt: it resets like any other miss and is counted as a miss.
+
+**Static encounter game data for each starter, both flavors, and a game file name per starter entry (2026-12-07).** See "Static encounter game data for the starters" and "The game file name" under the recommendations.
+
+**Battle Scene stays on; fast text is the only setting changed (2026-12-07).** The owner expected Options to be reachable before NEW GAME. It is not: with no save, Pearl goes from the title screen straight into Rowan's speech with no menu (seen in screenshots). Platinum reached the speech with the same presses but was not screenshotted at that point. Fast text is set from the in-game menu before the save, as the spike did.
+
+**Pearl is covered by a QA run after the hunt is built (2026-12-07).** It is expected to match Diamond. No full Pearl pass in the spike.
+
+**The spike has to find every pointer the hunt needs, on all three games (2026-12-07).** The hunt's implementation should not have to search memory. Done for the hunt's own path; what is left is listed under "Pointers still to find".
+
+**Macros (2026-12-07).** The reset-to-starter macros are generated from the swept frames, by this session or the orchestrator, not recorded.
+
+**Macros wherever possible, state only where really needed (2026-12-08).** The pick and the text up to the battle are macros on all three games, Diamond and Pearl included. The waits at text that prints a name are swept with 7-letter names for the trainer and the rival; the sweep showed that waiting up to 8 frames too long at each press still reaches the starter. Not yet swept: Diamond's chain with 7-letter names, the presses from the starter given to the battle on both games, and the save's presses. State stays for the check after each macro, the read of the starter, the names typed when the save is made, and finding SAVE on Resume.
+
+**One milestone per starter entry, and six shipped milestones (2026-12-08).** Each starter entry picks its own milestone. The bot ships one milestone per starter per flavor, six in all.
+
+**The trainer name and the rival name are required (2026-12-08).** No default for either; a starter entry without one is refused. The rival's name is typed, never taken from the game's list.
+
+**Ruby and Sapphire are left alone (2026-12-08).** One milestone per hunt and no new fields there.
+
+**One trainer name per starter entry (2026-12-07).** The name is set on each starter entry of the hunt, not once for the whole hunt. The spike had assumed one per hunt.
+
+## Files
+
+In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
