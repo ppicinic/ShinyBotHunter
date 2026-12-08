@@ -1,7 +1,16 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
+using ShinyBotHunter.Games.Rs;
+using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
@@ -225,6 +234,93 @@ namespace ShinyBotHunter.Tests
             box.TrainerGender = "Girl";
 
             Assert.Equal("Girl", From(RomVersion.Diamond, box).TrainerGender);
+        }
+
+        // A ROM folder of hand-made headers, as RomInfoServiceTests builds them.
+        private static void WriteGba(string dir, string fileName, string gameCode, byte revision)
+        {
+            byte[] rom = new byte[0x200];
+            "POKEMON TEST"u8.ToArray().CopyTo(rom, 0xA0);
+            System.Text.Encoding.ASCII.GetBytes(gameCode).CopyTo(rom, 0xAC);
+            "01"u8.ToArray().CopyTo(rom, 0xB0);
+            rom[0xB2] = 0x96;
+            rom[0xBC] = revision;
+            File.WriteAllBytes(Path.Combine(dir, fileName), rom);
+        }
+
+        private static void WriteNds(string dir, string fileName, string gameCode, byte revision)
+        {
+            byte[] rom = new byte[0x200];
+            "POKEMON D\0\0\0"u8.ToArray().CopyTo(rom, 0x00);
+            System.Text.Encoding.ASCII.GetBytes(gameCode).CopyTo(rom, 0x0C);
+            "01"u8.ToArray().CopyTo(rom, 0x10);
+            rom[0x1E] = revision;
+            File.WriteAllBytes(Path.Combine(dir, fileName), rom);
+        }
+
+        private static async Task<ContentResult> StartAsync(NewEventArguments args)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "sbh-starter-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                WriteGba(dir, "ruby.gba", "AXVE", 2);
+                WriteNds(dir, "diamond.nds", "ADAE", 5);
+                WriteNds(dir, "platinum.nds", "CPUE", 1);
+                var settings = Options.Create(new ApplicationSettings
+                {
+                    ROMBaseDirectory = dir + Path.DirectorySeparatorChar,
+                    MaxEmulators = new() { ["DS"] = 2, ["GBA"] = 2 },
+                });
+                var roms = new RomInfoService(settings, NullLogger<RomInfoService>.Instance);
+                await roms.InitAsync();
+                var profiles = new GameProfiles(RsProfile.Create(Metadata, new MapService(new Dictionary<int, Map>())), DpptProfile.CreateDp(Metadata), DpptProfile.CreatePt(Metadata));
+                IServiceProvider provider = new ServiceCollection().AddSingleton(Metadata).BuildServiceProvider();
+                var service = new BotService(settings, null!, provider, null!, roms, profiles);
+
+                var result = await new BotController(service).StartTopLevelAction(args);
+
+                return Assert.IsType<ContentResult>(result.Result);
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task MixedQueue_IsA400()
+        {
+            var args = new NewEventArguments
+            {
+                EventName = "Shiny Starter Hunt",
+                Mode = "DP",
+                Legs = [DpptBox(), DpptBox()],
+            };
+            args.Legs[0].GameName = "diamond";
+            args.Legs[1].GameName = "platinum";
+
+            ContentResult content = await StartAsync(args);
+
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Equal("One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum.", content.Content);
+        }
+
+        [Fact]
+        public async Task RsBoxWithATrainerName_IsA400()
+        {
+            var args = new NewEventArguments
+            {
+                EventName = "Shiny Starter Hunt",
+                Mode = "RS",
+                PhaseName = "Starters",
+                Legs = [new NewEventLegArguments { GameName = "ruby", Starter = "Mudkip", TrainerName = "Brendan" }],
+            };
+
+            ContentResult content = await StartAsync(args);
+
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Equal("Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum.", content.Content);
         }
     }
 }

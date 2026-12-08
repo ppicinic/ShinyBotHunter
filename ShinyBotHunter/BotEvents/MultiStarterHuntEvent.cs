@@ -32,12 +32,11 @@ namespace ShinyBotHunter.BotEvents
         private readonly StarterHuntConfig config;
         private readonly int emulatorsPerWave;
         private readonly IReadOnlyList<StarterHuntEntry> queue;
-        private readonly string milestone;
         private readonly int emulatorBudget;
         private readonly GameFlavor flavor;
 
         private sealed record ParkedShiny(
-            string Starter, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
+            string Starter, string Milestone, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
 
         private readonly object gate = new();
         private readonly List<ParkedShiny> parked = new();
@@ -55,11 +54,10 @@ namespace ShinyBotHunter.BotEvents
 
         public PokemonData? Result { get; private set; }
 
-        public MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue, string milestone,
+        public MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue,
             int emulatorsPerWave, int emulatorBudget, GameFlavor flavor, StarterHuntConfig config, IServiceProvider provider)
         {
             this.queue = queue;
-            this.milestone = milestone;
             this.emulatorsPerWave = emulatorsPerWave;
             this.emulatorBudget = emulatorBudget;
             this.flavor = flavor;
@@ -70,10 +68,6 @@ namespace ShinyBotHunter.BotEvents
 
             config.Validate();
             launchGate = new SemaphoreSlim(config.ConcurrentLaunches, config.ConcurrentLaunches);
-            foreach (StarterHuntEntry entry in queue)
-            {
-                config.MacroForStarter(entry.Starter);
-            }
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -87,15 +81,22 @@ namespace ShinyBotHunter.BotEvents
             }
 
             sharedState = state;
-            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
-            ReportAndClearStalePending(progress);
-            await stateStore.SaveAsync(progress);
+            // Each entry's done record is kept under its own milestone; on Ruby and Sapphire every
+            // entry carries the hunt's, so this is the one record it always was.
+            var progressByMilestone = new Dictionary<string, StarterHuntGameState>();
+            foreach (string milestone in queue.Select(e => e.PhaseName).Distinct())
+            {
+                StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
+                ReportAndClearStalePending(progress);
+                await stateStore.SaveAsync(progress);
+                progressByMilestone[milestone] = progress;
+            }
 
             foreach (StarterHuntEntry entry in queue)
             {
-                if (StarterHuntStateStore.IsDone(progress, entry.Starter))
+                if (StarterHuntStateStore.IsDone(progressByMilestone[entry.PhaseName], entry.Starter))
                 {
-                    Console.WriteLine($"[StarterHunt] {entry.Starter} is already caught for '{milestone}'; skipping.");
+                    Console.WriteLine($"[StarterHunt] {entry.Starter} is already caught for '{entry.PhaseName}'; skipping.");
                     continue;
                 }
 
@@ -213,7 +214,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 Profile = bot.Profile,
                 Bot = bot,
-                Milestone = milestone,
+                Milestone = entry.PhaseName,
                 Target = new Target.ShinyTarget(),
             };
 
@@ -234,7 +235,7 @@ namespace ShinyBotHunter.BotEvents
                 // over a serialization error.
                 try
                 {
-                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
+                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, entry.PhaseName);
                     progress.PendingShinies.Add(new PendingShiny
                     {
                         Starter = entry.Starter,
@@ -254,7 +255,7 @@ namespace ShinyBotHunter.BotEvents
                         "The emulator stays parked; a restart before Resume will not know about this one.");
                 }
 
-                return new ParkedShiny(entry.Starter, bot, hunt, huntState, context.GameName, position);
+                return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, context.GameName, position);
             }
             catch
             {
@@ -290,7 +291,7 @@ namespace ShinyBotHunter.BotEvents
             // The copy's save file is now the shiny. From this moment it may never host a hunt.
             await stateStore.RetireCopyAsync(flavor, oldest.CopyHandle);
             PokemonData? caught = oldest.HuntState.TargetPokemon?.PokemonData;
-            await stateStore.MarkStarterCompletedAsync(flavor, milestone, new CompletedFind
+            await stateStore.MarkStarterCompletedAsync(flavor, oldest.Milestone, new CompletedFind
             {
                 Starter = oldest.Starter,
                 CopyHandle = oldest.CopyHandle,
@@ -299,7 +300,7 @@ namespace ShinyBotHunter.BotEvents
                 Species = caught?.Species ?? 0,
                 CaughtUtc = DateTime.UtcNow,
             });
-            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
+            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, oldest.Milestone);
             progress.PendingShinies.RemoveAll(p => string.Equals(p.RomHandle, oldest.CopyHandle, StringComparison.OrdinalIgnoreCase));
             await stateStore.SaveAsync(progress);
 
