@@ -29,13 +29,13 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ReadsTheDiamondSpikeSave()
         {
-            Assert.Equal(new DpptSaveFile.Save(1, "Spike", false, "Barry", 2, 28266), DpptSaveFile.Read(Image(GameFlavor.DP), GameFlavor.DP));
+            Assert.Equal(new DpptSaveFile.Save((1, 1), "Spike", false, "Barry", 2, 28266), DpptSaveFile.Read(Image(GameFlavor.DP), GameFlavor.DP));
         }
 
         [Fact]
         public void ReadsThePlatinumSpikeSave()
         {
-            Assert.Equal(new DpptSaveFile.Save(1, "Spike", false, "Barry", 2, 51312), DpptSaveFile.Read(Image(GameFlavor.Pt), GameFlavor.Pt));
+            Assert.Equal(new DpptSaveFile.Save((1, 1), "Spike", false, "Barry", 2, 51312), DpptSaveFile.Read(Image(GameFlavor.Pt), GameFlavor.Pt));
         }
 
         [Fact]
@@ -73,12 +73,39 @@ namespace ShinyBotHunter.Tests
             BitConverter.GetBytes(2u).CopyTo(block, block.Length - FooterSize);
             block.CopyTo(save, 0);
             DpptSaveFile.Save? newer = DpptSaveFile.Read(save, flavor);
-            Assert.Equal(("Lucas", 2u), (newer!.TrainerName, newer.SaveCounter));
+            Assert.Equal(("Lucas", 2u), (newer!.TrainerName, newer.Counters.Save));
 
             BitConverter.GetBytes(0u).CopyTo(block, block.Length - FooterSize);
             block.CopyTo(save, 0);
             DpptSaveFile.Save? older = DpptSaveFile.Read(save, flavor);
-            Assert.Equal(("Spike", 1u), (older!.TrainerName, older.SaveCounter));
+            Assert.Equal(("Spike", 1u), (older!.TrainerName, older.Counters.Save));
+        }
+
+        // The two footers of a file saved three times on the emulator (task #781, "The save after a shiny"): the save
+        // counter stays 1 and the block counter rises, (1, 2) in the copy at 0 and (1, 3) at 0x40000.
+        [Theory]
+        [InlineData(GameFlavor.DP,
+            "01 00 00 00 02 00 00 00 00 c1 00 00 23 06 06 20 00 00 d2 3c", "01 00 00 00 03 00 00 00 00 c1 00 00 23 06 06 20 00 00 c8 2e")]
+        [InlineData(GameFlavor.Pt,
+            "01 00 00 00 02 00 00 00 2c cf 00 00 23 06 06 20 00 00 d6 f6", "01 00 00 00 03 00 00 00 2c cf 00 00 23 06 06 20 00 00 d6 64")]
+        public void WithEqualSaveCountersPrefersTheHigherBlockCounter(GameFlavor flavor, string older, string newer)
+        {
+            byte[] block = Fixture(flavor);
+            byte[] save = Image(flavor);
+            // "Lucas" in the game's characters, in the copy at 0.
+            byte[] lucas = [0x36, 0x01, 0x59, 0x01, 0x47, 0x01, 0x45, 0x01, 0x57, 0x01, 0xFF, 0xFF];
+            lucas.CopyTo(block, TrainerNameOffset(flavor));
+            block.CopyTo(save, 0);
+            Convert.FromHexString(older.Replace(" ", "")).CopyTo(save, block.Length - FooterSize);
+            Convert.FromHexString(newer.Replace(" ", "")).CopyTo(save, SecondCopy + block.Length - FooterSize);
+
+            DpptSaveFile.Save? read = DpptSaveFile.Read(save, flavor);
+            Assert.Equal(("Spike", (1u, 3u)), (read!.TrainerName, read.Counters));
+
+            Convert.FromHexString(newer.Replace(" ", "")).CopyTo(save, block.Length - FooterSize);
+            Convert.FromHexString(older.Replace(" ", "")).CopyTo(save, SecondCopy + block.Length - FooterSize);
+            read = DpptSaveFile.Read(save, flavor);
+            Assert.Equal(("Lucas", (1u, 3u)), (read!.TrainerName, read.Counters));
         }
 
         [Fact]
@@ -141,7 +168,7 @@ namespace ShinyBotHunter.Tests
         [InlineData("speed", "text speed 1, not fast (2)")]
         public void DifferenceNamesEachFieldThatDiffers(string field, string expected)
         {
-            var save = new DpptSaveFile.Save(1, "Spike", false, "Barry", field == "speed" ? 1 : 2, 28266);
+            var save = new DpptSaveFile.Save((1, 1), "Spike", false, "Barry", field == "speed" ? 1 : 2, 28266);
             string? difference = DpptSaveFile.Difference(
                 save,
                 field == "name" ? "Lucas" : "Spike",
@@ -153,7 +180,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void DifferenceNamesEveryField()
         {
-            var save = new DpptSaveFile.Save(1, "Spike", false, "Barry", 1, 28266);
+            var save = new DpptSaveFile.Save((1, 1), "Spike", false, "Barry", 1, 28266);
             Assert.Equal(
                 "trainer name \"Spike\", the entry has \"Lucas\"; gender boy, the entry has girl; rival name \"Barry\", the entry has \"Rvl\"; text speed 1, not fast (2)",
                 DpptSaveFile.Difference(save, "Lucas", true, "Rvl"));

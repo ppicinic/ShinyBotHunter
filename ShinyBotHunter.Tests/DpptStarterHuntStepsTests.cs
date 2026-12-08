@@ -333,7 +333,8 @@ namespace ShinyBotHunter.Tests
         }
 
         // The save after a shiny, on Platinum with the spike's save as the file before. When SaveGame is sent, the file after
-        // is written: the same block in the copy at 0, its counter one higher, as the game's second save writes it.
+        // is written: the same block in the copy at 0 with the same save counter and the block counter one higher, as the
+        // game's second save writes it.
         private const string SaveGame = "SaveGame";
         private const int PtBlockSize = 0xCF2C;
         private static readonly TimeSpan DropWindow = TimeSpan.FromMilliseconds(10);
@@ -363,7 +364,7 @@ namespace ShinyBotHunter.Tests
                     {
                         byte[] save = File.ReadAllBytes(file);
                         save.AsSpan(0x40000, PtBlockSize).CopyTo(save);
-                        BitConverter.GetBytes(BitConverter.ToUInt32(save, PtBlockSize - 20) + 1).CopyTo(save, PtBlockSize - 20);
+                        BitConverter.GetBytes(BitConverter.ToUInt32(save, PtBlockSize - 16) + 1).CopyTo(save, PtBlockSize - 16);
                         File.WriteAllBytes(file, save);
                     }
                     reader.Advance();
@@ -375,7 +376,7 @@ namespace ShinyBotHunter.Tests
             return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config), pressed, pressedAt);
         }
 
-        private uint SaveCounter() => DpptSaveFile.ReadFromFile(file, GameFlavor.Pt)!.SaveCounter;
+        private (uint Save, uint Block) Counters() => DpptSaveFile.ReadFromFile(file, GameFlavor.Pt)!.Counters;
 
         [Theory]
         [InlineData(GameScreen.BattleMenu)]
@@ -486,25 +487,25 @@ namespace ShinyBotHunter.Tests
         public async Task SaveAfterShiny_CounterRose_Returns()
         {
             WriteSpikeSave(GameFlavor.Pt);
-            uint before = SaveCounter();
+            var before = Counters();
             var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, StartMenu(1)), Stage(0, StartMenu(2)), Stage(0, StartMenu(3)), Stage(0, Free));
 
             await steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None);
 
             Assert.Equal(["H.X.4", "H.Down.4", "H.Down.4", Macro(GameFlavor.Pt, SaveGame)], pressed);
-            Assert.Equal(before + 1, SaveCounter());
+            Assert.Equal((before.Save, before.Block + 1), Counters());
         }
 
         [Fact]
         public async Task SaveAfterShiny_CounterDidNotRise_Stops()
         {
             WriteSpikeSave(GameFlavor.Pt);
-            uint before = SaveCounter();
+            var before = Counters();
             var (steps, _, _) = Save(false, Stage(0, Free), Stage(0, StartMenu(3)), Stage(0, Free));
 
             var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
 
-            Assert.Contains($"the save counter did not rise (before {before}, after {before})", stop.Message);
+            Assert.Contains($"the save counters did not rise (before {before}, after {before})", stop.Message);
             Assert.Contains("still on the emulator", stop.Message);
         }
 

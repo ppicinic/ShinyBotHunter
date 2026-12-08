@@ -268,7 +268,7 @@ new game intro, work = [A + 0x1C]:
 
 **After the first battle.** A script fought the battle with the first move and then pressed B until "free to move". Diamond: the result byte read 1, and 39 s after the battle the player stood on the save tile again with POKéMON added to the start menu (SAVE third from the top became fourth). Platinum: 37 s after the battle the player stood in their own house. So on both games the scene after the battle is only text. The owner has decided to play the battle and that scene by hand; this is noted in case that changes.
 
-**Save file** (read from the spike's two save files). The first save is written to the copy at `0x40000` only; the copy at `0` is empty until the second save, so a reader has to pick the copy by its footer. Each block ends in a 20-byte footer: save counter, block counter, size, the magic `0x20060623`, block index, CRC16.
+**Save file** (read from the spike's two save files). The first save is written to the copy at `0x40000` only; the copy at `0` is empty until the second save, so a reader has to pick the copy by its footer. Each block ends in a 20-byte footer: save counter, block counter, size, the magic `0x20060623`, block index, CRC16. The newer copy is the one with the higher pair (save counter, then block counter): an ordinary save raises only the block counter (see "The save after a shiny").
 
 | In the general block | Diamond and Pearl | Platinum |
 |---|---|---|
@@ -284,7 +284,7 @@ The same offsets hold in memory from the save data's body: `SD + 0x214` on Diamo
 Three more findings from the two spike saves, read by `DpptSaveFile`:
 
 - **FAST is 2.** Both saves were saved with TEXT SPEED on FAST, and both options bytes read `0x02`, so FAST is 2 in the low 4 bits.
-- **The empty first copy is all `0xFF`, not zero.** Its footer's save counter reads `0xFFFFFFFF`, higher than any real save, so a reader checks the magic before comparing counters.
+- **The empty first copy is all `0xFF`, not zero.** Its footer's counters read `0xFFFFFFFF`, higher than any real save, so a reader checks the magic before comparing counters.
 - **The footer's CRC16 is CRC16-CCITT** (init `0xFFFF`, polynomial `0x1021`) over the block without its 20-byte footer. It matched on both saves (Diamond `0x3758`, Platinum `0xB75C`). The reader does not check it.
 
 ### Pointers still to find
@@ -674,7 +674,19 @@ Frame replay of these strings with no extra margin (unthrottled Lua, the cursor 
 
 - 14 of 14 reached free to move, and in every run the newer copy's footer counters rose. No press was dropped.
 - The SaveRAM file reads while EmuHawk runs, with no lock, and holds the save by the time ApiHawk's `flush` answers.
-- **The first u32 of the footer does not rise on these saves.** The footer is (save counter, block counter, size, magic, block index, CRC16): the save counter stayed 1 in all 14 runs, and the block counter went 1 → 2, and 2 → 3 on the second save of a session. The newer copy is the one with the higher pair. `DpptSaveFile` reads only the first u32 as `SaveCounter` and picks the copy with the strictly higher one, so `SaveAfterShinyAsync`'s proof ("the save counter did not rise") fails on every one of these saves, and after a third save it reads the older copy at `0`. Reported on #781; the fix is outside T9a's files.
+- **The first u32 of the footer does not rise on these saves.** The footer is (save counter, block counter, size, magic, block index, CRC16). In all 14 runs the save counter stayed 1 and the block counter rose: (1, 1) at `0x40000` → (1, 2) at `0` on the first save of the session (12 runs), (1, 2) at `0` → (1, 3) at `0x40000` on the second (2 runs). The newer copy is the one with the higher pair, save counter first. Until this task `DpptSaveFile` compared only the first u32 and kept copy `0` on a tie, so `SaveAfterShinyAsync`'s proof failed on every one of these saves, and a file saved three times read as its older copy at `0`. It now compares the pair (`Counters`), and the proof does too.
+- Rerun with the fixed reader: see "The proof with the counter pair" below.
+
+### The proof with the counter pair
+
+The same normal-speed run, with the proof read by the repo's own `DpptSaveFile` after the fix (a throwaway console built against `ShinyBotHunter.csproj`, run before and after the save), 4 runs a game: cursor states `C2` and `C4`, and two that had already saved once in the session (`C1` and `C0` after a save), so the save is the third in the file.
+
+| Game | First save of the session | Third save in the file |
+|---|---|---|
+| Diamond | 2 of 2: `Counters` (1, 1) → (1, 2), the copy at `0` | 2 of 2: (1, 2) → (1, 3), the copy at `0x40000` |
+| Platinum | 2 of 2: the same | 2 of 2: the same |
+
+In the four third-save runs the first-u32 rule still picked the copy at `0` with (1, 2); the fixed reader picked `0x40000` with (1, 3). Free to move came 10.4 to 11.0 s after `SaveGame` was sent, and no press was dropped.
 
 ## Files
 

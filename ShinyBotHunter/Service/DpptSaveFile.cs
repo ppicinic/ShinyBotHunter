@@ -9,9 +9,10 @@ namespace ShinyBotHunter.Service
     /// The 512KB flash holds two copies of the save, at 0 and 0x40000; each starts with the general
     /// block, which ends in a 20-byte footer: save counter, block counter, size, a fixed magic, block
     /// index, CRC16. The game alternates copies on each save, so the live one is whichever copy's
-    /// footer carries the magic and the higher save counter. A first save writes only the copy at
-    /// 0x40000 and leaves the copy at 0 all 0xFF, whose counter reads 0xFFFFFFFF, so the magic is
-    /// checked before the counter. Offsets are in docs/research/dppt-starter.md.
+    /// footer carries the magic and the higher pair (save counter, block counter): an ordinary save
+    /// raises only the block counter. A first save writes only the copy at 0x40000 and leaves the copy
+    /// at 0 all 0xFF, whose counters read 0xFFFFFFFF, so the magic is checked before the counters.
+    /// Offsets are in docs/research/dppt-starter.md.
     ///
     /// Only the trainer ID is read, never the secret ID beside it, for the reason Gen3SaveFile gives.
     /// </summary>
@@ -34,7 +35,7 @@ namespace ShinyBotHunter.Service
         private static readonly Layout DpLayout = new(0xC100, 0x60, 0x64, 0x74, 0x7C, 0x25A8);
         private static readonly Layout PtLayout = new(0xCF2C, 0x64, 0x68, 0x78, 0x80, 0x27E8);
 
-        public sealed record Save(uint SaveCounter, string TrainerName, bool Girl, string RivalName, int TextSpeed, ushort TrainerId);
+        public sealed record Save((uint Save, uint Block) Counters, string TrainerName, bool Girl, string RivalName, int TextSpeed, ushort TrainerId);
 
         /// <summary>
         /// The live save, or null when no copy carries the magic or the file is too short to hold the
@@ -49,7 +50,7 @@ namespace ShinyBotHunter.Service
             }
 
             int? live = null;
-            uint liveCounter = 0;
+            (uint Save, uint Block) liveCounters = (0, 0);
             foreach (int copy in CopyOffsets)
             {
                 ReadOnlySpan<byte> footer = save[(copy + layout.BlockSize - FooterSize)..];
@@ -57,11 +58,11 @@ namespace ShinyBotHunter.Service
                 {
                     continue;
                 }
-                uint counter = BitConverter.ToUInt32(footer);
-                if (live is null || counter > liveCounter)
+                (uint Save, uint Block) counters = (BitConverter.ToUInt32(footer), BitConverter.ToUInt32(footer[4..]));
+                if (live is null || counters.CompareTo(liveCounters) > 0)
                 {
                     live = copy;
-                    liveCounter = counter;
+                    liveCounters = counters;
                 }
             }
             if (live is null)
@@ -71,7 +72,7 @@ namespace ShinyBotHunter.Service
 
             ReadOnlySpan<byte> block = save[live.Value..];
             return new Save(
-                liveCounter,
+                liveCounters,
                 ReadName(block[layout.TrainerName..]),
                 block[layout.Gender] == 1,
                 ReadName(block[layout.RivalName..]),
