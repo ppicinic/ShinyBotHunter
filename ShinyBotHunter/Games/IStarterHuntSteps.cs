@@ -6,6 +6,9 @@ namespace ShinyBotHunter.Games
     /// </summary>
     public interface IStarterHuntSteps
     {
+        /// <summary>The sentence the park line ends with: what the owner plays before pressing Resume.</summary>
+        string ParkInstruction { get; }
+
         /// <summary>
         /// From a launched, answering emulator on a copy with no save: plays a new game to the hunt's save point
         /// and saves there. Done when the save is flushed to disk; the caller closes the emulator and reads the file.

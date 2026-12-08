@@ -31,6 +31,8 @@ namespace ShinyBotHunter.Games.Dppt
             this.config = config;
         }
 
+        public string ParkInstruction => "Play the battle and the scene after it until the game can be saved, then press Resume.";
+
         public Task MakeSaveAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException("Making a Diamond, Pearl or Platinum save lands with #779.");
 
