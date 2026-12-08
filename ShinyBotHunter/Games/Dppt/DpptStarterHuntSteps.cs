@@ -68,8 +68,11 @@ namespace ShinyBotHunter.Games.Dppt
                 }
                 catch (GameStateTimeoutException timeout)
                 {
-                    // Transitioning is the title screen, the boot or the reset: no save is loaded, so no Pokémon can be lost.
-                    int count = timeout.Last.Screen == GameScreen.Transitioning ? 0 : await PartyCountAsync(cancellationToken);
+                    // Transitioning is not "no save loaded": DpptStateReader also gives it with a save loaded (a paused map, an
+                    // unreadable block). It is safe to count as empty here only because this wait follows nothing but the
+                    // continue, whose presses cannot take a starter, and the save holds an empty party, so no unread Pokémon
+                    // can exist before the SelectStarter macro runs. Never read Transitioning as an empty party after the pick.
+                    int count = timeout.Last.Screen == GameScreen.Transitioning ? 0 : await PartyCountAsync(timeout.Last, cancellationToken);
                     if (count != 0)
                     {
                         throw new InvalidOperationException(
@@ -106,9 +109,9 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 throw new InvalidOperationException(
                     $"{copy}: waited for the battle to open after {starterMacro}; the game stayed {timeout.Last} " +
-                    $"with {await PartyCountAsync(cancellationToken)} Pokémon in the party. Not resetting.", timeout);
+                    $"with {await PartyCountAsync(timeout.Last, cancellationToken)} Pokémon in the party. Not resetting.", timeout);
             }
-            int given = await PartyCountAsync(cancellationToken);
+            int given = await PartyCountAsync(opened, cancellationToken);
             if (given != 1)
             {
                 throw new InvalidOperationException(
@@ -152,12 +155,14 @@ namespace ShinyBotHunter.Games.Dppt
                 ? DpptSaveFile.Difference(save, entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!)
                 : "the file holds no save";
 
-        // The party count, [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot.
-        private async Task<int> PartyCountAsync(CancellationToken cancellationToken)
+        // The party count, [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot. seen is the snapshot
+        // the caller last saw, for the stop when the read fails.
+        private async Task<int> PartyCountAsync(GameSnapshot seen, CancellationToken cancellationToken)
         {
             ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
             if (read.Status != ChainBlockStatus.Ok)
-                throw new InvalidOperationException($"{bot.GameFileName}: the party count read failed: {read.Status} at hop {read.Hop}.");
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: the party count read failed: {read.Status} at hop {read.Hop}; the game was {seen}. Not resetting.");
             return read.Bytes[0];
         }
     }
