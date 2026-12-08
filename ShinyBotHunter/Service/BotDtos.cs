@@ -39,8 +39,8 @@ namespace ShinyBotHunter.Service
         // Parameter name -> choice -> the reason it cannot be picked on this bot. Null when nothing
         // is disabled. Set only on per-request copies, never on the registry's own options.
         public Dictionary<string, Dictionary<string, string>>? DisabledChoices { get; set; }
-        // Parameter name -> the values it allows. Null when the server offers no list. Set only on
-        // per-request copies, never on the registry's own options.
+        // Parameter name -> the values it allows. Null when the server offers no list. A list that
+        // changes per bot is set only on per-request copies; a fixed list may sit in the registry.
         public Dictionary<string, string[]>? Choices { get; set; }
     }
 
@@ -95,6 +95,10 @@ namespace ShinyBotHunter.Service
         public string? Starter { get; set; }
         public string? RecordingName { get; set; }
         public bool? RequireFemale { get; set; }
+        // Diamond, Pearl and Platinum entries only: the names their save is made with.
+        public string? TrainerName { get; set; }
+        public string? TrainerGender { get; set; }
+        public string? RivalName { get; set; }
     }
 
     // Also a plan step's stored body: a property deleted later must not make every stored plan unreadable.

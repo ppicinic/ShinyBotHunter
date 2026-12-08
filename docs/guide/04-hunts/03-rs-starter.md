@@ -36,7 +36,7 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
 2. Set **Game** to **Ruby / Sapphire**.
    You see a box named **Starter 1**, and the **Milestone** and **Emulators** fields.
 3. In **Starter 1**, set **Game** to your ROM.
-4. In **Starter**, type `Treecko`, `Torchic` or `Mudkip`, spelled exactly like that.
+4. In **Starter**, pick `Treecko`, `Torchic` or `Mudkip`.
 5. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
 6. Optional: tick **RequireFemale** if only a female shiny will do.
 7. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
@@ -100,7 +100,8 @@ See [Your data](../06-your-data.md) for where these are stored.
 | "No ROM named '...' was found." | The ROM you picked is no longer in the ROM folder. | Put it back, or pick another ROM. |
 | "Shiny Starter Hunt needs HasSoftResetStarterHunt, which HGSS does not have." or "Shiny Starter Hunt needs HasSoftResetStarterHunt; '...' is ..., which has no game profile." | The ROM you picked is not Ruby or Sapphire. | Pick a Ruby or Sapphire ROM. |
 | "Emulators must be between 1 and ... for GBA." | The Emulators number is too high or too low. | Type a number in that range. |
-| "No macro configured for starter '...'. Configured: Treecko, Torchic, Mudkip." | The Starter name is misspelled. | Type one of the names shown, exactly. |
+| "Ruby has Treecko, Torchic and Mudkip." or "Sapphire has Treecko, Torchic and Mudkip." | The Starter picked is not a Ruby or Sapphire starter. | Pick Treecko, Torchic or Mudkip. |
+| "Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum." | A Ruby or Sapphire starter box was sent a Diamond, Pearl or Platinum field. | Leave those fields empty in Ruby / Sapphire mode. |
 
 ## What if it stops during the hunt?
 
