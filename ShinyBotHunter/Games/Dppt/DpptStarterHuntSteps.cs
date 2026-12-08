@@ -139,7 +139,7 @@ namespace ShinyBotHunter.Games.Dppt
             return true;
         }
 
-        public Task SaveAfterShinyAsync(CancellationToken cancellationToken)
+        public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
             => throw new NotSupportedException("Saving after a Diamond, Pearl or Platinum shiny lands with #781.");
 
         /// <summary>

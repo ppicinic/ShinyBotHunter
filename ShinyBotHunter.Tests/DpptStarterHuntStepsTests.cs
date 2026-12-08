@@ -122,7 +122,7 @@ namespace ShinyBotHunter.Tests
             var steps = Steps(GameFlavor.DP);
 
             Assert.Contains("#779", (await Assert.ThrowsAsync<NotSupportedException>(() => steps.MakeSaveAsync(CancellationToken.None))).Message);
-            Assert.Contains("#781", (await Assert.ThrowsAsync<NotSupportedException>(() => steps.SaveAfterShinyAsync(CancellationToken.None))).Message);
+            Assert.Contains("#781", (await Assert.ThrowsAsync<NotSupportedException>(() => steps.SaveAfterShinyAsync("fake.SaveRAM", CancellationToken.None))).Message);
         }
 
         // Each press moves to the next stage; in a stage each read takes the next snapshot, the last repeating. The party

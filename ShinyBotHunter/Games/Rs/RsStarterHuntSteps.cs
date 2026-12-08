@@ -47,7 +47,7 @@ namespace ShinyBotHunter.Games.Rs
             return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), cancellationToken);
         }
 
-        public async Task SaveAfterShinyAsync(CancellationToken cancellationToken)
+        public async Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
         {
             await startMenu.SaveViaStartMenuAsync(
                 bot,
