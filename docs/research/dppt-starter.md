@@ -281,6 +281,12 @@ new game intro, work = [A + 0x1C]:
 
 The same offsets hold in memory from the save data's body: `SD + 0x214` on Diamond and Pearl, `SD + 0x14` on Platinum. The trainer name, gender and rival name were read there on Pearl and Platinum.
 
+Three more findings from the two spike saves, read by `DpptSaveFile`:
+
+- **FAST is 2.** Both saves were saved with TEXT SPEED on FAST, and both options bytes read `0x02`, so FAST is 2 in the low 4 bits.
+- **The empty first copy is all `0xFF`, not zero.** Its footer's save counter reads `0xFFFFFFFF`, higher than any real save, so a reader checks the magic before comparing counters.
+- **The footer's CRC16 is CRC16-CCITT** (init `0xFFFF`, polynomial `0x1021`) over the block without its 20-byte footer. It matched on both saves (Diamond `0x3758`, Platinum `0xB75C`). The reader does not check it.
+
 ### Pointers still to find
 
 1. The battle result byte on Platinum after a battle ends; the script's reads were too far apart to catch it before the battle closed.
