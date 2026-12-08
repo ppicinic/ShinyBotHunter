@@ -81,6 +81,35 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(ConsoleType.DS, rom.Console);
         }
 
+        [Theory]
+        [InlineData("ADAE", 5, "Pokemon Diamond", GameFlavor.DP, RomVersion.Diamond)]
+        [InlineData("APAE", 5, "Pokemon Pearl", GameFlavor.DP, RomVersion.Pearl)]
+        [InlineData("CPUE", 1, "Pokemon Platinum", GameFlavor.Pt, RomVersion.Platinum)]
+        public void NdsHeader_IdentifiesDiamondPearlAndPlatinum(string code, byte revision, string name, GameFlavor flavor, RomVersion version)
+        {
+            WriteNds("game.nds", code, revision);
+
+            RomInfo rom = Assert.Single(Build().GetAll());
+
+            Assert.Equal(name, rom.GameName);
+            Assert.Equal(flavor, rom.Flavor);
+            Assert.Equal(version, rom.Version);
+            Assert.Equal(ConsoleType.DS, rom.Console);
+            Assert.Equal(RevisionSupport.Tested, rom.RevisionSupport);
+        }
+
+        [Theory]
+        [InlineData("ADAE")]
+        [InlineData("CPUE")]
+        public void DpptOtherRevision_IsSupportedUntested(string code)
+        {
+            WriteNds("game.nds", code, revision: 0);
+
+            RomInfo rom = Assert.Single(Build().GetAll());
+
+            Assert.Equal(RevisionSupport.SupportedUntested, rom.RevisionSupport);
+        }
+
         [Fact]
         public void TestedRevision_IsDistinguishedFromMerelySupported()
         {

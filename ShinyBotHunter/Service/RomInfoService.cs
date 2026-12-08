@@ -53,6 +53,9 @@ namespace ShinyBotHunter.Service
             ["AXP"] = ("Pokemon Sapphire", GameFlavor.RS, RomVersion.Sapphire),
             ["IPK"] = ("Pokemon HeartGold", GameFlavor.HGSS, RomVersion.HeartGold),
             ["IPG"] = ("Pokemon SoulSilver", GameFlavor.HGSS, RomVersion.SoulSilver),
+            ["ADA"] = ("Pokemon Diamond", GameFlavor.DP, RomVersion.Diamond),
+            ["APA"] = ("Pokemon Pearl", GameFlavor.DP, RomVersion.Pearl),
+            ["CPU"] = ("Pokemon Platinum", GameFlavor.Pt, RomVersion.Platinum),
             // Recognised so the dashboard can name them, but no flavor yet: each becomes its own
             // GameFlavor when implemented, and both relocate their save blocks via DMA.
             ["BPE"] = ("Pokemon Emerald", null, null),
@@ -81,6 +84,8 @@ namespace ShinyBotHunter.Service
         {
             [GameFlavor.HGSS] = 0,
             [GameFlavor.RS] = 2,
+            [GameFlavor.DP] = 5,
+            [GameFlavor.Pt] = 1,
         };
 
         private readonly string romDirectory;

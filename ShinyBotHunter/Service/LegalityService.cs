@@ -71,10 +71,10 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        private static EntityContext ContextFor(GameFlavor flavor) => flavor switch
+        internal static EntityContext ContextFor(GameFlavor flavor) => flavor switch
         {
             GameFlavor.RS => EntityContext.Gen3,
-            GameFlavor.HGSS => EntityContext.Gen4,
+            GameFlavor.HGSS or GameFlavor.DP or GameFlavor.Pt => EntityContext.Gen4,
             _ => EntityContext.None,
         };
     }
