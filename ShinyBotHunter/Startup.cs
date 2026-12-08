@@ -8,6 +8,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Persistence;
@@ -100,7 +101,9 @@ namespace ShinyBotHunter
                 .AddSingleton<PokemonMetadataService>()
                 .AddSingleton(sp => new GameProfiles(
                     HgssProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
-                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>())))
+                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
+                    DpptProfile.CreateDp(sp.GetRequiredService<PokemonMetadataService>()),
+                    DpptProfile.CreatePt(sp.GetRequiredService<PokemonMetadataService>())))
                 .AddSingleton<HgssShinyStarterEventFactory>()
                 .AddSingleton<PokemonPersistenceService>()
                 .AddSingleton<IEncounterDao, PostgreSQLEncounterDao>()

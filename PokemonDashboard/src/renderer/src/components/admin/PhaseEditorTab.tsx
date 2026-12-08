@@ -5,6 +5,7 @@ import type {
   AdminMetadata,
   Anchor,
   BotDashboardState,
+  GameFlavor,
   GameRomInfo,
   GoalPreset,
   LocationOption,
@@ -27,8 +28,15 @@ export function presetsFor(game: string): GoalPreset[] {
   return game === 'HGSS' ? ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'] : ['None', 'LivingDex', 'VersionExclusives']
 }
 
+const VERSIONS: Record<GameFlavor, RomVersion[]> = {
+  HGSS: ['HeartGold', 'SoulSilver'],
+  RS: ['Ruby', 'Sapphire'],
+  DP: ['Diamond', 'Pearl'],
+  Pt: ['Platinum']
+}
+
 export function versionsOf(game: string): RomVersion[] {
-  return game === 'HGSS' ? ['HeartGold', 'SoulSilver'] : ['Ruby', 'Sapphire']
+  return VERSIONS[game as GameFlavor]
 }
 
 // A new milestone's name may not be a saved one's: the save route upserts by name, so it would replace that milestone.

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using PKHeX.Core;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Service;
 
@@ -21,6 +22,15 @@ namespace ShinyBotHunter.Tests
 
             Assert.True(result.IsLegal);
             Assert.Contains("not implemented", result.Report);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS)]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public void Gen4Flavors_AnalyseAsGen4(GameFlavor flavor)
+        {
+            Assert.Equal(EntityContext.Gen4, LegalityService.ContextFor(flavor));
         }
 
         [Fact]

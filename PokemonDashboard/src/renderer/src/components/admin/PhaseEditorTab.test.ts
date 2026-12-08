@@ -22,9 +22,11 @@ describe('presetsFor', () => {
 })
 
 describe('versionsOf', () => {
-  it('HGSS is HeartGold and SoulSilver; RS is Ruby and Sapphire', () => {
+  it('HGSS is HeartGold and SoulSilver; RS is Ruby and Sapphire; DP is Diamond and Pearl; Pt is Platinum', () => {
     expect(versionsOf('HGSS')).toEqual(['HeartGold', 'SoulSilver'])
     expect(versionsOf('RS')).toEqual(['Ruby', 'Sapphire'])
+    expect(versionsOf('DP')).toEqual(['Diamond', 'Pearl'])
+    expect(versionsOf('Pt')).toEqual(['Platinum'])
   })
 })
 

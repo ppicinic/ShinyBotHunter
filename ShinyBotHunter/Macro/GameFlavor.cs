@@ -9,5 +9,9 @@
         HGSS,
         /// <summary>Ruby and Sapphire. Paired like HGSS: same macros, same RAM map.</summary>
         RS,
+        /// <summary>Diamond and Pearl. Paired like HGSS: same macros, same RAM map.</summary>
+        DP,
+        /// <summary>Platinum. Its own flavor: its RAM map differs from Diamond and Pearl's.</summary>
+        Pt,
     }
 }
