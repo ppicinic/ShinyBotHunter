@@ -10,12 +10,6 @@ using ShinyBotHunter.Service;
 namespace ShinyBotHunter.BotEvents
 {
     /// <summary>
-    /// One hunt: which ROM to play, which starter to take, what to file encounters under, and
-    /// whether only a female counts -- per entry, since breeding plans differ per starter.
-    /// </summary>
-    public record StarterHuntEntry(string RomHandle, string Starter, string RecordingName, bool RequireFemale = false);
-
-    /// <summary>
     /// Soft-reset hunt for a shiny Ruby/Sapphire starter on one emulator.
     ///
     /// Ruby and Sapphire do not show the starter when it is chosen -- the pokemon is not revealed

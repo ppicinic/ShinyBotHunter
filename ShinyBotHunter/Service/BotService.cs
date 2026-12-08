@@ -167,7 +167,7 @@ namespace ShinyBotHunter.Service
                 firstRom ??= rom;
 
                 string entryRecording = string.IsNullOrWhiteSpace(raw.RecordingName) ? raw.GameName : raw.RecordingName;
-                entries.Add(new StarterHuntEntry(raw.GameName, raw.Starter, entryRecording, raw.RequireFemale ?? false));
+                entries.Add(new StarterHuntEntry(raw.GameName, raw.Starter, entryRecording, raw.RequireFemale ?? false, args.PhaseName));
             }
 
             int budget = settings.MaxEmulatorsFor(firstRom!.Console);

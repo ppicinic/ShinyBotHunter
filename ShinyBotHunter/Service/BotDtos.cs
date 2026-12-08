@@ -95,6 +95,10 @@ namespace ShinyBotHunter.Service
         public string? Starter { get; set; }
         public string? RecordingName { get; set; }
         public bool? RequireFemale { get; set; }
+        // Diamond, Pearl and Platinum entries only: the names their save is made with.
+        public string? TrainerName { get; set; }
+        public string? TrainerGender { get; set; }
+        public string? RivalName { get; set; }
     }
 
     // Also a plan step's stored body: a property deleted later must not make every stored plan unreadable.
