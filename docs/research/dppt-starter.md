@@ -600,6 +600,82 @@ The emulator's own frame at the Diamond capture shows "Go! TURTWIG!".
 - **A page-turn A changes no chain byte.** An A that turns a page inside one message changes none of the bytes above. What it does change, found by comparing all of main RAM with and without the press on Platinum, is a heap struct near `0x021CD040`. Its u32 at `+0x00` moves on by `0x78` per page, and the bytes at `+0x14` and `+0x18` count the pages. **This boot only; no chain to it is known.**
 - **It does not block the macros.** These stretches are fixed-wait macros checked by the state after them, so the macros do not depend on this byte.
 
+## The save after a shiny
+
+Date: 2026-12-08, task #781 (T9a). The rig of T5: `C:\BizHawk-2.11`, sound off, a fresh config copy per instance (its `config.ini` not changed), the NDS clock fixed at `2026-12-10T12:00:00`. The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-t9-save/` (not committed) holds copies of T5's ROMs and the saves `D-W7`, `D-A1`, `Pt-W7` and `Pt-A1` (7-letter and 1-letter names, each with one save made at the anchor). Pearl was not run.
+
+The snapshot below is the `DpptStateReader` rule, mirrored in Lua (every frame) and in Python over ApiHawk (the bot's one chain request).
+
+### Reaching "after the first battle and the scene" (E0)
+
+From each save: the continue, then the starter (Platinum: the shipped `SelectStarterTurtwig`; Diamond: T5's swept chain replayed in Lua, 29 presses for the girl, 30 for the boy). In the battle, A at the FIGHT menu and the move list, B otherwise. After it, B every 24 frames while the snapshot is not free to move, and no press while it is. Done once the snapshot read free to move for 900 frames.
+
+| Save | Battle app gone at | Free to move for good | The player stands at |
+|---|---|---|---|
+| `D-W7` | 7167 | 2303 frames later (38 s) | the anchor, (334, 81, 845) |
+| `D-A1` | 7429 | 2231 frames later | the anchor |
+| `Pt-W7` | 8958 | 2141 frames later (36 s) | the house, (414, 6, 8) |
+| `Pt-A1` | 8958 | 2093 frames later | the house |
+
+**The snapshot reads free to move once inside the scene, for 2 frames, on all four.** Diamond: 1991 (`D-W7`) and 1943 (`D-A1`) frames after the battle, on (334, 81, 842), between a field task and the next script. Platinum: 509 frames after the battle on both saves, on (414, 2, 6), as the player enters the house, between the warp's script and the house's own. Nothing else in the scene reads free to move. A Resume that reads its snapshot in those 2 frames passes the refusal; its X then lands as the next script starts. That is not silent: the X is not confirmed by the start menu and the stop names the snapshot, with the shiny still parked. The guide should say to press Resume once the player can walk.
+
+### The start menu (E1)
+
+| | Entries (`+0x30`, 7 bytes) | Cursor `+0x28` | State `+0x2A` |
+|---|---|---|---|
+| Before the battle, both games | `2,3,4,5,6,0,0`: five shown, SAVE third | 0 | 1 from 5 or 6 frames after X's first held frame |
+| After it, both games, all four saves | `1,2,3,4,5,6,0`: six shown (POKéMON first), SAVE (4) fourth | as left | 1 from 5 or 6 frames after X's first held frame |
+
+- 0 fills the tail. No byte in `+0x2C..+0x2F` or `+0x37..+0x3F` holds the count: `+0x2C` reads `00000000` or `FFFFFFFF`, and `+0x38` on are pointers.
+- The snapshot changes on X's last held frame: the start menu task appears with state 0, then state 1 one or two frames later.
+- The cursor is kept: closed with B on entry k, the menu reopens on k (k = 0 to 5, both games). The states `C0` to `C5` are S2 with the cursor left on each entry.
+
+### Cursor moves (E2)
+
+- Down and Up held 4 frames move the cursor one row and change the snapshot on their last held frame (cursor byte +4 frames from the first held frame), every press on both games. One change in the 60 frames after: no key repeat.
+- The state stays 1 through every move.
+- Down on the last row (5) goes to 0, Up on row 0 goes to 5. The code never crosses the wrap.
+- A press is taken only after the key has been released: Down held again straight after a Down is one long hold, and the second move does not happen. With 1 or 2 released frames the next Down is taken. The first Down after the menu takes input, and A on SAVE after the last Down, are taken with no idle frame.
+
+**E2's answer: no accepted press leaves the snapshot unchanged for longer than the 1 s drop window.** X, Down and Up change it on their last held frame, 0 frames after the macro ends; the window is 60 frames. The 1 s `DropWindow` stands. Over ApiHawk at normal speed no press was dropped (0 resends in 14 runs below).
+
+### The save's presses (E3)
+
+Swept as in T5 (20 frames with and without the press, at least 3 differing 4 KB blocks), with frame 0 the first frame the start menu takes input with the cursor on SAVE, the frame the bot's macro can start at the earliest. Ten start states a game: `C0`, `C1` + 37 frames, `C2` + 263, `C3` (cursor already on SAVE when the menu opens) and `C5`, on the 7-letter and the 1-letter save.
+
+| Press | What it does | Gap, Diamond 7 / 1 letters | Gap, Platinum 7 / 1 letters |
+|---|---|---|---|
+| A | SAVE: the info window and "Would you like to save the game?" | 0 / 0 | 0 / 0 |
+| A | YES | 42 / 41 | 43 / 42 |
+| A | YES at "There is already a saved file. Is it OK to overwrite it?" | 58 / 58 | 58 / 58 |
+
+- The gap of each press was the same in all ten start states of a save. The press list is the same on both name lengths and both games; the name moves the YES by one frame.
+- **The overwrite question comes up on every save over a file that holds a save**, the first save of a session and the second (a hand save while parked) alike. A first save on an empty file does not ask it (spike), so #779's first save is one A shorter.
+- **The write needs no press.** After the third A: "Saving… Don't turn off the power." for 323 frames on Diamond and 348 on Platinum with the snapshot unchanged, then "… saved the game." for 60 frames, then the start menu's state 15 for 2 frames, and free to move. The menu closes by itself; no B and no A follows.
+- Free to move comes 499 (`D-A1`), 505 (`D-W7`), 524 (`Pt-A1`) and 530 (`Pt-W7`) frames after the third A ends, the same in every start state. So the longest unchanged snapshot of the save is 5.8 s, under the 10 s `SaveStale`.
+
+The macros, the latest gap + 5:
+
+```
+DP  SaveGame   W.5;H.A.4;W.47;H.A.4;W.63;H.A.4
+Pt  SaveGame   W.5;H.A.4;W.48;H.A.4;W.63;H.A.4
+```
+
+Frame replay of these strings with no extra margin (unthrottled Lua, the cursor walked first): 16 of 16 reached free to move, 4 start states on each of the four saves, two of them states that had already saved once in the session.
+
+### Replays over ApiHawk at normal speed (E5)
+
+`resume.py` runs `SaveAfterShinyAsync`'s order: the snapshot free to move, flush, the file read, X confirmed by the start menu taking input, each cursor press confirmed by the next row (sent again only when the snapshot did not change within 1 s), `SaveGame` compiled from the YAML, free to move within the 10 s stale time, flush, the file read. Each run is a new EmuHawk with ApiHawk, a fresh throttled config, a fresh copy of the anchor save, started with `--load-state` from a cursor state.
+
+| Game | Runs | Start cursor | Free to move after `SaveGame` was sent | Footers before → after |
+|---|---|---|---|---|
+| Diamond | 7: `D-W7` C0, C2, C3, C5; `D-A1` C1, C4, and C1 after a save in the session | 0 to 5 | 10.5 to 10.6 s | (1, 1) at `0x40000` → (1, 2) at `0`; after a save in the session (1, 2) at `0` → (1, 3) at `0x40000` |
+| Platinum | 7, the same states | 0 to 5 | 10.9 to 11.0 s | the same |
+
+- 14 of 14 reached free to move, and in every run the newer copy's footer counters rose. No press was dropped.
+- The SaveRAM file reads while EmuHawk runs, with no lock, and holds the save by the time ApiHawk's `flush` answers.
+- **The first u32 of the footer does not rise on these saves.** The footer is (save counter, block counter, size, magic, block index, CRC16): the save counter stayed 1 in all 14 runs, and the block counter went 1 → 2, and 2 → 3 on the second save of a session. The newer copy is the one with the higher pair. `DpptSaveFile` reads only the first u32 as `SaveCounter` and picks the copy with the strictly higher one, so `SaveAfterShinyAsync`'s proof ("the save counter did not rise") fails on every one of these saves, and after a third save it reads the older copy at `0`. Reported on #781; the fix is outside T9a's files.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
