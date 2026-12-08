@@ -1,0 +1,341 @@
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
+
+namespace ShinyBotHunter.Tests
+{
+    public class DpptStateReaderTests
+    {
+        // Where each struct of the chain sits in these tests; any in-range values work.
+        private const uint Fs = 0x02100000;
+        private const uint Slots = 0x02110000;
+        private const uint Task = 0x02120000;
+        private const uint TaskWork = 0x02130000;
+        private const uint ScriptContext = 0x02140000;
+        private const uint App = 0x02150000;
+        private const uint AppWork = 0x02160000;
+        private const uint BattleContext = 0x02170000;
+        private const uint Printer = 0x02180000;
+        private const uint TopApp = 0x02190000;
+
+        // Research "The pointer chain".
+        private const uint Magic = 0x3643F;
+
+        private static DpptPointerService TableOf(string table) => table == "Dp" ? DpptPointerService.Dp : DpptPointerService.Pt;
+
+        // The message wait seen on each game, research "The pointer chain", "Script waits seen".
+        private static uint MessageWait(string table) => table == "Dp" ? 0x0203A2F1u : 0x02040015u;
+
+        // The pointer parameters say what each hop holds; the structs stay at the addresses above. The fake answers a zero
+        // pointer with NullPointer. The defaults are the free field.
+        private static FakeMemoryClient Memory(
+            DpptPointerService t,
+            uint fs = Fs, uint launchedApp = 0, uint paused = 0, uint mapRunning = 1, uint task = 0,
+            uint function = 0, uint magic = Magic, uint scriptContext = ScriptContext, byte mode = 0, uint native = 0,
+            ushort cursor = 0, ushort startMenuState = 0, byte[]? items = null,
+            uint overlay = 0, uint appState = 0, uint step = 0, uint starterCursor = 0,
+            uint battleContext = BattleContext, byte menu = 0, uint command = 0,
+            uint printer = 0, byte printerState = 0,
+            uint map = 0, int x = 0, int y = 0)
+        {
+            FakeMemoryClient memory = new();
+            memory.Place(t.FieldSystem, BitConverter.GetBytes(fs));
+            memory.Place(At(Fs, 0x00), BitConverter.GetBytes(Slots));
+            memory.Place(At(Fs, 0x10), BitConverter.GetBytes(task));
+            memory.Place(At(Fs, t.MapRunningOffset), BitConverter.GetBytes(mapRunning));
+            memory.Place(At(Slots, 0x04), BitConverter.GetBytes(launchedApp));
+            memory.Place(At(Slots, 0x08), BitConverter.GetBytes(paused));
+            memory.Place(At(Task, 0x04), BitConverter.GetBytes(function));
+            memory.Place(At(Task, 0x0C), BitConverter.GetBytes(TaskWork));
+            memory.Place(At(TaskWork, 0x00), BitConverter.GetBytes(magic));
+            memory.Place(At(TaskWork, 0x38), BitConverter.GetBytes(scriptContext));
+            memory.Place(At(ScriptContext, 0x01), [mode]);
+            memory.Place(At(ScriptContext, 0x04), BitConverter.GetBytes(native));
+            memory.Place(At(TaskWork, 0x28), BitConverter.GetBytes(cursor));
+            memory.Place(At(TaskWork, 0x2A), BitConverter.GetBytes(startMenuState));
+            memory.Place(At(TaskWork, 0x30), items ?? []);
+            memory.Place(At(App, 0x0C), BitConverter.GetBytes(overlay));
+            memory.Place(At(App, 0x14), BitConverter.GetBytes(appState));
+            memory.Place(At(App, 0x1C), BitConverter.GetBytes(AppWork));
+            memory.Place(At(AppWork, 0x00), BitConverter.GetBytes(step));
+            memory.Place(At(AppWork, 0x30), BitConverter.GetBytes(battleContext));
+            memory.Place(At(AppWork, 0x54), BitConverter.GetBytes(starterCursor));
+            memory.Place(At(BattleContext, 0x00), [menu]);
+            memory.Place(At(BattleContext, 0x08), BitConverter.GetBytes(command));
+            memory.Place(t.TextPrinterSlots, BitConverter.GetBytes(printer));
+            memory.Place(At(Printer, t.PrinterStateOffset), [printerState]);
+            memory.Place(t.Anchor, BitConverter.GetBytes(TopApp));
+            memory.Place(At(TopApp, t.MapAndTileOffset), BitConverter.GetBytes(map));
+            memory.Place(At(TopApp, t.MapAndTileOffset + 8), BitConverter.GetBytes(x));
+            memory.Place(At(TopApp, t.MapAndTileOffset + 12), BitConverter.GetBytes(y));
+            return memory;
+        }
+
+        private static uint At(uint pointer, int offset) => (uint)(pointer + offset);
+
+        private static async Task<GameSnapshot> SnapshotOf(FakeMemoryClient memory, DpptPointerService t)
+        {
+            GameSnapshot snapshot = await new DpptStateReader(memory, t).ReadAsync(CancellationToken.None);
+            Assert.Equal(0, Assert.Single(memory.ChainReads).RetryFrames);
+            return snapshot;
+        }
+
+        private static GameSnapshot Screen(GameScreen screen) => new(screen, null, null, null, null);
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ReadAsync_IsOneRequestOfTenBlocks(string table)
+        {
+            FakeMemoryClient memory = Memory(TableOf(table));
+
+            await SnapshotOf(memory, TableOf(table));
+
+            Assert.Equal(10, memory.ChainReads[0].Blocks.Count);
+            Assert.Empty(memory.ByteReads);
+            Assert.Empty(memory.UIntReads);
+            Assert.Empty(memory.PointerReads);
+        }
+
+        // The tiles read on the spike's save tiles, research "Memory".
+        [Theory]
+        [InlineData("Dp", 334u, 81, 845)]
+        [InlineData("Pt", 342u, 113, 854)]
+        public async Task FieldFree_CarriesMapAndTile(string table, uint map, int x, int y)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, map: map, x: x, y: y), t);
+
+            Assert.Equal(Screen(GameScreen.FieldFree) with { Tile = ((int)map, x, y) }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task FieldMapNotRunning_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, mapRunning: 0), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Paused_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, paused: 1), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        // The title screen.
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task NoFieldSystem_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, fs: 0), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ScriptTask_WaitingForA_CarriesFunctionNativeAndPrinter(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table),
+                printer: Printer, printerState: 2, map: 1, x: 2, y: 3), t);
+
+            Assert.Equal(Screen(GameScreen.FieldTask) with
+            {
+                TaskFunction = t.ScriptTask,
+                Native = MessageWait(table),
+                TextPrinter = 2,
+                Tile = (1, 2, 3),
+            }, snapshot);
+            Assert.True(snapshot.AtTextArrow());
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ScriptTask_ContextNotWaiting_HasNoNative(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 0, native: MessageWait(table),
+                printer: Printer, printerState: 2), t);
+
+            Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
+            Assert.Equal(2, snapshot.TextPrinter);
+            Assert.Null(snapshot.Native);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ScriptTask_WrongMagic_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, magic: 0, mode: 2, native: MessageWait(table),
+                printer: Printer, printerState: 2), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ScriptTask_NoPrinter_HasNoTextPrinter(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table)), t);
+
+            Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
+            Assert.Equal(MessageWait(table), snapshot.Native);
+            Assert.Null(snapshot.TextPrinter);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task StartMenu_CarriesCursorStateAndEntries(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.StartMenuTask, cursor: 3, startMenuState: 1,
+                items: [0, 1, 2, 4, 5, 6, 7], map: 1, x: 2, y: 3), t);
+
+            Assert.Equal(Screen(GameScreen.FieldTask) with
+            {
+                TaskFunction = t.StartMenuTask,
+                Prompt = 3,
+                StartMenuState = 1,
+                MenuEntries = "0,1,2,4,5,6,7",
+                Tile = (1, 2, 3),
+            }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task OtherTask_CarriesItsFunctionOnly(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: 0x02050001, mode: 2, native: MessageWait(table),
+                cursor: 3, startMenuState: 1, items: [4], printer: Printer, printerState: 2, map: 1, x: 2, y: 3), t);
+
+            Assert.Equal(Screen(GameScreen.FieldTask) with { TaskFunction = 0x02050001, Tile = (1, 2, 3) }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task StarterChoice_CarriesCursorAndStep(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.StarterChoiceOverlayId, step: 3, starterCursor: 2), t);
+
+            Assert.Equal(Screen(GameScreen.StarterChoice) with { Prompt = 2, AppState = 3 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_OpeningScript_IsBattleStarting(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 0), t);
+
+            Assert.Equal(Screen(GameScreen.BattleStarting) with { AppState = 9 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_CommandThree_IsBattleStarting(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 3, menu: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleStarting) with { AppState = 9 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_MenuByteTwo_IsBattleStarting(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: 2), t);
+
+            Assert.Equal(Screen(GameScreen.BattleStarting) with { AppState = 9 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_StateEight_IsBattleStarting(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 8, command: 5, menu: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleStarting) with { AppState = 8 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_StateNineCommandFiveMenuOne_IsBattleMenu(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_ContextUnreadable_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, battleContext: 0), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task OtherOverlay_IsOtherApp(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: 3, appState: 4), t);
+
+            Assert.Equal(Screen(GameScreen.OtherApp) with { AppState = 4 }, snapshot);
+        }
+    }
+}
