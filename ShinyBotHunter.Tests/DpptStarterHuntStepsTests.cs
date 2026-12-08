@@ -147,13 +147,9 @@ namespace ShinyBotHunter.Tests
 
         private static (int, GameSnapshot[]) Stage(int count, params GameSnapshot[] snapshots) => (count, snapshots);
 
-        // Platinum runs its shipped SelectStarter macros. Diamond has none yet (#777): there the entry's starter takes
-        // ContinueGame and the other two SoftReset, so the macro run after the continue shows which starter's was taken.
-        private static StarterHuntConfig Config(GameFlavor flavor, string starter)
+        private static StarterHuntConfig Config(GameFlavor flavor)
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
-            if (flavor == GameFlavor.DP)
-                config.StarterMacros = config.StarterMacros.Keys.ToDictionary(k => k, k => k == starter ? "ContinueGame" : "SoftReset");
             config.BattleWaitTimeoutMs = 50;
             config.StarterOnFieldSettleMs = 0;
             config.SoftResetSettleMs = 1;
@@ -164,7 +160,10 @@ namespace ShinyBotHunter.Tests
 
         // Pressed records each macro, PressedAt the snapshot last served when it was sent, CountReads each party count read.
         private static (DpptStarterHuntSteps Steps, FakeBot Bot, List<string> Pressed, List<GameSnapshot> PressedAt, List<IReadOnlyList<ChainBlockRequest>> CountReads)
-            Attempt(GameFlavor flavor, string starter, params (int, GameSnapshot[])[] stages)
+            Attempt(GameFlavor flavor, string starter, params (int, GameSnapshot[])[] stages) => Attempt(flavor, starter, "Boy", stages);
+
+        private static (DpptStarterHuntSteps Steps, FakeBot Bot, List<string> Pressed, List<GameSnapshot> PressedAt, List<IReadOnlyList<ChainBlockRequest>> CountReads)
+            Attempt(GameFlavor flavor, string starter, string gender, params (int, GameSnapshot[])[] stages)
         {
             var reader = new StagedReader(stages);
             var pressed = new List<string>();
@@ -187,8 +186,8 @@ namespace ShinyBotHunter.Tests
             };
             bot.State = reader;
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
-            var entry = new StarterHuntEntry("copy", starter, "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor, starter)), bot, pressed, pressedAt, countReads);
+            var entry = new StarterHuntEntry("copy", starter, "copy", false, "phase", "Spike", gender, "Barry");
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), bot, pressed, pressedAt, countReads);
         }
 
         [Theory]
@@ -330,7 +329,36 @@ namespace ShinyBotHunter.Tests
 
             Assert.True(seen);
             Assert.Equal(DpAnchor, pressedAt[1]);
-            Assert.Equal([Macro(GameFlavor.DP, "ContinueGameWithRandom"), Macro(GameFlavor.DP, "ContinueGame")], pressed);
+            Assert.Equal([Macro(GameFlavor.DP, "ContinueGameWithRandom"),
+                Macro(GameFlavor.DP, "SceneToStarterPickBoy") + ";" + Macro(GameFlavor.DP, "SelectStarterPiplup")], pressed);
+        }
+
+        [Theory]
+        [InlineData("Turtwig", 387, "Boy")]
+        [InlineData("Turtwig", 387, "Girl")]
+        [InlineData("Chimchar", 390, "Boy")]
+        [InlineData("Chimchar", 390, "Girl")]
+        [InlineData("Piplup", 393, "Boy")]
+        [InlineData("Piplup", 393, "Girl")]
+        public async Task Attempt_OnDiamond_RunsTheGendersSceneAndTheStartersMacroAsOnePressList(string starter, int species, string gender)
+        {
+            var (steps, bot, pressed, _, _) = Attempt(GameFlavor.DP, starter, gender, Stage(0, DpAnchor), Stage(1, Opening, Menu));
+
+            await steps.TakeStarterAsync((ushort)species, Stale, CancellationToken.None);
+
+            Assert.Equal([Macro(GameFlavor.DP, "ContinueGameWithRandom"),
+                Macro(GameFlavor.DP, "SceneToStarterPick" + gender) + ";" + Macro(GameFlavor.DP, "SelectStarter" + starter)], pressed);
+            Assert.Empty(bot.Macros);
+        }
+
+        [Fact]
+        public async Task Attempt_OnPlatinum_TheGenderPicksNothing()
+        {
+            var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Turtwig", "Girl", Stage(0, PtAnchor), Stage(1, Opening, Menu));
+
+            await steps.TakeStarterAsync(387, Stale, CancellationToken.None);
+
+            Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarterTurtwig")], pressed);
         }
 
         // The save after a shiny, on Platinum with the spike's save as the file before. When SaveGame is sent, the file after
