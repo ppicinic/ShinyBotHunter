@@ -433,6 +433,173 @@ This makes the "battle is up and the starter is out" check a requirement of the 
 
 **One trainer name per starter entry (2026-12-07).** The name is set on each starter entry of the hunt, not once for the whole hunt. The spike had assumed one per hunt.
 
+## Sweeps and replays for the macros (T5)
+
+Date: 2026-12-08, task #777. The same rig as the spike: `C:\BizHawk-2.11`, sound off, one config copy per instance made from its `config.ini` (not changed), the NDS clock fixed at `2026-12-10T12:00:00`. Its own run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-t5-sweeps/` (not committed) holds copies of the spike's ROMs and scripts. The spike's Platinum soak ran there first and gave 3 of 3.
+
+### The saves
+
+Each was made from a new game by the spike's `create.py` (every intro press gated on the intro's state) and a walk gated on free to move and the tile. TEXT SPEED is FAST, and each was saved at the anchor tile. Every save was read back from its Save RAM file, by the newer copy's footer.
+
+| Save | Game | Trainer | Rival | Gender |
+|---|---|---|---|---|
+| `D-W7` | Diamond | `Wwwwwww` | `Mmmmmmm` | girl |
+| `D-A1` | Diamond | `A` | `B` | boy |
+| `D-B7` | Diamond | `Wwwwwww` | `Mmmmmmm` | boy |
+| `D-Gx` | Diamond | `A` | `B` | girl |
+| `Pt-W7` | Platinum | `Wwwwwww` | `Mmmmmmm` | girl |
+| `Pt-A1` | Platinum | `A` | `B` | boy |
+
+### Method
+
+The sweep is the spike's, with one change: every press also logs named bytes, before it and 20 frames after it, read only through the pointer chain.
+
+- From a savestate at each frame, run 20 frames with the press and 20 without. A press counts as taken when at least 3 of the 4 KB blocks of main RAM differ.
+- The run starts with a soft reset, then `ContinueGame`'s own waits.
+- Each sweep starts on the first frame on which the `DpptStateReader` rule reads free to move on the anchor tile with an empty party: no launched app, map running, no task, not paused. The bot's `SelectStarter…` macro starts there too.
+- Each sweep ends at the first frame the launched app is the battle overlay.
+- Frame 0 is the first frame of the reset hold. A gap is counted from the end of the previous hold (A held 4 frames, Up 12, Right 4). Every wait in a macro is a gap + 5.
+
+### Where each sweep starts, and the title presses
+
+| | First free to move on the anchor | First press taken there |
+|---|---|---|
+| Diamond (all four saves) | 974 | Up at 974 |
+| Platinum (both saves) | 989 | A at 989 |
+
+So every `SelectStarter…` macro begins with `W.5`. The spike's "standing beside the briefcase at 961" was a tile read, not this rule.
+
+`ContinueGame`'s three title presses have no other byte. The top application's state, `[Anchor] + 0x14`, reads 1, 3 and 5 before them, and 0 once the save has loaded. Its overlay id at `+0x0C` reads `0xFFFFFFFF` throughout.
+
+### Platinum
+
+The pick, on `Pt-W7`:
+
+| Frame | Key | Gap | Byte before → 20 frames after | What it does |
+|---|---|---|---|---|
+| 989 | A | 0 | task 0 → the script task, waiting function `0x02042971` | Opens the briefcase |
+| 1299 | A | 306 | Starter choice (overlay 78) sub-step 4 → 6 | Ends "Look! These are Poké Balls!" |
+| 1347 | A (Turtwig) | 44 | step 3 → 4 | Picks the left ball |
+| 1347, 1351 | Right, A (Chimchar) | 44, 0 | cursor `+0x54` 0 → 1, then step 3 → 4 | Middle ball |
+| 1347, 1353, 1357 | Right, Right, A (Piplup) | 44, 2, 0 | cursor 0 → 1 → 2, then step 3 → 4 | Right ball |
+| 1366 / 1370 / 1376 | A | 15 | step 4 → 5 | YES |
+
+The starter is in the party at 1480 (Turtwig), 1484 (Chimchar) and 1490 (Piplup).
+
+**From the starter to the battle.** These are the 18 A presses of the rival's talk, and they are A only: B answers no at his question. Gaps, in order:
+
+| Save / starter | Gaps | Battle app opens |
+|---|---|---|
+| `Pt-W7` Turtwig | 185, 68, 16, 68, 34, 62, 64, 28, 226, 42, 206, 34, 298, 54, 4, 40, 24, 34 | 3049 |
+| `Pt-W7` Chimchar | 183, 68, 16, 68, 34, 62, 64, 28, 226, 42, 206, 34, 298, 54, 4, 40, 24, 34 | 3051 |
+| `Pt-W7` Piplup | 185, 66, 16, 68, 34, 62, 64, 28, 226, 42, 206, 34, 298, 54, 4, 40, 24, 34 | 3057 |
+| `Pt-A1` Turtwig | 179, 68, 16, 68, 34, 62, 64, 28, 232, 58, 200, 34, 292, 54, 4, 34, 24, 28 | 3041 |
+
+- Both name lengths need the same 18 presses. One list fits all four rows: the latest gap of each press + 5.
+- The 15th press is the YES at the rival's yes/no; the script's waiting function before it is `0x02040825`.
+- After the 18th press no press is needed: the battle opens by itself (FR-14).
+
+The resulting macros:
+
+```
+SelectStarterTurtwig   W.5;A;W.311;A;W.49;A;W.20;A; + tail
+SelectStarterChimchar  W.5;A;W.311;A;W.49;Right;W.5;A;W.20;A; + tail
+SelectStarterPiplup    W.5;A;W.311;A;W.49;Right;W.7;Right;W.5;A;W.20;A; + tail
+tail                   W.190;A;W.73;A;W.21;A;W.73;A;W.39;A;W.67;A;W.69;A;W.33;A;W.237;A;W.63;A;W.211;A;W.39;A;W.303;A;W.59;A;W.9;A;W.45;A;W.29;A;W.39;A
+```
+
+Here A is `H.A.4` and Right is `H.Right.4`. The pick part is the spike's soaked one with `W.5` in front.
+
+### Diamond: no single list fits (stopped)
+
+Diamond's chain from the anchor tile to YES differs in length by the player's gender. It does not depend on the length of the names.
+
+| Save | Gender, names | Presses to YES | Starter in party | Battle app opens |
+|---|---|---|---|---|
+| `D-W7` | girl, 7 letters | 29 | 4342 | 4444 |
+| `D-Gx` | girl, 1 letter | 29 | 4318 | 4420 |
+| `D-A1` | boy, 1 letter | 30 | 4376 | 4478 |
+| `D-B7` | boy, 7 letters | 30 (+1, see below) | 4400 | 4502 |
+
+- **A boy has one more box.** For a boy the assistant is Dawn. Her line "Professor, there isn't anything out of the ordinary on the other side, either" takes two boxes (A at 1606 and 1620 on `D-A1`). A girl hears it from Lucas, worded "there's nothing out of the ordinary…", which fits in one (1620 on `D-W7`). The screenshots are `shots/D_A1_chain_1606_A.png`, `D_A1_chain_1620_A.png` and `D_chain_1620_A.png`.
+- **Within one gender the names do not change the count.**
+  - Girl, 7 letters against 1 letter: the same 29 presses, gaps equal or up to 6 frames apart (presses 2, 16 and 17).
+  - Boy, 1 letter against 7 letters: the same 30 boxes, gaps equal or up to 6 frames apart.
+- **`D-B7`'s 31st "taken" press is not a box.** It is at 3968, 22 frames after the last lake A. It is on a black screen while the starter choice app loads (app state 0), changed exactly 3 blocks, and no named byte. The next press, at 4245, is the same 299 frames after the lake's last A as on `D-A1`, so that press moved nothing.
+- No press is needed after YES on Diamond: the wild battle opens by itself.
+
+`D-W7` (girl, 7 letters) against `D-A1` (boy, 1 letter), the pair the task first compared. Frame and gap per press; the boy's extra box is row 5.
+
+| # | `D-W7` | `D-A1` | | # | `D-W7` | `D-A1` |
+|---|---|---|---|---|---|---|
+| 1 | 974 Up, 0 | 974 Up, 0 | | 16 | 2958, 242 | 2758, 236 |
+| 2 | 1078, 92 | 1072, 86 | | 17 | 3148, 186 | 2998, 236 |
+| 3 | 1341, 259 | 1329, 253 | | 18 | 3214, 62 | 3182, 180 |
+| 4 | 1620, 275 | 1606, 273 | | 19 | 3258, 40 | 3248, 62 |
+| 5 | 1670, 46 | **1620, 10** | | 20 | 3282, 20 | 3292, 40 |
+| 6 | 1732, 58 | 1668, 44 | | 21 | 3348, 62 | 3316, 20 |
+| 7 | 1778, 42 | 1730, 58 | | 22 | 3588, 236 | 3382, 62 |
+| 8 | 1828, 46 | 1776, 42 | | 23 | 3652, 60 | 3622, 236 |
+| 9 | 1964, 132 | 1824, 44 | | 24 | 3726, 70 | 3686, 60 |
+| 10 | 2006, 38 | 1966, 138 | | 25 | 3836, 106 | 3760, 70 |
+| 11 | 2058, 48 | 2026, 56 | | 26 | 3884, 44 | 3870, 106 |
+| 12 | 2106, 44 | 2078, 48 | | 27 | 4187, 299 (briefcase text, sub-step 4 → 6) | 3918, 44 |
+| 13 | 2170, 60 | 2126, 44 | | 28 | 4233, 42 (pick, step 3 → 4) | 4221, 299 (briefcase text) |
+| 14 | 2498, 324 | 2190, 60 | | 29 | 4252, 15 (YES, step 4 → 5) | 4267, 42 (pick) |
+| 15 | 2712, 210 | 2518, 324 | | 30 | | 4286, 15 (YES) |
+
+The Up at 974 moves the tile y from 845 to 844, and the 16.16 y at `RunWatchY` from `0x034D8000` to `0x034C8000`. Each lake A that ends a message moves the script pointer `[ctx + 8]`, and often the waiting function `[ctx + 4]` (from `0x0203A2F1`, waiting for A). The pick, on the starter choice app (overlay 64), changes the same bytes as on Platinum.
+
+No Diamond `SelectStarter…` macro is written. That is the owner's decision; one list per gender would fit, as the rows above show.
+
+### Replays (Platinum)
+
+Every replay used the repo's own macro strings, compiled from the YAML.
+
+| Replay | What it is | `Pt-W7` | `Pt-A1` |
+|---|---|---|---|
+| Frame replay, unthrottled Lua | Starts 0, 1, 37 or 263 frames into the field before the reset; the random wait set to 0, 120, 61 and 7; 240 idle frames after the reset hold (`SoftResetSettleMs`); 0, 8 or 15 frames between the first free to move and the starter macro. Per starter: 12 attempts | 36 of 36 | 36 of 36 |
+| Normal speed over ApiHawk, in the bot's order | SoftReset; 4 s; ContinueGameWithRandom; free to move on the anchor, polled every 250 ms; `SelectStarter…`; battle app with one Pokémon; battle menu with no press; species read. 4 Turtwig, 3 Chimchar, 3 Piplup | 10 of 10 | 10 of 10 |
+| Launch Bot + Continue (FR-22) | Launch; main window; 5 s; a read that answers; 4 s; `ContinueGame`; free to move on the anchor within 10 s | – | 3 of 3 |
+
+Results of the normal-speed run:
+
+- Every cycle had the wanted species and a different personality value.
+- Each cycle took 69 to 71 s.
+- The battle app opened about 2.2 s after the macro ended.
+- The battle menu came up about 11 s later, with no press.
+
+Results of the frame replay:
+
+- The battle app opened 119 to 120 frames after the macro's last press.
+- The field system pointer went invalid 55 frames after the reset hold began. That is `SoftReset`'s end state; no other byte marks a reset.
+- `ContinueGame`'s title presses: the top application's state goes 1 → 0 at the first, 3 → 4 at the second, and at the third the top application is replaced as the save loads.
+
+Earlier runs:
+
+- An unthrottled copy of the ApiHawk run also gave 10 of 10 on each save. It is not counted: the config copy had been saved unthrottled by a Lua run.
+- Diamond: Launch Bot + Continue gave 3 of 3 on `D-A1`. SoftReset, 4 s, then `ContinueGameWithRandom` reached free to move on the anchor 5 of 5 times on `D-W7`, and also on `Pt-W7`.
+
+### Party block fixtures (FR-3)
+
+The 236 bytes at `[Anchor] + PartySlots` were read with Turtwig out in the first battle and the battle menu up. Each is decoded with the spike's own unshuffle, which is independent of `HgssPokemonParser`.
+
+| Game | Save | Starter | Species | PID | File |
+|---|---|---|---|---|---|
+| Diamond | `D-W7` | Turtwig, picked by replaying the swept chain in Lua | 387 | `B9D06DB8` | `ShinyBotHunter.Tests/Fixtures/dp-party-slot1.bin` |
+| Platinum | `Pt-W7` | Turtwig, normal-speed cycle 1 | 387 | `1E87716C` | `ShinyBotHunter.Tests/Fixtures/pt-party-slot1.bin` |
+
+The emulator's own frame at the Diamond capture shows "Go! TURTWIG!".
+
+### The text printer byte (finding for `DpptStateReader`)
+
+- **Slot 0 is the field message's slot.** At every field message, slot 0 of the eight text printer slots is the only one filled, and it is empty while no message is up.
+- **The state byte does not mark a waiting message.** The byte at `PrinterStateOffset` never reads 2 while a message waits for A: Diamond's `+0x24` reads 16, Platinum's `+0x28` reads 0.
+- **Slot 0 does not look like a printer.** On Platinum, slot 0's first `0x48` bytes are the same before and 20 frames after every A.
+- **An A that ends a message moves the script, not the printer.** It moves the script context's pointer `[ctx + 8]`, and often its waiting function `[ctx + 4]`.
+- **A page-turn A changes no chain byte.** An A that turns a page inside one message changes none of the bytes above. What it does change, found by comparing all of main RAM with and without the press on Platinum, is a heap struct near `0x021CD040`. Its u32 at `+0x00` moves on by `0x78` per page, and the bytes at `+0x14` and `+0x18` count the pages. **This boot only; no chain to it is known.**
+- **It does not block the macros.** These stretches are fixed-wait macros checked by the state after them, so the macros do not depend on this byte.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.

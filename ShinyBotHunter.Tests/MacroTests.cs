@@ -42,6 +42,9 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.Pt, "SoftReset")]
         [InlineData(GameFlavor.Pt, "ContinueGame")]
         [InlineData(GameFlavor.Pt, "ContinueGameWithRandom")]
+        [InlineData(GameFlavor.Pt, "SelectStarterTurtwig")]
+        [InlineData(GameFlavor.Pt, "SelectStarterChimchar")]
+        [InlineData(GameFlavor.Pt, "SelectStarterPiplup")]
         public void EveryExpectedMacroCompiles(GameFlavor flavor, string name)
         {
             string macro = MacroRegistry.Instance.GetMacro(flavor, name);

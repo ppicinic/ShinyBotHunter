@@ -1,0 +1,53 @@
+# From free to move beside the briefcase to the last press before the battle opens: A on the briefcase, its text, the
+# middle ball (one Right), YES, then the rival's talk with A only (B answers no at his question). Swept frames + 5 from
+# the first free-to-move frame, the later of the 1- and 7-letter saves: docs/research/dppt-starter.md,
+# "Sweeps and replays for the macros (T5)".
+name: SelectStarterChimchar
+flavor: Pt
+steps:
+  - W.5
+  - H.A.4
+  - W.311
+  - H.A.4
+  - W.49
+  - H.Right.4
+  - W.5
+  - H.A.4
+  - W.20
+  - H.A.4
+  - W.190
+  - H.A.4
+  - W.73
+  - H.A.4
+  - W.21
+  - H.A.4
+  - W.73
+  - H.A.4
+  - W.39
+  - H.A.4
+  - W.67
+  - H.A.4
+  - W.69
+  - H.A.4
+  - W.33
+  - H.A.4
+  - W.237
+  - H.A.4
+  - W.63
+  - H.A.4
+  - W.211
+  - H.A.4
+  - W.39
+  - H.A.4
+  - W.303
+  - H.A.4
+  - W.59
+  - H.A.4
+  - W.9
+  - H.A.4
+  - W.45
+  - H.A.4
+  - W.29
+  - H.A.4
+  - W.39
+  - H.A.4
