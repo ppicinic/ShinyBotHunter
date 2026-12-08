@@ -1,0 +1,8 @@
+{
+  "GameName": "Pt",
+  "Name": "Route 201 - Turtwig",
+  "Location": "342-static-387",
+  "Pokemon": [
+    { "Name": "Turtwig", "Amount": 1 }
+  ]
+}
