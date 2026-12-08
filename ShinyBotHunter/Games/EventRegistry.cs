@@ -15,10 +15,12 @@ namespace ShinyBotHunter.Games
                 new EventArgumentOptions { Name = "Launch Bot + Continue", RequiredParameters = ["GameName"], OptionalParameters = ["SoundOn"] },
                 null, OwnsEmulators: true, (s, args, pos) => s.StartLaunchBotAndContinueAsync(args, pos)),
             new("Shiny Starter Hunt",
-                // One entry for both starter hunts. HGSS keeps its own long-standing event and takes no
-                // parameters; RS uses the generalized hunt, so everything below it appears only in RS mode.
-                // Macros, timings and the save-menu id live in Configs/Events/RsStarterHunt.json, so the
-                // only per-hunt choices are which starter to take and what to file the encounters under.
+                // One entry for every starter hunt. HGSS keeps its own long-standing event and takes no
+                // parameters; every other mode uses the generalized hunt, so the starter boxes and Emulators
+                // appear in every mode but HGSS. Ruby and Sapphire take one milestone for the hunt; Diamond,
+                // Pearl and Platinum take a milestone and the save's names in each box.
+                // Macros, timings and the save-menu id live in each flavor's Configs/Events/<flavor>StarterHunt.json
+                // (StarterHuntConfig.PathFor).
                 new EventArgumentOptions
                 {
                     Name = "Shiny Starter Hunt",
@@ -26,14 +28,26 @@ namespace ShinyBotHunter.Games
                     ConditionalParameters =
                     [
                         new ConditionalParameters { Name = "PhaseName", Required = true, Condition = new Condition { ConditionType = ConditionType.Eq, Name = "Mode", Value = "RS" } },
-                        new ConditionalParameters { Name = "Emulators", Condition = new Condition { ConditionType = ConditionType.Eq, Name = "Mode", Value = "RS" } },
+                        new ConditionalParameters { Name = "Emulators", Condition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "HGSS" } },
                     ],
-                    LegCondition = new Condition { ConditionType = ConditionType.Eq, Name = "Mode", Value = "RS" },
+                    LegCondition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "HGSS" },
                     LegParameters = new EventArgumentOptions
                     {
                         Name = "Starter",
                         RequiredParameters = ["GameName", "Starter"],
                         OptionalParameters = ["RecordingName", "RequireFemale"],
+                        ConditionalParameters =
+                        [
+                            new ConditionalParameters { Name = "PhaseName", Required = true, Condition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "RS" } },
+                            new ConditionalParameters { Name = "TrainerName", Required = true, Condition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "RS" } },
+                            new ConditionalParameters { Name = "TrainerGender", Condition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "RS" } },
+                            new ConditionalParameters { Name = "RivalName", Required = true, Condition = new Condition { ConditionType = ConditionType.Neq, Name = "Mode", Value = "RS" } },
+                        ],
+                        Choices = new()
+                        {
+                            ["Starter"] = ["Treecko", "Torchic", "Mudkip", "Turtwig", "Chimchar", "Piplup"],
+                            ["TrainerGender"] = ["Boy", "Girl"],
+                        },
                     },
                 },
                 (nameof(GameCapabilities.HasSoftResetStarterHunt), c => c.HasSoftResetStarterHunt), OwnsEmulators: true,
