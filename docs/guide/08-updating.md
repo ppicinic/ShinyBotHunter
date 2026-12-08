@@ -17,7 +17,7 @@ Where nothing in the bot says which version it needs, the table says unknown. "T
 | PostgreSQL | unknown; tested on 17 | the bot's QA plan (`docs/specs/qa-automation.md`, "QA databases") |
 | TimescaleDB (a PostgreSQL extension) | unknown; tested on 2.30.2; required, because the bot connects with TimescaleDB turned on and the first migration makes a TimescaleDB table | the bot's startup code (`Startup.cs`), the first migration, and the bot's QA plan (`docs/specs/qa-automation.md`, "QA databases") |
 | MongoDB | unknown | none |
-| BizHawk | the latest release of the fork `ppicinic/BizHawk` (at the time of writing, `2.11.2-savepaths.2`) | the fork's Releases page and [Get the BizHawk fork](01-install.md#get-the-bizhawk-fork) |
+| BizHawk | the latest release of the fork `ppicinic/BizHawk` (at the time of writing, `2.11.2-4`) | the fork's Releases page and [Get the BizHawk fork](01-install.md#get-the-bizhawk-fork) |
 | Dolphin | 2609a (Wishmaker Jirachi hunt only) | the bot's Dolphin launcher (`DolphinLauncher.cs`: "checked on Dolphin 2609a") |
 | Python | 3, no exact version | the ApiHawk install script (`Scripts/deploy-apihawk.ps1`; its settings edit is Python 3 code) |
 
