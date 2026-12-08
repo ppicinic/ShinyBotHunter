@@ -331,5 +331,196 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(DpAnchor, pressedAt[1]);
             Assert.Equal([Macro(GameFlavor.DP, "ContinueGameWithRandom"), Macro(GameFlavor.DP, "ContinueGame")], pressed);
         }
+
+        // The save after a shiny, on Platinum with the spike's save as the file before. ContinueGame stands in for SaveGame
+        // until #781's emulator work ships save_game.yaml; when it is sent, the file after is written: the same block in the
+        // copy at 0, its counter one higher, as the game's second save writes it.
+        private const string SaveGameStandIn = "ContinueGame";
+        private const int PtBlockSize = 0xCF2C;
+        private static readonly TimeSpan DropWindow = TimeSpan.FromMilliseconds(10);
+
+        // SAVE (4) fourth of six, as the research saw after the battle; the other ids and the filler are stand-ins until
+        // the emulator's E1.
+        private const string Entries = "1,2,3,4,5,7,0";
+        private static readonly GameSnapshot Free = PtAnchor;
+
+        private static GameSnapshot StartMenu(int cursor, int state = 1, string entries = Entries) => new(GameScreen.FieldTask, null, null,
+            cursor, DpptPointerService.Pt.StartMenuTask, StartMenuState: state, MenuEntries: entries, Tile: (342, 113, 854));
+
+        // The first stage is read before any press. Pressed records each macro and PressedAt the snapshot last served when it was sent.
+        private (DpptStarterHuntSteps Steps, List<string> Pressed, List<GameSnapshot> PressedAt) Save(bool counterRises, params (int, GameSnapshot[])[] stages)
+        {
+            var reader = new StagedReader(stages);
+            reader.Advance();
+            var pressed = new List<string>();
+            var pressedAt = new List<GameSnapshot>();
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            {
+                Pressed = m =>
+                {
+                    pressed.Add(m);
+                    pressedAt.Add(reader.Last);
+                    if (counterRises && m == Macro(GameFlavor.Pt, SaveGameStandIn))
+                    {
+                        byte[] save = File.ReadAllBytes(file);
+                        save.AsSpan(0x40000, PtBlockSize).CopyTo(save);
+                        BitConverter.GetBytes(BitConverter.ToUInt32(save, PtBlockSize - 20) + 1).CopyTo(save, PtBlockSize - 20);
+                        File.WriteAllBytes(file, save);
+                    }
+                    reader.Advance();
+                },
+            };
+            bot.State = reader;
+            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.Pt));
+            config.SaveConfirmMacro = SaveGameStandIn;
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config), pressed, pressedAt);
+        }
+
+        private uint SaveCounter() => DpptSaveFile.ReadFromFile(file, GameFlavor.Pt)!.SaveCounter;
+
+        [Theory]
+        [InlineData(GameScreen.BattleMenu)]
+        [InlineData(GameScreen.BattleStarting)]
+        [InlineData(GameScreen.FieldTask)]
+        [InlineData(GameScreen.OtherApp)]
+        [InlineData(GameScreen.Transitioning)]
+        public async Task SaveAfterShiny_NotFreeToMove_RefusesWithTheSentence(GameScreen screen)
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            byte[] before = File.ReadAllBytes(file);
+            var (steps, pressed, _) = Save(true, Stage(0, new GameSnapshot(screen, null, null, null, null)));
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Equal("Finish the battle and the scene after it, then press Resume.", refused.Message);
+            Assert.Empty(pressed);
+            Assert.Equal(before, File.ReadAllBytes(file));
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_UnreadableFileBeforeSaving_StopsWithoutPressing()
+        {
+            WriteBlankSave();
+            var (steps, pressed, _) = Save(true, Stage(0, Free));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Contains("could not be read before saving; nothing was pressed", stop.Message);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_X_IsConfirmedByTheStartMenuTakingInput()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            var (steps, pressed, pressedAt) = Save(true, Stage(0, Free), Stage(0, StartMenu(3, state: 0), StartMenu(3)), Stage(0, Free));
+
+            await steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None);
+
+            Assert.Equal(["H.X.4", Macro(GameFlavor.Pt, SaveGameStandIn)], pressed);
+            Assert.Equal(StartMenu(3), pressedAt[1]);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_XDropped_IsSentOnceMore()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, Free), Stage(0, StartMenu(3)), Stage(0, Free));
+
+            await steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None);
+
+            Assert.Equal(["H.X.4", "H.X.4", Macro(GameFlavor.Pt, SaveGameStandIn)], pressed);
+        }
+
+        [Theory]
+        [InlineData(0, "H.Down.4", 3)]
+        [InlineData(5, "H.Up.4", 2)]
+        [InlineData(3, "", 0)]
+        public async Task SaveAfterShiny_WalksTheCursorToSave(int from, string press, int presses)
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            int step = from > 3 ? -1 : 1;
+            var stages = new List<(int, GameSnapshot[])> { Stage(0, Free) };
+            for (int i = 0; i <= presses; i++)
+            {
+                stages.Add(Stage(0, StartMenu(from + i * step)));
+            }
+            stages.Add(Stage(0, Free));
+            var (steps, pressed, pressedAt) = Save(true, [.. stages]);
+
+            await steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None);
+
+            Assert.Equal(["H.X.4", .. Enumerable.Repeat(press, presses), Macro(GameFlavor.Pt, SaveGameStandIn)], pressed);
+            for (int i = 0; i <= presses; i++)
+            {
+                Assert.Equal(StartMenu(from + i * step), pressedAt[i + 1]);
+            }
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_CursorPressNotConfirmed_StopsStillParked()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, StartMenu(0)), Stage(0, StartMenu(2)));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Contains("start cursor 1", stop.Message);
+            Assert.Contains("FieldTask", stop.Message);
+            Assert.Contains("The shiny is still parked; nothing was saved.", stop.Message);
+            Assert.Equal(["H.X.4", "H.Down.4"], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_NoSaveEntry_StopsNamingTheEntries()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, StartMenu(0, entries: "1,2,3,5,7,0,0")));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Contains("[1,2,3,5,7,0,0]", stop.Message);
+            Assert.Equal(["H.X.4"], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_CounterRose_Returns()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            uint before = SaveCounter();
+            var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, StartMenu(1)), Stage(0, StartMenu(2)), Stage(0, StartMenu(3)), Stage(0, Free));
+
+            await steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None);
+
+            Assert.Equal(["H.X.4", "H.Down.4", "H.Down.4", Macro(GameFlavor.Pt, SaveGameStandIn)], pressed);
+            Assert.Equal(before + 1, SaveCounter());
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_CounterDidNotRise_Stops()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            uint before = SaveCounter();
+            var (steps, _, _) = Save(false, Stage(0, Free), Stage(0, StartMenu(3)), Stage(0, Free));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Contains($"the save counter did not rise (before {before}, after {before})", stop.Message);
+            Assert.Contains("still on the emulator", stop.Message);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_NoFreeToMoveAfterSaveGame_Stops()
+        {
+            WriteSpikeSave(GameFlavor.Pt);
+            var (steps, pressed, _) = Save(true, Stage(0, Free), Stage(0, StartMenu(3)), Stage(0, StartMenu(3)));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, DropWindow, Stale, CancellationToken.None));
+
+            Assert.Contains($"{SaveGameStandIn} ran but the game stayed", stop.Message);
+            Assert.Contains("FieldTask", stop.Message);
+            Assert.Equal(2, pressed.Count);
+        }
     }
 }
