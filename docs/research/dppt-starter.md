@@ -688,6 +688,51 @@ The same normal-speed run, with the proof read by the repo's own `DpptSaveFile` 
 
 In the four third-save runs the first-u32 rule still picked the copy at `0` with (1, 2); the fixed reader picked `0x40000` with (1, 3). Free to move came 10.4 to 11.0 s after `SaveGame` was sent, and no press was dropped.
 
+## The attempt on the emulator (T8, Platinum)
+
+Date: 2026-12-08, task #780. The rig of T5 and T9a: `C:\BizHawk-2.11`, sound off, a fresh config copy per instance (its `config.ini` not changed; both copies still read `ClockThrottle` true and `Unthrottled` false after the runs), the NDS clock fixed at `2026-12-10T12:00:00`. The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-t8-attempt/` (not committed) holds copies of T5's Platinum ROMs and the saves `Pt-W7` (girl, 7 letters) and `Pt-A1` (boy, 1 letter). Diamond and Pearl were not run: they have no `SelectStarter…` macro yet (#777).
+
+A throwaway console built against `ShinyBotHunter.csproj` drove the repo's own code at normal speed over ApiHawk: a real `Bot` with `BizHawkCommandClient` and `BizHawkMemoryClient`, `DpptProfile.CreatePt`, `DpptPointerService.Pt` and `PtStarterHunt.json` as shipped. Each attempt ran `StarterHuntEvent`'s order: after the launch, a read that answers and `LaunchSettleMs`; after that, `SoftReset` and `SoftResetSettleMs`; then `DpptStarterHuntSteps.TakeStarterAsync`; then the shared read (`PokemonStateReader.GetPartyState`, the species check) and `LegalityService`. A second memory client polled the `DpptStateReader` snapshot and the party count every 100 ms, and every command sent to ApiHawk was logged.
+
+### The gates the attempt relies on
+
+Each is the byte the code waits on, and what it read on the emulator in every attempt.
+
+| Gate | Byte | Seen |
+|---|---|---|
+| The continue missed (empty party) | `Transitioning`: the field system `[0x021C07DC]` or its app slots invalid | On the title screen and through the boot. A continue cut short left the game there; the reader gave `Transitioning` until the stale ran out, all 4 times. |
+| Party count, wherever it is read | `[Anchor] + 0xD090`, one byte through the anchor `0x02101D2C` | During the reset the chain reads `OutOfRange` then `NullPointer` (about 0.1 s each); on the title screen, before the save loads, it reads 0. The code reads it only off `Transitioning`, so neither status reaches it. |
+| Wait A: free to move on the anchor | `DpptStateReader`'s `FieldFree` (no launched app, map running `FS + 0x68` = 1, no field task, not paused) with the tile at `B + 0xE274` = (342, 113, 854) | Met within one poll of `ContinueGameWithRandom` ending, 22 of 22; the count read 0 there every time. |
+| The starter given | The count above goes 0 → 1 | On a `FieldTask` snapshot after the starter choice app closes, about 28 s before the battle opens. |
+| Wait B: the macro's check | Launched app overlay 16 (`BattleOverlayId`), so `BattleStarting`, then the count = 1 | The battle app opened 1.96 to 2.01 s after the starter macro ended, with the count 1, 22 of 22. Between the macro's end and the battle, the longest unchanged snapshot was a `FieldTask` of about 1.8 s. |
+| Wait C: the starter out | `BattleMenu`: app state 9, battle command 5, menu byte 1 | `BattleStarting` app state 9 stayed unchanged for 10.1 to 10.7 s, then `BattleMenu`, with no press, 22 of 22. That is the longest unchanged snapshot of the attempt; the 90 s `BattleWaitTimeoutMs` covers it. |
+| The read | Party slot 1 at `[Anchor] + 0xD094` | Read and decoded on the first try after the 1 s `StarterOnFieldSettleMs`, the chosen species every time. |
+
+### Attempts
+
+| Save | Attempts | Turtwig, Chimchar, Piplup | Wanted species | Legality | Retries |
+|---|---|---|---|---|---|
+| `Pt-W7` | 11 (the first after the launch) | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+| `Pt-A1` | 11 (the first after the launch) | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+
+- The times line, after the continue: anchor 16.4 to 18.4 s, given 53.1 to 55.4 s, out 64.4 to 66.3 s. A cycle from the reset to the read took 69.5 to 71.3 s.
+- The first attempt after a cold launch reached the anchor with no retry on both saves.
+- All 22 personality values differ. PKHeX passed every gift starter.
+- The command log shows only `SoftReset`, `ContinueGameWithRandom` and the entry's `SelectStarter…` in every attempt. No press was sent after the starter macro.
+
+### FR-15 on the emulator
+
+- **A missed continue, then the retry.** `ContinueGameWithRandom` was cut short with `macro_clear` 1 s after it was sent, as a press during the continue would. The game stayed on the title screen (`Transitioning`). After 10 s the steps logged `the continue missed the anchor tile … Soft reset 1 of 2.`, sent `SoftReset`, waited `SoftResetSettleMs` and sent the continue again. That attempt went on to the wanted Chimchar (`Pt-W7`).
+- **Three in a row.** With every continue cut short, the steps soft-reset after the first and second miss and threw `the continue missed the anchor tile (342, 113, 854) 3 times in a row; the game stayed … Transitioning …` after the third, with no third reset (`Pt-A1`).
+- **A wait that ran out with the starter unread (wait C).** With `BattleWaitTimeoutMs` set to 3000, the battle-menu wait ran out on `BattleStarting` app state 9: `waited for the battle menu with Piplup out; the game stayed … BattleStarting … AppState = 9 … One Pokémon is in the party and has not been read. Not resetting.` Nothing was pressed after it (`Pt-A1`).
+- **The anchor wait with a Pokémon in the party.** `TakeStarterAsync` was run with no reset on a game parked at the battle menu. The continue's presses went into the battle, and once the snapshot stood still for 10 s the steps threw `waited for free to move on the anchor tile (342, 113, 854); the game stayed … BattleMenu … with 1 Pokémon in the party. Not resetting.` Nothing was pressed after it (`Pt-W7`).
+
+### The settles
+
+- **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright and title screens wait for A, so a late press costs time and nothing else. 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs.
+- **`StarterOnFieldSettleMs` stays 1000.** With it the read succeeded on its first try in all 25 reads. Lower values were not tried.
+- **Diamond's values were not changed.** Nothing here was run on Diamond, so `DpStarterHunt.json` keeps its own.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
