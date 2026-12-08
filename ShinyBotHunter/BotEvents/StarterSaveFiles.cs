@@ -45,10 +45,18 @@ namespace ShinyBotHunter.BotEvents
             // All three have to hold. The record alone is not enough -- a copy deleted by hand takes
             // its save with it while the record survives -- the copy alone is not enough either, since
             // it exists for minutes before its save does, and the save file is checked directly
-            // because the record cannot know it was moved or removed underneath it.
+            // because the record cannot know it was moved or removed underneath it. The save must also be the
+            // one the entry asks for: a copy made with other names or another gender is wiped and made again.
             if (recordedSaveExists && File.Exists(target) && File.Exists(SaveRamFile))
             {
-                return;
+                string? difference = steps.SaveDifference(SaveRamFile);
+                if (difference is null)
+                {
+                    return;
+                }
+                Console.WriteLine(
+                    $"[StarterHunt] {entry.RecordingName}: the save on {context.GameName} differs from the entry ({difference}); " +
+                    "wiping it and making it again.");
             }
 
             if (!File.Exists(target))
@@ -74,6 +82,22 @@ namespace ShinyBotHunter.BotEvents
                 await launchAndWaitReady(cancellationToken);
                 await steps.MakeSaveAsync(cancellationToken);
                 await bot.DisposeAsync();
+
+                // A save that is not the one the entry asks for is remade on the same attempts as a clashing
+                // trainer, but running out of them stops the hunt: a hunt on the wrong save is not a wasted copy.
+                string? difference = steps.SaveDifference(SaveRamFile);
+                if (difference is not null)
+                {
+                    if (attempt >= config.SaveTrainerIdRetries)
+                    {
+                        throw new InvalidOperationException(
+                            $"{entry.RecordingName}: the new save on {context.GameName} still differs from the entry after {attempt} attempts: {difference}.");
+                    }
+                    Console.WriteLine(
+                        $"[StarterHunt] {entry.RecordingName}: the new save on {context.GameName} differs from the entry ({difference}). " +
+                        $"Wiping and creating the save again (attempt {attempt + 1} of {config.SaveTrainerIdRetries}).");
+                    continue;
+                }
 
                 ushort? trainerId = steps.ReadTrainerId(SaveRamFile);
                 if (trainerId is null)
@@ -124,8 +148,10 @@ namespace ShinyBotHunter.BotEvents
 
         /// <summary>
         /// The name of another save already using this trainer id, or null when it is new. Every save
-        /// on this console is compared, not just this game's copies: two saves that agree on a trainer
-        /// agree on which pokemon are shiny regardless of which game they belong to.
+        /// on this console the flavor's reader can read is compared, not just this game's copies: two
+        /// saves that agree on a trainer agree on which pokemon are shiny regardless of which game they
+        /// belong to. Diamond, Pearl and Platinum read each other's saves; an HGSS save in the same
+        /// folder reads as no save and is skipped.
         /// </summary>
         private string? SaveSharingTrainerId(ushort trainerId)
         {

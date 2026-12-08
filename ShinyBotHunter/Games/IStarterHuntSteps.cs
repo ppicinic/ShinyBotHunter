@@ -27,5 +27,11 @@ namespace ShinyBotHunter.Games
 
         /// <summary>The trainer ID in a save file, or null when the file holds no readable save.</summary>
         ushort? ReadTrainerId(string saveRamFile);
+
+        /// <summary>
+        /// Null when the save file holds the save the entry asks for; otherwise one sentence saying what differs.
+        /// The caller wipes and remakes a save that differs.
+        /// </summary>
+        string? SaveDifference(string saveRamFile);
     }
 }

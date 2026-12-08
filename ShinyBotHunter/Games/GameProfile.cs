@@ -159,6 +159,10 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasChainedEncounter but not HasTraining.");
             }
+            if (capabilities.HasSoftResetStarterHunt && createStarterHuntSteps is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasSoftResetStarterHunt but has no starter hunt steps.");
+            }
             if (capabilities.CanReadBoxes)
             {
                 foreach (int revision in revisions)

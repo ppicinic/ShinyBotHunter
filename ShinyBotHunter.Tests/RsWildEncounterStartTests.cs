@@ -69,7 +69,7 @@ namespace ShinyBotHunter.Tests
             // The shared table unless a test gives a game's: the shared one has no per-game part, so it cannot train.
             var profile = new GameProfile(rs.Flavor, capabilities ?? rs.Capabilities, [0], (_, _) => table ?? new RsPointerService(), new HpLevelPidParser(),
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
-                createNavigatorEvent: rs.CreateNavigatorEvent, trainingRefusal: rs.TrainingRefusal, isPickupMember: rs.IsPickupMember);
+                createNavigatorEvent: rs.CreateNavigatorEvent, trainingRefusal: rs.TrainingRefusal, isPickupMember: rs.IsPickupMember, createStarterHuntSteps: rs.CreateStarterHuntSteps);
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
