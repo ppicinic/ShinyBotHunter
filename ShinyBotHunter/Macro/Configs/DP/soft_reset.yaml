@@ -1,0 +1,6 @@
+# DS soft reset: L+R+Start+Select held 12 frames. docs/research/dppt-starter.md, "Reset cycles":
+# the same combo was used for the Diamond cycles there.
+name: SoftReset
+flavor: DP
+steps:
+  - ["H.L.12", "H.R.12", "H.Start.12", "H.Select.12"]

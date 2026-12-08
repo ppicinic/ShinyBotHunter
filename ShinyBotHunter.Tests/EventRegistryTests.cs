@@ -78,6 +78,20 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Wild Encounter"], names);
         }
 
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task DpptBot_ListsNoAction(GameFlavor flavor)
+        {
+            var metadata = new PokemonMetadataService(null!);
+            var service = Build(flavor == GameFlavor.DP ? Games.Dppt.DpptProfile.CreateDp(metadata) : Games.Dppt.DpptProfile.CreatePt(metadata));
+            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
+
+            var names = service.GetAvailableActions(0).Select(a => a.Name).ToList();
+
+            Assert.Empty(names);
+        }
+
         [Fact]
         public async Task IdleHgssBotListsTheStaticEncounterChoices()
         {

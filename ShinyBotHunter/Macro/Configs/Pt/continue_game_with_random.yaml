@@ -1,0 +1,13 @@
+# ContinueGame with W.R[0,120] before the CONTINUE press, the one that loads the save: docs/research/dppt-starter.md,
+# "Generated macros, Platinum", soaked 30 of 30 with 30 different personality values.
+name: ContinueGameWithRandom
+flavor: Pt
+steps:
+  - W.564
+  - H.A.4
+  - W.87
+  - H.A.4
+  - W.162
+  - W.R[0,120]
+  - H.A.4
+  - W.157
