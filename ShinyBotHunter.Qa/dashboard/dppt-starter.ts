@@ -60,15 +60,15 @@ export function dpptVariant<T extends string>(allowed: readonly T[]): T {
   return value as T
 }
 
-// --- the log: each pattern matches one Console.WriteLine as merged at 77e1159 (file and line in the PR) -------------------
+// --- the log: each pattern matches one Console.WriteLine as merged at fb022b3 (file and line in the PR) -------------------
 
 // MultiStarterHuntEvent.cs:148, at each wave.
 export const HUNTING = /\[StarterHunt\] Hunting (\w+) on (\d+) emulator\(s\) of (.+), copies \[(.*)\]\.\s*$/
-// DpptStarterHuntSteps.cs:136, at the battle menu (FR-23). F1 under the backend's culture, so a comma is read as a point.
+// DpptStarterHuntSteps.cs:147, at the battle menu (FR-23). F1 under the backend's culture, so a comma is read as a point.
 export const TIMES = /\[StarterHunt\] (\S+): (\w+) anchor ([\d.,]+) s, given ([\d.,]+) s, out ([\d.,]+) s after the continue\.\s*$/
 // StarterHuntEvent.cs:182, after the read (LogLegalityForEveryEncounter is on in both settings files). Three spaces after OK.
 export const LEGALITY = /\[StarterHunt\] legality OK {3}(.+) (\S+) \(([MF-])\) PID ([0-9A-F]{8})( SHINY)?\s*$/
-// DpptStarterHuntSteps.cs:89, a missed continue: counted, not a failure.
+// DpptStarterHuntSteps.cs:100, a missed continue: counted, not a failure.
 export const MISSED = /\[StarterHunt\] (\S+): the continue missed the anchor tile \((\d+), (\d+), (\d+)\); the game stayed (.*)\. Soft reset (\d+) of (\d+)\.\s*$/
 // StarterHuntEvent.cs:110, then MultiStarterHuntEvent.cs:193 and :199, at a park.
 export const PARK_LINE = /\[StarterHunt\] Shiny (\w+) on (.+)\. Play the battle and the scene after it until the game can be saved, then press Resume\.\s*$/
@@ -194,7 +194,8 @@ export function stageDppt(flavor: Flavor, handle: string, rom: string, save: str
 /**
  * The teardown's scenario cleanup. With no EmuHawk running, each bot-made copy's SaveRAM files are kept in the run folder
  * and deleted with its ROM copy. Then this run's copies are pulled from the flavor's `Created Saves` lists and the
- * PhaseStates documents of the milestones that had none before the run are deleted, in the local Mongo.
+ * PhaseStates documents of the milestones that had none before the run are deleted; from those that had one, the pending
+ * shinies on this run's copies are pulled. All in the local Mongo.
  */
 export function starterCleanup(): void {
   if (emuHawkRunning()) {
@@ -215,7 +216,10 @@ export function starterCleanup(): void {
   const pulled = mongo(`db.PhaseStates.updateOne({ Game: ${run.game}, Name: 'Created Saves' }, { $pull: { SavesCreated: { $in: ${JSON.stringify(all)} }, RetiredCopies: { $in: ${JSON.stringify(all)} } } }).modifiedCount`)
   const created = run.milestones.filter((m) => !run.existing.includes(m))
   const deleted = mongo(`db.PhaseStates.deleteMany({ Game: ${run.game}, Name: { $in: ${JSON.stringify(created)} } }).deletedCount`)
-  step(`cleanup: ${JSON.stringify(all)} pulled from "Created Saves" (${pulled} modified); PhaseStates of ${JSON.stringify(created)} deleted (${deleted})`)
+  // A document that was there before is kept, but not the pending shiny a park on this run's copies added to it.
+  const pending = mongo(`db.PhaseStates.updateMany({ Game: ${run.game}, Name: { $in: ${JSON.stringify(run.existing)} } }, { $pull: { PendingShinies: { RomHandle: { $in: ${JSON.stringify(all)} } } } }).modifiedCount`)
+  step(`cleanup: ${JSON.stringify(all)} pulled from "Created Saves" (${pulled} modified); PhaseStates of ${JSON.stringify(created)} deleted (${deleted}); ` +
+    `their pending shinies pulled from ${JSON.stringify(run.existing)} (${pending} modified)`)
 }
 
 /** A `QA <flavor> <starter>` milestone at the shipped one's static entry (`<map>-static-<species>`), for the run only. */

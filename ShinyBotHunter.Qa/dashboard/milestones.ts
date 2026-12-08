@@ -361,7 +361,7 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
   if (made.cardVideo) {
     await attempt('the card video', async () => {
       await made.cardVideo
-      step('card.webm saved')
+      step('card videos saved')
     })
     made.cardVideo = null
   }
@@ -787,7 +787,13 @@ export async function cardWindow(app: ElectronApplication, title: string, file =
   const saving = video!.saveAs(path.join(runDir, file))
   // Handled here so a failure before the teardown awaits it is not an unhandled rejection; the teardown still sees it.
   saving.catch(() => undefined)
-  made.cardVideo = made.cardVideo ? Promise.all([made.cardVideo, saving]).then(() => undefined) : saving
+  if (made.cardVideo) {
+    const all = Promise.all([made.cardVideo, saving]).then(() => undefined)
+    all.catch(() => undefined)
+    made.cardVideo = all
+  } else {
+    made.cardVideo = saving
+  }
   step(`card window "${title}" open; its video is saved as ${file} when the dashboard closes`)
   return page
 }
