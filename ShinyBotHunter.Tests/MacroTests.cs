@@ -40,6 +40,11 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.DP, "ContinueGame")]
         [InlineData(GameFlavor.DP, "ContinueGameWithRandom")]
         [InlineData(GameFlavor.DP, "SaveGame")]
+        [InlineData(GameFlavor.DP, "SceneToStarterPickBoy")]
+        [InlineData(GameFlavor.DP, "SceneToStarterPickGirl")]
+        [InlineData(GameFlavor.DP, "SelectStarterTurtwig")]
+        [InlineData(GameFlavor.DP, "SelectStarterChimchar")]
+        [InlineData(GameFlavor.DP, "SelectStarterPiplup")]
         [InlineData(GameFlavor.Pt, "SoftReset")]
         [InlineData(GameFlavor.Pt, "ContinueGame")]
         [InlineData(GameFlavor.Pt, "ContinueGameWithRandom")]
@@ -92,6 +97,29 @@ namespace ShinyBotHunter.Tests
             string afterRandom = withRandom[(withRandom.IndexOf("W.R[0,120];") + "W.R[0,120];".Length)..];
             Assert.StartsWith("H.A.4;", afterRandom);
             Assert.DoesNotContain("H.A.4", afterRandom["H.A.4;".Length..]);
+        }
+
+        // Diamond's chain to YES, the scene and the starter's macro joined as the steps send them, is one box longer for a
+        // boy: Dawn's line takes two boxes (research doc, "Diamond and Pearl: one list per gender (T5c)"). The step up, then
+        // A only, ending on YES with nothing after it.
+        [Theory]
+        [InlineData("Turtwig", 0)]
+        [InlineData("Chimchar", 1)]
+        [InlineData("Piplup", 2)]
+        public void DpSceneAndSelectStarter_BoyHasOneBoxMoreThanGirl(string starter, int rights)
+        {
+            foreach (var (gender, a) in new[] { ("Girl", 28), ("Boy", 29) })
+            {
+                string[] steps = (MacroRegistry.Instance.GetMacro(GameFlavor.DP, "SceneToStarterPick" + gender) + ";"
+                    + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "SelectStarter" + starter)).Split(';');
+
+                Assert.Equal(["W.5", "H.Up.12"], steps[..2]);
+                Assert.Equal("H.A.4", steps[^1]);
+                Assert.Equal(1, steps.Count(s => s == "H.Up.12"));
+                Assert.Equal(a, steps.Count(s => s == "H.A.4"));
+                Assert.Equal(rights, steps.Count(s => s == "H.Right.4"));
+                Assert.All(steps.Where(s => !s.StartsWith("W.")), s => Assert.Contains(s, new[] { "H.Up.12", "H.A.4", "H.Right.4" }));
+            }
         }
     }
 }
