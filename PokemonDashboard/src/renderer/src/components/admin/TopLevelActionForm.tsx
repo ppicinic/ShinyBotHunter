@@ -18,9 +18,11 @@ export function boxConditionals(legSchema: EventArgumentOptions, leg: Record<str
   return visibleConditionalsOf(legSchema, { ...params, ...leg })
 }
 
-// A box is filled when its required fields are, and every shown conditional marked required is.
-export function boxFilled(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>): boolean {
+// A box is filled when its required fields are, its Game is one its list offers (a Mode switch can leave it holding
+// a ROM the list no longer shows), and every shown conditional marked required is.
+export function boxFilled(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>, games: GameRomInfo[]): boolean {
   return requiredParamsFilled(legSchema, leg)
+    && (!legSchema.requiredParameters?.includes('GameName') || games.some((g) => g.handle === leg['GameName']))
     && boxConditionals(legSchema, leg, params).every((cp) => !cp.required || leg[cp.name]?.trim())
 }
 
@@ -76,7 +78,7 @@ export function TopLevelActionForm({
   // leg that could never be added.
   const showLegs = !!action.legParameters && legsVisible(action, params)
   const legsFilled = !showLegs
-    || (actionLegs.length > 0 && actionLegs.every((leg) => boxFilled(action.legParameters!, leg, params)))
+    || (actionLegs.length > 0 && actionLegs.every((leg) => boxFilled(action.legParameters!, leg, params, boxGames(action, params, allGames))))
   const allParamsFilled = flatFilled && legsFilled
   const isSubmitting = submitting === action.name
   const legLabel = action.legParameters?.name ?? 'Entry'
@@ -164,6 +166,8 @@ export function TopLevelActionForm({
 
       {showLegs && actionLegs.map((leg, legIndex) => {
         const legSchema = action.legParameters!
+        const games = boxGames(action, params, allGames)
+        const gamePicked = games.some((g) => g.handle === leg['GameName'])
         const changeLeg = (param: string, value: string): void => {
           if (!storedLegs) onSeedLegs(actionLegs)
           onLegChange(legIndex, param, value)
@@ -190,7 +194,7 @@ export function TopLevelActionForm({
             party={undefined}
             onReloadParty={() => undefined}
             partyLoading={false}
-            games={boxGames(action, params, allGames)}
+            games={games}
           />
           {boxConditionals(legSchema, leg, params).map((cp) => (
             <div key={cp.name} className="flex items-center gap-2">
@@ -199,11 +203,11 @@ export function TopLevelActionForm({
                 <select
                   value={leg[cp.name] ?? ''}
                   onChange={(e) => changeLeg(cp.name, e.target.value)}
-                  disabled={!leg['GameName']}
+                  disabled={!gamePicked}
                   className="flex-1 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
                 >
-                  <option value="">{leg['GameName'] ? 'Select a milestone...' : 'Pick a game first'}</option>
-                  {phasesFor({ GameName: leg['GameName'] }).map((phase) => (
+                  <option value="">{gamePicked ? 'Select a milestone...' : 'Pick a game first'}</option>
+                  {(gamePicked ? phasesFor({ GameName: leg['GameName'] }) : []).map((phase) => (
                     <option key={phase.name} value={phase.name}>{phase.name}</option>
                   ))}
                 </select>

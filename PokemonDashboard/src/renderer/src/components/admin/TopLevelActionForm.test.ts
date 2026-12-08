@@ -78,20 +78,30 @@ describe('boxConditionals', () => {
 })
 
 describe('boxFilled', () => {
+  const games = [rom('Ruby.gba', 'RS'), rom('Diamond.nds', 'DP'), rom('Platinum.nds', 'Pt')]
+  const offered = (mode: string): GameRomInfo[] => boxGames(starterHunt, { Mode: mode }, games)
   const picked = { GameName: 'Diamond.nds', Starter: 'Turtwig', PhaseName: '', TrainerName: '', TrainerGender: '', RivalName: '' }
 
   it('is false for a DP box with only Game and Starter', () => {
-    expect(boxFilled(box, picked, { Mode: 'DP' })).toBe(false)
+    expect(boxFilled(box, picked, { Mode: 'DP' }, offered('DP'))).toBe(false)
   })
 
   it('is true for a DP box with Milestone, TrainerName and RivalName, TrainerGender left empty', () => {
     const leg = { ...picked, PhaseName: '1-1 Lake Verity', TrainerName: 'Lucas', RivalName: 'Barry' }
 
-    expect(boxFilled(box, leg, { Mode: 'DP' })).toBe(true)
+    expect(boxFilled(box, leg, { Mode: 'DP' }, offered('DP'))).toBe(true)
   })
 
   it('is true for an RS box with Game and Starter', () => {
-    expect(boxFilled(box, { ...picked, GameName: 'Ruby.gba', Starter: 'Treecko' }, { Mode: 'RS' })).toBe(true)
+    expect(boxFilled(box, { ...picked, GameName: 'Ruby.gba', Starter: 'Treecko' }, { Mode: 'RS' }, offered('RS'))).toBe(true)
+  })
+
+  it('is false once the Mode no longer offers the box\'s Game', () => {
+    const leg = { GameName: 'Platinum.nds', Starter: 'Piplup', PhaseName: '1-1 Lake Verity', TrainerName: 'Dawn', TrainerGender: '', RivalName: 'Barry' }
+
+    expect(boxFilled(box, leg, { Mode: 'Pt' }, offered('Pt'))).toBe(true)
+    expect(boxFilled(box, leg, { Mode: 'DP' }, offered('DP'))).toBe(false)
+    expect(boxFilled(box, leg, { Mode: 'RS' }, offered('RS'))).toBe(false)
   })
 })
 
