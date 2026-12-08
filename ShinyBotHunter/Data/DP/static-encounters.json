@@ -1,0 +1,5 @@
+[
+  { "Name": "Lake Verity - Turtwig",  "Choice": "Turtwig (Lake Verity)",  "Kind": "Gift", "Species": 387, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Lake Verity - Chimchar", "Choice": "Chimchar (Lake Verity)", "Kind": "Gift", "Species": 390, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false },
+  { "Name": "Lake Verity - Piplup",   "Choice": "Piplup (Lake Verity)",   "Kind": "Gift", "Species": 393, "Anchor": { "Map": 334, "X": 81, "Y": 845 }, "Facing": "Up", "Walkable": false }
+]

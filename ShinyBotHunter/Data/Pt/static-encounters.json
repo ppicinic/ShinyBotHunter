@@ -1,0 +1,5 @@
+[
+  { "Name": "Route 201 - Turtwig",  "Choice": "Turtwig (Route 201)",  "Kind": "Gift", "Species": 387, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false },
+  { "Name": "Route 201 - Chimchar", "Choice": "Chimchar (Route 201)", "Kind": "Gift", "Species": 390, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false },
+  { "Name": "Route 201 - Piplup",   "Choice": "Piplup (Route 201)",   "Kind": "Gift", "Species": 393, "Anchor": { "Map": 342, "X": 113, "Y": 854 }, "Facing": "Left", "Walkable": false }
+]
