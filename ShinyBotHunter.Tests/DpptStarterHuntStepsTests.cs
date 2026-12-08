@@ -147,12 +147,13 @@ namespace ShinyBotHunter.Tests
 
         private static (int, GameSnapshot[]) Stage(int count, params GameSnapshot[] snapshots) => (count, snapshots);
 
-        // The SelectStarter macros come with #777; until then the entry's starter takes ContinueGame and the other two
-        // SoftReset, so the macro run after the continue shows which starter's was taken.
+        // Platinum runs its shipped SelectStarter macros. Diamond has none yet (#777): there the entry's starter takes
+        // ContinueGame and the other two SoftReset, so the macro run after the continue shows which starter's was taken.
         private static StarterHuntConfig Config(GameFlavor flavor, string starter)
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
-            config.StarterMacros = config.StarterMacros.Keys.ToDictionary(k => k, k => k == starter ? "ContinueGame" : "SoftReset");
+            if (flavor == GameFlavor.DP)
+                config.StarterMacros = config.StarterMacros.Keys.ToDictionary(k => k, k => k == starter ? "ContinueGame" : "SoftReset");
             config.BattleWaitTimeoutMs = 50;
             config.StarterOnFieldSettleMs = 0;
             config.SoftResetSettleMs = 1;
@@ -201,7 +202,7 @@ namespace ShinyBotHunter.Tests
             bool seen = await steps.TakeStarterAsync((ushort)species, Stale, CancellationToken.None);
 
             Assert.True(seen);
-            Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "ContinueGame")], pressed);
+            Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarter" + starter)], pressed);
             Assert.Empty(bot.Macros);
         }
 
@@ -241,7 +242,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.True(seen);
             string c = Macro(GameFlavor.Pt, "ContinueGameWithRandom");
-            Assert.Equal([c, Macro(GameFlavor.Pt, "SoftReset"), c, Macro(GameFlavor.Pt, "ContinueGame")], pressed);
+            Assert.Equal([c, Macro(GameFlavor.Pt, "SoftReset"), c, Macro(GameFlavor.Pt, "SelectStarterChimchar")], pressed);
         }
 
         [Fact]
@@ -317,7 +318,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("BattleStarting", stop.Message);
             Assert.Contains("has not been read", stop.Message);
             Assert.Contains("Not resetting", stop.Message);
-            Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "ContinueGame")], pressed);
+            Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarterChimchar")], pressed);
         }
 
         [Fact]
