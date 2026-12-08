@@ -2,6 +2,7 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
@@ -38,12 +39,9 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistence;
         private readonly LegalityService legality;
-        private readonly RsStartMenuService startMenu;
+        private readonly IStarterHuntSteps steps;
         private readonly StarterSaveFiles saveFiles;
         private readonly ushort expectedSpecies;
-        private readonly ushort expectedInternalSpecies;
-
-        private readonly Service.Pointers.RsPointerService pointers;
 
         /// <summary>The shiny that ended the hunt, once one has been found and kept.</summary>
         public PokemonData? Result { get; private set; }
@@ -61,9 +59,7 @@ namespace ShinyBotHunter.BotEvents
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistence = provider.GetRequiredService<PokemonPersistenceService>();
             this.legality = provider.GetRequiredService<LegalityService>();
-            this.startMenu = provider.GetRequiredService<RsStartMenuService>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
-            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), settings.ROMBaseDirectory, settings.BizHawkBaseDirectory);
 
             // Fails here rather than mid-hunt: both are name lookups that either resolve now or never.
             config.Validate();
@@ -72,9 +68,8 @@ namespace ShinyBotHunter.BotEvents
             // than after the first battle.
             expectedSpecies = (ushort)provider.GetRequiredService<PokemonMetadataService>()
                 .GetPokemonMetadata(entry.Starter).Id;
-            // The in-battle structures store internal indices rather than dex numbers.
-            expectedInternalSpecies = Gen3PokemonParser.ToInternalSpecies(expectedSpecies);
-            pointers = (Service.Pointers.RsPointerService)bot.Addresses;
+            steps = bot.Profile.CreateStarterHuntSteps!(provider, bot, entry, config);
+            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), steps, settings.ROMBaseDirectory, settings.BizHawkBaseDirectory);
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -127,7 +122,7 @@ namespace ShinyBotHunter.BotEvents
                 state.TargetPokemon = new PersistPokemonData
                 {
                     PokemonData = starter,
-                    Game = GameFlavor.RS,
+                    Game = bot.GameFlavor,
                     Phase = state.Milestone,
                     GameFileName = entry.RecordingName,
                     DateTime = DateTime.UtcNow,
@@ -154,13 +149,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task<PokemonData> AttemptAsync(string milestone, CancellationToken cancellationToken)
         {
-            RunMacro(config.ContinueMacro);
-            await bot.WaitForMacroAsync(cancellationToken);
-
-            RunMacro(config.MacroForStarter(entry.Starter));
-            await bot.WaitForMacroAsync(cancellationToken);
-
-            if (!await AdvanceUntilStarterIsOutAsync(cancellationToken))
+            if (!await steps.TakeStarterAsync(expectedSpecies, cancellationToken))
             {
                 // Not a reason to reset on its own. The pokemon is created when the ball is chosen,
                 // so one exists whether or not it made it onto the screen -- and it could be the
@@ -176,7 +165,7 @@ namespace ShinyBotHunter.BotEvents
             // A shiny is always checked; everything else only while QA logging is on.
             if (config.LogLegalityForEveryEncounter || starter.IsShiny)
             {
-                lastVerdict = legality.Analyze(RawOf(starter), GameFlavor.RS);
+                lastVerdict = legality.Analyze(RawOf(starter), bot.GameFlavor);
                 string gender = starter.Gender switch { 1 => "M", 2 => "F", _ => "-" };
                 string label = $"{entry.RecordingName} {starter.Name} ({gender}) PID {starter.PID:X8}{(starter.IsShiny ? " SHINY" : "")}";
                 if (lastVerdict.IsLegal)
@@ -197,7 +186,7 @@ namespace ShinyBotHunter.BotEvents
             await persistence.AddEncounterAsync(new PersistPokemonData
             {
                 PokemonData = starter,
-                Game = GameFlavor.RS,
+                Game = bot.GameFlavor,
                 Phase = milestone,
                 GameFileName = entry.RecordingName,
                 DateTime = DateTime.UtcNow,
@@ -227,7 +216,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 try
                 {
-                    await bot.ReadUShortAsync(pointers.Anchor);
+                    await bot.ReadUShortAsync(bot.Addresses.Anchor);
                     // Running, but mid-boot. The settle covers the rest of the intro before the first
                     // macro press, which is what the recorded timings assume.
                     await Task.Delay(config.LaunchSettleMs, cancellationToken);
@@ -244,84 +233,6 @@ namespace ShinyBotHunter.BotEvents
             throw new TimeoutException(
                 $"Emulator for {entry.RecordingName} was not responding {config.LaunchReadyTimeoutMs}ms after " +
                 $"launch, so no macro was sent ({lastProblem}).");
-        }
-
-        /// <summary>
-        /// Holds B until the starter is out on the battlefield.
-        ///
-        /// The pressing has to continue for the whole stretch, which is what went wrong before: the
-        /// mash was stopped as soon as gBattleTypeFlags turned on, but that is battle *start*, with
-        /// the intro text still to advance. Nothing was pressing B after that, so the game sat waiting
-        /// for input until the wait timed out and the run reset without the pokemon ever appearing.
-        ///
-        /// gBattleMons holds the active battler and carries the starter's species once it is on the
-        /// field, so that is the condition to stop on. The precise "FIGHT/BAG/POKEMON/RUN is up"
-        /// signal lives in gBattleMainFunc and gBattlerControllerFuncs, but those are ROM function
-        /// pointers that move between revisions and would pin the hunt to rev2.
-        /// </summary>
-        /// <summary>
-        /// The value gBattleCommunication[1] holds once the FIGHT/BAG/POKEMON/RUN menu is up and
-        /// waiting for input. Derived from probing a live battle rather than from a symbol: the
-        /// byte reads 0 for the whole intro, steps through 2 as the intro hands over, and settles at
-        /// 4 when the menu appears. gBattleCommunication is RAM and revision-invariant, unlike the
-        /// controller callbacks that would name this state directly but live in ROM and move per
-        /// revision. Re-derivable any time by enabling LogBattleStateProbe.
-        /// </summary>
-        private const byte ActionMenuCommValue = 4;
-
-        private async Task<bool> AdvanceUntilStarterIsOutAsync(CancellationToken cancellationToken)
-        {
-            bot.RunRepeatMacro(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro));
-            try
-            {
-                DateTime started = DateTime.UtcNow;
-                DateTime deadline = started.AddMilliseconds(config.BattleWaitTimeoutMs);
-                bool seenOnField = false;
-
-                while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        if (!seenOnField && await bot.ReadUShortAsync(pointers.BattlePokemon) == expectedInternalSpecies)
-                        {
-                            seenOnField = true;
-                        }
-
-                        byte[] comm = await bot.ReadBytesAsync(pointers.BattleCommunication, 4);
-
-                        if (config.LogBattleStateProbe)
-                        {
-                            byte cursor = await bot.ReadByteAsync(pointers.ActionSelectionCursor);
-                            Console.WriteLine(
-                                $"[StarterHunt] probe t+{(int)(DateTime.UtcNow - started).TotalMilliseconds}ms " +
-                                $"onField={seenOnField} comm=[{string.Join(",", comm)}] cursor={cursor}");
-                        }
-
-                        // Both, not either: the species appears mid-intro, and the menu value alone
-                        // could in principle recur in a state where the party is not what we think.
-                        if (seenOnField && comm[1] == ActionMenuCommValue)
-                        {
-                            return true;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed ({ex.Message}).");
-                    }
-
-                    await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
-                }
-
-                // A cancelled wave lands here through the loop condition rather than through an
-                // await, which used to fall through into the starter read and come out as a
-                // refuse-to-reset error nothing cleaned up after. Cancellation is cancellation.
-                cancellationToken.ThrowIfCancellationRequested();
-                return seenOnField;
-            }
-            finally
-            {
-                bot.ClearMacro();
-            }
         }
 
         /// <summary>
@@ -392,8 +303,8 @@ namespace ShinyBotHunter.BotEvents
         {
             try
             {
-                byte count = await bot.ReadByteAsync((uint)(pointers.Anchor + pointers.PartySize));
-                byte[] head = await bot.ReadBytesAsync((uint)(pointers.Anchor + pointers.PartySlots), 32);
+                byte count = await bot.ReadByteAsync((uint)(bot.Addresses.Anchor + bot.Addresses.PartySize));
+                byte[] head = await bot.ReadBytesAsync((uint)(bot.Addresses.Anchor + bot.Addresses.PartySlots), 32);
                 return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
             }
             catch (Exception ex)
@@ -408,16 +319,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task FinishShinyAsync(GameState state, CancellationToken cancellationToken)
         {
-            await startMenu.SaveViaStartMenuAsync(
-                bot,
-                pointers,
-                saveMenuActionId: config.SaveMenuActionId,
-                saveConfirmMacro: config.SaveConfirmMacro,
-                menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
-                pollIntervalMs: config.BattlePollIntervalMs,
-                cancellationToken: cancellationToken);
-            await Task.Delay(config.SaveSettleMs, cancellationToken);
-            await bot.FlushSave();
+            await steps.SaveAfterShinyAsync(cancellationToken);
 
             // The save either produced this copy's file or it did not; saying "saved" on faith is how
             // a failed save went unnoticed until the shiny was gone.
@@ -465,7 +367,7 @@ namespace ShinyBotHunter.BotEvents
 
         private void RunMacro(string macroName)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, macroName));
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macroName));
         }
 
         /// <summary>

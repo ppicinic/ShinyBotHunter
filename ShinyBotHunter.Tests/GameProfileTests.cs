@@ -104,6 +104,14 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(RsProfile.NoTrainingAddresses, profile.TrainingRefusal!(RsPointerService.For("AXPJ")));
         }
 
+        [Fact]
+        public void RsProfileHasStarterHuntSteps()
+        {
+            GameProfile profile = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));
+
+            Assert.NotNull(profile.CreateStarterHuntSteps);
+        }
+
         [Theory]
         [InlineData(263, 0, false, true)]   // Zigzagoon
         [InlineData(264, 0, false, true)]   // Linoone

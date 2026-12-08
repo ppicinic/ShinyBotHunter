@@ -1,6 +1,6 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
@@ -12,16 +12,18 @@ namespace ShinyBotHunter.BotEvents
         private readonly StarterHuntEntry entry;
         private readonly StarterHuntConfig config;
         private readonly StarterHuntStateStore stateStore;
+        private readonly IStarterHuntSteps steps;
         private readonly string romDirectory;
         private readonly string bizHawkDirectory;
 
-        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, string romDirectory, string bizHawkDirectory)
+        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, IStarterHuntSteps steps, string romDirectory, string bizHawkDirectory)
         {
             this.bot = bot;
             this.context = context;
             this.entry = entry;
             this.config = config;
             this.stateStore = stateStore;
+            this.steps = steps;
             this.romDirectory = romDirectory;
             this.bizHawkDirectory = bizHawkDirectory;
         }
@@ -36,7 +38,7 @@ namespace ShinyBotHunter.BotEvents
             // is made first and the save written minutes later, so a run interrupted in between leaves
             // a copy with nothing behind it -- and treating that as ready means continuing a game that
             // was never started, which desyncs every macro after it instead of failing.
-            bool recordedSaveExists = await stateStore.IsSaveCreatedAsync(GameFlavor.RS, context.GameName);
+            bool recordedSaveExists = await stateStore.IsSaveCreatedAsync(bot.GameFlavor, context.GameName);
             string extension = context.RomExtension;
             string target = $"{romDirectory}{context.GameName}{extension}";
 
@@ -70,13 +72,10 @@ namespace ShinyBotHunter.BotEvents
                 Console.WriteLine($"[StarterHunt] {entry.RecordingName}: creating a new save on {context.GameName}.");
 
                 await launchAndWaitReady(cancellationToken);
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));
-                await bot.WaitForMacroAsync(cancellationToken);
-                await Task.Delay(config.SaveSettleMs, cancellationToken);
-                await bot.FlushSave();
+                await steps.MakeSaveAsync(cancellationToken);
                 await bot.DisposeAsync();
 
-                ushort? trainerId = Gen3SaveFile.ReadTrainerIdFromFile(SaveRamFile);
+                ushort? trainerId = steps.ReadTrainerId(SaveRamFile);
                 if (trainerId is null)
                 {
                     // The save is verified separately by the hunt itself; an unreadable trainer id
@@ -110,7 +109,7 @@ namespace ShinyBotHunter.BotEvents
 
             // Only now, once the save is actually on disk. Recording it earlier would make an
             // interrupted creation look complete.
-            await stateStore.MarkSaveCreatedAsync(GameFlavor.RS, context.GameName);
+            await stateStore.MarkSaveCreatedAsync(bot.GameFlavor, context.GameName);
             Console.WriteLine($"[StarterHunt] {entry.RecordingName}: save created on {context.GameName}.");
         }
 
@@ -142,7 +141,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     continue;
                 }
-                if (Gen3SaveFile.ReadTrainerIdFromFile(save) == trainerId)
+                if (steps.ReadTrainerId(save) == trainerId)
                 {
                     return Path.GetFileNameWithoutExtension(save);
                 }
