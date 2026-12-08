@@ -1,0 +1,8 @@
+{
+  "GameName": "DP",
+  "Name": "Lake Verity - Chimchar",
+  "Location": "334-static-390",
+  "Pokemon": [
+    { "Name": "Chimchar", "Amount": 1 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "GameName": "Pt",
+  "Name": "Route 201 - Chimchar",
+  "Location": "342-static-390",
+  "Pokemon": [
+    { "Name": "Chimchar", "Amount": 1 }
+  ]
+}

@@ -40,7 +40,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
 | `Level` | The Pokémon's level. |
 | `ShinyValue` | The shiny value. Below 8 means shiny. Stored as a signed number, so large values show as negative. |
 | `IsShiny` | `true` if the Pokémon is shiny and counts as one. A Gen 3 shiny that failed the PKHeX legality check is stored with `false`; its `ShinyValue` still shows it was shiny. |
-| `Game` | 0 is HeartGold or SoulSilver, 1 is Ruby or Sapphire. |
+| `Game` | 0 is HeartGold or SoulSilver, 1 is Ruby or Sapphire, 2 is Diamond or Pearl, 3 is Platinum. |
 | `Milestone` | The milestone the encounter was filed under. |
 | `GameFileName` | The game file that met it, or the recording name a starter hunt entry was given. |
 
@@ -107,7 +107,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    db.CaughtPokemon.find({ Phase: "YOUR MILESTONE" })
    ```
 
-   **Milestones.** Each record holds the game (`GameName`, `HGSS` or `RS`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), whether it is archived (`Archived`), the anchor set on it, absent when none (`Anchor`: the tile, the ranges and the facing), and at a headbutt place the tree picked per game file, absent when none (`Trees`: each game file with its tree's number in the place's list, counted from 0).
+   **Milestones.** Each record holds the game (`GameName`, `HGSS`, `RS`, `DP` or `Pt`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), whether it is archived (`Archived`), the anchor set on it, absent when none (`Anchor`: the tile, the ranges and the facing), and at a headbutt place the tree picked per game file, absent when none (`Trees`: each game file with its tree's number in the place's list, counted from 0).
 
    ```
    db.PhaseInfos.find()
