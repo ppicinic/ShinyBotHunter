@@ -61,6 +61,9 @@ namespace ShinyBotHunter.Games.Rs
 
         public ushort? ReadTrainerId(string saveRamFile) => Gen3SaveFile.ReadTrainerIdFromFile(saveRamFile);
 
+        /// <summary>Ruby and Sapphire's entries name no trainer, gender or rival, so every save is the one asked for.</summary>
+        public string? SaveDifference(string saveRamFile) => null;
+
         /// <summary>
         /// Holds B until the starter is out on the battlefield.
         ///
