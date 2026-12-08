@@ -75,6 +75,26 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
+        [InlineData("DP", "dp-party-slot1.bin", 0xB9D06DB8u)]
+        [InlineData("Pt", "pt-party-slot1.bin", 0x1E87716Cu)]
+        public void PartyBlock_ParsesToTheSpeciesAndPersonalityReadAtCapture(string flavor, string file, uint pid)
+        {
+            // Party slot 1 as read from memory with Turtwig out in the first battle (research doc, "Sweeps and replays
+            // for the macros (T5)").
+            var metadata = new PokemonMetadataService(null!);
+            metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
+            GameProfile profile = flavor == "DP" ? DpptProfile.CreateDp(metadata) : DpptProfile.CreatePt(metadata);
+            byte[] raw = File.ReadAllBytes(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", file));
+
+            var parsed = profile.Parser.Parse(raw);
+
+            Assert.NotNull(parsed);
+            Assert.False(parsed.IsCorrupt);
+            Assert.Equal(387, parsed.Species);
+            Assert.Equal(pid, parsed.PID);
+        }
+
+        [Theory]
         [InlineData("DP", "Turtwig")]
         [InlineData("DP", "Chimchar")]
         [InlineData("DP", "Piplup")]
