@@ -85,9 +85,13 @@ export function shinyPidKeepingLow(pid: number, tid: number, sid: number): numbe
   return (((tid ^ sid ^ lo ^ k) << 16) | lo) >>> 0
 }
 
-/** The record with newPid: checksum recomputed, blocks re-shuffled for newPid and re-encrypted, extension re-encrypted. */
-export function rewritePid(raw: Buffer, newPid: number): Buffer {
+/**
+ * The record with newPid: checksum recomputed, blocks re-shuffled for newPid and re-encrypted, extension re-encrypted.
+ * `ivWord`, when given, is written into block B (+0x10) first, so the checksum covers it.
+ */
+export function rewritePid(raw: Buffer, newPid: number, ivWord?: number): Buffer {
   const plain = plainBlocks(raw)
+  if (ivWord !== undefined) plain.writeUInt32LE(ivWord >>> 0, 32 + 0x10)
   const extension = crypt(raw.subarray(EXTENSION, MON_SIZE), raw.readUInt32LE(0))
   const checksum = sum16(plain)
   const order = PERM[shuffleOf(newPid)]
