@@ -19,7 +19,9 @@ namespace ShinyBotHunter.Games.Dppt
         private const int MissedContinues = 3;
 
         // The save after a shiny (FR-18). A press whose snapshot has not changed within DropWindow was dropped and is sent
-        // once more (rule 16); every wait there runs out after SaveStale of nothing new. The emulator may change both (#781).
+        // once more (rule 16); every wait there runs out after SaveStale of nothing new. On the emulator X, Down and Up change
+        // the snapshot on their last held frame, and the longest unchanged stretch is the write, 5.8 s (research doc, "The
+        // save after a shiny").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
 
