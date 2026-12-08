@@ -1,9 +1,10 @@
 ﻿using System.Text.Json;
+using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.BotEvents
 {
     /// <summary>
-    /// Operator-editable settings for the Ruby/Sapphire starter hunt.
+    /// Operator-editable settings for the soft-reset starter hunt, one file per flavor.
     ///
     /// Follows the same shape as <see cref="EggHuntConfig"/>: loaded from disk and validated when the
     /// event is constructed, so a bad value surfaces as a refused start rather than as an emulator
@@ -12,6 +13,15 @@ namespace ShinyBotHunter.BotEvents
     public class StarterHuntConfig
     {
         public const string DefaultPath = "./Configs/Events/RsStarterHunt.json";
+
+        /// <summary>The settings file a flavor's hunt loads at Start.</summary>
+        public static string PathFor(GameFlavor flavor) => flavor switch
+        {
+            GameFlavor.RS => DefaultPath,
+            GameFlavor.DP => "./Configs/Events/DpStarterHunt.json",
+            GameFlavor.Pt => "./Configs/Events/PtStarterHunt.json",
+            _ => throw new ArgumentOutOfRangeException(nameof(flavor), flavor, "No soft-reset starter hunt settings for this flavor."),
+        };
 
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
         public string CreateSaveMacro { get; set; } = "CreateNewSave";

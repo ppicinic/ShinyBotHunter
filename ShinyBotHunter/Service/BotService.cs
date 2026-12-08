@@ -177,7 +177,8 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"Emulators must be between 1 and {budget} for {firstRom.Console}.");
             }
 
-            var hunt = new MultiStarterHuntEvent(entries, args.PhaseName, requested, budget, StarterHuntConfig.Load(), provider);
+            GameFlavor huntFlavor = firstRom!.Flavor!.Value;
+            var hunt = new MultiStarterHuntEvent(entries, args.PhaseName, requested, budget, huntFlavor, StarterHuntConfig.Load(StarterHuntConfig.PathFor(huntFlavor)), provider);
 
             // The shared state is what the dashboard reads: the event holds it at Waiting while a
             // shiny is parked, which is what surfaces Resume.
