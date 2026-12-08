@@ -552,6 +552,45 @@ The Up at 974 moves the tile y from 845 to 844, and the 16.16 y at `RunWatchY` f
 
 No Diamond `SelectStarter…` macro is written. That is the owner's decision; one list per gender would fit, as the rows above show.
 
+### Replays (Platinum)
+
+Every replay used the repo's own macro strings, compiled from the YAML.
+
+| Replay | What it is | `Pt-W7` | `Pt-A1` |
+|---|---|---|---|
+| Frame replay, unthrottled Lua | Starts 0, 1, 37 or 263 frames into the field before the reset; the random wait set to 0, 120, 61 and 7; 240 idle frames after the reset hold (`SoftResetSettleMs`); 0, 8 or 15 frames between the first free to move and the starter macro. Per starter: 12 attempts | 36 of 36 | 36 of 36 |
+| Normal speed over ApiHawk, in the bot's order | SoftReset; 4 s; ContinueGameWithRandom; free to move on the anchor, polled every 250 ms; `SelectStarter…`; battle app with one Pokémon; battle menu with no press; species read. 4 Turtwig, 3 Chimchar, 3 Piplup | 10 of 10 | 10 of 10 |
+| Launch Bot + Continue (FR-22) | Launch; main window; 5 s; a read that answers; 4 s; `ContinueGame`; free to move on the anchor within 10 s | – | 3 of 3 |
+
+Results of the normal-speed run:
+
+- Every cycle had the wanted species and a different personality value.
+- Each cycle took 69 to 71 s.
+- The battle app opened about 2.2 s after the macro ended.
+- The battle menu came up about 11 s later, with no press.
+
+Results of the frame replay:
+
+- The battle app opened 119 to 120 frames after the macro's last press.
+- The field system pointer went invalid 55 frames after the reset hold began. That is `SoftReset`'s end state; no other byte marks a reset.
+- `ContinueGame`'s title presses: the top application's state goes 1 → 0 at the first, 3 → 4 at the second, and at the third the top application is replaced as the save loads.
+
+Earlier runs:
+
+- An unthrottled copy of the ApiHawk run also gave 10 of 10 on each save. It is not counted: the config copy had been saved unthrottled by a Lua run.
+- Diamond: Launch Bot + Continue gave 3 of 3 on `D-A1`. SoftReset, 4 s, then `ContinueGameWithRandom` reached free to move on the anchor 5 of 5 times on `D-W7`, and also on `Pt-W7`.
+
+### Party block fixtures (FR-3)
+
+The 236 bytes at `[Anchor] + PartySlots` were read with Turtwig out in the first battle and the battle menu up. Each is decoded with the spike's own unshuffle, which is independent of `HgssPokemonParser`.
+
+| Game | Save | Starter | Species | PID | File |
+|---|---|---|---|---|---|
+| Diamond | `D-W7` | Turtwig, picked by replaying the swept chain in Lua | 387 | `B9D06DB8` | `ShinyBotHunter.Tests/Fixtures/dp-party-slot1.bin` |
+| Platinum | `Pt-W7` | Turtwig, normal-speed cycle 1 | 387 | `1E87716C` | `ShinyBotHunter.Tests/Fixtures/pt-party-slot1.bin` |
+
+The emulator's own frame at the Diamond capture shows "Go! TURTWIG!".
+
 ### The text printer byte (finding for `DpptStateReader`)
 
 - **Slot 0 is the field message's slot.** At every field message, slot 0 of the eight text printer slots is the only one filled, and it is empty while no message is up.
