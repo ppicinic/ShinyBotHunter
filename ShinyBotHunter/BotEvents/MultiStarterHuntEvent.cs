@@ -34,6 +34,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly IReadOnlyList<StarterHuntEntry> queue;
         private readonly string milestone;
         private readonly int emulatorBudget;
+        private readonly GameFlavor flavor;
 
         private sealed record ParkedShiny(
             string Starter, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
@@ -55,12 +56,13 @@ namespace ShinyBotHunter.BotEvents
         public PokemonData? Result { get; private set; }
 
         public MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue, string milestone,
-            int emulatorsPerWave, int emulatorBudget, StarterHuntConfig config, IServiceProvider provider)
+            int emulatorsPerWave, int emulatorBudget, GameFlavor flavor, StarterHuntConfig config, IServiceProvider provider)
         {
             this.queue = queue;
             this.milestone = milestone;
             this.emulatorsPerWave = emulatorsPerWave;
             this.emulatorBudget = emulatorBudget;
+            this.flavor = flavor;
             this.config = config;
             this.provider = provider;
             this.botFactory = provider.GetRequiredService<BotFactory>();
@@ -85,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
             }
 
             sharedState = state;
-            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(GameFlavor.RS, milestone);
+            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
             ReportAndClearStalePending(progress);
             await stateStore.SaveAsync(progress);
 
@@ -136,7 +138,7 @@ namespace ShinyBotHunter.BotEvents
 
             // Never allocate a copy that is retired (its save is a caught shiny) or parked (its save
             // will be). This is the property the whole registry exists for.
-            IReadOnlyList<string> retired = await stateStore.GetRetiredCopiesAsync(GameFlavor.RS);
+            IReadOnlyList<string> retired = await stateStore.GetRetiredCopiesAsync(flavor);
             List<string> unavailable;
             lock (gate) { unavailable = retired.Concat(parked.Select(p => p.CopyHandle)).ToList(); }
             List<int> copyIds = StarterHuntStateStore.AllocateCopyIds(entry.RomHandle, waveSize, unavailable);
@@ -232,7 +234,7 @@ namespace ShinyBotHunter.BotEvents
                 // over a serialization error.
                 try
                 {
-                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(GameFlavor.RS, milestone);
+                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
                     progress.PendingShinies.Add(new PendingShiny
                     {
                         Starter = entry.Starter,
@@ -286,9 +288,9 @@ namespace ShinyBotHunter.BotEvents
             await oldest.Hunt.ExecuteWithResultAsync(oldest.HuntState, CancellationToken.None);
 
             // The copy's save file is now the shiny. From this moment it may never host a hunt.
-            await stateStore.RetireCopyAsync(GameFlavor.RS, oldest.CopyHandle);
+            await stateStore.RetireCopyAsync(flavor, oldest.CopyHandle);
             PokemonData? caught = oldest.HuntState.TargetPokemon?.PokemonData;
-            await stateStore.MarkStarterCompletedAsync(GameFlavor.RS, milestone, new CompletedFind
+            await stateStore.MarkStarterCompletedAsync(flavor, milestone, new CompletedFind
             {
                 Starter = oldest.Starter,
                 CopyHandle = oldest.CopyHandle,
@@ -297,7 +299,7 @@ namespace ShinyBotHunter.BotEvents
                 Species = caught?.Species ?? 0,
                 CaughtUtc = DateTime.UtcNow,
             });
-            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(GameFlavor.RS, milestone);
+            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
             progress.PendingShinies.RemoveAll(p => string.Equals(p.RomHandle, oldest.CopyHandle, StringComparison.OrdinalIgnoreCase));
             await stateStore.SaveAsync(progress);
 

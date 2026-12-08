@@ -77,7 +77,8 @@ namespace ShinyBotHunter.Games.Rs
             isPickupMember: HasPickupAbility,
             createPickupVisit: (provider, bot) => new RsPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<PickupTally>()),
             rates: RsRates.Compute,
-            milestones: milestones);
+            milestones: milestones,
+            createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>()));
 
         // The species with Pickup and the slot that holds it (docs/research/rs-pickup.md); Ability is the Gen 3 ability slot.
         private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch

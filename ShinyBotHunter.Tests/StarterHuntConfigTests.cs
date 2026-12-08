@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Macro;
 
@@ -108,6 +109,64 @@ namespace ShinyBotHunter.Tests
             };
 
             Assert.Throws<InvalidOperationException>(() => config.Validate());
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, 60000)]
+        [InlineData(GameFlavor.Pt, 90000)]
+        public void ShippedFlavorConfigLoadsAndValidates(GameFlavor flavor, int battleWaitTimeoutMs)
+        {
+            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
+
+            Assert.Equal(new[] { "Chimchar", "Piplup", "Turtwig" }, config.StarterMacros.Keys.Order());
+            Assert.Equal(4, config.SaveMenuActionId);
+            Assert.Equal(battleWaitTimeoutMs, config.BattleWaitTimeoutMs);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public void FlavorConfigHasNoKeyRsLacks(GameFlavor flavor)
+        {
+            HashSet<string> rsKeys = TopLevelKeys(StarterHuntConfig.DefaultPath);
+
+            HashSet<string> keys = TopLevelKeys(StarterHuntConfig.PathFor(flavor));
+
+            Assert.Subset(rsKeys, keys);
+            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe" })
+            {
+                Assert.DoesNotContain(dropped, keys);
+            }
+        }
+
+        [Fact]
+        public void PathFor_RsIsTheDefaultFile()
+        {
+            Assert.Equal(StarterHuntConfig.DefaultPath, StarterHuntConfig.PathFor(GameFlavor.RS));
+        }
+
+        [Fact]
+        public void BadFlavorFileIsRejectedNamingThePath()
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"PtStarterHunt-{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, File.ReadAllText(StarterHuntConfig.PathFor(GameFlavor.Pt))
+                .Replace("\"BattleWaitTimeoutMs\": 90000", "\"BattleWaitTimeoutMs\": 0"));
+            try
+            {
+                var ex = Assert.Throws<InvalidOperationException>(() => StarterHuntConfig.Load(path));
+
+                Assert.Contains(path, ex.Message);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        private static HashSet<string> TopLevelKeys(string path)
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
+            return document.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet();
         }
     }
 }
