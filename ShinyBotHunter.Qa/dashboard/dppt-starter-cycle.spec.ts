@@ -108,8 +108,10 @@ async function huntStarter(admin: Page, pages: Record<string, Page>, starter: St
   await cancelHunt(card)
   await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the Cancel', timeout: MINUTE }).toBe(false)
 
-  // FR-12: free on the anchor, then the battle opening, then the menu, on the first attempt.
-  const free = trace.indexOf(`FieldFree (${ANCHOR.map}, ${ANCHOR.x}, ${ANCHOR.y})`)
+  // FR-12: free to move on the anchor's map, then the battle opening, then the menu, on the first attempt. A read takes
+  // about 100 ms and free on the anchor tile lasts a few frames, so the first free seen can be on a later tile of the walk
+  // (Diamond, Piplup, 2026-12-09: FieldTask on the anchor, then FieldFree on the tile above).
+  const free = trace.findIndex((t) => t.startsWith(`FieldFree (${ANCHOR.map}, `))
   const opening = trace.findIndex((t, i) => i > free && t === 'BattleStarting')
   const menu = trace.findIndex((t, i) => i > opening && t === 'BattleMenu')
   expect(free >= 0 && opening > free && menu > opening, `FR-12's order on the first ${starter} attempt: ${trace.join(' > ')}`).toBe(true)
@@ -165,7 +167,8 @@ test(`${VARIANT}-starter-cycle: 30 attempts, 10 per starter, from the staged sav
     // NFR-1: from the read before the reset (attempt n - 1's legality line) to the starter out (attempt n's times line).
     const intervals = attempts.flatMap((a, i) => (i % PER_STARTER === 0 ? [] : [(a.timesAt - attempts[i - 1].legalityAt) / 1000]))
     step(`NFR-1: ${intervals.length} reset-to-out intervals (s): ${JSON.stringify(intervals.map((v) => Math.round(v * 10) / 10))}; median ${median(intervals).toFixed(1)}`)
-    expect(median(intervals), `NFR-1: the median reset to the starter out on ${G.flavor}, in seconds`).toBeLessThan(G.limit)
+    // Soft: a miss fails the run at its end, after the save, shutdown and encounter checks below have run.
+    expect.soft(median(intervals), `NFR-1: the median reset to the starter out on ${G.flavor}, in seconds`).toBeLessThan(G.limit)
 
     // No save in-game: the copy's SaveRAM is the staged one.
     expect(sha256(saveOf(COPY)), `${COPY}'s SaveRAM changed`).toBe(staged)
