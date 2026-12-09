@@ -856,8 +856,12 @@ namespace ShinyBotHunter.Service
                 var resumeState = new GameState { Profile = profiles.Get(GameFlavor.RS), BotService = this, Target = new ShinyTarget() };
                 resumeState.State.Push(EventState.Resume);
                 await multiHunt.ExecuteWithResultAsync(resumeState, CancellationToken.None);
-                await RefreshDashboardState();
-                return GetBotDashboardState();
+                Dictionary<int, EmulatorState> state = GetBotDashboardState();
+                // The hunt's teardown removes its entry only once it takes the gate this request holds, so the entry is still
+                // here; an answer carrying it can land after the teardown's push and leave a card for a hunt that is gone (#819).
+                if (multiHunt.QueueFinished) state.Remove(pos);
+                await hubContext.Clients.All.ReceiveDashboardState(state);
+                return state;
             }
             slots.Entries[pos].GameState!.SwapState(EventState.Resume);
             runner.StartEvent(pos, slots.Entries[pos], slots.Entries[pos].Event!, slots.Entries[pos].GameState!, slots.Entries[pos].GetName(pos), removeWhenDone: false);
