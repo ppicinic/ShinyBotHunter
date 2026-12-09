@@ -62,10 +62,6 @@
   "StarterReadTimeoutMs": 20000,
   "StarterReadPollIntervalMs": 500,
 
-  // Settle once it is on the field: the species appears slightly before the sprite finishes
-  // arriving. Set to 0 once the hunt is trusted.
-  "StarterOnFieldSettleMs": 1000,
-
   // Start-menu entry id for SAVE. Derived from the menu action order in the decompilation; kept
   // here because a wrong value must be correctable without a rebuild. The bot reads the live menu
   // and fails naming what it found rather than pressing blindly if this id is not present.

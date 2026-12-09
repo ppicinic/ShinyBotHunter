@@ -39,12 +39,6 @@
   // one adds no coverage the first did not already have.
   "SaveTrainerIdRetries": 10,
 
-  // Settle after it responds, covering the rest of the boot before the first press.
-  "LaunchSettleMs": 5000,
-
-  // Settling time after a soft reset before the continue macro is sent.
-  "SoftResetSettleMs": 4000,
-
   // Safety pause after saving, so SaveRAM is flushed before anything closes the emulator.
   "SaveSettleMs": 10000,
 
@@ -52,9 +46,6 @@
   // not an expected wait.
   "StarterReadTimeoutMs": 20000,
   "StarterReadPollIntervalMs": 500,
-
-  // Wait once the starter is out in the battle, before party slot 1 is read.
-  "StarterOnFieldSettleMs": 1000,
 
   // Start-menu entry id for SAVE. The bot reads the menu's live entries and moves the cursor to this
   // one, since the menu gains POKéMON after the first battle.

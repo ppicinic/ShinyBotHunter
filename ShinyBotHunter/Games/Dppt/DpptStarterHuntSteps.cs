@@ -18,6 +18,15 @@ namespace ShinyBotHunter.Games.Dppt
         // The continue is run again after a missed one up to this many times in a row; the next miss stops (FR-15).
         private const int MissedContinues = 3;
 
+        // The reset's gate (research doc, "Gates in place of the settles (#807)"): from any start state, [Anchor] does not
+        // read from 44 to 46 frames after the hold begins, for 140 (Diamond) to 161 (Platinum) frames. The title screen
+        // restarting by itself also leaves it unread, for 3 frames only. So the gate is two failed reads in a row,
+        // ResetPoll apart: at least 3 frames apart down to 12 frames a second, too far apart for both to fall in a
+        // restart, and many times inside a reset. No failed pair within ResetStale of the macro's end means the reset
+        // was not taken.
+        private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
+        private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
+
         // The save after a shiny (FR-18). A press whose snapshot has not changed within DropWindow was dropped and is sent
         // once more (rule 16); every wait there runs out after SaveStale of nothing new. On the emulator X, Down and Up change
         // the snapshot on their last held frame, and the longest unchanged stretch is the write, 5.8 s (research doc, "The
@@ -28,7 +37,7 @@ namespace ShinyBotHunter.Games.Dppt
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
 
-        // Diamond and Pearl's macro from the anchor tile to the briefcase, with the entry's TrainerGender added.
+        // Diamond and Pearl's macro from the anchor tile to the last lake box, with the entry's TrainerGender added.
         private const string SceneToStarterPick = "SceneToStarterPick";
 
         private const string X = "H.X.4";
@@ -57,8 +66,8 @@ namespace ShinyBotHunter.Games.Dppt
             => TakeStarterAsync(species, AnchorStale, cancellationToken);
 
         /// <summary>
-        /// FR-13's steps 1 to 5 up to the read: the continue, free to move on the anchor tile, the entry's macro and its
-        /// check (the battle open with one Pokémon in the party), the battle menu with the starter out, the settle. Nothing
+        /// FR-13's steps 1 to 4: the continue, free to move on the anchor tile, the entry's macro and its
+        /// check (the battle open with one Pokémon in the party), the battle menu with the starter out. Nothing
         /// is pressed after the macro. Never returns false: every wait that runs out with a Pokémon in the party throws,
         /// naming the screen, and only a missed continue (an empty party at the anchor wait) resets.
         /// </summary>
@@ -115,8 +124,7 @@ namespace ShinyBotHunter.Games.Dppt
                     Console.WriteLine(
                         $"[StarterHunt] {copy}: the continue missed the anchor tile {anchorTile}; the game stayed {timeout.Last}. " +
                         $"Soft reset {miss} of {MissedContinues - 1}.");
-                    bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-                    await Task.Delay(config.SoftResetSettleMs, cancellationToken);
+                    await SoftResetAsync(cancellationToken);
                 }
             }
             TimeSpan atAnchor = sinceContinue.Elapsed;
@@ -162,9 +170,41 @@ namespace ShinyBotHunter.Games.Dppt
             Console.WriteLine(
                 $"[StarterHunt] {copy}: {entry.Starter} anchor {atAnchor.TotalSeconds:F1} s, given {atGiven.TotalSeconds:F1} s, " +
                 $"out {atOut.TotalSeconds:F1} s after the continue.");
-            await Task.Delay(config.StarterOnFieldSettleMs, cancellationToken);
             return true;
         }
+
+        public Task SoftResetAsync(CancellationToken cancellationToken)
+            => SoftResetAsync(ResetStale, cancellationToken);
+
+        /// <summary>SoftReset, then the gate above. A reset that is not taken stops, naming the screen; there is no retry.</summary>
+        internal async Task SoftResetAsync(TimeSpan stale, CancellationToken cancellationToken)
+        {
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
+            await bot.WaitForMacroAsync(cancellationToken);
+            Stopwatch sinceMacro = Stopwatch.StartNew();
+            bool failedBefore = false;
+            while (true)
+            {
+                ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
+                bool failed = read.Status != ChainBlockStatus.Ok;
+                if (failed && failedBefore) return;
+                if (sinceMacro.Elapsed >= stale)
+                {
+                    throw new InvalidOperationException(
+                        $"{bot.GameFileName}: sent SoftReset; [Anchor] still read {read.Status} {stale.TotalSeconds:F0} s later, " +
+                        $"so the reset was not taken. The game is {await bot.State.ReadAsync(cancellationToken)}.");
+                }
+                failedBefore = failed;
+                await Task.Delay(ResetPoll, cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// No wait: from power-on the copyright screen takes A from frame 522 (Platinum) or 500 (Diamond), under the
+        /// continue's first wait of 564 or 544 frames counted from the read that answers (research doc, "Gates in place of
+        /// the settles (#807)").
+        /// </summary>
+        public Task AfterLaunchAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
             => SaveAfterShinyAsync(saveRamFile, DropWindow, SaveStale, cancellationToken);

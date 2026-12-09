@@ -47,6 +47,19 @@ namespace ShinyBotHunter.Games.Rs
             return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), cancellationToken);
         }
 
+        public async Task AfterLaunchAsync(CancellationToken cancellationToken)
+        {
+            // Running, but mid-boot. The settle covers the rest of the intro before the first
+            // macro press, which is what the recorded timings assume.
+            await Task.Delay(config.LaunchSettleMs, cancellationToken);
+        }
+
+        public async Task SoftResetAsync(CancellationToken cancellationToken)
+        {
+            RunMacro(config.SoftResetMacro);
+            await Task.Delay(config.SoftResetSettleMs, cancellationToken);
+        }
+
         public async Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
         {
             await startMenu.SaveViaStartMenuAsync(

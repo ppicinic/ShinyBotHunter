@@ -125,7 +125,7 @@ namespace ShinyBotHunter.Tests
         }
 
         // Each press moves to the next stage; in a stage each read takes the next snapshot, the last repeating. The party
-        // count read answers the stage's count.
+        // count read answers the stage's count; a count of -1 is [Anchor] not reading, as after a soft reset.
         private sealed class StagedReader((int Count, GameSnapshot[] Snapshots)[] stages) : IGameStateReader
         {
             private int stage = -1;
@@ -151,8 +151,6 @@ namespace ShinyBotHunter.Tests
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
             config.BattleWaitTimeoutMs = 50;
-            config.StarterOnFieldSettleMs = 0;
-            config.SoftResetSettleMs = 1;
             return config;
         }
 
@@ -181,7 +179,9 @@ namespace ShinyBotHunter.Tests
                 ChainBlocks = blocks =>
                 {
                     countReads.Add(blocks);
-                    return [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)reader.Count])];
+                    return [reader.Count < 0
+                        ? new ChainBlockResult(ChainBlockStatus.NullPointer, 0, [])
+                        : new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)reader.Count])];
                 },
             };
             bot.State = reader;
@@ -235,7 +235,7 @@ namespace ShinyBotHunter.Tests
         public async Task EmptyPartyAtTheAnchorWait_SoftResetsAndRetries()
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
-                Stage(0, Title), Stage(0, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
+                Stage(0, Title), Stage(-1, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
             bool seen = await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
 
@@ -248,7 +248,7 @@ namespace ShinyBotHunter.Tests
         public async Task AnchorWaitWithCountZeroOnTheField_SoftResetsAndRetries()
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
-                Stage(0, Talking), Stage(0, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
+                Stage(0, Talking), Stage(-1, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
             await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
 
@@ -260,7 +260,7 @@ namespace ShinyBotHunter.Tests
         public async Task ThreeMissedContinuesInARow_Stop()
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
-                Stage(0, Title), Stage(0, Title), Stage(0, Title), Stage(0, Title), Stage(0, Title));
+                Stage(0, Title), Stage(-1, Title), Stage(0, Title), Stage(-1, Title), Stage(0, Title));
 
             var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
 
@@ -359,6 +359,63 @@ namespace ShinyBotHunter.Tests
             await steps.TakeStarterAsync(387, Stale, CancellationToken.None);
 
             Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarterTurtwig")], pressed);
+        }
+
+        // The reset alone: each [Anchor] read takes the next status, the last repeating; the snapshot is always `at`.
+        private static (DpptStarterHuntSteps Steps, List<string> Pressed) Reset(GameSnapshot at, params ChainBlockStatus[] reads)
+        {
+            var queue = new Queue<ChainBlockStatus>(reads);
+            var pressed = new List<string>();
+            var reader = new StagedReader([Stage(0, at)]);
+            reader.Advance();
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            {
+                Pressed = pressed.Add,
+                ChainBlocks = _ =>
+                {
+                    ChainBlockStatus status = queue.Count > 1 ? queue.Dequeue() : queue.Peek();
+                    return [new ChainBlockResult(status, 0, status == ChainBlockStatus.Ok ? [1] : [])];
+                },
+            };
+            bot.State = reader;
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt)), pressed);
+        }
+
+        private static readonly TimeSpan ResetStale = TimeSpan.FromMilliseconds(600);
+
+        [Fact]
+        public async Task SoftReset_AnchorUnreadOnTwoReadsInARow_Returns()
+        {
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok, ChainBlockStatus.OutOfRange, ChainBlockStatus.NullPointer);
+
+            await steps.SoftResetAsync(ResetStale, CancellationToken.None);
+
+            Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
+        }
+
+        // The title screen restarting by itself leaves [Anchor] unread for 3 frames: one read, not a reset.
+        [Fact]
+        public async Task SoftReset_OneUnreadRead_IsNotAReset()
+        {
+            var (steps, pressed) = Reset(Title, ChainBlockStatus.Ok, ChainBlockStatus.NullPointer, ChainBlockStatus.Ok);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(ResetStale, CancellationToken.None));
+
+            Assert.Contains("the reset was not taken", stop.Message);
+            Assert.Contains("Transitioning", stop.Message);
+            Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
+        }
+
+        [Fact]
+        public async Task SoftReset_NotTaken_StopsNamingTheScreen()
+        {
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(ResetStale, CancellationToken.None));
+
+            Assert.Contains("BattleMenu", stop.Message);
+            Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
         }
 
         // The save after a shiny, on Platinum with the spike's save as the file before. When SaveGame is sent, the file after
