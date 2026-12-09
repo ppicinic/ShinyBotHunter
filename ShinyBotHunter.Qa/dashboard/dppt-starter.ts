@@ -446,6 +446,12 @@ export async function readParty(flavor: Flavor): Promise<{ count: number; raw: B
   return { count, raw: await readMemory(anchor + p.partySlots, MON_SIZE), addr: anchor + p.partySlots }
 }
 
+/** Slot 1's PID as the legality line prints it; null while the anchor is not set. */
+export async function partyPid(flavor: Flavor): Promise<string | null> {
+  const party = await readParty(flavor)
+  return party ? hex8(decodeMon(party.raw).pid) : null
+}
+
 /** The save data's map and tile: [Anchor] + MapAndTileOffset, u32 map, 4 bytes skipped, i32 x, i32 y; null with no anchor. */
 export async function readTile(flavor: Flavor): Promise<Tile | null> {
   const anchor = await readU32(POINTERS[flavor].anchor)

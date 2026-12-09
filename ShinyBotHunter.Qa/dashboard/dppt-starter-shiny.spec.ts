@@ -21,7 +21,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { emuHawkRunning, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, dpptVariant, encountersSince, failOnHuntStop, followEmulator, forceShiny, HUNTING, LEGALITY, NOT_FEMALE,
-  PARK_LINE, PARKED, parseLegality, parseTimes, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
+  PARK_LINE, PARKED, parseLegality, parseTimes, partyPid, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
   RESUMING, SAVED_COUNTERS, SAVED_ON, SAVED_RECORDED, saveOnDisk, SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, TIMES,
   waitHunt, type Flavor, type Starter
 } from './dppt-starter'
@@ -91,6 +91,13 @@ async function parkAndResume(card: Locator, pages: Record<string, Page>, milesto
   const tile = await playBattleAndScene(G.flavor)
   step(`the scene ended free to move on ${JSON.stringify(tile)}`)
   await shotAll('03-played', pages)
+  // The battle works on its own copy of the party, taken before the rewrite, and writes it back at its end: on the first
+  // run (Diamond, 2026-12-09) the saved record had the old PID. The rewrite is done again, so the record saved is the shiny.
+  const back = await partyPid(G.flavor)
+  if (back !== newPid) {
+    step(`slot 1 reads PID ${back} after the battle, not ${newPid}: rewriting it again`)
+    expect((await forceShiny(G.flavor, SPECIES[G.starter], from, MINUTE, G.male)).newPid, 'the second rewrite's PID').toBe(newPid)
+  }
   const caughtBefore = caught(milestone, newPid)
   await run.click()
   step('Resume run after the scene')
