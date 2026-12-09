@@ -173,6 +173,8 @@ export function TopLevelActionForm({
       </div>
       {feedback}
 
+      {action.requiredParameters?.map((param) => renderTopField(param))}
+      {shownConditionals.map((cp) => renderTopField(cp.name))}
       {showLegs && actionLegs.map((leg, legIndex) => {
         const legSchema = action.legParameters!
         const games = boxGames(action, params, allGames)
@@ -246,8 +248,6 @@ export function TopLevelActionForm({
         )
       })}
 
-      {action.requiredParameters?.map((param) => renderTopField(param))}
-      {shownConditionals.map((cp) => renderTopField(cp.name))}
       {action.optionalParameters && action.optionalParameters.length > 0 && (
         <div className="pt-1 border-t border-slate-700/30">
           <span className="text-xs text-slate-600">Optional</span>
