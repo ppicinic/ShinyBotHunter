@@ -1,0 +1,61 @@
+# From free to move on the lakefront tile, for a boy: the step up and 26 lake boxes (Dawn's line takes two), 27 presses, up to the last
+# lake A. The steps join it in front of the starter's SelectStarter macro and send them as one press list. Swept
+# frames + 5 from the first free-to-move frame, the later of `D-A1` (1 letter) and `D-B7` (7 letters):
+# docs/research/dppt-starter.md, "Diamond and Pearl: one list per gender (T5c)".
+name: SceneToStarterPickBoy
+flavor: DP
+steps:
+  - W.5
+  - H.Up.12
+  - W.97
+  - H.A.4
+  - W.264
+  - H.A.4
+  - W.278
+  - H.A.4
+  - W.15
+  - H.A.4
+  - W.49
+  - H.A.4
+  - W.63
+  - H.A.4
+  - W.47
+  - H.A.4
+  - W.49
+  - H.A.4
+  - W.143
+  - H.A.4
+  - W.61
+  - H.A.4
+  - W.53
+  - H.A.4
+  - W.49
+  - H.A.4
+  - W.65
+  - H.A.4
+  - W.329
+  - H.A.4
+  - W.241
+  - H.A.4
+  - W.247
+  - H.A.4
+  - W.191
+  - H.A.4
+  - W.67
+  - H.A.4
+  - W.45
+  - H.A.4
+  - W.25
+  - H.A.4
+  - W.67
+  - H.A.4
+  - W.241
+  - H.A.4
+  - W.65
+  - H.A.4
+  - W.75
+  - H.A.4
+  - W.111
+  - H.A.4
+  - W.49
+  - H.A.4

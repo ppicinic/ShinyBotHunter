@@ -1,0 +1,14 @@
+# After SceneToStarterPickBoy or SceneToStarterPickGirl, in the same press list: the briefcase text, one Right to the middle ball,
+# YES. No press after YES; the wild battle opens by itself. Swept frames + 5, the same on all four saves:
+# docs/research/dppt-starter.md, "Diamond and Pearl: one list per gender (T5c)".
+name: SelectStarterChimchar
+flavor: DP
+steps:
+  - W.304
+  - H.A.4
+  - W.47
+  - H.Right.4
+  - W.5
+  - H.A.4
+  - W.20
+  - H.A.4

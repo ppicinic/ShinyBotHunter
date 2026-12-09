@@ -1,0 +1,59 @@
+# From free to move on the lakefront tile, for a girl: the step up and 25 lake boxes, 26 presses, up to the last
+# lake A. The steps join it in front of the starter's SelectStarter macro and send them as one press list. Swept
+# frames + 5 from the first free-to-move frame, the later of `D-W7` (7 letters) and `D-Gx` (1 letter):
+# docs/research/dppt-starter.md, "Diamond and Pearl: one list per gender (T5c)".
+name: SceneToStarterPickGirl
+flavor: DP
+steps:
+  - W.5
+  - H.Up.12
+  - W.97
+  - H.A.4
+  - W.264
+  - H.A.4
+  - W.280
+  - H.A.4
+  - W.51
+  - H.A.4
+  - W.63
+  - H.A.4
+  - W.47
+  - H.A.4
+  - W.51
+  - H.A.4
+  - W.137
+  - H.A.4
+  - W.43
+  - H.A.4
+  - W.53
+  - H.A.4
+  - W.49
+  - H.A.4
+  - W.65
+  - H.A.4
+  - W.329
+  - H.A.4
+  - W.215
+  - H.A.4
+  - W.247
+  - H.A.4
+  - W.191
+  - H.A.4
+  - W.67
+  - H.A.4
+  - W.45
+  - H.A.4
+  - W.25
+  - H.A.4
+  - W.67
+  - H.A.4
+  - W.241
+  - H.A.4
+  - W.65
+  - H.A.4
+  - W.75
+  - H.A.4
+  - W.111
+  - H.A.4
+  - W.49
+  - H.A.4

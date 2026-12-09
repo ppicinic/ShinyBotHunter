@@ -28,6 +28,9 @@ namespace ShinyBotHunter.Games.Dppt
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
 
+        // Diamond and Pearl's macro from the anchor tile to the briefcase, with the entry's TrainerGender added.
+        private const string SceneToStarterPick = "SceneToStarterPick";
+
         private const string X = "H.X.4";
         private const string Down = "H.Down.4";
         private const string Up = "H.Up.4";
@@ -66,6 +69,16 @@ namespace ShinyBotHunter.Games.Dppt
             string copy = bot.GameFileName;
             string continueMacro = MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro);
             string starterMacro = config.MacroForStarter(entry.Starter);
+            string starterPresses = MacroRegistry.Instance.GetMacro(bot.GameFlavor, starterMacro);
+            if (bot.GameFlavor == GameFlavor.DP)
+            {
+                // Diamond and Pearl's scene before the pick is one box longer for a boy (Dawn's line takes two boxes), so it
+                // is a macro per gender, run in front of the starter's in one press list: a second macro sent would replace
+                // the first (research doc, "Diamond and Pearl: one list per gender (T5c)").
+                string scene = SceneToStarterPick + entry.TrainerGender;
+                starterPresses = MacroRegistry.Instance.GetMacro(GameFlavor.DP, scene) + ";" + starterPresses;
+                starterMacro = $"{scene} + {starterMacro}";
+            }
             TimeSpan battleStale = TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs);
 
             Stopwatch sinceContinue = new();
@@ -109,7 +122,7 @@ namespace ShinyBotHunter.Games.Dppt
             TimeSpan atAnchor = sinceContinue.Elapsed;
 
             // FR-14: the macro presses through to the last press before the battle; no state is read while it runs.
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, starterMacro));
+            bot.RunMacroString(starterPresses);
             await bot.WaitForMacroAsync(cancellationToken);
 
             // The macro's check. From here on nothing is pressed: the battle's opening runs to the menu by itself.

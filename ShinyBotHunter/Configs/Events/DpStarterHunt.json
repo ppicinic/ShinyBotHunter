@@ -7,6 +7,8 @@
   // The save's presses and waits once SAVE is selected on the start menu.
   "SaveConfirmMacro": "SaveGame",
 
+  // Each starter's macro runs from the briefcase text on. The steps put SceneToStarterPickBoy or
+  // SceneToStarterPickGirl, for the entry's TrainerGender, in front of it in the same press list.
   "StarterMacros": {
     "Turtwig": "SelectStarterTurtwig",
     "Chimchar": "SelectStarterChimchar",
