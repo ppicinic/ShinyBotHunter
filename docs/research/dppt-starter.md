@@ -1328,9 +1328,151 @@ From free to move in the bedroom with fast text set, to the anchor tile. `walkx.
 | Route 201: the rival, then Rowan's scene to the briefcase | 67 B and 2 A, ending on (342, 114, 854) | 7- against 1-letter gaps up to 12 frames apart; at 5 presses near the end the girl and the boy differ by 1 to 4 frames, and one hold by 22 (53 / 75) | 73 |
 | M Left 113: facing the briefcase on the anchor; X first taken 4 frames after (S1) | | | `W.9` |
 
+Platinum, step by step (from `ws_pt_g7.log`, `ws_pt_b1.log`, `ws_pt_g1.log`, `ws_pt_b7.log`, the four sweeps above; gaps and holds in frames, girl 7 / boy 1 / girl 1 / boy 7 letters). Every step of `Pt/new_game_walk.yaml` is one row, in order; a text press is the latest gap + 5 and the longest hold + 5 (A held 4), a warp the longest hold + 5, a stretch's end the latest frames to free to move + 5. Presses 1 to 10 are the rival in the bedroom, 11 to 13 Mom downstairs, 14 to 17 Mom at the door, 18 to 22 the rival's bump, 23 to 25 his room, 26 to 94 the rival on Route 201 and Rowan's scene (55 and 62 are the A on YES).
+
+| # | Step | Gap | Hold | YAML |
+|---|---|---|---|---|
+| | M Down 7 | | | `M.Down.7.35413228` |
+| 1 | B | 154/148/148/154 | 4/4/4/4 | `W.159;H.B.9` |
+| 2 | B | 112/106/106/112 | 69/69/69/69 | `W.117;H.B.74` |
+| 3 | B | 1/1/1/1 | 51/51/51/51 | `W.6;H.B.56` |
+| 4 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 5 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 6 | B | 182/182/182/182 | 4/4/4/4 | `W.187;H.B.9` |
+| 7 | B | 52/46/46/52 | 4/4/4/4 | `W.57;H.B.9` |
+| 8 | B | 112/112/112/112 | 28/28/28/28 | `W.117;H.B.33` |
+| 9 | B | 2/2/2/2 | 58/52/52/58 | `W.7;H.B.63` |
+| 10 | B | 2/2/2/2 | 4/4/4/4 | `W.7;H.B.9` |
+| | Free to move after the last press | 157/157/157/157 | | `W.162` |
+| | M Down 8 | | | `M.Down.8.35413228` |
+| | M Right 8 | | | `M.Right.8.35413220` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | Warp, Right held | | 8/8/8/8 | `H.Right.13` |
+| 11 | B | 405/399/399/405 | 24/18/18/24 | `W.410;H.B.29` |
+| 12 | B | 2/2/2/2 | 61/61/61/61 | `W.7;H.B.66` |
+| 13 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| | Free to move after the last press | 172/172/172/172 | | `W.177` |
+| | M Down 9 | | | `M.Down.9.35413228` |
+| | M Left 6 | | | `M.Left.6.35413220` |
+| | M Down 10 | | | `M.Down.10.35413228` |
+| 14 | B | 90/84/84/90 | 63/63/63/63 | `W.95;H.B.68` |
+| 15 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 16 | B | 1/1/1/1 | 29/29/29/29 | `W.6;H.B.34` |
+| 17 | B | 3/3/3/3 | 4/4/4/4 | `W.8;H.B.9` |
+| | Free to move after the last press | 2/2/2/2 | | `W.7` |
+| | Warp, Down held | | 8/8/8/8 | `H.Down.13` |
+| | M Down 888 | | | `M.Down.888.35413228` |
+| | M Left 113 | | | `M.Left.113.35413220` |
+| | M Up 877 | | | `M.Up.877.35413228` |
+| | M Left 105 | | | `M.Left.105.35413220` |
+| | M Up 876 | | | `M.Up.876.35413228` |
+| 18 | B | 54/54/54/54 | 5/5/5/5 | `W.59;H.B.10` |
+| 19 | B | 181/175/175/181 | 21/15/15/21 | `W.186;H.B.26` |
+| 20 | B | 1/1/1/1 | 71/71/71/71 | `W.6;H.B.76` |
+| 21 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 22 | B | 244/238/238/244 | 4/4/4/4 | `W.249;H.B.9` |
+| | Free to move after the last press | 113/113/113/113 | | `W.118` |
+| | Warp, Up held | | 18/18/18/18 | `H.Up.23` |
+| | M Up 7 | | | `M.Up.7.35413228` |
+| | M Left 3 | | | `M.Left.3.35413220` |
+| | M Up 5 | | | `M.Up.5.35413228` |
+| | M Left 1 | | | `M.Left.1.35413220` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | M Right 2 | | | `M.Right.2.35413220` |
+| | M Up 3 | | | `M.Up.3.35413228` |
+| | Warp, Right held | | 8/8/8/8 | `H.Right.13` |
+| 23 | B | 213/207/207/213 | 4/4/4/4 | `W.218;H.B.9` |
+| 24 | B | 124/118/118/124 | 70/70/70/70 | `W.129;H.B.75` |
+| 25 | B | 2/2/2/2 | 4/4/4/4 | `W.7;H.B.9` |
+| | Free to move after the last press | 151/151/151/151 | | `W.156` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | Warp, Left held | | 8/8/8/8 | `H.Left.13` |
+| | M Left 1 | | | `M.Left.1.35413220` |
+| | M Down 5 | | | `M.Down.5.35413228` |
+| | M Right 3 | | | `M.Right.3.35413220` |
+| | M Down 7 | | | `M.Down.7.35413228` |
+| | M Right 6 | | | `M.Right.6.35413220` |
+| | M Down 10 | | | `M.Down.10.35413228` |
+| | Warp, Down held | | 8/8/8/8 | `H.Down.13` |
+| | M Down 877 | | | `M.Down.877.35413228` |
+| | M Right 113 | | | `M.Right.113.35413220` |
+| | M Up 857 | | | `M.Up.857.35413228` |
+| 26 | B | 110/110/110/110 | 4/4/4/4 | `W.115;H.B.9` |
+| 27 | B | 98/92/92/98 | 4/4/4/4 | `W.103;H.B.9` |
+| 28 | B | 120/114/114/120 | 39/39/39/39 | `W.125;H.B.44` |
+| 29 | B | 1/1/1/1 | 31/31/31/31 | `W.6;H.B.36` |
+| 30 | B | 1/1/1/1 | 51/51/51/51 | `W.6;H.B.56` |
+| 31 | B | 1/1/1/1 | 41/41/41/41 | `W.6;H.B.46` |
+| 32 | B | 1/1/1/1 | 77/77/77/77 | `W.6;H.B.82` |
+| 33 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 34 | B | 112/112/112/112 | 33/33/33/33 | `W.117;H.B.38` |
+| 35 | B | 1/1/1/1 | 75/75/75/75 | `W.6;H.B.80` |
+| 36 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 37 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 38 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 39 | B | 86/86/86/86 | 21/21/21/21 | `W.91;H.B.26` |
+| 40 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 41 | B | 74/74/74/74 | 5/5/5/5 | `W.79;H.B.10` |
+| 42 | B | 333/333/333/333 | 59/59/59/59 | `W.338;H.B.64` |
+| 43 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 44 | B | 16/10/10/16 | 4/4/4/4 | `W.21;H.B.9` |
+| 45 | B | 18/18/18/18 | 9/9/9/9 | `W.23;H.B.14` |
+| 46 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 47 | B | 62/50/50/62 | 55/55/55/55 | `W.67;H.B.60` |
+| 48 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 49 | B | 72/72/72/72 | 69/69/69/69 | `W.77;H.B.74` |
+| 50 | B | 1/1/1/1 | 23/23/23/23 | `W.6;H.B.28` |
+| 51 | B | 1/1/1/1 | 65/65/65/65 | `W.6;H.B.70` |
+| 52 | B | 1/1/1/1 | 49/49/49/49 | `W.6;H.B.54` |
+| 53 | B | 1/1/1/1 | 9/9/9/9 | `W.6;H.B.14` |
+| 54 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 55 | A | 140/140/140/140 | 4/4/4/4 | `W.145;H.A.4` |
+| 56 | B | 60/54/54/60 | 4/4/4/4 | `W.65;H.B.9` |
+| 57 | B | 38/38/38/38 | 43/43/43/43 | `W.43;H.B.48` |
+| 58 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 59 | B | 60/54/54/60 | 37/37/37/37 | `W.65;H.B.42` |
+| 60 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 61 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 62 | A | 44/38/38/44 | 4/4/4/4 | `W.49;H.A.4` |
+| 63 | B | 72/72/72/72 | 41/41/41/41 | `W.77;H.B.46` |
+| 64 | B | 1/1/1/1 | 61/61/61/61 | `W.6;H.B.66` |
+| 65 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 66 | B | 56/50/50/56 | 9/9/9/9 | `W.61;H.B.14` |
+| 67 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 68 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 69 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 70 | B | 12/12/12/12 | 21/21/21/21 | `W.17;H.B.26` |
+| 71 | B | 1/1/1/1 | 55/55/55/55 | `W.6;H.B.60` |
+| 72 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 73 | B | 1/1/1/1 | 11/11/11/11 | `W.6;H.B.16` |
+| 74 | B | 1/1/1/1 | 79/79/79/79 | `W.6;H.B.84` |
+| 75 | B | 1/1/1/1 | 15/15/15/15 | `W.6;H.B.20` |
+| 76 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 77 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 78 | B | 277/275/277/275 | 45/41/45/41 | `W.282;H.B.50` |
+| 79 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 80 | B | 80/84/80/84 | 5/4/5/4 | `W.89;H.B.10` |
+| 81 | B | 41/40/41/40 | 75/73/75/73 | `W.46;H.B.80` |
+| 82 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 83 | B | 40/38/40/38 | 53/75/53/75 | `W.45;H.B.80` |
+| 84 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 85 | B | 10/10/10/10 | 39/39/39/39 | `W.15;H.B.44` |
+| 86 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 87 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 88 | B | 1/1/1/1 | 55/55/55/55 | `W.6;H.B.60` |
+| 89 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 90 | B | 102/102/102/102 | 5/5/5/5 | `W.107;H.B.10` |
+| 91 | B | 47/41/41/47 | 73/73/73/73 | `W.52;H.B.78` |
+| 92 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 93 | B | 58/52/52/58 | 67/67/67/67 | `W.63;H.B.72` |
+| 94 | B | 3/3/3/3 | 4/4/4/4 | `W.8;H.B.9` |
+| | Free to move after the last press | 73/73/73/73 | | `W.78` |
+| | M Left 113 | | | `M.Left.113.35413220` |
+| | X first taken after the last M (S1) | 4/4/4/4 | | `W.9` |
+
 - **Rowan asks two questions on Route 201**, "You truly love Pokémon, do you?" and "Right, <trainer>?", each a yes/no with YES first. A B there answers NO, and Rowan asks again: the first sweep (`ws_pt_g7_bloop.log`) pressed B on them and looped. The script waits in `0x02040825` before the menu takes input (with no waiting function while it does), so the sweep presses A once it has seen that function; the two A are the 30th and the 37th press of the scene. No other text in the walk is a question.
 - **The genders' lines differ but fit one list.** Near the end of the scene the assistant's lines (Lucas for a girl, Dawn for a boy) shift five gaps by 1 to 4 frames and one hold by 22; the count is the same, so the list takes the later of each.
-- The macro is 230 steps and plays in 10910 frames (182 s); Diamond's 88 steps play in 6012 (100 s).
+- The macro is 231 steps and plays in 10910 frames (182 s); Diamond's 89 steps play in 6012 (100 s).
 - Every warp's hold and every gap verified; the stretch ends were swept frame by frame, as on Diamond.
 
 ### The first save (S1) and the trainer ID (F1)

@@ -44,7 +44,8 @@ namespace ShinyBotHunter.Games.Dppt
         // Making the save (FR-8, FR-9; research doc, "Making the save: title, fast text, walk, first save (T7c)"). Every
         // wait there runs out after NewGameStale of nothing new, the walk's after WalkStale and the first save's after
         // FirstSaveStale: the longest unchanged snapshot seen in the walk was 6.4 s, and in the first save's write 21.2 s
-        // (Platinum).
+        // (Platinum). NewGameStale is the 10 s DpptNewGame and the save after a shiny use; the longest unchanged read seen in
+        // its waits (the title to Rowan's intro on top, the options) was 118 frames (2 s, Diamond's title after its A).
         private static readonly TimeSpan NewGameStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan WalkStale = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan FirstSaveStale = TimeSpan.FromSeconds(30);
@@ -147,55 +148,42 @@ namespace ShinyBotHunter.Games.Dppt
             }
         }
 
-        // FR-9: TEXT SPEED to FAST in the options, from the start menu. Every press is gated on the byte it writes.
+        // FR-9: TEXT SPEED to FAST in the options, from the start menu. Every press is gated on the byte it writes. A snapshot
+        // wait that runs out stops naming what it waited for (the start menu, the options app, the start menu after the
+        // options, free to move) and the snapshot it saw.
         private async Task FastTextAsync(TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
-            GameSnapshot s = await bot.State.ReadAsync(cancellationToken);
             try
             {
-                s = await StartMenuToAsync(OptionsMenuActionId, "OPTIONS", "", s, dropWindow, stale, cancellationToken);
+                GameSnapshot s = await StartMenuToAsync(OptionsMenuActionId, "OPTIONS", "", await bot.State.ReadAsync(cancellationToken), dropWindow, stale,
+                    cancellationToken);
                 await PressAsync(A, $"{copy}: A on OPTIONS", "the options app", s, x => x.Screen == GameScreen.OtherApp, dropWindow, stale, cancellationToken);
-            }
-            catch (GameStateTimeoutException timeout)
-            {
-                throw new InvalidOperationException($"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}.", timeout);
-            }
 
-            await OptionsUntilAsync("the options taking input", o => o is not null && OptionsState(o) == OptionsTakingInput, stale, cancellationToken);
-            await OptionsPressAsync(Right, "Right on TEXT SPEED", o => o is not null && o[OptionsTextSpeedAt] == DpptSaveFile.FastTextSpeed, dropWindow, cancellationToken);
-            if (bot.GameFlavor == GameFlavor.Pt)
-            {
-                await OptionsPressAsync(B, "B in the options", o => o is not null && OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
-                await OptionsUntilAsync("YES or NO at \"Switch to the selected settings?\"", o => o is not null && OptionsState(o) == OptionsYesNoTakingInput,
-                    stale, cancellationToken);
-                await OptionsPressAsync(A, "A on YES", o => o is null || OptionsState(o) != OptionsYesNoTakingInput, dropWindow, cancellationToken);
-            }
-            else
-            {
-                await OptionsPressAsync(Up, "Up to CONFIRM", o => o is not null && (o[OptionsCursorAt] >> 2 & 7) == OptionsConfirmRow, dropWindow, cancellationToken);
-                await OptionsPressAsync(A, "A on CONFIRM", o => o is null || OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
-            }
-
-            try
-            {
+                await OptionsUntilAsync("the options taking input", o => o is not null && OptionsState(o) == OptionsTakingInput, stale, cancellationToken);
+                await OptionsPressAsync(Right, "Right on TEXT SPEED", o => o is not null && o[OptionsTextSpeedAt] == DpptSaveFile.FastTextSpeed, dropWindow, cancellationToken);
+                if (bot.GameFlavor == GameFlavor.Pt)
+                {
+                    await OptionsPressAsync(B, "B in the options", o => o is not null && OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
+                    await OptionsUntilAsync("YES or NO at \"Switch to the selected settings?\"", o => o is not null && OptionsState(o) == OptionsYesNoTakingInput,
+                        stale, cancellationToken);
+                    await OptionsPressAsync(A, "A on YES", o => o is null || OptionsState(o) != OptionsYesNoTakingInput, dropWindow, cancellationToken);
+                }
+                else
+                {
+                    await OptionsPressAsync(Up, "Up to CONFIRM", o => o is not null && (o[OptionsCursorAt] >> 2 & 7) == OptionsConfirmRow, dropWindow, cancellationToken);
+                    await OptionsPressAsync(A, "A on CONFIRM", o => o is null || OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
+                }
                 s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", StartMenu, stale, cancellationToken);
-            }
-            catch (GameStateTimeoutException timeout)
-            {
-                throw new InvalidOperationException($"{copy}: the options closed; waited for {timeout.WaitingFor}; the game stayed {timeout.Last}.", timeout);
-            }
 
-            // The proof: the options byte in the save data, which the save writes to the file.
-            ChainBlockResult options = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [SaveDataAt, addresses.OptionsOffset], 1)], ct: cancellationToken))[0];
-            if (options.Status != ChainBlockStatus.Ok || (options.Bytes[0] & 0x0F) != DpptSaveFile.FastTextSpeed)
-            {
-                string read = options.Status == ChainBlockStatus.Ok ? $"text speed {options.Bytes[0] & 0x0F}" : $"{options.Status} at hop {options.Hop}";
-                throw new InvalidOperationException($"{copy}: the options closed, but the save data's options read {read}, not fast ({DpptSaveFile.FastTextSpeed}).");
-            }
+                // The proof: the options byte in the save data, which the save writes to the file.
+                ChainBlockResult options = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [SaveDataAt, addresses.OptionsOffset], 1)], ct: cancellationToken))[0];
+                if (options.Status != ChainBlockStatus.Ok || (options.Bytes[0] & 0x0F) != DpptSaveFile.FastTextSpeed)
+                {
+                    string read = options.Status == ChainBlockStatus.Ok ? $"text speed {options.Bytes[0] & 0x0F}" : $"{options.Status} at hop {options.Hop}";
+                    throw new InvalidOperationException($"{copy}: the options closed, but the save data's options read {read}, not fast ({DpptSaveFile.FastTextSpeed}).");
+                }
 
-            try
-            {
                 await PressAsync(B, $"{copy}: B on the start menu", "free to move", s, x => x.Screen == GameScreen.FieldFree, dropWindow, stale, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
