@@ -1,7 +1,7 @@
 # Spec: shiny starter hunt on Diamond, Pearl and Platinum
 
-Status: Approved by the owner, 2026-12-08. Written from the spike. No code until the owner gives the go-ahead.
-Last updated: 2026-12-08
+Status: Built: every code task is merged to `feature/dppt-starter-hunt` (2026-12-09). QA (T11, #783) runs once on the feature tip. Approved by the owner, 2026-12-08; what the build decided beyond the requirements is under [As built](#as-built).
+Last updated: 2026-12-09
 Owner: Phil
 Related: [research: the spike](../research/dppt-starter.md) (the source for every address, tile, frame and timing here), [RS starter hunt guide page](../guide/04-hunts/03-rs-starter.md) (the hunt this mimics), [game profile spec](game-profile.md), [HGSS state reader spec](hgss-state-reader.md), [static encounter milestones spec](static-encounter-milestones.md), [Recent Encounters windows spec](recent-encounter-windows.md), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md), the decision [Hunts act as a human would](../decisions/global.md).
 
@@ -184,7 +184,7 @@ The six entries use the shape HGSS's file has. They are data for two things: the
 | A state reader for these games | FR-12. |
 | One interface for the starter hunt's per-game steps, with two implementations | FR-5; two real implementations. |
 | A save file reader for these games | FR-10, FR-18. |
-| `Macro/Configs/DP/` with nine macros, `Macro/Configs/Pt/` with seven (both counts include `SaveGame`) | FR-4. |
+| `Macro/Configs/DP/` with 17 macros, `Macro/Configs/Pt/` with 15: the reset, the continues and the pick of FR-4 (and DP's two scene macros), `SaveGame`, and the new game's `NewGameTitle`, five intro macros, `NewGameWalk` and `FirstSave` | FR-4, FR-8, FR-18. |
 | `Data/DP/`, `Data/Pt/` with `static-encounters.json` | FR-19. |
 | `Phases/DP/`, `Phases/Pt/` with three milestone files each | FR-25. |
 | `Configs/Events/DpStarterHunt.json`, `PtStarterHunt.json`, with no key `RsStarterHunt.json` lacks | FR-20. |
@@ -241,6 +241,31 @@ Run once on the feature tip (the owner's rule), on the QA install, sound off, wi
 
 T3 to T6 can run together after T1. T5, T7, T8 and T9 need the PC.
 
+## As built
+
+Every code task is merged to `feature/dppt-starter-hunt`. The requirements above stay as approved; where the build settled something they leave open, or does it another way, it is listed here with the code that does it. The owner's guide page is [Diamond, Pearl and Platinum starter hunt](../guide/04-hunts/09-dppt-starter.md).
+
+### Decided during the build
+
+1. **Three refusals the requirements did not word.** "TrainerGender must be Boy or Girl." (`StarterHuntEntry.cs:54`), "That milestone is not at a Diamond, Pearl or Platinum starter's place." (`StarterHuntEntry.cs:59`, a milestone with a location that is no starter's place), and "One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum." (`BotService.cs:170`).
+2. **Mode only routes HGSS.** The server does not refuse a Mode that does not match the ROMs: `Mode` sends HGSS to the HGSS hunt, and the hunt's flavor comes from the entries' ROMs (`BotService.cs:124-128`, `:174`). The dashboard keeps them matched by filtering a starter box's Game list by Mode (`TopLevelActionForm.tsx`, `boxGames`).
+3. **The box's fields come and go by Mode** through `Neq` conditions on `Mode`, the condition type the registry already had (`EventRegistry.cs:31`, `:33`, `:41-44`).
+4. **The save after a shiny is proven by the file's (save counter, block counter) pair rising** (`DpptStarterHuntSteps.cs:491-500`).
+5. **A missed pick stops without a reset.** A battle that does not open after the starter macro, or opens with other than one Pokémon in the party, stops that emulator, naming the screen (`DpptStarterHuntSteps.cs:375-386`).
+6. **HGSS saves in `NDS\SaveRAM` read as no save** and are left out of the duplicate trainer ID check; Diamond and Pearl's and Platinum's saves are read in each other's layout and compared (`DpptStarterHuntSteps.cs:504-510`).
+7. **Diamond and Pearl's scene macro for the entry's gender is joined in front of the pick macro** in one press list (`DpptStarterHuntSteps.cs:314-322`).
+8. **The settle sleeps became state gates.** The reset is gated on the `[Anchor]` read failing on two polls in a row (`DpptStarterHuntSteps.cs:408-432`), and nothing is waited for after a launch (`:439`). `StarterOnFieldSettleMs` is deleted. `LaunchSettleMs`, `SoftResetSettleMs` and `SaveSettleMs` are read by Ruby and Sapphire alone (`RsStarterHuntSteps.cs:34`, `:54`, `:60`, `:73`); `SaveSettleMs` is gone from `DpStarterHunt.json` and `PtStarterHunt.json` (#784), and `StarterHuntConfigTests.FlavorConfigHasNoKeyRsLacks` keeps all three out.
+9. **The new game's text and the walk's text are fixed swept macros**, with state read only for the gender, the names and their yes/no (`DpptNewGame.cs:64-69`, `NewGameWalk`).
+10. **`NewGameQuestion` is a fifth intro macro**, run before each yes/no so that A is pressed only once the question has printed (`DpptNewGame.cs:151-156`).
+11. **The bedroom TV is inside `NewGameRivalToBedroom`** (its header, on both flavors): the field reads free to move for 2 frames before the TV's four pages.
+12. **Diamond and Pearl's keyboard drops a key for 16 frames after an A**, so the typing waits that long + 5 after an A, an A after an A included; Platinum's keyboard does not (`DpptNewGame.cs:88-90`, `:101`, `:166`; `DpptPointerService.NameScreenIgnoresAfterA`).
+13. **Platinum's two yes/no in Rowan's scene on Route 201 are answered with A inside `NewGameWalk`**, where B would answer NO (`Macro/Configs/Pt/new_game_walk.yaml:104-105`).
+14. **`NewGameTitle` is timed from power-on, with no gate before it**; the check after it is Rowan's intro on top (`DpptStarterHuntSteps.cs:108-110`, `:124-149`).
+15. **Sweeps were 15/5/1 from T7b on** (research doc, "Method: 15/5/1").
+16. **New-save times.** 3.9 to 4.2 minutes on Diamond and Pearl and 5.3 to 5.6 on Platinum, against NFR-2's 6; Platinum's margin is about 22 s with 7-letter names (research doc, "Making the save: title, fast text, walk, first save (T7c)", Acceptance).
+17. **The party read keeps its retry budget.** FR-13's step 5 says "with no wait"; the read is the shared `ReadStarterAsync`, which retries within `StarterReadTimeoutMs`. It read the chosen species on the first try in every acceptance attempt (`StarterHuntEvent.cs:261-307`; research doc, "Gates in place of the settles (#807)", Acceptance).
+18. **Fast text is confirmed differently per game.** Platinum leaves the options with B and answers YES at "Switch to the selected settings?"; Diamond and Pearl move up to CONFIRM and press A (`DpptStarterHuntSteps.cs:165-176`).
+
 ## Changelog
 
 - 2026-12-07: first draft, from the spike.
@@ -250,3 +275,4 @@ T3 to T6 can run together after T1. T5, T7, T8 and T9 need the PC.
 - 2026-12-08: approved by the owner.
 - 2026-12-08: the owner's decision on Diamond and Pearl: a `SceneToStarterPick…` macro per gender joined in front of a `SelectStarter…` macro per starter, as one press list, the scene picked by the entry's gender (FR-4, FR-14, FR-20).
 - 2026-12-08: #807: the reset is gated on the `[Anchor]` read (FR-13, FR-15); no settle after the reset, the launch or the battle menu.
+- 2026-12-09: #784: built; status, the macro counts under "What is added", and the "As built" section with what the build decided.
