@@ -37,7 +37,7 @@ namespace ShinyBotHunter.Tests
         private sealed class Game : IGameStateReader
         {
             public uint State = 2, Waiting, Gender, Keyboard;
-            public int List, X, Y = 1, Page, Length;
+            public int List, X, Y = 1, Page, Length, ReadsBeforeWaiting;
             public ushort[] Name = new ushort[7];
             public bool Field;
             public uint IntroToGenderEnd = 67;
@@ -61,7 +61,8 @@ namespace ShinyBotHunter.Tests
             {
                 Sent.Add(macro);
                 if (macro == Macro("NewGameIntroToGender")) { State = IntroToGenderEnd; return; }
-                if (macro == Macro("NewGameQuestion")) { State++; Waiting = 1; List = 0; return; }
+                // The yes/no state comes first; the menu waits (+0x2C = 1) only from the third read on.
+                if (macro == Macro("NewGameQuestion")) { State++; Waiting = 0; ReadsBeforeWaiting = 3; List = 0; return; }
                 if (macro == Macro("NewGameGenderToName")) { Open(77); return; }
                 if (macro == Macro("NewGameNameToRival")) { State = 90; Waiting = 1; List = 0; return; }
                 if (macro == Macro("NewGameRivalToBedroom")) { Field = true; return; }
@@ -100,6 +101,7 @@ namespace ShinyBotHunter.Tests
 
             public ChainBlockResult[] Read(IReadOnlyList<ChainBlockRequest> blocks)
             {
+                if (ReadsBeforeWaiting > 0 && --ReadsBeforeWaiting == 0) Waiting = 1;
                 var work = new byte[blocks[0].Length];
                 BitConverter.GetBytes(State).CopyTo(work, 0x0C);
                 BitConverter.GetBytes(Waiting).CopyTo(work, 0x2C);
@@ -283,6 +285,7 @@ namespace ShinyBotHunter.Tests
 
             await Play(newGame);
 
+            // One A per yes/no (73, 80, 96), each sent once the menu read waiting: none while it read 0.
             Assert.Equal(new uint[] { 1, 1, 1 }, game.WaitingAtA);
         }
 

@@ -224,6 +224,8 @@ namespace ShinyBotHunter.Games.Dppt
             return await UntilAsync($"{what} after {macro}", end, ct);
         }
 
+        // These two are not GameStateWait and RsBattleEvent.PressConfirmedAsync: the intro's bytes are not a GameSnapshot, and
+        // the intro stays out of DpptStateReader, since nothing but this class reads it.
         // Sends one press and waits for the byte it writes (taken). Unchanged after the drop window, the press was dropped
         // and is sent once more; unchanged after that, it is a stop.
         private async Task<Intro> PressAsync(string press, string what, Intro at, Func<Intro, bool> taken, CancellationToken ct)

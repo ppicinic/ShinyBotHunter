@@ -980,6 +980,39 @@ From I0 (stretch 1) and from each gate (the intro leaving 73, 80, 96), for a gir
 | 7, 80 left → rival list | 75/21 or 75/27, 1/23, 1/51, 1/4, 80/26, 2/4 | the first hold: 21 with 1 letter, 27 with 7 |
 | 11, 96 left → bedroom | 137/34 or 137/40, 2/59, 1/62, 2/73, 1/33, 1/45, 1/4, 1117/4, 124/62, 2/50, 2/4, 2/44 | the first hold: 34 or 40 |
 
+Stretch 1, press by press (`sw1h.log`, swept frame by frame). The gap is from the end of the previous press; the first is from state 2's first frame, the macro's gate, where B was taken at once (the sweep started 103 frames earlier, at state 0). B's hold is the swept one; Down, A and the touch keep fixed holds of 4, 4 and 8 frames. The YAML is each gap + 5 and each B hold + 5.
+
+| # | Press | Gap | Hold | YAML |
+|---|---|---|---|---|
+| 1 | B | 0 | 45 | `W.5;H.B.50` |
+| 2 | B | 1 | 35 | `W.6;H.B.40` |
+| 3 | B | 1 | 4 | `W.6;H.B.9` |
+| 4 | B | 135 | 20 | `W.140;H.B.25` |
+| 5 | B | 2 | 56 | `W.7;H.B.61` |
+| 6 | B | 2 | 56 | `W.7;H.B.61` |
+| 7 | B | 2 | 57 | `W.7;H.B.62` |
+| 8 | B | 1 | 4 | `W.6;H.B.9` |
+| 9 | Down | 33 | 4 (fixed) | `W.38;H.Down.4` |
+| 10 | Down | 1 | 4 (fixed) | `W.6;H.Down.4` |
+| 11 | A | 0 | 4 (fixed) | `W.5;H.A.4` |
+| 12 | B | 24 | 63 | `W.29;H.B.68` |
+| 13 | B | 1 | 4 | `W.6;H.B.9` |
+| 14 | B | 32 | 28 | `W.37;H.B.33` |
+| 15 | B | 2 | 68 | `W.7;H.B.73` |
+| 16 | Touch | 2 | 8 (fixed) | `W.7;S.128.98.8` |
+| 17 | B | 202 | 46 | `W.207;H.B.51` |
+| 18 | B | 2 | 50 | `W.7;H.B.55` |
+| 19 | B | 2 | 22 | `W.7;H.B.27` |
+| 20 | B | 2 | 53 | `W.7;H.B.58` |
+| 21 | B | 1 | 31 | `W.6;H.B.36` |
+| 22 | B | 1 | 16 | `W.6;H.B.21` |
+| 23 | B | 2 | 61 | `W.7;H.B.66` |
+| 24 | B | 1 | 4 | `W.6;H.B.9` |
+| 25 | B | 102 | 57 | `W.107;H.B.62` |
+| 26 | B | 1 | 4 | `W.6;H.B.9` |
+| 27 | B | 118 | 35 | `W.123;H.B.40` |
+| 28 | B | 1 | 4 | `W.6;H.B.9` |
+
 - **No stretch differs by gender, and within each the 1- and 7-letter sweeps have the same press count.** One list per stretch: the latest gap + 5 and the longest hold + 5.
 - Stretch 11's last B is on the news screen after the intro ("That was the comment left by Prof. Rowan…", `shots/x11_77.png`), 1117 frames after the last page. Without it the game stayed off the field for 6000 frames; with it, free to move at 1698.
 - **Free to move in the bedroom is not the end at first.** The player appears on (415, 4, 6) and the `DpptStateReader` snapshot reads `FieldFree` for 2 frames; then a field script starts the TV ("That concludes our special program…", four pages, waiting function `0x02040015`). The first sweeps stopped at those 2 frames, and so did 9 of 12 first normal-speed runs, whose read happened to fall in them; the other 3 stopped on the TV's message after the 10 s stale (`FieldTask`, the script task, `Native = 0x02040015`). Stretch 11 was swept again to free to move that holds for 600 frames: four more pages (the last four rows of the list), the same on all four entries. No yes/no is in the TV's text (`shots/w_g7_s11_9.png` to `_12.png`).
