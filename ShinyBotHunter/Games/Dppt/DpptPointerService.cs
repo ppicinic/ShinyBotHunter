@@ -29,6 +29,8 @@ namespace ShinyBotHunter.Games.Dppt
             MapAndTileOffset = 0xE44C,
             NameScreen = 0x021C5C54,
             NameScreenIgnoresAfterA = 16,
+            IntroOverlayId = 59,
+            OptionsOffset = 0x274,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -47,6 +49,8 @@ namespace ShinyBotHunter.Games.Dppt
             MapAndTileOffset = 0xE274,
             NameScreen = 0x021C0A30,
             NameScreenIgnoresAfterA = 0,
+            IntroOverlayId = 73,
+            OptionsOffset = 0x78,
         };
 
         // The "save base" B, a static pointer whose value moves between boots; it is the top application, with the
@@ -113,6 +117,17 @@ namespace ShinyBotHunter.Games.Dppt
         // no symbol; value (Diamond 16, Platinum 0); observed on Diamond and Platinum, research "Making the save on
         // Diamond and Pearl (T7b)"
         public int NameScreenIgnoresAfterA { get; private init; }
+
+        // Rowan's intro, the top application's overlay id at Anchor + 0x0C (0xFFFFFFFF on the title).
+        // no symbol; value (Diamond and Pearl 59, Platinum 73 = 0x49); observed on Diamond, Pearl and Platinum, research
+        // "Making the save: title, fast text, walk, first save (T7c)"
+        public uint IntroOverlayId { get; private init; }
+
+        // The options byte (text speed in the low 4 bits) in the save data SD = [FS + 0x0C]: the general block's body
+        // (Diamond SD + 0x214, Platinum SD + 0x14) + its options offset (0x60, 0x64).
+        // no symbol; offset (Diamond 0x274, Platinum 0x78); observed on Diamond and Platinum, research "Save file" and
+        // "Making the save: title, fast text, walk, first save (T7c)"
+        public int OptionsOffset { get; private init; }
 
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;

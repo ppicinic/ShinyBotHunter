@@ -1,0 +1,11 @@
+# From the read that answers after power-on, with no save: A on the copyright screen, then A on the title; Rowan's intro
+# follows by itself (no save, so no menu). Swept from power-on: the copyright A first taken at frame 499 from power-on, + 5
+# (the read that answers can come at frame 0); the title A 82 frames after its release, + 5.
+# docs/research/dppt-starter.md, "Making the save: title, fast text, walk, first save (T7c)".
+name: NewGameTitle
+flavor: Pt
+steps:
+  - W.504
+  - H.A.4
+  - W.87
+  - H.A.4

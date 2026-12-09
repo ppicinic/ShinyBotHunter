@@ -116,14 +116,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Steps(GameFlavor.Pt).ReadTrainerId(file));
         }
 
-        [Fact]
-        public async Task MakeSave_ThrowsNamingItsTask()
-        {
-            var steps = Steps(GameFlavor.DP);
-
-            Assert.Contains("#779", (await Assert.ThrowsAsync<NotSupportedException>(() => steps.MakeSaveAsync(CancellationToken.None))).Message);
-        }
-
         // Each press moves to the next stage; in a stage each read takes the next snapshot, the last repeating. The party
         // count read answers the stage's count; a count of -1 is [Anchor] not reading, as after a soft reset.
         private sealed class StagedReader((int Count, GameSnapshot[] Snapshots)[] stages) : IGameStateReader
@@ -606,6 +598,220 @@ namespace ShinyBotHunter.Tests
             Assert.Contains($"{SaveGame} ran but the game stayed", stop.Message);
             Assert.Contains("FieldTask", stop.Message);
             Assert.Equal(2, pressed.Count);
+        }
+
+        // Making the save. Each press moves to the next stage, the last repeating. A stage is the snapshot, the options app's
+        // work (null while it is not open), the save data's text speed, the top application's overlay and the intro's state;
+        // every chain read is answered from the stage.
+        private sealed record NewSaveStage(GameSnapshot Snapshot, (uint State, int Row, byte Speed)? Options = null, byte TextSpeed = 1,
+            uint Overlay = 0xFFFFFFFF, uint IntroState = 0);
+
+        private sealed class NewSave(DpptPointerService table, NewSaveStage[] stages) : IGameStateReader
+        {
+            private int stage;
+
+            public List<string> Pressed { get; } = new();
+
+            private NewSaveStage Now => stages[Math.Min(stage, stages.Length - 1)];
+
+            public void Press(string macro)
+            {
+                Pressed.Add(macro);
+                stage++;
+            }
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(Now.Snapshot);
+
+            public ChainBlockResult[] Read(IReadOnlyList<ChainBlockRequest> blocks) => blocks.Select(Answer).ToArray();
+
+            private ChainBlockResult Answer(ChainBlockRequest block)
+            {
+                var bytes = new byte[block.Length];
+                if (block.Anchor == table.FieldSystem && block.Hops.SequenceEqual([0x00, 0x04, 0x1C, 0x00]))
+                {
+                    if (Now.Options is not { } o) return new(ChainBlockStatus.NullPointer, 2, []);
+                    BitConverter.GetBytes(o.State).CopyTo(bytes, 0x04);
+                    bytes[0x10] = (byte)(o.Row << 2);
+                    bytes[0x5E] = o.Speed;
+                }
+                else if (block.Anchor == table.FieldSystem && block.Hops.SequenceEqual([0x0C, table.OptionsOffset]))
+                {
+                    bytes[0] = Now.TextSpeed;
+                }
+                else if (block.Anchor == table.Anchor && block.Hops.SequenceEqual([0x0C]))
+                {
+                    BitConverter.GetBytes(Now.Overlay).CopyTo(bytes, 0);
+                    BitConverter.GetBytes(3u).CopyTo(bytes, 8);
+                }
+                else if (block.Anchor == table.Anchor && block.Hops.SequenceEqual([0x1C, 0]))
+                {
+                    BitConverter.GetBytes(Now.IntroState).CopyTo(bytes, 0x0C);
+                }
+                else
+                {
+                    return new(ChainBlockStatus.NullPointer, 0, []);
+                }
+                return new(ChainBlockStatus.Ok, 0, bytes);
+            }
+        }
+
+        private static (DpptStarterHuntSteps Steps, NewSave Game, FakeBot Bot) MakeSave(GameFlavor flavor, params NewSaveStage[] stages)
+        {
+            var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
+            var game = new NewSave(table, stages);
+            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
+            var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = game.Press, ChainBlocks = game.Read, State = game };
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), game, bot);
+        }
+
+        private static readonly GameSnapshot Bedroom = new(GameScreen.FieldFree, null, null, null, null, Tile: (415, 4, 6));
+
+        // The start menu before the first battle: BAG, the trainer, SAVE, OPTIONS, EXIT (research doc, "The start menu").
+        private static GameSnapshot NewMenu(GameFlavor flavor, int cursor) => new(GameScreen.FieldTask, null, null, cursor,
+            (flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp).StartMenuTask, StartMenuState: 1, MenuEntries: "2,3,4,5,6,0,0");
+
+        private static readonly GameSnapshot OptionsApp = new(GameScreen.OtherApp, null, null, null, null, AppState: 3);
+
+        // The stages from the bedroom to the first save, as the emulator showed them (research doc, "Making the save: title,
+        // fast text, walk, first save (T7c)"): X, Down three times to OPTIONS, A; Right; Platinum's B and A on YES, or Diamond
+        // and Pearl's Up and A; B on the start menu; the walk; X (the menu opens on OPTIONS), Up to SAVE; the first save.
+        private static List<NewSaveStage> FromBedroom(GameFlavor flavor)
+        {
+            GameSnapshot anchor = flavor == GameFlavor.Pt ? PtAnchor : DpAnchor;
+            var stages = new List<NewSaveStage>
+            {
+                new(Bedroom), new(NewMenu(flavor, 0)), new(NewMenu(flavor, 1)), new(NewMenu(flavor, 2)), new(NewMenu(flavor, 3)),
+                new(OptionsApp, (2, 0, 1)), new(OptionsApp, (2, 0, 2)),
+            };
+            stages.Add(flavor == GameFlavor.Pt ? new(OptionsApp, (5, 0, 2), TextSpeed: 2) : new(OptionsApp, (2, 6, 2)));
+            stages.AddRange([
+                new(NewMenu(flavor, 3), TextSpeed: 2), new(Bedroom, TextSpeed: 2), new(anchor, TextSpeed: 2),
+                new(NewMenu(flavor, 3) with { Tile = anchor.Tile }, TextSpeed: 2), new(NewMenu(flavor, 2) with { Tile = anchor.Tile }, TextSpeed: 2),
+                new(anchor, TextSpeed: 2),
+            ]);
+            return stages;
+        }
+
+        // Every wait and drop window zero: a happy run needs no sleep and no second read anywhere.
+        [Theory]
+        [InlineData(GameFlavor.Pt, "H.B.4")]
+        [InlineData(GameFlavor.DP, "H.Up.4")]
+        public async Task SaveFromBedroom_FastTextWalkFirstSave_InOrderWithNoWait(GameFlavor flavor, string close)
+        {
+            var (steps, game, bot) = MakeSave(flavor, [.. FromBedroom(flavor)]);
+
+            await steps.SaveFromBedroomAsync(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, CancellationToken.None);
+
+            Assert.Equal(["H.X.4", "H.Down.4", "H.Down.4", "H.Down.4", "H.A.4", "H.Right.4", close, "H.A.4", "H.B.4",
+                Macro(flavor, "NewGameWalk"), "H.X.4", "H.Up.4", Macro(flavor, "FirstSave")], game.Pressed);
+            Assert.Empty(bot.Macros);
+        }
+
+        [Fact]
+        public async Task MakeSave_TheTitleThenTheIntroOnceItIsOnTop()
+        {
+            var (steps, game, bot) = MakeSave(GameFlavor.Pt,
+                new(Title), new(Title, Overlay: DpptPointerService.Pt.IntroOverlayId, IntroState: 2));
+
+            // The intro's first macro leaves the model at state 2, so the intro stops waiting for the boy or girl choice.
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Pt, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("the boy or girl choice", stop.Message);
+            Assert.Equal([Macro(GameFlavor.Pt, "NewGameTitle"), Macro(GameFlavor.Pt, "NewGameIntroToGender")], game.Pressed);
+        }
+
+        [Fact]
+        public async Task MakeSave_TitleNeverGivesWayToTheIntro_StopsNamingTheTopApplication()
+        {
+            var (steps, game, bot) = MakeSave(GameFlavor.DP, new NewSaveStage(Title));
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Dp, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("waited for Rowan's intro (overlay 3B); the top application stayed overlay FFFFFFFF, state 3", stop.Message);
+            Assert.Equal([Macro(GameFlavor.DP, "NewGameTitle")], game.Pressed);
+        }
+
+        [Fact]
+        public async Task FastText_RightDropped_IsSentOnceMoreOnItsByte()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages.Insert(6, new(OptionsApp, (2, 0, 1)));
+            var (steps, game, _) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            await steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None);
+
+            Assert.Equal(["H.A.4", "H.Right.4", "H.Right.4", "H.B.4"], game.Pressed[4..8]);
+        }
+
+        [Fact]
+        public async Task FastText_RightWithNoByteChange_Stops()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages[6] = new(OptionsApp, (2, 0, 1));
+            stages[7] = new(OptionsApp, (2, 0, 1));
+            var (steps, game, _) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("Right on TEXT SPEED was sent twice and its byte did not change; the options read state 2, cursor 0, text speed 1", stop.Message);
+            Assert.Equal(["H.Right.4", "H.Right.4"], game.Pressed[^2..]);
+        }
+
+        [Fact]
+        public async Task FastText_OptionsByteNotFastAfterTheClose_StopsBeforeClosingTheMenu()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.DP);
+            stages[8] = stages[8] with { TextSpeed = 1 };
+            var (steps, game, _) = MakeSave(GameFlavor.DP, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("the save data's options read text speed 1, not fast (2)", stop.Message);
+            Assert.Equal("H.A.4", game.Pressed[^1]);
+        }
+
+        [Fact]
+        public async Task Walk_StandsStill_ClearsTheMacroAndStopsNamingTheSnapshot()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages[10] = new(Talking with { Tile = (411, 105, 877) });
+            var (steps, game, bot) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("the anchor tile (342, 113, 854) after NewGameWalk; the game stood still", stop.Message);
+            Assert.Contains("FieldTask", stop.Message);
+            Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal(Macro(GameFlavor.Pt, "NewGameWalk"), game.Pressed[^1]);
+        }
+
+        [Fact]
+        public async Task Walk_EndsOffTheAnchorTile_Stops()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.DP);
+            stages[10] = new(DpAnchor with { Tile = (334, 81, 846) });
+            var (steps, game, bot) = MakeSave(GameFlavor.DP, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("(334, 81, 846)", stop.Message);
+            Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal(Macro(GameFlavor.DP, "NewGameWalk"), game.Pressed[^1]);
+        }
+
+        [Fact]
+        public async Task FirstSave_NoFreeToMoveAfterTheMacro_Stops()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages[^1] = stages[^2];
+            var (steps, game, _) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("FirstSave ran but the game stayed", stop.Message);
+            Assert.Contains("FieldTask", stop.Message);
+            Assert.Equal(Macro(GameFlavor.Pt, "FirstSave"), game.Pressed[^1]);
         }
     }
 }

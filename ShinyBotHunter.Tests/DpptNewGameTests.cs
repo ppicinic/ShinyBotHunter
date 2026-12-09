@@ -190,6 +190,22 @@ namespace ShinyBotHunter.Tests
                 game.Sent.Skip(a + 1).Take(11));
         }
 
+        // A doubled letter: Diamond's keyboard drops an A for 15 frames after an A, so the second waits 21 as another key does;
+        // Platinum's takes it after the same key's release wait.
+        [Theory]
+        [InlineData(false, "W.21;H.A.4")]
+        [InlineData(true, "W.7;H.A.4")]
+        public async Task TypeName_ADoubledLetter_WaitsForTheKeyboard(bool platinum, string second)
+        {
+            var (newGame, game) = Make(platinum ? DpptPointerService.Pt : DpptPointerService.Dp);
+
+            await Play(newGame, trainer: "AA");
+
+            int a = game.Sent.IndexOf("H.A.4", game.Sent.IndexOf("W.59;H.Start.4"));
+            Assert.Equal(second, game.Sent[a + 1]);
+            Assert.Equal(new ushort[] { 0x12B, 0x12B }, game.Typed[77]);
+        }
+
         [Fact]
         public async Task TypeName_NeverWraps()
         {

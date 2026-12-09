@@ -1221,6 +1221,335 @@ T7a's throwaway console, switched to `DpptProfile.CreateDp` and `DpptPointerServ
 - Pearl ran with Diamond's YAML and table unchanged.
 - For NFR-2 (T7c's sum): Diamond and Pearl's intro takes 96 to 118 s at normal speed. That is about 1.5 s more than Platinum's with 1-letter names and 5 s more with 7-letter names, most of it the `W.21;` after each letter's A.
 
+## Making the save: title, fast text, walk, first save (T7c)
+
+Date: 2026-12-09, task #810. The rig of T7a and T7b:
+- `C:\BizHawk-2.11`, sound off, a fresh config copy per instance; its `config.ini` was not changed (md5 the same before and after).
+- The NDS clock fixed at `2026-12-10T12:00:00`.
+- The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261209-dppt-t7c-save/` (not committed) holds copies of the Platinum, Diamond and Pearl ROMs and of T7a's and T7b's savestates at the intro's stretch 11.
+- Every power-on ran with an empty Save RAM folder of the run folder's own.
+
+**Method: 15/5/1**, as in T7b, for every gap and every hold into a warp:
+1. From the savestate after the previous press, probe every 15 frames (or a hold 15 frames longer) until a probe is taken.
+2. From the last 15-step probe not taken, every 5 until one is taken.
+3. From the last 5-step probe not taken, every frame to the first taken one.
+
+The found value and the next 15 must all be taken; where one was not, the value used is the first of 16 taken in a row from the first not taken (named below where it happened). A stretch that ended between two probes was swept frame by frame to its end, to show no press is taken before it.
+
+### The title with no save (T1)
+
+From power-on (`emu.framecount()` 1, as the read that answers after a launch counts it), with no Save RAM file. **Taken** here is not T5's block test: a press during the boot changes RAM but nothing on screen (spike, frame 56). A press counts as taken when the top application's key 20 frames on differs with and without it: the `[Anchor]` read, the overlay id at `[Anchor] + 0x0C`, the state at `+ 0x14`, and the intro's state once the intro is on top.
+
+| | Platinum | Diamond | Pearl |
+|---|---|---|---|
+| `[Anchor]` reads, state 1 (copyright) | 133, 135 | 105, 107 | 105, 107 |
+| A on the copyright screen, first taken (state 1 → 0) | 499 | 470 | 470 |
+| The title (state 3) after that A | 527 | 495 | 495 |
+| A on the title, first taken (state 3 → 4), gap from the first A's release | 82 | 79 | 79 |
+| Rowan's intro on top (overlay `0x49` = 73 / `0x3B` = 59) | 763 | 742 | 742 |
+| Intro state 2 (I0) | 867 | 845 | 845 |
+
+- **The boot with no save is earlier than with one.** #807 saw the copyright screen from 156 (Platinum) and 135 (Diamond), and its first A at 522 and 500, on games with a save; with none, everything is 23 (Platinum) and 30 (Diamond) frames earlier.
+- **No press is taken between the title's A and the intro**, swept frame by frame to the intro's first frame on all three games. The intro then reaches state 2 by itself, 104 and 103 frames later, which `DpptNewGame` already waits for.
+- **The verify passed** for both presses on all three games: every frame from the found one to 15 later was taken.
+- **The demo cannot catch the last press.** Left alone after the copyright A, the title stays at state 3 until 2387 (Platinum) and 2355 (Diamond, Pearl), then the opening demo restarts the copyright screen. The title A lands about 1700 frames before that.
+- **The overlay id on Platinum is 73 (`0x49`).** T7a's "49" for Platinum is that id in hex; Diamond and Pearl's 59 is decimal (`0x3B`).
+- **The macro starts at the read that answers**, and that read can come at frame 0. #807 saw it at frame 2 to 5, and the first lists here (`W.473`, `W.502`) counted from frame 2. The acceptance runs' observer, which logs the top application's state each frame, put the copyright A of two Diamond and Pearl runs at frame 472 (the `[Anchor]` read failing 4 frames after the A, as in the sweep): the macro had started at frame 0, 2 frames above the floor instead of 5. The first wait is therefore the first A's frame from power-on + 5; the second is the gap + 5. Diamond and Pearl share the list (the same frames):
+
+```
+DP  NewGameTitle  W.475;H.A.4;W.84;H.A.4
+Pt  NewGameTitle  W.504;H.A.4;W.87;H.A.4
+```
+
+- Across the acceptance runs the macro started at frame 0 to 12: the copyright A came at 472 to 480 on Diamond and Pearl (480 with the final list) and at 503 to 513 on Platinum, all inside the copyright window (470 to 1172 and 499 to 1201: with no press the copyright screen gives way to the opening by itself at 1172 and 1201).
+
+The code then waits for the intro on top (`DpptPointerService.IntroOverlayId`); a stale names the top application's overlay id and state. On the title the work under `[Anchor] + 0x1C` reads 0 or a pointer at `+0x0C`, never 2, but the overlay is the byte that tells the intro from the title.
+
+### Fast text (O1)
+
+From free to move in the bedroom, every press made at its earliest frame and every byte that changed logged frame by frame. `pret/pokeplatinum`'s `options_menu.c` gave Platinum's layout; Diamond's matched it byte for byte where it was read.
+
+| | Diamond and Pearl | Platinum |
+|---|---|---|
+| Start menu before the first battle | `2,3,4,5,6`: OPTIONS (5) is the fourth row | the same |
+| A on OPTIONS | the options app (overlay 60) is the launched app 12 frames later | overlay 74, 12 frames later |
+| The options' work | `W = [[[FS] + 4] + 0x1C]`, the launched app's work | the same |
+| `W + 0x04`, its state | 1, then 2 (taking input) 55 frames after the A | 2 after 56 frames |
+| Right on TEXT SPEED | `W + 0x5E` 1 → 2 after 4 frames; the save data's options byte is unchanged until the app closes | `W + 0x5E` 1 → 2 after 4 frames, and the save data's options byte too |
+| The close | Up: the cursor, bits 2 to 4 of `W + 0x10`, 0 → 6 (CONFIRM) after 4 frames; A: the state 2 → 3 after 4 frames, then the app closes | B: the state 2 → 3 → 4 ("Switch to the selected settings?"), 5 after 38 frames (the yes/no takes input, YES first); A: 5 → 7 after 4 frames, then the app closes |
+| After the close | the start menu, cursor 3, taking input again 85 frames after the A | the same after 88 or 89 frames |
+| The proof | the save data's options byte `[FS + 0x0C] + 0x274` reads 2 | `[FS + 0x0C] + 0x78` reads 2 |
+| B on the start menu | free to move at the end of the hold | the same |
+
+- **Every options press has a byte**, and every byte changes on the press's last held frame, so the drop window is the steps' 1 s. Each press was taken on the first frame its gate allowed (Right on the frame the state reads 2).
+- The options' offsets are the same on both games, so they are constants in `DpptStarterHuntSteps`. The options byte in the save data differs, so it is `DpptPointerService.OptionsOffset` (the general block's body, `0x214` and `0x14`, plus the options' `0x60` and `0x64` of "Save file").
+- Down presses on the start menu need a frame released between them (E2): in the first Lua pass a Down held straight after a confirmed Down was one long hold. The bot's presses are separate macros, which release the key between them.
+- Gated this way on all eight bedroom states (two games, girl and boy, 1- and 7-letter names): the options byte read 2 after every close, and free to move came at the end of the B.
+
+### The walk (W1)
+
+From free to move in the bedroom with fast text set, to the anchor tile. `walkx.lua` first walked the spike's route with every script's text pressed through, to find where each script starts; then `wsweep.lua` swept it for a girl and a boy, each with 7-letter (`Wilma7X` / `Bo4Gary`) and 1-letter (`q` / `K`) names, the four bedroom states T7a and T7b's intros end in.
+
+- **M moves** are ApiHawk's `M.<key>.<tile>.<RunWatchX or RunWatchY as a decimal>`: the key is held until the 16.16 position's whole part reads the tile, checked before each frame. Moving up or left, that is the frame the step starts; moving down or right, the frame it ends. The coordinates run on across map borders (Twinleaf to Route 201 to Verity Lakefront), so one M crosses them.
+- **Warps** (stairs, doors) cannot be reached by an M, since the tile is on the other map. Each is a hold of the key from the M's arrival, swept by 15/5/1 over the hold's length: taken when the map 240 frames after the hold began differs.
+- **Text** is pressed as in T7a: a taken B is held until the text printer reports the page waiting (or gone), and the next press is tested from the frame after the release, so each page is one press whatever the names' length. Taken is T5's test. Rowan's two questions on Platinum (below) take A.
+- **Each text stretch ends where free to move then holds 120 frames.** The macro waits those frames + 5 after the stretch's last press, so the M or hold after it starts where the sweep started it. Without that wait the M after the rival's room on Diamond was already met (the player stands on its tile while the rival's script still runs), the hold into the stairs fell inside the script, and the walk went astray (the first frame replay, `rp_save_d_first.log`).
+- **A first free to move is not the end.** Every script below is preceded by a frame or two that reads `FieldFree`, as T9a saw after the battle; nothing in the code gates on a single one.
+
+**Diamond and Pearl** (`ws_d_<entry>.log`): one list fits all four entries, the same presses in each stretch for both genders and both lengths. Where the names are printed the 7-letter gap is 6 frames later.
+
+| Where | Presses: gap / hold, girl 7, boy 1, girl 1, boy 7 | Free to move after the last | YAML |
+|---|---|---|---|
+| Bedroom (415): M Down 8, M Right 8, M Up 4; the stairs | Right held 8 (all four) | | `H.Right.13` |
+| Downstairs (414) on arrival: Mom | B 402/396/396/402 hold 50/44/44/50; B 2 hold 66; B 2 hold 4 | 172 | `W.407;H.B.55;W.7;H.B.71;W.7;H.B.9;W.177` |
+| M Down 9, M Left 6, M Down 10: Mom at the door | B 90/84/84/90 hold 62; B 2 hold 66; B 4 hold 4 | 2 | `W.95;H.B.67;W.7;H.B.71;W.9;H.B.9;W.7` |
+| The door | Down held 8 | | `H.Down.13` |
+| Twinleaf (411): M Down 888, M Left 113, M Up 877, M Left 105, M Up 876: the rival bumps into the player | B 54 hold 5; B 181/175/175/181 hold 21/15/15/21; B 1 hold 67; B 1 hold 57/51/51/57; B 1 hold 4; B 244/238/238/244 hold 4 | 113 | `W.59;H.B.10;W.186;H.B.26;W.6;H.B.72;W.6;H.B.62;W.6;H.B.9;W.249;H.B.9;W.118` |
+| His door | Up held 18 | | `H.Up.23` |
+| His house (412): M Up 7, M Left 3, M Up 5, M Left 1, M Up 4, M Right 2, M Up 3; the stairs | Right held 8 | | `H.Right.13` |
+| His room (413) on arrival: the rival | B 210/204/204/210 hold 4; B 124/118/118/124 hold 55; B 1 hold 47; B 1 hold 4 | 150 | `W.215;H.B.9;W.129;H.B.60;W.6;H.B.52;W.6;H.B.9;W.155` |
+| M Up 4; the stairs | Left held 8 | | `H.Left.13` |
+| M Left 1, M Down 5, M Right 3, M Down 7, M Right 6, M Down 10; the door | Down held 8 | | `H.Down.13` |
+| M Down 877, M Right 113, M Up 857 (Route 201): the rival | B 216/210/210/216 hold 69; B 1 hold 43; B 1 hold 33; B 1 hold 61; B 1 hold 69; B 3 hold 4 | 2 | `W.221;H.B.74;W.6;H.B.48;W.6;H.B.38;W.6;H.B.66;W.6;H.B.74;W.8;H.B.9;W.7` |
+| M Up 855, M Left 82, M Up 846, M Left 81, M Up 845; X first taken 4 frames after the last M (S1) | | | `W.9` |
+
+- Every warp's hold verified from the found length to 15 more; no gap's verify failed. The six stretch ends were swept frame by frame to the end (the stretch ended between probes), on all four entries.
+- **There is no rival in the bedroom on Diamond.** The spike's "before the player has control" was the TV and Rowan's words; T7b found no visit, and this walk found no script in the bedroom.
+
+**Platinum** (`ws_pt_<entry>.log`): the same route and the same warps, with two more stretches; one list again fits all four entries.
+
+| Where | Presses | Differs | Free to move after the last |
+|---|---|---|---|
+| Bedroom: M Down 7, the rival comes in | 10 B | gaps 6 later with 7 letters at 3 presses, a hold 6 longer at 1 | 157 |
+| Downstairs: Mom | 3 B | the first gap 405 / 399, hold 24 / 18 | 172 |
+| Mom at the door | 4 B | the first gap 90 / 84 | 2 |
+| The rival's bump | 5 B (Diamond 6) | gaps and a hold 6 apart | 113 |
+| His room | 3 B (Diamond 4) | gaps 6 apart | 151 |
+| Route 201: the rival, then Rowan's scene to the briefcase | 67 B and 2 A, ending on (342, 114, 854) | 7- against 1-letter gaps up to 12 frames apart; at 5 presses near the end the girl and the boy differ by 1 to 4 frames, and one hold by 22 (53 / 75) | 73 |
+| M Left 113: facing the briefcase on the anchor; X first taken 4 frames after (S1) | | | `W.9` |
+
+Platinum, step by step (from `ws_pt_g7.log`, `ws_pt_b1.log`, `ws_pt_g1.log`, `ws_pt_b7.log`, the four sweeps above; gaps and holds in frames, girl 7 / boy 1 / girl 1 / boy 7 letters). Every step of `Pt/new_game_walk.yaml` is one row, in order; a text press is the latest gap + 5 and the longest hold + 5 (A held 4), a warp the longest hold + 5, a stretch's end the latest frames to free to move + 5. Presses 1 to 10 are the rival in the bedroom, 11 to 13 Mom downstairs, 14 to 17 Mom at the door, 18 to 22 the rival's bump, 23 to 25 his room, 26 to 94 the rival on Route 201 and Rowan's scene (55 and 62 are the A on YES).
+
+| # | Step | Gap | Hold | YAML |
+|---|---|---|---|---|
+| | M Down 7 | | | `M.Down.7.35413228` |
+| 1 | B | 154/148/148/154 | 4/4/4/4 | `W.159;H.B.9` |
+| 2 | B | 112/106/106/112 | 69/69/69/69 | `W.117;H.B.74` |
+| 3 | B | 1/1/1/1 | 51/51/51/51 | `W.6;H.B.56` |
+| 4 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 5 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 6 | B | 182/182/182/182 | 4/4/4/4 | `W.187;H.B.9` |
+| 7 | B | 52/46/46/52 | 4/4/4/4 | `W.57;H.B.9` |
+| 8 | B | 112/112/112/112 | 28/28/28/28 | `W.117;H.B.33` |
+| 9 | B | 2/2/2/2 | 58/52/52/58 | `W.7;H.B.63` |
+| 10 | B | 2/2/2/2 | 4/4/4/4 | `W.7;H.B.9` |
+| | Free to move after the last press | 157/157/157/157 | | `W.162` |
+| | M Down 8 | | | `M.Down.8.35413228` |
+| | M Right 8 | | | `M.Right.8.35413220` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | Warp, Right held | | 8/8/8/8 | `H.Right.13` |
+| 11 | B | 405/399/399/405 | 24/18/18/24 | `W.410;H.B.29` |
+| 12 | B | 2/2/2/2 | 61/61/61/61 | `W.7;H.B.66` |
+| 13 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| | Free to move after the last press | 172/172/172/172 | | `W.177` |
+| | M Down 9 | | | `M.Down.9.35413228` |
+| | M Left 6 | | | `M.Left.6.35413220` |
+| | M Down 10 | | | `M.Down.10.35413228` |
+| 14 | B | 90/84/84/90 | 63/63/63/63 | `W.95;H.B.68` |
+| 15 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 16 | B | 1/1/1/1 | 29/29/29/29 | `W.6;H.B.34` |
+| 17 | B | 3/3/3/3 | 4/4/4/4 | `W.8;H.B.9` |
+| | Free to move after the last press | 2/2/2/2 | | `W.7` |
+| | Warp, Down held | | 8/8/8/8 | `H.Down.13` |
+| | M Down 888 | | | `M.Down.888.35413228` |
+| | M Left 113 | | | `M.Left.113.35413220` |
+| | M Up 877 | | | `M.Up.877.35413228` |
+| | M Left 105 | | | `M.Left.105.35413220` |
+| | M Up 876 | | | `M.Up.876.35413228` |
+| 18 | B | 54/54/54/54 | 5/5/5/5 | `W.59;H.B.10` |
+| 19 | B | 181/175/175/181 | 21/15/15/21 | `W.186;H.B.26` |
+| 20 | B | 1/1/1/1 | 71/71/71/71 | `W.6;H.B.76` |
+| 21 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 22 | B | 244/238/238/244 | 4/4/4/4 | `W.249;H.B.9` |
+| | Free to move after the last press | 113/113/113/113 | | `W.118` |
+| | Warp, Up held | | 18/18/18/18 | `H.Up.23` |
+| | M Up 7 | | | `M.Up.7.35413228` |
+| | M Left 3 | | | `M.Left.3.35413220` |
+| | M Up 5 | | | `M.Up.5.35413228` |
+| | M Left 1 | | | `M.Left.1.35413220` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | M Right 2 | | | `M.Right.2.35413220` |
+| | M Up 3 | | | `M.Up.3.35413228` |
+| | Warp, Right held | | 8/8/8/8 | `H.Right.13` |
+| 23 | B | 213/207/207/213 | 4/4/4/4 | `W.218;H.B.9` |
+| 24 | B | 124/118/118/124 | 70/70/70/70 | `W.129;H.B.75` |
+| 25 | B | 2/2/2/2 | 4/4/4/4 | `W.7;H.B.9` |
+| | Free to move after the last press | 151/151/151/151 | | `W.156` |
+| | M Up 4 | | | `M.Up.4.35413228` |
+| | Warp, Left held | | 8/8/8/8 | `H.Left.13` |
+| | M Left 1 | | | `M.Left.1.35413220` |
+| | M Down 5 | | | `M.Down.5.35413228` |
+| | M Right 3 | | | `M.Right.3.35413220` |
+| | M Down 7 | | | `M.Down.7.35413228` |
+| | M Right 6 | | | `M.Right.6.35413220` |
+| | M Down 10 | | | `M.Down.10.35413228` |
+| | Warp, Down held | | 8/8/8/8 | `H.Down.13` |
+| | M Down 877 | | | `M.Down.877.35413228` |
+| | M Right 113 | | | `M.Right.113.35413220` |
+| | M Up 857 | | | `M.Up.857.35413228` |
+| 26 | B | 110/110/110/110 | 4/4/4/4 | `W.115;H.B.9` |
+| 27 | B | 98/92/92/98 | 4/4/4/4 | `W.103;H.B.9` |
+| 28 | B | 120/114/114/120 | 39/39/39/39 | `W.125;H.B.44` |
+| 29 | B | 1/1/1/1 | 31/31/31/31 | `W.6;H.B.36` |
+| 30 | B | 1/1/1/1 | 51/51/51/51 | `W.6;H.B.56` |
+| 31 | B | 1/1/1/1 | 41/41/41/41 | `W.6;H.B.46` |
+| 32 | B | 1/1/1/1 | 77/77/77/77 | `W.6;H.B.82` |
+| 33 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 34 | B | 112/112/112/112 | 33/33/33/33 | `W.117;H.B.38` |
+| 35 | B | 1/1/1/1 | 75/75/75/75 | `W.6;H.B.80` |
+| 36 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 37 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 38 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 39 | B | 86/86/86/86 | 21/21/21/21 | `W.91;H.B.26` |
+| 40 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 41 | B | 74/74/74/74 | 5/5/5/5 | `W.79;H.B.10` |
+| 42 | B | 333/333/333/333 | 59/59/59/59 | `W.338;H.B.64` |
+| 43 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 44 | B | 16/10/10/16 | 4/4/4/4 | `W.21;H.B.9` |
+| 45 | B | 18/18/18/18 | 9/9/9/9 | `W.23;H.B.14` |
+| 46 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 47 | B | 62/50/50/62 | 55/55/55/55 | `W.67;H.B.60` |
+| 48 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 49 | B | 72/72/72/72 | 69/69/69/69 | `W.77;H.B.74` |
+| 50 | B | 1/1/1/1 | 23/23/23/23 | `W.6;H.B.28` |
+| 51 | B | 1/1/1/1 | 65/65/65/65 | `W.6;H.B.70` |
+| 52 | B | 1/1/1/1 | 49/49/49/49 | `W.6;H.B.54` |
+| 53 | B | 1/1/1/1 | 9/9/9/9 | `W.6;H.B.14` |
+| 54 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 55 | A | 140/140/140/140 | 4/4/4/4 | `W.145;H.A.4` |
+| 56 | B | 60/54/54/60 | 4/4/4/4 | `W.65;H.B.9` |
+| 57 | B | 38/38/38/38 | 43/43/43/43 | `W.43;H.B.48` |
+| 58 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 59 | B | 60/54/54/60 | 37/37/37/37 | `W.65;H.B.42` |
+| 60 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 61 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 62 | A | 44/38/38/44 | 4/4/4/4 | `W.49;H.A.4` |
+| 63 | B | 72/72/72/72 | 41/41/41/41 | `W.77;H.B.46` |
+| 64 | B | 1/1/1/1 | 61/61/61/61 | `W.6;H.B.66` |
+| 65 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 66 | B | 56/50/50/56 | 9/9/9/9 | `W.61;H.B.14` |
+| 67 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 68 | B | 1/1/1/1 | 67/67/67/67 | `W.6;H.B.72` |
+| 69 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 70 | B | 12/12/12/12 | 21/21/21/21 | `W.17;H.B.26` |
+| 71 | B | 1/1/1/1 | 55/55/55/55 | `W.6;H.B.60` |
+| 72 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 73 | B | 1/1/1/1 | 11/11/11/11 | `W.6;H.B.16` |
+| 74 | B | 1/1/1/1 | 79/79/79/79 | `W.6;H.B.84` |
+| 75 | B | 1/1/1/1 | 15/15/15/15 | `W.6;H.B.20` |
+| 76 | B | 1/1/1/1 | 21/21/21/21 | `W.6;H.B.26` |
+| 77 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 78 | B | 277/275/277/275 | 45/41/45/41 | `W.282;H.B.50` |
+| 79 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 80 | B | 80/84/80/84 | 5/4/5/4 | `W.89;H.B.10` |
+| 81 | B | 41/40/41/40 | 75/73/75/73 | `W.46;H.B.80` |
+| 82 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 83 | B | 40/38/40/38 | 53/75/53/75 | `W.45;H.B.80` |
+| 84 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 85 | B | 10/10/10/10 | 39/39/39/39 | `W.15;H.B.44` |
+| 86 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 87 | B | 1/1/1/1 | 53/53/53/53 | `W.6;H.B.58` |
+| 88 | B | 1/1/1/1 | 55/55/55/55 | `W.6;H.B.60` |
+| 89 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 90 | B | 102/102/102/102 | 5/5/5/5 | `W.107;H.B.10` |
+| 91 | B | 47/41/41/47 | 73/73/73/73 | `W.52;H.B.78` |
+| 92 | B | 1/1/1/1 | 4/4/4/4 | `W.6;H.B.9` |
+| 93 | B | 58/52/52/58 | 67/67/67/67 | `W.63;H.B.72` |
+| 94 | B | 3/3/3/3 | 4/4/4/4 | `W.8;H.B.9` |
+| | Free to move after the last press | 73/73/73/73 | | `W.78` |
+| | M Left 113 | | | `M.Left.113.35413220` |
+| | X first taken after the last M (S1) | 4/4/4/4 | | `W.9` |
+
+- **Rowan asks two questions on Route 201**, "You truly love Pokémon, do you?" and "Right, <trainer>?", each a yes/no with YES first. A B there answers NO, and Rowan asks again: the first sweep (`ws_pt_g7_bloop.log`) pressed B on them and looped. The script waits in `0x02040825` before the menu takes input (with no waiting function while it does), so the sweep presses A once it has seen that function; the two A are the 30th and the 37th press of the scene. No other text in the walk is a question.
+- **The genders' lines differ but fit one list.** Near the end of the scene the assistant's lines (Lucas for a girl, Dawn for a boy) shift five gaps by 1 to 4 frames and one hold by 22; the count is the same, so the list takes the later of each.
+- The macro is 231 steps and plays in 10910 frames (182 s); Diamond's 89 steps play in 6012 (100 s).
+- Every warp's hold and every gap verified; the stretch ends were swept frame by frame, as on Diamond.
+
+### The first save (S1) and the trainer ID (F1)
+
+From the anchor tile at the walk's end (`s1.lua`, the four entries per game): X at its earliest frame (the walk's tail wait), the cursor gated to SAVE (4, the third row; the menu opens on OPTIONS, where fast text left it), then the presses swept by 15/5/1 from the first frame the menu takes input on SAVE, then no press.
+
+| | Diamond (all four entries) | Platinum (all four entries) |
+|---|---|---|
+| X after the walk's last M | first taken at 4 frames | the same |
+| A on SAVE | gap 0 | gap 0 |
+| A on YES at "Would you like to save the game?" | gap 42 | gap 42 (7-letter) / 41 (1-letter) |
+| A question about overwriting | none: the file holds no save | none |
+| Free to move after YES's release | 998 (1-letter) to 1004 (7-letter) frames, with no press | 1460 to 1466 frames, with no press |
+| Longest unchanged snapshot | 808 frames (13.5 s), the script while "Saving…" | 1270 frames (21.2 s), the same |
+| The file after the flush | the copy at `0x40000`, counters (1, 1), the entry's names, FAST | the same |
+
+- **The write needs no press**, as in T9a: after YES the script runs the save and the menu closes by itself (the start menu's state 15 for 2 frames, then free to move).
+- The macros are the gaps + 5: `FirstSave` is `SaveGame` without its third A (the overwrite question a first save does not ask).
+
+```
+DP  FirstSave  W.5;H.A.4;W.47;H.A.4
+Pt  FirstSave  W.5;H.A.4;W.47;H.A.4
+```
+
+- **F1, the trainer ID.** The file's trainer ID at the general block's `0x74` (Diamond and Pearl) and `0x78` (Platinum), read by `DpptSaveFile`, equalled the one in memory (`[FS + 0x0C]` + the body + the same offset) after every acceptance run below, so "Pointers still to find" 3 is closed.
+- The first save's stale is 30 s against the 21.2 s seen on Platinum. The walk's is 15 s against its longest unchanged snapshot in the frame replays below: 381 frames (6.4 s) on Diamond and 355 on Platinum, each a page printing with B held.
+
+### Frame replays
+
+In Lua, unthrottled, with the repo's YAML; L idle frames between each gate being met and the next send (at least 2, as ApiHawk releases a key between two macros).
+
+| Replay | What | Diamond | Pearl | Platinum |
+|---|---|---|---|---|
+| `rp_title.lua` | From power-on with no Save RAM, `NewGameTitle` started at frame 1 + L, L = 0, 2, 4, 8, 15, 30; pass at intro state 2, each press taken (the top application's state changed) | 6 of 6 | 6 of 6 | 6 of 6 |
+| `rp_save.lua` | From the four bedroom states: fast text gated as the code gates it, `NewGameWalk`, X and the cursor to SAVE, `FirstSave`, L = 0, 8, 15, 30; pass at free to move on the anchor after the walk and after the save, and the flushed file's newer block holding the entry's names with FAST | 16 of 16 | (Diamond's YAML; the walk was not replayed on Pearl in Lua) | 16 of 16 |
+
+- The walk played in 6012 frames on Diamond and 10910 on Platinum on every replay: the macro has no gate inside, and every entry and L gave the same frames. The save's free to move came 997 to 1003 and 1460 to 1466 frames after `FirstSave` ended.
+- In Lua the macro's first wait idles all its frames; ApiHawk's first wait idles one fewer. Every later step is the same in both.
+- The first title lists (`W.473`, `W.502`, started at frame 2 + L for L = 0, 1, 3, 8, 15, 30) also passed 6 of 6 on each game.
+
+### Acceptance at normal speed
+
+A throwaway console built against `ShinyBotHunter.csproj` (T7b's, extended) ran the repo's own `DpptStarterHuntSteps.MakeSaveAsync` over ApiHawk at normal speed:
+- Each run was a new EmuHawk from power-on with no Save RAM file (the run folder's own, wiped), a fresh throttled config copy (every copy still read `ClockThrottle` true afterwards), and `obs.lua` beside it logging the top application's state each frame.
+- The console waited for the read that answers as `StarterHuntEvent` does (`ReadUShortAsync(Anchor)` every `BattlePollIntervalMs`), ran `AfterLaunchAsync`, then `MakeSaveAsync`.
+- The proof: the flushed file read by `DpptSaveFile` (`SaveDifference` null: the entry's trainer name, gender and rival, and FAST), its counters, its trainer ID against memory's (F1); then `SoftResetAsync`, `ContinueGame` and free to move on the anchor tile, and the trainer name, gender and rival read back from the save data in memory.
+- One run per flavor instead ran `TakeStarterAsync` (Turtwig) after the reset, to the battle menu with the starter out.
+
+| Game | Entry | Names (trainer / rival) | Runs | Passed | Time, the read that answers to saved |
+|---|---|---|---|---|---|
+| Diamond | Girl, 7 letters | `Wilma7X` / `Bo4Gary`; `Hanna22` / `Ottoo9b` | 2 | 2 | 245.7 to 252.9 s |
+| Diamond | Boy, 7 letters | `Annabel` / `Kellyy7`; `Wilma7X` / `Bo4Gary` | 2 | 2 | 244.0 to 252.9 s |
+| Diamond | Girl, 1 letter | `z` / `7`; `q` / `K` | 2 | 2 | 231.7 to 232.0 s |
+| Diamond | Boy, 1 letter | `q` / `K`; `K` / `q` | 2 | 2 | 231.9 s |
+| Diamond | Girl, `TakeStarterAsync` | `Anna` / `Barry` | 1 | 1 | 239.4 s, then the battle menu with Turtwig out |
+| Pearl | Girl, 7 letters | `Annabel` / `Bo4Gary` | 1 | 1 | 248.1 s |
+| Pearl | Boy, 7 letters | `Wilma7X` / `Kellyy7` | 1 | 1 | 249.1 s |
+| Pearl | Girl, 1 letter | `q` / `K` | 1 | 1 | 231.9 s |
+| Pearl | Boy, 1 letter | `z` / `7` | 1 | 1 | 231.4 s |
+| Platinum | Girl, 7 letters | `Wilma7X` / `Bo4Gary`; `Hanna22` / `Ottoo9b` | 2 | 2 | 331.4 to 338.1 s |
+| Platinum | Boy, 7 letters | `Annabel` / `Kellyy7`; `Wilma7X` / `Bo4Gary` | 2 | 2 | 329.7 to 338.0 s |
+| Platinum | Girl, 1 letter | `z` / `7`; `q` / `K` | 2 | 2 | 320.9 to 321.4 s |
+| Platinum | Boy, 1 letter | `q` / `K`; `K` / `q` | 2 | 2 | 321.1 to 321.2 s |
+| Platinum | Girl, `TakeStarterAsync` | `Anna` / `Barry` | 1 | 1 | 326.6 s, then the battle menu with Turtwig out |
+| Diamond | Girl, 7 letters, the final title list | `Wilma7X` / `Bo4Gary` | 1 | 1 | 252.9 s |
+| Diamond | Boy, 1 letter, the final title list | `q` / `K` | 1 | 1 | 232.0 s |
+| Pearl | Boy, 7 letters, the final title list | `Annabel` / `Kellyy7` | 1 | 1 | 244.1 s |
+
+- **Every run passed**: the file held the entry's names, gender and FAST in its copy at `0x40000` with counters (1, 1); its trainer ID equalled memory's; after the reset the game continued on the anchor tile with the entry's names and gender in memory.
+- **No press was resent** in any of these runs (the command log's "dropped, sent again" lines: none).
+- **NFR-2**: Diamond and Pearl make a save in 3.9 to 4.2 minutes, Platinum in 5.3 to 5.6 (its walk alone is 182 s, Rowan's scene included), all under 6. Platinum's margin is about 22 s with 7-letter names.
+- **The title list changed during the runs** (T1 above): the Diamond and Pearl runs in the table and two Platinum runs (`pt-g7-1`, `pt-g7-2`) ran the first lists (`W.473`, `W.502`); the other Platinum runs and the reruns in the last row ran the final ones (`W.475`, `W.504`).
+- **Two findings, fixed in this task:**
+  - The first run passed a drop window of 1 s into the intro: A on OK leaves the keyboard 80 frames after the press, so the A counted as dropped and was sent again, a doubled press. `MakeSaveAsync` now runs the intro with its own windows (`new DpptNewGame(bot, addresses)`, 2 s).
+  - **A doubled letter on Diamond and Pearl.** An A straight after an A was dropped: `Annabel` / `Kellyy7` and `Hanna22` / `Ottoo9b` had 3 and 4 A presses dropped and sent again (each proven by the unchanged length). Swept from the release of an A that typed a letter (`aa.lua`, 15/5/1, taken = the name's length 20 frames on), the second A is first taken 15 frames later, verified to 15 more; other keys wait 16 (T7b). `DpptNewGame` now puts the after-A wait (`W.21;`) in front of an A after an A too, as it does for other keys; Platinum's keyboard is unchanged (`W.7;`, the same-key wait). The runs above are after the change, with no resend; Platinum's doubled letters (`Annabel` / `Kellyy7`, `Hanna22` / `Ottoo9b`) had no press resent either.
+- **The trainer IDs can repeat with the fixed clock.** `d-b1-1` and `d-b1-2` (both boy, 1-letter names) made trainer ID 59751 both times: with the NDS clock fixed and the same press timings the game drew the same ID. The other runs' IDs all differ. Whether the real clock makes them differ was not run here.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
