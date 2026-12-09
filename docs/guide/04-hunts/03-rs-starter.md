@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, ResumeAsync), ShinyBotHunter/Context/GameContext.cs (GameName), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (the Game list; TestedRevisions and its comment), ShinyBotHunter/Macro/Configs/RS/create_new_save.yaml (header), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts -->
+<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/BotEvents/StarterHuntEntry.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, ResumeAsync), ShinyBotHunter/Context/GameContext.cs (GameName), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (the Game list; TestedRevisions and its comment), ShinyBotHunter/Macro/Configs/RS/create_new_save.yaml (header), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts -->
 # Ruby and Sapphire starter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -26,7 +26,7 @@ The bot is tested on revision 2 (version 1.2) of Ruby and Sapphire, and its reco
 
 ## Which game do you pick?
 
-The Game list shows every ROM in your ROM folder. Once the bot has made copies, they appear in the list too, the next time the bot scans the ROM folder (when it starts, or when the ROM list is refreshed). So do the Wishmaker Jirachi hunt's `-WISHMKR` files, if you have run that hunt.
+A starter box's Game list shows the Ruby and Sapphire ROMs in your ROM folder, because the action's Game is Ruby / Sapphire. Once the bot has made copies, they appear in the list too, the next time the bot scans the ROM folder (when it starts, or when the ROM list is refreshed). So do the Wishmaker Jirachi hunt's `-WISHMKR` files, if you have run that hunt.
 
 Always pick your own ROM. Do not pick a copy (your ROM's name with a number the bot added) or a `-WISHMKR` file: those are the bot's working files, and the bot would make copies of them.
 
@@ -98,7 +98,8 @@ See [Your data](../06-your-data.md) for where these are stored.
 | "At least one starter entry (game + starter) is required for the shiny starter hunt." | No starter box is filled in. | Fill in Game and Starter in Starter 1. |
 | "Every starter entry must pick a game." or "Every starter entry must pick a starter." | One of the starter boxes is half filled in. | Fill it in, or press Remove on it. |
 | "No ROM named '...' was found." | The ROM you picked is no longer in the ROM folder. | Put it back, or pick another ROM. |
-| "Shiny Starter Hunt needs HasSoftResetStarterHunt, which HGSS does not have." or "Shiny Starter Hunt needs HasSoftResetStarterHunt; '...' is ..., which has no game profile." | The ROM you picked is not Ruby or Sapphire. | Pick a Ruby or Sapphire ROM. |
+| "Shiny Starter Hunt needs HasSoftResetStarterHunt, which HGSS does not have." or "Shiny Starter Hunt needs HasSoftResetStarterHunt; '...' is ..., which has no game profile." | The ROM you picked is HeartGold or SoulSilver, or a game the bot has no hunt for. | Pick a Ruby or Sapphire ROM. |
+| "One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum." | The starter boxes pick ROMs of more than one of those games. | Pick Ruby or Sapphire ROMs in every box. |
 | "Emulators must be between 1 and ... for GBA." | The Emulators number is too high or too low. | Type a number in that range. |
 | "Ruby has Treecko, Torchic and Mudkip." or "Sapphire has Treecko, Torchic and Mudkip." | The Starter picked is not a Ruby or Sapphire starter. | Pick Treecko, Torchic or Mudkip. |
 | "Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum." | A Ruby or Sapphire starter box was sent a Diamond, Pearl or Platinum field. | Leave those fields empty in Ruby / Sapphire mode. |
