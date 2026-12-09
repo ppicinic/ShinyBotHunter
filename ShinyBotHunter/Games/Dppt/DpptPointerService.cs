@@ -28,6 +28,7 @@ namespace ShinyBotHunter.Games.Dppt
             ScriptTask = 0x02038D49,
             MapAndTileOffset = 0xE44C,
             NameScreen = 0x021C5C54,
+            NameScreenIgnoresAfterA = 16,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -45,6 +46,7 @@ namespace ShinyBotHunter.Games.Dppt
             ScriptTask = 0x0203E951,
             MapAndTileOffset = 0xE274,
             NameScreen = 0x021C0A30,
+            NameScreenIgnoresAfterA = 0,
         };
 
         // The "save base" B, a static pointer whose value moves between boots; it is the top application, with the
@@ -106,6 +108,11 @@ namespace ShinyBotHunter.Games.Dppt
         // no symbol; static pointer (Diamond 0x021C5C54, Platinum 0x021C0A30); observed on Diamond, Pearl and Platinum,
         // research "The name screen"
         public uint NameScreen { get; private init; }
+
+        // Frames after an A's release in which the name screen drops a press of another key.
+        // no symbol; value (Diamond 16, Platinum 0); observed on Diamond and Platinum, research "Making the save on
+        // Diamond and Pearl (T7b)"
+        public int NameScreenIgnoresAfterA { get; private init; }
 
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;

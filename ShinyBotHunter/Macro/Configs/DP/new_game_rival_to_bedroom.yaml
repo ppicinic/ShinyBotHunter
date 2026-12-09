@@ -1,0 +1,31 @@
+# From YES at the rival's yes/no (the intro leaving state 96) to free to move in the bedroom: Rowan's last words as held
+# B pages, one B on the news screen that follows, then the TV's four pages in the bedroom (the field is free to move for
+# 2 frames before them). The latest gap + 5 and the longest hold + 5 of a girl and a boy, each with 1- and 7-letter
+# names. docs/research/dppt-starter.md, "Making the save on Diamond and Pearl (T7b)".
+name: NewGameRivalToBedroom
+flavor: DP
+steps:
+  - W.142
+  - H.B.45
+  - W.7
+  - H.B.64
+  - W.6
+  - H.B.67
+  - W.7
+  - H.B.78
+  - W.6
+  - H.B.38
+  - W.6
+  - H.B.50
+  - W.6
+  - H.B.9
+  - W.1122
+  - H.B.9
+  - W.126
+  - H.B.72
+  - W.6
+  - H.B.55
+  - W.7
+  - H.B.9
+  - W.7
+  - H.B.49

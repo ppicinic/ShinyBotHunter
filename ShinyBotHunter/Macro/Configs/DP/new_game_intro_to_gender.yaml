@@ -1,0 +1,63 @@
+# From Rowan's first box (intro state 2) to the boy or girl choice (67): his text with B held through each page
+# (one character a frame) and released for the next page's press, Down, Down, A on NO INFO NEEDED, the touch on
+# the Poke Ball's button (B there gives "not that button" on Diamond; no B is pressed there). Swept gaps + 5, holds + 5.
+# No name is printed here. docs/research/dppt-starter.md, "Making the save on Diamond and Pearl (T7b)".
+name: NewGameIntroToGender
+flavor: DP
+steps:
+  - W.5
+  - H.B.50
+  - W.6
+  - H.B.40
+  - W.6
+  - H.B.9
+  - W.140
+  - H.B.25
+  - W.7
+  - H.B.61
+  - W.7
+  - H.B.61
+  - W.7
+  - H.B.62
+  - W.6
+  - H.B.9
+  - W.38
+  - H.Down.4
+  - W.6
+  - H.Down.4
+  - W.5
+  - H.A.4
+  - W.29
+  - H.B.68
+  - W.6
+  - H.B.9
+  - W.43
+  - H.B.31
+  - W.7
+  - H.B.72
+  - W.8
+  - S.128.98.8
+  - W.233
+  - H.B.51
+  - W.7
+  - H.B.55
+  - W.7
+  - H.B.27
+  - W.7
+  - H.B.58
+  - W.6
+  - H.B.36
+  - W.6
+  - H.B.21
+  - W.7
+  - H.B.66
+  - W.6
+  - H.B.9
+  - W.107
+  - H.B.62
+  - W.6
+  - H.B.9
+  - W.137
+  - H.B.36
+  - W.6
+  - H.B.9

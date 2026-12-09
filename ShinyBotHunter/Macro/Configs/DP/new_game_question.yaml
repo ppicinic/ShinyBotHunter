@@ -1,0 +1,10 @@
+# The question before each yes/no ("So, you're a boy/girl?", "Your name is ...?", "His name is ...?"), from the
+# state leaving the boy or girl choice or a keyboard: one B once the page has printed, never during it, so no
+# press can reach the yes/no, where B answers No. The latest of the three questions on both genders and both name
+# lengths (183, the rival's 7-letter question, as on Platinum) + 5.
+# docs/research/dppt-starter.md, "Making the save on Diamond and Pearl (T7b)".
+name: NewGameQuestion
+flavor: DP
+steps:
+  - W.188
+  - H.B.4
