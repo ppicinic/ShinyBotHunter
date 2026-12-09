@@ -1,13 +1,14 @@
 // The pieces the Diamond, Pearl and Platinum starter hunt scenarios share (docs/specs/dppt-starter-hunt.md, QA; #783): the
 // constants from the backend's DPPt tables and shipped data, the [StarterHunt] lines and their wait, the staging of a copy
 // with the spike's save and its Mongo mark, the leftover check and the teardown's cleanup, the Shiny Starter Hunt form, the
-// emulator recorder that follows EmuHawk, the read-only RAM reads (party, tile, screen) and the forced Method 1 shiny.
+// emulator recorder that follows EmuHawk, the save file reader, the read-only RAM reads (party, tile, screen), the forced
+// Method 1 shiny and the owner's battle and scene after a park.
 // rs-starter uses the form, the lines, the leftover check and the cleanup too. Every RAM read goes through position 0's
 // ApiHawk port (20001), the first emulator a hunt launches.
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, readMemory, readU32, runDir, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
+import { emuHawkRunning, readMemory, readU32, runDir, runMacro, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { config, mongo, putMilestone, stageCopy } from './milestones'
 import { backendLog, CRASHED, hex8, MINUTE, psql, saveOf, sha256 } from './static'
@@ -79,6 +80,24 @@ export const CREATING = /\[StarterHunt\] (.+): creating a new save on (\S+)\.\s*
 export const TRAINER_ID = /\[StarterHunt\] (.+): trainer id (\d+) on (\S+)\.\s*$/
 export const SAVE_CREATED = /\[StarterHunt\] (.+): save created on (\S+)\.\s*$/
 export const DIFFERS = /\[StarterHunt\] (.+): the save on (\S+) differs from the entry \((.*)\); wiping it and making it again\.\s*$/
+// The lines T11b adds, as merged at c7185d8: DpptStarterHuntSteps.cs:113, the new save's own time (NFR-2's span);
+// StarterSaveFiles.cs:206, :96 and :129, the wipe before a new save, a new save that differs and a trainer id clash.
+export const NEW_SAVE_MADE = /\[StarterHunt\] (\S+): new save made ([\d.,]+) s after the title\.\s*$/
+export const WIPING = /\[StarterHunt\] (.+): wiping (\d+) stale save file\(s\) for (\S+)\.\s*$/
+export const NEW_DIFFERS = /\[StarterHunt\] (.+): the new save on (\S+) differs from the entry \((.*)\)\. Wiping and creating the save again/
+export const TID_CLASH = /\[StarterHunt\] (.+): trainer id (\d+) already belongs to (\S+)\. Wiping and creating the save again/
+// StarterHuntEvent.cs:138, a shiny that is not female with RequireFemale set: logged, then the reset.
+export const NOT_FEMALE = /\[StarterHunt\] !!! (.+): SHINY (\S+) PID ([0-9A-F]{8}) is not female and RequireFemale is set\. Resetting past it, as configured\.\s*$/
+// Resume: MultiStarterHuntEvent.cs:287 before the save is tried, DpptStarterHuntSteps.cs:455 when it is refused and :501
+// when it is proven, StarterHuntEvent.cs:363, then MultiStarterHuntEvent.cs:318 and :122.
+export const RESUMING = /\[StarterHunt\] Resuming (\w+) on (\S+): saving\.\s*$/
+export const RESUME_REFUSED = /\[StarterHunt\] (\S+): Resume refused; the game is (.*)\.\s*$/
+export const SAVED_COUNTERS = /\[StarterHunt\] (\S+): saved, save counters \((\d+), (\d+)\) -> \((\d+), (\d+)\)\.\s*$/
+export const SAVED_RECORDED = /\[StarterHunt\] (.+): saved and recorded\.\s*$/
+export const SAVED_ON = /\[StarterHunt\] (\w+) saved on (\S+)\. (\d+) still parked\.\s*$/
+export const QUEUE_FINISHED = /\[StarterHunt\] Queue finished\.\s*$/
+// DpptStarterHuntSteps.cs:456, the refusal's sentence, which the card shows from the 400 (BotController.StartAction).
+export const RESUME_REFUSAL = 'Finish the battle and the scene after it, then press Resume.'
 // Any of these fails the run at once: MultiStarterHuntEvent.cs:184, StarterHuntEvent.cs:186 and :146, and the runner's crash.
 const EMULATOR_ERROR = /\[StarterHunt\] An emulator stopped with an error: /
 const LEGALITY_FAIL = /\[StarterHunt\] legality FAIL /
@@ -346,6 +365,71 @@ export function encountersSince(sinceIso: string): Row[] {
   })
 }
 
+// --- the save file -----------------------------------------------------------------------------------------------
+
+// DpptSaveFile's layouts (ShinyBotHunter/Service/DpptSaveFile.cs): the general block's size, and in it the options byte, the
+// trainer name, the trainer ID, the gender and the rival name. The two copies of the save are at 0 and 0x40000.
+const SAVE_LAYOUT: Record<Flavor, { block: number; options: number; name: number; tid: number; gender: number; rival: number }> = {
+  DP: { block: 0xc100, options: 0x60, name: 0x64, tid: 0x74, gender: 0x7c, rival: 0x25a8 },
+  Pt: { block: 0xcf2c, options: 0x64, name: 0x68, tid: 0x78, gender: 0x80, rival: 0x27e8 }
+}
+const FOOTER_MAGIC = 0x20060623
+
+export type SaveOnDisk = { counters: [number, number]; name: string; girl: boolean; rival: string; textSpeed: number; tid: number }
+
+/**
+ * DpptSaveFile.Read in TypeScript: the live copy is the one whose 20-byte footer holds the magic at +12 with the higher
+ * (save counter, block counter) pair; from it the names (u16 codes to 0xFFFF, 0-9 A-Z a-z, anything else U+FFFD), the
+ * gender byte, the text speed (the options byte's low 4 bits) and the trainer ID. Fails when no copy holds the magic.
+ */
+export function saveOnDisk(flavor: Flavor, file: string): SaveOnDisk {
+  const b = fs.readFileSync(file)
+  const l = SAVE_LAYOUT[flavor]
+  if (b.length < 0x40000 + l.block) throw new Error(`${file} is ${b.length} bytes: too short to hold a ${flavor} save`)
+  let live = -1
+  let counters: [number, number] = [0, 0]
+  for (const copy of [0, 0x40000]) {
+    const footer = copy + l.block - 20
+    if (b.readUInt32LE(footer + 12) !== FOOTER_MAGIC) continue
+    const c: [number, number] = [b.readUInt32LE(footer), b.readUInt32LE(footer + 4)]
+    if (live === -1 || c[0] > counters[0] || (c[0] === counters[0] && c[1] > counters[1])) {
+      live = copy
+      counters = c
+    }
+  }
+  if (live === -1) throw new Error(`${file} holds no ${flavor} save (no footer magic)`)
+  const name = (at: number): string => {
+    let text = ''
+    for (let i = 0; i < 8; i++) {
+      const code = b.readUInt16LE(live + at + i * 2)
+      if (code === 0xffff) break
+      text += code >= 0x121 && code <= 0x12a ? String.fromCharCode(48 + code - 0x121)
+        : code >= 0x12b && code <= 0x144 ? String.fromCharCode(65 + code - 0x12b)
+          : code >= 0x145 && code <= 0x15e ? String.fromCharCode(97 + code - 0x145) : '�'
+    }
+    return text
+  }
+  const save = {
+    counters, name: name(l.name), girl: b[live + l.gender] === 1, rival: name(l.rival), textSpeed: b[live + l.options] & 0x0f,
+    tid: b.readUInt16LE(live + l.tid)
+  }
+  step(`${path.basename(file)}: the live copy at 0x${live.toString(16)}: ${JSON.stringify(save)}`)
+  return save
+}
+
+/** The records in `file` that start with `pid` and decode as `species` with a valid checksum, at any 4-byte offset. */
+export function recordsInSave(file: string, pid: string, species: number): number {
+  const b = fs.readFileSync(file)
+  let found = 0
+  for (let at = 0; at + MON_SIZE <= b.length; at += 4) {
+    if (hex8(b.readUInt32LE(at)) !== pid) continue
+    const m = decodeMon(b.subarray(at, at + MON_SIZE))
+    step(`${path.basename(file)}: a record with PID ${pid} at 0x${at.toString(16)}: species ${m.species}, checksum ${m.checksumValid ? 'valid' : 'invalid'}`)
+    if (m.checksumValid && m.species === species) found++
+  }
+  return found
+}
+
 // --- RAM, read-only but for forceShiny: position 0's emulator ---------------------------------------------------------
 
 // Main RAM; a pointer outside it is NULL or a read across a reset.
@@ -368,12 +452,15 @@ export async function readTile(flavor: Flavor): Promise<Tile | null> {
   return { map: b.readUInt32LE(0), x: b.readInt32LE(8), y: b.readInt32LE(12) }
 }
 
-export type Screen = { screen: 'NoEmulator' | 'Transitioning' | 'FieldFree' | 'FieldTask' | 'StarterChoice' | 'OtherApp' | 'BattleStarting' | 'BattleMenu'; tile?: Tile; app?: string }
+export type Screen = { screen: 'NoEmulator' | 'Transitioning' | 'FieldFree' | 'FieldTask' | 'StarterChoice' | 'OtherApp' | 'BattleStarting' | 'BattleMenu' | 'BattleMoveList'; tile?: Tile; app?: string }
+// The battle context's menu byte while the move list waits for the player (research doc, "The pointer chain": 1 is the
+// FIGHT / BAG / POKéMON / RUN menu, the move list 3 on Diamond, 4 on Platinum). Only playBattleAndScene presses there.
+const MOVE_LIST: Record<Flavor, number> = { DP: 3, Pt: 4 }
 
 /**
  * DpptStateReader's classification, ported for the screens the trace needs, from single reads (not one frame): a NULL
  * root is Transitioning; the launched app is the starter choice, the battle (the menu when app state 9, command 5 and menu
- * byte 1) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
+ * byte 1; the move list, which DpptStateReader does not name, at menu byte MOVE_LIST) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
  * each with the save data's tile. NoEmulator while ApiHawk does not answer.
  */
 export async function readScreen(flavor: Flavor): Promise<Screen> {
@@ -398,7 +485,8 @@ export async function readScreen(flavor: Flavor): Promise<Screen> {
       const ctx = inRam(work) ? await readU32(work + 0x30) : 0
       if (!inRam(ctx)) return { screen: 'Transitioning' }
       const c = await readMemory(ctx, 12)
-      return { screen: c.readUInt32LE(8) === 5 && c[0] === 1 ? 'BattleMenu' : 'BattleStarting', app: tag }
+      const waiting = c.readUInt32LE(8) === 5
+      return { screen: waiting && c[0] === 1 ? 'BattleMenu' : waiting && c[0] === MOVE_LIST[flavor] ? 'BattleMoveList' : 'BattleStarting', app: tag }
     }
     const f = await readMemory(fsys, p.mapRunning + 4)
     if (f.readUInt32LE(p.mapRunning) !== 1) return { screen: 'Transitioning' }
@@ -408,6 +496,84 @@ export async function readScreen(flavor: Flavor): Promise<Screen> {
     return s.readUInt32LE(8) === 0 ? { screen: 'FieldFree', tile } : { screen: 'Transitioning' }
   } catch {
     return { screen: 'NoEmulator' }
+  }
+}
+
+// A screen as one string, its tile or app included, for playBattleAndScene's steps and stale check.
+const screenLabel = (s: Screen): string => `${s.screen}${s.tile ? ` (${s.tile.map}, ${s.tile.x}, ${s.tile.y})` : ''}${s.app ? ` [${s.app}]` : ''}`
+
+// The owner's hands after a park (research doc, "Reaching 'after the first battle and the scene' (E0)"): the battle's
+// longest stretch with no menu is its opening, about 10.5 s, so 20 s with one battle screen is a stop. In E0 the battle app
+// closed 7167 (Diamond) and 8958 (Platinum) frames, 2 and 2.5 minutes, after the continue, the first minute or more of
+// that before the battle menu, so the battle has 3 minutes from the call (the scenario calls it once Resume has been
+// refused, with the battle menu still up). The scene took 36 to 38 s from the battle's end, and reads free to move for 2
+// frames inside it, so it is done only after 900 frames (15 s) of free to move; it has 2 minutes. A menu A is taken by its
+// byte within the bot's 1 s drop window or sent again (DpptStarterHuntSteps.DropWindow).
+const BATTLE_STALE = 20_000
+const DROP_WINDOW = 1000
+const BATTLE_LIMIT = 3 * MINUTE
+const SCENE_LIMIT = 2 * MINUTE
+const FREE_FOR_GOOD = 15_000
+
+/**
+ * Plays the parked battle and the scene after it, as the owner would, while the bot waits. In the battle: A at the menu
+ * (FIGHT) and at the move list (the first move), each read from the battle context's menu byte and sent again only when
+ * that byte has not moved within 1 s; on every other battle screen, and on a Transitioning read before the battle has
+ * ended, B every 400 ms (24 frames). A is never pressed off those two screens, so none lands after the battle app has
+ * closed. After the battle, B every 400 ms while the screen is not free to move and nothing while it is, until free to
+ * move has held for 15 s. A battle screen unchanged for 20 s, a battle not over within 3 minutes of the call, or a scene
+ * not done within 2 minutes of the battle's end fails, naming the screen. Returns the tile it ended on.
+ */
+export async function playBattleAndScene(flavor: Flavor): Promise<Tile> {
+  const battle = (s: Screen): boolean => s.screen === 'BattleStarting' || s.screen === 'BattleMenu' || s.screen === 'BattleMoveList'
+  const started = Date.now()
+  let last = ''
+  let unchangedSince = Date.now()
+  let battleOverAt: number | null = null
+  let freeSince: number | null = null
+  let menus = 0
+  while (true) {
+    const s = await readScreen(flavor)
+    const now = screenLabel(s)
+    if (now !== last) {
+      step(`play: ${now}`)
+      last = now
+      unchangedSince = Date.now()
+    }
+    if (s.screen === 'NoEmulator') throw new Error('play: the parked emulator does not answer')
+    // A read across a battle screen's change can be Transitioning; the battle is over only on a field screen or another app.
+    if (battleOverAt === null && (battle(s) || s.screen === 'Transitioning')) {
+      if (Date.now() - unchangedSince > BATTLE_STALE) throw new Error(`play: the battle stayed ${now} for ${BATTLE_STALE / 1000} s`)
+      if (Date.now() - started > BATTLE_LIMIT) throw new Error(`play: the battle not over ${BATTLE_LIMIT / MINUTE} minutes after the call (${menus} menus); the screen is ${now}`)
+      if (s.screen === 'BattleMenu' || s.screen === 'BattleMoveList') {
+        // A on FIGHT, or on the first move (where the list's cursor starts). Each A is gated on the menu byte: an A that
+        // has not moved it off this screen within the drop window is sent again on the next pass; the 20 s stale above
+        // stops a screen that never leaves.
+        if (s.screen === 'BattleMenu') menus++
+        await runMacro('H.A.4')
+        const window = Date.now() + DROP_WINDOW
+        while ((await readScreen(flavor)).screen === s.screen && Date.now() < window) await sleep(50)
+        step(`play: menu ${menus}: A on ${s.screen === 'BattleMenu' ? 'FIGHT' : 'the first move'}`)
+      } else {
+        await runMacro('H.B.4')
+        await sleep(400)
+      }
+      continue
+    }
+    battleOverAt ??= Date.now()
+    if (Date.now() - battleOverAt > SCENE_LIMIT) throw new Error(`play: the scene was not done ${SCENE_LIMIT / MINUTE} minutes after the battle; the screen is ${now}`)
+    if (s.screen === 'FieldFree') {
+      freeSince ??= Date.now()
+      if (Date.now() - freeSince >= FREE_FOR_GOOD) {
+        step(`play: free to move for ${FREE_FOR_GOOD / 1000} s on ${now}, ${menus} battle menu(s), the scene ${Math.round((freeSince - battleOverAt) / 1000)} s`)
+        return s.tile!
+      }
+      await sleep(100)
+    } else {
+      freeSince = null
+      await runMacro('H.B.4')
+      await sleep(400)
+    }
   }
 }
 
@@ -438,9 +604,11 @@ export function method1Shiny(lo: number, tid: number, sid: number, oldIvWord: nu
 /**
  * From the Start: polls position 0's party every 50 ms until the count reads 1 and slot 1 decodes as `species` with a valid
  * checksum, then rewrites it at once as a Method 1 shiny keeping the PID's low half (gender and ability), only the
- * differing bytes written, read back. Fails on a hunt stop in the log from `from` on, or after `ms`.
+ * differing bytes written, read back. With `male`, a low byte under 31 (female: the starters' gender threshold is 31) is
+ * raised by 31 first, so the shiny reads male, and the stored gender (block B +0x18, bits 1 and 2) is written male to
+ * agree with it. Fails on a hunt stop in the log from `from` on, or after `ms`.
  */
-export async function forceShiny(flavor: Flavor, species: number, from: number, ms: number): Promise<{ oldPid: string; newPid: string }> {
+export async function forceShiny(flavor: Flavor, species: number, from: number, ms: number, male = false): Promise<{ oldPid: string; newPid: string }> {
   const deadline = Date.now() + ms
   while (true) {
     failOnHuntStop(backendLog().slice(from))
@@ -449,10 +617,15 @@ export async function forceShiny(flavor: Flavor, species: number, from: number, 
     const mon = party?.count === 1 ? decodeMon(party.raw) : null
     if (party && mon?.checksumValid && mon.species === species) {
       const seenAt = Date.now()
-      const { pid, ivWord } = method1Shiny(mon.pid & 0xffff, mon.tid, mon.sid, mon.ivWord)
-      const rewritten = rewritePid(party.raw, pid, ivWord)
+      const low = mon.pid & 0xffff
+      const raised = male && (low & 0xff) < 31
+      const { pid, ivWord } = method1Shiny(raised ? low + 31 : low, mon.tid, mon.sid, mon.ivWord)
+      // A raised low byte turns a female PID male, so the stored gender is written male (0) with it.
+      const rewritten = rewritePid(party.raw, pid, ivWord, raised ? 0 : undefined)
       const check = decodeMon(rewritten)
-      expect([check.checksumValid, check.isShiny, check.species, check.ivWord], 'the rewritten record').toEqual([true, true, species, ivWord])
+      expect([check.checksumValid, check.isShiny, check.species, check.ivWord, check.storedGender], 'the rewritten record')
+        .toEqual([true, true, species, ivWord, raised ? 0 : mon.storedGender])
+      if (male) expect(check.storedGender, 'the male shiny\'s stored gender').toBe(0)
       const differing = [...rewritten.keys()].filter((i) => rewritten[i] !== party.raw[i])
       await Promise.all(differing.map((i) => writeU8(party.addr + i, rewritten[i])))
       const after = await readMemory(party.addr, MON_SIZE)

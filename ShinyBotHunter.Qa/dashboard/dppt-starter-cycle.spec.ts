@@ -63,7 +63,8 @@ type Attempt = { starter: Starter; legality: Legality; legalityAt: number; times
 
 /**
  * One Start for `starter`, run to 10 legality lines and cancelled. Every 250 ms it reads the log (each times and legality
- * line stamped with the poll that first saw it) and, until the first legality line, the screen, for FR-12's trace.
+ * line stamped with the poll that first saw it) and, until the first legality line, reads the screen back to back between
+ * those log reads, for FR-12's trace.
  */
 async function huntStarter(admin: Page, pages: Record<string, Page>, starter: Starter, milestone: string): Promise<Attempt[]> {
   const from = backendLog().length
@@ -85,16 +86,23 @@ async function huntStarter(admin: Page, pages: Record<string, Page>, starter: St
       if (!seenAt.has(i) && (TIMES.test(l) || LEGALITY.test(l))) seenAt.set(i, Date.now())
     })
     const legalities = log.filter((l) => LEGALITY.test(l)).length
-    if (legalities === 0) {
+    if (legalities >= PER_STARTER) break
+    if (Date.now() > deadline) throw new Error(`${legalities} of ${PER_STARTER} ${starter} attempts within ${G.perStart / MINUTE} minutes`)
+    if (legalities > 0) {
+      await sleep(250)
+      continue
+    }
+    // Free to move on the anchor lasts from the continue's end to the starter macro's first A (W.5;H.A.4) plus the bot's
+    // own reads, a few hundred ms at most: one read every 250 ms can miss it, so until the first legality line the screen
+    // is read back to back between the log reads.
+    const until = Date.now() + 250
+    while (Date.now() < until) {
       const now = label(await readScreen(G.flavor))
       if (trace.at(-1) !== now) {
         trace.push(now)
         step(`trace ${starter}: ${now}`)
       }
     }
-    if (legalities >= PER_STARTER) break
-    if (Date.now() > deadline) throw new Error(`${legalities} of ${PER_STARTER} ${starter} attempts within ${G.perStart / MINUTE} minutes`)
-    await sleep(250)
   }
   await shotAll(`02-${starter.toLowerCase()}`, pages)
   await cancelHunt(card)
