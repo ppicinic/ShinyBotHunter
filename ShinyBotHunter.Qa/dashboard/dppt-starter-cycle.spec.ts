@@ -109,7 +109,7 @@ async function huntStarter(admin: Page, pages: Record<string, Page>, starter: St
   await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the Cancel', timeout: MINUTE }).toBe(false)
 
   // FR-12: free to move on the anchor's map, then the battle opening, then the menu, on the first attempt. A read takes
-  // about 100 ms and free on the anchor tile lasts a few frames, so the first free seen can be one tile into the walk
+  // about 100 ms and free on the anchor tile lasts a few frames, so the first free seen can be on a later tile of the walk
   // (Diamond, Piplup, 2026-12-09: FieldTask on the anchor, then FieldFree on the tile above).
   const free = trace.findIndex((t) => t.startsWith(`FieldFree (${ANCHOR.map}, `))
   const opening = trace.findIndex((t, i) => i > free && t === 'BattleStarting')

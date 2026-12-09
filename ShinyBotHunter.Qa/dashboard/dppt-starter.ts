@@ -511,9 +511,9 @@ export async function readScreen(flavor: Flavor): Promise<Screen> {
 const screenLabel = (s: Screen): string => `${s.screen}${s.tile ? ` (${s.tile.map}, ${s.tile.x}, ${s.tile.y})` : ''}${s.app ? ` [${s.app}]` : ''}`
 
 // The owner's hands after a park (research doc, "Reaching 'after the first battle and the scene' (E0)"): the battle's
-// longest stretch with no menu is its opening, about 10.5 s, so 20 s with one battle screen is a stop. In E0 the battle app
+// longest stretch with no menu is its opening, about 10.5 s, so 20 s with one battle screen was taken as a stop. In E0 the battle app
 // closed 7167 (Diamond) and 8958 (Platinum) frames, 2 and 2.5 minutes, after the continue, the first minute or more of
-// that before the battle menu, so the battle has 3 minutes from the call (the scenario calls it once Resume has been
+// that before the battle menu, so the battle was given 3 minutes from the call (the scenario calls it once Resume has been
 // refused, with the battle menu still up). The scene took 36 to 38 s from the battle's end, and reads free to move for 2
 // frames inside it, so it is done only after 900 frames (15 s) of free to move; it has 2 minutes. A menu A is taken by its
 // byte within the bot's 1 s drop window or sent again (DpptStarterHuntSteps.DropWindow).
@@ -533,7 +533,7 @@ const FREE_FOR_GOOD = 15_000
  * that byte has not moved within 1 s; on every other battle screen, and on a Transitioning read before the battle has
  * ended, B every 400 ms (24 frames). A is never pressed off those two screens, so none lands after the battle app has
  * closed. After the battle, B every 400 ms while the screen is not free to move and nothing while it is, until free to
- * move has held for 15 s. A battle screen unchanged for 20 s, a battle not over within 3 minutes of the call, or a scene
+ * move has held for 15 s. A battle screen unchanged for 60 s, a battle not over within 6 minutes of the call, or a scene
  * not done within 2 minutes of the battle's end fails, naming the screen. Returns the tile it ended on.
  */
 export async function playBattleAndScene(flavor: Flavor): Promise<Tile> {
@@ -559,7 +559,7 @@ export async function playBattleAndScene(flavor: Flavor): Promise<Tile> {
       if (Date.now() - started > BATTLE_LIMIT) throw new Error(`play: the battle not over ${BATTLE_LIMIT / MINUTE} minutes after the call (${menus} menus); the screen is ${now}`)
       if (s.screen === 'BattleMenu' || s.screen === 'BattleMoveList') {
         // A on FIGHT, or on the first move (where the list's cursor starts). Each A is gated on the menu byte: an A that
-        // has not moved it off this screen within the drop window is sent again on the next pass; the 20 s stale above
+        // has not moved it off this screen within the drop window is sent again on the next pass; the 60 s stale above
         // stops a screen that never leaves.
         if (s.screen === 'BattleMenu') menus++
         await runMacro('H.A.4')
