@@ -231,29 +231,9 @@ namespace ShinyBotHunter.Games.Dppt
                 ?? throw new InvalidOperationException(
                     $"{copy}: the save file {saveRamFile} could not be read before saving; nothing was pressed. Press Resume again.");
 
-            bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuTask
-                && x.StartMenuState == StartMenuTakingInput;
-            Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
-                => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, cancellationToken, "StarterHunt");
-
             try
             {
-                (s, _) = await Press(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu);
-
-                // The game remembers the start cursor; it is walked to SAVE one press at a time, never through the wrap.
-                int save = Array.IndexOf(s.MenuEntries!.Split(','), config.SaveMenuActionId.ToString());
-                if (save < 0)
-                {
-                    throw new InvalidOperationException(
-                        $"{copy}: the start menu shows no SAVE ({config.SaveMenuActionId}) in [{s.MenuEntries}]. The shiny is still parked; nothing was saved.");
-                }
-                while (s.Prompt != save)
-                {
-                    int from = s.Prompt!.Value;
-                    (string macro, string name, int next) = from > save ? (Up, "Up", from - 1) : (Down, "Down", from + 1);
-                    (s, _) = await Press(macro, $"{copy}: {name} on the start menu {from} -> {next}", $"start cursor {next}", s,
-                        x => StartMenu(x) && x.Prompt == next);
-                }
+                await StartMenuToAsync(config.SaveMenuActionId, "SAVE", " The shiny is still parked; nothing was saved.", s, dropWindow, stale, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -301,6 +281,39 @@ namespace ShinyBotHunter.Games.Dppt
             => DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor) is { } save
                 ? DpptSaveFile.Difference(save, entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!)
                 : "the file holds no save";
+
+        private bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuTask
+            && x.StartMenuState == StartMenuTakingInput;
+
+        private Task<(GameSnapshot Confirmed, int Presses)> PressAsync(string macro, string what, string by, GameSnapshot at,
+            Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
+            => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, cancellationToken, "StarterHunt");
+
+        /// <summary>
+        /// X on the field, then the start cursor walked to the entry with the given id; returns the start menu taking input
+        /// on it. A menu without the entry stops with <paramref name="name"/> and <paramref name="stop"/> in the sentence.
+        /// </summary>
+        private async Task<GameSnapshot> StartMenuToAsync(int id, string name, string stop, GameSnapshot s, TimeSpan dropWindow, TimeSpan stale,
+            CancellationToken cancellationToken)
+        {
+            string copy = bot.GameFileName;
+            (s, _) = await PressAsync(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu, dropWindow, stale, cancellationToken);
+
+            // The game remembers the start cursor; it is walked to the entry one press at a time, never through the wrap.
+            int row = Array.IndexOf(s.MenuEntries!.Split(','), id.ToString());
+            if (row < 0)
+            {
+                throw new InvalidOperationException($"{copy}: the start menu shows no {name} ({id}) in [{s.MenuEntries}].{stop}");
+            }
+            while (s.Prompt != row)
+            {
+                int from = s.Prompt!.Value;
+                (string macro, string key, int next) = from > row ? (Up, "Up", from - 1) : (Down, "Down", from + 1);
+                (s, _) = await PressAsync(macro, $"{copy}: {key} on the start menu {from} -> {next}", $"start cursor {next}", s,
+                    x => StartMenu(x) && x.Prompt == next, dropWindow, stale, cancellationToken);
+            }
+            return s;
+        }
 
         // The party count, [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot. seen is the snapshot
         // the caller last saw, for the stop when the read fails.
