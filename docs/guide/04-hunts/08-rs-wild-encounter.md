@@ -373,4 +373,4 @@ For anything else, see [When something goes wrong](../07-when-something-goes-wro
 
 What the hunt was built to do is in the [Ruby and Sapphire wild encounter spec](../../specs/rs-wild-encounter.md), training and the walks in the [navigation and training spec](../../specs/rs-navigation-and-training.md), and Pickup in the [Ruby and Sapphire Pickup spec](../../specs/rs-pickup.md). How the bot reads the game, and where the speed numbers come from, is in the research notes for [the wild hunt](../../research/rs-wild-encounter.md), for [navigation and training](../../research/rs-navigation-and-training.md) and for [Pickup](../../research/rs-pickup.md).
 
-Next: [Discord](../05-discord.md)
+Next: [Diamond, Pearl and Platinum starter hunt](09-dppt-starter.md)
