@@ -265,6 +265,8 @@ Every code task is merged to `feature/dppt-starter-hunt`. The requirements above
 16. **New-save times.** 3.9 to 4.2 minutes on Diamond and Pearl and 5.3 to 5.6 on Platinum, against NFR-2's 6; Platinum's margin is about 22 s with 7-letter names (research doc, "Making the save: title, fast text, walk, first save (T7c)", Acceptance).
 17. **The party read keeps its retry budget.** FR-13's step 5 says "with no wait"; the read is the shared `ReadStarterAsync`, which retries within `StarterReadTimeoutMs`. It read the chosen species on the first try in every acceptance attempt (`StarterHuntEvent.cs:261-307`; research doc, "Gates in place of the settles (#807)", Acceptance).
 18. **Fast text is confirmed differently per game.** Platinum leaves the options with B and answers YES at "Switch to the selected settings?"; Diamond and Pearl move up to CONFIRM and press A (`DpptStarterHuntSteps.cs:165-176`).
+19. **FR-13 step 2's "with an empty party" is not checked on the way in.** The anchor wait passes on free to move on the anchor tile alone. The party count is read only when that wait runs out: an empty party (or the screen still transitioning) is a missed continue and resets, any Pokémon stops without a reset (`DpptStarterHuntSteps.cs:333-349`).
+20. **Two QA rows ran as built (T11, #783).** `dp-starter-rename` does not start again on a copy the hunt just made. It stages a copy holding the spike's save `d-lakefront` (trainer Spike), marked made, and starts with the trainer name Renamed; the bot wipes that save and makes it again (`ShinyBotHunter.Qa/dashboard/dp-starter-rename.spec.ts`). In `pt-starter-shiny` and `dp-starter-shiny`, "Resume refused while the scene runs" is tested with Resume pressed at the battle menu. That is the same refusal (the snapshot not free to move, FR-18), then the battle and the scene are played and Resume saves (`ShinyBotHunter.Qa/dashboard/dppt-starter-shiny.spec.ts`).
 
 ## Changelog
 
@@ -276,3 +278,4 @@ Every code task is merged to `feature/dppt-starter-hunt`. The requirements above
 - 2026-12-08: the owner's decision on Diamond and Pearl: a `SceneToStarterPick…` macro per gender joined in front of a `SelectStarter…` macro per starter, as one press list, the scene picked by the entry's gender (FR-4, FR-14, FR-20).
 - 2026-12-08: #807: the reset is gated on the `[Anchor]` read (FR-13, FR-15); no settle after the reset, the launch or the battle menu.
 - 2026-12-09: #784: built; status, the macro counts under "What is added", and the "As built" section with what the build decided.
+- 2026-12-09: #784 review: As built items 19 (the empty party at the anchor) and 20 (the rename and shiny QA rows as run).

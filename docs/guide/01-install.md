@@ -217,7 +217,16 @@ If it goes wrong:
 
 **ROMs.** Put them directly in one folder, not in folders inside it, and set that folder as `ROMBaseDirectory`. Each file must end in `.nds` or `.gba`. Any file name works: the bot reads which game a file is from the file itself, not from its name. The name without its ending is what the dashboard shows for that game.
 
-The bot recognises HeartGold, SoulSilver, Ruby, Sapphire, Diamond, Pearl and Platinum. HeartGold and SoulSilver are tested on revision 0 of the game, Ruby and Sapphire on revision 2. Other revisions of these four still run, with a warning in the bot's window. Diamond and Pearl run only on revision 5, and Platinum only on revision 1: with another revision the emulator does not open, and the bot says the revision has no address table. Emerald, FireRed and LeafGreen are recognised by name only; there is no hunt for them yet.
+The bot recognises HeartGold, SoulSilver, Ruby, Sapphire, Diamond, Pearl and Platinum. Each game runs only on the revisions the bot has addresses for:
+
+- HeartGold and SoulSilver: revision 0.
+- Ruby and Sapphire: revisions 1 and 2. They are tested on revision 2. A revision 1 ROM runs, and the bot's window shows a warning that the revision is untested when the bot scans the ROM folder.
+- Diamond and Pearl: revision 5.
+- Platinum: revision 1.
+
+With any other revision, the bot's window warns when it scans the ROM folder. The emulator then does not open when you launch the game or start a hunt, and the bot says the revision has no address table.
+
+Emerald, FireRed and LeafGreen are recognised by name only; there is no hunt for them yet.
 
 **Saves.** BizHawk keeps each game's save as `<ROM file name>.SaveRAM`, in a folder for that console inside your BizHawk folder. Each copy of a ROM has its own save. The folders are BizHawk's standard ones, `NDS\SaveRAM` for HeartGold, SoulSilver, Diamond, Pearl and Platinum and `GBA\SaveRAM` for Ruby and Sapphire, and there is nothing to set up.
 

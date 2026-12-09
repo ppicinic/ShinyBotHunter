@@ -89,7 +89,7 @@ After the save, the bot reads the save file. A save whose trainer name, gender, 
 9. Shiny, but it fails the legality check (a Pokémon no real game could produce): it resets past it. The encounter is recorded, but not counted as a shiny.
 10. Otherwise it parks: the emulator stays in the battle, at the battle menu, waiting for you.
 
-An attempt, from the reset to reading the starter, takes about 65 seconds on Platinum and about 90 seconds on Diamond.
+An attempt, from the reset to reading the starter, takes about 65 to 68 seconds on Platinum and about 90 seconds on Diamond.
 
 ## What happens when a shiny is found?
 
@@ -127,7 +127,7 @@ See [Your data](../06-your-data.md) for where these are stored.
 
 ## How do you stop the hunt?
 
-- Press **Resume** for every parked shiny first. The bot forgets a shiny that is still parked when the hunt or the bot stops, and the next start reports it as discarded.
+- Press **Resume** for every parked shiny first. The bot forgets a shiny that is still parked when the hunt or the bot stops. The next Start with a box for that shiny's milestone reports it as discarded in the log.
 - Then cancel the hunt on the dashboard. Every emulator still hunting closes.
 - Never delete or reuse a retired copy's save: it holds your shiny.
 

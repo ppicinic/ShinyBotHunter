@@ -236,7 +236,7 @@ A set anchor is read when a hunt starts: one set or cleared during a hunt or a p
 
 **At a static place** the section shows one line, the anchor from the game's data, such as `Anchor: map 158 (12, 12), facing up, from the game data`, and the hint "No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt." There is nothing to set: **Static Encounter** always starts from the data's tile, and one set on the milestone is not used. **Set anchor here** sent for a milestone at a static place is refused with `<milestone> is at a static location; its anchor is the game data's.` A milestone saved before these places existed, such as a hand-typed `Dialga` milestone, can be attached to one with **Attach to a location**; its name and counts stay.
 
-On Diamond, Pearl and Platinum the hint's last sentence reads "The starter hunt makes each copy's save on it and starts every attempt from it." No action walks there: the starter hunt makes each copy's save on that tile, and **Static Encounter** is not offered on these games.
+On Diamond, Pearl and Platinum the hint's last sentence reads "The starter hunt makes each copy's save on it and starts every attempt from it." **Static Encounter** is not offered on these games. The starter hunt's new save walks to that tile and saves there, and every attempt continues from that save.
 
 **At a headbutt place** there is no **Run**, **Spin**, **Range** or **Set anchor here**: the anchor is a tree's stand, picked per game file.
 
