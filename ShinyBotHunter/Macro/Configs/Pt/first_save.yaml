@@ -1,0 +1,11 @@
+# The first save of a new game, from the start menu taking input with the cursor on SAVE: A on SAVE, A on YES at "Would
+# you like to save the game?". The file holds no save yet, so nothing asks about overwriting; the write and the menu's
+# close need no press. Swept frames + 5, the later of a girl and a boy with 1- and 7-letter names:
+# docs/research/dppt-starter.md, "Making the save: title, fast text, walk, first save (T7c)".
+name: FirstSave
+flavor: Pt
+steps:
+  - W.5
+  - H.A.4
+  - W.47
+  - H.A.4

@@ -1,0 +1,106 @@
+# From free to move in the bedroom (fast text set) to the anchor tile (334, 81, 845) facing up, on Diamond and Pearl.
+# M moves hold the key until the 16.16 position's whole part reads the tile: 35450736 is RunWatchX (0x021CEF70) and
+# 35450744 is RunWatchY (0x021CEF78) in DpptPointerService.Dp. A hold into a warp (stairs, door) is the swept hold + 5;
+# each text press is the latest swept gap + 5 and the longest swept hold + 5, of a girl and a boy with 1- and 7-letter
+# names (one list fits all four); each text stretch ends with the swept frames until free to move + 5, so the next M
+# or hold starts where the sweep started it. The walk ends with the swept wait before X is taken on the anchor tile, + 5.
+# docs/research/dppt-starter.md, "Making the save: title, fast text, walk, first save (T7c)".
+name: NewGameWalk
+flavor: DP
+steps:
+  # The bedroom to the stairs.
+  - M.Down.8.35450744
+  - M.Right.8.35450736
+  - M.Up.4.35450744
+  - H.Right.13
+  # Downstairs: Mom (three pages).
+  - W.407
+  - H.B.55
+  - W.7
+  - H.B.71
+  - W.7
+  - H.B.9
+  - W.177
+  # To the door: Mom again (three pages), then out.
+  - M.Down.9.35450744
+  - M.Left.6.35450736
+  - M.Down.10.35450744
+  - W.95
+  - H.B.67
+  - W.7
+  - H.B.71
+  - W.9
+  - H.B.9
+  - W.7
+  - H.Down.13
+  # Twinleaf Town to the rival's door: he runs out and bumps into the player (six pages).
+  - M.Down.888.35450744
+  - M.Left.113.35450736
+  - M.Up.877.35450744
+  - M.Left.105.35450736
+  - M.Up.876.35450744
+  - W.59
+  - H.B.10
+  - W.186
+  - H.B.26
+  - W.6
+  - H.B.72
+  - W.6
+  - H.B.62
+  - W.6
+  - H.B.9
+  - W.249
+  - H.B.9
+  - W.118
+  - H.Up.23
+  # The rival's house, up the stairs: his room (four pages), and back down and out.
+  - M.Up.7.35450744
+  - M.Left.3.35450736
+  - M.Up.5.35450744
+  - M.Left.1.35450736
+  - M.Up.4.35450744
+  - M.Right.2.35450736
+  - M.Up.3.35450744
+  - H.Right.13
+  - W.215
+  - H.B.9
+  - W.129
+  - H.B.60
+  - W.6
+  - H.B.52
+  - W.6
+  - H.B.9
+  - W.155
+  - M.Up.4.35450744
+  - H.Left.13
+  - M.Left.1.35450736
+  - M.Down.5.35450744
+  - M.Right.3.35450736
+  - M.Down.7.35450744
+  - M.Right.6.35450736
+  - M.Down.10.35450744
+  - H.Down.13
+  # Route 201: the rival at (113, 857) (six pages).
+  - M.Down.877.35450744
+  - M.Right.113.35450736
+  - M.Up.857.35450744
+  - W.221
+  - H.B.74
+  - W.6
+  - H.B.48
+  - W.6
+  - H.B.38
+  - W.6
+  - H.B.66
+  - W.6
+  - H.B.74
+  - W.8
+  - H.B.9
+  - W.7
+  # Verity Lakefront to the anchor tile, then the wait before X.
+  - M.Up.855.35450744
+  - M.Left.82.35450736
+  - M.Up.846.35450744
+  - M.Left.81.35450736
+  - M.Up.845.35450744
+  - W.9
