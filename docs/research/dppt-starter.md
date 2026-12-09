@@ -998,6 +998,35 @@ NewGameRivalToBedroom W.142;H.B.45;W.7;H.B.64;W.6;H.B.67;W.7;H.B.78;W.6;H.B.38;W
 
 A late press is safe in all of them: a held B that starts after its page has printed advances it instead, and the run only gets ahead of the sweep, never behind it, so at worst a last B lands on the stretch's end screen, where B does nothing (the boy or girl choice, the empty keyboard, the rival list, the field). The yes/no answers are never inside a macro.
 
+### Frame replays
+
+`rp.lua` plays the code's order in Lua, unthrottled, from the I0 savestate: the YAML's strings, every state press gated on its byte as `DpptNewGame` gates it, the keyboard's waits, and L idle frames between each gate being met and the next send. End: the first free to move on map 415, which must then hold for 600 frames, and the names read back. Frames below are from I0 to that first free to move.
+
+| L | Girl, `Wilma7X` / `Bo4Gary` | Boy, `q` / `K` | Girl, `q` / `K` | Boy, `Wilma7X` / `Bo4Gary` |
+|---|---|---|---|---|
+| 0 | 6541 | 5621 | 5625 | 6537 |
+| 8 | 7589 | 5965 | 5977 | 7577 |
+| 15 | 8505 | 6261 | 6281 | 8485 |
+| 30 | 10471 | 6911 | 6945 | 10437 |
+
+16 of 16: every replay read back its own names and gender; no press was dropped or sent twice. An earlier replay of the code's order without the same-key wait (L = 0) had 68 presses dropped and sent once more, each proven by the unchanged cursor; that is why `W.7;` is there.
+
+### Acceptance at normal speed
+
+A throwaway console built against `ShinyBotHunter.csproj` ran the repo's own `DpptNewGame.PlayToBedroomAsync` over ApiHawk at normal speed (a real `Bot` with `BizHawkCommandClient` and `BizHawkMemoryClient`, `DpptProfile.CreatePt`, `DpptPointerService.Pt`), each run a new EmuHawk started from the I0 savestate with a fresh throttled config copy (every copy still read `ClockThrottle` true afterwards). After it returned, the snapshot was polled for 10 s more and had to read `FieldFree` every time, and the save data in memory had to read the entry's trainer name, gender and rival.
+
+| Entry | Names (trainer / rival) | Runs | Passed | Time, Rowan's first box to free to move |
+|---|---|---|---|---|
+| Girl, 7 letters | `Wilma7X` / `Bo4Gary` (2), `pQ3rStu` / `Lin8Ray` (1) | 3 | 3 | 111.5 to 112.8 s |
+| Boy, 7 letters | the same | 3 | 3 | 111.5 to 112.8 s |
+| Girl, 1 letter | `q` / `K` (2), `z` / `7` (1) | 3 | 3 | 94.4 to 94.8 s |
+| Boy, 1 letter | the same | 3 | 3 | 94.3 to 94.7 s |
+
+- 12 of 12; every name, gender and rival read back equal to the entry's. No press was dropped or sent again (the command log: 41 to 131 sends a run), and no letter was doubled or lost.
+- The names switch pages: lower case after UPPER and back (`Wilma7X`, `pQ3rStu`), a digit on the lower page, a rival that is one digit (`7`).
+- The first set of 12 runs, with the stretch-11 macro that ended at the 2-frame `FieldFree`, is what found the TV (above): 9 returned on those 2 frames and 3 stopped on the TV's message after 10 s, naming the script and its waiting function.
+- For NFR-2 (T7c's sum): the intro takes 94 to 113 s at normal speed.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
