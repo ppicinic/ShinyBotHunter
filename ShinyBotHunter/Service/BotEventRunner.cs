@@ -16,7 +16,10 @@ namespace ShinyBotHunter.Service
             await slots.Gate.WaitAsync();
             try
             {
-                var entry = slots.Entries[pos];
+                if (!slots.Entries.TryGetValue(pos, out var entry))
+                {
+                    throw new ArgumentException($"Nothing is running at position {pos}.");
+                }
                 if (entry.EventTask is not null)
                 {
                     entry.CancellationTokenSource!.Cancel();

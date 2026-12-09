@@ -129,7 +129,7 @@ namespace ShinyBotHunter.Service
             }
             if (!slots.Entries.IsEmpty)
             {
-                throw new Exception("The shiny starter hunt manages its own emulators, so it has to be the only thing running.");
+                throw new InvalidOperationException("The shiny starter hunt manages its own emulators, so it has to be the only thing running.");
             }
 
             // Each queue entry picks its own ROM, starter and recording label, like chained
@@ -224,7 +224,7 @@ namespace ShinyBotHunter.Service
             RequireCapability(EventRegistry.Get("HGSS Shiny Starter Hunt"), profiles.Get(GameFlavor.HGSS));
             if (!slots.Entries.IsEmpty)
             {
-                throw new Exception("Multi shiny hunting in HGSS can be the only active bot[s].");
+                throw new InvalidOperationException("Multi shiny hunting in HGSS can be the only active bot[s].");
             }
 
             var ev = provider.GetRequiredService<MultiShinyHunterEvent>();

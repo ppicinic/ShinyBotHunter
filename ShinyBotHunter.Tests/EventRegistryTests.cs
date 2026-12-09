@@ -257,6 +257,31 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task StarterHuntBesideARunningBot_IsA400()
+        {
+            var service = Build();
+            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
+            var args = new NewEventArguments { EventName = "Shiny Starter Hunt", Mode = "RS" };
+
+            var result = await new BotController(service).StartTopLevelAction(args);
+
+            var content = Assert.IsType<ContentResult>(result.Result);
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", content.Content);
+            Assert.Single(service.GetBotDashboardState());
+        }
+
+        [Fact]
+        public async Task CancelOnMissingPosition_IsA400()
+        {
+            var result = await new BotController(Build()).CancelAction(3);
+
+            var content = Assert.IsType<ContentResult>(result.Result);
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Contains("position 3", content.Content);
+        }
+
+        [Fact]
         public async Task RsBot_StaticEncounterIs400NamingHasStaticEncounter()
         {
             var service = Build(RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())));
