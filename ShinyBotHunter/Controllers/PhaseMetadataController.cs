@@ -174,7 +174,7 @@ namespace ShinyBotHunter.Controllers
             }
             catch (ArgumentException e)
             {
-                // Ruby and Sapphire have no female forms preset.
+                // No female forms preset on Ruby and Sapphire, no version exclusives on Platinum.
                 return BadRequest(e.Message);
             }
             return Ok(new

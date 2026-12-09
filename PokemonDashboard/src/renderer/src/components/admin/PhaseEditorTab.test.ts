@@ -19,6 +19,14 @@ describe('presetsFor', () => {
   it('gives Ruby and Sapphire no female forms preset', () => {
     expect(presetsFor('RS')).toEqual(['None', 'LivingDex', 'VersionExclusives'])
   })
+
+  it('gives Diamond and Pearl all three presets', () => {
+    expect(presetsFor('DP')).toEqual(['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'])
+  })
+
+  it('gives Platinum no version exclusives preset', () => {
+    expect(presetsFor('Pt')).toEqual(['None', 'LivingDex', 'FemaleForms'])
+  })
 })
 
 describe('versionsOf', () => {

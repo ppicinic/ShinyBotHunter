@@ -23,9 +23,10 @@ import type {
   TreeOption
 } from '../../types/api'
 
-// Ruby and Sapphire have no female forms preset.
+// Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
-  return game === 'HGSS' ? ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'] : ['None', 'LivingDex', 'VersionExclusives']
+  const all: GoalPreset[] = ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives']
+  return all.filter((p) => !(game === 'RS' && p === 'FemaleForms') && !(game === 'Pt' && p === 'VersionExclusives'))
 }
 
 const VERSIONS: Record<GameFlavor, RomVersion[]> = {

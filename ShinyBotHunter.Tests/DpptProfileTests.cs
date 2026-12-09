@@ -79,7 +79,9 @@ namespace ShinyBotHunter.Tests
                 ["Lake Verity - Turtwig", "Lake Verity - Chimchar", "Lake Verity - Piplup"], m.Select(x => x.Name)));
             Assert.Equal(["Route 201 - Turtwig", "Route 201 - Chimchar", "Route 201 - Piplup"], pt.Milestones[RomVersion.Platinum].Select(x => x.Name));
 
-            var row = Assert.Single(PhaseInfoService.Seed(dp.Milestones, "334-static-390", [RomVersion.Diamond, RomVersion.Pearl], GoalPreset.None, Metadata));
+            var metadata = new PokemonMetadataService(null!);
+            metadata.Seed(new PokemonMetadata { Id = 390, PokemonName = "Chimchar", PokeApiName = "chimchar", HasFemaleForm = false });
+            var row = Assert.Single(PhaseInfoService.Seed(dp.Milestones, "334-static-390", [RomVersion.Diamond, RomVersion.Pearl], GoalPreset.None, metadata));
 
             Assert.Equal(390, row.Entry.Species);
             Assert.Null(row.Version);

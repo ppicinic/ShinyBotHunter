@@ -27,6 +27,10 @@ namespace ShinyBotHunter.Milestones
                 RomVersion.SoulSilver => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.HGSS.MaxSpeciesID, RomVersion.HeartGold),
                 RomVersion.Ruby => (EvolutionTree.GetEvolutionTree(EntityContext.Gen3), PersonalTable.RS.MaxSpeciesID, RomVersion.Sapphire),
                 RomVersion.Sapphire => (EvolutionTree.GetEvolutionTree(EntityContext.Gen3), PersonalTable.RS.MaxSpeciesID, RomVersion.Ruby),
+                RomVersion.Diamond => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.DP.MaxSpeciesID, RomVersion.Pearl),
+                RomVersion.Pearl => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.DP.MaxSpeciesID, RomVersion.Diamond),
+                // Platinum has no paired version; its version exclusives preset is refused below.
+                RomVersion.Platinum => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.Pt.MaxSpeciesID, RomVersion.Platinum),
                 _ => throw new ArgumentOutOfRangeException(nameof(version), version, null)
             };
             var species = Enumerable.Range(1, maxSpecies).Select(s => (ushort)s);
@@ -56,6 +60,10 @@ namespace ShinyBotHunter.Milestones
                     new GoalEntry(s, metadata.GetFormCode(s, Male, 0), 0)
                 }).ToList(),
 
+                // Platinum has no second version, so nothing is exclusive to it.
+                GoalPreset.VersionExclusives when version is RomVersion.Platinum
+                    => throw new ArgumentException("Platinum has no version exclusives preset"),
+
                 GoalPreset.VersionExclusives => SlotSpecies(milestones[version]).Except(SlotSpecies(milestones[other]))
                     .Order().Select(s => new GoalEntry(s, null, 1)).ToList(),
 
@@ -82,9 +90,9 @@ namespace ShinyBotHunter.Milestones
                 })).ToList();
         }
 
-        // A male and a female look: HGSS only, as the metadata's HasFemaleForm does not depend on the game.
+        // A male and a female look: the Gen 4 games; Ruby and Sapphire have none, and the metadata's HasFemaleForm does not depend on the game.
         private static bool TwoLooks(RomVersion version, int species, PokemonMetadataService metadata)
-            => version is RomVersion.HeartGold or RomVersion.SoulSilver && metadata.GetPokemonMetadata(species).HasFemaleForm;
+            => version is not (RomVersion.Ruby or RomVersion.Sapphire) && metadata.GetPokemonMetadata(species).HasFemaleForm;
 
         // The species' whole evolution family within the version's dex: back to the base, then every evolution forward.
         private static List<ushort> Family(EvolutionTree tree, ushort species, int maxSpecies)
