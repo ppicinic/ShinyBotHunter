@@ -816,7 +816,7 @@ Each is the byte the code waits on, and what it read on the emulator in every at
 
 ### The settles
 
-- **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright and title screens wait for A, so a late press costs time and nothing else. 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs.
+- **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright screen takes A until it gives way by itself at about frame 1273, so a press up to then costs time and nothing else (corrected by #807: neither it nor the title waits for A for good; see "Gates in place of the settles (#807)"). 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs.
 - **`StarterOnFieldSettleMs` stays 1000.** With it the read succeeded on its first try in all 25 reads. Lower values were not tried.
 - **Diamond's values were not changed.** Nothing here was run on Diamond, so `DpStarterHunt.json` keeps its own.
 
@@ -851,6 +851,63 @@ Date: 2026-12-08, tasks #777 and #780 (the Diamond check folded into #777). The 
 - **`SoftResetSettleMs` stays 4000.** Every continue sent 4000 ms after a reset that was not cut short reached the anchor: 45 (40 on Diamond, 4 on Pearl, the retry above), none missed; so did the 6 continues sent `LaunchSettleMs` after a launch.
 - **`StarterOnFieldSettleMs` stays 1000.** The read succeeded on its first try in all 51 reads.
 - **`BattleWaitTimeoutMs` stays 60000.** The longest unchanged snapshot after the press list is 11.3 s.
+
+## Gates in place of the settles (#807)
+
+Date: 2026-12-08, task #807, M1 of its plan. The rig of T5: `C:\BizHawk-2.11`, sound off, a fresh config copy per instance (its `config.ini` not changed), the NDS clock fixed at `2026-12-10T12:00:00`, unthrottled Lua. The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-settle-gates/` (not committed) holds copies of T5's ROMs and the anchor saves `Pt-W7`, `Pt-A1`, `D-W7` and `D-A1`.
+
+**Method.** `m1.lua` logs every frame from 60 frames before the 12-frame `SoftReset` hold to the copyright screen's first taken A: the `DpptStateReader` screen (mirrored in Lua), the status of the `[Anchor]` read (as ApiHawk's chain read gives it: 0 is NullPointer, outside main RAM OutOfRange), the top application's state `[Anchor] + 0x14` and its overlay id `+0x0C`. No other address is read. Frame 0 is the first frame of the hold. The copyright A is found from a savestate: 20 frames with A held 4 and 20 without, taken when the two leave a different top application state; every hit also changed 50 or 51 of the 4 KB blocks of main RAM (T5's rule is 3). Start states: S1 the battle menu with Turtwig out (the shipped press list), S2 free to move on the anchor with an empty party (and S2b, 37 frames later), S3 the title screen left by a continue cut short: S3a 30 frames after the copyright A floor, S3b on the title (state 3), S3c on the continue menu (state 5).
+
+**The reset, frame by frame.** The same on every start state of all four saves (`Pt-A1` as `Pt-W7`, `D-A1` as `D-W7`, frame for frame):
+
+| | Platinum | Diamond |
+|---|---|---|
+| Before the hold (60 frames) | S1 `BattleMenu`, S2 `FieldFree`, S3 `Transitioning`; `[Anchor]` reads, state 0 on S1 and S2, 1, 3 and 5 on S3a, S3b, S3c | the same |
+| First `Transitioning` (S2, S2b / S1) | 45, 44 / 54 | 46, 45 / 54 |
+| `Transitioning` from then to the copyright A | every frame, every run | every frame, every run |
+| `[Anchor]` not read | 44 or 45 to 204 or 205 (OutOfRange for 8 frames, then NullPointer), 161 frames | 45 or 46 to 184 or 185, 140 frames |
+| Then | state 1 (the copyright screen) | state 1 |
+| Copyright A, first taken | 571 or 572 | 550 or 551 |
+
+- **The top application's state cannot be the gate from the title.** After the reset it reads only 1, which S3a already reads before it.
+- **`Transitioning` would do from S1 and S2 only.** It is never seen in the 60 frames before the hold there and holds from its first frame to the copyright A, but on the title it is there before the reset.
+- **The `[Anchor]` read failing does from every start state.** It fails on no frame of the 60 before the hold in all six start states, and from frame 44 to 46 on for 140 (Diamond) or 161 (Platinum) frames after it, from the battle menu, the field and the title alike. That is the gate, one for all start states (owner, 2026-12-08).
+- **It is two failed reads in a row.** The title screen restarting by itself (below) also fails the read, for 3 frames each time, on every restart seen (18 of them, on the four saves). The steps read `[Anchor]` (one byte at `[Anchor] + PartySize`, the block the party count already reads) every 250 ms after the reset macro ends and pass on the second failed read in a row. ApiHawk answers a read at a frame; two reads 250 ms apart are at least 3 frames apart while the emulator runs at 12 frames a second or more (15 at full speed), and frames n and n + 3 cannot both fall in a 3-frame stretch. A reset's 140 frames hold at least 9 polls at full speed. No failed pair within 5 s of the macro's end (`ResetStale`) means the reset was not taken, and the steps stop.
+- A gate met at about frame 60 to 75 sends `ContinueGame`'s first A at about 606 to 640 (acceptance, below): past the floor + 5 (576 on Platinum, 556 on Diamond) and inside the copyright window (below).
+
+**The cold boot.** From power-on, the first taken A is at frame 522 on Platinum and 500 on Diamond (`emu.framecount()`). Both are under `ContinueGame`'s first wait minus 5 (559 and 539), so a continue sent at the first read that answers lands its first A after the copyright screen is up. With no press, the copyright screen (state 1) runs from frame 156 to 1223 on Platinum and 135 to 1201 on Diamond, then gives way to the opening by itself (`coldend.lua`): the cold window is 522 to 1223 and 500 to 1201.
+
+**The copyright screen does not wait for A for good (M1c).** The window in which `ContinueGame`'s first A is taken on the copyright screen runs from the floor (571 on Platinum, 550 on Diamond, from the hold) to the frame the screen gives way by itself. With no press after the reset, the copyright screen (state 1) gives way to the opening (state 2) by itself: at frame 1273 on `Pt-W7` (from S1; state 1 from 205), and 672 frames after S3a on both games, so at about 1253 on `D-W7`. An A at frame 1812 (`Pt-W7`, from S1) lands in the opening, not on the copyright screen: it is taken (state 2 → 0, `[Anchor]` NullPointer for 3 frames, 0, 2, then the title, state 3, at 1839). So a late first A costs only time up to about 700 frames (11.7 s) after the floor; T8's `SoftResetSettleMs` put it at about 816. Whether `ContinueGame` still reaches the anchor from the opening was not run. The test's state comparison 20 frames after the press read this A as not taken (both runs back at state 2); the frame-by-frame log shows it was.
+
+**The untouched title (2 minutes from each S3 state).** The top application's state cycles with no press, on both games:
+
+| From | Changes, frame: state |
+|---|---|
+| S3a (copyright) | 672: 2, about 4170: 3, about 4500 to 5050: 4, 0, NullPointer (3 frames), 0, 1, then 2, 3 again |
+| S3b (title) | 1830: 5, 1950: 6, 1964: 0, 1966: NullPointer (3 frames), 1969: 0, 1970: 1, about 3037: 2, about 6527: 3, ... |
+| S3c (continue menu) | 90: 6, 104: 0, 106: NullPointer (3 frames), 109: 0, 110: 1, about 1177: 2, ... |
+
+With no press the title (state 3) gave way after about 1830 frames, and state 5 to 6 after 120 frames from its start; each time the game started the copyright screen again. Each restart reads `[Anchor]` as NullPointer for 3 frames.
+
+**What the owner decided (2026-12-08).** M1 first stopped on two of the plan's stop rules: the late A of M1c is not taken on the copyright screen, and the title does not sit still (the state cycles, and `[Anchor]` fails for 3 frames at each restart). The owner's answers: the gate is the `[Anchor]` read failing twice in a row, for every start state, and the top application's state is not carried in the snapshot; the late A needs no more work, because the gated continue's first A lands inside the copyright window, which the acceptance runs log; and the launch needs no wait (`AfterLaunchAsync` does nothing on these games), since the cold-boot floor is under the continue's first wait.
+
+### Acceptance at normal speed
+
+T8's throwaway console, on the repo's own `DpptStarterHuntSteps` with `DpStarterHunt.json` and `PtStarterHunt.json` as shipped (no settle keys left), over ApiHawk at normal speed, in `StarterHuntEvent`'s order: the launch, the read that answers, `AfterLaunchAsync`, then per attempt `SoftResetAsync` (not before the first), `TakeStarterAsync`, and the shared read with its species check. Every launch is a cold one on a fresh copy of the anchor save and a fresh throttled config copy (each still read `ClockThrottle` true afterwards). Diamond ran on the two-macro form (the gender's scene, then the pick). `obs.lua`, in the same EmuHawk, logged every change of the `[Anchor]` read and the top application's state with its frame, and the frame count for the console's log.
+
+| Save | Cold launches | Attempts | Turtwig, Chimchar, Piplup | Read on the first try | Legal |
+|---|---|---|---|---|---|
+| `Pt-W7` (girl) | 3 | 12 | 5, 4, 3 | 12 | 12 |
+| `Pt-A1` (boy) | 2 | 10 | 4, 3, 3 | 10 | 10 |
+| `D-W7` (girl) | 2 | 10 | 4, 3, 3 | 10 | 10 |
+| `D-A1` (boy) | 3 | 12 | 4, 4, 4 | 12 | 12 |
+
+- **The launch.** The read that answers came at frame 2 to 5 after power-on, and the copyright screen was left by the continue's first A at frame 566 to 568 on Platinum and 546 to 550 on Diamond: inside the cold window (522 to 1223, 500 to 1201), 10 launches of 10.
+- **The reset.** 36 resets: 34 after an attempt, 2 from the title after a missed continue; the gate passed on every one, 0.80 to 1.09 s after the `SoftReset` macro ended on the 34 the console timed. The copyright screen was then left by the continue's first A 626 to 640 frames after the hold on Platinum and 606 to 620 on Diamond: inside the window (571 to 1273, 550 to about 1253) on all 32 resets with frames. Of the other four, two are the continues cut short on purpose, and on two `obs.lua` had stopped (it lost a write race on its frame file during one `D-A1` launch).
+- **The missed continue** (`Pt-W7`, `D-A1`). `ContinueGameWithRandom` cut short 1 s after it was sent left the game on the copyright screen; after 10 s the steps logged `the continue missed the anchor tile … Soft reset 1 of 2.`, reset from the title (the `[Anchor]` gate, from S3), and the next continue's first A landed 640 (Platinum) and 620 (Diamond) frames after the hold; both attempts went on to the wanted starter.
+- **The party read.** Slot 1 read the chosen species on the first try in all 44 attempts, at the first `BattleMenu` snapshot with no wait.
+- **Times after the continue.** The anchor at 16.5 to 18.4 s on Platinum (T8: 16.4 to 18.4) and 16.1 to 18.1 s on Diamond; the starter out at 64.4 to 66.7 s and 87.4 to 91.7 s. A cycle from the reset to the read took 64.9 to 68.0 s on Platinum and 88.0 to 90.0 s on Diamond (78.7 and 103.9 s with the missed continue).
+- All 44 personality values differ.
 
 ## Files
 

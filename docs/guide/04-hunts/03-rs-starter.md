@@ -123,7 +123,6 @@ The hunt's settings are in `ShinyBotHunter/Configs/Events/RsStarterHunt.json`. O
 | Setting | What it does | Value as shipped |
 |---|---|---|
 | `ConcurrentLaunches` | How many emulators may be starting at the same time. Raise it to open a wave faster; starting many at once can slow the PC down so badly that emulators fail to open. | 1 |
-| `StarterOnFieldSettleMs` | A pause, in milliseconds, once the starter is on the field, so you can watch it arrive. 0 removes the pause. | 1000 |
 | `LogLegalityForEveryEncounter` | Whether the legality check is logged for every starter, not only for shinies. Shinies are always checked. | true |
 | `SaveTrainerIdRetries` | How many saves the bot makes in all for a copy whose new save's trainer ID belongs to another save. With 10, a save is remade at most 9 times; the last one is kept even if it still clashes. | 10 |
 | `LaunchReadyTimeoutMs` | How long, in milliseconds, the bot waits for a new emulator to answer before it gives up. | 240000 |

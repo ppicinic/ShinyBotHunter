@@ -22,6 +22,12 @@ namespace ShinyBotHunter.Games
         /// </summary>
         Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken);
 
+        /// <summary>From an emulator that has just answered its first read: done when the first macro may be sent.</summary>
+        Task AfterLaunchAsync(CancellationToken cancellationToken);
+
+        /// <summary>Soft-resets the game after an attempt. Done when the next TakeStarterAsync may start.</summary>
+        Task SoftResetAsync(CancellationToken cancellationToken);
+
         /// <summary>
         /// From the game after the owner played the shiny's battle: saves. Done when the save is flushed to disk.
         /// Throws to refuse the Resume; the shiny stays parked. saveRamFile is the copy's SaveRAM file.

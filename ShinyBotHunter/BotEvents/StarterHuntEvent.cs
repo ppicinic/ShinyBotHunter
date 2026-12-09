@@ -90,7 +90,7 @@ namespace ShinyBotHunter.BotEvents
                     {
                         Console.WriteLine(line);
                     }
-                    await SoftResetAsync(cancellationToken);
+                    await steps.SoftResetAsync(cancellationToken);
                     continue;
                 }
 
@@ -230,9 +230,7 @@ namespace ShinyBotHunter.BotEvents
                 try
                 {
                     await bot.ReadUShortAsync(bot.Addresses.Anchor);
-                    // Running, but mid-boot. The settle covers the rest of the intro before the first
-                    // macro press, which is what the recorded timings assume.
-                    await Task.Delay(config.LaunchSettleMs, cancellationToken);
+                    await steps.AfterLaunchAsync(cancellationToken);
                     return;
                 }
                 catch (Exception ex)
@@ -365,12 +363,6 @@ namespace ShinyBotHunter.BotEvents
             Console.WriteLine($"[StarterHunt] {entry.RecordingName}: saved and recorded.");
         }
 
-        private async Task SoftResetAsync(CancellationToken cancellationToken)
-        {
-            RunMacro(config.SoftResetMacro);
-            await Task.Delay(config.SoftResetSettleMs, cancellationToken);
-        }
-
         /// <summary>
         /// Boots the emulator and waits for it to answer, one wave member at a time. The gate is held
         /// across both because an emulator that has been started but has not yet answered is exactly
@@ -388,11 +380,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 launchGate.Release();
             }
-        }
-
-        private void RunMacro(string macroName)
-        {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macroName));
         }
 
         /// <summary>
