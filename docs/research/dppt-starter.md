@@ -852,6 +852,44 @@ Date: 2026-12-08, tasks #777 and #780 (the Diamond check folded into #777). The 
 - **`StarterOnFieldSettleMs` stays 1000.** The read succeeded on its first try in all 51 reads.
 - **`BattleWaitTimeoutMs` stays 60000.** The longest unchanged snapshot after the press list is 11.3 s.
 
+## Gates in place of the settles (#807)
+
+Date: 2026-12-08, task #807, M1 of its plan. The rig of T5: `C:\BizHawk-2.11`, sound off, a fresh config copy per instance (its `config.ini` not changed), the NDS clock fixed at `2026-12-10T12:00:00`, unthrottled Lua. The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-settle-gates/` (not committed) holds copies of T5's ROMs and the anchor saves `Pt-W7` and `D-W7`. `Pt-A1` and `D-A1` were not run: two stop rules of the plan fired first (below).
+
+**Method.** `m1.lua` logs every frame from 60 frames before the 12-frame `SoftReset` hold to the copyright screen's first taken A: the `DpptStateReader` screen (mirrored in Lua), the status of the `[Anchor]` read (as ApiHawk's chain read gives it: 0 is NullPointer, outside main RAM OutOfRange), the top application's state `[Anchor] + 0x14` and its overlay id `+0x0C`. No other address is read. Frame 0 is the first frame of the hold. The copyright A is found from a savestate: 20 frames with A held 4 and 20 without, taken when the two leave a different top application state; every hit also changed 50 or 51 of the 4 KB blocks of main RAM (T5's rule is 3). Start states: S1 the battle menu with Turtwig out (the shipped press list), S2 free to move on the anchor with an empty party (and S2b, 37 frames later), S3 the title screen left by a continue cut short: S3a 30 frames after the copyright A floor, S3b on the title (state 3), S3c on the continue menu (state 5).
+
+**The reset, frame by frame.** The same on every start state of both saves:
+
+| | `Pt-W7` | `D-W7` |
+|---|---|---|
+| Before the hold (60 frames) | S1 `BattleMenu`, S2 `FieldFree`, S3 `Transitioning`; `[Anchor]` reads, state 0 on S1 and S2, 1, 3 and 5 on S3a, S3b, S3c | the same |
+| First `Transitioning` (S2, S2b / S1) | 45, 44 / 54 | 46, 45 / 54 |
+| `Transitioning` from then to the copyright A | every frame, every run | every frame, every run |
+| `[Anchor]` not read | 44 or 45 to 204 or 205 (OutOfRange for 8 frames, then NullPointer), 161 frames | 45 or 46 to 184 or 185, 140 frames |
+| Then | state 1 (the copyright screen) | state 1 |
+| Copyright A, first taken | 571 or 572 | 550 or 551 |
+
+- **From S1 and S2 the gate is `Transitioning`.** It is never seen in the 60 frames before the hold and holds from its first frame to the copyright A.
+- **From S3 the top application's state cannot be the gate.** After the reset it reads only 1, which S3a already reads before it.
+- **From S3 the `[Anchor]` read is a candidate.** It does not read on any frame from 44 to 46 on, for 140 to 161 frames, and reads on every frame of the 60 before the hold in all three S3 states.
+- A gate met at frame 44 to 54 sends `ContinueGame`'s first A at about 608 to 630 or later: past the floor + 5 (576 on Platinum, 556 on Diamond).
+
+**The cold boot.** From power-on, the first taken A is at frame 522 on Platinum and 500 on Diamond (`emu.framecount()`). Both are under `ContinueGame`'s first wait minus 5 (559 and 539), so a continue sent at the first read that answers lands its first A after the copyright screen is up.
+
+**The copyright screen does not wait for A for good (M1c).** With no press after the reset, the copyright screen (state 1) gives way to the opening (state 2) by itself: at frame 1273 on `Pt-W7` (from S1; state 1 from 205), and 672 frames after S3a on both games, so at about 1253 on `D-W7`. An A at frame 1812 (`Pt-W7`, from S1) lands in the opening, not on the copyright screen: it is taken (state 2 → 0, `[Anchor]` NullPointer for 3 frames, 0, 2, then the title, state 3, at 1839). So a late first A costs only time up to about 700 frames (11.7 s) after the floor; T8's `SoftResetSettleMs` put it at about 816. Whether `ContinueGame` still reaches the anchor from the opening was not run. The test's state comparison 20 frames after the press read this A as not taken (both runs back at state 2); the frame-by-frame log shows it was.
+
+**The untouched title (2 minutes from each S3 state).** The top application's state cycles with no press, on both games:
+
+| From | Changes, frame: state |
+|---|---|
+| S3a (copyright) | 672: 2, about 4170: 3, about 4500 to 5050: 4, 0, NullPointer (3 frames), 0, 1, then 2, 3 again |
+| S3b (title) | 1830: 5, 1950: 6, 1964: 0, 1966: NullPointer (3 frames), 1969: 0, 1970: 1, about 3037: 2, about 6527: 3, ... |
+| S3c (continue menu) | 90: 6, 104: 0, 106: NullPointer (3 frames), 109: 0, 110: 1, about 1177: 2, ... |
+
+The title (state 3) times out after about 1830 frames and the continue menu (state 5) after 90, and the game starts the copyright screen again. Each restart reads `[Anchor]` as NullPointer for 3 frames.
+
+**Stopped.** Two of the plan's stop rules fired: M1c's late A is not taken on the copyright screen, and the S3 value keeps changing while the title sits untouched for 2 minutes (the state cycles, and the `[Anchor]` read goes for 3 frames at each restart). Nothing here was written into code; the decision is the owner's.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
