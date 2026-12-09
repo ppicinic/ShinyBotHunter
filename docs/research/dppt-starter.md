@@ -607,19 +607,37 @@ Date: 2026-12-08, task #777, after the owner's decision of the same day: Diamond
 - The gaps are the same on both genders, and the same as T5's `D-W7` Chimchar sweep.
 - **From YES to the battle no press is taken**, on every one of the six pick sweeps and T5's four chain sweeps: the sweep tests A on every frame after YES and none changes 3 blocks. The battle app opens 192 frames after YES's first held frame on every save and starter.
 
-The resulting macros, A being `H.A.4` and Right `H.Right.4`:
+The resulting macros, A being `H.A.4` and Right `H.Right.4`. The gender's scene runs to the last lake A; the starter's macro starts with the wait to the briefcase-text A, which is 299 + 5 on both genders, so the pick is the same macro for both and keeps Platinum's names. The steps send the two joined as one press list (ApiHawk replaces a running macro with a newly sent one, so two sends would cut the scene short).
 
 ```
-girl  W.5;H.Up.12;W.97;A;W.264;A;W.280;A;W.51;A;W.63;A;W.47;A;W.51;A;W.137;A;W.43;A;W.53;A;W.49;A;W.65;A;W.329;A;
-      W.215;A;W.247;A;W.191;A;W.67;A;W.45;A;W.25;A;W.67;A;W.241;A;W.65;A;W.75;A;W.111;A;W.49;A;W.304;A; + pick
-boy   W.5;H.Up.12;W.97;A;W.264;A;W.278;A;W.15;A;W.49;A;W.63;A;W.47;A;W.49;A;W.143;A;W.61;A;W.53;A;W.49;A;W.65;A;W.329;A;
-      W.241;A;W.247;A;W.191;A;W.67;A;W.45;A;W.25;A;W.67;A;W.241;A;W.65;A;W.75;A;W.111;A;W.49;A;W.304;A; + pick
-pick  Turtwig   W.47;A;W.20;A
-      Chimchar  W.47;Right;W.5;A;W.20;A
-      Piplup    W.47;Right;W.7;Right;W.5;A;W.20;A
+SceneToStarterPickGirl  W.5;H.Up.12;W.97;A;W.264;A;W.280;A;W.51;A;W.63;A;W.47;A;W.51;A;W.137;A;W.43;A;W.53;A;W.49;A;W.65;A;
+                        W.329;A;W.215;A;W.247;A;W.191;A;W.67;A;W.45;A;W.25;A;W.67;A;W.241;A;W.65;A;W.75;A;W.111;A;W.49;A
+SceneToStarterPickBoy   W.5;H.Up.12;W.97;A;W.264;A;W.278;A;W.15;A;W.49;A;W.63;A;W.47;A;W.49;A;W.143;A;W.61;A;W.53;A;W.49;A;
+                        W.65;A;W.329;A;W.241;A;W.247;A;W.191;A;W.67;A;W.45;A;W.25;A;W.67;A;W.241;A;W.65;A;W.75;A;W.111;A;W.49;A
+SelectStarterTurtwig    W.304;A;W.47;A;W.20;A
+SelectStarterChimchar   W.304;A;W.47;Right;W.5;A;W.20;A
+SelectStarterPiplup     W.304;A;W.47;Right;W.7;Right;W.5;A;W.20;A
 ```
 
-A girl's list has 29 presses to YES (the step up and 28 A), a boy's 30 (29 A), plus one Right for Chimchar and two for Piplup. Nothing follows YES.
+Joined, a girl's list has 29 presses to YES (the step up and 28 A), a boy's 30 (29 A), plus one Right for Chimchar and two for Piplup. Nothing follows YES.
+
+**Frame replays.** Unthrottled Lua as for Platinum: start 0, 1, 37 or 263 frames into the field before the reset; the random wait 0, 120, 61 and 7; 240 idle frames after the reset hold (`SoftResetSettleMs`); 0, 8 or 15 frames between the first free to move and the macros. Each gender's scene joined with each starter's macro, the strings compiled by the repo's own `MacroRegistry` (a throwaway console built against `ShinyBotHunter.csproj`). End state: the battle app (overlay 11) with one Pokémon, the battle menu with no press, slot 1's species the macro's starter.
+
+| Save | Gender, names | Replays | Passed |
+|---|---|---|---|
+| `D-W7` | girl, 7 letters | 12 per starter | 36 of 36 |
+| `D-Gx` | girl, 1 letter | 12 per starter | 36 of 36 |
+| `D-A1` | boy, 1 letter | 12 per starter | 36 of 36 |
+| `D-B7` | boy, 7 letters | 12 per starter | 36 of 36 |
+| `P-W7` | Pearl, girl, `Wwwwwww` / `Mmmmmmm` | 4 per starter (offsets 0 and 37, random 0 and 120, 0 and 15 idle frames) | 12 of 12 |
+| `P-A1` | Pearl, boy, `A` / `B` | the same | 12 of 12 |
+
+- The battle app opened 185 or 186 frames after the last press, in all 168.
+- Free to move on the anchor came at the same frame on Pearl as on Diamond: 974 + the 240-frame settle with the random wait 0 (1214), and 121 frames later with 120 (1335). Pearl's title and continue time like Diamond's.
+- `D-B7`'s non-box frame (3968) was never hit: the boy's wait after the last lake A is 304.
+- The replays were first run with six whole-chain macros (one per starter and gender) before the layout was split into a scene and a pick; the joined strings are byte for byte those six, and the replays were run again on the split form with the same results.
+
+**The Pearl saves.** `P-W7` and `P-A1` were made from new games on copies of the spike's Pearl ROM, unthrottled over ApiHawk with no Save RAM file: `create.py` (with no save, Pearl's title is passed by A presses gated on the top application leaving the title's overlay `0xFFFFFFFF`; the spike's timed title presses left it on the title screen), `walk.py` with every leg checked by the tile, TEXT SPEED FAST, SAVE at the anchor facing up. `chksave.py` read back the name, gender, rival and text speed from each Save RAM file. The intro, the walk, the anchor tile (334, 81, 845) and every address used are Diamond's.
 
 ### Replays (Platinum)
 
@@ -801,6 +819,38 @@ Each is the byte the code waits on, and what it read on the emulator in every at
 - **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright and title screens wait for A, so a late press costs time and nothing else. 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs.
 - **`StarterOnFieldSettleMs` stays 1000.** With it the read succeeded on its first try in all 25 reads. Lower values were not tried.
 - **Diamond's values were not changed.** Nothing here was run on Diamond, so `DpStarterHunt.json` keeps its own.
+
+## The attempt on the emulator (Diamond and Pearl)
+
+Date: 2026-12-08, tasks #777 and #780 (the Diamond check folded into #777). The rig and run folder of "Diamond and Pearl: one list per gender (T5c)"; every config copy still read `ClockThrottle` true and `Unthrottled` false after its run. T8's throwaway console, on `DpptProfile.CreateDp`, `DpptPointerService.Dp` and `DpStarterHunt.json` as shipped, drove the repo's own `TakeStarterAsync` at normal speed over ApiHawk in `StarterHuntEvent`'s order, each entry with the save's trainer name, gender and rival. A second memory client logged every change of the `DpptStateReader` snapshot and the party count, and every command sent was logged.
+
+### Attempts
+
+| Save | Attempts | Turtwig, Chimchar, Piplup | Wanted species | Legality | Retries |
+|---|---|---|---|---|---|
+| `D-W7` (girl, 7 letters) | 11 (the first after the launch) | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+| `D-Gx` (girl, 1 letter) | 11 | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+| `D-A1` (boy, 1 letter) | 11 | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+| `D-B7` (boy, 7 letters) | 11 | 4, 4, 3 | 11 of 11 | OK 11 of 11 | 0 |
+| `P-W7` (Pearl, girl) | 3 | 1, 1, 1 | 3 of 3 | OK 3 of 3 | 0 |
+| `P-A1` (Pearl, boy) | 3 | 1, 1, 1 | 3 of 3 | OK 3 of 3 | 0 |
+
+- The times line, after the continue: anchor 16.2 to 18.0 s, given (the battle open with one Pokémon) 76.7 to 79.6 s, out 87.6 to 90.7 s. A cycle from the reset to the read took 92.6 to 96.4 s.
+- The battle app opened 3.07 to 3.20 s after the starter's press list ended, with the count 1. Between the end of the list and the battle the longest unchanged snapshot was 1.6 s.
+- `BattleStarting` stayed unchanged for 10.4 to 11.3 s before `BattleMenu`, with no press. That is the longest unchanged snapshot of the attempt; the 60 s `BattleWaitTimeoutMs` covers it.
+- All 50 personality values differ; the read succeeded on its first try in all 50. The command log shows only `SoftReset`, `ContinueGameWithRandom` and one press list (the gender's scene and the starter's pick) per attempt; nothing was sent after it.
+- Before the layout was split, 22 more attempts with six whole-chain macros on `D-W7` and `D-A1` gave the same: 22 of 22, legal, no retry.
+
+### FR-15 on the emulator (Diamond)
+
+- **A missed continue, then the retry** (`D-W7`, Chimchar). `ContinueGameWithRandom` cut short with `macro_clear` 1 s after it was sent left the game on the title screen (`Transitioning`). After 10 s the steps logged `the continue missed the anchor tile (334, 81, 845) … Soft reset 1 of 2.`, sent `SoftReset`, waited `SoftResetSettleMs` and sent the continue again; that attempt went on to the wanted Chimchar.
+- **Three in a row** (`D-A1`, Piplup). With every continue cut short, the steps soft-reset after the first and second miss and threw `the continue missed the anchor tile (334, 81, 845) 3 times in a row; the game stayed … Transitioning …` after the third, with no third reset and nothing pressed after it.
+
+### The settles (`DpStarterHunt.json`)
+
+- **`SoftResetSettleMs` stays 4000.** Every continue sent 4000 ms after a reset that was not cut short reached the anchor: 45 (40 on Diamond, 4 on Pearl, the retry above), none missed; so did the 6 continues sent `LaunchSettleMs` after a launch.
+- **`StarterOnFieldSettleMs` stays 1000.** The read succeeded on its first try in all 51 reads.
+- **`BattleWaitTimeoutMs` stays 60000.** The longest unchanged snapshot after the press list is 11.3 s.
 
 ## Files
 
