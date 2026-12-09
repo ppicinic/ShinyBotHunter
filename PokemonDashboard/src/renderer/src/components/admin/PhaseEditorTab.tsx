@@ -912,7 +912,12 @@ export function PhaseEditorTab(): JSX.Element {
             <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
               <p className="text-xs text-slate-300">{staticAnchorLine(staticAt)}</p>
-              <p className="text-xs text-slate-500">No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt.</p>
+              <p className="text-xs text-slate-500">
+                No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter.{' '}
+                {selectedGame === 'DP' || selectedGame === 'Pt'
+                  ? "The starter hunt makes each copy's save on it and starts every attempt from it."
+                  : 'The bot walks to it, turns, and saves once before the first attempt.'}
+              </p>
             </div>
           )}
 
