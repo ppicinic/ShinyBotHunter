@@ -40,6 +40,7 @@ You also need your own game files. This guide names only the formats the bot exp
 
 - HeartGold or SoulSilver, as a `.nds` file.
 - Ruby or Sapphire, as a `.gba` file.
+- Diamond, Pearl or Platinum, as a `.nds` file.
 - For the Wishmaker Jirachi hunt only: a GBA BIOS file, and the Pokemon Colosseum Bonus Disc as an `.iso` file.
 
 ## Install from a release instead of building
@@ -216,9 +217,9 @@ If it goes wrong:
 
 **ROMs.** Put them directly in one folder, not in folders inside it, and set that folder as `ROMBaseDirectory`. Each file must end in `.nds` or `.gba`. Any file name works: the bot reads which game a file is from the file itself, not from its name. The name without its ending is what the dashboard shows for that game.
 
-The bot recognises HeartGold, SoulSilver, Ruby and Sapphire. HeartGold and SoulSilver are tested on revision 0 of the game, Ruby and Sapphire on revision 2. Other revisions still run, with a warning in the bot's window. Emerald, FireRed and LeafGreen are recognised by name only; there is no hunt for them yet.
+The bot recognises HeartGold, SoulSilver, Ruby, Sapphire, Diamond, Pearl and Platinum. HeartGold and SoulSilver are tested on revision 0 of the game, Ruby and Sapphire on revision 2. Other revisions of these four still run, with a warning in the bot's window. Diamond and Pearl run only on revision 5, and Platinum only on revision 1: with another revision the emulator does not open, and the bot says the revision has no address table. Emerald, FireRed and LeafGreen are recognised by name only; there is no hunt for them yet.
 
-**Saves.** BizHawk keeps each game's save as `<ROM file name>.SaveRAM`, in a folder for that console inside your BizHawk folder. Each copy of a ROM has its own save. The folders are BizHawk's standard ones, `NDS\SaveRAM` for HeartGold and SoulSilver and `GBA\SaveRAM` for Ruby and Sapphire, and there is nothing to set up.
+**Saves.** BizHawk keeps each game's save as `<ROM file name>.SaveRAM`, in a folder for that console inside your BizHawk folder. Each copy of a ROM has its own save. The folders are BizHawk's standard ones, `NDS\SaveRAM` for HeartGold, SoulSilver, Diamond, Pearl and Platinum and `GBA\SaveRAM` for Ruby and Sapphire, and there is nothing to set up.
 
 **Sprites.** Make one folder for the Pokemon pictures, and inside it four empty folders: `Default`, `Shiny`, `Female_Default` and `Female_Shiny`. Set that folder as `SpriteBaseDirectory` and as the dashboard's `spritesRootPath`. "Fill in the Pokemon data" below fills the four folders. The data step also makes an `Animated` folder inside it, with the same four folders, and fills it with moving pictures (about 230 MB). You do not make it yourself.
 

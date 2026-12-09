@@ -119,8 +119,8 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    db.PhaseInfos.find({ GameName: "RS" })
    ```
 
-   **Starter hunt progress.** Each record is one hunt, with a name (`Name`) and the game as 0 or 1 (`Game`). A Ruby and Sapphire hunt is named after its milestone.
-   - A Ruby and Sapphire hunt keeps the starters already caught, which copy of the game each caught shiny's save is on, the starter it is working on, the game copies it has made a save for, the copies it will never use again because their save holds a shiny, any shinies found but not yet saved, and when the hunt started and was last updated (in UTC).
+   **Starter hunt progress.** Each record is one hunt, with a name (`Name`) and the game as 0 to 3 (`Game`: 0 HeartGold and SoulSilver, 1 Ruby and Sapphire, 2 Diamond and Pearl, 3 Platinum). A Ruby and Sapphire hunt is named after its milestone. A Diamond, Pearl or Platinum hunt keeps one record per milestone its starter boxes picked, named after that milestone.
+   - A Ruby, Sapphire, Diamond, Pearl or Platinum hunt keeps the starters already caught, which copy of the game each caught shiny's save is on, the starter it is working on, the game copies it has made a save for, the copies it will never use again because their save holds a shiny, any shinies found but not yet saved, and when the hunt started and was last updated (in UTC).
    - The HeartGold and SoulSilver hunt keeps which stage of the hunt it has reached, the starters it has found, and which of its game copies are finished.
 
    ```
