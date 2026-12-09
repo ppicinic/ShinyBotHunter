@@ -9,8 +9,8 @@ namespace ShinyBotHunter.Games.Dppt
     /// <summary>
     /// A new game from Rowan's first box to free to move in the bedroom (FR-8). The text is fixed macros; state is read
     /// only for what the entry sets (the gender, both names and their yes/no answers) and for the check after each macro.
-    /// Every press is gated on the byte it writes (research doc, "Making the save (T7a)"). Platinum's macros; Diamond
-    /// and Pearl's are #809.
+    /// Every press is gated on the byte it writes (research doc, "Making the save (T7a)" and "Making the save on Diamond
+    /// and Pearl (T7b)").
     /// </summary>
     public sealed class DpptNewGame
     {
@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Games.Dppt
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
 
-        // The macros, Platinum's under Macro/Configs/Pt.
+        // The macros, under Macro/Configs/Pt and Macro/Configs/DP.
         private const string IntroToGender = "NewGameIntroToGender";
         private const string Question = "NewGameQuestion";
         private const string GenderToName = "NewGameGenderToName";
@@ -85,6 +85,8 @@ namespace ShinyBotHunter.Games.Dppt
 
         private readonly IBot bot;
         private readonly ChainBlockRequest[] blocks;
+        // Diamond and Pearl's keyboard also drops another key for 16 frames after an A; Platinum's takes it at once.
+        private readonly string afterA;
         private readonly TimeSpan dropWindow;
         private readonly TimeSpan stale;
 
@@ -95,6 +97,7 @@ namespace ShinyBotHunter.Games.Dppt
             this.bot = bot;
             this.dropWindow = dropWindow;
             this.stale = stale;
+            afterA = addresses.NameScreenIgnoresAfterA == 0 ? "" : $"W.{addresses.NameScreenIgnoresAfterA + 5};";
             blocks =
             [
                 new(addresses.Anchor, [IntroWork, 0], GenderOffset + 4),
@@ -159,7 +162,7 @@ namespace ShinyBotHunter.Games.Dppt
             string last = Start;
             async Task<Intro> Key(string key, string what, Func<Intro, bool> taken)
             {
-                string wait = last == Select ? AfterSelect : last == key ? SameKey : "";
+                string wait = last == Select ? AfterSelect : last == key ? SameKey : last == A ? afterA : "";
                 last = key;
                 return await PressAsync(wait + key, what, s, taken, ct);
             }

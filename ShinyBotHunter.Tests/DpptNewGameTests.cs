@@ -125,7 +125,7 @@ namespace ShinyBotHunter.Tests
                 : new GameSnapshot(GameScreen.Transitioning, null, null, null, null));
         }
 
-        private static (DpptNewGame NewGame, Game Game) Make()
+        private static (DpptNewGame NewGame, Game Game) Make(DpptPointerService? table = null)
         {
             var game = new Game();
             var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(new PokemonMetadataService(null!)))
@@ -134,7 +134,7 @@ namespace ShinyBotHunter.Tests
                 Pressed = game.Press,
                 State = game,
             };
-            return (new DpptNewGame(bot, DpptPointerService.Pt, Window, Stale), game);
+            return (new DpptNewGame(bot, table ?? DpptPointerService.Pt, Window, Stale), game);
         }
 
         private static Task Play(DpptNewGame newGame, string trainer = "A", bool girl = false, string rival = "K")
@@ -174,6 +174,20 @@ namespace ShinyBotHunter.Tests
             // After A, nine Rights to J: the first right away, the other eight after the release wait.
             int a = game.Sent.IndexOf("H.A.4", game.Sent.IndexOf("W.59;H.Start.4"));
             Assert.Equal(new[] { "H.Right.4" }.Concat(Enumerable.Repeat("W.7;H.Right.4", 8)).Append("H.A.4"), game.Sent.Skip(a + 1).Take(10));
+        }
+
+        [Fact]
+        public async Task TypeName_OnDiamond_AnotherKeyAfterAWaitsForTheKeyboard()
+        {
+            var (newGame, game) = Make(DpptPointerService.Dp);
+
+            await Play(newGame, trainer: "AJ");
+
+            // Diamond's keyboard drops another key for 16 frames after an A: the first Right waits 21; the same key and
+            // A again keep their own waits.
+            int a = game.Sent.IndexOf("H.A.4", game.Sent.IndexOf("W.59;H.Start.4"));
+            Assert.Equal(new[] { "W.21;H.Right.4" }.Concat(Enumerable.Repeat("W.7;H.Right.4", 8)).Append("H.A.4").Append("W.21;H.Start.4"),
+                game.Sent.Skip(a + 1).Take(11));
         }
 
         [Fact]
