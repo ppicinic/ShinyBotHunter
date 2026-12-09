@@ -267,6 +267,8 @@ const choose = async (field: Locator, value: string): Promise<void> => {
  * off Ruby / Sapphire. Returns the form's Start button, not pressed.
  */
 export async function fillStarterHunt(admin: Page, mode: 'RS' | Flavor, boxes: Box[], { emulators = 1, milestone }: { emulators?: number; milestone?: string } = {}): Promise<Locator> {
+  // Bot Control reads the milestone list once, when it opens: leaving and coming back shows a milestone saved since.
+  await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
   await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
   const form = admin.getByTestId('top-level-action-Shiny Starter Hunt')
   await form.locator('select:has(option[value="Pt"])').selectOption(mode)
@@ -509,9 +511,13 @@ const screenLabel = (s: Screen): string => `${s.screen}${s.tile ? ` (${s.tile.ma
 // refused, with the battle menu still up). The scene took 36 to 38 s from the battle's end, and reads free to move for 2
 // frames inside it, so it is done only after 900 frames (15 s) of free to move; it has 2 minutes. A menu A is taken by its
 // byte within the bot's 1 s drop window or sent again (DpptStarterHuntSteps.DropWindow).
-const BATTLE_STALE = 20_000
+// The first run on the emulator (2026-12-09) corrected the two battle limits. Platinum's battle is the rival's Turtwig,
+// not a wild Starly: Piplup's Pound took 16 menus and 100 s, and its end (the faint, the experience, the level, the rival's
+// speech) keeps one battle screen for more than 20 s. Diamond's took 5 menus and 41 s. So one battle screen may stand 60 s,
+// and the battle has 6 minutes from the call.
+const BATTLE_STALE = 60_000
 const DROP_WINDOW = 1000
-const BATTLE_LIMIT = 3 * MINUTE
+const BATTLE_LIMIT = 6 * MINUTE
 const SCENE_LIMIT = 2 * MINUTE
 const FREE_FOR_GOOD = 15_000
 
