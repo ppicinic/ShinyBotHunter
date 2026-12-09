@@ -37,9 +37,6 @@
   // one adds no coverage the first did not already have.
   "SaveTrainerIdRetries": 10,
 
-  // Safety pause after saving, so SaveRAM is flushed before anything closes the emulator.
-  "SaveSettleMs": 10000,
-
   // How long to keep trying to read the starter once it is out. A budget for the game to settle,
   // not an expected wait.
   "StarterReadTimeoutMs": 20000,
