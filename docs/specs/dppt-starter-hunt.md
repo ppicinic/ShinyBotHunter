@@ -292,7 +292,7 @@ The first six rows, and the two cycle rows, ran on the tip with #819's fix; the 
 
 - **NFR-1 is not met and not changed.** Both games miss it on every attempt (Platinum 66 to 70 s, Diamond 91 to 96 s by the bot's own out times), in two runs each. The limits came from the spike's hand-driven cycles; the built cycle has the random wait before CONTINUE and the 5-frame margins, and the research doc's own normal-speed replay of the built macros took 69 to 71 s on Platinum. Accepting the built times or tuning is the owner's decision.
 - **NFR-2 is read on the bot's own span**, the `new save made … s after the title` line, not on wall time with the emulator's launch. Platinum's 349 s is 11 s inside the 6 minutes.
-- **What QA found in the bot:** the hunt's card stayed after the last Resume (#819, fixed, item 21). Found and left as issues: #815 (a refused Launch and a Cancel on a missing position answer 500) and #818 (a ROM of the wrong revision leaks its emulator position).
+- **What QA found in the bot:** the hunt's card stayed after the last Resume (#819, fixed, item 21). Found and left as issues: #815 (a refused Launch and a Cancel on a missing position answered 500; fixed, both now answer 400 with the reason) and #818 (a ROM of the wrong revision leaks its emulator position).
 - **What QA found in the scenarios** (#821, #822): Bot Control reads the milestone list once; Platinum's first battle is the rival's and takes 100 s; the trace can miss free to move on the anchor tile; the battle writes its own copy of the party back, so a forced shiny is rewritten again before the save; the card's missed number counts earlier runs' shiny rows.
 
 ## Changelog
@@ -308,3 +308,4 @@ The first six rows, and the two cycle rows, ran on the tip with #819's fix; the 
 - 2026-12-09: #784 review: As built items 19 (the empty party at the anchor) and 20 (the rename and shiny QA rows as run).
 - 2026-12-09: #819: As built item 21 (no card after the last Resume).
 - 2026-12-09: #783: the QA results on the feature tip; NFR-1 missed on both games, open for the owner.
+- 2026-12-09: #815: the refused Launch and the Cancel on a missing position answer 400 with the reason.

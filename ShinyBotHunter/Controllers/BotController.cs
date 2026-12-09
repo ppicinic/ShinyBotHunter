@@ -99,7 +99,19 @@ namespace ShinyBotHunter.Controllers
         [HttpPost("bot/cancelAction")]
         public async Task<ActionResult<Dictionary<int, EmulatorState>>> CancelAction([FromBody] int pos)
         {
-            return Ok(await botService.CancelBotOrEventAsync(pos));
+            try
+            {
+                return Ok(await botService.CancelBotOrEventAsync(pos));
+            }
+            catch (ArgumentException ex)
+            {
+                return new ContentResult
+                {
+                    StatusCode = StatusCodes.Status400BadRequest,
+                    Content = ex.Message,
+                    ContentType = "text/plain",
+                };
+            }
         }
     }
 }
