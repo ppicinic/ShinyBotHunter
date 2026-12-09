@@ -1060,6 +1060,167 @@ A throwaway console built against `ShinyBotHunter.csproj` ran the repo's own `Dp
 - The first set of 12 runs, with the stretch-11 macro that ended at the 2-frame `FieldFree`, is what found the TV (above): 9 returned on those 2 frames and 3 stopped on the TV's message after 10 s, naming the script and its waiting function.
 - For NFR-2 (T7c's sum): the intro takes 94 to 113 s at normal speed.
 
+## Making the save on Diamond and Pearl (T7b)
+
+Date: 2026-12-09, task #809: T7a's method on Diamond, then the same YAML on Pearl. The rig is T7a's:
+- `C:\BizHawk-2.11`, sound off, a fresh config copy per instance; its `config.ini` was not changed (md5 the same before and after).
+- The NDS clock fixed at `2026-12-10T12:00:00`.
+- The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261209-dp-t7b-intro/` (not committed) holds copies of the spike's Diamond and Pearl ROMs.
+- Every new game started from power-on with no Save RAM file.
+
+### What is the same as Platinum
+
+Seen on Diamond, every value in `DpptNewGame` holds:
+- **The intro work and its states.** `W = [[Anchor] + 0x1C]`: `+0x0C` state, `+0x2C` waiting, list cursor `[W + 0x40] + 0x2E`, `+0x84` gender. The states match Platinum's from power-on: 0, 1, 2, … 7, 41 … 47, 52 … 67; after A at 67, 70 (girl) or 68 (boy); then 72, 73, 75, 77, 78, 79, 80, 81, 84, 88, 90, 93, 94, 95, 96, 97, 101, 109. State 2 (Rowan's first box, I0) comes at frame 891 after power-on on both Diamond and Pearl.
+- **G1 to G4.**
+  - Right at 67 moves the gender 0 → 1 after 4 frames.
+  - A at 67, 73, 80, 96 and on "New name" moves the state after 4 frames.
+  - Each question needs one B after its page has printed; the yes/no comes up 11 frames after it, with the cursor on YES.
+  - B on the rival list changes nothing.
+- **The keyboard.**
+  - `[NameScreen]` at `0x021C5C54` has the same layout for the trainer's keyboard and the rival's.
+  - With the seventh letter in, the cursor reaches OK by itself after 16 frames.
+  - A on OK leaves 77 or 93 after 80 frames.
+  - Select takes 24 frames, and the same key again 2 frames.
+  - The first press is taken 44 frames after the trainer's keyboard is first seen empty and 48 after the rival's (Platinum 44 and 54; `W.59;` covers both).
+- **The bedroom.** Free to move on (415, 4, 6) reads `FieldFree` for 2 frames, then the TV's script starts; the last four B of `NewGameRivalToBedroom` are its four pages. Diamond's rival visit to the bedroom ("Where the games differ", "before the player has control") is not in this stretch: the presses after the news screen are the TV's four pages, as on Platinum, and free to move then held 600 frames. Where his visit comes is for T7c's walk (W1).
+- **Pearl.** The intro states came at the same frames as Diamond's from power-on (`explore_p.log`, state 67 at frame 4366 on both), and the frame replays below ended on the same frames.
+
+### What differs from Platinum
+
+- **The top application's overlay id** during the intro is 59 (`0x3B`), against Platinum's 49. `DpptNewGame` does not read it.
+- **B at state 47** ("Touch the button") goes to state 49, a "not that button" page, and back to 47. The macro presses no B there; the touch is pressed at 47.
+- **After an A, the keyboard drops a press of another key for 16 frames**: Select, Down, Right, Up and Start after an A were each first taken 16 frames after the A's release, on all four sweeps. Platinum takes them at once.
+  - A frame replay of the code's order without a wait there dropped 2 (1-letter names) or 12 (7-letter names) presses per run at L = 0 and 8, and 0 to 5 at L = 15. Each was shown by the unchanged cursor or keys and sent once more; none was doubled.
+  - **Change (the only code change):** `DpptPointerService.NameScreenIgnoresAfterA`, 16 on Diamond and Pearl and 0 on Platinum. `DpptNewGame` puts `W.21;` (16 + 5) in front of a key other than A that follows an A, and nothing on Platinum, so Platinum's presses are unchanged.
+- **Stretch 1** differs at five presses (below): 14, 15, 16, 17 and 27.
+- **Stretch 11** differs at the TV's first page: gap 121 and hold 67 (Platinum 124 and 62), and the next gap is 1 (Platinum 2).
+
+### Method: 15/5/1
+
+Every gap of every macro was found by the owner's three passes:
+1. From the savestate after the previous press, probe every 15 frames until one is taken.
+2. From the last 15-step probe not taken, probe every 5 frames until one is taken.
+3. From the last 5-step probe not taken, go frame by frame to the first taken frame.
+
+The found frame and the next 15 must all be taken.
+- **Where the verify failed** (coordinator's rule, 2026-12-09): forward frame by frame from the first frame not taken, to the first run of 16 taken frames; its first frame is the gap's value. Frames before the found frame are not swept.
+- **Taken**: T5's test (3 or more 4 KB blocks of main RAM differ 20 frames on, with and without the press), as in T7a. A question's B counts as taken only once the page waits (the text printer, read by the sweep only).
+- **B is held** while a page prints and released when it waits, as in T7a, so each page is one press whatever the name's length.
+- **Where the verify failed** (both in stretch 1, the only gaps that did):
+
+| Press | Found (gap) | Not taken | Stable from (gap, the value used) |
+|---|---|---|---|
+| 14, B | 697 (36) | 698 | 699 (38) |
+| 27, B | 1609 (118) | 1620 | 1623 (132) |
+
+  An earlier sweep of stretch 1 under the first fallback rule (the whole gap swept frame by frame, `sw1_d_firstfallback.log`) gave gaps 32 and 118 there: the taken frames before the stable run come and go.
+- **The other fallbacks were stretch ends.** The stretch ended between two probes, and its last gap was swept frame by frame to the end to show that no press is taken before it. This happened at the end of every stretch and question.
+
+### The sweeps
+
+From I0 (stretch 1, `sw1_d.log`) and from each gate (`chain_g7.log`, `chain_b1.log`, `chain_g1.log`, `chain_b7.log`):
+- a girl and a boy, each with 7-letter (`Wilma7X` / `Bo4Gary`) and 1-letter (`q` / `K`) names;
+- the 7-letter names switch pages (lower case, a digit on the lower page, back to UPPER).
+
+Gap is from the previous release (the first from the gate); hold is the frames B was held.
+
+| Stretch | Presses (gap / hold) | Differs |
+|---|---|---|
+| 1, I0 → 67 | 28 presses, below | no name printed |
+| Questions 72, 79, 95 | one B at 154 / 150, 100 / 76, 183 / 159 from the gate | girl / boy at 72; 7 / 1 letters at 79 and 95; as on Platinum |
+| 4, 73 left → keyboard | 0/28, 1/4 | nothing |
+| 7, 80 left → rival list | 75/27 or 75/21, 1/23, 1/51, 1/4, 80/26, 2/4 | the first hold: 27 with 7 letters, 21 with 1 |
+| 11, 96 left → bedroom | 137/40 or 137/34, 2/59, 1/62, 2/73, 1/33, 1/45, 1/4, 1117/4, 121/67, 1/50, 2/4, 2/44 | the first hold: 40 or 34 |
+
+- **No stretch differs by gender**, and within each the 1- and 7-letter sweeps have the same press count. One list per stretch: the latest gap + 5 and the longest hold + 5.
+- Free to move for good (600 frames, then read back) came at frame 3305 (boy, 1 letter), 3313 (girl, 1), 4113 (boy, 7) and 4121 (girl, 7) from the gender choice.
+- All four read back their own trainer name, gender and rival from the save data in memory (`[FS + 0x0C] + 0x214`: name `+0x64`, gender `+0x7C`, rival `+0x25A8`).
+
+Stretch 1, press by press. The gap is from the end of the previous press; the first is from state 2's first frame, where B is taken at once. Down, A and the touch keep fixed holds of 4, 4 and 8 frames. "Pt" gives Platinum's gap/hold where it differs.
+
+| # | Press | Gap | Hold | YAML | Pt |
+|---|---|---|---|---|---|
+| 1 | B | 0 | 45 | `W.5;H.B.50` | |
+| 2 | B | 1 | 35 | `W.6;H.B.40` | |
+| 3 | B | 1 | 4 | `W.6;H.B.9` | |
+| 4 | B | 135 | 20 | `W.140;H.B.25` | |
+| 5 | B | 2 | 56 | `W.7;H.B.61` | |
+| 6 | B | 2 | 56 | `W.7;H.B.61` | |
+| 7 | B | 2 | 57 | `W.7;H.B.62` | |
+| 8 | B | 1 | 4 | `W.6;H.B.9` | |
+| 9 | Down | 33 | 4 | `W.38;H.Down.4` | |
+| 10 | Down | 1 | 4 | `W.6;H.Down.4` | |
+| 11 | A | 0 | 4 | `W.5;H.A.4` | |
+| 12 | B | 24 | 63 | `W.29;H.B.68` | |
+| 13 | B | 1 | 4 | `W.6;H.B.9` | |
+| 14 | B | 38 (verify failed, above) | 26 | `W.43;H.B.31` | 32/28 |
+| 15 | B | 2 | 67 | `W.7;H.B.72` | 2/68 |
+| 16 | Touch | 3 | 8 | `W.8;S.128.98.8` | 2 |
+| 17 | B | 228 | 46 | `W.233;H.B.51` | 202/46 |
+| 18 | B | 2 | 50 | `W.7;H.B.55` | |
+| 19 | B | 2 | 22 | `W.7;H.B.27` | |
+| 20 | B | 2 | 53 | `W.7;H.B.58` | |
+| 21 | B | 1 | 31 | `W.6;H.B.36` | |
+| 22 | B | 1 | 16 | `W.6;H.B.21` | |
+| 23 | B | 2 | 61 | `W.7;H.B.66` | |
+| 24 | B | 1 | 4 | `W.6;H.B.9` | |
+| 25 | B | 102 | 57 | `W.107;H.B.62` | |
+| 26 | B | 1 | 4 | `W.6;H.B.9` | |
+| 27 | B | 132 (verify failed, above) | 31 | `W.137;H.B.36` | 118/35 |
+| 28 | B | 1 | 4 | `W.6;H.B.9` | |
+
+The macros (`Macro/Configs/DP/`); `NewGameQuestion`, `NewGameGenderToName` and `NewGameNameToRival` are Platinum's strings:
+
+```
+NewGameIntroToGender  W.5;H.B.50;W.6;H.B.40;W.6;H.B.9;W.140;H.B.25;W.7;H.B.61;W.7;H.B.61;W.7;H.B.62;W.6;H.B.9;W.38;H.Down.4;
+                      W.6;H.Down.4;W.5;H.A.4;W.29;H.B.68;W.6;H.B.9;W.43;H.B.31;W.7;H.B.72;W.8;S.128.98.8;W.233;H.B.51;W.7;H.B.55;
+                      W.7;H.B.27;W.7;H.B.58;W.6;H.B.36;W.6;H.B.21;W.7;H.B.66;W.6;H.B.9;W.107;H.B.62;W.6;H.B.9;W.137;H.B.36;W.6;H.B.9
+NewGameQuestion       W.188;H.B.4
+NewGameGenderToName   W.5;H.B.33;W.6;H.B.9
+NewGameNameToRival    W.80;H.B.32;W.6;H.B.28;W.6;H.B.56;W.6;H.B.9;W.85;H.B.31;W.7;H.B.9
+NewGameRivalToBedroom W.142;H.B.45;W.7;H.B.64;W.6;H.B.67;W.7;H.B.78;W.6;H.B.38;W.6;H.B.50;W.6;H.B.9;W.1122;H.B.9;
+                      W.126;H.B.72;W.6;H.B.55;W.7;H.B.9;W.7;H.B.49
+```
+
+### Frame replays
+
+`rp.lua`, as in T7a: the code's order in Lua, unthrottled, from the I0 savestate. It plays the YAML's strings, gates every state press on its byte, plays the keyboard's waits (with `W.21;` after an A), and leaves L idle frames between each gate being met and the next send. The end is the first free to move on map 415; it must then hold for 600 frames, and the names are read back. Frames are from I0 to that first free to move.
+
+| L | Girl, `Wilma7X` / `Bo4Gary` | Boy, `q` / `K` | Girl, `q` / `K` | Boy, `Wilma7X` / `Bo4Gary` |
+|---|---|---|---|---|
+| 0 | 7436 | 6306 | 6310 | 7432 |
+| 8 | 8484 | 6650 | 6662 | 8472 |
+| 15 | 9400 | 6948 | 6968 | 9380 |
+| 30 | 11366 | 7596 | 7630 | 11332 |
+
+- **Diamond:** 16 of 16 read back their own names and gender; no press was dropped or sent twice.
+- **Pearl** (from its own I0 savestate, `rp_p.log`): L = 0 and 15 on the four entries, 8 of 8. Each ended on the same frame as Diamond's.
+- The first replay, without the wait after an A, is under "What differs from Platinum" (`rp_d_a.log`, `rp_d_b.log`). Its 16 runs also all reached the bedroom with the right names, at the cost of the resends.
+
+### Acceptance at normal speed
+
+T7a's throwaway console, switched to `DpptProfile.CreateDp` and `DpptPointerService.Dp`, ran the repo's own `DpptNewGame.PlayToBedroomAsync` over ApiHawk at normal speed.
+- Each run was a new EmuHawk, started from its game's I0 savestate with a fresh throttled config copy. Every copy still read `ClockThrottle` true afterwards.
+- After the method returned, the snapshot was polled for 10 s and had to read `FieldFree` every time.
+- The save data in memory then had to read the entry's trainer name, gender and rival.
+
+| Game | Entry | Names (trainer / rival) | Runs | Passed | Time, Rowan's first box to free to move |
+|---|---|---|---|---|---|
+| Diamond | Girl, 7 letters | `Wilma7X` / `Bo4Gary` (2), `pQ3rStu` / `Lin8Ray` (1) | 3 | 3 | 116.4 to 117.8 s |
+| Diamond | Boy, 7 letters | the same | 3 | 3 | 116.4 to 117.7 s |
+| Diamond | Girl, 1 letter | `q` / `K` (2), `z` / `7` (1) | 3 | 3 | 95.8 to 96.2 s |
+| Diamond | Boy, 1 letter | the same | 3 | 3 | 95.6 to 96.2 s |
+| Pearl | Girl, 7 letters | `Wilma7X` / `Bo4Gary` | 1 | 1 | 116.5 s |
+| Pearl | Boy, 7 letters | `Wilma7X` / `Bo4Gary` | 1 | 1 | 116.5 s |
+| Pearl | Girl, 1 letter | `q` / `K` | 1 | 1 | 96.2 s |
+| Pearl | Boy, 1 letter | `q` / `K` | 1 | 1 | 96.1 s |
+
+- 16 of 16. Every name, gender and rival read back equal to the entry's.
+- No press was dropped or sent again: the command log shows 41 to 131 sends a run and no resend line. No letter was doubled or lost.
+- Pearl ran with Diamond's YAML and table unchanged.
+- For NFR-2 (T7c's sum): Diamond and Pearl's intro takes 96 to 118 s at normal speed. That is about 1.5 s more than Platinum's with 1-letter names and 5 s more with 7-letter names, most of it the `W.21;` after each letter's A.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
