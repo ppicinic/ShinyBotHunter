@@ -20,10 +20,11 @@ import { backendLog, MINUTE, saveOf, sha256, shutdown, startFrame, type Frame } 
 
 const VARIANT = dpptVariant(['pt', 'dp'] as const)
 // The research doc's measured cycles (about 64 s on Platinum, 86 to 100 s on Diamond) set each Start's limit: 10 attempts
-// and a launch, with a margin. The limits are NFR-1's.
+// and a launch, with a margin. The limits are NFR-1's: the built cycle measured 69.3 s on Platinum and 93.8 s on Diamond
+// (2026-12-09), and the owner accepted those times.
 const GAMES = {
-  pt: { flavor: 'Pt' as Flavor, handle: 'Pt-Cycle', rom: 'Pt-Starter.nds', save: 'dppt.pt-briefcase', perStart: 14 * MINUTE, limit: 65, timeout: 55 },
-  dp: { flavor: 'DP' as Flavor, handle: 'D-Cycle', rom: 'D-Starter.nds', save: 'dppt.d-lakefront', perStart: 21 * MINUTE, limit: 91, timeout: 75 }
+  pt: { flavor: 'Pt' as Flavor, handle: 'Pt-Cycle', rom: 'Pt-Starter.nds', save: 'dppt.pt-briefcase', perStart: 14 * MINUTE, limit: 75, timeout: 55 },
+  dp: { flavor: 'DP' as Flavor, handle: 'D-Cycle', rom: 'D-Starter.nds', save: 'dppt.d-lakefront', perStart: 21 * MINUTE, limit: 100, timeout: 75 }
 }
 const G = GAMES[VARIANT]
 const COPY = `${G.handle}1`

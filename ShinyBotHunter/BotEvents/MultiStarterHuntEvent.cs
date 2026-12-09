@@ -220,20 +220,22 @@ namespace ShinyBotHunter.BotEvents
         private async Task<ParkedShiny?> RunOneAsync(StarterHuntEntry entry, int copyId, CancellationToken cancellationToken)
         {
             int position = ClaimPosition();
-            GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
-            IBot bot = botFactory.CreateBot(context);
-
-            var hunt = new StarterHuntEvent(bot, context, entry, config, launchGate, provider);
-            GameState huntState = new()
-            {
-                Profile = bot.Profile,
-                Bot = bot,
-                Milestone = entry.PhaseName,
-                Target = new Target.ShinyTarget(),
-            };
+            IBot? bot = null;
 
             try
             {
+                GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
+                bot = botFactory.CreateBot(context);
+
+                var hunt = new StarterHuntEvent(bot, context, entry, config, launchGate, provider);
+                GameState huntState = new()
+                {
+                    Profile = bot.Profile,
+                    Bot = bot,
+                    Milestone = entry.PhaseName,
+                    Target = new Target.ShinyTarget(),
+                };
+
                 PokemonData? shiny = await hunt.ExecuteWithResultAsync(huntState, cancellationToken);
                 if (shiny is null)
                 {
@@ -277,7 +279,7 @@ namespace ShinyBotHunter.BotEvents
                 // cancellation is how every cancelled wave stranded its losers: a run that died on
                 // any other exception left EmuHawk open and frozen mid-battle, starter on screen,
                 // looking exactly like a find nothing ever collected.
-                await DisposeQuietly(bot);
+                if (bot is not null) await DisposeQuietly(bot);
                 ReleasePosition(position);
                 throw;
             }
