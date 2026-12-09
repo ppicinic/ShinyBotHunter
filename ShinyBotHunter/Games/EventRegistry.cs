@@ -48,6 +48,12 @@ namespace ShinyBotHunter.Games
                             ["Starter"] = ["Treecko", "Torchic", "Mudkip", "Turtwig", "Chimchar", "Piplup"],
                             ["TrainerGender"] = ["Boy", "Girl"],
                         },
+                        ModeChoices = new()
+                        {
+                            ["RS"] = new() { ["Starter"] = ["Treecko", "Torchic", "Mudkip"] },
+                            ["DP"] = new() { ["Starter"] = ["Turtwig", "Chimchar", "Piplup"] },
+                            ["Pt"] = new() { ["Starter"] = ["Turtwig", "Chimchar", "Piplup"] },
+                        },
                     },
                 },
                 (nameof(GameCapabilities.HasSoftResetStarterHunt), c => c.HasSoftResetStarterHunt), OwnsEmulators: true,

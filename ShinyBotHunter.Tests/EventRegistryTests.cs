@@ -365,6 +365,11 @@ namespace ShinyBotHunter.Tests
                   "Choices": {
                     "Starter": [ "Treecko", "Torchic", "Mudkip", "Turtwig", "Chimchar", "Piplup" ],
                     "TrainerGender": [ "Boy", "Girl" ]
+                  },
+                  "ModeChoices": {
+                    "RS": { "Starter": [ "Treecko", "Torchic", "Mudkip" ] },
+                    "DP": { "Starter": [ "Turtwig", "Chimchar", "Piplup" ] },
+                    "Pt": { "Starter": [ "Turtwig", "Chimchar", "Piplup" ] }
                   }
                 }
               },
@@ -481,6 +486,19 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(shipped, box.Choices!["Starter"]);
             Assert.Equal(["Boy", "Girl"], box.Choices["TrainerGender"]);
+        }
+
+        [Fact]
+        public void StarterBox_ModeChoicesAreEachFlavorsConfigStarters()
+        {
+            EventArgumentOptions box = EventRegistry.Get("Shiny Starter Hunt").Options.LegParameters!;
+            GameFlavor[] flavors = [GameFlavor.RS, GameFlavor.DP, GameFlavor.Pt];
+
+            Assert.Equal(flavors.Select(f => f.ToString()), box.ModeChoices!.Keys);
+            foreach (GameFlavor flavor in flavors)
+            {
+                Assert.Equal(StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor)).StarterMacros.Keys, box.ModeChoices[flavor.ToString()]["Starter"]);
+            }
         }
 
         [Fact]

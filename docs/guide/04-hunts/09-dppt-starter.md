@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/BotEvents/StarterHuntEntry.cs, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/DpptNewGame.cs, ShinyBotHunter/Games/Dppt/DpptProfile.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, StarterHuntMode, ResumeAsync), ShinyBotHunter/Controllers/BotController.cs (StartAction), ShinyBotHunter/Service/DpptSaveFile.cs (Difference), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (TestedRevisions), ShinyBotHunter/Data/DP/static-encounters.json, ShinyBotHunter/Data/Pt/static-encounters.json, ShinyBotHunter/Phases/DP/*.json, ShinyBotHunter/Phases/Pt/*.json, PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx (MODE_OPTIONS, boxFilled, boxGames), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts, docs/research/dppt-starter.md ("The save after a shiny", "Gates in place of the settles (#807)", "Making the save: title, fast text, walk, first save (T7c)") -->
+<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/BotEvents/StarterHuntEntry.cs, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/DpptNewGame.cs, ShinyBotHunter/Games/Dppt/DpptProfile.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, StarterHuntMode, ResumeAsync), ShinyBotHunter/Controllers/BotController.cs (StartAction), ShinyBotHunter/Service/DpptSaveFile.cs (Difference), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (TestedRevisions), ShinyBotHunter/Data/DP/static-encounters.json, ShinyBotHunter/Data/Pt/static-encounters.json, ShinyBotHunter/Phases/DP/*.json, ShinyBotHunter/Phases/Pt/*.json, PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx (MODE_OPTIONS, boxFilled, boxGames, boxSchema), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts, docs/research/dppt-starter.md ("The save after a shiny", "Gates in place of the settles (#807)", "Making the save: title, fast text, walk, first save (T7c)") -->
 # Diamond, Pearl and Platinum starter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -36,19 +36,19 @@ Once the bot has made copies, they appear in the list too, the next time the bot
 
 1. On the dashboard, find **Shiny Starter Hunt** in the list of actions.
 2. Set **Game** to **Diamond / Pearl** or **Platinum**.
-   You see a box named **Starter 1**, and the **Emulators** field. There is no Milestone field for the whole hunt: each box has its own.
-3. In **Starter 1**, set **Game** to your ROM.
-4. In **Starter**, pick `Turtwig`, `Chimchar` or `Piplup`.
-   The list also shows `Treecko`, `Torchic` and `Mudkip`; Start refuses them on these games.
-5. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
-6. Optional: tick **RequireFemale** if only a female shiny will do.
-7. Set **Milestone** to the milestone for this starter, such as `Route 201 - Piplup`.
+   You see the **Emulators** field, and below it a box named **Starter 1**. There is no Milestone field for the whole hunt: each box has its own.
+3. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the DS limit in your settings (`MaxEmulators:DS`). Left empty, it is 1.
+4. In **Starter 1**, set **Game** to your ROM.
+5. In **Starter**, pick `Turtwig`, `Chimchar` or `Piplup`.
+   The list shows only the starters of the game you picked.
+6. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
+7. Optional: tick **RequireFemale** if only a female shiny will do.
+8. Set **Milestone** to the milestone for this starter, such as `Route 201 - Piplup`.
    The list reads "Pick a game first" until the box has a Game, then lists that game's milestones.
-8. In **TrainerName**, type your character's name.
-9. Optional: set **TrainerGender** to `Boy` or `Girl`. Left empty, it is `Boy`.
-10. In **RivalName**, type the rival's name.
-11. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
-12. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the DS limit in your settings (`MaxEmulators:DS`). Left empty, it is 1.
+9. In **TrainerName**, type your character's name.
+10. Optional: set **TrainerGender** to `Boy` or `Girl`. Left empty, it is `Boy`.
+11. In **RivalName**, type the rival's name.
+12. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
 13. Press **Start**.
    Start stays greyed out until every box has its Game, Starter, Milestone, TrainerName and RivalName. The hunt appears on the dashboard as running, and the emulators open one at a time.
 

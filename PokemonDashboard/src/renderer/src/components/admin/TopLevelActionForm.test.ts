@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Condition, EventArgumentOptions, GameRomInfo } from '../../types/api'
 import { legsVisible, visibleConditionalsOf } from './actionSchema'
-import { boxConditionals, boxFilled, boxGames, boxParams, MODE_OPTIONS } from './TopLevelActionForm'
+import { boxConditionals, boxFilled, boxGames, boxParams, boxSchema, MODE_OPTIONS } from './TopLevelActionForm'
 
 const neq = (value: string): Condition => ({ conditionType: 'Neq', name: 'Mode', value })
 
@@ -27,6 +27,11 @@ const starterHunt: EventArgumentOptions = {
     choices: {
       Starter: ['Treecko', 'Torchic', 'Mudkip', 'Turtwig', 'Chimchar', 'Piplup'],
       TrainerGender: ['Boy', 'Girl']
+    },
+    modeChoices: {
+      RS: { Starter: ['Treecko', 'Torchic', 'Mudkip'] },
+      DP: { Starter: ['Turtwig', 'Chimchar', 'Piplup'] },
+      Pt: { Starter: ['Turtwig', 'Chimchar', 'Piplup'] }
     }
   }
 }
@@ -102,6 +107,45 @@ describe('boxFilled', () => {
     expect(boxFilled(box, leg, { Mode: 'Pt' }, offered('Pt'))).toBe(true)
     expect(boxFilled(box, leg, { Mode: 'DP' }, offered('DP'))).toBe(false)
     expect(boxFilled(box, leg, { Mode: 'RS' }, offered('RS'))).toBe(false)
+  })
+
+  it('is false once the Mode no longer offers the box\'s Starter', () => {
+    const leg = { ...picked, GameName: 'Ruby.gba', Starter: 'Piplup' }
+
+    expect(boxFilled(box, leg, { Mode: 'RS' }, offered('RS'))).toBe(false)
+    expect(boxFilled(box, { ...leg, Starter: 'Mudkip' }, { Mode: 'RS' }, offered('RS'))).toBe(true)
+  })
+
+  it('is false for a starter the Mode does not offer even with every other field filled', () => {
+    const leg = { GameName: 'Diamond.nds', Starter: 'Treecko', PhaseName: '1-1 Lake Verity', TrainerName: 'Lucas', TrainerGender: 'Boy', RivalName: 'Barry' }
+
+    expect(boxFilled(box, leg, { Mode: 'DP' }, offered('DP'))).toBe(false)
+  })
+})
+
+describe('boxSchema', () => {
+  it('offers Treecko, Torchic and Mudkip on RS', () => {
+    expect(boxSchema(box, { Mode: 'RS' }).choices?.['Starter']).toEqual(['Treecko', 'Torchic', 'Mudkip'])
+  })
+
+  it.each(['DP', 'Pt'])('offers Turtwig, Chimchar and Piplup on %s', (mode) => {
+    expect(boxSchema(box, { Mode: mode }).choices?.['Starter']).toEqual(['Turtwig', 'Chimchar', 'Piplup'])
+  })
+
+  it('keeps the full list with no Mode picked', () => {
+    expect(boxSchema(box, {}).choices?.['Starter']).toEqual(['Treecko', 'Torchic', 'Mudkip', 'Turtwig', 'Chimchar', 'Piplup'])
+  })
+
+  it('keeps TrainerGender\'s list on every Mode', () => {
+    for (const mode of ['RS', 'DP', 'Pt']) {
+      expect(boxSchema(box, { Mode: mode }).choices?.['TrainerGender']).toEqual(['Boy', 'Girl'])
+    }
+  })
+
+  it('returns a schema without modeChoices unchanged', () => {
+    const leg: EventArgumentOptions = { name: 'Leg', requiredParameters: ['PhaseName'] }
+
+    expect(boxSchema(leg, { Mode: 'DP' })).toBe(leg)
   })
 })
 

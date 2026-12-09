@@ -435,6 +435,8 @@ export interface EventArgumentOptions {
   disabledChoices?: Record<string, Record<string, string>> | null
   // Parameter name to the values it allows, rendered as a dropdown; null when the server offers no list.
   choices?: Record<string, string[]> | null
+  // Mode value to parameter name to the values it allows under that Mode, in place of choices' list; null when none.
+  modeChoices?: Record<string, Record<string, string[]>> | null
 }
 
 // Matches C# GameFilter in BotDtos.cs. testedOnly admits only ROMs whose revisionSupport is "Tested".

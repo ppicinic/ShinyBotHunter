@@ -42,6 +42,9 @@ namespace ShinyBotHunter.Service
         // Parameter name -> the values it allows. Null when the server offers no list. A list that
         // changes per bot is set only on per-request copies; a fixed list may sit in the registry.
         public Dictionary<string, string[]>? Choices { get; set; }
+        // Mode value -> parameter name -> the values it allows under that Mode, in place of Choices'
+        // list. Null when no list depends on the Mode; a parameter a Mode does not name keeps Choices.
+        public Dictionary<string, Dictionary<string, string[]>>? ModeChoices { get; set; }
     }
 
     public class GameFilter
