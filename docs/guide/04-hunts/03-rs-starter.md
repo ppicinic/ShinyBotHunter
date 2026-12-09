@@ -34,15 +34,16 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
 
 1. On the dashboard, find **Shiny Starter Hunt** in the list of actions.
 2. Set **Game** to **Ruby / Sapphire**.
-   You see a box named **Starter 1**, and the **Milestone** and **Emulators** fields.
-3. In **Starter 1**, set **Game** to your ROM.
-4. In **Starter**, pick `Treecko`, `Torchic` or `Mudkip`.
-5. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
-6. Optional: tick **RequireFemale** if only a female shiny will do.
-7. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
-8. Set **Milestone** to your milestone.
+   You see the **Milestone** and **Emulators** fields, and below them a box named **Starter 1**.
+3. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the GBA limit in your settings. Left empty, it is 1.
+4. In **Starter 1**, set **Game** to your ROM.
+5. In **Starter**, pick `Treecko`, `Torchic` or `Mudkip`.
+   The list holds only these three.
+6. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
+7. Optional: tick **RequireFemale** if only a female shiny will do.
+8. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
+9. Set **Milestone**, above the boxes, to your milestone.
    The list is empty until a game is picked in a starter box.
-9. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the GBA limit in your settings. Left empty, it is 1.
 10. Press **Start**.
    The hunt appears on the dashboard as running, and the emulators open one at a time.
 
