@@ -85,7 +85,8 @@ namespace ShinyBotHunter.Games.Dppt
 
         private readonly IBot bot;
         private readonly ChainBlockRequest[] blocks;
-        // Diamond and Pearl's keyboard also drops another key for 16 frames after an A; Platinum's takes it at once.
+        // Diamond and Pearl's keyboard also drops another key for 16 frames after an A, and A itself (a doubled letter) for
+        // 15; Platinum's takes them at once.
         private readonly string afterA;
         private readonly TimeSpan dropWindow;
         private readonly TimeSpan stale;
@@ -162,7 +163,7 @@ namespace ShinyBotHunter.Games.Dppt
             string last = Start;
             async Task<Intro> Key(string key, string what, Func<Intro, bool> taken)
             {
-                string wait = last == Select ? AfterSelect : last == key ? SameKey : last == A ? afterA : "";
+                string wait = last == Select ? AfterSelect : last == A && afterA != "" ? afterA : last == key ? SameKey : "";
                 last = key;
                 return await PressAsync(wait + key, what, s, taken, ct);
             }
