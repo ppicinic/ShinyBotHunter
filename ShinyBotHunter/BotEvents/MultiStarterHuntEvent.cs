@@ -41,6 +41,8 @@ namespace ShinyBotHunter.BotEvents
         private readonly object gate = new();
         private readonly List<ParkedShiny> parked = new();
         private readonly HashSet<int> positionsInUse = new();
+        // Written and read under gate.
+        private bool queueDone;
 
         // Owned by this hunt, so it gates this wave's emulators and nothing else on the machine.
         private readonly SemaphoreSlim launchGate;
@@ -50,6 +52,17 @@ namespace ShinyBotHunter.BotEvents
         public int[] BotPositions
         {
             get { lock (gate) { return positionsInUse.Count == 0 ? new[] { 0 } : positionsInUse.ToArray(); } }
+        }
+
+        /// <summary>
+        /// True once the queue loop is over and no shiny is parked. It stays true: nothing parks after the queue
+        /// loop and only Resume shrinks <see cref="parked"/>, so the main run is ending and its teardown removes
+        /// the entry. Accepted leftover race: a Resume pressed while the last wave is still closing its losing
+        /// emulators finds this false, and the hunt ends moments later.
+        /// </summary>
+        public bool QueueFinished
+        {
+            get { lock (gate) { return queueDone && parked.Count == 0; } }
         }
 
         public PokemonData? Result { get; private set; }
@@ -103,6 +116,7 @@ namespace ShinyBotHunter.BotEvents
                 await HuntOneStarterAsync(entry, cancellationToken);
                 if (cancellationToken.IsCancellationRequested) break;
             }
+            lock (gate) { queueDone = true; }
 
             // Every starter is found or skipped; what remains is the player playing out the parked
             // battles. The event stays alive until the last Resume so those emulators stay owned.
