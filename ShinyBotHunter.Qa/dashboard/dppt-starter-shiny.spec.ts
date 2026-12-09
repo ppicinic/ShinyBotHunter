@@ -100,6 +100,7 @@ async function parkAndResume(card: Locator, pages: Record<string, Page>, milesto
   expect(SAVED_RECORDED.exec((await waitHunt(SAVED_RECORDED, 1, MINUTE, from)).line)![1], 'saved and recorded').toBe(G.handle)
   expect(SAVED_ON.exec((await waitHunt(SAVED_ON, 1, MINUTE, from)).line)!.slice(1, 4), 'saved on the copy').toEqual([G.starter, COPY, '0'])
   await waitHunt(QUEUE_FINISHED, 1, MINUTE, from)
+  expect(backendLog().slice(from).filter((l) => SAVED_COUNTERS.test(l)).length, 'one save in the run').toBe(1)
   await expect(card, 'the hunt\'s card after the queue finished').toHaveCount(0, { timeout: MINUTE })
   await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the save', timeout: MINUTE }).toBe(false)
   await shotAll('04-saved', pages)

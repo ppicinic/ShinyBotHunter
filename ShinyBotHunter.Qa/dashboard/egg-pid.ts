@@ -50,6 +50,8 @@ export interface Mon {
   shuffle: number
   checksumValid: boolean
   isShiny: boolean
+  // Block B 0x18 (record 0x40), bits 1 and 2: 0 male, 1 female, 2 genderless (PKHeX.Core 26.7.7 PK4.Gender).
+  storedGender: number
 }
 
 export function decodeMon(raw: Buffer): Mon {
@@ -70,7 +72,8 @@ export function decodeMon(raw: Buffer): Mon {
     ivWord,
     shuffle: shuffleOf(pid),
     checksumValid: sum16(plain) === raw.readUInt16LE(6),
-    isShiny: (tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) < 8
+    isShiny: (tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) < 8,
+    storedGender: (plain.readUInt8(32 + 0x18) >>> 1) & 3
   }
 }
 
@@ -87,11 +90,13 @@ export function shinyPidKeepingLow(pid: number, tid: number, sid: number): numbe
 
 /**
  * The record with newPid: checksum recomputed, blocks re-shuffled for newPid and re-encrypted, extension re-encrypted.
- * `ivWord`, when given, is written into block B (+0x10) first, so the checksum covers it.
+ * `ivWord`, when given, is written into block B (+0x10) first, and `storedGender` into block B +0x18's bits 1 and 2, so the
+ * checksum covers them.
  */
-export function rewritePid(raw: Buffer, newPid: number, ivWord?: number): Buffer {
+export function rewritePid(raw: Buffer, newPid: number, ivWord?: number, storedGender?: number): Buffer {
   const plain = plainBlocks(raw)
   if (ivWord !== undefined) plain.writeUInt32LE(ivWord >>> 0, 32 + 0x10)
+  if (storedGender !== undefined) plain.writeUInt8((plain.readUInt8(32 + 0x18) & ~0x06) | (storedGender << 1), 32 + 0x18)
   const extension = crypt(raw.subarray(EXTENSION, MON_SIZE), raw.readUInt32LE(0))
   const checksum = sum16(plain)
   const order = PERM[shuffleOf(newPid)]

@@ -452,12 +452,15 @@ export async function readTile(flavor: Flavor): Promise<Tile | null> {
   return { map: b.readUInt32LE(0), x: b.readInt32LE(8), y: b.readInt32LE(12) }
 }
 
-export type Screen = { screen: 'NoEmulator' | 'Transitioning' | 'FieldFree' | 'FieldTask' | 'StarterChoice' | 'OtherApp' | 'BattleStarting' | 'BattleMenu'; tile?: Tile; app?: string }
+export type Screen = { screen: 'NoEmulator' | 'Transitioning' | 'FieldFree' | 'FieldTask' | 'StarterChoice' | 'OtherApp' | 'BattleStarting' | 'BattleMenu' | 'BattleMoveList'; tile?: Tile; app?: string }
+// The battle context's menu byte while the move list waits for the player (research doc, "The pointer chain": 1 is the
+// FIGHT / BAG / POKéMON / RUN menu, the move list 3 on Diamond, 4 on Platinum). Only playBattleAndScene presses there.
+const MOVE_LIST: Record<Flavor, number> = { DP: 3, Pt: 4 }
 
 /**
  * DpptStateReader's classification, ported for the screens the trace needs, from single reads (not one frame): a NULL
  * root is Transitioning; the launched app is the starter choice, the battle (the menu when app state 9, command 5 and menu
- * byte 1) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
+ * byte 1; the move list, which DpptStateReader does not name, at menu byte MOVE_LIST) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
  * each with the save data's tile. NoEmulator while ApiHawk does not answer.
  */
 export async function readScreen(flavor: Flavor): Promise<Screen> {
@@ -482,7 +485,8 @@ export async function readScreen(flavor: Flavor): Promise<Screen> {
       const ctx = inRam(work) ? await readU32(work + 0x30) : 0
       if (!inRam(ctx)) return { screen: 'Transitioning' }
       const c = await readMemory(ctx, 12)
-      return { screen: c.readUInt32LE(8) === 5 && c[0] === 1 ? 'BattleMenu' : 'BattleStarting', app: tag }
+      const waiting = c.readUInt32LE(8) === 5
+      return { screen: waiting && c[0] === 1 ? 'BattleMenu' : waiting && c[0] === MOVE_LIST[flavor] ? 'BattleMoveList' : 'BattleStarting', app: tag }
     }
     const f = await readMemory(fsys, p.mapRunning + 4)
     if (f.readUInt32LE(p.mapRunning) !== 1) return { screen: 'Transitioning' }
@@ -501,23 +505,27 @@ const screenLabel = (s: Screen): string => `${s.screen}${s.tile ? ` (${s.tile.ma
 // The owner's hands after a park (research doc, "Reaching 'after the first battle and the scene' (E0)"): the battle's
 // longest stretch with no menu is its opening, about 10.5 s, so 20 s with one battle screen is a stop. In E0 the battle app
 // closed 7167 (Diamond) and 8958 (Platinum) frames, 2 and 2.5 minutes, after the continue, the first minute or more of
-// that before the battle menu, so the battle has 3 minutes from the park. The scene took 36 to 38 s from the battle's end, and
-// reads free to move for 2 frames inside it, so it is done only after 900 frames (15 s) of free to move; it has 2 minutes.
+// that before the battle menu, so the battle has 3 minutes from the call (the scenario calls it once Resume has been
+// refused, with the battle menu still up). The scene took 36 to 38 s from the battle's end, and reads free to move for 2
+// frames inside it, so it is done only after 900 frames (15 s) of free to move; it has 2 minutes. A menu A is taken by its
+// byte within the bot's 1 s drop window or sent again (DpptStarterHuntSteps.DropWindow).
 const BATTLE_STALE = 20_000
+const DROP_WINDOW = 1000
 const BATTLE_LIMIT = 3 * MINUTE
 const SCENE_LIMIT = 2 * MINUTE
 const FREE_FOR_GOOD = 15_000
 
 /**
- * Plays the parked battle and the scene after it, as the owner would, while the bot waits. In the battle: at the menu A
- * (FIGHT), then, once the menu has gone, 1.5 s for the move list and A (the first move); on every other battle screen, and
- * on a Transitioning read before the battle has ended, B every 400 ms (24 frames). A is never pressed off the battle menu, so none lands after the battle app has closed. After
- * the battle, B every 400 ms while the screen is not free to move and nothing while it is, until free to move has held
- * for 15 s. A battle screen unchanged for 20 s, the menu still up 20 s after A, a battle not over within 3 minutes, or a
- * scene not done within 2 minutes of the battle's end fails, naming the screen. Returns the tile it ended on.
+ * Plays the parked battle and the scene after it, as the owner would, while the bot waits. In the battle: A at the menu
+ * (FIGHT) and at the move list (the first move), each read from the battle context's menu byte and sent again only when
+ * that byte has not moved within 1 s; on every other battle screen, and on a Transitioning read before the battle has
+ * ended, B every 400 ms (24 frames). A is never pressed off those two screens, so none lands after the battle app has
+ * closed. After the battle, B every 400 ms while the screen is not free to move and nothing while it is, until free to
+ * move has held for 15 s. A battle screen unchanged for 20 s, a battle not over within 3 minutes of the call, or a scene
+ * not done within 2 minutes of the battle's end fails, naming the screen. Returns the tile it ended on.
  */
 export async function playBattleAndScene(flavor: Flavor): Promise<Tile> {
-  const battle = (s: Screen): boolean => s.screen === 'BattleStarting' || s.screen === 'BattleMenu'
+  const battle = (s: Screen): boolean => s.screen === 'BattleStarting' || s.screen === 'BattleMenu' || s.screen === 'BattleMoveList'
   const started = Date.now()
   let last = ''
   let unchangedSince = Date.now()
@@ -536,18 +544,16 @@ export async function playBattleAndScene(flavor: Flavor): Promise<Tile> {
     // A read across a battle screen's change can be Transitioning; the battle is over only on a field screen or another app.
     if (battleOverAt === null && (battle(s) || s.screen === 'Transitioning')) {
       if (Date.now() - unchangedSince > BATTLE_STALE) throw new Error(`play: the battle stayed ${now} for ${BATTLE_STALE / 1000} s`)
-      if (Date.now() - started > BATTLE_LIMIT) throw new Error(`play: the battle not over ${BATTLE_LIMIT / MINUTE} minutes after the park (${menus} menus); the screen is ${now}`)
-      if (s.screen === 'BattleMenu') {
-        menus++
+      if (Date.now() - started > BATTLE_LIMIT) throw new Error(`play: the battle not over ${BATTLE_LIMIT / MINUTE} minutes after the call (${menus} menus); the screen is ${now}`)
+      if (s.screen === 'BattleMenu' || s.screen === 'BattleMoveList') {
+        // A on FIGHT, or on the first move (where the list's cursor starts). Each A is gated on the menu byte: an A that
+        // has not moved it off this screen within the drop window is sent again on the next pass; the 20 s stale above
+        // stops a screen that never leaves.
+        if (s.screen === 'BattleMenu') menus++
         await runMacro('H.A.4')
-        const deadline = Date.now() + BATTLE_STALE
-        while ((await readScreen(flavor)).screen === 'BattleMenu') {
-          if (Date.now() > deadline) throw new Error(`play: A on FIGHT was not taken; the menu stayed up ${BATTLE_STALE / 1000} s`)
-          await sleep(50)
-        }
-        await sleep(1500)
-        await runMacro('H.A.4')
-        step(`play: menu ${menus}: A on FIGHT, A on the first move`)
+        const window = Date.now() + DROP_WINDOW
+        while ((await readScreen(flavor)).screen === s.screen && Date.now() < window) await sleep(50)
+        step(`play: menu ${menus}: A on ${s.screen === 'BattleMenu' ? 'FIGHT' : 'the first move'}`)
       } else {
         await runMacro('H.B.4')
         await sleep(400)
@@ -599,7 +605,8 @@ export function method1Shiny(lo: number, tid: number, sid: number, oldIvWord: nu
  * From the Start: polls position 0's party every 50 ms until the count reads 1 and slot 1 decodes as `species` with a valid
  * checksum, then rewrites it at once as a Method 1 shiny keeping the PID's low half (gender and ability), only the
  * differing bytes written, read back. With `male`, a low byte under 31 (female: the starters' gender threshold is 31) is
- * raised by 31 first, so the shiny reads male. Fails on a hunt stop in the log from `from` on, or after `ms`.
+ * raised by 31 first, so the shiny reads male, and the stored gender (block B +0x18, bits 1 and 2) is written male to
+ * agree with it. Fails on a hunt stop in the log from `from` on, or after `ms`.
  */
 export async function forceShiny(flavor: Flavor, species: number, from: number, ms: number, male = false): Promise<{ oldPid: string; newPid: string }> {
   const deadline = Date.now() + ms
@@ -611,10 +618,14 @@ export async function forceShiny(flavor: Flavor, species: number, from: number, 
     if (party && mon?.checksumValid && mon.species === species) {
       const seenAt = Date.now()
       const low = mon.pid & 0xffff
-      const { pid, ivWord } = method1Shiny(male && (low & 0xff) < 31 ? low + 31 : low, mon.tid, mon.sid, mon.ivWord)
-      const rewritten = rewritePid(party.raw, pid, ivWord)
+      const raised = male && (low & 0xff) < 31
+      const { pid, ivWord } = method1Shiny(raised ? low + 31 : low, mon.tid, mon.sid, mon.ivWord)
+      // A raised low byte turns a female PID male, so the stored gender is written male (0) with it.
+      const rewritten = rewritePid(party.raw, pid, ivWord, raised ? 0 : undefined)
       const check = decodeMon(rewritten)
-      expect([check.checksumValid, check.isShiny, check.species, check.ivWord], 'the rewritten record').toEqual([true, true, species, ivWord])
+      expect([check.checksumValid, check.isShiny, check.species, check.ivWord, check.storedGender], 'the rewritten record')
+        .toEqual([true, true, species, ivWord, raised ? 0 : mon.storedGender])
+      if (male) expect(check.storedGender, 'the male shiny\'s stored gender').toBe(0)
       const differing = [...rewritten.keys()].filter((i) => rewritten[i] !== party.raw[i])
       await Promise.all(differing.map((i) => writeU8(party.addr + i, rewritten[i])))
       const after = await readMemory(party.addr, MON_SIZE)
