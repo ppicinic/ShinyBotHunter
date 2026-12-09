@@ -18,11 +18,20 @@ export function boxConditionals(legSchema: EventArgumentOptions, leg: Record<str
   return visibleConditionalsOf(legSchema, { ...params, ...leg })
 }
 
+// The box's schema with the lists the chosen Mode narrows (the Starter list holds only that game's starters).
+// With no Mode picked, or no list depending on it, the schema comes back as it is.
+export function boxSchema(legSchema: EventArgumentOptions, params: Record<string, string>): EventArgumentOptions {
+  const narrowed = legSchema.modeChoices?.[params['Mode']]
+  return narrowed ? { ...legSchema, choices: { ...legSchema.choices, ...narrowed } } : legSchema
+}
+
 // A box is filled when its required fields are, its Game is one its list offers (a Mode switch can leave it holding
-// a ROM the list no longer shows), and every shown conditional marked required is.
+// a ROM the list no longer shows), each field the Mode narrows holds one of its values (the same, for a Starter),
+// and every shown conditional marked required is.
 export function boxFilled(legSchema: EventArgumentOptions, leg: Record<string, string>, params: Record<string, string>, games: GameRomInfo[]): boolean {
   return requiredParamsFilled(legSchema, leg)
     && (!legSchema.requiredParameters?.includes('GameName') || games.some((g) => g.handle === leg['GameName']))
+    && Object.entries(legSchema.modeChoices?.[params['Mode']] ?? {}).every(([name, values]) => values.includes(leg[name]))
     && boxConditionals(legSchema, leg, params).every((cp) => !cp.required || leg[cp.name]?.trim())
 }
 
@@ -187,7 +196,7 @@ export function TopLevelActionForm({
           </div>
           {/* Without its conditionals: those are judged with the action's Mode, so they are drawn below. */}
           <ActionParamFields
-            schema={{ ...legSchema, conditionalParameters: [] }}
+            schema={{ ...boxSchema(legSchema, params), conditionalParameters: [] }}
             params={leg}
             onChange={changeLeg}
             availablePhases={[]}
