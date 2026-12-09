@@ -25,9 +25,9 @@ import {
   RESUMING, SAVED_COUNTERS, SAVED_ON, SAVED_RECORDED, saveOnDisk, SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, TIMES,
   waitHunt, type Flavor, type Starter
 } from './dppt-starter'
-import { assertLocalStores, cardWindow, mongo, subscribe, teardown } from './milestones'
+import { assertLocalStores, cardWindow, config, mongo, subscribe, teardown } from './milestones'
 import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
+import { backendLog, MINUTE, psql, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = dpptVariant(['pt', 'dp', 'pt-male'] as const)
 const GAMES = {
@@ -144,6 +144,10 @@ test(`${VARIANT === 'pt-male' ? 'pt-starter-shiny-male' : `${VARIANT}-starter-sh
     const pages: Record<string, Page> = { admin, card: cardPage }
     stopFollowing = followEmulator()
 
+    // The encounters table keeps earlier runs' rows, and the card's missed number counts the milestone's shiny rows: an
+    // earlier pt-male run's shiny is already there (second run, 2026-12-09: 2 missed), so the count is taken before Start.
+    const missedBefore = Number(psql(config().pg, `SELECT count(*) FROM encounters WHERE "Milestone" = '${milestone}' AND "IsShiny"`)[0])
+    step(`shiny rows under ${milestone} before the run: ${missedBefore}`)
     const from = backendLog().length
     const { card, at } = await startStarterHunt(admin, G.flavor, [{
       game: G.handle, starter: G.starter, milestone, trainerName: 'Spike', gender: 'Boy', rival: 'Barry', recordingName: G.handle, requireFemale: G.male
@@ -168,7 +172,7 @@ test(`${VARIANT === 'pt-male' ? 'pt-starter-shiny-male' : `${VARIANT}-starter-sh
       const times = parseTimes(log.filter((l) => TIMES.test(l))[1])
       expect([times.copy, times.starter, next.rec, next.name, next.shiny], 'the next attempt').toEqual([COPY, G.starter, G.handle, G.starter, false])
       expect(log.filter((l) => PARK_LINE.test(l) || PARKED.test(l)), 'a park').toEqual([])
-      await expect.poll(() => missedOnCard(cardPage), { message: `the card's ${G.starter} row: 1 missed`, timeout: MINUTE, intervals: [1000] }).toBe(1)
+      await expect.poll(() => missedOnCard(cardPage), { message: `the card's ${G.starter} row: ${missedBefore + 1} missed`, timeout: MINUTE, intervals: [1000] }).toBe(missedBefore + 1)
       await shotAll('01-missed', pages)
       await cancelHunt(card)
       await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the Cancel', timeout: MINUTE }).toBe(false)
