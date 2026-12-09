@@ -30,6 +30,10 @@ namespace ShinyBotHunter.Tests
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Rs =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "RS"));
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Dp =
+            MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "DP"), [RomVersion.Diamond, RomVersion.Pearl]);
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Pt =
+            MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "Pt"), [RomVersion.Platinum]);
 
         private static PokemonMetadataService Metadata()
         {
@@ -144,6 +148,53 @@ namespace ShinyBotHunter.Tests
             Assert.Contains(new GoalEntry(Seviper, null, 1), sapphire);
             Assert.DoesNotContain(sapphire, e => e.Species == Zangoose);
             Assert.All(ruby.Concat(sapphire), e => Assert.Equal(1, e.Amount));
+        }
+
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        [InlineData(RomVersion.Platinum)]
+        public void DpptLivingDex_EverySpeciesAtLineSize(RomVersion version)
+        {
+            var entries = GoalPresets.Entries(GoalPreset.LivingDex, version, version == RomVersion.Platinum ? Pt : Dp, Metadata());
+
+            Assert.Equal(492, entries.Count(e => e.FormCode is null));
+            Assert.Equal(Enumerable.Range(1, 493).Where(s => s != Unown), entries.Where(e => e.FormCode is null).Select(e => e.Species));
+            var letters = entries.Where(e => e.Species == Unown).ToList();
+            Assert.Equal(28, letters.Count);
+            Assert.All(letters, e => Assert.Equal(1, e.Amount));
+            Assert.Equal(3, AnyForm(entries, Zubat));
+            Assert.Contains(new GoalEntry(Zubat, "zubat", 2), entries);
+            Assert.Contains(new GoalEntry(Golbat, "golbat", 2), entries);
+            Assert.DoesNotContain(entries, e => e.FormCode?.EndsWith(";f") == true);
+        }
+
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        [InlineData(RomVersion.Platinum)]
+        public void DpptFemaleForms_FemaleAtFemaleFamilyCount_MaleAtZero(RomVersion version)
+        {
+            var entries = GoalPresets.Entries(GoalPreset.FemaleForms, version, version == RomVersion.Platinum ? Pt : Dp, Metadata());
+
+            Assert.Equal(2 * HasFemaleForm.Count, entries.Count);
+            Assert.Equal(new[] { new GoalEntry(Zubat, "zubat;f", 2), new GoalEntry(Zubat, "zubat", 0) }, entries.Where(e => e.Species == Zubat));
+            Assert.DoesNotContain(entries, e => e.Species == Crobat);
+        }
+
+        // Both versions' data holds the same three starters, so nothing is exclusive yet.
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        public void DpVersionExclusives_EmptyWhileOnlyTheStartersAreLoaded(RomVersion version)
+        {
+            Assert.Empty(GoalPresets.Entries(GoalPreset.VersionExclusives, version, Dp, Metadata()));
+        }
+
+        [Fact]
+        public void PtVersionExclusives_Refused()
+        {
+            Assert.Throws<ArgumentException>(() => GoalPresets.Entries(GoalPreset.VersionExclusives, RomVersion.Platinum, Pt, Metadata()));
         }
 
         [Fact]
