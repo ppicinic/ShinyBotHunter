@@ -909,6 +909,95 @@ T8's throwaway console, on the repo's own `DpptStarterHuntSteps` with `DpStarter
 - **Times after the continue.** The anchor at 16.5 to 18.4 s on Platinum (T8: 16.4 to 18.4) and 16.1 to 18.1 s on Diamond; the starter out at 64.4 to 66.7 s and 87.4 to 91.7 s. A cycle from the reset to the read took 64.9 to 68.0 s on Platinum and 88.0 to 90.0 s on Diamond (78.7 and 103.9 s with the missed continue).
 - All 44 personality values differ.
 
+## Making the save (T7a)
+
+Date: 2026-12-08, task #779 (T7a: Platinum, from Rowan's first box to free to move in the bedroom). The rig of T5: `C:\BizHawk-2.11`, sound off, a fresh config copy per instance (its `config.ini` not changed), the NDS clock fixed at `2026-12-10T12:00:00`. The run folder `ShinyBotHunter.Qa/dashboard/qa-runs/20261208-dppt-t7a-intro/` (not committed) holds a copy of the spike's Platinum ROM; every new game started from power-on with no Save RAM file. `pret/pokeplatinum` was read for the intro (`rowan_intro_app.c`), the text printer (`render_text.c`) and the keyboard (`naming_screen.c`); every value below was then seen on the emulator.
+
+### The intro's bytes
+
+The intro work `W = [[Anchor] + 0x1C]` is RowanIntro's: `+0x0C` its state (the source's `RI_STATE_` values, which match every state seen), `+0x2C` the choice box's state (1 while a yes/no or the rival list waits), `+0x40` the list menu, `+0x84` the gender.
+
+| State | What | Seen |
+|---|---|---|
+| 2 | Rowan's first box ("Hello there!") | **I0.** The top application's overlay id `[Anchor] + 0x0C` is 49 from the intro's first frame (it is `0xFFFFFFFF` on the title); its state `+0x14` is 1. A B is taken on state 2's first frame. With no save, power-on to state 2 took 941 frames with A every 60 frames on the title (T7c sweeps the title). |
+| 7 | ADVENTURE/CONTROL INFO menu | `+0x2C` 1, list cursor 0, 1, 2 under Down, Down |
+| 47 | "Touch the button" | the touch at (128, 98) moves it to 48 |
+| 67 | Boy or girl | Right: gender 0 → 1 |
+| 72 | "All right, so you're a boy/girl?" | the page waits for a press before the yes/no |
+| 73 | its yes/no | `+0x2C` 1, list cursor 0 = YES |
+| 75, 76, 77 | "Tell me, what is your name?", the keyboard app, the trainer's keyboard | |
+| 79, 80 | "Your name is …?", its yes/no | as 72, 73 |
+| 90 | The rival list | `+0x2C` 1, list cursor 0 = "New name" |
+| 93 | The rival's keyboard | |
+| 95, 96 | "His name is …?", its yes/no | as 72, 73 |
+| 109 | Leaving | then the news screen and the bedroom |
+
+**How the intro's text runs** (`render_text.c`, seen): every page prints at the default speed, 4 frames a character. A new A or B while it prints sets the printer's speed-up; then, while A or B is held, it prints a character a frame. A page that ends waits for a new press. Each message ends by itself after its last page (`RowanIntro_DisplayMessage` with `endEarly`), so the intro's state is the only thing that tells messages apart; pages have no byte of their own outside the printer. T5's test (any press that changes 3 blocks counts as taken) takes every press during printing, so a sweep with it gives a B every 4 frames whose count follows the name's length. **The sweeps here hold B instead:** a taken B is held until the printer reports the page waiting (or gone), then released; the next press is tested from the next frame. Each page then costs one press whatever the name's length, and the macro's hold is the swept hold + 5. The printer is read by the sweep only (task → `+0x10` → printer, `+0x28` state: 1, 2, 3 waiting); no code gates on it (#804).
+
+**The coarse search** (orchestrator, 2026-12-08): the girl 1-letter and boy 7-letter sweeps probed every 8 frames (X = 8) from each gap's start, went back to the last probe not taken, tested frame by frame to the first taken frame, and checked that frame and the next 8 were taken. No gap fell back to a frame-by-frame sweep. Stretch 1, the questions and the girl 7-letter and boy 1-letter sweeps were frame by frame (they ran before the note); the second sweep of stretch 11 (below) used X = 8 on all four entries, again with no fallback. All sweeps had finished before the owner's later notes (step 15, then 15/5/1 with a 15-frame verify); none was redone, and no sweep ran after them.
+
+### The state presses (G1 to G4)
+
+Each press was made at its earliest taken frame; "after" is from the press's first held frame.
+
+| | Press | Its byte | Seen |
+|---|---|---|---|
+| G1 | Right at 67 (girl) | gender 0 → 1 | after 4 frames |
+| G1 | A at 67 | state leaves 67 (70 girl, 68 boy) | after 4 frames |
+| G2 | The question (72, 79, 95) | — | **Needs a press.** Its page waits for a new press after printing; the yes/no comes only after it. B there before the yes/no is up answers No: a B at state 73 with `+0x2C` still 0 took the game to 74 (`RI_STATE_GENDR_REPEAT`) and back to the gender text. So the question is a macro, `NewGameQuestion`: one B, after the page has printed, never during it. |
+| G2 | The yes/no comes up | `+0x2C` 0 → 1 at 73, 80, 96 | 11 frames after the question's B; the list cursor reads 0 (YES, the default: A there goes on to 75, 81, 97) |
+| G3 | A on YES | state leaves 73 (→ 75), 80 (→ 81), 96 (→ 97) | after 4 frames, taken on the first frame `+0x2C` is 1 |
+| G4 | A on "New name" (90) | state → 93 (through 91, 92) | after 4 frames; `[NameScreen]` is the same static for the rival's keyboard |
+| R6 | B on the rival list | — | changes no block (0); the list waits |
+
+The question's page, frames from the intro leaving the state before (the gate) to the frame its B is first taken:
+
+| Question | Girl, 7 letters | Boy, 1 letter | Girl, 1 letter | Boy, 7 letters |
+|---|---|---|---|---|
+| 72 (gender) | 154 | 150 | 154 | 150 |
+| 79 (name) | 100 | 76 | 76 | 100 |
+| 95 (rival) | 183 | 159 | 159 | 183 |
+
+One macro serves the three: `W.188;H.B.4`, the latest (183) + 5. A late B is safe there (the page waits); an early one cannot happen.
+
+### The keyboard (N1 to N3)
+
+The name screen's work (`naming_screen.c`'s `NamingScreen`, matching the research's offsets): `+0x1C`/`+0x20` cursor, `+0x3A` the keys with row 0 (the buttons) first, so row 1 at `+0x54`, `+0xD8` the name, `+0x158` its length.
+
+- **N1, the bytes and the drop windows.** Every press's byte changes on its last held frame (4 frames after its first): the cursor, the length, the page's keys (Select), the cursor on OK (Start). The keyboard takes no press until 44 frames after it is first seen empty (the trainer's) and 54 frames (the rival's); after a Select, none for 24 frames while the keys slide in; the same key again only after 2 frames released; after an A, after a different direction, or after Start, at once. **The first press on a new keyboard only shows the cursor** (`buttonInputIsTransition`), except Start, which moves the cursor to OK as well; so the code's first press is Start. The code puts these waits + 5 in front of the press (`W.59;`, `W.29;`, `W.7;`). A frame replay of the code's order with no lateness and no same-key wait had 68 presses dropped (each shown by the unchanged cursor and sent once more, none doubled); with the waits, 0.
+- **The rival's work reads all zero for its first 16 frames**, cursor (0, 0) and length 0 included. The code waits for the keyboard set up: length 0, cursor (0, 1), and row 1 starting with A (`0x012B`).
+- **N2, empty cells.** Rows 1 to 5 have none: the cells without a letter hold a space key, and the cursor stops on them like any other. Only row 0 has skip cells (columns 6 and 7), where the cursor jumps on; the code never moves through row 0 except by Start.
+- **N3, OK.** Start puts the cursor on (12, 0) after 4 frames. With the seventh letter in, the game puts it there by itself 16 frames after the length reads 7. A on OK: the state leaves 77 (→ 78) or 93 (→ 94) 80 frames after the press, as the screen fades: the slowest byte of any press here, so the code's drop window is 2 s.
+
+### The sweeps
+
+From I0 (stretch 1) and from each gate (the intro leaving 73, 80, 96), for a girl and a boy, each with 1-letter (`q`, `K`) and 7-letter (`Wilma7X`, `Bo4Gary`) names; the names make the keyboard switch pages (lower case, a digit on the lower page, back to UPPER). Gap is from the previous release (the first from the gate), hold is the frames B was held.
+
+| Stretch | Presses (gap / hold) | Differs |
+|---|---|---|
+| 1, I0 → 67 | 24 B pages, Down, Down, A, the touch; 1622 frames | no name printed |
+| 4, 73 left → keyboard | 0/28, 1/4 | nothing |
+| 7, 80 left → rival list | 75/21 or 75/27, 1/23, 1/51, 1/4, 80/26, 2/4 | the first hold: 21 with 1 letter, 27 with 7 |
+| 11, 96 left → bedroom | 137/34 or 137/40, 2/59, 1/62, 2/73, 1/33, 1/45, 1/4, 1117/4, 124/62, 2/50, 2/4, 2/44 | the first hold: 34 or 40 |
+
+- **No stretch differs by gender, and within each the 1- and 7-letter sweeps have the same press count.** One list per stretch: the latest gap + 5 and the longest hold + 5.
+- Stretch 11's last B is on the news screen after the intro ("That was the comment left by Prof. Rowan…", `shots/x11_77.png`), 1117 frames after the last page. Without it the game stayed off the field for 6000 frames; with it, free to move at 1698.
+- **Free to move in the bedroom is not the end at first.** The player appears on (415, 4, 6) and the `DpptStateReader` snapshot reads `FieldFree` for 2 frames; then a field script starts the TV ("That concludes our special program…", four pages, waiting function `0x02040015`). The first sweeps stopped at those 2 frames, and so did 9 of 12 first normal-speed runs, whose read happened to fall in them; the other 3 stopped on the TV's message after the 10 s stale (`FieldTask`, the script task, `Native = 0x02040015`). Stretch 11 was swept again to free to move that holds for 600 frames: four more pages (the last four rows of the list), the same on all four entries. No yes/no is in the TV's text (`shots/w_g7_s11_9.png` to `_12.png`).
+- Every sweep ended free to move for good on (415, 4, 6), and the save data in memory (`[FS + 0x0C] + 0x14`) read the entry's trainer name, gender and rival.
+
+```
+NewGameIntroToGender  W.5;H.B.50;W.6;H.B.40;W.6;H.B.9;W.140;H.B.25;W.7;H.B.61;W.7;H.B.61;W.7;H.B.62;W.6;H.B.9;W.38;H.Down.4;
+                      W.6;H.Down.4;W.5;H.A.4;W.29;H.B.68;W.6;H.B.9;W.37;H.B.33;W.7;H.B.73;W.7;S.128.98.8;W.207;H.B.51;W.7;H.B.55;
+                      W.7;H.B.27;W.7;H.B.58;W.6;H.B.36;W.6;H.B.21;W.7;H.B.66;W.6;H.B.9;W.107;H.B.62;W.6;H.B.9;W.123;H.B.40;W.6;H.B.9
+NewGameQuestion       W.188;H.B.4
+NewGameGenderToName   W.5;H.B.33;W.6;H.B.9
+NewGameNameToRival    W.80;H.B.32;W.6;H.B.28;W.6;H.B.56;W.6;H.B.9;W.85;H.B.31;W.7;H.B.9
+NewGameRivalToBedroom W.142;H.B.45;W.7;H.B.64;W.6;H.B.67;W.7;H.B.78;W.6;H.B.38;W.6;H.B.50;W.6;H.B.9;W.1122;H.B.9;
+                      W.129;H.B.67;W.7;H.B.55;W.7;H.B.9;W.7;H.B.49
+```
+
+A late press is safe in all of them: a held B that starts after its page has printed advances it instead, and the run only gets ahead of the sweep, never behind it, so at worst a last B lands on the stretch's end screen, where B does nothing (the boy or girl choice, the empty keyboard, the rival list, the field). The yes/no answers are never inside a macro.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
