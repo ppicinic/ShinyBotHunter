@@ -96,7 +96,7 @@ async function parkAndResume(card: Locator, pages: Record<string, Page>, milesto
   const back = await partyPid(G.flavor)
   if (back !== newPid) {
     step(`slot 1 reads PID ${back} after the battle, not ${newPid}: rewriting it again`)
-    expect((await forceShiny(G.flavor, SPECIES[G.starter], from, MINUTE, G.male)).newPid, 'the second rewrite's PID').toBe(newPid)
+    expect((await forceShiny(G.flavor, SPECIES[G.starter], from, MINUTE, G.male)).newPid, 'the PID of the second rewrite').toBe(newPid)
   }
   const caughtBefore = caught(milestone, newPid)
   await run.click()
