@@ -1358,6 +1358,56 @@ Pt  FirstSave  W.5;H.A.4;W.47;H.A.4
 - **F1, the trainer ID.** The file's trainer ID at the general block's `0x74` (Diamond and Pearl) and `0x78` (Platinum), read by `DpptSaveFile`, equalled the one in memory (`[FS + 0x0C]` + the body + the same offset) after every acceptance run below, so "Pointers still to find" 3 is closed.
 - The first save's stale is 30 s against the 21.2 s seen on Platinum. The walk's is 15 s against its longest unchanged snapshot in the frame replays below: 381 frames (6.4 s) on Diamond and 355 on Platinum, each a page printing with B held.
 
+### Frame replays
+
+In Lua, unthrottled, with the repo's YAML; L idle frames between each gate being met and the next send (at least 2, as ApiHawk releases a key between two macros).
+
+| Replay | What | Diamond | Pearl | Platinum |
+|---|---|---|---|---|
+| `rp_title.lua` | From power-on with no Save RAM, `NewGameTitle` started at frame 1 + L, L = 0, 2, 4, 8, 15, 30; pass at intro state 2, each press taken (the top application's state changed) | 6 of 6 | 6 of 6 | 6 of 6 |
+| `rp_save.lua` | From the four bedroom states: fast text gated as the code gates it, `NewGameWalk`, X and the cursor to SAVE, `FirstSave`, L = 0, 8, 15, 30; pass at free to move on the anchor after the walk and after the save, and the flushed file's newer block holding the entry's names with FAST | 16 of 16 | (Diamond's YAML; the walk was not replayed on Pearl in Lua) | 16 of 16 |
+
+- The walk played in 6012 frames on Diamond and 10910 on Platinum on every replay: the macro has no gate inside, and every entry and L gave the same frames. The save's free to move came 997 to 1003 and 1460 to 1466 frames after `FirstSave` ended.
+- In Lua the macro's first wait idles all its frames; ApiHawk's first wait idles one fewer. Every later step is the same in both.
+- The first title lists (`W.473`, `W.502`, started at frame 2 + L for L = 0, 1, 3, 8, 15, 30) also passed 6 of 6 on each game.
+
+### Acceptance at normal speed
+
+A throwaway console built against `ShinyBotHunter.csproj` (T7b's, extended) ran the repo's own `DpptStarterHuntSteps.MakeSaveAsync` over ApiHawk at normal speed:
+- Each run was a new EmuHawk from power-on with no Save RAM file (the run folder's own, wiped), a fresh throttled config copy (every copy still read `ClockThrottle` true afterwards), and `obs.lua` beside it logging the top application's state each frame.
+- The console waited for the read that answers as `StarterHuntEvent` does (`ReadUShortAsync(Anchor)` every `BattlePollIntervalMs`), ran `AfterLaunchAsync`, then `MakeSaveAsync`.
+- The proof: the flushed file read by `DpptSaveFile` (`SaveDifference` null: the entry's trainer name, gender and rival, and FAST), its counters, its trainer ID against memory's (F1); then `SoftResetAsync`, `ContinueGame` and free to move on the anchor tile, and the trainer name, gender and rival read back from the save data in memory.
+- One run per flavor instead ran `TakeStarterAsync` (Turtwig) after the reset, to the battle menu with the starter out.
+
+| Game | Entry | Names (trainer / rival) | Runs | Passed | Time, the read that answers to saved |
+|---|---|---|---|---|---|
+| Diamond | Girl, 7 letters | `Wilma7X` / `Bo4Gary`; `Hanna22` / `Ottoo9b` | 2 | 2 | 245.7 to 252.9 s |
+| Diamond | Boy, 7 letters | `Annabel` / `Kellyy7`; `Wilma7X` / `Bo4Gary` | 2 | 2 | 244.0 to 252.9 s |
+| Diamond | Girl, 1 letter | `z` / `7`; `q` / `K` | 2 | 2 | 231.7 to 232.0 s |
+| Diamond | Boy, 1 letter | `q` / `K`; `K` / `q` | 2 | 2 | 231.9 s |
+| Diamond | Girl, `TakeStarterAsync` | `Anna` / `Barry` | 1 | 1 | 239.4 s, then the battle menu with Turtwig out |
+| Pearl | Girl, 7 letters | `Annabel` / `Bo4Gary` | 1 | 1 | 248.1 s |
+| Pearl | Boy, 7 letters | `Wilma7X` / `Kellyy7` | 1 | 1 | 249.1 s |
+| Pearl | Girl, 1 letter | `q` / `K` | 1 | 1 | 231.9 s |
+| Pearl | Boy, 1 letter | `z` / `7` | 1 | 1 | 231.4 s |
+| Platinum | Girl, 7 letters | `Wilma7X` / `Bo4Gary`; `Hanna22` / `Ottoo9b` | 2 | 2 | 331.4 to 338.1 s |
+| Platinum | Boy, 7 letters | `Annabel` / `Kellyy7`; `Wilma7X` / `Bo4Gary` | 2 | 2 | 329.7 to 338.0 s |
+| Platinum | Girl, 1 letter | `z` / `7`; `q` / `K` | 2 | 2 | 320.9 to 321.4 s |
+| Platinum | Boy, 1 letter | `q` / `K`; `K` / `q` | 2 | 2 | 321.1 to 321.2 s |
+| Platinum | Girl, `TakeStarterAsync` | `Anna` / `Barry` | 1 | 1 | 326.6 s, then the battle menu with Turtwig out |
+| Diamond | Girl, 7 letters, the final title list | `Wilma7X` / `Bo4Gary` | 1 | 1 | 252.9 s |
+| Diamond | Boy, 1 letter, the final title list | `q` / `K` | 1 | 1 | 232.0 s |
+| Pearl | Boy, 7 letters, the final title list | `Annabel` / `Kellyy7` | 1 | 1 | 244.1 s |
+
+- **Every run passed**: the file held the entry's names, gender and FAST in its copy at `0x40000` with counters (1, 1); its trainer ID equalled memory's; after the reset the game continued on the anchor tile with the entry's names and gender in memory.
+- **No press was resent** in any of these runs (the command log's "dropped, sent again" lines: none).
+- **NFR-2**: Diamond and Pearl make a save in 3.9 to 4.2 minutes, Platinum in 5.3 to 5.6 (its walk alone is 182 s, Rowan's scene included), all under 6. Platinum's margin is about 22 s with 7-letter names.
+- **The title list changed during the runs** (T1 above): the Diamond and Pearl runs in the table and two Platinum runs (`pt-g7-1`, `pt-g7-2`) ran the first lists (`W.473`, `W.502`); the other Platinum runs and the reruns in the last row ran the final ones (`W.475`, `W.504`).
+- **Two findings, fixed in this task:**
+  - The first run passed a drop window of 1 s into the intro: A on OK leaves the keyboard 80 frames after the press, so the A counted as dropped and was sent again, a doubled press. `MakeSaveAsync` now runs the intro with its own windows (`new DpptNewGame(bot, addresses)`, 2 s).
+  - **A doubled letter on Diamond and Pearl.** An A straight after an A was dropped: `Annabel` / `Kellyy7` and `Hanna22` / `Ottoo9b` had 3 and 4 A presses dropped and sent again (each proven by the unchanged length). Swept from the release of an A that typed a letter (`aa.lua`, 15/5/1, taken = the name's length 20 frames on), the second A is first taken 15 frames later, verified to 15 more; other keys wait 16 (T7b). `DpptNewGame` now puts the after-A wait (`W.21;`) in front of an A after an A too, as it does for other keys; Platinum's keyboard is unchanged (`W.7;`, the same-key wait). The runs above are after the change, with no resend; Platinum's doubled letters (`Annabel` / `Kellyy7`, `Hanna22` / `Ottoo9b`) had no press resent either.
+- **The trainer IDs can repeat with the fixed clock.** `d-b1-1` and `d-b1-2` (both boy, 1-letter names) made trainer ID 59751 both times: with the NDS clock fixed and the same press timings the game drew the same ID. The other runs' IDs all differ. Whether the real clock makes them differ was not run here.
+
 ## Files
 
 In the spike worktree `D:\Code\ShinyBotHunter-dppt`, under `ShinyBotHunter.Qa/dashboard/qa-runs/20261207-dppt-starter-spike/` (not committed): `dp.py` (the probe), `nav.py` (gated walking, both games), `name.py` (the confirmed name typing), `gen.py` (the generated macros), `mkpt.py` and `mkpt.log`, `cyc.py` and `cyc_d.log`, `cycpt.py` and `cyc_pt.log`, `pearl_replay.log` and `pearl_replay2.log`, `srch.py` (RAM search), the launch, close and screenshot scripts, `shots/` (every screen named above), and `saves/d-lakefront.SaveRAM` and `saves/pt-briefcase.SaveRAM` (trainer `Spike`, fast text). The three ROM copies and the working Save RAM files are in the same folder; nothing was written to the QA install or to `D:\ROMs`.
