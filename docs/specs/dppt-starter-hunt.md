@@ -1,6 +1,6 @@
 # Spec: shiny starter hunt on Diamond, Pearl and Platinum
 
-Status: Built: every code task is merged to `feature/dppt-starter-hunt` (2026-12-09). QA (T11, #783) ran on the feature tip on 2026-12-09: every scenario passes but NFR-1, which is missed on both games and is open for the owner (see [QA on the feature tip](#qa-on-the-feature-tip-2026-12-09)). Approved by the owner, 2026-12-08; what the build decided beyond the requirements is under [As built](#as-built).
+Status: Built: every code task is merged to `feature/dppt-starter-hunt` (2026-12-09). QA (T11, #783) ran on the feature tip on 2026-12-09: every scenario passes; NFR-1 was missed at its first limits and the owner accepted the built times (see [QA on the feature tip](#qa-on-the-feature-tip-2026-12-09)). Approved by the owner, 2026-12-08; what the build decided beyond the requirements is under [As built](#as-built).
 Last updated: 2026-12-09
 Owner: Phil
 Related: [research: the spike](../research/dppt-starter.md) (the source for every address, tile, frame and timing here), [RS starter hunt guide page](../guide/04-hunts/03-rs-starter.md) (the hunt this mimics), [game profile spec](game-profile.md), [HGSS state reader spec](hgss-state-reader.md), [static encounter milestones spec](static-encounter-milestones.md), [Recent Encounters windows spec](recent-encounter-windows.md), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md), the decision [Hunts act as a human would](../decisions/global.md).
@@ -95,7 +95,7 @@ These are settled; the requirements below carry them. The research doc has the w
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| NFR-1 | Reset to the starter out, median over 20 attempts at normal speed: under 65 s on Platinum, under 91 s on Diamond. | QA log. |
+| NFR-1 | Reset to the starter out, median over 20 attempts at normal speed: under 75 s on Platinum, under 100 s on Diamond (the owner, 2026-12-09, after QA measured the built cycle at 69.3 s and 93.8 s; first written as 65 s and 91 s from the spike's hand-driven cycles). | QA log. |
 | NFR-2 | A new save, title screen to saved: under 6 minutes. Not tuned beyond that (the owner: "decently fast and stable, but not go crazy"). | QA log. |
 | NFR-3 | 30 attempts in a row per game, 10 per starter, with the chosen starter read every time and 30 different personality values. | QA soak. |
 | NFR-4 | New things are limited to the list under "What is added". No package, no project, no change to ApiHawk. | PR descriptions. |
@@ -285,12 +285,12 @@ Each scenario of the QA table, run through the dashboard on the emulator. The ru
 | `pt-starter-newsave` | Pass: 349 s | `142753` |
 | `dp-starter-rename` | Pass | `143537` |
 | `p-starter-cycle` (Pearl) | Pass: new save 260 s, two attempts per starter | `145106` |
-| `pt-starter-cycle` | 30 of 30, 30 PIDs, no missed continue, the save unchanged, 30 rows. **NFR-1 missed: median 69.3 s against 65** | `165518` |
-| `dp-starter-cycle` | 30 of 30, 30 PIDs, no missed continue, the save unchanged, 30 rows. **NFR-1 missed: median 93.8 s against 91** | `173144` |
+| `pt-starter-cycle` | 30 of 30, 30 PIDs, no missed continue, the save unchanged, 30 rows. NFR-1: median 69.3 s (run against the first limit, 65) | `165518` |
+| `dp-starter-cycle` | 30 of 30, 30 PIDs, no missed continue, the save unchanged, 30 rows. NFR-1: median 93.8 s (run against the first limit, 91) | `173144` |
 
 The first six rows, and the two cycle rows, ran on the tip with #819's fix; the new-save, rename and Pearl rows ran on the tip before it (`196c8fe`), which differs only in that fix and in QA scenario code.
 
-- **NFR-1 is not met and not changed.** Both games miss it on every attempt (Platinum 66 to 70 s, Diamond 91 to 96 s by the bot's own out times), in two runs each. The limits came from the spike's hand-driven cycles; the built cycle has the random wait before CONTINUE and the 5-frame margins, and the research doc's own normal-speed replay of the built macros took 69 to 71 s on Platinum. Accepting the built times or tuning is the owner's decision.
+- **NFR-1 was missed at its first limits, 65 s and 91 s, and the owner accepted the built times (2026-12-09): "It not worth the tune. Unlikely to fix."** The limits are now 75 s and 100 s, which both runs meet. Both games missed the first limits on every attempt (Platinum 66 to 70 s, Diamond 91 to 96 s by the bot's own out times), in two runs each. The limits came from the spike's hand-driven cycles; the built cycle has the random wait before CONTINUE and the 5-frame margins, and the research doc's own normal-speed replay of the built macros took 69 to 71 s on Platinum. By the bot's own stage times about 1 s a reset is overhead a tune could likely recover (about 1 %); the rest is the swept macros, the random wait and the margins.
 - **NFR-2 is read on the bot's own span**, the `new save made … s after the title` line, not on wall time with the emulator's launch. Platinum's 349 s is 11 s inside the 6 minutes.
 - **What QA found in the bot:** the hunt's card stayed after the last Resume (#819, fixed, item 21). Found and left as issues: #815 (a refused Launch and a Cancel on a missing position answer 500) and #818 (a ROM of the wrong revision leaks its emulator position).
 - **What QA found in the scenarios** (#821, #822): Bot Control reads the milestone list once; Platinum's first battle is the rival's and takes 100 s; the trace can miss free to move on the anchor tile; the battle writes its own copy of the party back, so a forced shiny is rewritten again before the save; the card's missed number counts earlier runs' shiny rows.
@@ -308,3 +308,4 @@ The first six rows, and the two cycle rows, ran on the tip with #819's fix; the 
 - 2026-12-09: #784 review: As built items 19 (the empty party at the anchor) and 20 (the rename and shiny QA rows as run).
 - 2026-12-09: #819: As built item 21 (no card after the last Resume).
 - 2026-12-09: #783: the QA results on the feature tip; NFR-1 missed on both games, open for the owner.
+- 2026-12-09: the owner accepted the built cycle times: NFR-1 is under 75 s on Platinum and under 100 s on Diamond.
