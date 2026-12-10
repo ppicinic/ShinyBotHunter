@@ -4,7 +4,7 @@
 # eslint, the vitest tests and the production build in PokemonDashboard, then npm ci, the typecheck
 # and eslint in ShinyBotHunter.Qa/dashboard. The last step is the warning ratchet: the analyzer and
 # ESLint warning counts must equal Scripts/warning-baseline.json. -UpdateBaseline rewrites that file
-# instead. It refuses to run with UPDATE_BASELINES set. It stops at the first failure, exits 1, and
+# instead, and refuses if any count would rise. It refuses to run with UPDATE_BASELINES set. It stops at the first failure, exits 1, and
 # ends with one summary line. .github/workflows/build-and-test.yml calls this same script.
 #
 # ApiHawk is excluded deliberately: it targets net48 and builds against BizHawk assemblies that
@@ -125,6 +125,14 @@ function Invoke-Ratchet {
     }
 
     if ($UpdateBaseline) {
+        $raised = @($keys | Where-Object { [int]$counts[$_] -gt [int]$limits[$_] })
+        foreach ($key in $raised) {
+            Write-Host "ci-local: -UpdateBaseline would raise $key from $([int]$limits[$key]) to $($counts[$key]). Baselines only shrink: fix the warning, or edit Scripts/warning-baseline.json by hand in a PR whose plan names the raise." -ForegroundColor Red
+        }
+        if ($raised.Count -gt 0) {
+            $global:LASTEXITCODE = 1
+            return
+        }
         $written = [string[]]@($counts.Keys)
         [Array]::Sort($written, [StringComparer]::Ordinal)
         $notes = @($baseline.notes | ForEach-Object { '    "' + $_ + '"' }) -join ",`n"

@@ -283,6 +283,8 @@ in a comment; no file outside the task's list was touched; docs under docs/ that
 makes wrong are updated or listed.
 A change to a registry entry, a settings key, a script under Scripts/, or a dashboard action
 updates the matching page under docs/guide/ in the same PR; if it does not, that is a finding.
+An added line in a baseline (Scripts/warning-baseline.json, ShinyBotHunter.Tests/Baselines/*)
+or a raised count is a finding unless the approved plan names it.
 
 Rules for you:
   - Fewer findings is fine. An empty review that says "matches the plan, checks pass" is a

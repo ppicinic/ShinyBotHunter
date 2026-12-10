@@ -32,6 +32,7 @@ dotnet test  ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release
 cd PokemonDashboard && npm ci && npm run build
 ```
 It also typechecks and lints `ShinyBotHunter.Qa/dashboard`, and fails when an analyzer or ESLint warning count differs from `Scripts/warning-baseline.json`; after removing warnings, run it with `-UpdateBaseline` and commit that file.
+Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) only shrink: never add a line or raise a count to pass.
 `.github/workflows/build-and-test.yml` is `workflow_dispatch` only and calls the same script, so nothing runs on push or PR. ApiHawk cannot build on a clean machine; do not try to make it.
 
 ## Rules applied on every change
