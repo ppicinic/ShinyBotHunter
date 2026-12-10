@@ -1,0 +1,19 @@
+# From YES at the name's yes/no (the intro leaving state 80) to the rival list waiting on "New name" (state 90), held
+# B pages as in NewGameGenderToName. The latest gap + 5 and the longest hold + 5 of a girl and a boy, each with 1- and
+# 7-letter names (the first page prints the trainer's name: 21 or 27 frames held).
+# docs/research/dppt-starter.md, "Making the save (T7a)".
+name: NewGameNameToRival
+flavor: Pt
+steps:
+  - W.80
+  - H.B.32
+  - W.6
+  - H.B.28
+  - W.6
+  - H.B.56
+  - W.6
+  - H.B.9
+  - W.85
+  - H.B.31
+  - W.7
+  - H.B.9

@@ -267,7 +267,7 @@ export interface AdminMetadata {
 export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'Static'
 
 // Matches C# RomVersion (RomInfo.cs)
-export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
+export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire' | 'Diamond' | 'Pearl' | 'Platinum'
 
 // GET /api/milestones/{game}/locations: one entry per location id, by modality then name
 export interface LocationOption {
@@ -435,6 +435,8 @@ export interface EventArgumentOptions {
   disabledChoices?: Record<string, Record<string, string>> | null
   // Parameter name to the values it allows, rendered as a dropdown; null when the server offers no list.
   choices?: Record<string, string[]> | null
+  // Mode value to parameter name to the values it allows under that Mode, in place of choices' list; null when none.
+  modeChoices?: Record<string, Record<string, string[]>> | null
 }
 
 // Matches C# GameFilter in BotDtos.cs. testedOnly admits only ROMs whose revisionSupport is "Tested".
@@ -477,7 +479,7 @@ export interface EmulatorState {
 }
 
 // Matches C# GameFlavor enum in Macro/GameFlavor.cs
-export type GameFlavor = 'HGSS' | 'RS'
+export type GameFlavor = 'HGSS' | 'RS' | 'DP' | 'Pt'
 
 // Bot dashboard state returned by GET /api/bot/getDashboardState,
 // POST /api/startTopLevelAction, and POST /api/bot/cancelAction.

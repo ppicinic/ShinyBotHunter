@@ -2,18 +2,14 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
+using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// One hunt: which ROM to play, which starter to take, what to file encounters under, and
-    /// whether only a female counts -- per entry, since breeding plans differ per starter.
-    /// </summary>
-    public record StarterHuntEntry(string RomHandle, string Starter, string RecordingName, bool RequireFemale = false);
-
     /// <summary>
     /// Soft-reset hunt for a shiny Ruby/Sapphire starter on one emulator.
     ///
@@ -38,12 +34,9 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistence;
         private readonly LegalityService legality;
-        private readonly RsStartMenuService startMenu;
+        private readonly IStarterHuntSteps steps;
         private readonly StarterSaveFiles saveFiles;
         private readonly ushort expectedSpecies;
-        private readonly ushort expectedInternalSpecies;
-
-        private readonly Service.Pointers.RsPointerService pointers;
 
         /// <summary>The shiny that ended the hunt, once one has been found and kept.</summary>
         public PokemonData? Result { get; private set; }
@@ -61,9 +54,7 @@ namespace ShinyBotHunter.BotEvents
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistence = provider.GetRequiredService<PokemonPersistenceService>();
             this.legality = provider.GetRequiredService<LegalityService>();
-            this.startMenu = provider.GetRequiredService<RsStartMenuService>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
-            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), settings.ROMBaseDirectory, settings.BizHawkBaseDirectory);
 
             // Fails here rather than mid-hunt: both are name lookups that either resolve now or never.
             config.Validate();
@@ -72,9 +63,8 @@ namespace ShinyBotHunter.BotEvents
             // than after the first battle.
             expectedSpecies = (ushort)provider.GetRequiredService<PokemonMetadataService>()
                 .GetPokemonMetadata(entry.Starter).Id;
-            // The in-battle structures store internal indices rather than dex numbers.
-            expectedInternalSpecies = Gen3PokemonParser.ToInternalSpecies(expectedSpecies);
-            pointers = (Service.Pointers.RsPointerService)bot.Addresses;
+            steps = bot.Profile.CreateStarterHuntSteps!(provider, bot, entry, config);
+            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), steps, settings.ROMBaseDirectory, settings.BizHawkBaseDirectory);
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -94,32 +84,13 @@ namespace ShinyBotHunter.BotEvents
                 // Throws rather than returning nothing, so reaching here means the pokemon is known.
                 PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
 
-                if (!starter.IsShiny)
+                if (ResetLine(starter, entry, lastVerdict) is { } line)
                 {
-                    await SoftResetAsync(cancellationToken);
-                    continue;
-                }
-
-                // Gender is decided by the same PID as shininess, so a hunt that needs a female
-                // (RS has no Ditto, and only a female passes the species on at the daycare) has to
-                // fold it into the keep condition rather than fix it afterwards.
-                if (entry.RequireFemale && starter.Gender != 2)
-                {
-                    // A deliberate discard of a real shiny, so it is said as loudly as possible. The
-                    // encounter row already recorded it, PID and all.
-                    Console.WriteLine(
-                        $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
-                        "not female and RequireFemale is set. Resetting past it, as configured.");
-                    await SoftResetAsync(cancellationToken);
-                    continue;
-                }
-
-                // An illegal shiny is not kept: a catch no real game could have produced corrupts
-                // exactly the data the hunt exists to collect, so its row is marked as failed and it is hunted past.
-                if (lastVerdict is not null && !lastVerdict.IsLegal)
-                {
-                    Console.WriteLine($"[StarterHunt] {entry.RecordingName}: skipping illegal shiny and continuing.");
-                    await SoftResetAsync(cancellationToken);
+                    if (line.Length > 0)
+                    {
+                        Console.WriteLine(line);
+                    }
+                    await steps.SoftResetAsync(cancellationToken);
                     continue;
                 }
 
@@ -127,7 +98,7 @@ namespace ShinyBotHunter.BotEvents
                 state.TargetPokemon = new PersistPokemonData
                 {
                     PokemonData = starter,
-                    Game = GameFlavor.RS,
+                    Game = bot.GameFlavor,
                     Phase = state.Milestone,
                     GameFileName = entry.RecordingName,
                     DateTime = DateTime.UtcNow,
@@ -137,9 +108,42 @@ namespace ShinyBotHunter.BotEvents
                 // instance alive so Resume re-enters it with the battle already won.
                 Console.WriteLine(
                     $"[StarterHunt] Shiny {starter.Name} on {entry.RecordingName}. " +
-                    "Play out the battle, then Resume to save.");
+                    steps.ParkInstruction);
                 state.State.Push(EventState.Waiting);
                 return Result;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The keep decision: null keeps the starter, "" is a plain reset, anything else is the line to log before
+        /// the reset.
+        /// </summary>
+        internal static string? ResetLine(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict)
+        {
+            if (!starter.IsShiny)
+            {
+                return "";
+            }
+
+            // Gender is decided by the same PID as shininess, so a hunt that needs a female
+            // (RS has no Ditto, and only a female passes the species on at the daycare) has to
+            // fold it into the keep condition rather than fix it afterwards.
+            if (entry.RequireFemale && starter.Gender != 2)
+            {
+                // A deliberate discard of a real shiny, so it is said as loudly as possible. The
+                // encounter row already recorded it, PID and all.
+                return
+                    $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
+                    "not female and RequireFemale is set. Resetting past it, as configured.";
+            }
+
+            // An illegal shiny is not kept: a catch no real game could have produced corrupts
+            // exactly the data the hunt exists to collect, so its row is marked as failed and it is hunted past.
+            if (verdict is not null && !verdict.IsLegal)
+            {
+                return $"[StarterHunt] {entry.RecordingName}: skipping illegal shiny and continuing.";
             }
 
             return null;
@@ -154,13 +158,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task<PokemonData> AttemptAsync(string milestone, CancellationToken cancellationToken)
         {
-            RunMacro(config.ContinueMacro);
-            await bot.WaitForMacroAsync(cancellationToken);
-
-            RunMacro(config.MacroForStarter(entry.Starter));
-            await bot.WaitForMacroAsync(cancellationToken);
-
-            if (!await AdvanceUntilStarterIsOutAsync(cancellationToken))
+            if (!await steps.TakeStarterAsync(expectedSpecies, cancellationToken))
             {
                 // Not a reason to reset on its own. The pokemon is created when the ball is chosen,
                 // so one exists whether or not it made it onto the screen -- and it could be the
@@ -176,7 +174,7 @@ namespace ShinyBotHunter.BotEvents
             // A shiny is always checked; everything else only while QA logging is on.
             if (config.LogLegalityForEveryEncounter || starter.IsShiny)
             {
-                lastVerdict = legality.Analyze(RawOf(starter), GameFlavor.RS);
+                lastVerdict = legality.Analyze(RawOf(starter), bot.GameFlavor);
                 string gender = starter.Gender switch { 1 => "M", 2 => "F", _ => "-" };
                 string label = $"{entry.RecordingName} {starter.Name} ({gender}) PID {starter.PID:X8}{(starter.IsShiny ? " SHINY" : "")}";
                 if (lastVerdict.IsLegal)
@@ -193,19 +191,23 @@ namespace ShinyBotHunter.BotEvents
                 lastVerdict = null;
             }
 
-            // An illegal shiny is kept in the log but does not count as a shiny (docs/decisions/global.md).
-            await persistence.AddEncounterAsync(new PersistPokemonData
-            {
-                PokemonData = starter,
-                Game = GameFlavor.RS,
-                Phase = milestone,
-                GameFileName = entry.RecordingName,
-                DateTime = DateTime.UtcNow,
-                LegalityFailed = starter.IsShiny && lastVerdict is { IsLegal: false },
-            });
+            await persistence.AddEncounterAsync(EncounterRow(starter, bot.GameFlavor, milestone, entry, lastVerdict));
 
             return starter;
         }
+
+        /// <summary>The attempt's encounter row.</summary>
+        internal static PersistPokemonData EncounterRow(PokemonData starter, GameFlavor flavor, string milestone, StarterHuntEntry entry, LegalityResult? verdict)
+            // An illegal shiny is kept in the log but does not count as a shiny (docs/decisions/global.md).
+            => new()
+            {
+                PokemonData = starter,
+                Game = flavor,
+                Phase = milestone,
+                GameFileName = entry.RecordingName,
+                DateTime = DateTime.UtcNow,
+                LegalityFailed = starter.IsShiny && verdict is { IsLegal: false },
+            };
 
         /// <summary>
         /// Waits for the emulator to actually be running the game before any macro is sent.
@@ -227,10 +229,8 @@ namespace ShinyBotHunter.BotEvents
             {
                 try
                 {
-                    await bot.ReadUShortAsync(pointers.Anchor);
-                    // Running, but mid-boot. The settle covers the rest of the intro before the first
-                    // macro press, which is what the recorded timings assume.
-                    await Task.Delay(config.LaunchSettleMs, cancellationToken);
+                    await bot.ReadUShortAsync(bot.Addresses.Anchor);
+                    await steps.AfterLaunchAsync(cancellationToken);
                     return;
                 }
                 catch (Exception ex)
@@ -244,84 +244,6 @@ namespace ShinyBotHunter.BotEvents
             throw new TimeoutException(
                 $"Emulator for {entry.RecordingName} was not responding {config.LaunchReadyTimeoutMs}ms after " +
                 $"launch, so no macro was sent ({lastProblem}).");
-        }
-
-        /// <summary>
-        /// Holds B until the starter is out on the battlefield.
-        ///
-        /// The pressing has to continue for the whole stretch, which is what went wrong before: the
-        /// mash was stopped as soon as gBattleTypeFlags turned on, but that is battle *start*, with
-        /// the intro text still to advance. Nothing was pressing B after that, so the game sat waiting
-        /// for input until the wait timed out and the run reset without the pokemon ever appearing.
-        ///
-        /// gBattleMons holds the active battler and carries the starter's species once it is on the
-        /// field, so that is the condition to stop on. The precise "FIGHT/BAG/POKEMON/RUN is up"
-        /// signal lives in gBattleMainFunc and gBattlerControllerFuncs, but those are ROM function
-        /// pointers that move between revisions and would pin the hunt to rev2.
-        /// </summary>
-        /// <summary>
-        /// The value gBattleCommunication[1] holds once the FIGHT/BAG/POKEMON/RUN menu is up and
-        /// waiting for input. Derived from probing a live battle rather than from a symbol: the
-        /// byte reads 0 for the whole intro, steps through 2 as the intro hands over, and settles at
-        /// 4 when the menu appears. gBattleCommunication is RAM and revision-invariant, unlike the
-        /// controller callbacks that would name this state directly but live in ROM and move per
-        /// revision. Re-derivable any time by enabling LogBattleStateProbe.
-        /// </summary>
-        private const byte ActionMenuCommValue = 4;
-
-        private async Task<bool> AdvanceUntilStarterIsOutAsync(CancellationToken cancellationToken)
-        {
-            bot.RunRepeatMacro(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro));
-            try
-            {
-                DateTime started = DateTime.UtcNow;
-                DateTime deadline = started.AddMilliseconds(config.BattleWaitTimeoutMs);
-                bool seenOnField = false;
-
-                while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        if (!seenOnField && await bot.ReadUShortAsync(pointers.BattlePokemon) == expectedInternalSpecies)
-                        {
-                            seenOnField = true;
-                        }
-
-                        byte[] comm = await bot.ReadBytesAsync(pointers.BattleCommunication, 4);
-
-                        if (config.LogBattleStateProbe)
-                        {
-                            byte cursor = await bot.ReadByteAsync(pointers.ActionSelectionCursor);
-                            Console.WriteLine(
-                                $"[StarterHunt] probe t+{(int)(DateTime.UtcNow - started).TotalMilliseconds}ms " +
-                                $"onField={seenOnField} comm=[{string.Join(",", comm)}] cursor={cursor}");
-                        }
-
-                        // Both, not either: the species appears mid-intro, and the menu value alone
-                        // could in principle recur in a state where the party is not what we think.
-                        if (seenOnField && comm[1] == ActionMenuCommValue)
-                        {
-                            return true;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed ({ex.Message}).");
-                    }
-
-                    await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
-                }
-
-                // A cancelled wave lands here through the loop condition rather than through an
-                // await, which used to fall through into the starter read and come out as a
-                // refuse-to-reset error nothing cleaned up after. Cancellation is cancellation.
-                cancellationToken.ThrowIfCancellationRequested();
-                return seenOnField;
-            }
-            finally
-            {
-                bot.ClearMacro();
-            }
         }
 
         /// <summary>
@@ -377,7 +299,7 @@ namespace ShinyBotHunter.BotEvents
             // does not say that -- the pokemon sitting there could be the shiny this hunt exists to
             // find, and resetting would destroy it with no record that it ever existed. Unknown is
             // not the same as uninteresting, so the hunt stops and says so instead.
-            string diagnostic = await DescribePartyMemoryAsync();
+            string diagnostic = await DescribePartyMemoryAsync(bot, bot.Addresses);
             throw new InvalidOperationException(
                 $"Could not read the starter on {entry.RecordingName} within {config.StarterReadTimeoutMs}ms " +
                 $"({lastProblem}). Refusing to reset, because the pokemon on screen may be a shiny and " +
@@ -388,12 +310,24 @@ namespace ShinyBotHunter.BotEvents
         /// Dumps the party memory a failed read was looking at, so the cause is diagnosable from the
         /// log rather than by reproducing it.
         /// </summary>
-        private async Task<string> DescribePartyMemoryAsync()
+        internal static async Task<string> DescribePartyMemoryAsync(IMemoryClient memory, IPointerService addresses)
         {
             try
             {
-                byte count = await bot.ReadByteAsync((uint)(pointers.Anchor + pointers.PartySize));
-                byte[] head = await bot.ReadBytesAsync((uint)(pointers.Anchor + pointers.PartySlots), 32);
+                // Anchor addressing (Diamond, Pearl, Platinum) points at the block the party sits in; absolute (Ruby,
+                // Sapphire) is the party's own address.
+                byte count;
+                byte[] head;
+                if (addresses.PartyAddressing == PartyAddressing.Anchor)
+                {
+                    count = await memory.ReadByteViaPointerAsync(addresses.Anchor, addresses.PartySize);
+                    head = await memory.ReadBytesViaPointerAsync(addresses.Anchor, 32, CancellationToken.None, addresses.PartySlots);
+                }
+                else
+                {
+                    count = await memory.ReadByteAsync((uint)(addresses.Anchor + addresses.PartySize));
+                    head = await memory.ReadBytesAsync((uint)(addresses.Anchor + addresses.PartySlots), 32);
+                }
                 return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
             }
             catch (Exception ex)
@@ -408,16 +342,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task FinishShinyAsync(GameState state, CancellationToken cancellationToken)
         {
-            await startMenu.SaveViaStartMenuAsync(
-                bot,
-                pointers,
-                saveMenuActionId: config.SaveMenuActionId,
-                saveConfirmMacro: config.SaveConfirmMacro,
-                menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
-                pollIntervalMs: config.BattlePollIntervalMs,
-                cancellationToken: cancellationToken);
-            await Task.Delay(config.SaveSettleMs, cancellationToken);
-            await bot.FlushSave();
+            await steps.SaveAfterShinyAsync(saveFiles.SaveRamFile, cancellationToken);
 
             // The save either produced this copy's file or it did not; saying "saved" on faith is how
             // a failed save went unnoticed until the shiny was gone.
@@ -438,12 +363,6 @@ namespace ShinyBotHunter.BotEvents
             Console.WriteLine($"[StarterHunt] {entry.RecordingName}: saved and recorded.");
         }
 
-        private async Task SoftResetAsync(CancellationToken cancellationToken)
-        {
-            RunMacro(config.SoftResetMacro);
-            await Task.Delay(config.SoftResetSettleMs, cancellationToken);
-        }
-
         /// <summary>
         /// Boots the emulator and waits for it to answer, one wave member at a time. The gate is held
         /// across both because an emulator that has been started but has not yet answered is exactly
@@ -461,11 +380,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 launchGate.Release();
             }
-        }
-
-        private void RunMacro(string macroName)
-        {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, macroName));
         }
 
         /// <summary>

@@ -22,6 +22,10 @@ namespace ShinyBotHunter.Tests
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Rs =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "RS"));
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Dp =
+            MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "DP"), [RomVersion.Diamond, RomVersion.Pearl]);
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Pt =
+            MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "Pt"), [RomVersion.Platinum]);
 
         private static PokemonMetadataService Metadata()
         {
@@ -338,6 +342,34 @@ namespace ShinyBotHunter.Tests
             var row = Assert.Single(PhaseInfoService.Seed(Hgss, "158-static-218", Versions(null), preset, Metadata()));
 
             Assert.Equal(new GoalEntry(218, null, 0), row.Entry);
+        }
+
+        [Theory]
+        [InlineData(false, GoalPreset.LivingDex, 1)]
+        [InlineData(false, GoalPreset.FemaleForms, 0)]
+        [InlineData(false, GoalPreset.VersionExclusives, 0)]
+        [InlineData(true, GoalPreset.LivingDex, 1)]
+        [InlineData(true, GoalPreset.FemaleForms, 0)]
+        public void Seed_DpptStarter_Presets_OneRow(bool platinum, GoalPreset preset, int amount)
+        {
+            var row = Assert.Single(platinum
+                ? PhaseInfoService.Seed(Pt, "342-static-390", [RomVersion.Platinum], preset, Metadata())
+                : PhaseInfoService.Seed(Dp, "334-static-390", [RomVersion.Diamond, RomVersion.Pearl], preset, Metadata()));
+
+            Assert.Equal(new GoalEntry(390, null, amount), row.Entry);
+            Assert.False(row.Hidden);
+        }
+
+        // A recorded female Bidoof on DP or Pt is "bidoof;f", the code of the female row seeded here.
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Platinum)]
+        public void Rows_Dppt_TwoLooks_AnyMaleFemale(RomVersion version)
+        {
+            var rows = GoalPresets.Rows(GoalPreset.FemaleForms, version, Bidoof, new Dictionary<string, int>(), Metadata()).ToList();
+
+            Assert.Equal(["#399", "bidoof", "bidoof;f"], rows.Select(r => r.Entry.FormCode ?? CacheLoadRequest.SpeciesKey(r.Entry.Species)));
+            Assert.Equal([true, false, false], rows.Select(r => r.Hidden));
         }
 
         [Fact]

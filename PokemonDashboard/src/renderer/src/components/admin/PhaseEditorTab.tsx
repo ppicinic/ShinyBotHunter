@@ -5,6 +5,7 @@ import type {
   AdminMetadata,
   Anchor,
   BotDashboardState,
+  GameFlavor,
   GameRomInfo,
   GoalPreset,
   LocationOption,
@@ -22,13 +23,21 @@ import type {
   TreeOption
 } from '../../types/api'
 
-// Ruby and Sapphire have no female forms preset.
+// Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
-  return game === 'HGSS' ? ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'] : ['None', 'LivingDex', 'VersionExclusives']
+  const all: GoalPreset[] = ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives']
+  return all.filter((p) => !(game === 'RS' && p === 'FemaleForms') && !(game === 'Pt' && p === 'VersionExclusives'))
+}
+
+const VERSIONS: Record<GameFlavor, RomVersion[]> = {
+  HGSS: ['HeartGold', 'SoulSilver'],
+  RS: ['Ruby', 'Sapphire'],
+  DP: ['Diamond', 'Pearl'],
+  Pt: ['Platinum']
 }
 
 export function versionsOf(game: string): RomVersion[] {
-  return game === 'HGSS' ? ['HeartGold', 'SoulSilver'] : ['Ruby', 'Sapphire']
+  return VERSIONS[game as GameFlavor]
 }
 
 // A new milestone's name may not be a saved one's: the save route upserts by name, so it would replace that milestone.
@@ -904,7 +913,12 @@ export function PhaseEditorTab(): JSX.Element {
             <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
               <p className="text-xs text-slate-300">{staticAnchorLine(staticAt)}</p>
-              <p className="text-xs text-slate-500">No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt.</p>
+              <p className="text-xs text-slate-500">
+                No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter.{' '}
+                {selectedGame === 'DP' || selectedGame === 'Pt'
+                  ? "The starter hunt makes each copy's save on it and starts every attempt from it."
+                  : 'The bot walks to it, turns, and saves once before the first attempt.'}
+              </p>
             </div>
           )}
 

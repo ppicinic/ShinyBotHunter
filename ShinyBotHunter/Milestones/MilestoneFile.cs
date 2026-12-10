@@ -5,7 +5,8 @@ using System.IO.Compression;
 namespace ShinyBotHunter.Milestones
 {
     // Reads a flavor's generated milestones.json.gz and names each milestone from map-names.json, then adds the hand-written
-    // static-encounters.json's entries, when the folder has one, to every version after them.
+    // static-encounters.json's entries, when the folder has one, to every version after them. A flavor with no generated file
+    // (DP, Pt) loads its static-encounters.json alone, for the versions its profile names.
     public static class MilestoneFile
     {
         private record MapNames(Dictionary<int, string> Maps, Dictionary<string, string> Groups);
@@ -23,13 +24,23 @@ namespace ShinyBotHunter.Milestones
             return versions.ToDictionary(
                 v => v.Key,
                 v => (IReadOnlyList<Milestone>)WithSounds(v.Value.Select(m => m with { Name = $"{Place(m, names)} - {Word(m)}" }).ToList())
-                    .Concat(statics.Select(s => new Milestone([s.Anchor.Map], Modality.Static, false, [new Slot(0, s.Species, 1, 1, 100, SlotCondition.None)], [])
-                    {
-                        Name = s.Name,
-                        Static = s
-                    }))
+                    .Concat(AsMilestones(statics))
                     .ToList());
         }
+
+        // A flavor with no wild tables (DP, Pt): its static-encounters.json alone, the same entries for every version the profile names.
+        public static IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> LoadStatic(string directory, IReadOnlyList<RomVersion> versions)
+        {
+            var statics = JsonConvert.DeserializeObject<StaticLocation[]>(File.ReadAllText(Path.Combine(directory, "static-encounters.json")))!;
+            return versions.ToDictionary(v => v, v => (IReadOnlyList<Milestone>)AsMilestones(statics).ToList());
+        }
+
+        private static IEnumerable<Milestone> AsMilestones(StaticLocation[] statics) =>
+            statics.Select(s => new Milestone([s.Anchor.Map], Modality.Static, false, [new Slot(0, s.Species, 1, 1, 100, SlotCondition.None)], [])
+            {
+                Name = s.Name,
+                Static = s
+            });
 
         private static readonly SlotCondition[] Sounds = [SlotCondition.HoennSound, SlotCondition.SinnohSound];
 

@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, ResumeAsync), ShinyBotHunter/Context/GameContext.cs (GameName), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (the Game list; TestedRevisions and its comment), ShinyBotHunter/Macro/Configs/RS/create_new_save.yaml (header), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts -->
+<!-- Derived from: ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs, ShinyBotHunter/BotEvents/StarterHuntEvent.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/BotEvents/StarterHuntConfig.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/BotEvents/StarterHuntEntry.cs, ShinyBotHunter/Games/EventRegistry.cs ("Shiny Starter Hunt"); read only: ShinyBotHunter/Service/BotService.cs (StartShinyStarterHuntAsync, ResumeAsync), ShinyBotHunter/Context/GameContext.cs (GameName), ShinyBotHunter/Service/StarterHuntStateStore.cs (AllocateCopyIds, IsDone), ShinyBotHunter/Service/RomInfoService.cs (the Game list; TestedRevisions and its comment), ShinyBotHunter/Macro/Configs/RS/create_new_save.yaml (header), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts -->
 # Ruby and Sapphire starter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -26,7 +26,7 @@ The bot is tested on revision 2 (version 1.2) of Ruby and Sapphire, and its reco
 
 ## Which game do you pick?
 
-The Game list shows every ROM in your ROM folder. Once the bot has made copies, they appear in the list too, the next time the bot scans the ROM folder (when it starts, or when the ROM list is refreshed). So do the Wishmaker Jirachi hunt's `-WISHMKR` files, if you have run that hunt.
+A starter box's Game list shows the Ruby and Sapphire ROMs in your ROM folder, because the action's Game is Ruby / Sapphire. Once the bot has made copies, they appear in the list too, the next time the bot scans the ROM folder (when it starts, or when the ROM list is refreshed). So do the Wishmaker Jirachi hunt's `-WISHMKR` files, if you have run that hunt.
 
 Always pick your own ROM. Do not pick a copy (your ROM's name with a number the bot added) or a `-WISHMKR` file: those are the bot's working files, and the bot would make copies of them.
 
@@ -34,15 +34,16 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
 
 1. On the dashboard, find **Shiny Starter Hunt** in the list of actions.
 2. Set **Game** to **Ruby / Sapphire**.
-   You see a box named **Starter 1**, and the **Milestone** and **Emulators** fields.
-3. In **Starter 1**, set **Game** to your ROM.
-4. In **Starter**, type `Treecko`, `Torchic` or `Mudkip`, spelled exactly like that.
-5. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
-6. Optional: tick **RequireFemale** if only a female shiny will do.
-7. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
-8. Set **Milestone** to your milestone.
+   You see the **Milestone** and **Emulators** fields, and below them a box named **Starter 1**.
+3. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the GBA limit in your settings. Left empty, it is 1.
+4. In **Starter 1**, set **Game** to your ROM.
+5. In **Starter**, pick `Treecko`, `Torchic` or `Mudkip`.
+   The list holds only these three.
+6. Optional: in **RecordingName**, type the name the encounters are filed under. Left empty, they are filed under the ROM's name.
+7. Optional: tick **RequireFemale** if only a female shiny will do.
+8. Optional: press **+ Starter** to add another starter to the queue, and fill in its box the same way. The bot hunts them in order.
+9. Set **Milestone**, above the boxes, to your milestone.
    The list is empty until a game is picked in a starter box.
-9. In **Emulators**, type how many emulators hunt each starter at once: from 1 up to the GBA limit in your settings. Left empty, it is 1.
 10. Press **Start**.
    The hunt appears on the dashboard as running, and the emulators open one at a time.
 
@@ -98,9 +99,11 @@ See [Your data](../06-your-data.md) for where these are stored.
 | "At least one starter entry (game + starter) is required for the shiny starter hunt." | No starter box is filled in. | Fill in Game and Starter in Starter 1. |
 | "Every starter entry must pick a game." or "Every starter entry must pick a starter." | One of the starter boxes is half filled in. | Fill it in, or press Remove on it. |
 | "No ROM named '...' was found." | The ROM you picked is no longer in the ROM folder. | Put it back, or pick another ROM. |
-| "Shiny Starter Hunt needs HasSoftResetStarterHunt, which HGSS does not have." or "Shiny Starter Hunt needs HasSoftResetStarterHunt; '...' is ..., which has no game profile." | The ROM you picked is not Ruby or Sapphire. | Pick a Ruby or Sapphire ROM. |
+| "Shiny Starter Hunt needs HasSoftResetStarterHunt, which HGSS does not have." or "Shiny Starter Hunt needs HasSoftResetStarterHunt; '...' is ..., which has no game profile." | The ROM you picked is HeartGold or SoulSilver, or a game the bot has no hunt for. | Pick a Ruby or Sapphire ROM. |
+| "One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum." | The starter boxes pick ROMs of more than one of those games. | Pick Ruby or Sapphire ROMs in every box. |
 | "Emulators must be between 1 and ... for GBA." | The Emulators number is too high or too low. | Type a number in that range. |
-| "No macro configured for starter '...'. Configured: Treecko, Torchic, Mudkip." | The Starter name is misspelled. | Type one of the names shown, exactly. |
+| "Ruby has Treecko, Torchic and Mudkip." or "Sapphire has Treecko, Torchic and Mudkip." | The Starter picked is not a Ruby or Sapphire starter. | Pick Treecko, Torchic or Mudkip. |
+| "Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum." | A Ruby or Sapphire starter box was sent a Diamond, Pearl or Platinum field. | Leave those fields empty in Ruby / Sapphire mode. |
 
 ## What if it stops during the hunt?
 
@@ -122,7 +125,6 @@ The hunt's settings are in `ShinyBotHunter/Configs/Events/RsStarterHunt.json`. O
 | Setting | What it does | Value as shipped |
 |---|---|---|
 | `ConcurrentLaunches` | How many emulators may be starting at the same time. Raise it to open a wave faster; starting many at once can slow the PC down so badly that emulators fail to open. | 1 |
-| `StarterOnFieldSettleMs` | A pause, in milliseconds, once the starter is on the field, so you can watch it arrive. 0 removes the pause. | 1000 |
 | `LogLegalityForEveryEncounter` | Whether the legality check is logged for every starter, not only for shinies. Shinies are always checked. | true |
 | `SaveTrainerIdRetries` | How many saves the bot makes in all for a copy whose new save's trainer ID belongs to another save. With 10, a save is remade at most 9 times; the last one is kept even if it still clashes. | 10 |
 | `LaunchReadyTimeoutMs` | How long, in milliseconds, the bot waits for a new emulator to answer before it gives up. | 240000 |

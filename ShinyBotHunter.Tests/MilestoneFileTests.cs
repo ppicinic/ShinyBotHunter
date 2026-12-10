@@ -1,3 +1,4 @@
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service;
 using System.IO.Compression;
@@ -95,6 +96,30 @@ namespace ShinyBotHunter.Tests
             finally
             {
                 Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [Theory]
+        [InlineData("DP", new[] { RomVersion.Diamond, RomVersion.Pearl }, 334, 81, 845, Direction.Up, "Lake Verity")]
+        [InlineData("Pt", new[] { RomVersion.Platinum }, 342, 113, 854, Direction.Left, "Route 201")]
+        public void LoadStatic_FolderWithOnlyTheStaticFile_LoadsThreePerVersion(string folder, RomVersion[] versions, int map, int x, int y, Direction facing, string place)
+        {
+            var loaded = MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", folder), versions);
+
+            Assert.Equal(versions.Order(), loaded.Keys.Order());
+            foreach (var milestones in loaded.Values)
+            {
+                Assert.All(milestones, m => Assert.Equal(Modality.Static, m.Modality));
+                Assert.Equal([$"{map}-static-387", $"{map}-static-390", $"{map}-static-393"], milestones.Select(m => m.Id));
+                Assert.Equal([$"{place} - Turtwig", $"{place} - Chimchar", $"{place} - Piplup"], milestones.Select(m => m.Name));
+                Assert.All(milestones, m =>
+                {
+                    Assert.Equal(new Anchor(map, x, y, 0, 0), m.Static!.Anchor);
+                    Assert.Equal(facing, m.Static.Facing);
+                    Assert.Equal(StaticKind.Gift, m.Static.Kind);
+                    Assert.False(m.Static.Walkable);
+                    Assert.Equal(m.Static.Species, Assert.Single(m.Slots).Species);
+                });
             }
         }
     }

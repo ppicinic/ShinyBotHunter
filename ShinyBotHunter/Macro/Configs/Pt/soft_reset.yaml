@@ -1,0 +1,6 @@
+# DS soft reset: L+R+Start+Select held 12 frames, as in docs/research/dppt-starter.md, "Reset cycles".
+# Taken from that doc's "Generated macros, Platinum" (2026-12-07), soaked 30 of 30 at normal speed.
+name: SoftReset
+flavor: Pt
+steps:
+  - ["H.L.12", "H.R.12", "H.Start.12", "H.Select.12"]

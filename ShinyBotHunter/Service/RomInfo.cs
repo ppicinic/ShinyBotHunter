@@ -22,7 +22,10 @@ namespace ShinyBotHunter.Service
         HeartGold,
         SoulSilver,
         Ruby,
-        Sapphire
+        Sapphire,
+        Diamond,
+        Pearl,
+        Platinum
     }
 
     /// <summary>

@@ -1,0 +1,12 @@
+# Title screen -> loaded save, beside the briefcase. Swept frames + 5 from docs/research/dppt-starter.md,
+# "Frame sweep of the reset cycle"; the string is that doc's "Generated macros, Platinum", soaked 30 of 30.
+name: ContinueGame
+flavor: Pt
+steps:
+  - W.564
+  - H.A.4
+  - W.87
+  - H.A.4
+  - W.162
+  - H.A.4
+  - W.157

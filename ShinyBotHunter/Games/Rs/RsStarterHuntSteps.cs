@@ -1,0 +1,165 @@
+using ShinyBotHunter.Bot;
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Macro;
+using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Service;
+using ShinyBotHunter.Service.Pointers;
+
+namespace ShinyBotHunter.Games.Rs
+{
+    /// <summary>Ruby and Sapphire's starter hunt steps.</summary>
+    public sealed class RsStarterHuntSteps : IStarterHuntSteps
+    {
+        private readonly IBot bot;
+        private readonly StarterHuntEntry entry;
+        private readonly StarterHuntConfig config;
+        private readonly RsStartMenuService startMenu;
+        private readonly RsPointerService pointers;
+
+        public RsStarterHuntSteps(IBot bot, StarterHuntEntry entry, StarterHuntConfig config, RsStartMenuService startMenu)
+        {
+            this.bot = bot;
+            this.entry = entry;
+            this.config = config;
+            this.startMenu = startMenu;
+            pointers = (RsPointerService)bot.Addresses;
+        }
+
+        public string ParkInstruction => "Play out the battle, then Resume to save.";
+
+        public async Task MakeSaveAsync(CancellationToken cancellationToken)
+        {
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));
+            await bot.WaitForMacroAsync(cancellationToken);
+            await Task.Delay(config.SaveSettleMs, cancellationToken);
+            await bot.FlushSave();
+        }
+
+        public async Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
+        {
+            RunMacro(config.ContinueMacro);
+            await bot.WaitForMacroAsync(cancellationToken);
+
+            RunMacro(config.MacroForStarter(entry.Starter));
+            await bot.WaitForMacroAsync(cancellationToken);
+
+            // The in-battle structures store internal indices rather than dex numbers.
+            return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), cancellationToken);
+        }
+
+        public async Task AfterLaunchAsync(CancellationToken cancellationToken)
+        {
+            // Running, but mid-boot. The settle covers the rest of the intro before the first
+            // macro press, which is what the recorded timings assume.
+            await Task.Delay(config.LaunchSettleMs, cancellationToken);
+        }
+
+        public async Task SoftResetAsync(CancellationToken cancellationToken)
+        {
+            RunMacro(config.SoftResetMacro);
+            await Task.Delay(config.SoftResetSettleMs, cancellationToken);
+        }
+
+        public async Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
+        {
+            await startMenu.SaveViaStartMenuAsync(
+                bot,
+                pointers,
+                saveMenuActionId: config.SaveMenuActionId,
+                saveConfirmMacro: config.SaveConfirmMacro,
+                menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
+                pollIntervalMs: config.BattlePollIntervalMs,
+                cancellationToken: cancellationToken);
+            await Task.Delay(config.SaveSettleMs, cancellationToken);
+            await bot.FlushSave();
+        }
+
+        public ushort? ReadTrainerId(string saveRamFile) => Gen3SaveFile.ReadTrainerIdFromFile(saveRamFile);
+
+        /// <summary>Ruby and Sapphire's entries name no trainer, gender or rival, so every save is the one asked for.</summary>
+        public string? SaveDifference(string saveRamFile) => null;
+
+        /// <summary>
+        /// Holds B until the starter is out on the battlefield.
+        ///
+        /// The pressing has to continue for the whole stretch, which is what went wrong before: the
+        /// mash was stopped as soon as gBattleTypeFlags turned on, but that is battle *start*, with
+        /// the intro text still to advance. Nothing was pressing B after that, so the game sat waiting
+        /// for input until the wait timed out and the run reset without the pokemon ever appearing.
+        ///
+        /// gBattleMons holds the active battler and carries the starter's species once it is on the
+        /// field, so that is the condition to stop on. The precise "FIGHT/BAG/POKEMON/RUN is up"
+        /// signal lives in gBattleMainFunc and gBattlerControllerFuncs, but those are ROM function
+        /// pointers that move between revisions and would pin the hunt to rev2.
+        /// </summary>
+        /// <summary>
+        /// The value gBattleCommunication[1] holds once the FIGHT/BAG/POKEMON/RUN menu is up and
+        /// waiting for input. Derived from probing a live battle rather than from a symbol: the
+        /// byte reads 0 for the whole intro, steps through 2 as the intro hands over, and settles at
+        /// 4 when the menu appears. gBattleCommunication is RAM and revision-invariant, unlike the
+        /// controller callbacks that would name this state directly but live in ROM and move per
+        /// revision. Re-derivable any time by enabling LogBattleStateProbe.
+        /// </summary>
+        private const byte ActionMenuCommValue = 4;
+
+        private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, CancellationToken cancellationToken)
+        {
+            bot.RunRepeatMacro(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro));
+            try
+            {
+                DateTime started = DateTime.UtcNow;
+                DateTime deadline = started.AddMilliseconds(config.BattleWaitTimeoutMs);
+                bool seenOnField = false;
+
+                while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        if (!seenOnField && await bot.ReadUShortAsync(pointers.BattlePokemon) == expectedInternalSpecies)
+                        {
+                            seenOnField = true;
+                        }
+
+                        byte[] comm = await bot.ReadBytesAsync(pointers.BattleCommunication, 4);
+
+                        if (config.LogBattleStateProbe)
+                        {
+                            byte cursor = await bot.ReadByteAsync(pointers.ActionSelectionCursor);
+                            Console.WriteLine(
+                                $"[StarterHunt] probe t+{(int)(DateTime.UtcNow - started).TotalMilliseconds}ms " +
+                                $"onField={seenOnField} comm=[{string.Join(",", comm)}] cursor={cursor}");
+                        }
+
+                        // Both, not either: the species appears mid-intro, and the menu value alone
+                        // could in principle recur in a state where the party is not what we think.
+                        if (seenOnField && comm[1] == ActionMenuCommValue)
+                        {
+                            return true;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed ({ex.Message}).");
+                    }
+
+                    await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
+                }
+
+                // A cancelled wave lands here through the loop condition rather than through an
+                // await, which used to fall through into the starter read and come out as a
+                // refuse-to-reset error nothing cleaned up after. Cancellation is cancellation.
+                cancellationToken.ThrowIfCancellationRequested();
+                return seenOnField;
+            }
+            finally
+            {
+                bot.ClearMacro();
+            }
+        }
+
+        private void RunMacro(string macroName)
+        {
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, macroName));
+        }
+    }
+}

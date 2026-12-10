@@ -78,6 +78,20 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Wild Encounter"], names);
         }
 
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task DpptBot_ListsNoAction(GameFlavor flavor)
+        {
+            var metadata = new PokemonMetadataService(null!);
+            var service = Build(flavor == GameFlavor.DP ? Games.Dppt.DpptProfile.CreateDp(metadata) : Games.Dppt.DpptProfile.CreatePt(metadata));
+            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
+
+            var names = service.GetAvailableActions(0).Select(a => a.Name).ToList();
+
+            Assert.Empty(names);
+        }
+
         [Fact]
         public async Task IdleHgssBotListsTheStaticEncounterChoices()
         {
@@ -243,6 +257,31 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task StarterHuntBesideARunningBot_IsA400()
+        {
+            var service = Build();
+            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
+            var args = new NewEventArguments { EventName = "Shiny Starter Hunt", Mode = "RS" };
+
+            var result = await new BotController(service).StartTopLevelAction(args);
+
+            var content = Assert.IsType<ContentResult>(result.Result);
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", content.Content);
+            Assert.Single(service.GetBotDashboardState());
+        }
+
+        [Fact]
+        public async Task CancelOnMissingPosition_IsA400()
+        {
+            var result = await new BotController(Build()).CancelAction(3);
+
+            var content = Assert.IsType<ContentResult>(result.Result);
+            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            Assert.Contains("position 3", content.Content);
+        }
+
+        [Fact]
         public async Task RsBot_StaticEncounterIs400NamingHasStaticEncounter()
         {
             var service = Build(RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())));
@@ -282,8 +321,8 @@ namespace ShinyBotHunter.Tests
                 "OptionalParameters": [ "SoundOn"]
               },
               {
-                // One entry for both starter hunts. HGSS keeps its own long-standing event and takes no
-                // parameters; RS uses the generalized hunt, so everything below it appears only in RS mode.
+                // One entry for every starter hunt. HGSS keeps its own long-standing event and takes no
+                // parameters; every other mode uses the generalized hunt.
                 "Name": "Shiny Starter Hunt",
                 "RequiredParameters": [ "Mode" ],
                 "ConditionalParameters": [
@@ -294,14 +333,44 @@ namespace ShinyBotHunter.Tests
                   },
                   {
                     "Name": "Emulators",
-                    "Condition": { "ConditionType": "Eq", "Name": "Mode", "Value": "RS" }
+                    "Condition": { "ConditionType": "Neq", "Name": "Mode", "Value": "HGSS" }
                   }
                 ],
-                "LegCondition": { "ConditionType": "Eq", "Name": "Mode", "Value": "RS" },
+                "LegCondition": { "ConditionType": "Neq", "Name": "Mode", "Value": "HGSS" },
                 "LegParameters": {
                   "Name": "Starter",
                   "RequiredParameters": [ "GameName", "Starter" ],
-                  "OptionalParameters": [ "RecordingName", "RequireFemale" ]
+                  "OptionalParameters": [ "RecordingName", "RequireFemale" ],
+                  "ConditionalParameters": [
+                    {
+                      "Name": "PhaseName",
+                      "Required": true,
+                      "Condition": { "ConditionType": "Neq", "Name": "Mode", "Value": "RS" }
+                    },
+                    {
+                      "Name": "TrainerName",
+                      "Required": true,
+                      "Condition": { "ConditionType": "Neq", "Name": "Mode", "Value": "RS" }
+                    },
+                    {
+                      "Name": "TrainerGender",
+                      "Condition": { "ConditionType": "Neq", "Name": "Mode", "Value": "RS" }
+                    },
+                    {
+                      "Name": "RivalName",
+                      "Required": true,
+                      "Condition": { "ConditionType": "Neq", "Name": "Mode", "Value": "RS" }
+                    }
+                  ],
+                  "Choices": {
+                    "Starter": [ "Treecko", "Torchic", "Mudkip", "Turtwig", "Chimchar", "Piplup" ],
+                    "TrainerGender": [ "Boy", "Girl" ]
+                  },
+                  "ModeChoices": {
+                    "RS": { "Starter": [ "Treecko", "Torchic", "Mudkip" ] },
+                    "DP": { "Starter": [ "Turtwig", "Chimchar", "Piplup" ] },
+                    "Pt": { "Starter": [ "Turtwig", "Chimchar", "Piplup" ] }
+                  }
                 }
               },
               {
@@ -375,12 +444,60 @@ namespace ShinyBotHunter.Tests
             // The dashboard's mode dropdown emits GameFlavor names, and the server parses them back
             // into the enum. A condition comparing against anything else can never be met.
             IEnumerable<Condition> conditions = EventRegistry.All.Select(e => e.Options).SelectMany(a =>
-                a.ConditionalParameters.Select(cp => cp.Condition).Concat(a.LegCondition is null ? [] : new[] { a.LegCondition }));
+                a.ConditionalParameters.Select(cp => cp.Condition).Concat(a.LegCondition is null ? [] : new[] { a.LegCondition })
+                    .Concat((a.LegParameters?.ConditionalParameters ?? []).Select(cp => cp.Condition)));
 
             foreach (Condition condition in conditions.Where(c => c.Name == "Mode"))
             {
                 Assert.True(Enum.TryParse<GameFlavor>(condition.Value, ignoreCase: true, out _),
                     $"A mode condition compares against '{condition.Value}', which is not a GameFlavor.");
+            }
+        }
+
+        [Fact]
+        public void StarterHunt_BoxesAndEmulatorsShowForEveryModeButHgss()
+        {
+            EventArgumentOptions hunt = EventRegistry.Get("Shiny Starter Hunt").Options;
+            Condition emulators = hunt.ConditionalParameters.Single(cp => cp.Name == "Emulators").Condition;
+            ConditionalParameters milestone = hunt.ConditionalParameters.Single(cp => cp.Name == "PhaseName");
+
+            Assert.Equal((ConditionType.Neq, "Mode", "HGSS"), (hunt.LegCondition!.ConditionType, hunt.LegCondition.Name, hunt.LegCondition.Value));
+            Assert.Equal((ConditionType.Neq, "Mode", "HGSS"), (emulators.ConditionType, emulators.Name, emulators.Value));
+            Assert.Equal((ConditionType.Eq, "Mode", "RS"), (milestone.Condition.ConditionType, milestone.Condition.Name, milestone.Condition.Value));
+            Assert.True(milestone.Required);
+        }
+
+        [Fact]
+        public void StarterBox_DpptFieldsShowOffRs()
+        {
+            EventArgumentOptions box = EventRegistry.Get("Shiny Starter Hunt").Options.LegParameters!;
+
+            Assert.Equal(["PhaseName", "TrainerName", "TrainerGender", "RivalName"], box.ConditionalParameters.Select(cp => cp.Name));
+            Assert.All(box.ConditionalParameters, cp => Assert.Equal((ConditionType.Neq, "Mode", "RS"), (cp.Condition.ConditionType, cp.Condition.Name, cp.Condition.Value)));
+            Assert.Equal(["PhaseName", "TrainerName", "RivalName"], box.ConditionalParameters.Where(cp => cp.Required).Select(cp => cp.Name));
+        }
+
+        [Fact]
+        public void StarterBox_StarterChoicesAreTheShippedConfigsStarters()
+        {
+            EventArgumentOptions box = EventRegistry.Get("Shiny Starter Hunt").Options.LegParameters!;
+            IEnumerable<string> shipped = new[] { GameFlavor.RS, GameFlavor.DP, GameFlavor.Pt }
+                .SelectMany(f => StarterHuntConfig.Load(StarterHuntConfig.PathFor(f)).StarterMacros.Keys).Distinct();
+
+            Assert.Equal(shipped, box.Choices!["Starter"]);
+            Assert.Equal(["Boy", "Girl"], box.Choices["TrainerGender"]);
+        }
+
+        [Fact]
+        public void StarterBox_ModeChoicesAreEachFlavorsConfigStarters()
+        {
+            EventArgumentOptions box = EventRegistry.Get("Shiny Starter Hunt").Options.LegParameters!;
+            GameFlavor[] flavors = [GameFlavor.RS, GameFlavor.DP, GameFlavor.Pt];
+
+            Assert.Equal(flavors.Select(f => f.ToString()), box.ModeChoices!.Keys);
+            foreach (GameFlavor flavor in flavors)
+            {
+                Assert.Equal(StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor)).StarterMacros.Keys, box.ModeChoices[flavor.ToString()]["Starter"]);
             }
         }
 

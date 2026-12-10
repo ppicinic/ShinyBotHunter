@@ -40,7 +40,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
 | `Level` | The Pokémon's level. |
 | `ShinyValue` | The shiny value. Below 8 means shiny. Stored as a signed number, so large values show as negative. |
 | `IsShiny` | `true` if the Pokémon is shiny and counts as one. A Gen 3 shiny that failed the PKHeX legality check is stored with `false`; its `ShinyValue` still shows it was shiny. |
-| `Game` | 0 is HeartGold or SoulSilver, 1 is Ruby or Sapphire. |
+| `Game` | 0 is HeartGold or SoulSilver, 1 is Ruby or Sapphire, 2 is Diamond or Pearl, 3 is Platinum. |
 | `Milestone` | The milestone the encounter was filed under. |
 | `GameFileName` | The game file that met it, or the recording name a starter hunt entry was given. |
 
@@ -107,7 +107,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    db.CaughtPokemon.find({ Phase: "YOUR MILESTONE" })
    ```
 
-   **Milestones.** Each record holds the game (`GameName`, `HGSS` or `RS`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), whether it is archived (`Archived`), the anchor set on it, absent when none (`Anchor`: the tile, the ranges and the facing), and at a headbutt place the tree picked per game file, absent when none (`Trees`: each game file with its tree's number in the place's list, counted from 0).
+   **Milestones.** Each record holds the game (`GameName`, `HGSS`, `RS`, `DP` or `Pt`), the milestone's name (`Name`), its list of Pokémon with the amount wanted (`Pokemon`), whether it came with the bot (`IsStatic`), the id of its location such as `34-land`, or null for none (`Location`), the game files it is ticked for, empty for every file (`GameFiles`), whether it is archived (`Archived`), the anchor set on it, absent when none (`Anchor`: the tile, the ranges and the facing), and at a headbutt place the tree picked per game file, absent when none (`Trees`: each game file with its tree's number in the place's list, counted from 0).
 
    ```
    db.PhaseInfos.find()
@@ -119,8 +119,9 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    db.PhaseInfos.find({ GameName: "RS" })
    ```
 
-   **Starter hunt progress.** Each record is one hunt, with a name (`Name`) and the game as 0 or 1 (`Game`). A Ruby and Sapphire hunt is named after its milestone.
-   - A Ruby and Sapphire hunt keeps the starters already caught, which copy of the game each caught shiny's save is on, the starter it is working on, the game copies it has made a save for, the copies it will never use again because their save holds a shiny, any shinies found but not yet saved, and when the hunt started and was last updated (in UTC).
+   **Starter hunt progress.** Each record has a name (`Name`) and the game as 0 to 3 (`Game`: 0 HeartGold and SoulSilver, 1 Ruby and Sapphire, 2 Diamond and Pearl, 3 Platinum).
+   - The Ruby, Sapphire, Diamond, Pearl and Platinum hunts keep one record per game and milestone, named after the milestone: a Ruby and Sapphire hunt's milestone, or each milestone a Diamond, Pearl or Platinum hunt's starter boxes picked. It holds the starters already caught, which copy of the game each caught shiny's save is on, any shinies found but not yet saved, and when the record was made and last updated (in UTC).
+   - The same hunts keep one more record per game, named `Created Saves`: the game copies the bot has made a save for, and the copies it will never use again because their save holds a shiny.
    - The HeartGold and SoulSilver hunt keeps which stage of the hunt it has reached, the starters it has found, and which of its game copies are finished.
 
    ```

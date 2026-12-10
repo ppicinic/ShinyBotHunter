@@ -70,15 +70,18 @@ namespace ShinyBotHunter.Games
         public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
 
         /// <summary>The species shares and survive share of a milestone: (milestone, time of day or for headbutt the tree kind,
-        /// Repel level or null, lead ability, lead level, lead is egg). Null when the flavor has no milestones.</summary>
+        /// Repel level or null, lead ability, lead level, lead is egg). Null when the flavor has no wild milestones.</summary>
         public Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? Rates { get; }
 
         /// <summary>Each version's generated milestones, from the flavor's milestone file. Null when the flavor has none.</summary>
         public IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? Milestones { get; }
 
         /// <summary>The map data's tile kind of a land milestone's encounter tiles, which its anchor must stand on (FR-24).
-        /// Null when the flavor has no milestones.</summary>
+        /// Null when the flavor has no land milestones.</summary>
         public Func<Milestone, byte>? LandTileKind { get; }
+
+        /// <summary>The starter hunt's per-game steps, made per StarterHuntEvent. Null when the flavor has no soft-reset starter hunt.</summary>
+        public Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? CreateStarterHuntSteps { get; }
 
         /// <param name="revisions">The revisions <paramref name="addresses"/> has a table for. Only the box check reads it.</param>
         public GameProfile(
@@ -102,7 +105,8 @@ namespace ShinyBotHunter.Games
             Func<IServiceProvider, IBot, IBotEvent<bool>>? createPickupVisit = null,
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates = null,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null,
-            Func<Milestone, byte>? landTileKind = null)
+            Func<Milestone, byte>? landTileKind = null,
+            Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? createStarterHuntSteps = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -155,6 +159,10 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasChainedEncounter but not HasTraining.");
             }
+            if (capabilities.HasSoftResetStarterHunt && createStarterHuntSteps is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasSoftResetStarterHunt but has no starter hunt steps.");
+            }
             if (capabilities.CanReadBoxes)
             {
                 foreach (int revision in revisions)
@@ -186,6 +194,7 @@ namespace ShinyBotHunter.Games
             Rates = rates;
             Milestones = milestones;
             LandTileKind = landTileKind;
+            CreateStarterHuntSteps = createStarterHuntSteps;
         }
     }
 }

@@ -1,9 +1,10 @@
 ﻿using System.Text.Json;
+using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.BotEvents
 {
     /// <summary>
-    /// Operator-editable settings for the Ruby/Sapphire starter hunt.
+    /// Operator-editable settings for the soft-reset starter hunt, one file per flavor.
     ///
     /// Follows the same shape as <see cref="EggHuntConfig"/>: loaded from disk and validated when the
     /// event is constructed, so a bad value surfaces as a refused start rather than as an emulator
@@ -12,6 +13,15 @@ namespace ShinyBotHunter.BotEvents
     public class StarterHuntConfig
     {
         public const string DefaultPath = "./Configs/Events/RsStarterHunt.json";
+
+        /// <summary>The settings file a flavor's hunt loads at Start.</summary>
+        public static string PathFor(GameFlavor flavor) => flavor switch
+        {
+            GameFlavor.RS => DefaultPath,
+            GameFlavor.DP => "./Configs/Events/DpStarterHunt.json",
+            GameFlavor.Pt => "./Configs/Events/PtStarterHunt.json",
+            _ => throw new ArgumentOutOfRangeException(nameof(flavor), flavor, "No soft-reset starter hunt settings for this flavor."),
+        };
 
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
         public string CreateSaveMacro { get; set; } = "CreateNewSave";
@@ -69,13 +79,6 @@ namespace ShinyBotHunter.BotEvents
 
         /// <summary>How long to wait between read attempts while the game settles.</summary>
         public int StarterReadPollIntervalMs { get; set; } = 500;
-
-        /// <summary>
-        /// Settle time once the starter is on the field. The species appears slightly before the
-        /// sprite has finished arriving, so a moment here is what makes a run watchable. Set to 0
-        /// once the hunt is trusted and the seconds matter.
-        /// </summary>
-        public int StarterOnFieldSettleMs { get; set; } = 1000;
 
         public int SaveMenuActionId { get; set; } = 5;
 
@@ -151,10 +154,6 @@ namespace ShinyBotHunter.BotEvents
             Positive(SaveSettleMs, nameof(SaveSettleMs));
             Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
             Positive(StarterReadPollIntervalMs, nameof(StarterReadPollIntervalMs));
-            if (StarterOnFieldSettleMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: StarterOnFieldSettleMs cannot be negative.");
-            }
             if (StarterReadPollIntervalMs > StarterReadTimeoutMs)
             {
                 throw new InvalidOperationException(

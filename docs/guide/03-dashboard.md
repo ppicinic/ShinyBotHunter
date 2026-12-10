@@ -59,12 +59,13 @@ Two more boxes under **Start Action** start a hunt that opens its own emulators.
 
 This hunt has to be the only thing running, so close any emulators first.
 
-1. In **Game**, pick the game family: **HeartGold / SoulSilver** or **Ruby / Sapphire**.
+1. In **Game**, pick the game family: **HeartGold / SoulSilver**, **Ruby / Sapphire**, **Diamond / Pearl** or **Platinum**.
 2. HeartGold / SoulSilver needs nothing else. Click **Start**.
-3. Ruby / Sapphire shows more fields:
-   - **Milestone**: where the encounters are filed.
+3. The other three show more fields:
+   - **Milestone** (Ruby / Sapphire only): where the encounters are filed.
    - **Emulators**: how many emulators to run at once.
-   - One or more **Starter** entries, each with **Game** (the game file), **Starter**, and the optional **RecordingName** and **RequireFemale**. Click **+ Starter** to add an entry; **Remove** takes one away.
+   - One or more **Starter** entries, each with **Game** (only the game files of the chosen family), **Starter** (the starters of the chosen game), and the optional **RecordingName** and **RequireFemale**. Click **+ Starter** to add an entry; **Remove** takes one away.
+   - On Diamond / Pearl and Platinum each entry also has **Milestone** (the milestones of that entry's game file), **TrainerName**, **TrainerGender** (Boy or Girl) and **RivalName**. **Start** stays greyed until Milestone, TrainerName and RivalName are filled in every entry.
 4. Click **Start**.
 
 **Wishmaker Jirachi Hunt**
@@ -79,6 +80,7 @@ What each choice means is on the hunt's own page:
 
 - [HeartGold and SoulSilver starter hunt](04-hunts/02-hgss-starter.md)
 - [Ruby and Sapphire starter hunt](04-hunts/03-rs-starter.md)
+- [Diamond, Pearl and Platinum starter hunt](04-hunts/09-dppt-starter.md)
 - [Wishmaker Jirachi hunt](04-hunts/05-wishmaker-jirachi.md)
 
 ## Start an action on a running emulator
@@ -121,7 +123,7 @@ The actions, in the order the dashboard lists them. "Start Action" is the list o
 |---|---|---|---|
 | Launch Bot | Start Action | **Game**; optional **Sound On** | [Launch an emulator](#launch-an-emulator) |
 | Launch Bot + Continue | Start Action | **Game**; optional **Sound On** | [Launch an emulator](#launch-an-emulator) |
-| Shiny Starter Hunt | Start Action | **Game** (HeartGold / SoulSilver or Ruby / Sapphire). For Ruby / Sapphire only: **Milestone**, **Emulators**, and one or more **Starter** entries, each with **Game**, **Starter**, optional **RecordingName** and optional **RequireFemale** | [HGSS starter](04-hunts/02-hgss-starter.md), [RS starter](04-hunts/03-rs-starter.md) |
+| Shiny Starter Hunt | Start Action | **Game** (HeartGold / SoulSilver, Ruby / Sapphire, Diamond / Pearl or Platinum). For all but HeartGold / SoulSilver: **Emulators** and one or more **Starter** entries, each with **Game**, **Starter** (the starters of the chosen game), optional **RecordingName** and optional **RequireFemale**. Ruby / Sapphire also takes **Milestone** for the hunt; on Diamond / Pearl and Platinum each entry takes **Milestone**, **TrainerName**, optional **TrainerGender** (Boy or Girl) and **RivalName** instead | [HGSS starter](04-hunts/02-hgss-starter.md), [RS starter](04-hunts/03-rs-starter.md), [DPPt starter](04-hunts/09-dppt-starter.md) |
 | Wishmaker Jirachi Hunt | Start Action | **Game**, **Milestone** | [Wishmaker Jirachi](04-hunts/05-wishmaker-jirachi.md) |
 | Wild Encounter | Emulator | **Milestone** (see [The Milestone field](#the-milestone-field)); **Target Type** (PhaseTarget, ShinyTarget or NoTarget); **Encounter Type** (Spin, Run or Headbutt); optional **Train Type** (None, Standard or Switch; starts at None). Only when Encounter Type is Run: **X Range** and **Y Range** (start at 0). Only when Train Type is not None: **Target Level (101 = no end)** and **Pickup** (a checkbox, greyed out with the reason when no Pokémon in your party has the Pickup ability). Only when Train Type is Switch: **Battler**, a list of the Pokémon in the game's party right now (slot 1 is never offered; starts at slot 2), with a reload button beside it. For Ruby and Sapphire, Headbutt is greyed out with the reason in brackets | [Wild and chained encounters](04-hunts/01-wild-encounter.md), [RS wild encounters](04-hunts/08-rs-wild-encounter.md) |
 | Chained Encounter | Emulator | The same fields as Wild Encounter, once per leg. **+ Leg** adds a leg, **Remove** drops one. Every leg must be filled in before **Run** works. HeartGold and SoulSilver only | [Wild and chained encounters](04-hunts/01-wild-encounter.md) |
@@ -137,18 +139,18 @@ A milestone is a list of the Pokémon you want, and how many of each. When you s
 Every milestone is one you save here. There are two ways to start one, and both begin the same way:
 
 1. In the Admin window, click the **Milestone Editor** tab.
-2. In the first list, pick the game: **HGSS** or **RS**.
+2. In the first list, pick the game: **HGSS**, **RS**, **DP** or **Pt**.
 
 ### From the game's data
 
 1. Click **New from game data**. It is greyed out until the game's places have loaded.
-2. In **Location**, pick the place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`, then on HeartGold and SoulSilver three more sections: **Static**, then **Hoenn Sound** and **Sinnoh Sound**. **Static** holds the four places hunted with **Static Encounter**, in this order: `Sinjoh Ruins - Dialga`, `Sinjoh Ruins - Palkia`, `Sinjoh Ruins - Giratina` and `Violet City - Primo's Slugma Egg`. They are written by hand into the game's data that comes with the bot, each with its one Pokémon and the tile its hunt starts from. A sound entry is a grass or cave place with that sound playing on the radio, such as `Route 30 - Grass - Hoenn Sound`: its rows are the place's Pokémon with the sound on, including the ones only that sound calls (Whismur and Linoone on Route 30). The plain entry of a place does not list them. The bot does not tune the radio or check that a sound is playing, so tune it in the game before you start a hunt on a sound entry. The list starts at the first one.
-3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, or **Ruby only** and **Sapphire only**. It starts at **Both versions**.
-4. In **Preset**, pick how the amounts and the **Hide** ticks are filled. It starts at **Living dex**. The rows are the same under every preset, except Unown's: one row for each Pokémon of the place that accepts any form, and on HeartGold and SoulSilver, for a Pokémon with a female form, a male row and a female row after it (**Require form** ticked, the female row's form code ending `;f`). Ruby and Sapphire have only the any-form rows. Unown is 28 letter rows under **Living dex**, and one any-form row under every other preset. A static place has one any-form row, its Pokémon, at 1 under **Living dex** and 0 under every other preset: the game gives that Pokémon once per save. You can change the amount.
+2. In **Location**, pick the place. The list holds every wild place of the game, grouped by how Pokémon are met there (**Land**, **Surf**, **Old Rod**, **Good Rod**, **Super Rod**, **Rock Smash**, **Headbutt**), each named like `Route 30 - Grass`, then on HeartGold and SoulSilver three more sections: **Static**, then **Hoenn Sound** and **Sinnoh Sound**. **Static** holds the four places hunted with **Static Encounter**, in this order: `Sinjoh Ruins - Dialga`, `Sinjoh Ruins - Palkia`, `Sinjoh Ruins - Giratina` and `Violet City - Primo's Slugma Egg`. They are written by hand into the game's data that comes with the bot, each with its one Pokémon and the tile its hunt starts from. A sound entry is a grass or cave place with that sound playing on the radio, such as `Route 30 - Grass - Hoenn Sound`: its rows are the place's Pokémon with the sound on, including the ones only that sound calls (Whismur and Linoone on Route 30). The plain entry of a place does not list them. The bot does not tune the radio or check that a sound is playing, so tune it in the game before you start a hunt on a sound entry. On Diamond and Pearl and on Platinum the list holds only **Static**, with the three starter places of the game, such as `Lake Verity - Turtwig` and `Route 201 - Turtwig`; the bot ships a milestone for each (see [Diamond, Pearl and Platinum starter hunt](04-hunts/09-dppt-starter.md)). The list starts at the first one.
+3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, **Ruby only** and **Sapphire only**, **Diamond only** and **Pearl only**, or **Platinum only**. It starts at **Both versions**.
+4. In **Preset**, pick how the amounts and the **Hide** ticks are filled. It starts at **Living dex**. The rows are the same under every preset, except Unown's: one row for each Pokémon of the place that accepts any form, and on HeartGold and SoulSilver, Diamond and Pearl, and Platinum, for a Pokémon with a female form, a male row and a female row after it (**Require form** ticked, the female row's form code ending `;f`). Ruby and Sapphire have only the any-form rows. Unown is 28 letter rows under **Living dex**, and one any-form row under every other preset. A static place has one any-form row, its Pokémon, at 1 under **Living dex** and 0 under every other preset: the game gives that Pokémon once per save. You can change the amount.
    - **None (all 0)**: every amount is 0, nothing hidden.
    - **Living dex**: each any-form row at the number of Pokémon in its evolution line; a male row at the number of its line that have a female form, a female row at 0. For Zubat: 3 any form, 2 male (Zubat and Golbat; Crobat has no female form), 0 female. Unown is one row per letter, 28 in all, at 1 each. Nothing hidden.
-   - **Female forms** (HeartGold and SoulSilver only): a female row at the number of its line that have a female form, the male row at 0, and that Pokémon's any-form row at 0 and hidden. A Pokémon with no female form keeps its any-form row at 0, shown.
-   - **Version exclusives**: an any-form row at 1 for each Pokémon that one version has in the wild and the other has nowhere in the game (with one version picked, only that version's), and 0 for the rest; every male and female row at 0 and hidden.
+   - **Female forms** (not on Ruby and Sapphire): a female row at the number of its line that have a female form, the male row at 0, and that Pokémon's any-form row at 0 and hidden. A Pokémon with no female form keeps its any-form row at 0, shown.
+   - **Version exclusives**: an any-form row at 1 for each Pokémon that one version has in the wild and the other has nowhere in the game (with one version picked, only that version's), and 0 for the rest; every male and female row at 0 and hidden. Not on Platinum, which has no second version.
 5. The name box is filled with the place's name. Change it if you like.
 6. Change the rows: type another **Amount**, tick or untick **Hide**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount and its **Hide** tick can change.
 7. Click **Save Milestone**. Nothing is stored before that, as the line under the button says.
@@ -233,6 +235,8 @@ To set one:
 A set anchor is read when a hunt starts: one set or cleared during a hunt or a plan applies from the next **Run**. The tile is not checked when you set it; **Run** checks it. The refusals are listed in [When something goes wrong](07-when-something-goes-wrong.md#the-anchor-in-the-milestone-editor).
 
 **At a static place** the section shows one line, the anchor from the game's data, such as `Anchor: map 158 (12, 12), facing up, from the game data`, and the hint "No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt." There is nothing to set: **Static Encounter** always starts from the data's tile, and one set on the milestone is not used. **Set anchor here** sent for a milestone at a static place is refused with `<milestone> is at a static location; its anchor is the game data's.` A milestone saved before these places existed, such as a hand-typed `Dialga` milestone, can be attached to one with **Attach to a location**; its name and counts stay.
+
+On Diamond, Pearl and Platinum the hint's last sentence reads "The starter hunt makes each copy's save on it and starts every attempt from it." **Static Encounter** is not offered on these games. The starter hunt's new save walks to that tile and saves there, and every attempt continues from that save.
 
 **At a headbutt place** there is no **Run**, **Spin**, **Range** or **Set anchor here**: the anchor is a tree's stand, picked per game file.
 
@@ -378,7 +382,7 @@ Some hunts stop and wait for you, for example after finding a shiny, or when a t
 
 1. Click **Run** beside **Resume**.
 
-The hunt carries on. When and why a hunt waits is on its page: [Ruby and Sapphire starter hunt](04-hunts/03-rs-starter.md), [Wild and chained encounters](04-hunts/01-wild-encounter.md), [Ruby and Sapphire wild encounters](04-hunts/08-rs-wild-encounter.md).
+The hunt carries on. When and why a hunt waits is on its page: [Ruby and Sapphire starter hunt](04-hunts/03-rs-starter.md), [Diamond, Pearl and Platinum starter hunt](04-hunts/09-dppt-starter.md), [Wild and chained encounters](04-hunts/01-wild-encounter.md), [Ruby and Sapphire wild encounters](04-hunts/08-rs-wild-encounter.md).
 
 ## Stop an action or close an emulator
 

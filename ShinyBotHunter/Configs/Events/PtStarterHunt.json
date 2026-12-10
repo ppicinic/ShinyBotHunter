@@ -1,0 +1,52 @@
+{
+  // Platinum's starter hunt. Macro names are resolved against GameFlavor.Pt at run time, so renaming
+  // a macro file is fine as long as its "name:" field still matches what is written here.
+  "ContinueMacro": "ContinueGameWithRandom",
+  "SoftResetMacro": "SoftReset",
+
+  // The save's presses and waits once SAVE is selected on the start menu.
+  "SaveConfirmMacro": "SaveGame",
+
+  "StarterMacros": {
+    "Turtwig": "SelectStarterTurtwig",
+    "Chimchar": "SelectStarterChimchar",
+    "Piplup": "SelectStarterPiplup"
+  },
+
+  // How long to wait for the battle menu with the starter out once the starter macro has run. Nothing
+  // is pressed in that wait; the ceiling only exists so a desync stops instead of hanging.
+  "BattleWaitTimeoutMs": 90000,
+
+  // Polling interval for the readiness check and the state waits.
+  "BattlePollIntervalMs": 250,
+
+  // The run waits for a launched emulator to actually respond before sending a macro, rather than
+  // waiting a fixed time and hoping. This is the budget for that; several emulators starting at once
+  // take longer than one.
+  "LaunchReadyTimeoutMs": 240000,
+
+  // How many emulators may be booting at the same time. 1 means the next waits for the last to answer.
+  "ConcurrentLaunches": 1,
+
+  // Gap between starting one run and the next, so they reach the launch gate in position order and
+  // the emulators fill the screen left to right. It only needs to outlast a database round trip.
+  "LaunchOrderDelayMs": 2000,
+
+  // A new save whose trainer ID already belongs to another save is wiped and made again, up to this
+  // many times. Two saves sharing a trainer agree on exactly which pokemon are shiny, so the second
+  // one adds no coverage the first did not already have.
+  "SaveTrainerIdRetries": 10,
+
+  // How long to keep trying to read the starter once it is out. A budget for the game to settle,
+  // not an expected wait.
+  "StarterReadTimeoutMs": 20000,
+  "StarterReadPollIntervalMs": 500,
+
+  // Start-menu entry id for SAVE. The bot reads the menu's live entries and moves the cursor to this
+  // one, since the menu gains POKéMON after the first battle.
+  "SaveMenuActionId": 4,
+
+  // Logs a legality verdict for every encounter, not just shiny ones. Shiny encounters are always
+  // analysed and logged regardless of this setting, since the keep decision depends on it.
+  "LogLegalityForEveryEncounter": true
+}

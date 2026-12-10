@@ -1,0 +1,11 @@
+# From YES at the gender's yes/no (the intro leaving state 73) to the trainer's keyboard: "Tell me, what is your
+# name?". Each page's B is held while the page prints (one character a frame) and released for the next page's press.
+# Swept gaps + 5 and holds + 5, the latest of a girl and a boy, each with 1- and 7-letter names: no gap or hold here
+# differs. docs/research/dppt-starter.md, "Making the save (T7a)".
+name: NewGameGenderToName
+flavor: Pt
+steps:
+  - W.5
+  - H.B.33
+  - W.6
+  - H.B.9

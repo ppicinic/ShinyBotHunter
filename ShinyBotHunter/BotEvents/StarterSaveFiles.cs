@@ -1,6 +1,6 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
@@ -12,16 +12,18 @@ namespace ShinyBotHunter.BotEvents
         private readonly StarterHuntEntry entry;
         private readonly StarterHuntConfig config;
         private readonly StarterHuntStateStore stateStore;
+        private readonly IStarterHuntSteps steps;
         private readonly string romDirectory;
         private readonly string bizHawkDirectory;
 
-        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, string romDirectory, string bizHawkDirectory)
+        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, IStarterHuntSteps steps, string romDirectory, string bizHawkDirectory)
         {
             this.bot = bot;
             this.context = context;
             this.entry = entry;
             this.config = config;
             this.stateStore = stateStore;
+            this.steps = steps;
             this.romDirectory = romDirectory;
             this.bizHawkDirectory = bizHawkDirectory;
         }
@@ -36,17 +38,25 @@ namespace ShinyBotHunter.BotEvents
             // is made first and the save written minutes later, so a run interrupted in between leaves
             // a copy with nothing behind it -- and treating that as ready means continuing a game that
             // was never started, which desyncs every macro after it instead of failing.
-            bool recordedSaveExists = await stateStore.IsSaveCreatedAsync(GameFlavor.RS, context.GameName);
+            bool recordedSaveExists = await stateStore.IsSaveCreatedAsync(bot.GameFlavor, context.GameName);
             string extension = context.RomExtension;
             string target = $"{romDirectory}{context.GameName}{extension}";
 
             // All three have to hold. The record alone is not enough -- a copy deleted by hand takes
             // its save with it while the record survives -- the copy alone is not enough either, since
             // it exists for minutes before its save does, and the save file is checked directly
-            // because the record cannot know it was moved or removed underneath it.
+            // because the record cannot know it was moved or removed underneath it. The save must also be the
+            // one the entry asks for: a copy made with other names or another gender is wiped and made again.
             if (recordedSaveExists && File.Exists(target) && File.Exists(SaveRamFile))
             {
-                return;
+                string? difference = steps.SaveDifference(SaveRamFile);
+                if (difference is null)
+                {
+                    return;
+                }
+                Console.WriteLine(
+                    $"[StarterHunt] {entry.RecordingName}: the save on {context.GameName} differs from the entry ({difference}); " +
+                    "wiping it and making it again.");
             }
 
             if (!File.Exists(target))
@@ -70,13 +80,26 @@ namespace ShinyBotHunter.BotEvents
                 Console.WriteLine($"[StarterHunt] {entry.RecordingName}: creating a new save on {context.GameName}.");
 
                 await launchAndWaitReady(cancellationToken);
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));
-                await bot.WaitForMacroAsync(cancellationToken);
-                await Task.Delay(config.SaveSettleMs, cancellationToken);
-                await bot.FlushSave();
+                await steps.MakeSaveAsync(cancellationToken);
                 await bot.DisposeAsync();
 
-                ushort? trainerId = Gen3SaveFile.ReadTrainerIdFromFile(SaveRamFile);
+                // A save that is not the one the entry asks for is remade on the same attempts as a clashing
+                // trainer, but running out of them stops the hunt: a hunt on the wrong save is not a wasted copy.
+                string? difference = steps.SaveDifference(SaveRamFile);
+                if (difference is not null)
+                {
+                    if (attempt >= config.SaveTrainerIdRetries)
+                    {
+                        throw new InvalidOperationException(
+                            $"{entry.RecordingName}: the new save on {context.GameName} still differs from the entry after {attempt} attempts: {difference}.");
+                    }
+                    Console.WriteLine(
+                        $"[StarterHunt] {entry.RecordingName}: the new save on {context.GameName} differs from the entry ({difference}). " +
+                        $"Wiping and creating the save again (attempt {attempt + 1} of {config.SaveTrainerIdRetries}).");
+                    continue;
+                }
+
+                ushort? trainerId = steps.ReadTrainerId(SaveRamFile);
                 if (trainerId is null)
                 {
                     // The save is verified separately by the hunt itself; an unreadable trainer id
@@ -110,12 +133,20 @@ namespace ShinyBotHunter.BotEvents
 
             // Only now, once the save is actually on disk. Recording it earlier would make an
             // interrupted creation look complete.
-            await stateStore.MarkSaveCreatedAsync(GameFlavor.RS, context.GameName);
+            await stateStore.MarkSaveCreatedAsync(bot.GameFlavor, context.GameName);
             Console.WriteLine($"[StarterHunt] {entry.RecordingName}: save created on {context.GameName}.");
         }
 
         private string SaveRamDirectory
-            => Path.Combine(bizHawkDirectory, context.ConsoleType.ToString(), "SaveRAM");
+            => Path.Combine(bizHawkDirectory, BizHawkSystemFolder(context.ConsoleType), "SaveRAM");
+
+        // BizHawk's own per-system folder names under its install (GBA, NDS), not ours: DS is "NDS" there.
+        private static string BizHawkSystemFolder(ConsoleType console) => console switch
+        {
+            ConsoleType.GBA => "GBA",
+            ConsoleType.DS => "NDS",
+            _ => throw new InvalidOperationException($"No BizHawk folder known for console {console}.")
+        };
 
         /// <summary>
         /// Where this copy's save lives. The fork names SaveRAM after the ROM file, so the path is
@@ -125,8 +156,10 @@ namespace ShinyBotHunter.BotEvents
 
         /// <summary>
         /// The name of another save already using this trainer id, or null when it is new. Every save
-        /// on this console is compared, not just this game's copies: two saves that agree on a trainer
-        /// agree on which pokemon are shiny regardless of which game they belong to.
+        /// on this console the flavor's reader can read is compared, not just this game's copies: two
+        /// saves that agree on a trainer agree on which pokemon are shiny regardless of which game they
+        /// belong to. Diamond, Pearl and Platinum read each other's saves; an HGSS save in the same
+        /// folder reads as no save and is skipped.
         /// </summary>
         private string? SaveSharingTrainerId(ushort trainerId)
         {
@@ -142,7 +175,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     continue;
                 }
-                if (Gen3SaveFile.ReadTrainerIdFromFile(save) == trainerId)
+                if (steps.ReadTrainerId(save) == trainerId)
                 {
                     return Path.GetFileNameWithoutExtension(save);
                 }

@@ -19,12 +19,22 @@ describe('presetsFor', () => {
   it('gives Ruby and Sapphire no female forms preset', () => {
     expect(presetsFor('RS')).toEqual(['None', 'LivingDex', 'VersionExclusives'])
   })
+
+  it('gives Diamond and Pearl all three presets', () => {
+    expect(presetsFor('DP')).toEqual(['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'])
+  })
+
+  it('gives Platinum no version exclusives preset', () => {
+    expect(presetsFor('Pt')).toEqual(['None', 'LivingDex', 'FemaleForms'])
+  })
 })
 
 describe('versionsOf', () => {
-  it('HGSS is HeartGold and SoulSilver; RS is Ruby and Sapphire', () => {
+  it('HGSS is HeartGold and SoulSilver; RS is Ruby and Sapphire; DP is Diamond and Pearl; Pt is Platinum', () => {
     expect(versionsOf('HGSS')).toEqual(['HeartGold', 'SoulSilver'])
     expect(versionsOf('RS')).toEqual(['Ruby', 'Sapphire'])
+    expect(versionsOf('DP')).toEqual(['Diamond', 'Pearl'])
+    expect(versionsOf('Pt')).toEqual(['Platinum'])
   })
 })
 

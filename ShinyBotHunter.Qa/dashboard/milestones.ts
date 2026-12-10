@@ -53,7 +53,7 @@ const made = {
 
 // settings() plus the two folders, read once: each read lists the user secrets. Values are never logged.
 let cached: (ReturnType<typeof settings> & { romDir: string; bizHawkDir: string }) | null = null
-function config(): NonNullable<typeof cached> {
+export function config(): NonNullable<typeof cached> {
   if (cached) return cached
   const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
   const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
@@ -361,7 +361,7 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
   if (made.cardVideo) {
     await attempt('the card video', async () => {
       await made.cardVideo
-      step('card.webm saved')
+      step('card videos saved')
     })
     made.cardVideo = null
   }
@@ -534,7 +534,7 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
 
 // --- REST: each call logged with its status and the start of its body ---------------------------------------------
 
-export type Game = 'HGSS' | 'RS'
+export type Game = 'HGSS' | 'RS' | 'DP' | 'Pt'
 export type Res = { status: number; text: string; json: any }
 export type Preset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
 export type Version = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
@@ -546,7 +546,7 @@ export type PlanStep = { times: ('Morning' | 'Day' | 'Night')[]; weekdays: Weekd
 export type Plan = { name: string; rules: PlanStep[]; default: Record<string, unknown>; endWhenComplete: boolean }
 export type Subscription = { game: Game; phase: string; gameName?: string | null; followsHunt?: boolean }
 
-async function rest(method: string, route: string, body?: unknown): Promise<Res> {
+export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
   if (method !== 'GET') requireLocal()
   const res = await fetch(`${API}/${route}`, {
     method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body)
@@ -663,7 +663,7 @@ export const startAction = (pos: number, args: Record<string, unknown>): Promise
 
 // --- Mongo through mongosh, on the asserted local URI -----------------------------------------------------------
 
-function mongo(script: string): any {
+export function mongo(script: string): any {
   requireLocal()
   const res = spawnSync(MONGOSH, [config().mongoUri, '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8' })
   if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
@@ -777,18 +777,24 @@ export async function windowInfo(app: ElectronApplication, title: string): Promi
 
 /**
  * The counts card window titled `title` (`HGSS — <milestone> (<handle>)` for a fixed card, `HGSS — <handle>` for one that
- * follows the hunt), once open; its video is saved as `card.webm` in the run folder when the dashboard closes, for
- * compose-run-video.ps1. One card per run.
+ * follows the hunt), once open; its video is saved as `file` (`card.webm` by default) in the run folder when the dashboard
+ * closes, for compose-run-video.ps1. A second card in a run takes another file name.
  */
-export async function cardWindow(app: ElectronApplication, title: string): Promise<Page> {
+export async function cardWindow(app: ElectronApplication, title: string, file = 'card.webm'): Promise<Page> {
   const page = await windowByTitle(app, title, MINUTE)
   const video = page.video()
   expect(video, `no video for the card window "${title}"`).not.toBeNull()
-  const saving = video!.saveAs(path.join(runDir, 'card.webm'))
+  const saving = video!.saveAs(path.join(runDir, file))
   // Handled here so a failure before the teardown awaits it is not an unhandled rejection; the teardown still sees it.
   saving.catch(() => undefined)
-  made.cardVideo = saving
-  step(`card window "${title}" open; its video is saved as card.webm when the dashboard closes`)
+  if (made.cardVideo) {
+    const all = Promise.all([made.cardVideo, saving]).then(() => undefined)
+    all.catch(() => undefined)
+    made.cardVideo = all
+  } else {
+    made.cardVideo = saving
+  }
+  step(`card window "${title}" open; its video is saved as ${file} when the dashboard closes`)
   return page
 }
 
