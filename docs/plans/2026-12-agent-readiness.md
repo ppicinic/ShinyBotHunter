@@ -1,0 +1,658 @@
+# Agent Readiness Plan
+
+Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Nothing is implemented yet.
+Last updated: 2026-12-10
+Related: [Count queries spec](../specs/count-queries.md), [Engineering principles](../engineering-principles.md), [System architecture](../architecture/system-overview.md), [Cleanup and hardening plan](2026-10-cleanup-and-hardening.md), [Feature workflow](../specs/feature-workflow.md), [QA automation spec](../specs/qa-automation.md)
+
+## Goal
+
+Make the repo one where a coding agent gets things right because the code and the build leave it little choice, not because it read and followed a paragraph. A correction goes in the strongest place that can hold it:
+
+1. API design that makes the mistake impossible to write.
+2. Analyzers, lint rules, types and tests that catch it at build time, with an error message that says what to do instead.
+3. Runtime verification the agent can run itself.
+4. Prose rules and skills, only for what the first three cannot cover.
+
+Three supporting ideas shape the plan. Agents copy what exists, so old workarounds are removed, not annotated. Modules should be deep: a small interface that hides a lot, so an agent has few ways to hold it wrong. And comments are kept to very few: they go stale, and a comment that explains a workaround helps the workaround get copied.
+
+Nothing here adds a tier, a store or a framework. One dev-only analyzer package is proposed, one more is to be trialled, and logging gains two settings (section "Added, with reasons").
+
+## Scope
+
+In: the .NET backend, the dashboard, the QA specs, the agent instruction files, `Scripts/ci-local.ps1`. Phase 6 adds a separate concern, the speed of the first counts load, at the owner's request (2026-12-10); it depends on nothing in phases 1 to 5 and can be lifted into its own plan file.
+Out: new hunts or flavors, behaviour changes to any hunt beyond replacing a timed wait with a state gate, ApiHawk and the BizHawk fork (findings noted, no work planned), the design of the HGSS starter hunt (it checks all three starters per reset and stays its own event; owner, 2026-12-08).
+
+## Decisions
+
+| Date | Decision |
+|---|---|
+| 2026-12-08 | The HGSS starter hunt stays its own event. Its timed waits and whole-body catch are fixed in place. |
+| 2026-12-10 | Scope is the whole roadmap, phases 1 to 5. |
+| 2026-12-10 | Logging moves to `ILogger`. Two modes chosen in `appsettings.json`: a development mode that writes to the console in a form that is cheap for an agent and the QA specs to read, and a production mode that writes files to a log directory. The mode and the directory are settings. The file output is a small hand-written provider, not a package. |
+| 2026-12-10 | `Task.Delay` is allowed in `GameStateWait` and in the code that launches and exits the emulator, and nowhere else. |
+| 2026-12-10 | Flavor-named events move under `Games/<flavor>/`. `BotEvents/` holds shared events only. |
+| 2026-12-10 | No new .NET projects. The namespace-dependency check is the enforcement. |
+| 2026-12-10 | Path-scoped instructions use nested `AGENTS.md` files so any agent reads them. |
+| 2026-12-10 | Comments are cut heavily and new ones are held down by a per-file ratchet plus pattern bans. |
+| 2026-12-10 | The backend smoke test brings up its own databases with Docker and tears them down. |
+| 2026-12-10 | `PokemonDashboard/Requirements.md` and `PokemonDashboard/docs/MULTI_WINDOW_EXECUTION_PLAN.md` are deleted. |
+| 2026-12-10 | Log lines are one JSON object per line in both modes, with fixed field names (level, event, emulator, flavor) on every line. QA checks match on fields, not message text. |
+| 2026-12-10 | The comment keep-list in "Comments" is confirmed: four kinds, one or two lines each. |
+| 2026-12-10 | The delays around starting and closing emulators stay as delays and move from the two multi-hunt events into the launch and exit code. |
+| 2026-12-10 | Query speed: totals come from a counts table in Postgres, updated in the same transaction as the encounter insert. Not Mongo, which cannot share that transaction. The encounter table stays the source of truth and becomes analytical. |
+| 2026-12-10 | Query speed: no continuous aggregate. The owner's concern is accuracy, and the counts table is exact by construction and faster. |
+| 2026-12-10 | Query speed: the encounter table stays a hypertable, moved to monthly chunks. A plain table was measured and is not needed once totals leave it. |
+| 2026-12-10 | Layout: the bottom folder is `GameIdentity/`, not `Roms/`, so nothing suggests the repo holds ROM files. `Pokedex/`, `Dashboard/`, `BotControl/` and `Generators/` stand. |
+| 2026-12-10 | Layout: the hunt contracts (`IBotEvent`, `GameState`, `EventState`, `ITarget`) move into `Games/` beside the profile. `GameProfile` is not split, so "the profile composes; it does not behave" stands. |
+| 2026-12-10 | Layout: events that are HGSS-only in practice move to `Games/Hgss/` and gain the `Hgss` prefix. |
+| 2026-12-10 | Reorganisation is not only moving files: modules are refactored where good organisation needs it ("Module design"). Because nobody can be sure in advance it is enough, the work is measured before, after the moves and after the refactors, and the plan is revised against the numbers. |
+| 2026-12-10 | Go-ahead to implement, with the rules under "Execution": a feature branch per phase, the orchestrator owns the task breakdown, target review per feature, negotiated QA with a full regression at the end, fail forward, feature freeze. |
+| 2026-12-10 | Query speed: the backend compares the counts table with the raw rows in the background at startup (owner: yes). When it finds them out of step, it logs an error naming the rebuild command. It does not rebuild by itself; the operator runs the rebuild. |
+
+## Evidence
+
+Measured on `main` at `0ff346e` (2026-12-09) unless a row says otherwise. "Inferred" marks a judgement that was not confirmed by reading every site or by an emulator run. The build and tests were not run for this review.
+
+### What already works
+
+- `Scripts/ci-local.ps1` is one command for build, unit tests, typecheck, lint and the dashboard build.
+- 100 hermetic unit-test files, with `FakeMemoryClient` as the model for a fake.
+- `Games/GameStateWait.cs` is a real wait primitive: it ends in the state, in cancellation, or in a timeout that names what it saw.
+- Deep modules already exist and are the examples to copy: `IGameStateReader` (1 method over 196 to 365 lines per flavor), `IStarterHuntSteps` (8 members over about 880 lines for DPPt), `StarterHuntStateStore`, `MacroRegistry`.
+- The dashboard renderer has no direct `fetch`, no `any`, no lint suppressions. The backend has no hand-written warning suppressions and no sync-over-async in production code.
+
+### Problems
+
+| # | Finding | Spread | Example |
+|---|---|---|---|
+| F1 | Rules are prose only: no `.editorconfig`, no analyzer config, no banned-API list; ESLint is the bare recommended set; QA has no lint or tsconfig | whole repo | `PokemonDashboard/eslint.config.mjs` |
+| F2 | `Console.WriteLine` is the logger, against principle 2.10 | 385 lines against 17 `ILogger` calls in 7 files | `Games/Dppt/DpptStarterHuntSteps.cs` |
+| F3 | Flavor downcasts and type switches in shared code | 43 sites, 12 in `BotEvents/NavigatorEvent.cs` | `BotEvents/OrchestratorEvent.cs:434-443` |
+| F4 | Pointer services are wide address tables | 133, 88 and 29 public members against 15 on `IPointerService`; 15 files in `BotEvents/` read `.Addresses` | `Service/Pointers/HgssPointerService.cs` |
+| F5 | `IBot` hands every event raw presses and raw memory | about 35 members; 65 raw `RunMacroString` calls against 19 gated `PressUntilAsync` | `Bot/IBot.cs` |
+| F6 | Hand-rolled wait loops beside `GameStateWait` | about 44 (counted 2026-12-08), 4 of them near-copies of the primitive | `BotEvents/HgssEggHatch.cs:137` |
+| F7 | Fixed sleeps standing in for a state check | about 56 `Task.Delay` sites (2026-12-08), 32 with bare literals | `BotEvents/CreateSaveEvent.cs:30,33` |
+| F8 | Timing pushed up to config | 31 `...Ms` settings across event configs, 20 knobs in `StarterHuntConfig` | `BotEvents/StarterHuntConfig.cs` |
+| F9 | Catch logs `ex.Message` only, then continues | 19 backend sites | `BotEvents/MultiStarterHuntEvent.cs` |
+| F10 | Bare `catch { }` | 10 backend sites; two wrap real work | `BotEvents/ShinyStarterEvent.cs:108` |
+| F11 | Controller errors in three shapes; `ApiControllerBase` is empty | 12 catches, 28 error returns | `Controllers/PhaseMetadataController.cs:229` |
+| F12 | Event config loader copy-pasted | 6 copies | `BotEvents/EggHuntConfig.cs:87` |
+| F13 | `GameState` has 37 public mutable members, 5 initialised with `= null!` | passed to every event | `BotEvents/GameState.cs` |
+| F14 | `types/api.ts` is hand-synced with C#; the principles say a test checks it and none does | 523 lines, 23 unchecked casts on responses | `PokemonDashboard/src/renderer/src/types/api.ts` |
+| F15 | QA helpers redefined per spec | `sleep` in 39 files, `readParty` 16, `readTile` 11, 82 inline backend fetches, 12 identical `waitForTimeout(2000)` | `ShinyBotHunter.Qa/dashboard/hgss-route33*.spec.ts` |
+| F16 | Too many comments, and the commonest kind narrates history and requirement IDs | 9.6% of C# lines are comments (about 6,070 lines); about 270 `FR-n` and 51 `#issue` references; 69 section banners | `Service/BotService.cs` |
+| F17 | Folder graph is cyclic and the flavor seam is half applied | `Games` references `BotEvents` and `Service` and both reference it back; 23 flavor-named files outside `Games/`; Mongo driver used in 10 files outside `Persistence/`; 13 files in the global namespace | section "Source layout" |
+| F18 | Offline generators ship inside the app | `ShinyBotHunter/Scripts/`, 4,285 lines | `Scripts/PokeApiParser.cs` |
+| F19 | Instruction files state things that are not true | `qa select --changed` does not exist; "when `ci-local.ps1` exists"; "when `ShinyBotHunter.Qa` exists"; architecture doc has no DPPt | `AGENTS.md:60` |
+| F20 | Small dead bits | nested `ShinyBotHunter/ShinyBotHunter.slnx`, stale `<Folder>` items in the csproj, about 25 commented-out lines, 15 TODOs | `Pathfinding/PathfindingService.cs:1177-1181` |
+| F21 | `BotService.ResumeAsync` builds its state with the RS profile for any starter hunt | 1 site; harmless today because neither starter event reads it | `Service/BotService.cs:856` |
+
+### Workarounds that became patterns, ranked by copies
+
+| Rank | Pattern | Copies | Where it started and why | Is the cause still there? | Root-cause fix | Task |
+|---|---|---|---|---|---|---|
+| 1 | Downcast to a concrete flavor type | 43 | The profile lacked a member, so the event reached through | Yes, and it grows with each flavor | Flavor readers that answer questions | 3.1 |
+| 2 | Hand-rolled wait loop | ~44 | `GameStateWait` only takes a `GameSnapshot` (inferred from signatures) | Yes for the 4 copies that wait on a tuple; the rest predate the primitive | Make the primitive generic over what it reads | 2.3 |
+| 3 | QA local `sleep` and helpers | 39 + 16 + 11 | `driver.ts` defines `sleep` and does not export it | Yes | Export shared helpers from `driver.ts` | 2.8 |
+| 4 | `ex.Message`-only catch | 19 | Retry logging in `Emulators/BizHawkClientBase.cs` (2026-06-30) | The copies are unrelated event loops | Log the exception object | 2.2 |
+| 5 | Fixed sleep after a press | ~15 | `ShinyStarterEvent`, initial commit, no stated reason | The cursor copies read the byte but re-press on time, not on proof | `PressUntilAsync` | 2.4 |
+| 6 | Post-save "safety" sleep | ~14 | Initial commit: emulator closed before the save finished | Newer copies already gate on the save counter (inferred redundant) | One gated save-and-flush | 2.4 |
+| 7 | `waitForTimeout(2000)` for SignalR | 12 identical | `hgss-route33.spec.ts`, 2026-10-21 | Yes | Poll the subscription list | 2.8 |
+| 8 | Launch settle sleep | ~10 | Initial commit; a later commit called it "a guess" and fixed one site | Yes elsewhere | Launch returns when memory is readable | 2.4 |
+| 9 | Bare `catch { }` | 10 | Dispose cleanup in `Bot/Bot.cs` | Fine for dispose; two copies wrap real work | Narrow to dispose; remove the two wide ones | 2.2 |
+| 10 | Soft-reset and continue settle | ~9 | Initial commit, 15 s then 4 s | DPPt copies were replaced by gates in #807; the HGSS ones remain | Gate on title-screen state | 2.4 |
+| 11 | Event config loader | 6 | `EggHuntConfig`, 2026-08-24 | Not a workaround; plain duplication | One loader | 2.6 |
+
+Helpers and names that make a workaround look official: `WishmakerJirachiEvent.PressAsync(bot, macro, waitMs)`, `MultiStarterHuntEvent.DisposeQuietly`, and the settings `PostSaveDelayMs`, `SaveSettleMs`, `LaunchSettleMs`, `SoftResetDelayMs`. A named or configurable sleep is still a sleep.
+
+### Query speed spike (2026-12-10)
+
+The first counts load of a game takes about 4 s on production today (the backend logs 39xx ms). That time is one stopwatch around four steps run in sequence in `PokemonPersistenceService.LoadGameCacheAsync`: the grouped counts query, the since-last-shiny progress query, the Mongo caught list, and building the tree. The card's "Loading milestone requirements..." text waits on the same call. After the first load a game is served from memory; the only repeating query is the per-hour rate, measured at under 10 ms.
+
+Measured in a throwaway TimescaleDB container (same versions as the September backup), on that backup plus synthetic rows. Production was not touched. All times are for a warm database; they exclude the Mongo read and the backend's first-query startup. Volume assumption from the owner: nine emulators hunting 24/7, about 100 million rows in five years.
+
+One game's first load, both Postgres queries:
+
+| Encounter table | Rows read | Today's queries | Rewritten progress query | Totals from a counts table |
+|---|---|---|---|---|
+| Daily chunks (today), 165 chunks | 1.5 M | 1.65 s | not measured | not measured |
+| Monthly chunks | 1.5 M | 0.96 s | 0.52 s | not measured |
+| Monthly chunks | 33 M of 100 M | 15.6 s | 8.1 s | about 0.12 s |
+| Plain table, today's index | 33 M of 100 M | 17.8 s | 10.4 s | about 0.04 s |
+
+- Daily chunks cost planning time (about 0.2 s per load at 165 chunks) and a scan per chunk. Merging 165 daily chunks into 7 monthly ones in place took 6 s with the row count unchanged.
+- The progress query reads a game's rows about four times. A version that finds each file's last encounter and last shiny by index lookup and counts only the rows after it returned the same rows as today's query on every table tried, in 0.04 s (plain) and 0.12 s (monthly hypertable) at 100 M rows. It needs a shiny-only index, 720 kB at 100 M rows.
+- A counts table with one row per game, milestone, file, form and species held 1,008 rows for a game; reading them took 0.15 ms. The owner's estimate of the full size is about 12,000 rows for nine games, 73,000 at most.
+- The count update added no measurable time to an insert: 1.6 to 1.8 ms per single-encounter transaction with or without it.
+- A deliberate drift of 10,000 uncounted inserts was reported exactly by a check query (1.2 s). After a rebuild and 5,000 more counted inserts, table and raw rows matched on all 15,980 keys.
+- Rebuilding the counts table from 100 M rows on the monthly hypertable with today's index took about 20 s cold and 6 s warm. A plain `INSERT ... SELECT` ran without parallel workers (6.8 s against 1.3 s); building beside and swapping avoids that.
+- Also measured and not chosen: a continuous aggregate (0.65 s at 100 M, exact with real-time mode on), a compact counts index with grouping statistics (counts query 6.8 s to 0.7 s on a plain table with 6 workers, 1.7 s with 2), and the same on the hypertable (1.0 s once `timescaledb.enable_chunkwise_aggregation` is off for the query).
+- Analytics: ranking every shiny by perfect IVs and IV total took 1.9 s cold through the shiny-only index at 100 M rows; a grouped query over all 100 M rows took 4.9 s with 2 workers.
+
+## Execution
+
+Decided by the owner on 2026-12-10.
+
+- **Go-ahead.** The whole plan is to be implemented.
+- **One feature branch per phase**, run through [the feature workflow](../specs/feature-workflow.md) by the orchestrator session. The owner merges each feature to `main`.
+- **The tasks below are a proposal.** The orchestrator decides the tasks and their scope and may create more or fewer. What binds is each phase's outcome, the "Decisions" table, the target layout, the module table and the measures table.
+- **Target review.** The session that wrote this plan reviews each feature branch against those targets and sends the orchestrator what is missing and what to improve. This is on top of the per-task PR reviews, not in place of them.
+- **QA.** When to run emulator QA and what to run is argued out between the orchestrator and the plan session, per feature. A full regression QA runs once at the end, on the final tip.
+- **Fail forward.** No dry run or prototype. When something turns out wrong, it is fixed with new commits and the lesson is recorded here; commits are not reverted.
+- **Feature freeze.** No new feature work starts until this plan is complete. Bug fixes branch from the latest version tag.
+- **Afterwards.** When the refactors are done, the repo is swept and reviewed again against the goal. The owner reviews any further proposed changes at that time.
+
+## Phases
+
+Order: 1, 2, 4, 3, 5, 6. Checks first, then the old examples those checks flag, then the layout moves, then the deeper modules on the new layout, then verification tooling and instruction files, then query speed.
+
+Sizes on tasks (S, M, L) are relative only and say nothing about duration.
+
+### Phase 1: Checks on, as warnings, with baselines
+
+Outcome: every rule below runs in `ci-local.ps1` and reports. Nothing fails yet except new violations where a baseline exists. Rule IDs and messages are in "Rules and their messages".
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 1.1 | `.editorconfig` and analyzer settings | Root `.editorconfig` and `Directory.Build.props`; SDK analyzers on; IDE0130 (namespace matches folder) and CA1031 (general catch) as warnings; record the warning count as the baseline | none | S | Build output lists the baseline count | Noisy build output |
+| 1.2 | Banned-API list | `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `BannedSymbols.txt` for R1, R2, R5, R6; folder exemptions in `.editorconfig`; warnings | 1.1 | S | Each banned symbol reports with its message | Nothing at warning level |
+| 1.3 | Namespace-dependency check | Trial NsDepCop on net10: can it express R9 to R12 and the folder order of R19, including a child folder ranked above its parent's siblings (`Games/Hgss` above `BotEvents`), and carry our messages? If yes, add it with today's crossings as the baseline. If no, fall back to a Roslyn-based xUnit test over the compiled symbols, not a scan of `using` lines | 1.1 | M | A new cross-folder reference fails the build with the rule's message | A wrong baseline blocks unrelated PRs |
+| 1.4 | Repo-rules test | One plain xUnit file: no QA reference in deployable projects (R4); package allowlist (R7); no `#pragma warning disable` or `eslint-disable` outside generated code (R16); flavor-named files live under `Games/<flavor>/` (R13); every command named in `AGENTS.md` and the agent files exists (R14). Each with a shrinking baseline | none | S | Test passes on `main` and fails on a planted violation | False positives on file names |
+| 1.5 | ESLint for dashboard and QA | Typed linting and `noImplicitAny: true` for the dashboard; a tsconfig and ESLint config for `ShinyBotHunter.Qa/dashboard`; R8 and R15 as warnings; add both to `ci-local.ps1` | none | M | `npm run lint` reports in both projects | About 230 QA findings to baseline |
+| 1.6 | Comment baseline | Repo-rules test records each file's comment-line count (R17) and reports the pattern bans (R18) as warnings | 1.4 | S | The baseline file exists; adding a comment line to any file fails the test | A baseline that is tedious to update; kept to one generated file |
+| 1.7 | Correct the instruction files | Remove `qa select --changed`, the "when it exists" conditionals and the stale CI sentence; add DPPt to the architecture doc | none | S | R14 passes with no baseline | Nothing |
+
+### Phase 2: Clean up the old examples
+
+Outcome: each pattern in the ranked table is gone and its rule is switched from warning to error in the same PR. Any task that replaces a timed wait with a gate is checked on the emulator before merge.
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 2.1 | Dead bits | F20: nested solution file, stale `<Folder>` items, commented-out code, unused usings; each TODO becomes an issue or goes; delete `PokemonDashboard/Requirements.md` and `PokemonDashboard/docs/MULTI_WINDOW_EXECUTION_PLAN.md` | 1.1 | S | Net negative lines; build clean | Nothing |
+| 2.2 | Catches | `ex.Message` to the exception object at 19 sites; bare `catch { }` kept only around dispose; remove the whole-body catch in `ShinyStarterEvent.cs:108` and `MultiShinyHunterEvent.cs:144` | 1.1 | S | CA1031 is an error outside its exemptions | Faults that were hidden now surface |
+| 2.3 | Generic wait primitive | `GameStateWait.UntilAsync` and `PressUntilAsync` take any read function; delete the 4 copies (`HgssEggHatch`, `HgssStaticStart`, `RunEncounterEvent`); convert the remaining loops one file per PR | 1.2 | L, split per file | No wait loop outside `Games/GameStateWait.cs` and the emulator launch and exit code | Timing of every converted wait |
+| 2.4 | Gated save, launch and soft reset | Save returns when the save counter moves; launch returns when memory is readable; soft reset returns at the title screen. The launch stagger and the shutdown waits move out of the events into the launch and exit code, the one place besides the primitive where a delay is allowed. Apply to the HGSS starter hunt in place, then eggs, static, Wishmaker. Remove each sleep only after an emulator run without it | 2.3 | M per hunt | Ranks 5, 6, 8, 10 are zero; R1 is an error | A lost save if a sleep was load-bearing |
+| 2.5 | Controller errors | One exception filter maps `ArgumentException` and `InvalidOperationException` to a 400 with the message; remove the 12 catches; settle one error shape | none | S | Controllers contain no catch | Dashboard code that reads the error body |
+| 2.6 | One config loader | The 6 `Load` copies call one loader (meets the three-call-site rule) | none | S | One `JsonSerializerOptions` for event configs | Nothing; covered by the config tests |
+| 2.7a | Logging setup | Two modes read from `appsettings.json`: development writes to the console with the built-in JSON console formatter; production writes dated files to the configured directory through a small hand-written `ILoggerProvider` (about 80 lines). Both write one JSON object per line with the same fixed fields (level, event, emulator, flavor) | none | M | Both modes run; the guide's configure page documents the two settings | Losing log lines on a crash if the file is not flushed |
+| 2.7b | Convert to `ILogger` | Replace the 385 `Console.Write` lines, one folder per PR; update the QA line matchers in the same PR as the folder they read; then R5 is an error | 2.7a | L by line count, mechanical | No `Console.Write` outside `Generators/` | QA specs that match backend output lines |
+| 2.8 | QA shared helpers | `sleep`, `readParty`, `readTile`, `waitForLine`, database helpers and the backend client move to `driver.ts`; the 12 `waitForTimeout(2000)` become a poll | 1.5 | M | R15 is an error | Only provable by running the QA specs |
+| 2.9 | Comment reduction | One folder per PR, comments only, no code edits. Everything goes except the keep-list in "Comments" below; each kept comment is cut to one or two lines. The PR regenerates the ratchet baseline downward. Then R18 is an error | 1.6 | L by line count, split per folder | Comment lines are at or under half of today's count; R17 and R18 hold | A dropped comment that held a real memory fact; mitigated by the keep-list and by moving long provenance into the research doc it came from |
+| 2.10 | `GameState` construction | The 5 `= null!` properties become `required` | none | S | A half-built `GameState` does not compile | Test code that builds partial states |
+
+### Phase 3: Deepen the modules
+
+Outcome: each module in "Module design" has the small surface that section gives it. Shared code asks a flavor a question and gets an answer; a hunt cannot send a raw press, read an address or reach for a service it did not declare. This phase runs after Phase 4, so each refactor happens in the module's final home.
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 3.0 | Design the game session surface | A short spec for D1: the gated operations every hunt gets, each flavor's session type and its questions, how a flavor event receives its flavor's type, how `FakeBot` and `FakeMemoryClient` stand in. Reviewed by the owner before 3.1 | Phase 4 | S, a doc | The spec lists every one of the 43 downcasts and 22 raw-press files with the operation that replaces it | Getting the surface wrong costs every later task |
+| 3.1 | Game session surface, reads | D1 for questions: for each downcast, the question moves to the flavor's session type or reader and is implemented per flavor. `HgssNavigatorEvent` first (12 sites) | 3.0, 2.3 | L, split per event | Zero downcasts; R10 and R11 are errors | Rates, navigation and battle reads per flavor |
+| 3.2 | Game session surface, actions | D1 for presses: hunts receive gated operations (press until, save, soft reset, walk). Raw `RunMacroString`, `Tap`, `Hold` and raw memory reads are callable only from `Games/` and `Emulators/`; `IBot` no longer exposes them to hunts | 3.1 | L, split per event | R2 is an error | Any event still relying on an ungated press |
+| 3.3 | Timing owned by the module | Where a gate exists, delete the matching `...Ms` setting and its JSON key; update the guide page for each config | 2.4 | M | Only poll intervals and deliberate display times remain as settings | A machine that depended on a tuned value |
+| 3.4 | Mongo behind stores | The files outside `Persistence/` and `Pokedex/` that use the driver go through a store, following `StarterHuntStateStore` | none | M | R12 is an error | Query shapes; needs the dev database |
+| 3.5 | Split `GameState` | D2: a small run record for every hunt; the wild loop's fields move to a state owned by `BotEvents/WildEncounter/` | 3.1 | M | The record every hunt receives has about 6 members | Resume after a parked shiny reads this state |
+| 3.6 | Split `BotService` | D3: start methods and refusals beside their hunts; plan operations to `Plans/`; anchors and trees to `Milestones/`; slot control stays | 4.7 | L, one group per PR | `BotService` is about 300 lines; the registry's start delegate no longer takes a `BotService` | The single lock that orders slot changes must still cover every start |
+| 3.7 | Constructor dependencies | D4: events and flavor parts take what they need in the constructor | 3.5, 3.6 | M | No `IServiceProvider` below `BotControl/` | `Startup` registrations; a missing registration fails at start, which `ServiceRegistrationTests` catches |
+| 3.8 | Operator output, if still needed | D5 | 3.7 | S | Decided from the measures after 3.7 | Nothing |
+| 3.9 | Measure and revise | Re-run the measures in "How we will know it worked"; rework any module whose number did not move | 3.7 | S | The table's targets are met, or the plan says why not | Nothing |
+
+### Phase 4: Layout moves and one dependency direction
+
+Outcome: every backend folder has a place in one order, nothing points backward, and the folder names say what is in them. `Service/`, `Context/`, `Util/`, `Bot/`, `Scripts/` and `Tools/` are gone. Design, target tree, move map and the changes U1 to U10 are in "Source layout".
+
+How each task runs:
+
+- Moves are pure: no behaviour change in the same PR, one area per PR, `ci-local.ps1` green after each.
+- A move PR is two commits: `git mv` alone (C# still builds, since it ignores folders), then the namespace and `using` changes.
+- A code change from the U list is its own PR, before the move that needs it.
+- Every PR removes lines from the R19 baseline and adds none.
+- Each move PR updates what "What a move PR must update" lists, and checks that EF reports no pending model change.
+
+Sequence: this phase needs only the dependency rule from task 1.3 and runs before Phase 3, so every refactor in Phase 3 happens in the module's final home. The last backward references close with task 3.1. The measures in "How we will know it worked" are taken before this phase starts and again when it ends.
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 4.1 | Small untangling changes | U1 to U5 and U8: move pure functions and types to the folder they belong to; pass `RouteSearch` its addresses; delete the duplicate `MapLookup` | 1.3 | S each, 6 PRs | The 11 references they cover are off the baseline | U5 moves Mongo document classes: names must not change |
+| 4.2 | The bottom of the order | `GameIdentity/` created; `Context/` and `Util/` dissolved; `Direction`, `GraphService`, `BoulderData` into `Pathfinding/`; `RateInputs` into `Milestones/` | 4.1 | M | `Context/` and `Util/` are gone; `GameFlavor` is no longer in `Macro/` | `GameFlavor` is used in about 70 backend files and 37 tests, so this is the widest `using` change |
+| 4.3 | `Service/`, the low half | Files to `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/` and `Dashboard/`, with the file splits the move map names (`BotDtos.cs`, `IElectronClient.cs`, `GamePhase`, the state records) | 4.2 | M, one target folder per PR | Those six folders match the target tree | Splitting a file that holds stored documents: class names must not change |
+| 4.4 | `Games/` becomes the running game | `Bot/` merged in; `IPointerService` and `PokemonStateReader` in; the hunt contracts moved down from `BotEvents/`; the Gen 4 parsers in, renamed; U6 | 4.3 | M | `Bot/` is gone; `Games/` no longer uses `BotEvents/` | The rename of the two parsers touches both flavors' profiles |
+| 4.5 | Flavor folders | Address tables, rates, save files and flavor events into `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/`, one flavor per PR. The six unprefixed HGSS events gain the `Hgss` prefix in a separate commit; none is a stored document, and the registry's event names are strings that do not change | 4.4, U8 | M each | R13 passes with no baseline; no flavor uses another | `Startup` registrations, test usings, guide headers, docs that name the old class names |
+| 4.6 | Shared hunts grouped | `BotEvents/WildEncounter/`, `StarterHunt/`, `Plans/`; request records to the `BotEvents/` root; `BotEvents/Factories/` removed | 4.5 | M | `BotEvents/` holds only hunts that run on more than one flavor | Plans: `Plan` is a stored document, name unchanged |
+| 4.7 | `BotControl/` | The rest of `Service/` plus the event registry; U7 first, so events no longer hold a `BotService` | 4.6, U7 | M | `Service/` is gone; nothing below `BotControl/` uses it | U7 changes how the dashboard refresh is triggered: check the cards still update on a real run |
+| 4.8 | `Generators/` | `Scripts/` and `Tools/` merged; `CustomLoadZoneMappings` in | 4.2 | S | R9 is an error; the name no longer collides with the root `Scripts/` folder | `Startup`'s setup-command check; guide pages that name the switches |
+| 4.9 | Dashboard and QA names | Four admin tab files into `components/admin/`; `PhaseEditorTab` renamed `MilestoneEditorTab`; about 10 QA specs renamed to fit their prefix | none | S | Every admin tab is in one folder; a QA prefix selects a whole area | Docs that name the old files (about 12) |
+| 4.10 | Thin controllers | U10 | 4.6, 4.7 | M | `PhaseMetadataController` holds routing and mapping only | The moved validation is tested through the controller today |
+| 4.0 | Measuring script | One script that produces the measures in "How we will know it worked" from the compiled code; run once now for the baseline | 1.3 | S | Today's numbers are in the plan | Nothing |
+| 4.11 | Close the order | With task 3.1 done (U9), the R19, R10 and R11 baselines are empty and the rules become errors | 3.1, 4.7 | S | A backward reference fails the build | Nothing |
+
+### Phase 5: Verification tooling, instruction files and automation
+
+Outcome: an agent can check its own work further than the unit tests, and the prose shrinks to what cannot be checked.
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 5.1 | QA entry point | `Scripts/qa.ps1` lists scenarios, selects by changed area, runs one or the selected set; a README in `ShinyBotHunter.Qa/dashboard`; `AGENTS.md` names this command | 2.8 | M | An agent can run the right scenarios from one command | Nothing |
+| 5.2 | `api.ts` contract test | A test compares the C# response records with `types/api.ts` by property name | none | M | Renaming a C# property fails the test | False positives on naming |
+| 5.3 | Backend smoke test | A script brings up Postgres and Mongo in Docker, starts the backend against them with no emulator, calls the read endpoints and tears everything down. It refuses to start if either address is not local, so it can never reach the production Mongo | 2.7a | M | `ci-local.ps1 -Smoke` passes on the dev PC | Needs Docker running; image pulls on first run |
+| 5.4 | Instruction file layout | Per "Instruction files" below; principles 2.5, 2.9 and 2.10 updated for the comment and logging decisions | Phase 4 | S | Root file is about 40 lines; nested files follow the new tree | An agent missing a rule that moved |
+| 5.5 | Skills | `qa-run`; the feature-workflow loop as a skill the orchestrator loads | 5.1 | S | Both load on demand | Nothing |
+| 5.6 | Hooks and reviewer | A stop hook runs the fast checks; the `pr-reviewer` checklist drops every item a rule now covers | Phases 1 to 3 | S | Reviewer checklist lists only judgement items | Slower turns |
+
+### Phase 6: Query speed (independent of phases 1 to 5)
+
+Outcome: the first counts load of a game takes milliseconds and stays flat as the encounter table grows; the encounter table is read only for the since-last-shiny counts, the per-hour rate and analytics.
+
+| # | Task | Details | Depends on | Size | Done when | What could break |
+|---|---|---|---|---|---|---|
+| 6.1 | Measure production | Log the four steps of the cold load separately. Read, without changing anything, production's chunk count, whether old chunks are vacuumed (`Heap Fetches` in `EXPLAIN (ANALYZE, BUFFERS)`), and `max_parallel_workers_per_gather` | none | S | The 39xx ms is split by step on a real cold start | Nothing |
+| 6.2 | Monthly chunks | One migration: `set_chunk_time_interval` to one month, then `merge_chunks` per calendar month for the existing chunks; the entity's `ChunkTimeInterval` becomes `"1 month"`. Run with the bot stopped, since the merge locks the table | none | S | Chunk count is one per month; row count unchanged | A long lock if run with the bot up |
+| 6.3 | Shiny-only index | Partial index on (`Game`, `Milestone`, `GameFileName`, `Timestamp` descending) where `IsShiny` | none | S | The index exists; shiny analytics use it | Nothing; under 1 MB |
+| 6.4 | Progress query without a full pass | `GetPhaseProgressAsync` finds each file's last encounter and last shiny by index lookup and counts only the rows after the last shiny. Same result shape | 6.3 | S | Returns the same rows as the current query on a copy of production data | A semantic slip in the Held case; covered by the equality check |
+| 6.5 | Counts table | New table `encounter_counts`: key (`Game`, `Milestone`, `GameFileName`, `FormCode`, `Species`), columns `Encounters` and `ShinyEncounters`. The migration creates and fills it from the encounter table. `PostgreSQLEncounterDao.ProcessAsync` adds each batch to it with an upsert in the same transaction as the encounter insert. `GetCountsAsync` reads it. `BuildGameCache` and everything above it are unchanged: the table holds the rows that query returns today | none | M | Cold load reads the table; a killed backend never leaves the two out of step | A write path that bypasses the upsert; mitigated by 6.6 |
+| 6.6 | Rebuild and check | A setup command rebuilds the counts beside the old ones and swaps them in one transaction. At startup a background check compares the table with the raw rows and logs an error naming the rebuild command on any mismatch | 6.5 | S | A hand-made mismatch is logged; the rebuild clears it | Check time grows with the table: about 20 s cold at 100 M rows, in the background |
+| 6.8 | Warm the counts cache at startup | The backend loads each game's counts when it starts, so the first card never waits. Marginal once 6.5 is in; a few lines | none | S | The first card after a restart shows counts at once | A slower start if the load is slow, which 6.2 to 6.5 remove |
+| 6.7 | Docs | Count queries spec, the persistence section of the system overview, the guide's data, updating and versions pages | 6.2 to 6.6 | S | Docs describe the counts table and the migration | Nothing |
+
+Order: 6.1 first; 6.2 to 6.4 fix today's wait on their own; 6.5 and 6.6 make it flat. The since-last-shiny counts stay a query on the raw rows, not stored state.
+
+Not planned, with the condition that would change it:
+
+- A continuous aggregate. Not needed with the counts table.
+- A plain table in place of the hypertable. Monthly chunks keep time-range pruning and leave columnar compression available; revisit only to remove TimescaleDB altogether.
+- The compact counts index. It only speeds the rebuild and the check (20 s to 2 s at 100 M rows) for 0.7 GB; add it if that time becomes a nuisance.
+- Raising parallel workers. Not needed once totals leave the encounter table.
+
+## Rules and their messages
+
+The message is what an agent reads at the moment it breaks the rule, so each one names the problem and the alternative.
+
+| ID | Rule | Mechanism | Allowed in | Draft message |
+|---|---|---|---|---|
+| R1 | No `Task.Delay` or `Thread.Sleep` | Banned API | `Games/GameStateWait.cs`; the emulator launch and exit code in `Emulators/` | "A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc." |
+| R2 | No raw `RunMacroString`, `Tap`, `Hold`, `HoldFrames` | Banned API | `Games/<flavor>/`, `Emulators/`, the press primitive | "A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260)." |
+| R3 | No general or empty catch | CA1031 | dispose paths in `Emulators/` and `Bot/`; the runner's keep-alive loop | "Catching everything hides the bug. Catch the type you can handle, or log the exception object (not ex.Message) and rethrow." |
+| R4 | No deployable project references QA code or cheats | Repo-rules test | none | "{file} references ShinyBotHunter.Qa. QA forces a shiny inside the emulator so production code sees a real one; no QA switch lives in shipped code." |
+| R5 | No `Console.Write` | Banned API | `Generators/`, `Program.cs` | "Log through ILogger so the line reaches the console in development and the log directory in production. Console output is lost in production." |
+| R6 | No `Task.Result`, `Task.Wait`, `GetAwaiter().GetResult()` | Banned API | none | "Blocking on async can stall the bot loop. Await it." |
+| R7 | Packages come from an allowlist | Repo-rules test | the allowlist file | "{package} is not on the allowlist. Say what the code looks like without it. If it is needed, add it here and to docs/decisions/global.md." |
+| R8 | Dashboard calls the backend through one client | ESLint restricted syntax | `services/apiClient.ts`, `src/main/` | "Call the backend through services/apiClient.ts so URLs and error handling live in one place." |
+| R9 | Nothing references `Generators/` | Namespace check | none | "Generators are offline tools. Runtime code that needs {type} should own it; move the type out of Generators/." |
+| R10 | Flavors do not reference each other | Namespace check | none | "{file} in Games/{A} uses Games/{B}. Flavors are independent. Move the shared part to Games/ or the profile." |
+| R11 | Nothing below the flavor folders in the order names a flavor type | Namespace check | `Startup.cs`, `BotControl/`, `Controllers/`, `Generators/` (all above the flavors) | "{file} names {type}. Shared code must work for every flavor: add the question to the flavor's reader or profile and implement it per flavor." |
+| R12 | `MongoDB.Driver` only in `Persistence/`, `Pokedex/`, `Generators/` and store files | Namespace check | those three, and files named `*Store.cs` or `*Dao.cs` | "Go through a store so collection names and document shapes have one owner." |
+| R13 | A file named `Hgss*`, `Rs*`, `Dppt*`, `Gen3*` lives under `Games/<flavor>/` | Repo-rules test | none | "Flavor-specific code belongs in Games/{flavor}/ so the next flavor has one place to look." |
+| R14 | Commands named in instruction files exist | Repo-rules test | none | "{file} tells agents to run '{command}', which does not exist. Fix the instruction or add the command." |
+| R15 | QA specs use shared helpers and polls | ESLint | `driver.ts` | "Import this from driver.ts. A fixed wait passes on a fast day and fails on a slow one; poll the state with expect.poll." |
+| R16 | No `#pragma warning disable` or `eslint-disable` | Repo-rules test | EF-generated `Migrations/` | "Suppressing a rule hides the problem it found. Fix the code, or if the rule is wrong here, change the rule's exemption list in a PR that says why." |
+| R17 | A file's comment-line count may not rise | Repo-rules test with a generated baseline | new files get a small allowance | "{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead. If the comment records a memory fact, a measured value or how a field is protected, keep it to one line and raise the baseline in this PR." |
+| R19 | Folders depend in one direction, following the order in "Source layout" | Namespace check, with the order table as data | `Startup.cs`, `Program.cs` | "{file} in {A} uses {type} from {B}, which sits later in the order. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order." |
+| R18 | No requirement or issue IDs, section banners, or history words in comments; no XML docs on non-public members | Repo-rules test | none | "Comments describe what is true now. History and requirement links belong in the PR and the spec; git blame finds them. Remove '{match}'." |
+
+Already enforced and leaving the prose: "never lock across an await" is a compiler error in C#.
+
+## Comments
+
+Target: at most half of today's comment lines after task 2.9, and falling after that.
+
+Keep-list (confirmed 2026-12-10), each kept to one or two lines:
+
+| Kept | Why it cannot be code |
+|---|---|
+| Game memory facts | What an address or byte value means and where it was observed. Long provenance moves to the research doc; the code keeps one line. |
+| Measured values | Why a constant is that number when it was measured on the emulator. |
+| How a shared mutable field is protected | Principle 2.9. One line at the declaration. |
+| A non-obvious why | A short reason the code is not the obvious version. |
+
+Everything else goes: comments that restate the code, section banners, history and changelog narration, requirement and issue IDs, XML docs that repeat the member name, and any comment that justifies a workaround. If a workaround needs a comment to defend it, the workaround is the thing to fix.
+
+Held down by R17 (the count per file can only fall) and R18 (the recognisable bad kinds are banned outright).
+
+## Module design
+
+Added 2026-12-10. The owner's direction: reorganisation is not only moving files; where a module or submodule has to be refactored to be well organised, refactor it. So the folders in "Source layout" are the homes, and this section says what each module is: the small surface other code uses, and what it hides. A folder rule cannot see a tangle inside one folder, so the surfaces are what make the layout real.
+
+### What the measurements say
+
+| Finding | Evidence |
+|---|---|
+| `IBot` hides nothing | It inherits the three emulator client interfaces and hands out the profile, the address table and both readers. `bot.RunMacroString` is called from 22 files, `bot.Addresses` from 18, `bot.Profile` from 15, `bot.State` from 19. This is where the 43 flavor downcasts come from: an event is given a general bot and casts its way to the flavor |
+| `GameState` is the wild hunt's state under a shared name | 33 public members. About 6 are general (the status stack, the bot, the target, the milestone, the found Pokémon). The rest belong to the wild loop and its battle and navigation steps: start tile and facing, navigation path, switch slot, train type, battle mode. Every hunt receives all of it |
+| `BotService` is five jobs | 1,520 lines, 72 methods. Slot control (launch, run, cancel, resume); a start method and its refusals for each hunt; plan create, rename and delete; milestone anchors, trees and listings; the action catalogue and its schema |
+| Events find their dependencies at run time | 99 `GetRequiredService` calls; 11 event files take an `IServiceProvider`. What an event depends on is not visible in its constructor, to a reader or to a rule |
+| Events talk to the operator through five services | `ShinyAlertService` (10 event files), `DiscordBotService`, `PickupTally`, `AdminService.FollowHuntAsync`, the SignalR hub |
+| `PhaseInfoService` is three things | The saved-goal store, the live rate inputs per game file, and static goal-seeding helpers |
+
+### The modules
+
+| Module | Home | Surface other code uses | What it hides |
+|---|---|---|---|
+| Game identity | `GameIdentity/` | Flavor, console, ROM info lookup | ROM header parsing, the game-code table |
+| Emulator | `Emulators/` | Launch, send input, read memory | HTTP, retries, window placement, Dolphin's pad and memory mapping |
+| Game session | `Games/` | For a hunt: where the game is (`State`), where the player is (`Overworld`), the party and battle, and gated actions: press until, wait until, save, soft reset, walk a route | The emulator clients, address tables, macro strings, poll timing. A hunt cannot send a raw press or read a raw address |
+| Flavor | `Games/<flavor>/` | The flavor's own session type with that flavor's questions (Repel steps, start menu, easy-chat, clock), its profile, its events | Addresses, save layout, menu geometry |
+| Hunt contract | `Games/` | `IBotEvent`, and a small run record: status stack, game session, target, milestone, a refresh callback | Nothing; it is deliberately small |
+| Wild encounter | `BotEvents/WildEncounter/` | Start a wild hunt from a request; the wild hunt's own state | The seek, battle, heal and Pickup loop; which flavor part runs each step |
+| Starter hunt | `BotEvents/StarterHunt/` | Start a starter hunt from a request; resume | Waves, copies, save files, its Mongo state |
+| Plans | `BotEvents/Plans/` | Plan store, validation, the rule that picks a step | The Mongo collection |
+| Hunt control | `BotControl/` | Start, cancel and resume what runs on a slot; the action catalogue | The slot gate and map, the runner, launch ordering |
+| Encounter log and counts | `Persistence/` | Record an encounter or a catch; counts for a game | Postgres, Mongo, the write queue, the cache, the counts table |
+| Pokedex | `Pokedex/` | Species, form, gender, move lookups; best move | Mongo documents, the damage calculator's script engine |
+| Maps | `Pathfinding/` | A route between two places as walkable steps | Map files, the graph, both searches |
+| Milestones and goals | `Milestones/` | Encounter data and shares; saved goals; what is still needed | Data files, rate maths, the goal store |
+| Operator output | `Dashboard/`, `Discord/` | Report a shiny, a stop, Pickup items, a state change | SignalR, Discord, dashboard config |
+
+### The refactors this needs
+
+Each keeps behaviour the same. Unlike the moves, each needs an emulator run for the hunts it touches.
+
+| ID | Refactor | What changes | Replaces or extends |
+|---|---|---|---|
+| D1 | The game session surface | `IBot` stops inheriting the emulator clients for hunt code. Hunts get gated operations only. Each flavor has its own session type carrying that flavor's questions; a flavor's events are given that type directly, so there is nothing to downcast. Shared events get the general session and can ask only what every flavor answers | Tasks 3.1 and 3.2, designed as one. Makes R2, R10 and R11 structural instead of policed |
+| D2 | Split `GameState` | A small run record for every hunt; the wild loop's fields move to a wild-hunt state owned by `BotEvents/WildEncounter/` | New |
+| D3 | Split `BotService` | Slot control stays (roughly 300 lines). Each hunt's start method and its refusals move beside that hunt, and the registry entry points there instead of at `BotService`. Plan operations go to `Plans/`; anchors, trees and listings to `Milestones/`; the catalogue stays in `BotControl/` | Extends U7 and U10 |
+| D4 | Constructor dependencies | Events and flavor parts name what they need in their constructor; no `IServiceProvider` below `BotControl/` | New. Lets the dependency rule see real dependencies |
+| D5 | One operator-output surface for hunts | Hunts call one class to report a shiny, a stop, Pickup items or a refresh, in place of five services | New. Lowest priority; do it only if D1 to D4 leave the five calls looking scattered |
+| D6 | Split the three-in-one files | `PhaseInfoService` (store, live rate inputs, seeding), `BotDtos.cs`, `IElectronClient.cs`, `Constants.cs` | Already in the move map as splits |
+| U1 to U10 | The small untangling changes | As listed in "Source layout" | Unchanged |
+
+### How we will know it worked
+
+The owner's point: we cannot be sure in advance that this reorganisation is enough, so measure, do it, and measure again. These numbers are produced by one script from the compiled code, run before the work starts and after every phase.
+
+| Measure | Today | Target |
+|---|---|---|
+| Top-level folders in a dependency cycle | 15 of 17 | 0 |
+| References that point backward in the order | not yet measured on the target tree by the compiler; 25 by the text graph after moves | 0 |
+| Flavor downcasts in shared code | 43 | 0 |
+| Files outside `Games/` and `Emulators/` that send a raw press | 18 | 0 |
+| Files outside `Games/` that read `bot.Addresses` | 17 | 0 |
+| Public members on the record every hunt receives | 33 | about 6 |
+| `BotService` lines | 1,520 | about 300 |
+| `GetRequiredService` calls below `BotControl/` | about 95 | 0 |
+| Type-level cycles inside `Games/` | not yet measured | measured, then decided |
+
+After Phase 4 and again after Phase 3, the script is re-run and the plan is revised against what it shows. If a number has not moved the way the design expects, that module's design is wrong and is reworked before more is built on it.
+
+## Source layout
+
+Rewritten 2026-12-10 after the owner asked for a harder look and for no cyclic dependencies. Six read-only reviews covered `Service/`, the `Games`/`BotEvents`/`Bot` knot, every event file, the low-level folders, what a move touches outside the moved files, and the dashboard, QA and test trees. Their claims were spot-checked against the source, and the target tree below was run through a class-level dependency graph of the backend (190 files, about 1,300 file-to-file references, built from declared type names; it can miss a type reached only through `var` or a fully qualified name).
+
+### How the code is organised today
+
+By technical layer (`BotEvents`, `Service`, `Persistence`, `Controllers`) with one feature-style seam, `Games/<flavor>`, half applied.
+
+| Feature | Files that mention it | Directories | Findable from folder names alone? |
+|---|---|---|---|
+| Headbutt | 76 | 16 | No; only by the `Headbutt*` file prefix |
+| Pickup | 73 | 20 | No |
+| Starter hunt | 40 | 11 | Partly (`Games/Dppt`) |
+| Wishmaker Jirachi | 36 | 15 | No |
+
+Counts are from 2026-12-08 and include tests, QA specs and dashboard files.
+
+### Dependency cycles today
+
+- 15 of the 17 top-level backend folders are in one cycle when measured by type usage. Only `Controllers` and `Discord` are outside it.
+- 21 pairs of folders use each other in both directions. The backward direction is small each time: `BotEvents` uses `Service` from 27 files and `Service` uses `BotEvents` from 5.
+- Causes, in order of weight:
+  - `Service/` is five different layers in one folder: game identity (`RomInfo`), Pokémon metadata, per-flavor address tables and save readers, dashboard and Discord push, and the hunt orchestration (`BotService`).
+  - About eight small types are declared too high: `GameFlavor` (in `Macro/`), `ConsoleType` (`Context/`), `RomInfo` and `RomVersion` (`Service/`), `Direction` and `RateInputs` (`Games/`), `IPointerService` (`Service/Pointers/`), `EventState` (`BotEvents/`).
+  - One real type-level cycle: `IBot.Profile` returns `GameProfile`, whose factory delegates return `IBotEvent<GameState>`, and `GameState.Bot` is an `IBot`. No file move breaks it while those types sit in three folders.
+  - Events hold a `BotService` (`GameState.BotService`) almost only to ask it to refresh the dashboard.
+  - Shared events name flavor types: `OrchestratorEvent` and `RunEncounterEvent` name `HgssPointerService`, `RsPointerService`, `HgssFieldSystemStateReader` and `HeadbuttEncounterEvent`.
+- Only a few events are truly shared: the wild loop (4 files), the soft-reset starter hunt (6 files) and the hunt contracts. Six unprefixed events are HGSS-only in practice.
+
+### The design: one direction
+
+Every folder has a place in one order. A folder may use folders above it in this table and nothing below it. The build fails on a reference that points the other way (rule R19).
+
+| # | Folder | Holds | New? |
+|---|---|---|---|
+| 1 | `GameIdentity/` | Which game a file is: `GameFlavor`, `ConsoleType`, `RomInfo`, `RomVersion`, `RomInfoService` | New |
+| 2 | `Pokemon/` | Decoded Pokémon records and the parser contracts, battle and party state records, legality check, nature names | Existing |
+| 3 | `Macro/` | The macro YAML library, the command preprocessor, the recorder's encoder. `Macro/Configs/` stays here | Existing |
+| 4 | `Emulators/` | BizHawk and Dolphin transport and process control, `GameContext` | Existing |
+| 5 | `Persistence/` | Postgres, Mongo connection, the per-PC JSON files, the documents they store, the encounter write queue and counts cache | Existing |
+| 6 | `Pokedex/` | Species and move metadata: its documents, its store, `PokemonMetadataService`, the damage calculator | New |
+| 7 | `Discord/` | The Discord client and the shiny alert | Existing, was one file |
+| 8 | `Pathfinding/` | Map data, the route graph, both searches, `Direction`, the tile-kind constants | Existing |
+| 9 | `Milestones/` | Encounter data, rate inputs, saved goals and the picker, `PhaseInfoService` | Existing |
+| 10 | `Games/` | What a running game is and what a hunt must implement: `IBot`, `Bot`, `BotFactory`, `GameProfile`, the reader and address contracts, `PokemonStateReader`, `GameStateWait`, `GameState`, `IBotEvent`, `EventState`, `ITarget`, `IStarterHuntSteps`, the Gen 4 parsers shared by HGSS and DPPt | Existing |
+| 11 | `Dashboard/` | What is pushed to the dashboard: the SignalR hub and its client contract, dashboard config, encounter notifications, the Pickup tally | New |
+| 12 | `BotEvents/` | Hunts that run on more than one flavor, in `WildEncounter/`, `StarterHunt/` and `Plans/`, with the shared targets and request records at the root | Existing, three new subfolders |
+| 13 | `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/` | Everything for one flavor: address table, readers, save files, rates, profile, and that flavor's events. Flavors do not use each other | Existing |
+| 14 | `BotControl/` | What the Bot Control tab talks to: `BotService`, the event runner, the slot registry, the event registry, the action schema, the two dev tools | New |
+| 15 | `Controllers/` | HTTP boundary | Existing |
+| 16 | `Generators/` | Offline data generators and their command-line switches | New (was `Scripts/` and `Tools/`) |
+| | `Startup.cs`, `Program.cs` | Composition. May use everything; nothing uses them | Existing |
+
+Three points that are not obvious from the table:
+
+- **Flavor folders sit above the shared events.** `Games/` (row 10) is shared and low; `Games/Hgss/` (row 13) is high. A flavor folder uses the shared contracts and the shared hunts; nothing shared uses a flavor folder. Shared code reaches a flavor only through the `GameProfile` it was handed. This is what lets a flavor's events live beside its address table, which the owner asked for.
+- **The hunt contracts sit beside the profile.** `IBotEvent`, `GameState`, `EventState`, `ITarget`, `StarterHuntEntry` and `StarterHuntConfig` move down into `Games/`. That breaks the `IBot`, `GameProfile`, `IBotEvent`, `GameState` cycle without changing `GameProfile`, so the decision "the profile composes; it does not behave" stands. The alternative considered, splitting the event factories off the profile into a second per-flavor record, is about 300 lines across 17 files and needs a new decision.
+- **`Service/`, `Context/`, `Util/`, `Bot/`, `Scripts/` and `Tools/` are gone** when this is done.
+
+### Target tree
+
+```
+ShinyBotHunter/
+  Startup.cs  Program.cs  ApplicationSettings.cs
+  GameIdentity/  GameFlavor  ConsoleType  RomInfo  RomInfoService
+  Pokemon/       PokemonData  PersistPokemonData  IPokemonParser  IBattlePokemonParser
+                 BattlePokemon  PokemonState  LegalityService  nature names
+  Macro/         MacroRegistry  CommandPreprocessor  RecordedMacroEncoder  definitions  Configs/
+  Emulators/     BizHawk clients and launcher  GameContext  Dolphin/
+  Persistence/   MongoDb/  PostgreSQL/  AppearanceFile  SubscriptionsFile
+                 PokemonPersistenceService  dashboard config documents
+  Pokedex/       PokemonMetadata  MongoDbMetadataDao  PokemonMetadataService  SmogonDamageService
+  Discord/       DiscordBotService  ShinyAlertService  Interactions/
+  Pathfinding/   MapService  PathfindingService  RouteSearch  GraphService  Direction  tile constants
+  Milestones/    Milestone  MilestoneFile  HeadbuttTrees  Backfill  RateInputs
+                 Goal  GoalPresets  MilestoneRows  MilestonePicker  PhaseInfoService
+  Games/         IBot  Bot  BotFactory  GameProfile  GameProfiles  GameCapabilities
+                 IGameStateReader  IOverworldReader  IPointerService  GameSnapshot  GameScreen
+                 GameStateWait  PokemonStateReader  BattleOutcome
+                 GameState  IBotEvent  EventState  ITarget  IStarterHuntSteps
+                 StarterHuntEntry  StarterHuntConfig  Gen 4 parsers
+    Hgss/        pointer table, readers, rates, profile, easy-chat input, Primo password
+                 battle, level-up, navigator, headbutt, Pickup, plan, static, egg and legacy starter events
+    Rs/          pointer table, readers, rates, profile, save file, start menu, Gen 3 parser
+                 battle, navigator, Pickup and Wishmaker events
+    Dppt/        pointer table, reader, profile, save file, new game, starter steps
+  Dashboard/     ElectronHub  IElectronClient  AdminService  NotificationService  PickupTally
+  BotEvents/     AbstractBotEvent  BattleReadiness  EncounterParams  request records
+                 Target/ (ShinyTarget, NoTarget, PhaseTarget)
+    WildEncounter/   OrchestratorEvent  ChainedOrchestratorEvent  SpinEncounterEvent  RunEncounterEvent
+    StarterHunt/     MultiStarterHuntEvent  StarterHuntEvent  StarterSaveFiles
+                     StarterHuntGameState  StarterHuntStateStore
+    Plans/           Plan  MongoHuntPlanDao  plan validation
+  BotControl/    BotService  BotEventRunner  EmulatorSlotRegistry  EventRegistry  EventRegistration
+                 action schema  LocationService  MacroRecordingService
+  Controllers/
+  Generators/    PokeApiParser  Maps/  Milestones/  SetupCommands
+```
+
+93 of the 190 backend files change folder. The data folders (`Configs/Events/`, `Macro/Configs/`, `Phases/`, `Data/`) do not move.
+
+### Move map
+
+| Task | From | To |
+|---|---|---|
+| 4.2 | `Macro/GameFlavor.cs`, `Context/ConsoleType.cs`, `Service/RomInfo.cs`, `Service/RomInfoService.cs` | `GameIdentity/` |
+| 4.2 | `Context/GameContext.cs` | `Emulators/` |
+| 4.2 | `Util/Constants.cs`, split by member | `Pathfinding/` (tile kinds), `Pokemon/` (nature names), `Games/GameStateWait.cs` (poll interval) |
+| 4.2 | `Util/Overworld.cs` | `Games/` |
+| 4.2 | `Games/Direction.cs`, `Scripts/Maps/GraphService.cs`, `BoulderData` out of `Scripts/Maps/MapProcessor.cs` | `Pathfinding/` |
+| 4.2 | `Games/RateInputs.cs` | `Milestones/` |
+| 4.3 | `Service/BattlePokemonParser/BattlePokemon.cs`, `IBattlePokemonParser.cs`, `Service/LegalityService.cs`, `PokemonState` and `PokemonBattleState` out of `PokemonStateReader.cs` | `Pokemon/` |
+| 4.3 | `Persistence/MongoDb/PokemonMetadata.cs`, `PokemonFormMetadata.cs`, `MongoDbMetadataDao.cs`, `Service/PokemonMetadataService.cs`, `Service/SmogonDamageService.cs` | `Pokedex/` |
+| 4.3 | `Service/PokemonPersistenceService.cs`, `Service/INotify.cs`, the stored dashboard config types out of `IElectronClient.cs`, `GamePhase` out of `PhaseInfoService.cs` | `Persistence/` |
+| 4.3 | `Service/DiscordBotService.cs`, `Service/ShinyAlertService.cs` | `Discord/` |
+| 4.3 | `Service/PhaseInfoService.cs` | `Milestones/` |
+| 4.3 | `Service/ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs`, `PickupTally.cs`, the view records out of `BotDtos.cs` (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) | `Dashboard/` |
+| 4.4 | `Bot/Bot.cs`, `BotFactory.cs`, `IBot.cs`, `Service/Pointers/IPointerService.cs`, `Service/PokemonStateReader.cs` | `Games/` |
+| 4.4 | `BotEvents/IBotEvent.cs`, `GameState.cs`, `Target/ITarget.cs`, `StarterHuntConfig.cs`, `StarterHuntEntry.cs` | `Games/` |
+| 4.4 | `Pokemon/HgssPokemonParser.cs`, `Service/BattlePokemonParser/HgssBattlePokemonParser.cs` (both used by HGSS and DPPt; renamed `Gen4...` in the same PR) | `Games/` |
+| 4.5 | `Service/Pointers/HgssPointerService.cs`, `Milestones/HgssRates.cs` | `Games/Hgss/` |
+| 4.5 | (the six unprefixed events are renamed `HgssBattleOrchestratorEvent`, `HgssNavigatorEvent`, `HgssHeadbuttEncounterEvent`, `HgssPickupTakeEvent`, `HgssPlanEvent`, `HgssCreateSaveEvent` in a commit of their own, with their tests) `BotEvents/BattleOrchestratorEvent.cs`, `LevelUpFlow.cs`, `NavigatorEvent.cs`, `HeadbuttEncounterEvent.cs`, `PickupTakeEvent.cs`, `PickupConfig.cs`, `PlanEvent.cs`, `HgssStaticEncounterEvent.cs`, `HgssStaticStart.cs`, `StaticEncounterConfig.cs`, `HgssPrimoEggEvent.cs`, `PrimoEggConfig.cs`, `HgssTogepiEggEvent.cs`, `EggHuntConfig.cs`, `HgssEggHatch.cs`, `MultiShinyHunterEvent.cs`, `ShinyStarterEvent.cs`, `CreateSaveEvent.cs`, `Factories/HgssShinyStarterEventFactory.cs` | `Games/Hgss/` |
+| 4.5 | `Service/Pointers/RsPointerService.cs`, `Milestones/RsRates.cs`, `Service/Gen3SaveFile.cs`, `Service/RsStartMenuService.cs`, `Pokemon/Gen3PokemonParser.cs` | `Games/Rs/` |
+| 4.5 | `BotEvents/RsBattleEvent.cs`, `RsNavigatorEvent.cs`, `RsPickupTakeEvent.cs`, `WishmakerJirachiEvent.cs`, `WishmakerJirachiConfig.cs` | `Games/Rs/` |
+| 4.5 | `Service/DpptSaveFile.cs` | `Games/Dppt/` |
+| 4.6 | `BotEvents/OrchestratorEvent.cs`, `ChainedOrchestratorEvent.cs`, `SpinEncounterEvent.cs`, `RunEncounterEvent.cs` | `BotEvents/WildEncounter/` |
+| 4.6 | `BotEvents/MultiStarterHuntEvent.cs`, `StarterHuntEvent.cs`, `StarterSaveFiles.cs`, `StarterHuntGameState.cs`, `Service/StarterHuntStateStore.cs` | `BotEvents/StarterHunt/` |
+| 4.6 | `Milestones/HuntPlan.cs`, `Persistence/MongoDb/MongoHuntPlanDao.cs`, the plan validation in `PhaseMetadataController.cs:380-459` | `BotEvents/Plans/` |
+| 4.6 | `BotEvents/Factories/EncounterParams.cs`, the request records out of `BotDtos.cs` (`NewEventArguments`, `NewEventLegArguments`) | `BotEvents/` |
+| 4.7 | `Service/BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, the action schema left in `BotDtos.cs`, `Games/EventRegistry.cs`, `Games/EventRegistration.cs` | `BotControl/` |
+| 4.8 | `Scripts/PokeApiParser.cs`, `Scripts/Maps/*`, `Scripts/Milestones/*`, `Tools/SetupCommands.cs`, `Pathfinding/CustomLoadZoneMappings.cs` | `Generators/` |
+
+### Code changes the order needs
+
+Moves alone leave 25 backward references in 14 files (graph result on the target tree). Each is closed by one of these changes. None changes what a hunt does.
+
+| ID | Change | Backward references it closes | Size |
+|---|---|---|---|
+| U1 | `ApplicationSettings.MaxEmulatorsFor(ConsoleType)` moves to its caller, so the settings class names no project type | settings and `GameIdentity/` using each other | A few lines |
+| U2 | `RouteSearch` takes the two run-watch addresses and the hold macro as arguments, as `PathfindingService` already does | `Pathfinding` using `IPointerService` and `MacroRegistry` | 3 files |
+| U3 | Delete the duplicate `MapLookup` in `Scripts/Maps/MatrixProcessor.cs` | `GraphService` binding to a generator type | 1 file |
+| U4 | `PhaseTarget.FindMilestone`, `OrchestratorEvent.IsPhaseComplete` and `Plan.TimeOfDay` move onto `MilestoneRows`: all three are pure functions over milestone data | `Milestones` using `BotEvents` (4 references) | About 15 lines in 9 files |
+| U5 | `ShinyStarterGameState`, `ShinyStarterStates` and `StarterPokemonData` move from `MultiShinyHunterEvent.cs` to `Persistence/MongoDb/`, beside the base class that lists them. Class names unchanged, so stored documents are unaffected | `Persistence` using a concrete hunt | About 30 lines |
+| U6 | `StarterHuntEntry.From` (the validation that needs `PhaseTarget` and the request record) moves to `BotEvents/StarterHunt/`; the record stays in `Games/` | `Games` using `BotEvents` (2) | 1 method |
+| U7 | `GameState.BotService` becomes a refresh callback, which `BotEventRunner` already takes. `BotService.PartyFull` and `StaticEncounterRefusalAsync` move to the egg and static events that use them. `MultiStarterHuntEvent` stops resolving `BotService` from the service provider | Events using `BotService` (8) | About 10 files |
+| U8 | `PressConfirmedAsync` moves from `RsBattleEvent` to `Games/GameStateWait.cs`; `NavigatorEvent.FinishReturn` moves to the shared wild loop | `Games/Dppt` using `Games/Rs`, `Games/Rs` using `Games/Hgss` | 2 methods |
+| U9 | Already task 3.1: the flavor questions `OrchestratorEvent`, `RunEncounterEvent` and `PokemonStateReader` ask by naming flavor types go onto the flavor's reader or profile | Shared code using flavor folders (7) | In 3.1 |
+| U10 | Controller logic that belongs lower moves with its feature: the plan-name patch in `BotController.cs:56-62` to `BotService`; `LocationRows` and the tree validation in `PhaseMetadataController` to `Milestones/` | None; it keeps controllers thin once the folders exist | About 150 lines moved |
+
+### How it is enforced
+
+- **R19** carries the order table as data. A reference from a folder to one below it in the table fails the build, naming both folders.
+- **R10** and **R11** cover the flavor folders: flavors do not use each other, and nothing below row 13 names a flavor type.
+- **R9** keeps everything out of `Generators/`.
+- Each rule starts with today's backward references as its baseline. Every task in Phase 4 shrinks it; the baseline file can only lose lines.
+- Whether the checker can express a child folder ranked above its parent's siblings (`Games/Hgss` above `BotEvents`) is part of the task 1.3 trial. The fallback is the Roslyn-based test, which can.
+
+### What a move PR must update
+
+From the survey of everything outside the moved files:
+
+- `namespace` in each moved file and `using` lines across the backend. Also the alias and static forms a search for `using X;` misses: `using Route = ShinyBotHunter.Pathfinding.Route;` (2 files), `using static ShinyBotHunter.Service.PhaseInfoService;` (3 backend files, 2 tests), and `Service.Pointers.RsPointerService` written inline 8 times in `WishmakerJirachiEvent.cs`.
+- Tests: 461 `using` lines over 100 flat files, and 7 partly qualified names (`Pathfinding.MapService`, `Games.Dppt.DpptProfile`, `Milestones.Plan`).
+- The guide's `Derived from` headers: 272 path tokens on 18 pages. Two are already stale and get fixed on the way.
+- `docs/architecture/system-overview.md`, the repo map in `AGENTS.md`, `docs/engineering-principles.md`, the area globs in `docs/specs/qa-automation.md`, and three path comments in the dashboard's `types/api.ts`.
+- Not updated: decisions, research, reviews and finished plans. They are history.
+
+What must not change, and why it will not:
+
+| Thing | Depends on a namespace? |
+|---|---|
+| Mongo documents | No. No class maps or custom discriminators; the driver's default discriminator is the class's simple name. Classes are moved, never renamed, except the two Gen 4 parsers and the six HGSS events, none of which is stored |
+| Postgres schema | No. Table, key and index names are explicit. `Persistence/PostgreSQL/` and `Migrations/` do not move, so the entity name written in the EF snapshot stays true and `/version-bump` sees no migration change |
+| Routes, the SignalR hub path, config section, JSON names | No. All are literals or member names |
+| Data folder paths | No. All 14 path literals are relative to the working folder, not to the code file. `Macro/Configs/` stays where it is |
+| Log categories | Yes, in log text only. Nothing filters or parses on them |
+
+Check after each move PR: `dotnet ef migrations has-pending-model-changes` reports none.
+
+### Dashboard, QA and tests
+
+| Area | Verdict | Evidence |
+|---|---|---|
+| Dashboard top level | Leave | No file cycles; production imports form a clean order; `main` and `preload` import only `shared` |
+| Dashboard `components/` | Two targeted moves (task 4.9) | Four admin tab files (`WindowLayoutTab`, `DevModeTab`, `MacroRecordTab`, `LocationPanel`) sit outside `components/admin/`. The tab labelled "Milestone Editor" lives in `PhaseEditorTab.tsx`, so a search for "milestone" finds nothing |
+| Dashboard feature folders | No | Every feature traced crosses main, preload, shared and renderer; about 35 files and 120 import lines would move to fix no cycle |
+| QA specs | Leave flat; rename about 10 (task 4.9) | Specs are selected by file-name prefix, which Playwright already filters on. Ten names break their prefix (`dp-starter-rename`, `rs-training-codec`, the `hgss-*-walk` navigation specs) |
+| QA helpers | Already task 2.8, with more detail now | `static.ts` is the common module under a hunt's name; `sleep` is copied into 30 specs, `sha256` into 31, `readParty` into 14 |
+| Unit tests | Leave flat | 78 of 97 test files are found by the class name; the other 19 are named after a behaviour, which folders would not fix. Mirroring would move every test twice |
+
+### Left where it is, and why
+
+- The data folders, for the reasons above.
+- `Emulators/` stays one folder with `Dolphin/` inside. `BonusDisc.cs` stays there: `DolphinLauncher` uses it.
+- `Pathfinding/` keeps its name. `Maps/` would be more accurate, but the rename buys no dependency.
+- `Persistence/PostgreSQL/` and `Migrations/`, so the EF snapshot stays true.
+- `ShinyBotHunter.Tests/`, the dashboard tree apart from task 4.9, and the QA spec folder.
+
+### Is a full reorganisation worth it?
+
+Yes, of this kind. The earlier answer of "no" was to feature folders, and that still holds: features cross every layer, and the profile and registry design already gives the two axes that matter. What changed is the measurement: nearly every backend folder is in one dependency cycle, held together by a few dozen references, and half the files are in a folder whose name does not say what they are. Half the backend moving is a large change, but each move is mechanical, the backend is 190 files with one developer, and every new hunt adds to the knot. It is cheaper now than it will be again.
+
+## Instruction files
+
+Written against the target tree.
+
+**Root `AGENTS.md`, about 40 lines:** what the project is; the repo map; the one check command; the rules that need judgement (smallest change, no speculative abstraction, do not defend against the impossible, do not touch adjacent code, the size tripwire, Elm's call); the workflow pointer. Rules that a check now holds shrink to one line naming the check.
+
+**Folder-scoped rules** as nested `AGENTS.md` files, so any agent reads them when it works in that folder. Each has a one-line `CLAUDE.md` beside it that imports it, as the root does today. Each is under about 20 lines.
+
+| File | Content |
+|---|---|
+| `ShinyBotHunter/BotEvents/AGENTS.md` | Shared events only; how to find and name a gate byte; when a frame-timed macro is acceptable |
+| `ShinyBotHunter/Games/AGENTS.md` | What a new flavor supplies; flavors do not reference each other; shared code asks the reader or profile |
+| `ShinyBotHunter/Generators/AGENTS.md` | Offline only; output goes to `Data/` |
+| `PokemonDashboard/AGENTS.md` | `types/api.ts` sync; the IPC proxy |
+| `ShinyBotHunter.Qa/AGENTS.md` | How to run a scenario; the rig; shared helpers |
+| `docs/AGENTS.md` | Plan size; guide "Derived from" headers |
+
+**Skills:** keep `version-bump` and `shinybot-setup`; add `qa-run`; move the orchestration loop from the 366-line feature-workflow spec into a skill.
+
+**What stays prose:** scope and size judgement, "do not defend against the impossible", Elm's call, the docs-first workflow.
+
+## Added, with reasons
+
+| Added | Kind | Reason |
+|---|---|---|
+| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | dev-only analyzer package | Per-symbol bans with our own messages and folder exemptions; the stack has no built-in equivalent |
+| NsDepCop, if the 1.3 trial passes | dev-only analyzer package | Symbol-based folder dependency rules at build time; a text scan of usings misses qualified names and global usings |
+| `.editorconfig`, `Directory.Build.props`, `BannedSymbols.txt` | config files | Hold the rules |
+| `ShinyBotHunter/GameIdentity/`, `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/` | five top-level folders | Each replaces part of `Service/`, `Context/`, `Util/`, `Bot/`, `Scripts/` or `Tools/`, six folders that go away. |
+| `BotEvents/WildEncounter/`, `StarterHunt/`, `Plans/` | three subfolders | A shared hunt's files are found by folder name; `BotEvents/Factories/` goes away |
+| Nested `AGENTS.md` and `CLAUDE.md` files | instruction files | Folder-scoped instructions any agent reads |
+| Log mode and log directory | two config keys in `appsettings.json` | They differ between the dev PC and a production PC, which is the test in principle 2.5 |
+| A file `ILoggerProvider` | one class, about 80 lines | The built-in logger has no file output; chosen over a Serilog sink per principle 2.16 |
+| Docker, for the smoke test only | tool on the dev PC | Throwaway Postgres and Mongo that cannot be the production instance |
+| `Scripts/qa.ps1` | script | The QA entry point the docs already promise |
+| `encounter_counts` | Postgres table, with its migration | Totals that are exact by transaction and do not grow with the encounter table (Phase 6). Same store, no new one |
+| Shiny-only index on `encounters` | partial index, with its migration | The progress query's lookups and shiny analytics |
+| A counts rebuild command | one setup command beside the existing ones | Recovery after a manual edit to the encounter table |
+
+No runtime package, store or tier is added. Phase 6 adds one table and one index to Postgres. Two config keys are added for logging; Phase 3.3 removes more than that.
+
+## Testing strategy
+
+- Every PR passes `Scripts/ci-local.ps1`.
+- A PR that removes or replaces a timed wait runs the QA scenario for that hunt on the emulator before merge and links the run folder.
+- Move PRs change no behaviour: the diff is renames and namespace lines only.
+- A rule is switched to error in the PR that brings its count to zero, so it cannot regress.
+- Phase 6: the unit tests stay hermetic, so the new progress query and the counts table are compared with the current queries on a throwaway Docker database loaded from a production dump, and every row must match. This joins the smoke test when task 5.3 exists.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| A sleep that looks redundant is load-bearing (the 10 s after `FlushSave`, the HGSS soft-reset wait, the multi-emulator launch stagger) | One sleep per PR, each with an emulator run; the stagger stays a delay, moved into the launch code |
+| Baselines hide real problems | Baselines only shrink; the test fails if a file is added to one |
+| The plan outgrows the problem (principle 2.18) | Six phases; phases 1 and 2 stand on their own and can be the whole plan; Phase 6 is independent |
+| Agents suppress a rule to get past it | `#pragma warning disable` and `eslint-disable` are themselves banned outside generated code |
+| The counts table drifts from the encounter rows | Same-transaction update; startup check that logs loudly; rebuild command; the raw rows stay the source of truth |
+| The spike's data is synthetic, so real timings differ | Task 6.1 measures production first; the equality check runs on a real dump |
+| A move changes stored data or the wire format | Nothing stored or sent depends on a namespace (survey in "Source layout"); classes are moved, never renamed; `Persistence/PostgreSQL/` and `Migrations/` stay put; EF pending-changes check after each move |
+| Half the backend moving collides with other work in flight | Feature freeze until the plan is complete; bug fixes branch from the latest version tag and are carried forward onto the moved files |
+| The dependency graph missed a reference | It was a planning tool. The build-time rule from task 1.3 is the judge, and its baseline is taken from the compiler's symbols |
+| Phase 3 turns into a rewrite | One event per PR, `NavigatorEvent` first; stop and report at the size tripwire |
+
+## Open questions
+
+None. All questions raised in review are recorded under "Decisions".
+
+## Changelog
+
+- 2026-12-09: first draft, from the read-only reviews of 2026-12-08 and 2026-12-09.
+- 2026-12-10: owner decisions recorded; logging modes, comment reduction with R17 and R18, flavor events under `Games/` (M4), nested `AGENTS.md`, Docker smoke test; the optional projects task removed.
+- 2026-12-10: last three questions closed: JSON log lines in both modes, comment keep-list confirmed, launch stagger moves into the launch and exit code.
+- 2026-12-10: Phase 6 added from the query speed spike: monthly chunks, shiny-only index, progress query without a full pass, counts table with rebuild and check.
+- 2026-12-10: Phase 6 question closed: a counts mismatch is logged as an error and the rebuild is left to the operator.
+- 2026-12-10: "Source layout" and Phase 4 rewritten around one dependency direction, after six read-only reviews and a class-level dependency graph: 93 of 190 backend files move, ten small code changes (U1 to U10), new rule R19; dashboard and QA get targeted renames only.
+- 2026-12-10: layout questions closed: `GameIdentity/` in place of `Roms/`; hunt contracts beside the profile; HGSS-only events move and gain the `Hgss` prefix.
+- 2026-12-10: task 6.8 added (warm the counts cache at startup; marginal). Phase 6 stays last: it is the smallest gain.
+- 2026-12-10: "Module design" added (module surfaces, refactors D1 to D6, a measures table); Phase 3 extended with tasks 3.0 and 3.5 to 3.9 and moved after Phase 4; task 4.0 adds the measuring script.
+- 2026-12-10: owner go-ahead; "Execution" added (feature branch per phase, orchestrator owns tasks, target review, negotiated QA, fail forward, feature freeze); phase order line corrected to 1, 2, 4, 3, 5, 6.
