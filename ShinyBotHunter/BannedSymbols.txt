@@ -10,6 +10,14 @@ M:ShinyBotHunter.Emulators.ICommandClient.Tap(System.String);R2: A press must be
 M:ShinyBotHunter.Emulators.ICommandClient.Hold(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
 M:ShinyBotHunter.Emulators.ICommandClient.HoldFrames(System.String,System.Int32);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
 M:ShinyBotHunter.Emulators.ICommandClient.RunMacroString(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Bot.Bot.Tap(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Bot.Bot.Hold(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Bot.Bot.HoldFrames(System.String,System.Int32);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Bot.Bot.RunMacroString(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.BizHawkCommandClient.Tap(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.BizHawkCommandClient.Hold(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.BizHawkCommandClient.HoldFrames(System.String,System.Int32);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.BizHawkCommandClient.RunMacroString(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
 T:System.Console;R5: Log through ILogger so the line reaches the console in development and the log directory in production. Console output is lost in production.
 M:System.Threading.Tasks.Task.Wait;R6: Blocking on async can stall the bot loop. Await it.
 M:System.Threading.Tasks.Task.Wait(System.Int32);R6: Blocking on async can stall the bot loop. Await it.
