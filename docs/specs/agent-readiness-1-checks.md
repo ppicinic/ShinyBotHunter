@@ -41,7 +41,7 @@ The requirement IDs are the plan's rule IDs. The message of each rule is the dra
 
 **What R19 judges before Phase 4.** The order table is the plan's ("The design: one direction"), held as data in the test. A source file's folder is its path under `ShinyBotHunter/`; `Games/Hgss`, `Games/Rs` and `Games/Dppt` rank separately from `Games`. Folders in the table that exist today are ranked. The legacy folders `Service/`, `Bot/`, `Context/`, `Util/`, `Scripts/` and `Tools/` have no rank: for a reference into or out of one of them the rule is "no new cross-folder reference outside the baseline". As files move into ranked folders the real rule takes over. `Startup.cs` and `Program.cs` are exempt.
 
-**Analyzer and lint ratchet (T8).** `ci-local` builds the backend non-incrementally, counts warnings by rule, prints the table and compares it with `Scripts/warning-baseline.json`. R1 and R2 are counted per file; the other analyzer rules are totals, and ESLint is counted per rule ID in each project (R8 and R15 are the `no-restricted-syntax` counts). A count above the baseline fails; a count below it fails too, with a message saying to lower the baseline in this PR. RS0030 is one diagnostic ID for four rules; the count separates them by the banned symbol in the message. If a per-path `.editorconfig` exemption cannot separate R1's allowed files from R5's, nothing is exempted by path and the per-file baseline carries the allowed sites, named in the baseline's header.
+**Analyzer and lint ratchet (T8).** `ci-local` builds the backend non-incrementally, counts warnings by rule, prints the table and compares it with `Scripts/warning-baseline.json`. R1 and R2 are counted per file; the other analyzer rules are totals, and ESLint is counted per rule ID in each project (R8 and R15 are the `no-restricted-syntax` counts). A count above the baseline fails; a count below it fails too, with a message saying to lower the baseline in this PR. `-UpdateBaseline` only lowers: if any count is above its baseline, or a key the file lacks is above 0, it names each with both numbers, writes nothing and fails; a real raise is a hand edit of the file in a PR whose plan names it. RS0030 is one diagnostic ID for four rules; the count separates them by the banned symbol in the message. If a per-path `.editorconfig` exemption cannot separate R1's allowed files from R5's, nothing is exempted by path and the per-file baseline carries the allowed sites, named in the baseline's header.
 
 **Dependency check is a test, not an analyzer.** NsDepCop was ruled out from its documentation (3.3.0): no per-rule message, no baseline of specific references, no file-name rules (R12), and it judges namespaces where the rules are written in folders. A backward reference therefore fails `dotnet test` under `ci-local`, not the compiler.
 
@@ -58,6 +58,7 @@ The dependency test's symbol walk also prints the first three rows of the plan's
 | `.editorconfig`, `Directory.Build.props`, `BannedSymbols.txt` | config files | Hold the rules. The props file must not apply to `ApiHawk/` |
 | `ShinyBotHunter.Tests/Baselines/` | folder | The test baselines |
 | `Scripts/warning-baseline.json` | data file | The analyzer and lint ratchet |
+| `.gitattributes` | config file | Keeps the baselines LF, so a regenerate with no change leaves `git status` clean under `core.autocrlf` |
 | tsconfig, ESLint config and `lint`/`typecheck` scripts in `ShinyBotHunter.Qa/dashboard` | config | QA specs had no lint or type check |
 
 ## Tasks
@@ -110,3 +111,4 @@ Fixing any reported violation, switching any rule to error, and moving any file:
 - 2026-12-10: T5 plan review: R4 and R16 have no violations today, so they are plain asserts with no baseline file.
 - 2026-12-10: T8: ESLint warnings are ratcheted per rule ID in each project, not only R8 and R15.
 - 2026-12-10: all eight tasks merged to the feature branch; results recorded.
+- 2026-12-10: T9: `-UpdateBaseline` refuses to raise a count; R2 is also banned on `Bot` and `BizHawkCommandClient`; `.gitattributes` keeps the baselines LF.
