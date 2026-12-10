@@ -71,7 +71,7 @@ Measured on `main` at `0ff346e` (2026-12-09) unless a row says otherwise. "Infer
 | F4 | Pointer services are wide address tables | 133, 88 and 29 public members against 15 on `IPointerService`; 15 files in `BotEvents/` read `.Addresses` | `Service/Pointers/HgssPointerService.cs` |
 | F5 | `IBot` hands every event raw presses and raw memory | about 35 members; 65 raw `RunMacroString` calls against 19 gated `PressUntilAsync` | `Bot/IBot.cs` |
 | F6 | Hand-rolled wait loops beside `GameStateWait` | about 44 (counted 2026-12-08), 4 of them near-copies of the primitive | `BotEvents/HgssEggHatch.cs:137` |
-| F7 | Fixed sleeps standing in for a state check | about 56 `Task.Delay` sites (2026-12-08), 32 with bare literals | `BotEvents/CreateSaveEvent.cs:30,33` |
+| F7 | Fixed sleeps standing in for a state check | about 56 `Task.Delay` sites (2026-12-08), 32 with bare literals; the R1 analyzer count is 118 calls (2026-12-10), the R1 baseline | `BotEvents/CreateSaveEvent.cs:30,33` |
 | F8 | Timing pushed up to config | 31 `...Ms` settings across event configs, 20 knobs in `StarterHuntConfig` | `BotEvents/StarterHuntConfig.cs` |
 | F9 | Catch logs `ex.Message` only, then continues | 19 backend sites | `BotEvents/MultiStarterHuntEvent.cs` |
 | F10 | Bare `catch { }` | 10 backend sites; two wrap real work | `BotEvents/ShinyStarterEvent.cs:108` |
@@ -155,12 +155,25 @@ Outcome: every rule below runs in `ci-local.ps1` and reports. Nothing fails yet 
 | # | Task | Details | Depends on | Size | Done when | What could break |
 |---|---|---|---|---|---|---|
 | 1.1 | `.editorconfig` and analyzer settings | Root `.editorconfig` and `Directory.Build.props`; SDK analyzers on; IDE0130 (namespace matches folder) and CA1031 (general catch) as warnings; record the warning count as the baseline | none | S | Build output lists the baseline count | Noisy build output |
-| 1.2 | Banned-API list | `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `BannedSymbols.txt` for R1, R2, R5, R6; folder exemptions in `.editorconfig`; warnings | 1.1 | S | Each banned symbol reports with its message | Nothing at warning level |
+| 1.2 | Banned-API list | `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `BannedSymbols.txt` for R1, R2, R5, R6; allowed sites carried in the per-file baseline in `Scripts/warning-baseline.json` (RS0030 is one ID for four rules, so a path exemption cannot separate them); warnings | 1.1 | S | Each banned symbol reports with its message | Nothing at warning level |
 | 1.3 | Namespace-dependency check | Trial NsDepCop on net10: can it express R9 to R12 and the folder order of R19, including a child folder ranked above its parent's siblings (`Games/Hgss` above `BotEvents`), and carry our messages? If yes, add it with today's crossings as the baseline. If no, fall back to a Roslyn-based xUnit test over the compiled symbols, not a scan of `using` lines | 1.1 | M | A new cross-folder reference fails the build with the rule's message | A wrong baseline blocks unrelated PRs |
 | 1.4 | Repo-rules test | One plain xUnit file: no QA reference in deployable projects (R4); package allowlist (R7); no `#pragma warning disable` or `eslint-disable` outside generated code (R16); flavor-named files live under `Games/<flavor>/` (R13); every command named in `AGENTS.md` and the agent files exists (R14). Each with a shrinking baseline | none | S | Test passes on `main` and fails on a planted violation | False positives on file names |
 | 1.5 | ESLint for dashboard and QA | Typed linting and `noImplicitAny: true` for the dashboard; a tsconfig and ESLint config for `ShinyBotHunter.Qa/dashboard`; R8 and R15 as warnings; add both to `ci-local.ps1` | none | M | `npm run lint` reports in both projects | About 230 QA findings to baseline |
-| 1.6 | Comment baseline | Repo-rules test records each file's comment-line count (R17) and reports the pattern bans (R18) as warnings | 1.4 | S | The baseline file exists; adding a comment line to any file fails the test | A baseline that is tedious to update; kept to one generated file |
+| 1.6 | Comment baseline | Repo-rules test records each file's comment-line count (R17) and records a per-file count of the pattern bans (R18) that may not rise | 1.4 | S | The baseline file exists; adding a comment line to any file fails the test | A baseline that is tedious to update; kept to one generated file |
 | 1.7 | Correct the instruction files | Remove `qa select --changed`, the "when it exists" conditionals and the stale CI sentence; add DPPt to the architecture doc | none | S | R14 passes with no baseline | Nothing |
+
+Warning baselines (`Scripts/warning-baseline.json`), 2026-12-10:
+
+| Rule | Count | Counted |
+|---|---|---|
+| R1 (RS0030) | 118 in 35 files | per file |
+| R2 (RS0030) | 70 in 24 files | per file |
+| R3 (CA1031) | 36 | total |
+| R5 (RS0030) | 375 | total |
+| R6 (RS0030) | 0 | total |
+| IDE0130 | 0 | total |
+| Dashboard ESLint | 63: `no-misused-promises` 33, `no-floating-promises` 18, `no-unnecessary-type-assertion` 5, `no-base-to-string` 3, `no-unsafe-return` 2, `no-unsafe-argument` 1, `require-await` 1; R8 0 | per rule ID |
+| QA ESLint | 216: R15 (`no-restricted-syntax`) 186, `no-explicit-any` 23, `preserve-caught-error` 6, `no-useless-assignment` 1 | per rule ID |
 
 ### Phase 2: Clean up the old examples
 
@@ -659,3 +672,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-10: owner go-ahead; "Execution" added (feature branch per phase, orchestrator owns tasks, target review, negotiated QA, fail forward, feature freeze); phase order line corrected to 1, 2, 4, 3, 5, 6.
 - 2026-12-10: Phase 1 started ([feature doc](../specs/agent-readiness-1-checks.md)). Task 1.3: NsDepCop ruled out from its documentation without a trial run (no per-rule message, no baseline of specific references, no file-name rules for R12, namespaces where the rules are folders), so the dependency rules are the Roslyn-based xUnit test. "Fails the build" for R9 to R12 and R19 therefore reads "fails `ci-local`". Analyzer warnings get a ratchet in `ci-local`, stricter than "record the count". The dependency test prints the first three measures, which brings most of task 4.0 forward.
 - 2026-12-10: Task 1.3 measured the first three rows of "How we will know it worked" with the compiler walk in `DependencyRulesTests`; these replace the earlier text-graph estimates. Migrations are excluded (16 top-level folders); a backward reference is a distinct source-to-target type pair between two ranked folders, judged on today's tree.
+- 2026-12-10: Task T8: `ci-local` runs the QA typecheck and lint and a warning ratchet against `Scripts/warning-baseline.json`; tasks 1.2 and 1.6 reworded; baseline numbers under Phase 1.
