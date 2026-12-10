@@ -93,36 +93,31 @@ namespace ShinyBotHunter.Tests
 
         private static (List<Reference> References, List<Diagnostic> Errors) Walk(CSharpCompilation compilation)
         {
-            // Bound in parallel: one tree per task, each writing only its own slot.
-            var trees = compilation.SyntaxTrees.ToList();
-            var perTree = new (List<Reference> References, List<Diagnostic> Errors)[trees.Count];
-            Parallel.For(0, trees.Count, i => perTree[i] = WalkTree(compilation, trees[i]));
-            return (perTree.SelectMany(t => t.References).ToList(), perTree.SelectMany(t => t.Errors).ToList());
-        }
-
-        private static (List<Reference> References, List<Diagnostic> Errors) WalkTree(CSharpCompilation compilation, SyntaxTree tree)
-        {
             var references = new List<Reference>();
-            var model = compilation.GetSemanticModel(tree);
-            var errors = model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
-            foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+            var errors = new List<Diagnostic>();
+            foreach (var tree in compilation.SyntaxTrees)
             {
-                var declaration = name.Ancestors().FirstOrDefault(a => a is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
-                if (declaration is null)
+                var model = compilation.GetSemanticModel(tree);
+                errors.AddRange(model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+                foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
                 {
-                    continue;
-                }
-                var source = (INamedTypeSymbol)model.GetDeclaredSymbol(declaration)!;
-                var info = model.GetSymbolInfo(name);
-                foreach (var target in TypesOf(info.Symbol ?? info.CandidateSymbols.FirstOrDefault()))
-                {
-                    if (SymbolEqualityComparer.Default.Equals(target, source))
+                    var declaration = name.Ancestors().FirstOrDefault(a => a is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
+                    if (declaration is null)
                     {
                         continue;
                     }
-                    references.Add(new Reference(tree.FilePath, NameOf(source), NameOf(target),
-                        target.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree.FilePath,
-                        target.ContainingNamespace.ToDisplayString()));
+                    var source = (INamedTypeSymbol)model.GetDeclaredSymbol(declaration)!;
+                    var info = model.GetSymbolInfo(name);
+                    foreach (var target in TypesOf(info.Symbol ?? info.CandidateSymbols.FirstOrDefault()))
+                    {
+                        if (SymbolEqualityComparer.Default.Equals(target, source))
+                        {
+                            continue;
+                        }
+                        references.Add(new Reference(tree.FilePath, NameOf(source), NameOf(target),
+                            target.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree.FilePath,
+                            target.ContainingNamespace.ToDisplayString()));
+                    }
                 }
             }
             return (references, errors);
