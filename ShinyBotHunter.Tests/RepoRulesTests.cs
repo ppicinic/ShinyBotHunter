@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace ShinyBotHunter.Tests
 {
@@ -66,6 +68,24 @@ namespace ShinyBotHunter.Tests
                 .Select(x => (x.File, $"Flavor-specific code belongs in Games/{x.Flavor}/ so the next flavor has one place to look."));
 
             Baseline.Check("R13", found);
+        }
+
+        [Fact]
+        public void PackagesComeFromTheAllowlist()
+        {
+            var nuget = new[] { "ShinyBotHunter/ShinyBotHunter.csproj", "ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj", "ApiHawk/ApiHawk.csproj" }
+                .SelectMany(f => XDocument.Parse(Read(f)).Descendants("PackageReference"))
+                .Select(r => ("nuget", (string)r.Attribute("Include")!));
+            var npm = new[] { "PokemonDashboard/package.json", "ShinyBotHunter.Qa/dashboard/package.json" }
+                .Select(f => JsonDocument.Parse(Read(f)).RootElement)
+                .SelectMany(root => new[] { "dependencies", "devDependencies" }
+                    .Where(section => root.TryGetProperty(section, out _))
+                    .SelectMany(section => root.GetProperty(section).EnumerateObject().Select(p => ("npm", p.Name))));
+
+            var found = nuget.Concat(npm)
+                .Select(p => ($"{p.Item1} {p.Item2}", $"{p.Item2} is not on the allowlist. Say what the code looks like without it. If it is needed, add it to ShinyBotHunter.Tests/Baselines/R7.txt and to docs/decisions/global.md."));
+
+            Baseline.Check("R7", found);
         }
     }
 }
