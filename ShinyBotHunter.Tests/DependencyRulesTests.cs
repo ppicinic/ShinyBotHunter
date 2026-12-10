@@ -7,7 +7,9 @@ namespace ShinyBotHunter.Tests
 {
     // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md, judged over the backend's compiled
     // symbols. A baseline line is "{rule} {source type} -> {target type}", each type named with its
-    // containing types and no namespace, so a file move does not rewrite it.
+    // containing types and no namespace, so a file move does not rewrite it. A crossing into or out of
+    // an unranked folder is "R19 legacy ...", so a move that turns it into a ranked backward reference
+    // shows up as a new line.
     public class DependencyRulesTests
     {
         private record Reference(string SourceFile, string SourceType, string TargetType, string? TargetFile, string TargetNamespace);
@@ -99,7 +101,8 @@ namespace ShinyBotHunter.Tests
             {
                 var model = compilation.GetSemanticModel(tree);
                 errors.AddRange(model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
-                foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+                // A target-typed new() names no type, so its constructor is the reference.
+                foreach (var name in tree.GetRoot().DescendantNodes().Where(n => n is SimpleNameSyntax or ImplicitObjectCreationExpressionSyntax))
                 {
                     var declaration = name.Ancestors().FirstOrDefault(a => a is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
                     if (declaration is null)
@@ -207,7 +210,7 @@ namespace ShinyBotHunter.Tests
                 else if (!Ranks.TryGetValue(a, out var rankA) || !Ranks.TryGetValue(b, out var rankB))
                 {
                     var legacy = Ranks.ContainsKey(a) ? b : a;
-                    findings.Add(("R19", "R19 " + pair, $"{r.SourceFile} in {Show(a)} uses {type} from {Show(b)}. {Show(legacy)} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
+                    findings.Add(("R19", "R19 legacy " + pair, $"{r.SourceFile} in {Show(a)} uses {type} from {Show(b)}. {Show(legacy)} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
                 }
                 else if (rankB > rankA)
                 {
@@ -353,14 +356,26 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void LegacyFolder_AnyCrossing_IsR19_StartupExempt()
+        public void LegacyCrossing_IsR19Legacy_RankedBackward_IsR19_StartupExempt()
         {
             var findings = JudgeSources(
                 ("Service/S.cs", "namespace ShinyBotHunter.Service { public class S { public ShinyBotHunter.Pokemon.P? Field; } }"),
-                ("Pokemon/P.cs", "namespace ShinyBotHunter.Pokemon { public class P { } }"),
+                ("Pokemon/P.cs", "namespace ShinyBotHunter.Pokemon { public class P { public ShinyBotHunter.Milestones.M? Field; } }"),
+                ("Milestones/M.cs", "namespace ShinyBotHunter.Milestones { public class M { } }"),
                 ("Startup.cs", "namespace ShinyBotHunter { public class Startup { public ShinyBotHunter.Service.S? Field; } }"));
 
-            Assert.Equal(["R19 S -> P"], findings.Select(f => f.Line).Distinct());
+            Assert.Equal(["R19 legacy S -> P", "R19 P -> M"], findings.Select(f => f.Line).Distinct());
+        }
+
+        [Fact]
+        public void TargetTypedNew_IsAReference()
+        {
+            var findings = JudgeSources(
+                ("Pokemon/A.cs", "namespace ShinyBotHunter.Pokemon { public class A { public void Run() { Sink.Take(new()); } } }"),
+                ("Pokemon/Sink.cs", "namespace ShinyBotHunter.Pokemon { public static class Sink { public static void Take(ShinyBotHunter.Milestones.B b) { } } }"),
+                ("Milestones/B.cs", "namespace ShinyBotHunter.Milestones { public class B { } }"));
+
+            Assert.Contains("R19 A -> B", findings.Select(f => f.Line));
         }
     }
 }

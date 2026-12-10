@@ -37,7 +37,7 @@ The requirement IDs are the plan's rule IDs. The message of each rule is the dra
 
 **Test baselines (T4, T5, T6).** One committed text file per rule under `ShinyBotHunter.Tests/Baselines/`, one line per known violation. Running the test with the environment variable `UPDATE_BASELINES=1` rewrites the files. The test fails in both directions: on a violation that is not in the file, and on a line in the file that is no longer a violation. So a baseline shrinks in the PR that fixes the violation and never grows silently.
 
-**Dependency baseline identity.** A line is `RuleId SourceType -> TargetType`, with fully qualified type names, not file paths. Folders are how a reference is judged; the type pair is how a known crossing is recognised. A file move in Phase 4 therefore does not rewrite the baseline, and a line that disappears means the crossing was closed.
+**Dependency baseline identity.** A line is `RuleId SourceType -> TargetType`, each type named by its containing types and its name, with no namespace and no file path (`R19 Bot -> BotService`, `R19 Outer.Inner -> GameState`). Phase 4 changes the namespace of every type it moves, so a namespace in the line would rewrite the baseline on every move; two types that share a name collapse into one line. Folders are how a reference is judged; the type pair is how a known crossing is recognised. A file move in Phase 4 therefore does not rewrite the baseline, and a line that disappears means the crossing was closed. An R19 crossing into or out of a legacy folder is written `R19 legacy SourceType -> TargetType`, in the same `R19.txt`; a backward reference between two ranked folders is `R19 SourceType -> TargetType`. When a move turns a legacy crossing into a ranked backward reference, the line changes, so the new backward reference fails the test until it is added on purpose.
 
 **What R19 judges before Phase 4.** The order table is the plan's ("The design: one direction"), held as data in the test. A source file's folder is its path under `ShinyBotHunter/`; `Games/Hgss`, `Games/Rs` and `Games/Dppt` rank separately from `Games`. Folders in the table that exist today are ranked. The legacy folders `Service/`, `Bot/`, `Context/`, `Util/`, `Scripts/` and `Tools/` have no rank: for a reference into or out of one of them the rule is "no new cross-folder reference outside the baseline". As files move into ranked folders the real rule takes over. `Startup.cs` and `Program.cs` are exempt.
 
@@ -47,7 +47,7 @@ The requirement IDs are the plan's rule IDs. The message of each rule is the dra
 
 ## Measures
 
-The dependency test's symbol walk also prints the first three rows of the plan's "How we will know it worked" table: top-level folders in a dependency cycle, folder pairs that use each other, and references that point backward in the order. T4 writes today's numbers into the plan as the "before" column.
+The dependency test's symbol walk also prints the first three rows of the plan's "How we will know it worked" table: top-level folders in a dependency cycle, folder pairs that use each other, and references that point backward in the order. T4 writes today's numbers into the plan's "Today" column.
 
 ## Added
 
@@ -96,3 +96,4 @@ Fixing any reported violation, switching any rule to error, and moving any file:
 ## Changelog
 
 - 2026-12-10: first version.
+- 2026-12-10: T4 review: dependency baseline lines name types without namespaces; legacy R19 crossings get their own `R19 legacy` line form; the measures go in the plan's "Today" column.

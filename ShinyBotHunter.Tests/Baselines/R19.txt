@@ -1,680 +1,680 @@
-R19 AdminController -> AdminService
-R19 AdminController -> Appearance
-R19 AdminController -> ApplicationSettings
-R19 AdminController -> PhaseInfo
-R19 AdminController -> PhaseInfoService
-R19 AdminController -> RecentWindow
-R19 AdminController -> RomInfo
-R19 AdminController -> RomInfoService
-R19 AdminService -> AppearanceFile
-R19 AdminService -> GameFlavor
-R19 AdminService -> MongoDashboardConfigDao
-R19 AdminService -> SubscriptionsFile
-R19 AppearanceFile -> Appearance
-R19 ApplicationSettings -> ConsoleType
 R19 BaseGameState -> ShinyStarterGameState
-R19 BattleOrchestratorEvent -> ApplicationSettings
-R19 BattleOrchestratorEvent -> BattlePokemon
-R19 BattleOrchestratorEvent -> Constant
-R19 BattleOrchestratorEvent -> DiscordBotService
-R19 BattleOrchestratorEvent -> HgssPointerService
-R19 BattleOrchestratorEvent -> IBot
-R19 BattleOrchestratorEvent -> IPointerService
-R19 BattleOrchestratorEvent -> PokemonBattleState
-R19 BattleOrchestratorEvent -> PokemonMetadataService
-R19 BattleOrchestratorEvent -> PokemonPersistenceService
-R19 BattleOrchestratorEvent -> PokemonStateReader
-R19 BattleOrchestratorEvent -> ShinyAlertService
-R19 BattleOrchestratorEvent -> SmogonDamageService
-R19 BattlePokemon -> Move
-R19 BattlePokemon -> PokemonData
-R19 BizHawkApiHawkLauncher -> ApplicationSettings
-R19 BizHawkApiHawkLauncher -> GameContext
-R19 BizHawkCommandClient -> ConsoleType
-R19 BizHawkReaderWriterLock -> ApplicationSettings
-R19 Bot -> ChainBlockRequest
-R19 Bot -> ChainBlockResult
-R19 Bot -> GameContext
-R19 Bot -> GameFlavor
-R19 Bot -> GameProfile
-R19 Bot -> ICommandClient
-R19 Bot -> IGameStateReader
-R19 Bot -> ILauncher
-R19 Bot -> IMemoryClient
-R19 Bot -> IOverworldReader
-R19 Bot -> IPointerService
-R19 Bot -> MacroStruct
-R19 Bot -> PartyAddressing
-R19 Bot -> PokemonScheme
-R19 Bot -> RomInfo
-R19 Bot -> RomInfoService
-R19 BotAndOrEvent -> GameContext
-R19 BotAndOrEvent -> GameState
-R19 BotAndOrEvent -> IBot
-R19 BotAndOrEvent -> IBotEvent
-R19 BotController -> BotMilestones
-R19 BotController -> BotService
-R19 BotController -> EmulatorState
-R19 BotController -> EventArgumentOptions
-R19 BotController -> IBot
-R19 BotController -> NewEventArguments
-R19 BotController -> PartySlotInfo
-R19 BotController -> PickupItemsResponse
-R19 BotController -> PickupTally
-R19 BotEventRunner -> EventState
-R19 BotEventRunner -> GameState
-R19 BotEventRunner -> IBotEvent
-R19 BotFactory -> ApplicationSettings
-R19 BotFactory -> BizHawkApiHawkLauncher
-R19 BotFactory -> BizHawkCommandClient
-R19 BotFactory -> BizHawkMemoryClient
-R19 BotFactory -> ConsoleType
-R19 BotFactory -> GameContext
-R19 BotFactory -> GameFlavor
-R19 BotFactory -> GameProfile
-R19 BotFactory -> GameProfiles
-R19 BotFactory -> ICommandClient
-R19 BotFactory -> IMemoryClient
-R19 BotFactory -> IPointerService
-R19 BotFactory -> RomInfo
-R19 BotFactory -> RomInfoService
-R19 BotMilestones -> PickerMilestone
-R19 BotService -> Anchor
-R19 BotService -> ApplicationSettings
-R19 BotService -> BattleMode
-R19 BotService -> BotFactory
-R19 BotService -> Capability
-R19 BotService -> CaughtPokemon
-R19 BotService -> ChainBlockRequest
-R19 BotService -> ChainBlockResult
-R19 BotService -> ChainBlockStatus
-R19 BotService -> ChainedOrchestratorEvent
-R19 BotService -> Direction
-R19 BotService -> EncounterParams
-R19 BotService -> EncounterType
-R19 BotService -> EventLeg
-R19 BotService -> EventRegistration
-R19 BotService -> EventRegistry
-R19 BotService -> EventState
-R19 BotService -> GameCapabilities
-R19 BotService -> GameContext
-R19 BotService -> GameFlavor
-R19 BotService -> GameProfile
-R19 BotService -> GameProfiles
-R19 BotService -> GameScreen
-R19 BotService -> GameSnapshot
-R19 BotService -> GameState
-R19 BotService -> HeadbuttTrees
-R19 BotService -> HgssPrimoEggEvent
-R19 BotService -> HgssStaticEncounterEvent
-R19 BotService -> HgssTogepiEggEvent
-R19 BotService -> IBot
-R19 BotService -> ICommandClient
-R19 BotService -> IGameStateReader
-R19 BotService -> ILauncher
-R19 BotService -> IMemoryClient
-R19 BotService -> IOverworldReader
-R19 BotService -> ITarget
-R19 BotService -> MacroRegistry
-R19 BotService -> MapService
-R19 BotService -> Milestone
-R19 BotService -> MilestoneAnchor
-R19 BotService -> MilestoneFile
-R19 BotService -> MilestonePicker
-R19 BotService -> MilestoneRows
-R19 BotService -> Modality
-R19 BotService -> MongoHuntPlanDao
-R19 BotService -> MultiShinyHunterEvent
-R19 BotService -> MultiStarterHuntEvent
-R19 BotService -> NoTarget
-R19 BotService -> OrchestratorEvent
-R19 BotService -> Overworld
-R19 BotService -> PathfindingService
-R19 BotService -> PhaseTarget
-R19 BotService -> PickerMilestone
-R19 BotService -> Plan
-R19 BotService -> PlanEvent
-R19 BotService -> PlanStep
-R19 BotService -> PokemonData
-R19 BotService -> PrimoEggConfig
-R19 BotService -> ShinyTarget
-R19 BotService -> SlotCondition
-R19 BotService -> StarterHuntConfig
-R19 BotService -> StarterHuntEntry
-R19 BotService -> StaticEncounterConfig
-R19 BotService -> StaticEncounterConfig.Entry
-R19 BotService -> StaticKind
-R19 BotService -> StaticLocation
-R19 BotService -> TrainType
-R19 BotService -> TreeChoice
-R19 BotService -> TreeOption
-R19 BotService -> WishmakerJirachiConfig
-R19 BotService -> WishmakerJirachiEvent
-R19 CacheLoadRequest -> GameFlavor
-R19 CacheLoadRequest -> PersistPokemonData
-R19 CacheLoadRequest -> PokemonData
-R19 ChainedOrchestratorEvent -> AdminService
-R19 ChainedOrchestratorEvent -> BotService
-R19 ChainedOrchestratorEvent -> IBot
-R19 CommandPreprocessor -> ConsoleType
-R19 CreateSaveEvent -> ApplicationSettings
-R19 CreateSaveEvent -> GameContext
-R19 CreateSaveEvent -> IBot
-R19 DevController -> LocationInfo
-R19 DevController -> LocationService
-R19 DevController -> MacroRecordResult
-R19 DevController -> MacroRecordStatus
-R19 DevController -> MacroRecordingService
-R19 DiscordBotService -> ApplicationSettings
-R19 DiscordBotService -> Move
-R19 DiscordBotService -> PingModule
-R19 DiscordBotService -> PokemonData
-R19 DiscordBotService -> PokemonLevelUpMoveMetadata
-R19 DiscordBotService -> PokemonMoveMetadata
-R19 DpptNewGame -> Constant
-R19 DpptNewGame -> IBot
-R19 DpptPointerService -> BoxLayout
-R19 DpptPointerService -> IPointerService
-R19 DpptProfile -> PokemonMetadataService
-R19 DpptProfile -> RomVersion
-R19 DpptSaveFile -> GameFlavor
-R19 DpptStarterHuntSteps -> Constant
-R19 DpptStarterHuntSteps -> DpptSaveFile
-R19 DpptStarterHuntSteps -> DpptSaveFile.Save
-R19 DpptStarterHuntSteps -> IBot
-R19 EmulatorState -> EventState
-R19 EmulatorState -> GameFlavor
-R19 EncounterNotification -> GameFlavor
-R19 EventRegistration -> BotService
-R19 EventRegistration -> EmulatorState
-R19 EventRegistration -> EventArgumentOptions
-R19 EventRegistration -> NewEventArguments
-R19 EventRegistry -> BotService
-R19 EventRegistry -> Condition
-R19 EventRegistry -> ConditionType
-R19 EventRegistry -> ConditionalParameters
-R19 EventRegistry -> EventArgumentOptions
-R19 EventRegistry -> GameFilter
-R19 GameContext -> GameFlavor
-R19 GameContext -> RomInfo
-R19 GameEncounterCache -> CaughtPokemon
-R19 GameEncounterCache -> PersistPokemonData
-R19 GameEncounterCacheBase -> CaughtPokemon
-R19 GameEncounterCacheBase -> PersistPokemonData
-R19 GameEncounterCacheBase -> PokemonData
-R19 GameEncounterResponse -> GameFlavor
-R19 GameEncounterResponseBase -> CaughtPokemon
-R19 GameFilter -> GameFlavor
-R19 GameMetadata -> PhaseInfo
 R19 GameProfile -> GameState
-R19 GameProfile -> GraphService
-R19 GameProfile -> IBattlePokemonParser
-R19 GameProfile -> IBot
 R19 GameProfile -> IBotEvent
-R19 GameProfile -> IPointerService
-R19 GameProfile -> RomVersion
 R19 GameProfile -> StarterHuntConfig
 R19 GameProfile -> StarterHuntEntry
-R19 GameState -> BotService
-R19 GameState -> IBot
-R19 GameState -> PokemonBattleState
-R19 GameStateWait -> Constant
 R19 Gen3PokemonParser -> PokemonMetadata
-R19 Gen3PokemonParser -> PokemonMetadataService
-R19 GoalEntry -> CacheLoadRequest
-R19 GoalPresets -> CacheLoadRequest
-R19 GoalPresets -> PokemonMetadataService
-R19 GoalPresets -> RomVersion
-R19 GraphProcessor -> Capability
-R19 GraphProcessor -> CapabilityType
-R19 GraphProcessor -> Constant
-R19 GraphProcessor -> Map
-R19 GraphProcessor -> MapLookup
-R19 GraphProcessor -> MapPoint
-R19 GraphProcessor -> MapService
-R19 GraphProcessor -> PathfindingService
-R19 HeadbuttEncounterEvent -> HgssPointerService
-R19 HeadbuttEncounterEvent -> IBot
-R19 HeadbuttEncounterEvent -> Overworld
 R19 HeadbuttTree -> Direction
 R19 HeadbuttTrees -> Direction
-R19 HgssAnchorFinder -> Anchor
-R19 HgssAnchorFinder -> Capability
-R19 HgssAnchorFinder -> Constant
-R19 HgssAnchorFinder -> Direction
-R19 HgssAnchorFinder -> HeadbuttTree
-R19 HgssAnchorFinder -> Map
-R19 HgssAnchorFinder -> MapService
-R19 HgssAnchorFinder -> NodePoint
-R19 HgssAnchorFinder -> PathfindingService
-R19 HgssBattlePokemonParser -> PokemonData
-R19 HgssEasyChatInput -> Constant
-R19 HgssEasyChatInput -> HgssPointerService
-R19 HgssEggHatch -> Constant
-R19 HgssEggHatch -> HgssPointerService
-R19 HgssEggHatch -> IBot
-R19 HgssEggHatch -> PokemonState
-R19 HgssEggHatch -> PokemonStateReader
-R19 HgssFieldSystemStateReader -> HgssPointerService
-R19 HgssMilestoneProcessor -> Anchor
-R19 HgssMilestoneProcessor -> Constant
-R19 HgssMilestoneProcessor -> HeadbuttTree
-R19 HgssMilestoneProcessor -> HgssPointerService
-R19 HgssMilestoneProcessor -> Map
-R19 HgssMilestoneProcessor -> MapService
-R19 HgssMilestoneProcessor -> Milestone
-R19 HgssMilestoneProcessor -> Modality
-R19 HgssMilestoneProcessor -> PathfindingService
-R19 HgssMilestoneProcessor -> RomVersion
-R19 HgssMilestoneProcessor -> Slot
-R19 HgssMilestoneProcessor -> SlotCondition
-R19 HgssMilestoneProcessor.Entry -> HeadbuttTree
-R19 HgssMilestoneProcessor.Entry -> Modality
-R19 HgssMilestoneProcessor.Entry -> RomVersion
-R19 HgssMilestoneProcessor.Entry -> Slot
-R19 HgssOverworldReader -> HgssPointerService
-R19 HgssPointerService -> PartyAddressing
-R19 HgssPointerService -> PokemonScheme
 R19 HgssPokemonParser -> PokemonMetadata
-R19 HgssPokemonParser -> PokemonMetadataService
-R19 HgssPrimoEggEvent -> BotService
-R19 HgssPrimoEggEvent -> Constant
-R19 HgssPrimoEggEvent -> HgssPointerService
-R19 HgssPrimoEggEvent -> IBot
-R19 HgssPrimoEggEvent -> Overworld
-R19 HgssPrimoEggEvent -> PokemonPersistenceService
-R19 HgssPrimoEggEvent -> PokemonState
-R19 HgssPrimoEggEvent -> PokemonStateReader
-R19 HgssPrimoEggEvent -> ShinyAlertService
-R19 HgssProfile -> Constant
-R19 HgssProfile -> GraphService
-R19 HgssProfile -> HgssBattlePokemonParser
-R19 HgssProfile -> HgssPointerService
-R19 HgssProfile -> IPointerService
-R19 HgssProfile -> PickupTally
-R19 HgssProfile -> PokemonMetadataService
-R19 HgssProfile -> PokemonStateReader
-R19 HgssProfile -> RomVersion
-R19 HgssShinyStarterEvent -> HgssPointerService
-R19 HgssShinyStarterEvent -> IBot
-R19 HgssShinyStarterEvent -> PokemonPersistenceService
-R19 HgssShinyStarterEventFactory -> IBot
-R19 HgssShinyStarterEventFactory -> PokemonPersistenceService
-R19 HgssStaticEncounterEvent -> BotService
-R19 HgssStaticEncounterEvent -> Constant
-R19 HgssStaticEncounterEvent -> HgssPointerService
-R19 HgssStaticEncounterEvent -> IBot
-R19 HgssStaticEncounterEvent -> Overworld
-R19 HgssStaticEncounterEvent -> PokemonPersistenceService
-R19 HgssStaticEncounterEvent -> PokemonState
-R19 HgssStaticEncounterEvent -> PokemonStateReader
-R19 HgssStaticEncounterEvent -> ShinyAlertService
-R19 HgssStaticStart -> Constant
-R19 HgssStaticStart -> HgssPointerService
-R19 HgssStaticStart -> IBot
-R19 HgssStaticStart.SaveRead -> HgssPointerService
-R19 HgssTogepiEggEvent -> BotService
-R19 HgssTogepiEggEvent -> Constant
-R19 HgssTogepiEggEvent -> HgssPointerService
-R19 HgssTogepiEggEvent -> IBot
-R19 HgssTogepiEggEvent -> Overworld
-R19 HgssTogepiEggEvent -> PokemonPersistenceService
-R19 HgssTogepiEggEvent -> PokemonState
-R19 HgssTogepiEggEvent -> PokemonStateReader
-R19 HgssTogepiEggEvent -> ShinyAlertService
-R19 IBattlePokemonParser -> PokemonData
-R19 IBot -> GameFlavor
-R19 IBot -> GameProfile
-R19 IBot -> ICommandClient
-R19 IBot -> IGameStateReader
-R19 IBot -> ILauncher
-R19 IBot -> IMemoryClient
-R19 IBot -> IOverworldReader
-R19 IBot -> IPointerService
-R19 IPointerService -> PartyAddressing
-R19 IPointerService -> PokemonScheme
-R19 LegalityResult -> GameFlavor
-R19 LegalityService -> GameFlavor
-R19 LevelUpFlow -> DiscordBotService
-R19 LevelUpFlow -> IBot
-R19 LevelUpFlow -> PokemonBattleState
-R19 LevelUpFlow -> PokemonMetadataService
-R19 LevelUpFlow -> PokemonState
-R19 LevelUpFlow -> PokemonStateReader
-R19 LocationService -> ApplicationSettings
-R19 LocationService -> Direction
-R19 LocationService -> GameProfile
-R19 LocationService -> IBot
-R19 LocationService -> IOverworldReader
-R19 LocationService -> MapLookup
-R19 LocationService -> MapService
-R19 MacroRecordingService -> ApplicationSettings
-R19 MacroRecordingService -> IBot
-R19 MacroRecordingService -> ICommandClient
-R19 MacroRecordingService -> RecordedInputRun
-R19 MacroRecordingService -> RecordedMacroEncoder
-R19 Map -> BoulderData
 R19 MapConnection -> Direction
 R19 MapPoint -> Direction
-R19 MapService -> BoulderData
 R19 MapWarp -> Direction
-R19 MatrixProcessor -> CustomLoadZoneMappings
 R19 MilestoneAnchor -> Direction
-R19 MilestoneFile -> RomVersion
 R19 MilestonePicker -> OrchestratorEvent
-R19 MilestonePicker -> PhaseInfo
-R19 MilestonePicker -> PhasePokemonInfo
 R19 MilestonePicker -> PhaseTarget
-R19 MilestonePicker -> RomVersion
-R19 MilestoneRows -> PhaseInfo
-R19 MilestoneRows -> PhasePokemonInfo
 R19 MilestoneRows -> PhaseTarget
-R19 MilestoneRows -> PokemonMetadataService
 R19 MilestoneRows -> RateInputs
-R19 MilestoneRows -> RomVersion
-R19 MongoDashboardConfigDao -> Appearance
-R19 MongoDashboardConfigDao -> DashboardConfig
-R19 MongoDbConnection -> ApplicationSettings
 R19 MongoHuntPlanDao -> Plan
-R19 MultiShinyHunterEvent -> ApplicationSettings
-R19 MultiShinyHunterEvent -> BotFactory
-R19 MultiShinyHunterEvent -> ConsoleType
-R19 MultiShinyHunterEvent -> GameContext
-R19 MultiShinyHunterEvent -> IBot
-R19 MultiShinyHunterEvent -> RomInfo
-R19 MultiShinyHunterEvent -> RomInfoService
-R19 MultiStarterHuntEvent -> BotFactory
-R19 MultiStarterHuntEvent -> BotService
-R19 MultiStarterHuntEvent -> ElectronHub
-R19 MultiStarterHuntEvent -> GameContext
-R19 MultiStarterHuntEvent -> IBot
-R19 MultiStarterHuntEvent -> IElectronClient
-R19 MultiStarterHuntEvent -> ShinyAlertService
-R19 MultiStarterHuntEvent -> StarterHuntStateStore
-R19 MultiStarterHuntEvent.ParkedShiny -> IBot
-R19 NavigatorEvent -> Constant
-R19 NavigatorEvent -> HgssPointerService
-R19 NavigatorEvent -> IBot
-R19 NavigatorEvent -> Node
-R19 NavigatorEvent -> Overworld
-R19 NavigatorEvent -> PokemonState
-R19 NavigatorEvent -> PokemonStateReader
-R19 NavigatorEvent -> ShinyAlertService
-R19 NewEventArguments -> EncounterType
-R19 NewEventArguments -> TrainType
-R19 NewEventLegArguments -> EncounterType
-R19 NewEventLegArguments -> TrainType
-R19 NodePoint -> Node
-R19 OrchestratorEvent -> BotService
-R19 OrchestratorEvent -> HgssPointerService
-R19 OrchestratorEvent -> IBot
-R19 OrchestratorEvent -> PhaseInfo
-R19 OrchestratorEvent -> PhaseInfoService
-R19 OrchestratorEvent -> PhasePokemonInfo
-R19 OrchestratorEvent -> PokemonMetadataService
-R19 OrchestratorEvent -> PokemonPersistenceService
-R19 OrchestratorEvent -> PokemonState
-R19 OrchestratorEvent -> PokemonStateReader
-R19 OrchestratorEvent -> RomInfo
-R19 OrchestratorEvent -> RomInfoService
-R19 OrchestratorEvent -> RsPointerService
-R19 OrchestratorEvent -> ShinyAlertService
-R19 Overworld -> GameScreen
-R19 Overworld -> GameSnapshot
-R19 Overworld -> GameStateWait
-R19 Overworld -> IGameStateReader
-R19 PathfindingService -> BoulderData
-R19 PathfindingService -> Constant
 R19 PathfindingService -> Direction
-R19 PathfindingService -> Edge
-R19 PathfindingService -> GraphService
-R19 PathfindingService -> Node
 R19 PersistPokemonData -> GameFlavor
-R19 PhaseEncounterCache -> CaughtPokemon
-R19 PhaseEncounterCache -> PersistPokemonData
-R19 PhaseEncounterCache -> PokemonData
-R19 PhaseInfo -> GameFlavor
-R19 PhaseInfo -> MilestoneAnchor
-R19 PhaseInfo -> TreeChoice
-R19 PhaseInfoService -> GameFlavor
-R19 PhaseInfoService -> GoalEntry
-R19 PhaseInfoService -> GoalPreset
-R19 PhaseInfoService -> GoalPresets
-R19 PhaseInfoService -> Milestone
-R19 PhaseInfoService -> MilestoneAnchor
-R19 PhaseInfoService -> Modality
-R19 PhaseInfoService -> MongoDbConnection
-R19 PhaseInfoService -> PokemonMetadata
-R19 PhaseInfoService -> RateInputs
-R19 PhaseInfoService -> Slot
-R19 PhaseInfoService -> SlotCondition
-R19 PhaseInfoService -> TreeChoice
-R19 PhaseInfoService.GamePhase -> GameFlavor
-R19 PhaseMetadataController -> BotService
-R19 PhaseMetadataController -> CacheLoadRequest
-R19 PhaseMetadataController -> Condition
-R19 PhaseMetadataController -> ConditionType
-R19 PhaseMetadataController -> ConditionalParameters
-R19 PhaseMetadataController -> EventArgumentOptions
-R19 PhaseMetadataController -> GameEncounterResponse
-R19 PhaseMetadataController -> NewEventArguments
-R19 PhaseMetadataController -> PhaseInfo
-R19 PhaseMetadataController -> PhaseInfoService
-R19 PhaseMetadataController -> PhasePokemonInfo
-R19 PhaseMetadataController -> PokemonMetadataService
-R19 PhaseMetadataController -> PokemonPersistenceService
-R19 PhaseMetadataController -> RomInfo
-R19 PhaseMetadataController -> RomInfoService
-R19 PhaseMetadataController -> RomVersion
-R19 PhaseTarget -> PhaseInfo
-R19 PhaseTarget -> PhaseInfoService
-R19 PhaseTarget -> PhasePokemonInfo
-R19 PhaseTarget -> PokemonPersistenceService
-R19 PhaseTarget -> RomInfo
-R19 PhaseTarget -> RomInfoService
-R19 PhaseTarget -> RomVersion
-R19 PickupTakeEvent -> HgssPointerService
-R19 PickupTakeEvent -> IBot
-R19 PickupTakeEvent -> PickupTally
-R19 PickupTakeEvent -> PokemonState
-R19 PickupTakeEvent -> PokemonStateReader
-R19 Plan -> NewEventArguments
-R19 PlanEvent -> AdminService
-R19 PlanEvent -> BotService
-R19 PlanEvent -> IBot
-R19 PlanEvent -> NewEventArguments
-R19 PlanStep -> NewEventArguments
-R19 PokeApiParser -> ApplicationSettings
-R19 PokeApiParser -> EvolutionMetadata
-R19 PokeApiParser -> GameFlavor
-R19 PokeApiParser -> PokemonFormMetadata
-R19 PokeApiParser -> PokemonLevelUpMoveMetadata
-R19 PokeApiParser -> PokemonMetadata
-R19 PokeApiParser -> PokemonMoveMetadata
-R19 PokemonBattleState -> Move
-R19 PokemonBattleState -> PokemonData
-R19 PokemonCounts -> CaughtPokemon
-R19 PokemonCounts -> PersistPokemonData
-R19 PokemonCounts -> PokemonData
-R19 PokemonMetadataService -> MongoDbMetadataDao
-R19 PokemonMetadataService -> PokemonMetadata
-R19 PokemonMetadataService -> PokemonMoveMetadata
-R19 PokemonPersistenceService -> BackgroundLoop
-R19 PokemonPersistenceService -> CaughtPokemon
-R19 PokemonPersistenceService -> CountRow
-R19 PokemonPersistenceService -> GameFlavor
-R19 PokemonPersistenceService -> IEncounterDao
-R19 PokemonPersistenceService -> MongoCaughtPokemonDao
-R19 PokemonPersistenceService -> PersistPokemonData
-R19 PokemonPersistenceService -> PokemonData
-R19 PokemonPersistenceService -> ProgressRow
-R19 PokemonState -> PokemonData
-R19 PokemonStateReader -> ChainBlockRequest
-R19 PokemonStateReader -> ChainBlockResult
-R19 PokemonStateReader -> ChainBlockStatus
-R19 PokemonStateReader -> GameCapabilities
-R19 PokemonStateReader -> GameProfile
-R19 PokemonStateReader -> IBot
-R19 PokemonStateReader -> IMemoryClient
-R19 PokemonStateReader -> IPokemonParser
-R19 PokemonStateReader -> PartyAddressing
-R19 PokemonStateReader -> PartyReadUnavailableException
-R19 PokemonStateReader -> PokemonData
-R19 RateInputs -> PokemonState
-R19 RecentEncounter -> PokemonData
-R19 RecentWindow -> GameFlavor
-R19 RomInfo -> ConsoleType
-R19 RomInfo -> GameFlavor
-R19 RomInfoService -> ApplicationSettings
-R19 RomInfoService -> ConsoleType
-R19 RomInfoService -> GameFlavor
 R19 Route -> Direction
-R19 RouteSearch -> BoulderData
-R19 RouteSearch -> Constant
 R19 RouteSearch -> Direction
-R19 RouteSearch -> IPointerService
 R19 RouteSearch.Node -> Direction
-R19 RsBattleEvent -> BattlePokemon
-R19 RsBattleEvent -> Constant
-R19 RsBattleEvent -> IBot
-R19 RsBattleEvent -> LegalityResult
-R19 RsBattleEvent -> LegalityService
-R19 RsBattleEvent -> PokemonBattleState
-R19 RsBattleEvent -> PokemonMetadataService
-R19 RsBattleEvent -> PokemonPersistenceService
-R19 RsBattleEvent -> RsPointerService
-R19 RsBattleEvent -> ShinyAlertService
-R19 RsMapProcessor -> Constant
-R19 RsMapProcessor -> Direction
-R19 RsMapProcessor -> Map
-R19 RsMapProcessor -> MapConnection
-R19 RsMapProcessor -> MapDive
-R19 RsMapProcessor -> MapEvents
-R19 RsMapProcessor -> MapObject
-R19 RsMapProcessor -> MapTrigger
-R19 RsMapProcessor -> MapWarp
-R19 RsMilestoneProcessor -> Anchor
-R19 RsMilestoneProcessor -> Capability
-R19 RsMilestoneProcessor -> Constant
-R19 RsMilestoneProcessor -> Direction
-R19 RsMilestoneProcessor -> GameFlavor
-R19 RsMilestoneProcessor -> Map
-R19 RsMilestoneProcessor -> MapLookup
-R19 RsMilestoneProcessor -> MapService
-R19 RsMilestoneProcessor -> Milestone
-R19 RsMilestoneProcessor -> Modality
-R19 RsMilestoneProcessor -> MoveAction
-R19 RsMilestoneProcessor -> RomVersion
-R19 RsMilestoneProcessor -> Route
-R19 RsMilestoneProcessor -> RouteSearch
-R19 RsMilestoneProcessor -> RsPointerService
-R19 RsMilestoneProcessor -> Slot
-R19 RsMilestoneProcessor -> SlotCondition
-R19 RsMilestoneProcessor.Entry -> Modality
-R19 RsMilestoneProcessor.Entry -> RomVersion
-R19 RsMilestoneProcessor.Entry -> Slot
-R19 RsNavigatorEvent -> Constant
-R19 RsNavigatorEvent -> IBot
-R19 RsNavigatorEvent -> Overworld
-R19 RsNavigatorEvent -> PokemonState
-R19 RsNavigatorEvent -> PokemonStateReader
-R19 RsNavigatorEvent -> RsPointerService
-R19 RsOverworldReader -> RsPointerService
-R19 RsPickupTakeEvent -> IBot
-R19 RsPickupTakeEvent -> PickupTally
-R19 RsPickupTakeEvent -> PokemonState
-R19 RsPickupTakeEvent -> PokemonStateReader
-R19 RsPickupTakeEvent -> RsPointerService
-R19 RsPointerService -> PartyAddressing
-R19 RsPointerService -> PokemonScheme
-R19 RsProfile -> Constant
-R19 RsProfile -> DiscordBotService
-R19 RsProfile -> IPointerService
-R19 RsProfile -> LegalityService
-R19 RsProfile -> PickupTally
-R19 RsProfile -> PokemonMetadataService
-R19 RsProfile -> PokemonPersistenceService
-R19 RsProfile -> PokemonStateReader
-R19 RsProfile -> RomVersion
-R19 RsProfile -> RsPointerService
-R19 RsProfile -> RsStartMenuService
-R19 RsProfile -> ShinyAlertService
-R19 RsProfile -> SmogonDamageService
-R19 RsStartMenuService -> GameFlavor
-R19 RsStartMenuService -> IBot
-R19 RsStartMenuService -> ICommandClient
-R19 RsStartMenuService -> IMemoryClient
-R19 RsStartMenuService -> MacroRegistry
-R19 RsStarterHuntSteps -> Gen3SaveFile
-R19 RsStarterHuntSteps -> IBot
-R19 RsStarterHuntSteps -> RsPointerService
-R19 RsStarterHuntSteps -> RsStartMenuService
-R19 RsStateReader -> RsPointerService
-R19 RunEncounterEvent -> Constant
-R19 RunEncounterEvent -> HgssPointerService
-R19 RunEncounterEvent -> IBot
-R19 RunEncounterEvent -> IPointerService
-R19 RunEncounterEvent -> RsPointerService
-R19 SetupCommands -> ApplicationSettings
-R19 SetupCommands -> GraphProcessor
-R19 SetupCommands -> GraphService
-R19 SetupCommands -> HgssMilestoneProcessor
-R19 SetupCommands -> HgssPointerService
-R19 SetupCommands -> MapProcessor
-R19 SetupCommands -> MapService
-R19 SetupCommands -> MatrixProcessor
-R19 SetupCommands -> PathfindingService
-R19 SetupCommands -> PokeApiParser
-R19 SetupCommands -> RsMapProcessor
-R19 SetupCommands -> RsMilestoneProcessor
-R19 SetupCommands -> Startup
-R19 ShinyAlertService -> ApplicationSettings
-R19 ShinyAlertService -> Constant
-R19 ShinyAlertService -> PersistPokemonData
-R19 ShinyAlertService -> PokemonData
-R19 SmogonDamageService -> Constant
-R19 SmogonDamageService -> Move
-R19 SmogonDamageService -> PokemonData
-R19 SmogonDamageService -> PokemonMoveMetadata
-R19 SpinEncounterEvent -> IBot
-R19 SpinEncounterEvent -> Overworld
-R19 StarterHuntEntry -> NewEventLegArguments
-R19 StarterHuntEntry -> PokemonMetadataService
-R19 StarterHuntEntry -> RomInfo
-R19 StarterHuntEvent -> ApplicationSettings
-R19 StarterHuntEvent -> GameContext
-R19 StarterHuntEvent -> IBot
-R19 StarterHuntEvent -> IPointerService
-R19 StarterHuntEvent -> LegalityResult
-R19 StarterHuntEvent -> LegalityService
-R19 StarterHuntEvent -> PokemonMetadataService
-R19 StarterHuntEvent -> PokemonPersistenceService
-R19 StarterHuntEvent -> PokemonState
-R19 StarterHuntEvent -> PokemonStateReader
-R19 StarterHuntEvent -> ShinyAlertService
-R19 StarterHuntEvent -> StarterHuntStateStore
-R19 StarterHuntStateStore -> BaseGameState
-R19 StarterHuntStateStore -> CompletedFind
-R19 StarterHuntStateStore -> GameFlavor
-R19 StarterHuntStateStore -> MongoDbConnection
-R19 StarterHuntStateStore -> StarterHuntGameState
-R19 StarterSaveFiles -> ConsoleType
-R19 StarterSaveFiles -> GameContext
-R19 StarterSaveFiles -> IBot
-R19 StarterSaveFiles -> StarterHuntStateStore
 R19 StaticLocation -> Direction
-R19 SubscriptionsFile -> DashboardConfig
-R19 SubscriptionsFile -> PhaseInfoService.GamePhase
 R19 TreeOption -> Direction
-R19 WishmakerJirachiEvent -> ApplicationSettings
-R19 WishmakerJirachiEvent -> BotFactory
-R19 WishmakerJirachiEvent -> GameContext
-R19 WishmakerJirachiEvent -> Gen3SaveFile
-R19 WishmakerJirachiEvent -> IBot
-R19 WishmakerJirachiEvent -> PokemonPersistenceService
-R19 WishmakerJirachiEvent -> PokemonState
-R19 WishmakerJirachiEvent -> PokemonStateReader
-R19 WishmakerJirachiEvent -> RsPointerService
-R19 WishmakerJirachiEvent -> RsStartMenuService
-R19 WishmakerJirachiEvent -> RsStartMenuService.MenuState
-R19 WishmakerJirachiEvent -> ShinyAlertService
+R19 legacy AdminController -> AdminService
+R19 legacy AdminController -> Appearance
+R19 legacy AdminController -> ApplicationSettings
+R19 legacy AdminController -> PhaseInfo
+R19 legacy AdminController -> PhaseInfoService
+R19 legacy AdminController -> RecentWindow
+R19 legacy AdminController -> RomInfo
+R19 legacy AdminController -> RomInfoService
+R19 legacy AdminService -> AppearanceFile
+R19 legacy AdminService -> GameFlavor
+R19 legacy AdminService -> MongoDashboardConfigDao
+R19 legacy AdminService -> SubscriptionsFile
+R19 legacy AppearanceFile -> Appearance
+R19 legacy ApplicationSettings -> ConsoleType
+R19 legacy BattleOrchestratorEvent -> ApplicationSettings
+R19 legacy BattleOrchestratorEvent -> BattlePokemon
+R19 legacy BattleOrchestratorEvent -> Constant
+R19 legacy BattleOrchestratorEvent -> DiscordBotService
+R19 legacy BattleOrchestratorEvent -> HgssPointerService
+R19 legacy BattleOrchestratorEvent -> IBot
+R19 legacy BattleOrchestratorEvent -> IPointerService
+R19 legacy BattleOrchestratorEvent -> PokemonBattleState
+R19 legacy BattleOrchestratorEvent -> PokemonMetadataService
+R19 legacy BattleOrchestratorEvent -> PokemonPersistenceService
+R19 legacy BattleOrchestratorEvent -> PokemonStateReader
+R19 legacy BattleOrchestratorEvent -> ShinyAlertService
+R19 legacy BattleOrchestratorEvent -> SmogonDamageService
+R19 legacy BattlePokemon -> Move
+R19 legacy BattlePokemon -> PokemonData
+R19 legacy BizHawkApiHawkLauncher -> ApplicationSettings
+R19 legacy BizHawkApiHawkLauncher -> GameContext
+R19 legacy BizHawkCommandClient -> ConsoleType
+R19 legacy BizHawkReaderWriterLock -> ApplicationSettings
+R19 legacy Bot -> ChainBlockRequest
+R19 legacy Bot -> ChainBlockResult
+R19 legacy Bot -> GameContext
+R19 legacy Bot -> GameFlavor
+R19 legacy Bot -> GameProfile
+R19 legacy Bot -> ICommandClient
+R19 legacy Bot -> IGameStateReader
+R19 legacy Bot -> ILauncher
+R19 legacy Bot -> IMemoryClient
+R19 legacy Bot -> IOverworldReader
+R19 legacy Bot -> IPointerService
+R19 legacy Bot -> MacroStruct
+R19 legacy Bot -> PartyAddressing
+R19 legacy Bot -> PokemonScheme
+R19 legacy Bot -> RomInfo
+R19 legacy Bot -> RomInfoService
+R19 legacy BotAndOrEvent -> GameContext
+R19 legacy BotAndOrEvent -> GameState
+R19 legacy BotAndOrEvent -> IBot
+R19 legacy BotAndOrEvent -> IBotEvent
+R19 legacy BotController -> BotMilestones
+R19 legacy BotController -> BotService
+R19 legacy BotController -> EmulatorState
+R19 legacy BotController -> EventArgumentOptions
+R19 legacy BotController -> IBot
+R19 legacy BotController -> NewEventArguments
+R19 legacy BotController -> PartySlotInfo
+R19 legacy BotController -> PickupItemsResponse
+R19 legacy BotController -> PickupTally
+R19 legacy BotEventRunner -> EventState
+R19 legacy BotEventRunner -> GameState
+R19 legacy BotEventRunner -> IBotEvent
+R19 legacy BotFactory -> ApplicationSettings
+R19 legacy BotFactory -> BizHawkApiHawkLauncher
+R19 legacy BotFactory -> BizHawkCommandClient
+R19 legacy BotFactory -> BizHawkMemoryClient
+R19 legacy BotFactory -> ConsoleType
+R19 legacy BotFactory -> GameContext
+R19 legacy BotFactory -> GameFlavor
+R19 legacy BotFactory -> GameProfile
+R19 legacy BotFactory -> GameProfiles
+R19 legacy BotFactory -> ICommandClient
+R19 legacy BotFactory -> IMemoryClient
+R19 legacy BotFactory -> IPointerService
+R19 legacy BotFactory -> RomInfo
+R19 legacy BotFactory -> RomInfoService
+R19 legacy BotMilestones -> PickerMilestone
+R19 legacy BotService -> Anchor
+R19 legacy BotService -> ApplicationSettings
+R19 legacy BotService -> BattleMode
+R19 legacy BotService -> BotFactory
+R19 legacy BotService -> Capability
+R19 legacy BotService -> CaughtPokemon
+R19 legacy BotService -> ChainBlockRequest
+R19 legacy BotService -> ChainBlockResult
+R19 legacy BotService -> ChainBlockStatus
+R19 legacy BotService -> ChainedOrchestratorEvent
+R19 legacy BotService -> Direction
+R19 legacy BotService -> EncounterParams
+R19 legacy BotService -> EncounterType
+R19 legacy BotService -> EventLeg
+R19 legacy BotService -> EventRegistration
+R19 legacy BotService -> EventRegistry
+R19 legacy BotService -> EventState
+R19 legacy BotService -> GameCapabilities
+R19 legacy BotService -> GameContext
+R19 legacy BotService -> GameFlavor
+R19 legacy BotService -> GameProfile
+R19 legacy BotService -> GameProfiles
+R19 legacy BotService -> GameScreen
+R19 legacy BotService -> GameSnapshot
+R19 legacy BotService -> GameState
+R19 legacy BotService -> HeadbuttTrees
+R19 legacy BotService -> HgssPrimoEggEvent
+R19 legacy BotService -> HgssStaticEncounterEvent
+R19 legacy BotService -> HgssTogepiEggEvent
+R19 legacy BotService -> IBot
+R19 legacy BotService -> ICommandClient
+R19 legacy BotService -> IGameStateReader
+R19 legacy BotService -> ILauncher
+R19 legacy BotService -> IMemoryClient
+R19 legacy BotService -> IOverworldReader
+R19 legacy BotService -> ITarget
+R19 legacy BotService -> MacroRegistry
+R19 legacy BotService -> MapService
+R19 legacy BotService -> Milestone
+R19 legacy BotService -> MilestoneAnchor
+R19 legacy BotService -> MilestoneFile
+R19 legacy BotService -> MilestonePicker
+R19 legacy BotService -> MilestoneRows
+R19 legacy BotService -> Modality
+R19 legacy BotService -> MongoHuntPlanDao
+R19 legacy BotService -> MultiShinyHunterEvent
+R19 legacy BotService -> MultiStarterHuntEvent
+R19 legacy BotService -> NoTarget
+R19 legacy BotService -> OrchestratorEvent
+R19 legacy BotService -> Overworld
+R19 legacy BotService -> PathfindingService
+R19 legacy BotService -> PhaseTarget
+R19 legacy BotService -> PickerMilestone
+R19 legacy BotService -> Plan
+R19 legacy BotService -> PlanEvent
+R19 legacy BotService -> PlanStep
+R19 legacy BotService -> PokemonData
+R19 legacy BotService -> PrimoEggConfig
+R19 legacy BotService -> ShinyTarget
+R19 legacy BotService -> SlotCondition
+R19 legacy BotService -> StarterHuntConfig
+R19 legacy BotService -> StarterHuntEntry
+R19 legacy BotService -> StaticEncounterConfig
+R19 legacy BotService -> StaticEncounterConfig.Entry
+R19 legacy BotService -> StaticKind
+R19 legacy BotService -> StaticLocation
+R19 legacy BotService -> TrainType
+R19 legacy BotService -> TreeChoice
+R19 legacy BotService -> TreeOption
+R19 legacy BotService -> WishmakerJirachiConfig
+R19 legacy BotService -> WishmakerJirachiEvent
+R19 legacy CacheLoadRequest -> GameFlavor
+R19 legacy CacheLoadRequest -> PersistPokemonData
+R19 legacy CacheLoadRequest -> PokemonData
+R19 legacy ChainedOrchestratorEvent -> AdminService
+R19 legacy ChainedOrchestratorEvent -> BotService
+R19 legacy ChainedOrchestratorEvent -> IBot
+R19 legacy CommandPreprocessor -> ConsoleType
+R19 legacy CreateSaveEvent -> ApplicationSettings
+R19 legacy CreateSaveEvent -> GameContext
+R19 legacy CreateSaveEvent -> IBot
+R19 legacy DevController -> LocationInfo
+R19 legacy DevController -> LocationService
+R19 legacy DevController -> MacroRecordResult
+R19 legacy DevController -> MacroRecordStatus
+R19 legacy DevController -> MacroRecordingService
+R19 legacy DiscordBotService -> ApplicationSettings
+R19 legacy DiscordBotService -> Move
+R19 legacy DiscordBotService -> PingModule
+R19 legacy DiscordBotService -> PokemonData
+R19 legacy DiscordBotService -> PokemonLevelUpMoveMetadata
+R19 legacy DiscordBotService -> PokemonMoveMetadata
+R19 legacy DpptNewGame -> Constant
+R19 legacy DpptNewGame -> IBot
+R19 legacy DpptPointerService -> BoxLayout
+R19 legacy DpptPointerService -> IPointerService
+R19 legacy DpptProfile -> PokemonMetadataService
+R19 legacy DpptProfile -> RomVersion
+R19 legacy DpptSaveFile -> GameFlavor
+R19 legacy DpptStarterHuntSteps -> Constant
+R19 legacy DpptStarterHuntSteps -> DpptSaveFile
+R19 legacy DpptStarterHuntSteps -> DpptSaveFile.Save
+R19 legacy DpptStarterHuntSteps -> IBot
+R19 legacy EmulatorState -> EventState
+R19 legacy EmulatorState -> GameFlavor
+R19 legacy EncounterNotification -> GameFlavor
+R19 legacy EventRegistration -> BotService
+R19 legacy EventRegistration -> EmulatorState
+R19 legacy EventRegistration -> EventArgumentOptions
+R19 legacy EventRegistration -> NewEventArguments
+R19 legacy EventRegistry -> BotService
+R19 legacy EventRegistry -> Condition
+R19 legacy EventRegistry -> ConditionType
+R19 legacy EventRegistry -> ConditionalParameters
+R19 legacy EventRegistry -> EventArgumentOptions
+R19 legacy EventRegistry -> GameFilter
+R19 legacy GameContext -> GameFlavor
+R19 legacy GameContext -> RomInfo
+R19 legacy GameEncounterCache -> CaughtPokemon
+R19 legacy GameEncounterCache -> PersistPokemonData
+R19 legacy GameEncounterCacheBase -> CaughtPokemon
+R19 legacy GameEncounterCacheBase -> PersistPokemonData
+R19 legacy GameEncounterCacheBase -> PokemonData
+R19 legacy GameEncounterResponse -> GameFlavor
+R19 legacy GameEncounterResponseBase -> CaughtPokemon
+R19 legacy GameFilter -> GameFlavor
+R19 legacy GameMetadata -> PhaseInfo
+R19 legacy GameProfile -> GraphService
+R19 legacy GameProfile -> IBattlePokemonParser
+R19 legacy GameProfile -> IBot
+R19 legacy GameProfile -> IPointerService
+R19 legacy GameProfile -> RomVersion
+R19 legacy GameState -> BotService
+R19 legacy GameState -> IBot
+R19 legacy GameState -> PokemonBattleState
+R19 legacy GameStateWait -> Constant
+R19 legacy Gen3PokemonParser -> PokemonMetadataService
+R19 legacy GoalEntry -> CacheLoadRequest
+R19 legacy GoalPresets -> CacheLoadRequest
+R19 legacy GoalPresets -> PokemonMetadataService
+R19 legacy GoalPresets -> RomVersion
+R19 legacy GraphProcessor -> Capability
+R19 legacy GraphProcessor -> CapabilityType
+R19 legacy GraphProcessor -> Constant
+R19 legacy GraphProcessor -> Map
+R19 legacy GraphProcessor -> MapLookup
+R19 legacy GraphProcessor -> MapPoint
+R19 legacy GraphProcessor -> MapService
+R19 legacy GraphProcessor -> PathfindingService
+R19 legacy HeadbuttEncounterEvent -> HgssPointerService
+R19 legacy HeadbuttEncounterEvent -> IBot
+R19 legacy HeadbuttEncounterEvent -> Overworld
+R19 legacy HgssAnchorFinder -> Anchor
+R19 legacy HgssAnchorFinder -> Capability
+R19 legacy HgssAnchorFinder -> Constant
+R19 legacy HgssAnchorFinder -> Direction
+R19 legacy HgssAnchorFinder -> HeadbuttTree
+R19 legacy HgssAnchorFinder -> Map
+R19 legacy HgssAnchorFinder -> MapService
+R19 legacy HgssAnchorFinder -> NodePoint
+R19 legacy HgssAnchorFinder -> PathfindingService
+R19 legacy HgssBattlePokemonParser -> PokemonData
+R19 legacy HgssEasyChatInput -> Constant
+R19 legacy HgssEasyChatInput -> HgssPointerService
+R19 legacy HgssEggHatch -> Constant
+R19 legacy HgssEggHatch -> HgssPointerService
+R19 legacy HgssEggHatch -> IBot
+R19 legacy HgssEggHatch -> PokemonState
+R19 legacy HgssEggHatch -> PokemonStateReader
+R19 legacy HgssFieldSystemStateReader -> HgssPointerService
+R19 legacy HgssMilestoneProcessor -> Anchor
+R19 legacy HgssMilestoneProcessor -> Constant
+R19 legacy HgssMilestoneProcessor -> HeadbuttTree
+R19 legacy HgssMilestoneProcessor -> HgssPointerService
+R19 legacy HgssMilestoneProcessor -> Map
+R19 legacy HgssMilestoneProcessor -> MapService
+R19 legacy HgssMilestoneProcessor -> Milestone
+R19 legacy HgssMilestoneProcessor -> Modality
+R19 legacy HgssMilestoneProcessor -> PathfindingService
+R19 legacy HgssMilestoneProcessor -> RomVersion
+R19 legacy HgssMilestoneProcessor -> Slot
+R19 legacy HgssMilestoneProcessor -> SlotCondition
+R19 legacy HgssMilestoneProcessor.Entry -> HeadbuttTree
+R19 legacy HgssMilestoneProcessor.Entry -> Modality
+R19 legacy HgssMilestoneProcessor.Entry -> RomVersion
+R19 legacy HgssMilestoneProcessor.Entry -> Slot
+R19 legacy HgssOverworldReader -> HgssPointerService
+R19 legacy HgssPointerService -> PartyAddressing
+R19 legacy HgssPointerService -> PokemonScheme
+R19 legacy HgssPokemonParser -> PokemonMetadataService
+R19 legacy HgssPrimoEggEvent -> BotService
+R19 legacy HgssPrimoEggEvent -> Constant
+R19 legacy HgssPrimoEggEvent -> HgssPointerService
+R19 legacy HgssPrimoEggEvent -> IBot
+R19 legacy HgssPrimoEggEvent -> Overworld
+R19 legacy HgssPrimoEggEvent -> PokemonPersistenceService
+R19 legacy HgssPrimoEggEvent -> PokemonState
+R19 legacy HgssPrimoEggEvent -> PokemonStateReader
+R19 legacy HgssPrimoEggEvent -> ShinyAlertService
+R19 legacy HgssProfile -> Constant
+R19 legacy HgssProfile -> GraphService
+R19 legacy HgssProfile -> HgssBattlePokemonParser
+R19 legacy HgssProfile -> HgssPointerService
+R19 legacy HgssProfile -> IPointerService
+R19 legacy HgssProfile -> PickupTally
+R19 legacy HgssProfile -> PokemonMetadataService
+R19 legacy HgssProfile -> PokemonStateReader
+R19 legacy HgssProfile -> RomVersion
+R19 legacy HgssShinyStarterEvent -> HgssPointerService
+R19 legacy HgssShinyStarterEvent -> IBot
+R19 legacy HgssShinyStarterEvent -> PokemonPersistenceService
+R19 legacy HgssShinyStarterEventFactory -> IBot
+R19 legacy HgssShinyStarterEventFactory -> PokemonPersistenceService
+R19 legacy HgssStaticEncounterEvent -> BotService
+R19 legacy HgssStaticEncounterEvent -> Constant
+R19 legacy HgssStaticEncounterEvent -> HgssPointerService
+R19 legacy HgssStaticEncounterEvent -> IBot
+R19 legacy HgssStaticEncounterEvent -> Overworld
+R19 legacy HgssStaticEncounterEvent -> PokemonPersistenceService
+R19 legacy HgssStaticEncounterEvent -> PokemonState
+R19 legacy HgssStaticEncounterEvent -> PokemonStateReader
+R19 legacy HgssStaticEncounterEvent -> ShinyAlertService
+R19 legacy HgssStaticStart -> Constant
+R19 legacy HgssStaticStart -> HgssPointerService
+R19 legacy HgssStaticStart -> IBot
+R19 legacy HgssStaticStart.SaveRead -> HgssPointerService
+R19 legacy HgssTogepiEggEvent -> BotService
+R19 legacy HgssTogepiEggEvent -> Constant
+R19 legacy HgssTogepiEggEvent -> HgssPointerService
+R19 legacy HgssTogepiEggEvent -> IBot
+R19 legacy HgssTogepiEggEvent -> Overworld
+R19 legacy HgssTogepiEggEvent -> PokemonPersistenceService
+R19 legacy HgssTogepiEggEvent -> PokemonState
+R19 legacy HgssTogepiEggEvent -> PokemonStateReader
+R19 legacy HgssTogepiEggEvent -> ShinyAlertService
+R19 legacy IBattlePokemonParser -> PokemonData
+R19 legacy IBot -> GameFlavor
+R19 legacy IBot -> GameProfile
+R19 legacy IBot -> ICommandClient
+R19 legacy IBot -> IGameStateReader
+R19 legacy IBot -> ILauncher
+R19 legacy IBot -> IMemoryClient
+R19 legacy IBot -> IOverworldReader
+R19 legacy IBot -> IPointerService
+R19 legacy IPointerService -> PartyAddressing
+R19 legacy IPointerService -> PokemonScheme
+R19 legacy LegalityResult -> GameFlavor
+R19 legacy LegalityService -> GameFlavor
+R19 legacy LevelUpFlow -> DiscordBotService
+R19 legacy LevelUpFlow -> IBot
+R19 legacy LevelUpFlow -> PokemonBattleState
+R19 legacy LevelUpFlow -> PokemonMetadataService
+R19 legacy LevelUpFlow -> PokemonState
+R19 legacy LevelUpFlow -> PokemonStateReader
+R19 legacy LocationService -> ApplicationSettings
+R19 legacy LocationService -> Direction
+R19 legacy LocationService -> GameProfile
+R19 legacy LocationService -> IBot
+R19 legacy LocationService -> IOverworldReader
+R19 legacy LocationService -> MapLookup
+R19 legacy LocationService -> MapService
+R19 legacy MacroRecordingService -> ApplicationSettings
+R19 legacy MacroRecordingService -> IBot
+R19 legacy MacroRecordingService -> ICommandClient
+R19 legacy MacroRecordingService -> RecordedInputRun
+R19 legacy MacroRecordingService -> RecordedMacroEncoder
+R19 legacy Map -> BoulderData
+R19 legacy MapService -> BoulderData
+R19 legacy MatrixProcessor -> CustomLoadZoneMappings
+R19 legacy MilestoneFile -> RomVersion
+R19 legacy MilestonePicker -> PhaseInfo
+R19 legacy MilestonePicker -> PhasePokemonInfo
+R19 legacy MilestonePicker -> RomVersion
+R19 legacy MilestoneRows -> PhaseInfo
+R19 legacy MilestoneRows -> PhasePokemonInfo
+R19 legacy MilestoneRows -> PokemonMetadataService
+R19 legacy MilestoneRows -> RomVersion
+R19 legacy MongoDashboardConfigDao -> Appearance
+R19 legacy MongoDashboardConfigDao -> DashboardConfig
+R19 legacy MongoDbConnection -> ApplicationSettings
+R19 legacy MultiShinyHunterEvent -> ApplicationSettings
+R19 legacy MultiShinyHunterEvent -> BotFactory
+R19 legacy MultiShinyHunterEvent -> ConsoleType
+R19 legacy MultiShinyHunterEvent -> GameContext
+R19 legacy MultiShinyHunterEvent -> IBot
+R19 legacy MultiShinyHunterEvent -> RomInfo
+R19 legacy MultiShinyHunterEvent -> RomInfoService
+R19 legacy MultiStarterHuntEvent -> BotFactory
+R19 legacy MultiStarterHuntEvent -> BotService
+R19 legacy MultiStarterHuntEvent -> ElectronHub
+R19 legacy MultiStarterHuntEvent -> GameContext
+R19 legacy MultiStarterHuntEvent -> IBot
+R19 legacy MultiStarterHuntEvent -> IElectronClient
+R19 legacy MultiStarterHuntEvent -> ShinyAlertService
+R19 legacy MultiStarterHuntEvent -> StarterHuntStateStore
+R19 legacy MultiStarterHuntEvent.ParkedShiny -> IBot
+R19 legacy NavigatorEvent -> Constant
+R19 legacy NavigatorEvent -> HgssPointerService
+R19 legacy NavigatorEvent -> IBot
+R19 legacy NavigatorEvent -> Node
+R19 legacy NavigatorEvent -> Overworld
+R19 legacy NavigatorEvent -> PokemonState
+R19 legacy NavigatorEvent -> PokemonStateReader
+R19 legacy NavigatorEvent -> ShinyAlertService
+R19 legacy NewEventArguments -> EncounterType
+R19 legacy NewEventArguments -> TrainType
+R19 legacy NewEventLegArguments -> EncounterType
+R19 legacy NewEventLegArguments -> TrainType
+R19 legacy NodePoint -> Node
+R19 legacy OrchestratorEvent -> BotService
+R19 legacy OrchestratorEvent -> HgssPointerService
+R19 legacy OrchestratorEvent -> IBot
+R19 legacy OrchestratorEvent -> PhaseInfo
+R19 legacy OrchestratorEvent -> PhaseInfoService
+R19 legacy OrchestratorEvent -> PhasePokemonInfo
+R19 legacy OrchestratorEvent -> PokemonMetadataService
+R19 legacy OrchestratorEvent -> PokemonPersistenceService
+R19 legacy OrchestratorEvent -> PokemonState
+R19 legacy OrchestratorEvent -> PokemonStateReader
+R19 legacy OrchestratorEvent -> RomInfo
+R19 legacy OrchestratorEvent -> RomInfoService
+R19 legacy OrchestratorEvent -> RsPointerService
+R19 legacy OrchestratorEvent -> ShinyAlertService
+R19 legacy Overworld -> GameScreen
+R19 legacy Overworld -> GameSnapshot
+R19 legacy Overworld -> GameStateWait
+R19 legacy Overworld -> IGameStateReader
+R19 legacy PathfindingService -> BoulderData
+R19 legacy PathfindingService -> Constant
+R19 legacy PathfindingService -> Edge
+R19 legacy PathfindingService -> GraphService
+R19 legacy PathfindingService -> Node
+R19 legacy PhaseEncounterCache -> CaughtPokemon
+R19 legacy PhaseEncounterCache -> PersistPokemonData
+R19 legacy PhaseEncounterCache -> PokemonData
+R19 legacy PhaseInfo -> GameFlavor
+R19 legacy PhaseInfo -> MilestoneAnchor
+R19 legacy PhaseInfo -> TreeChoice
+R19 legacy PhaseInfoService -> GameFlavor
+R19 legacy PhaseInfoService -> GoalEntry
+R19 legacy PhaseInfoService -> GoalPreset
+R19 legacy PhaseInfoService -> GoalPresets
+R19 legacy PhaseInfoService -> Milestone
+R19 legacy PhaseInfoService -> MilestoneAnchor
+R19 legacy PhaseInfoService -> Modality
+R19 legacy PhaseInfoService -> MongoDbConnection
+R19 legacy PhaseInfoService -> PokemonMetadata
+R19 legacy PhaseInfoService -> RateInputs
+R19 legacy PhaseInfoService -> Slot
+R19 legacy PhaseInfoService -> SlotCondition
+R19 legacy PhaseInfoService -> TreeChoice
+R19 legacy PhaseInfoService.GamePhase -> GameFlavor
+R19 legacy PhaseMetadataController -> BotService
+R19 legacy PhaseMetadataController -> CacheLoadRequest
+R19 legacy PhaseMetadataController -> Condition
+R19 legacy PhaseMetadataController -> ConditionType
+R19 legacy PhaseMetadataController -> ConditionalParameters
+R19 legacy PhaseMetadataController -> EventArgumentOptions
+R19 legacy PhaseMetadataController -> GameEncounterResponse
+R19 legacy PhaseMetadataController -> NewEventArguments
+R19 legacy PhaseMetadataController -> PhaseInfo
+R19 legacy PhaseMetadataController -> PhaseInfoService
+R19 legacy PhaseMetadataController -> PhasePokemonInfo
+R19 legacy PhaseMetadataController -> PokemonMetadataService
+R19 legacy PhaseMetadataController -> PokemonPersistenceService
+R19 legacy PhaseMetadataController -> RomInfo
+R19 legacy PhaseMetadataController -> RomInfoService
+R19 legacy PhaseMetadataController -> RomVersion
+R19 legacy PhaseTarget -> PhaseInfo
+R19 legacy PhaseTarget -> PhaseInfoService
+R19 legacy PhaseTarget -> PhasePokemonInfo
+R19 legacy PhaseTarget -> PokemonPersistenceService
+R19 legacy PhaseTarget -> RomInfo
+R19 legacy PhaseTarget -> RomInfoService
+R19 legacy PhaseTarget -> RomVersion
+R19 legacy PickupTakeEvent -> HgssPointerService
+R19 legacy PickupTakeEvent -> IBot
+R19 legacy PickupTakeEvent -> PickupTally
+R19 legacy PickupTakeEvent -> PokemonState
+R19 legacy PickupTakeEvent -> PokemonStateReader
+R19 legacy Plan -> NewEventArguments
+R19 legacy PlanEvent -> AdminService
+R19 legacy PlanEvent -> BotService
+R19 legacy PlanEvent -> IBot
+R19 legacy PlanEvent -> NewEventArguments
+R19 legacy PlanStep -> NewEventArguments
+R19 legacy PokeApiParser -> ApplicationSettings
+R19 legacy PokeApiParser -> EvolutionMetadata
+R19 legacy PokeApiParser -> GameFlavor
+R19 legacy PokeApiParser -> PokemonFormMetadata
+R19 legacy PokeApiParser -> PokemonLevelUpMoveMetadata
+R19 legacy PokeApiParser -> PokemonMetadata
+R19 legacy PokeApiParser -> PokemonMoveMetadata
+R19 legacy PokemonBattleState -> Move
+R19 legacy PokemonBattleState -> PokemonData
+R19 legacy PokemonCounts -> CaughtPokemon
+R19 legacy PokemonCounts -> PersistPokemonData
+R19 legacy PokemonCounts -> PokemonData
+R19 legacy PokemonMetadataService -> MongoDbMetadataDao
+R19 legacy PokemonMetadataService -> PokemonMetadata
+R19 legacy PokemonMetadataService -> PokemonMoveMetadata
+R19 legacy PokemonPersistenceService -> BackgroundLoop
+R19 legacy PokemonPersistenceService -> CaughtPokemon
+R19 legacy PokemonPersistenceService -> CountRow
+R19 legacy PokemonPersistenceService -> GameFlavor
+R19 legacy PokemonPersistenceService -> IEncounterDao
+R19 legacy PokemonPersistenceService -> MongoCaughtPokemonDao
+R19 legacy PokemonPersistenceService -> PersistPokemonData
+R19 legacy PokemonPersistenceService -> PokemonData
+R19 legacy PokemonPersistenceService -> ProgressRow
+R19 legacy PokemonState -> PokemonData
+R19 legacy PokemonStateReader -> ChainBlockRequest
+R19 legacy PokemonStateReader -> ChainBlockResult
+R19 legacy PokemonStateReader -> ChainBlockStatus
+R19 legacy PokemonStateReader -> GameCapabilities
+R19 legacy PokemonStateReader -> GameProfile
+R19 legacy PokemonStateReader -> IBot
+R19 legacy PokemonStateReader -> IMemoryClient
+R19 legacy PokemonStateReader -> IPokemonParser
+R19 legacy PokemonStateReader -> PartyAddressing
+R19 legacy PokemonStateReader -> PartyReadUnavailableException
+R19 legacy PokemonStateReader -> PokemonData
+R19 legacy RateInputs -> PokemonState
+R19 legacy RecentEncounter -> PokemonData
+R19 legacy RecentWindow -> GameFlavor
+R19 legacy RomInfo -> ConsoleType
+R19 legacy RomInfo -> GameFlavor
+R19 legacy RomInfoService -> ApplicationSettings
+R19 legacy RomInfoService -> ConsoleType
+R19 legacy RomInfoService -> GameFlavor
+R19 legacy RouteSearch -> BoulderData
+R19 legacy RouteSearch -> Constant
+R19 legacy RouteSearch -> IPointerService
+R19 legacy RsBattleEvent -> BattlePokemon
+R19 legacy RsBattleEvent -> Constant
+R19 legacy RsBattleEvent -> IBot
+R19 legacy RsBattleEvent -> LegalityResult
+R19 legacy RsBattleEvent -> LegalityService
+R19 legacy RsBattleEvent -> PokemonBattleState
+R19 legacy RsBattleEvent -> PokemonMetadataService
+R19 legacy RsBattleEvent -> PokemonPersistenceService
+R19 legacy RsBattleEvent -> RsPointerService
+R19 legacy RsBattleEvent -> ShinyAlertService
+R19 legacy RsMapProcessor -> Constant
+R19 legacy RsMapProcessor -> Direction
+R19 legacy RsMapProcessor -> Map
+R19 legacy RsMapProcessor -> MapConnection
+R19 legacy RsMapProcessor -> MapDive
+R19 legacy RsMapProcessor -> MapEvents
+R19 legacy RsMapProcessor -> MapObject
+R19 legacy RsMapProcessor -> MapTrigger
+R19 legacy RsMapProcessor -> MapWarp
+R19 legacy RsMilestoneProcessor -> Anchor
+R19 legacy RsMilestoneProcessor -> Capability
+R19 legacy RsMilestoneProcessor -> Constant
+R19 legacy RsMilestoneProcessor -> Direction
+R19 legacy RsMilestoneProcessor -> GameFlavor
+R19 legacy RsMilestoneProcessor -> Map
+R19 legacy RsMilestoneProcessor -> MapLookup
+R19 legacy RsMilestoneProcessor -> MapService
+R19 legacy RsMilestoneProcessor -> Milestone
+R19 legacy RsMilestoneProcessor -> Modality
+R19 legacy RsMilestoneProcessor -> MoveAction
+R19 legacy RsMilestoneProcessor -> RomVersion
+R19 legacy RsMilestoneProcessor -> Route
+R19 legacy RsMilestoneProcessor -> RouteSearch
+R19 legacy RsMilestoneProcessor -> RsPointerService
+R19 legacy RsMilestoneProcessor -> Slot
+R19 legacy RsMilestoneProcessor -> SlotCondition
+R19 legacy RsMilestoneProcessor.Entry -> Modality
+R19 legacy RsMilestoneProcessor.Entry -> RomVersion
+R19 legacy RsMilestoneProcessor.Entry -> Slot
+R19 legacy RsNavigatorEvent -> Constant
+R19 legacy RsNavigatorEvent -> IBot
+R19 legacy RsNavigatorEvent -> Overworld
+R19 legacy RsNavigatorEvent -> PokemonState
+R19 legacy RsNavigatorEvent -> PokemonStateReader
+R19 legacy RsNavigatorEvent -> RsPointerService
+R19 legacy RsOverworldReader -> RsPointerService
+R19 legacy RsPickupTakeEvent -> IBot
+R19 legacy RsPickupTakeEvent -> PickupTally
+R19 legacy RsPickupTakeEvent -> PokemonState
+R19 legacy RsPickupTakeEvent -> PokemonStateReader
+R19 legacy RsPickupTakeEvent -> RsPointerService
+R19 legacy RsPointerService -> PartyAddressing
+R19 legacy RsPointerService -> PokemonScheme
+R19 legacy RsProfile -> Constant
+R19 legacy RsProfile -> DiscordBotService
+R19 legacy RsProfile -> IPointerService
+R19 legacy RsProfile -> LegalityService
+R19 legacy RsProfile -> PickupTally
+R19 legacy RsProfile -> PokemonMetadataService
+R19 legacy RsProfile -> PokemonPersistenceService
+R19 legacy RsProfile -> PokemonStateReader
+R19 legacy RsProfile -> RomVersion
+R19 legacy RsProfile -> RsPointerService
+R19 legacy RsProfile -> RsStartMenuService
+R19 legacy RsProfile -> ShinyAlertService
+R19 legacy RsProfile -> SmogonDamageService
+R19 legacy RsStartMenuService -> GameFlavor
+R19 legacy RsStartMenuService -> IBot
+R19 legacy RsStartMenuService -> ICommandClient
+R19 legacy RsStartMenuService -> IMemoryClient
+R19 legacy RsStartMenuService -> MacroRegistry
+R19 legacy RsStarterHuntSteps -> Gen3SaveFile
+R19 legacy RsStarterHuntSteps -> IBot
+R19 legacy RsStarterHuntSteps -> RsPointerService
+R19 legacy RsStarterHuntSteps -> RsStartMenuService
+R19 legacy RsStateReader -> RsPointerService
+R19 legacy RunEncounterEvent -> Constant
+R19 legacy RunEncounterEvent -> HgssPointerService
+R19 legacy RunEncounterEvent -> IBot
+R19 legacy RunEncounterEvent -> IPointerService
+R19 legacy RunEncounterEvent -> RsPointerService
+R19 legacy SetupCommands -> ApplicationSettings
+R19 legacy SetupCommands -> GraphProcessor
+R19 legacy SetupCommands -> GraphService
+R19 legacy SetupCommands -> HgssMilestoneProcessor
+R19 legacy SetupCommands -> HgssPointerService
+R19 legacy SetupCommands -> MapProcessor
+R19 legacy SetupCommands -> MapService
+R19 legacy SetupCommands -> MatrixProcessor
+R19 legacy SetupCommands -> PathfindingService
+R19 legacy SetupCommands -> PokeApiParser
+R19 legacy SetupCommands -> RsMapProcessor
+R19 legacy SetupCommands -> RsMilestoneProcessor
+R19 legacy SetupCommands -> Startup
+R19 legacy ShinyAlertService -> ApplicationSettings
+R19 legacy ShinyAlertService -> Constant
+R19 legacy ShinyAlertService -> PersistPokemonData
+R19 legacy ShinyAlertService -> PokemonData
+R19 legacy SmogonDamageService -> Constant
+R19 legacy SmogonDamageService -> Move
+R19 legacy SmogonDamageService -> PokemonData
+R19 legacy SmogonDamageService -> PokemonMoveMetadata
+R19 legacy SpinEncounterEvent -> IBot
+R19 legacy SpinEncounterEvent -> Overworld
+R19 legacy StarterHuntEntry -> NewEventLegArguments
+R19 legacy StarterHuntEntry -> PokemonMetadataService
+R19 legacy StarterHuntEntry -> RomInfo
+R19 legacy StarterHuntEvent -> ApplicationSettings
+R19 legacy StarterHuntEvent -> GameContext
+R19 legacy StarterHuntEvent -> IBot
+R19 legacy StarterHuntEvent -> IPointerService
+R19 legacy StarterHuntEvent -> LegalityResult
+R19 legacy StarterHuntEvent -> LegalityService
+R19 legacy StarterHuntEvent -> PokemonMetadataService
+R19 legacy StarterHuntEvent -> PokemonPersistenceService
+R19 legacy StarterHuntEvent -> PokemonState
+R19 legacy StarterHuntEvent -> PokemonStateReader
+R19 legacy StarterHuntEvent -> ShinyAlertService
+R19 legacy StarterHuntEvent -> StarterHuntStateStore
+R19 legacy StarterHuntStateStore -> BaseGameState
+R19 legacy StarterHuntStateStore -> CompletedFind
+R19 legacy StarterHuntStateStore -> GameFlavor
+R19 legacy StarterHuntStateStore -> MongoDbConnection
+R19 legacy StarterHuntStateStore -> StarterHuntGameState
+R19 legacy StarterSaveFiles -> ConsoleType
+R19 legacy StarterSaveFiles -> GameContext
+R19 legacy StarterSaveFiles -> IBot
+R19 legacy StarterSaveFiles -> StarterHuntStateStore
+R19 legacy SubscriptionsFile -> DashboardConfig
+R19 legacy SubscriptionsFile -> PhaseInfoService.GamePhase
+R19 legacy WishmakerJirachiEvent -> ApplicationSettings
+R19 legacy WishmakerJirachiEvent -> BotFactory
+R19 legacy WishmakerJirachiEvent -> GameContext
+R19 legacy WishmakerJirachiEvent -> Gen3SaveFile
+R19 legacy WishmakerJirachiEvent -> IBot
+R19 legacy WishmakerJirachiEvent -> PokemonPersistenceService
+R19 legacy WishmakerJirachiEvent -> PokemonState
+R19 legacy WishmakerJirachiEvent -> PokemonStateReader
+R19 legacy WishmakerJirachiEvent -> RsPointerService
+R19 legacy WishmakerJirachiEvent -> RsStartMenuService
+R19 legacy WishmakerJirachiEvent -> RsStartMenuService.MenuState
+R19 legacy WishmakerJirachiEvent -> ShinyAlertService
