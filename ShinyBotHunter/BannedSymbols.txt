@@ -25,3 +25,5 @@ M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;R6: Blocking on asy
 M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;R6: Blocking on async can stall the bot loop. Await it.
 M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
 M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
