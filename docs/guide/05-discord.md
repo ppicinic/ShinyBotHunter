@@ -130,7 +130,7 @@ When the backend starts, its window shows `Discord bot token is not configured. 
 From then on:
 
 - Shiny alerts are dropped. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>>`, where the number is the id of the role to mention. The line does not name the Pokémon.
-- Trainer stops (Ruby and Sapphire hunts, and HeartGold and SoulSilver walks), run-failed stops and milestone messages are dropped too; the bot still stops and waits, and the hunt goes on after a milestone message. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>> A trainer battle started on <map>.`, or the same with the run-failed, none-able-to-battle or milestone sentence.
+- Trainer stops (Ruby and Sapphire hunts, and HeartGold and SoulSilver walks), run-failed stops, the starter hunt's not-female resets and milestone messages are dropped too; the bot still stops and waits, and the hunt goes on after a milestone message. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>> A trainer battle started on <map>.`, or the same with the run-failed, none-able-to-battle or milestone sentence.
 - New-move questions are answered **Do Not Learn** for you. The backend's window shows `Discord is not logged in; <name> will not learn <move>.`, and the bot walks the game through declining the move.
 
 ## What if Discord does not work?

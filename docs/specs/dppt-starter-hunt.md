@@ -315,5 +315,5 @@ The first six rows, and the two cycle rows, ran on the tip with #819's fix; the 
 - 2026-12-09: #815: the refused Launch and the Cancel on a missing position answer 400 with the reason.
 - 2026-12-09: #818: the claimed position is released when a starter run fails before its hunt starts.
 - 2026-12-09: #829: As built item 22 (the milestone presets, Female forms included, on Diamond, Pearl and Platinum; Version exclusives refused on Platinum).
-- 2026-12-09: #834: As built item 24 (the Discord alert at the park and the not-female message).
 - 2026-12-09: #831: As built item 23: FR-21's Starter list of the six names is now the chosen game's three, and the action's Game, Milestone and Emulators sit above the starter boxes.
+- 2026-12-09: #834: As built item 24 (the Discord alert at the park and the not-female message).
