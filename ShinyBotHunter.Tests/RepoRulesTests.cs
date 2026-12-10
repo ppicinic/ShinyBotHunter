@@ -87,5 +87,97 @@ namespace ShinyBotHunter.Tests
 
             Baseline.Check("R7", found);
         }
+
+        private static readonly string[] Programs = ["dotnet", "npm", "npx", "git", "gh", "powershell", "pwsh", "cd"];
+
+        [Fact]
+        public void CommandsInInstructionFilesExist()
+        {
+            var script = new Regex(@"Scripts[/\\][\w.-]+\.ps1");
+            var span = new Regex(@"`([^`\n]+)`");
+            var firstWord = new Regex(@"^[a-z][a-z0-9-]*$");
+            var files = Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, ".claude", "agents"), "*.md")
+                .Select(p => ".claude/agents/" + Path.GetFileName(p))
+                .Prepend("AGENTS.md");
+
+            var problems = new List<string>();
+            foreach (var file in files)
+            {
+                var text = Read(file);
+                var commands = new List<string>();
+                var inFence = false;
+                foreach (var line in text.Split('\n').Select(l => l.TrimEnd('\r')))
+                {
+                    if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+                    {
+                        inFence = !inFence;
+                    }
+                    else if (inFence)
+                    {
+                        var words = Words(line);
+                        if (words.Length > 0 && Programs.Contains(words[0]))
+                        {
+                            commands.Add(line.Trim());
+                        }
+                    }
+                    else
+                    {
+                        commands.AddRange(span.Matches(line).Select(m => m.Groups[1].Value)
+                            .Where(c => Words(c).Length >= 2 && firstWord.IsMatch(Words(c)[0])));
+                    }
+                }
+
+                var missing = script.Matches(text).Select(m => m.Value)
+                    .Where(s => !File.Exists(Path.Combine(RepoPaths.Root, s.Replace('\\', '/'))))
+                    .Concat(commands.Where(c => !Exists(c)));
+                problems.AddRange(missing.Distinct()
+                    .Select(c => $"{file} tells agents to run '{c}', which does not exist. Fix the instruction or add the command."));
+            }
+
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        private static string[] Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        // A command exists when each '&&' part starts with a known program, its path arguments exist
+        // relative to the last 'cd', and an 'npm run' names a script in that folder's package.json.
+        private static bool Exists(string command)
+        {
+            string? dir = null;
+            foreach (var words in command.Split("&&").Select(Words))
+            {
+                if (!Programs.Contains(words[0]))
+                {
+                    return false;
+                }
+                if (words[0] == "cd")
+                {
+                    dir = words[1];
+                    if (!Directory.Exists(Path.Combine(RepoPaths.Root, dir)))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+
+                var paths = words.Skip(1).Where(w => (w.Contains('/') || w.Contains('\\')) && !w.Contains('<') && !w.Contains('*') && !w.StartsWith('-'));
+                if (paths.Any(p => !Path.Exists(Path.Combine(RepoPaths.Root, dir ?? "", p))))
+                {
+                    return false;
+                }
+
+                if (words is ["npm", "run", var name, ..])
+                {
+                    var manifests = (dir is null ? new[] { "PokemonDashboard", "ShinyBotHunter.Qa/dashboard" } : new[] { dir })
+                        .Select(d => Path.Combine(d, "package.json"))
+                        .Where(m => File.Exists(Path.Combine(RepoPaths.Root, m)));
+                    if (!manifests.Any(m => JsonDocument.Parse(Read(m)).RootElement.GetProperty("scripts").TryGetProperty(name, out _)))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
     }
 }
