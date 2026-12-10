@@ -1,0 +1,5 @@
+root = true
+
+[{ShinyBotHunter,ShinyBotHunter.Tests}/**.cs]
+dotnet_diagnostic.IDE0130.severity = warning
+dotnet_diagnostic.CA1031.severity = warning
