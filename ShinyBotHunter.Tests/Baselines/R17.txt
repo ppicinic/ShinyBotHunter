@@ -167,6 +167,7 @@ PrimoPasswordTests.cs 8
 RateInputs.cs 6
 RecordedMacroEncoder.cs 38
 RepoPaths.cs 7
+RepoRulesTests.cs 6
 RomInfo.cs 18
 RomInfoService.cs 44
 RomInfoServiceTests.cs 8
