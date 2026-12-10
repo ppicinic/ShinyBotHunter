@@ -1,0 +1,371 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Xunit.Abstractions;
+
+namespace ShinyBotHunter.Tests
+{
+    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md, judged over the backend's compiled
+    // symbols. A baseline line is "{rule} {source type} -> {target type}", each type named with its
+    // containing types and no namespace, so a file move does not rewrite it.
+    public class DependencyRulesTests
+    {
+        private record Reference(string SourceFile, string SourceType, string TargetType, string? TargetFile, string TargetNamespace);
+
+        // The plan's "The design: one direction" table. A folder missing here is unranked (legacy).
+        private static readonly Dictionary<string, int> Ranks = new()
+        {
+            ["GameIdentity"] = 1,
+            ["Pokemon"] = 2,
+            ["Macro"] = 3,
+            ["Emulators"] = 4,
+            ["Persistence"] = 5,
+            ["Pokedex"] = 6,
+            ["Discord"] = 7,
+            ["Pathfinding"] = 8,
+            ["Milestones"] = 9,
+            ["Games"] = 10,
+            ["Dashboard"] = 11,
+            ["BotEvents"] = 12,
+            ["Games/Hgss"] = 13,
+            ["Games/Rs"] = 13,
+            ["Games/Dppt"] = 13,
+            ["BotControl"] = 14,
+            ["Controllers"] = 15,
+            ["Generators"] = 16,
+        };
+
+        // The Web SDK's implicit usings; the backend has no other global usings.
+        private const string ImplicitUsings = """
+            global using System;
+            global using System.Collections.Generic;
+            global using System.IO;
+            global using System.Linq;
+            global using System.Net.Http;
+            global using System.Net.Http.Json;
+            global using System.Threading;
+            global using System.Threading.Tasks;
+            global using Microsoft.AspNetCore.Builder;
+            global using Microsoft.AspNetCore.Hosting;
+            global using Microsoft.AspNetCore.Http;
+            global using Microsoft.AspNetCore.Routing;
+            global using Microsoft.Extensions.Configuration;
+            global using Microsoft.Extensions.DependencyInjection;
+            global using Microsoft.Extensions.Hosting;
+            global using Microsoft.Extensions.Logging;
+            """;
+
+        // Under dotnet test the trusted list holds the framework and every package the backend uses.
+        private static readonly Lazy<List<MetadataReference>> MetadataReferences = new(() =>
+            ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+                .Split(Path.PathSeparator)
+                .Where(p => Path.GetFileName(p) is not ("ShinyBotHunter.dll" or "ShinyBotHunter.Tests.dll"))
+                .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
+                .ToList());
+
+        private static readonly Lazy<(CSharpCompilation Compilation, List<Reference> References, List<Diagnostic> Errors, List<(string Rule, string Line, string Message)> Findings)> Backend = new(() =>
+        {
+            var files = Directory.EnumerateFiles(RepoPaths.AppProject, "*.cs", SearchOption.AllDirectories)
+                .Select(p => Path.GetRelativePath(RepoPaths.AppProject, p).Replace('\\', '/'))
+                .Where(p => !p.Split('/').Any(s => s is "obj" or "bin" or "Migrations"))
+                .Select(p => (p, File.ReadAllText(Path.Combine(RepoPaths.AppProject, p))));
+            var compilation = Compile(files);
+            var (references, errors) = Walk(compilation);
+            return (compilation, references, errors, Judge(references));
+        });
+
+        private readonly ITestOutputHelper output;
+
+        public DependencyRulesTests(ITestOutputHelper output)
+        {
+            this.output = output;
+        }
+
+        private static CSharpCompilation Compile(IEnumerable<(string Path, string Code)> files)
+        {
+            var options = new CSharpParseOptions(LanguageVersion.Latest);
+            var trees = files
+                .Select(f => CSharpSyntaxTree.ParseText(f.Code, options, f.Path))
+                .Append(CSharpSyntaxTree.ParseText(ImplicitUsings, options, "(implicit usings)"));
+            return CSharpCompilation.Create("ShinyBotHunter", trees, MetadataReferences.Value,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        }
+
+        private static (List<Reference> References, List<Diagnostic> Errors) Walk(CSharpCompilation compilation)
+        {
+            // Bound in parallel: one tree per task, each writing only its own slot.
+            var trees = compilation.SyntaxTrees.ToList();
+            var perTree = new (List<Reference> References, List<Diagnostic> Errors)[trees.Count];
+            Parallel.For(0, trees.Count, i => perTree[i] = WalkTree(compilation, trees[i]));
+            return (perTree.SelectMany(t => t.References).ToList(), perTree.SelectMany(t => t.Errors).ToList());
+        }
+
+        private static (List<Reference> References, List<Diagnostic> Errors) WalkTree(CSharpCompilation compilation, SyntaxTree tree)
+        {
+            var references = new List<Reference>();
+            var model = compilation.GetSemanticModel(tree);
+            var errors = model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+            foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+            {
+                var declaration = name.Ancestors().FirstOrDefault(a => a is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
+                if (declaration is null)
+                {
+                    continue;
+                }
+                var source = (INamedTypeSymbol)model.GetDeclaredSymbol(declaration)!;
+                var info = model.GetSymbolInfo(name);
+                foreach (var target in TypesOf(info.Symbol ?? info.CandidateSymbols.FirstOrDefault()))
+                {
+                    if (SymbolEqualityComparer.Default.Equals(target, source))
+                    {
+                        continue;
+                    }
+                    references.Add(new Reference(tree.FilePath, NameOf(source), NameOf(target),
+                        target.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree.FilePath,
+                        target.ContainingNamespace.ToDisplayString()));
+                }
+            }
+            return (references, errors);
+        }
+
+        private static IEnumerable<INamedTypeSymbol> TypesOf(ISymbol? symbol) => symbol switch
+        {
+            ITypeSymbol type => Expand(type),
+            IMethodSymbol method => [(method.ReducedFrom ?? method).ContainingType.OriginalDefinition],
+            IPropertySymbol or IFieldSymbol or IEventSymbol => [symbol.ContainingType.OriginalDefinition],
+            _ => [],
+        };
+
+        private static IEnumerable<INamedTypeSymbol> Expand(ITypeSymbol type)
+        {
+            if (type is IArrayTypeSymbol array)
+            {
+                return Expand(array.ElementType);
+            }
+            if (type is INamedTypeSymbol named && named.TypeKind != TypeKind.Error && !named.IsAnonymousType)
+            {
+                return named.TypeArguments.SelectMany(Expand).Prepend(named.OriginalDefinition);
+            }
+            return [];
+        }
+
+        private static string NameOf(INamedTypeSymbol type) =>
+            type.ContainingType is null ? type.Name : NameOf(type.ContainingType) + "." + type.Name;
+
+        // Root files give "", Games/<flavor>/... gives Games/<flavor>, anything else its first segment.
+        private static string FolderOf(string path)
+        {
+            var parts = path.Split('/');
+            if (parts.Length == 1)
+            {
+                return "";
+            }
+            return parts[0] == "Games" && parts.Length > 2 ? "Games/" + parts[1] : parts[0];
+        }
+
+        private static string TopOf(string path) => path.Contains('/') ? path[..path.IndexOf('/')] : "";
+
+        private static bool IsFlavor(string folder) => folder.StartsWith("Games/", StringComparison.Ordinal);
+
+        private static string Show(string folder) => folder == "" ? "(root)" : folder;
+
+        private static List<(string Rule, string Line, string Message)> Judge(List<Reference> references)
+        {
+            var findings = new List<(string Rule, string Line, string Message)>();
+            foreach (var r in references)
+            {
+                var pair = $"{r.SourceType} -> {r.TargetType}";
+                var type = r.TargetType[(r.TargetType.LastIndexOf('.') + 1)..];
+                var fileName = Path.GetFileName(r.SourceFile);
+
+                if ((r.TargetNamespace == "MongoDB.Driver" || r.TargetNamespace.StartsWith("MongoDB.Driver.", StringComparison.Ordinal))
+                    && TopOf(r.SourceFile) is not ("Persistence" or "Pokedex" or "Generators")
+                    && !fileName.EndsWith("Store.cs", StringComparison.Ordinal)
+                    && !fileName.EndsWith("Dao.cs", StringComparison.Ordinal))
+                {
+                    findings.Add(("R12", "R12 " + pair, "Go through a store so collection names and document shapes have one owner."));
+                }
+
+                if (r.TargetFile is null || r.SourceFile is "Startup.cs" or "Program.cs")
+                {
+                    continue;
+                }
+                var a = FolderOf(r.SourceFile);
+                var b = FolderOf(r.TargetFile);
+                if (a == b)
+                {
+                    continue;
+                }
+
+                if (b == "Generators")
+                {
+                    findings.Add(("R9", "R9 " + pair, $"Generators are offline tools. Runtime code that needs {type} should own it; move the type out of Generators/."));
+                }
+                else if (IsFlavor(a) && IsFlavor(b))
+                {
+                    findings.Add(("R10", "R10 " + pair, $"{r.SourceFile} in {a} uses {b}. Flavors are independent. Move the shared part to Games/ or the profile."));
+                }
+                else if (IsFlavor(b) && a is not ("BotControl" or "Controllers" or "Generators"))
+                {
+                    findings.Add(("R11", "R11 " + pair, $"{r.SourceFile} names {type}. Shared code must work for every flavor: add the question to the flavor's reader or profile and implement it per flavor."));
+                }
+                else if (!Ranks.TryGetValue(a, out var rankA) || !Ranks.TryGetValue(b, out var rankB))
+                {
+                    var legacy = Ranks.ContainsKey(a) ? b : a;
+                    findings.Add(("R19", "R19 " + pair, $"{r.SourceFile} in {Show(a)} uses {type} from {Show(b)}. {Show(legacy)} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
+                }
+                else if (rankB > rankA)
+                {
+                    findings.Add(("R19", "R19 " + pair, $"{r.SourceFile} in {a} uses {type} from {b}, which sits later in the order. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
+                }
+            }
+            return findings;
+        }
+
+        private static List<(string Rule, string Line, string Message)> JudgeSources(params (string Path, string Code)[] files) =>
+            Judge(Walk(Compile(files)).References);
+
+        [Fact]
+        public void Backend_CompilesWithoutErrors()
+        {
+            var errors = Backend.Value.Errors;
+            Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
+        }
+
+        [Theory]
+        [InlineData("R9")]
+        [InlineData("R10")]
+        [InlineData("R11")]
+        [InlineData("R12")]
+        [InlineData("R19")]
+        public void Rule_MatchesBaseline(string rule)
+        {
+            Baseline.Check(rule, Backend.Value.Findings.Where(f => f.Rule == rule).Select(f => (f.Line, f.Message)));
+        }
+
+        [Fact]
+        public void Measures_ArePrinted()
+        {
+            var (compilation, references, _, findings) = Backend.Value;
+            Assert.NotEmpty(references);
+
+            var folders = compilation.SyntaxTrees.Select(t => TopOf(t.FilePath)).Where(f => f != "").ToHashSet();
+            var edges = references
+                .Where(r => r.TargetFile is not null)
+                .Select(r => (From: TopOf(r.SourceFile), To: TopOf(r.TargetFile!)))
+                .Where(e => e.From != "" && e.To != "" && e.From != e.To)
+                .ToHashSet();
+            var next = edges.ToLookup(e => e.From, e => e.To);
+
+            bool Reaches(string from, string to)
+            {
+                var seen = new HashSet<string> { from };
+                var queue = new Queue<string>([from]);
+                while (queue.Count > 0)
+                {
+                    foreach (var n in next[queue.Dequeue()])
+                    {
+                        if (n == to)
+                        {
+                            return true;
+                        }
+                        if (seen.Add(n))
+                        {
+                            queue.Enqueue(n);
+                        }
+                    }
+                }
+                return false;
+            }
+
+            var inCycle = folders.Where(f => Reaches(f, f)).Order(StringComparer.Ordinal).ToList();
+            var mutual = edges.Count(e => string.CompareOrdinal(e.From, e.To) < 0 && edges.Contains((e.To, e.From)));
+            var backward = references
+                .Where(r => r.TargetFile is not null
+                    && Ranks.TryGetValue(FolderOf(r.SourceFile), out var a)
+                    && Ranks.TryGetValue(FolderOf(r.TargetFile), out var b)
+                    && b > a)
+                .Select(r => (r.SourceType, r.TargetType))
+                .Distinct()
+                .Count();
+
+            output.WriteLine($"Top-level folders in a dependency cycle: {inCycle.Count} of {folders.Count} ({string.Join(", ", inCycle)})");
+            output.WriteLine($"Folder pairs that use each other: {mutual}");
+            output.WriteLine($"References that point backward in the order: {backward}");
+            foreach (var group in findings.GroupBy(f => f.Rule).OrderBy(g => g.Key, StringComparer.Ordinal))
+            {
+                output.WriteLine($"{group.Key}: {group.Select(f => f.Line).Distinct().Count()} baseline lines");
+            }
+        }
+
+        [Fact]
+        public void BackwardReference_IsReportedWithR19Message()
+        {
+            var findings = JudgeSources(
+                ("Pokemon/A.cs", "using ShinyBotHunter.Milestones; namespace ShinyBotHunter.Pokemon { public class A { public B? Field; } }"),
+                ("Milestones/B.cs", "namespace ShinyBotHunter.Milestones { public class B { } }"));
+
+            var finding = Assert.Single(findings);
+            Assert.Equal("R19 A -> B", finding.Line);
+            Assert.Equal("Pokemon/A.cs in Pokemon uses B from Milestones, which sits later in the order. Move B down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order.", finding.Message);
+        }
+
+        [Fact]
+        public void FlavorFolder_RanksAboveBotEvents_GamesDoesNot()
+        {
+            var findings = JudgeSources(
+                ("Games/Hgss/H.cs", "namespace ShinyBotHunter.Games.Hgss { public class H { public ShinyBotHunter.BotEvents.E? Field; } }"),
+                ("Games/G.cs", "namespace ShinyBotHunter.Games { public class G { public ShinyBotHunter.BotEvents.E? Field; } }"),
+                ("BotEvents/E.cs", "namespace ShinyBotHunter.BotEvents { public class E { } }"));
+
+            Assert.Equal(["R19 G -> E"], findings.Select(f => f.Line));
+        }
+
+        [Fact]
+        public void VarAndFullyQualifiedReferences_AreSeen()
+        {
+            var findings = JudgeSources(
+                ("Pokemon/A.cs", "namespace ShinyBotHunter.Pokemon { public class A { public void Run() { var x = PokemonMaker.Make(); ShinyBotHunter.Milestones.C.Run(); } } }"),
+                ("Pokemon/PokemonMaker.cs", "namespace ShinyBotHunter.Pokemon { public static class PokemonMaker { public static ShinyBotHunter.Milestones.B Make() => new(); } }"),
+                ("Milestones/B.cs", "namespace ShinyBotHunter.Milestones { public class B { } }"),
+                ("Milestones/C.cs", "namespace ShinyBotHunter.Milestones { public static class C { public static void Run() { } } }"));
+
+            var lines = findings.Select(f => f.Line).ToList();
+            Assert.Contains("R19 A -> B", lines);
+            Assert.Contains("R19 A -> C", lines);
+        }
+
+        [Fact]
+        public void FlavorToFlavor_IsR10_SharedToFlavor_IsR11()
+        {
+            var findings = JudgeSources(
+                ("Games/Rs/R.cs", "namespace ShinyBotHunter.Games.Rs { public class R { public ShinyBotHunter.Games.Hgss.H? Field; } }"),
+                ("BotEvents/E.cs", "namespace ShinyBotHunter.BotEvents { public class E { public ShinyBotHunter.Games.Hgss.H? Field; } }"),
+                ("Games/Hgss/H.cs", "namespace ShinyBotHunter.Games.Hgss { public class H { } }"));
+
+            Assert.Equal(["R10 R -> H", "R11 E -> H"], findings.Select(f => f.Line).Distinct());
+        }
+
+        [Fact]
+        public void MongoDriver_OutsideStores_IsR12()
+        {
+            var findings = JudgeSources(
+                ("BotEvents/E.cs", "namespace ShinyBotHunter.BotEvents { public class E { public MongoDB.Driver.IMongoCollection<int>? Field; } }"),
+                ("Service/FooStore.cs", "namespace ShinyBotHunter.Service { public class FooStore { public MongoDB.Driver.IMongoCollection<int>? Field; } }"),
+                ("Persistence/P.cs", "namespace ShinyBotHunter.Persistence { public class P { public MongoDB.Driver.IMongoCollection<int>? Field; } }"));
+
+            Assert.Equal(["R12 E -> IMongoCollection"], findings.Select(f => f.Line).Distinct());
+        }
+
+        [Fact]
+        public void LegacyFolder_AnyCrossing_IsR19_StartupExempt()
+        {
+            var findings = JudgeSources(
+                ("Service/S.cs", "namespace ShinyBotHunter.Service { public class S { public ShinyBotHunter.Pokemon.P? Field; } }"),
+                ("Pokemon/P.cs", "namespace ShinyBotHunter.Pokemon { public class P { } }"),
+                ("Startup.cs", "namespace ShinyBotHunter { public class Startup { public ShinyBotHunter.Service.S? Field; } }"));
+
+            Assert.Equal(["R19 S -> P"], findings.Select(f => f.Line).Distinct());
+        }
+    }
+}
