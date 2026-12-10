@@ -52,5 +52,20 @@ namespace ShinyBotHunter.Tests
 
             Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
+
+        [Fact]
+        public void FlavorNamedFilesLiveInTheirFlavorFolder()
+        {
+            // Gen3 code is RS code: Gen3SaveFile and Gen3PokemonParser move to Games/Rs/.
+            var flavorName = new Regex(@"^(Hgss|Rs|Dppt|Gen3)[A-Z]");
+            var found = Files("ShinyBotHunter", ".cs")
+                .Select(f => (File: f, Match: flavorName.Match(Path.GetFileName(f))))
+                .Where(x => x.Match.Success)
+                .Select(x => (x.File, Flavor: x.Match.Groups[1].Value == "Gen3" ? "Rs" : x.Match.Groups[1].Value))
+                .Where(x => !x.File.StartsWith($"ShinyBotHunter/Games/{x.Flavor}/", StringComparison.Ordinal))
+                .Select(x => (x.File, $"Flavor-specific code belongs in Games/{x.Flavor}/ so the next flavor has one place to look."));
+
+            Baseline.Check("R13", found);
+        }
     }
 }
