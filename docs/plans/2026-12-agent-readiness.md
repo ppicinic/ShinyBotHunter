@@ -362,8 +362,9 @@ The owner's point: we cannot be sure in advance that this reorganisation is enou
 
 | Measure | Today | Target |
 |---|---|---|
-| Top-level folders in a dependency cycle | 15 of 17 | 0 |
-| References that point backward in the order | not yet measured on the target tree by the compiler; 25 by the text graph after moves | 0 |
+| Top-level folders in a dependency cycle | 13 of 16 | 0 |
+| Folder pairs that use each other | 20 | 0 |
+| References that point backward in the order | 33 | 0 |
 | Flavor downcasts in shared code | 43 | 0 |
 | Files outside `Games/` and `Emulators/` that send a raw press | 18 | 0 |
 | Files outside `Games/` that read `bot.Addresses` | 17 | 0 |
@@ -657,3 +658,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-10: "Module design" added (module surfaces, refactors D1 to D6, a measures table); Phase 3 extended with tasks 3.0 and 3.5 to 3.9 and moved after Phase 4; task 4.0 adds the measuring script.
 - 2026-12-10: owner go-ahead; "Execution" added (feature branch per phase, orchestrator owns tasks, target review, negotiated QA, fail forward, feature freeze); phase order line corrected to 1, 2, 4, 3, 5, 6.
 - 2026-12-10: Phase 1 started ([feature doc](../specs/agent-readiness-1-checks.md)). Task 1.3: NsDepCop ruled out from its documentation without a trial run (no per-rule message, no baseline of specific references, no file-name rules for R12, namespaces where the rules are folders), so the dependency rules are the Roslyn-based xUnit test. "Fails the build" for R9 to R12 and R19 therefore reads "fails `ci-local`". Analyzer warnings get a ratchet in `ci-local`, stricter than "record the count". The dependency test prints the first three measures, which brings most of task 4.0 forward.
+- 2026-12-10: Task 1.3 measured the first three rows of "How we will know it worked" with the compiler walk in `DependencyRulesTests`; these replace the earlier text-graph estimates. Migrations are excluded (16 top-level folders); a backward reference is a distinct source-to-target type pair between two ranked folders, judged on today's tree.
