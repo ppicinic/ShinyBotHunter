@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 1: Checks On, With Baselines
 
-Status: In progress
+Status: Implemented on `feature/agent-readiness-1-checks`; not merged to `main`
 Last updated: 2026-12-10
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 1, "Rules and their messages", "Source layout"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -89,6 +89,16 @@ No emulator QA: the phase changes no runtime code. On the feature tip:
 
 If a task turns out to need a backend source change, the scenario for that code is agreed with the plan session before the task merges.
 
+## Results on the feature tip (449c423, 2026-12-10)
+
+- `ci-local`: PASS, 12 of 12 steps, 4:21 (8 steps and 4:13 before). Every warning count equals `Scripts/warning-baseline.json`; the numbers are in the plan under Phase 1.
+- Test baselines: R7 44 allowed packages, R11 10, R12 27, R13 23, R19 680 (655 legacy, 25 ranked backward), R17 223 files, R18 123 files; R4, R9, R10, R14 and R16 have no violations.
+- `git diff main` shows no backend `.cs` change and no change under `PokemonDashboard/src`.
+- `Scripts/build-release.ps1` into a scratch folder: exit 0, both files built; this includes the ApiHawk build. Nothing published.
+- Playwright: the spec listing is unchanged (103 tests in 103 files). `dashboard-alive` and `dashboard-themes` were run and both fail; `dashboard-alive` fails the same way on `main` (#857), so neither is a passing check and neither is caused by this branch.
+- Not covered by any rule: comment counts in TypeScript (QA specs about 3,170 lines, dashboard `src` about 570); files with no namespace (IDE0130 reports only a wrong one).
+- No emulator QA was run, as agreed for this phase.
+
 ## Out of scope
 
 Fixing any reported violation, switching any rule to error, and moving any file: phases 2 to 4.
@@ -99,3 +109,4 @@ Fixing any reported violation, switching any rule to error, and moving any file:
 - 2026-12-10: T4 review: dependency baseline lines name types without namespaces; legacy R19 crossings get their own `R19 legacy` line form; the measures go in the plan's "Today" column.
 - 2026-12-10: T5 plan review: R4 and R16 have no violations today, so they are plain asserts with no baseline file.
 - 2026-12-10: T8: ESLint warnings are ratcheted per rule ID in each project, not only R8 and R15.
+- 2026-12-10: all eight tasks merged to the feature branch; results recorded.
