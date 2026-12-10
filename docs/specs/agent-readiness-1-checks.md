@@ -22,11 +22,11 @@ The requirement IDs are the plan's rule IDs. The message of each rule is the dra
 | R5 `Console.Write` | Banned API (RS0030) | total | T3, T8 |
 | R6 blocking on async | Banned API (RS0030) | total | T3, T8 |
 | IDE0130 namespace matches folder | SDK analyzer | total | T2, T8 |
-| R4 no QA reference in deployable projects | Repo-rules test | per violation | T5 |
+| R4 no QA reference in deployable projects | Repo-rules test | none (no violations today) | T5 |
 | R7 package allowlist | Repo-rules test | the allowlist file | T5 |
 | R13 flavor-named files under `Games/<flavor>/` | Repo-rules test | per file | T5 |
 | R14 commands in instruction files exist | Repo-rules test | none (T1 makes it pass) | T1, T5 |
-| R16 no warning or lint suppressions | Repo-rules test | per file | T5 |
+| R16 no warning or lint suppressions | Repo-rules test | none (no violations today) | T5 |
 | R17 comment-line count per file may not rise | Repo-rules test | per file, generated | T6 |
 | R18 comment pattern bans | Repo-rules test | per file count | T6 |
 | R9, R10, R11, R12, R19 dependency rules | Dependency test over compiled symbols | per reference | T4 |
@@ -97,3 +97,4 @@ Fixing any reported violation, switching any rule to error, and moving any file:
 
 - 2026-12-10: first version.
 - 2026-12-10: T4 review: dependency baseline lines name types without namespaces; legacy R19 crossings get their own `R19 legacy` line form; the measures go in the plan's "Today" column.
+- 2026-12-10: T5 plan review: R4 and R16 have no violations today, so they are plain asserts with no baseline file.
