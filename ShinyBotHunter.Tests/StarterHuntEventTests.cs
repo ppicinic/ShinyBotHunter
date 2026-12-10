@@ -7,7 +7,7 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // The keep decision, the encounter row and the party dump a failed read logs. Shininess comes from PID, TID and SID:
+    // The keep decision, the encounter row, the party dump a failed read logs, and what is told on Discord. Shininess comes from PID, TID and SID:
     // with TID and SID 0, PID 0 is shiny and PID 0x12345678 is not.
     public class StarterHuntEventTests
     {
@@ -85,6 +85,96 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(GameFlavor.Pt, row.Game);
             Assert.Equal("Route 201 - Chimchar", row.Phase);
             Assert.Equal("Platinum (2)", row.GameFileName);
+        }
+
+        [Fact]
+        public async Task ReportReset_NotShiny_ResetsAndTellsNothing()
+        {
+            var told = new List<string>();
+
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(PlainPid, Male), Entry(requireFemale: true), Legal, s => { told.Add(s); return Task.CompletedTask; });
+
+            Assert.True(reset);
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public async Task ReportReset_ShinyIllegal_ResetsAndTellsNothing()
+        {
+            var told = new List<string>();
+
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: false), Illegal, s => { told.Add(s); return Task.CompletedTask; });
+
+            Assert.True(reset);
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public async Task ReportReset_ShinyIllegalMaleWithRequireFemale_ResetsAndTellsNothing()
+        {
+            var told = new List<string>();
+
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Illegal, s => { told.Add(s); return Task.CompletedTask; });
+
+            Assert.True(reset);
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public async Task ReportReset_ShinyMaleWithRequireFemale_TellsTheLoudLineWithoutThePrefix()
+        {
+            var told = new List<string>();
+            PokemonData starter = Starter(ShinyPid, Male);
+
+            bool reset = await StarterHuntEvent.ReportResetAsync(starter, Entry(requireFemale: true), Legal, s => { told.Add(s); return Task.CompletedTask; });
+
+            Assert.True(reset);
+            string sentence = Assert.Single(told);
+            Assert.Equal($"[StarterHunt] {sentence}", StarterHuntEvent.ResetLine(starter, Entry(requireFemale: true), Legal));
+            Assert.StartsWith("!!!", sentence);
+            Assert.Contains("not female", sentence);
+            Assert.Contains("PID 00000000", sentence);
+        }
+
+        [Fact]
+        public async Task ReportReset_ShinyLegal_IsKeptAndTellsNothing()
+        {
+            var told = new List<string>();
+
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: false), Legal, s => { told.Add(s); return Task.CompletedTask; });
+
+            Assert.False(reset);
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public async Task ReportReset_TellThrows_StillResets()
+        {
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Legal, _ => throw new InvalidOperationException("discord down"));
+
+            Assert.True(reset);
+        }
+
+        [Fact]
+        public async Task AlertParked_SendsOneAlertNamingTheCopy()
+        {
+            var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Pt-Shiny1" };
+            var sent = new List<(PersistPokemonData Shiny, string Verb)>();
+
+            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (p, verb) => { sent.Add((p, verb)); return Task.CompletedTask; });
+
+            var (alerted, verb) = Assert.Single(sent);
+            Assert.Same(shiny, alerted);
+            Assert.Contains("Pt-Shiny1", verb);
+            Assert.Contains("Resume", verb);
+        }
+
+        [Fact]
+        public async Task AlertParked_AlertThrows_DoesNotThrow()
+        {
+            var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Pt-Shiny1" };
+
+            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (_, _) => throw new InvalidOperationException("discord down"));
         }
 
         [Fact]

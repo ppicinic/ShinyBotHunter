@@ -28,6 +28,7 @@ namespace ShinyBotHunter.BotEvents
     {
         private readonly BotFactory botFactory;
         private readonly StarterHuntStateStore stateStore;
+        private readonly ShinyAlertService alerts;
         private readonly IServiceProvider provider;
         private readonly StarterHuntConfig config;
         private readonly int emulatorsPerWave;
@@ -78,6 +79,7 @@ namespace ShinyBotHunter.BotEvents
             this.provider = provider;
             this.botFactory = provider.GetRequiredService<BotFactory>();
             this.stateStore = provider.GetRequiredService<StarterHuntStateStore>();
+            this.alerts = provider.GetRequiredService<ShinyAlertService>();
 
             config.Validate();
             launchGate = new SemaphoreSlim(config.ConcurrentLaunches, config.ConcurrentLaunches);
@@ -213,6 +215,24 @@ namespace ShinyBotHunter.BotEvents
                     Console.WriteLine($"[StarterHunt] Stopping the {entry.Starter} wave and moving on.");
                     await wave.CancelAsync();
                 }
+
+                // After the park and the wave's stop, so a Discord failure or a slow send touches neither.
+                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alerts.NotifyTargetFoundAsync);
+            }
+        }
+
+        /// <summary>The Discord alert for one parked shiny, naming its copy; a failed alert is logged and the shiny stays parked.</summary>
+        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, string, Task> alert)
+        {
+            try
+            {
+                await alert(shiny, $"found on {copyHandle}, waiting for its battle and Resume");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(
+                    $"[StarterHunt] The Discord alert for the shiny {shiny.PokemonData.Name} on {copyHandle} was not sent; it stays parked." +
+                    $"{Environment.NewLine}{ex}");
             }
         }
 

@@ -85,9 +85,9 @@ After the save, the bot reads the save file. A save whose trainer name, gender, 
 5. From the moment the battle opens to the battle menu, nothing is pressed.
 6. It reads the starter and records it as an encounter.
 7. Not shiny: it soft-resets and goes back to step 3.
-8. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded.
+8. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded. If the shiny passes the legality check, the `!!!` line also goes to [Discord](../05-discord.md), with the role mention.
 9. Shiny, but it fails the legality check (a Pokémon no real game could produce): it resets past it. The encounter is recorded, but not counted as a shiny.
-10. Otherwise it parks: the emulator stays in the battle, at the battle menu, waiting for you.
+10. Otherwise it parks: the emulator stays in the battle, at the battle menu, waiting for you. A shiny alert goes to [Discord](../05-discord.md), naming the starter and the copy.
 
 An attempt, from the reset to reading the starter, takes about 65 to 68 seconds on Platinum and about 90 seconds on Diamond.
 

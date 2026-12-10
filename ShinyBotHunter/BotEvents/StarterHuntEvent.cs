@@ -34,6 +34,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistence;
         private readonly LegalityService legality;
+        private readonly ShinyAlertService alerts;
         private readonly IStarterHuntSteps steps;
         private readonly StarterSaveFiles saveFiles;
         private readonly ushort expectedSpecies;
@@ -54,6 +55,7 @@ namespace ShinyBotHunter.BotEvents
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistence = provider.GetRequiredService<PokemonPersistenceService>();
             this.legality = provider.GetRequiredService<LegalityService>();
+            this.alerts = provider.GetRequiredService<ShinyAlertService>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
 
             // Fails here rather than mid-hunt: both are name lookups that either resolve now or never.
@@ -84,12 +86,8 @@ namespace ShinyBotHunter.BotEvents
                 // Throws rather than returning nothing, so reaching here means the pokemon is known.
                 PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
 
-                if (ResetLine(starter, entry, lastVerdict) is { } line)
+                if (await ReportResetAsync(starter, entry, lastVerdict, alerts.NotifyStopAsync))
                 {
-                    if (line.Length > 0)
-                    {
-                        Console.WriteLine(line);
-                    }
                     await steps.SoftResetAsync(cancellationToken);
                     continue;
                 }
@@ -130,13 +128,11 @@ namespace ShinyBotHunter.BotEvents
             // Gender is decided by the same PID as shininess, so a hunt that needs a female
             // (RS has no Ditto, and only a female passes the species on at the daycare) has to
             // fold it into the keep condition rather than fix it afterwards.
-            if (entry.RequireFemale && starter.Gender != 2)
+            if (IsNotFemaleDiscard(starter, entry))
             {
                 // A deliberate discard of a real shiny, so it is said as loudly as possible. The
                 // encounter row already recorded it, PID and all.
-                return
-                    $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
-                    "not female and RequireFemale is set. Resetting past it, as configured.";
+                return $"[StarterHunt] {NotFemaleSentence(starter, entry)}";
             }
 
             // An illegal shiny is not kept: a catch no real game could have produced corrupts
@@ -148,6 +144,43 @@ namespace ShinyBotHunter.BotEvents
 
             return null;
         }
+
+        /// <summary>
+        /// Logs the reset line and, for a legal shiny reset past under RequireFemale, sends it to Discord through
+        /// <paramref name="tell"/>. True when the starter is reset, false when it is kept.
+        /// </summary>
+        internal static async Task<bool> ReportResetAsync(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict, Func<string, Task> tell)
+        {
+            if (ResetLine(starter, entry, verdict) is not { } line)
+            {
+                return false;
+            }
+            if (line.Length > 0)
+            {
+                Console.WriteLine(line);
+            }
+
+            // An illegal shiny never reaches Discord, whichever line it was logged under.
+            if (IsNotFemaleDiscard(starter, entry) && (verdict is null || verdict.IsLegal))
+            {
+                try
+                {
+                    await tell(NotFemaleSentence(starter, entry));
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[StarterHunt] The not-female message was not sent; resetting anyway.{Environment.NewLine}{ex}");
+                }
+            }
+            return true;
+        }
+
+        private static bool IsNotFemaleDiscard(PokemonData starter, StarterHuntEntry entry) =>
+            starter.IsShiny && entry.RequireFemale && starter.Gender != 2;
+
+        private static string NotFemaleSentence(PokemonData starter, StarterHuntEntry entry) =>
+            $"!!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
+            "not female and RequireFemale is set. Resetting past it, as configured.";
 
         /// <summary>
         /// One reset cycle: continue, take the ball, advance into the battle, read what came out.

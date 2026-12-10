@@ -54,9 +54,9 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
 3. It continues the game, takes the ball and holds B until the starter is out and the battle menu is up.
 4. It reads the starter and records it as an encounter.
 5. Not shiny: it soft-resets and goes back to step 3.
-6. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded.
+6. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded. If the shiny passes the legality check, the `!!!` line also goes to [Discord](../05-discord.md), with the role mention.
 7. Shiny, but it fails the legality check (a Pokémon no real game could produce): it resets past it. The encounter is recorded, but not counted as a shiny.
-8. Otherwise it parks: the emulator stays paused in the battle, waiting for you.
+8. Otherwise it parks: the emulator stays paused in the battle, waiting for you. A shiny alert goes to [Discord](../05-discord.md), naming the starter and the copy.
 
 ## What happens when a shiny is found?
 
