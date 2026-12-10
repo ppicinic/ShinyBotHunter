@@ -58,6 +58,7 @@ The dependency test's symbol walk also prints the first three rows of the plan's
 | `.editorconfig`, `Directory.Build.props`, `BannedSymbols.txt` | config files | Hold the rules. The props file must not apply to `ApiHawk/` |
 | `ShinyBotHunter.Tests/Baselines/` | folder | The test baselines |
 | `Scripts/warning-baseline.json` | data file | The analyzer and lint ratchet |
+| `.gitattributes` | config file | Keeps the baselines LF, so a regenerate with no change leaves `git status` clean under `core.autocrlf` |
 | tsconfig, ESLint config and `lint`/`typecheck` scripts in `ShinyBotHunter.Qa/dashboard` | config | QA specs had no lint or type check |
 
 ## Tasks
@@ -110,3 +111,4 @@ Fixing any reported violation, switching any rule to error, and moving any file:
 - 2026-12-10: T5 plan review: R4 and R16 have no violations today, so they are plain asserts with no baseline file.
 - 2026-12-10: T8: ESLint warnings are ratcheted per rule ID in each project, not only R8 and R15.
 - 2026-12-10: all eight tasks merged to the feature branch; results recorded.
+- 2026-12-10: T9: `-UpdateBaseline` refuses to raise a count; R2 is also banned on `Bot` and `BizHawkCommandClient`; `.gitattributes` keeps the baselines LF.
