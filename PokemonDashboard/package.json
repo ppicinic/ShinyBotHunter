@@ -1,6 +1,6 @@
 {
   "name": "pokemon-dashboard",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Live Pokemon hunting dashboard",
   "main": "out/main/index.js",
   "scripts": {
