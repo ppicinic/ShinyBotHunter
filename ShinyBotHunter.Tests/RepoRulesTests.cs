@@ -31,5 +31,26 @@ namespace ShinyBotHunter.Tests
 
             Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
+
+        [Fact]
+        public void NoWarningOrLintSuppressions()
+        {
+            var pragma = new Regex(@"#pragma\s+warning\s+disable");
+            var csharp = Files("ShinyBotHunter", ".cs")
+                .Concat(Files("ShinyBotHunter.Tests", ".cs"))
+                .Concat(Files("ApiHawk", ".cs"))
+                .Where(f => !f.Split('/').Contains("Migrations"))
+                .Where(f => pragma.IsMatch(Read(f)));
+            // Each lint script's scope: the dashboard's src, and the QA specs' top folder.
+            var typescript = Files("PokemonDashboard/src", ".ts", ".tsx")
+                .Concat(Files("ShinyBotHunter.Qa/dashboard", ".ts").Where(f => f.Count(c => c == '/') == 2))
+                .Where(f => Read(f).Contains("eslint-disable"));
+
+            var problems = csharp.Concat(typescript)
+                .Select(f => $"{f}: Suppressing a rule hides the problem it found. Fix the code, or if the rule is wrong here, change the rule's exemption list in a PR that says why.")
+                .ToList();
+
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
     }
 }
