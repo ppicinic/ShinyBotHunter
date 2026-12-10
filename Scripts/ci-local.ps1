@@ -74,16 +74,13 @@ function Read-BuildWarnings {
         $id = $Matches[4]
         $text = $Matches[5]
         $site = "$file|$($Matches[2])|$($Matches[3])|$id"
-        if ($seen.ContainsKey($site)) { continue }
+        if ($seen[$site]) { continue }
         $seen[$site] = $true
-        if ($id -eq "CA1031" -or $id -eq "IDE0130") {
-            Add-Warning "backend $id" $text
-        }
+        if ($id -eq "CA1031" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
         elseif ($id -eq "RS0030") {
             if ($text -notmatch 'banned in this project: (R\d+): (.*?)( \(https://\S+\))?$') { throw "ci-local: RS0030 without a rule ID: $line" }
-            $rule = $Matches[1]
-            if ($rule -eq "R1" -or $rule -eq "R2") { Add-Warning "backend $rule $file" $Matches[2] }
-            else { Add-Warning "backend $rule" $Matches[2] }
+            $key = if ($Matches[1] -eq "R1" -or $Matches[1] -eq "R2") { "backend $($Matches[1]) $file" } else { "backend $($Matches[1])" }
+            Add-Warning $key $Matches[2]
         }
     }
 }
@@ -97,12 +94,8 @@ function Invoke-Lint([string]$project) {
     if (Test-Path $json) {
         foreach ($file in (Get-Content $json -Raw | ConvertFrom-Json)) {
             foreach ($m in $file.messages) {
-                if ($m.severity -eq 2) {
-                    Write-Host "$($file.filePath)($($m.line),$($m.column)): error $($m.ruleId): $($m.message)" -ForegroundColor Red
-                }
-                else {
-                    Add-Warning "$project $($m.ruleId)" $m.message
-                }
+                if ($m.severity -eq 2) { Write-Host "$($file.filePath)($($m.line),$($m.column)): error $($m.ruleId): $($m.message)" -ForegroundColor Red }
+                else { Add-Warning "$project $($m.ruleId)" $m.message }
             }
         }
     }
@@ -118,37 +111,26 @@ function Invoke-Ratchet {
     $keys = [string[]]@(@($counts.Keys) + @($limits.Keys) | Select-Object -Unique)
     [Array]::Sort($keys, [StringComparer]::Ordinal)
 
-    $ruleNow = @{}
-    $ruleLimit = @{}
-    $rules = New-Object System.Collections.Generic.List[string]
+    $rows = [ordered]@{}
     foreach ($key in $keys) {
         $rule = Get-RuleKey $key
-        if (-not $ruleNow.ContainsKey($rule)) { $rules.Add($rule); $ruleNow[$rule] = 0; $ruleLimit[$rule] = 0 }
-        $ruleNow[$rule] += [int]$counts[$key]
-        $ruleLimit[$rule] += [int]$limits[$key]
+        if (-not $rows.Contains($rule)) { $rows[$rule] = @(0, 0) }
+        $rows[$rule][0] += [int]$counts[$key]
+        $rows[$rule][1] += [int]$limits[$key]
     }
     $labels = @{ "backend CA1031" = "(R3)"; "dashboard no-restricted-syntax" = "(R8)"; "qa no-restricted-syntax" = "(R15)" }
     Write-Host ("{0,-64} {1,7} {2,9}" -f "rule", "count", "baseline")
-    foreach ($rule in $rules) {
-        Write-Host ("{0,-64} {1,7} {2,9}" -f "$rule $($labels[$rule])".TrimEnd(), $ruleNow[$rule], $ruleLimit[$rule])
+    foreach ($rule in $rows.Keys) {
+        Write-Host ("{0,-64} {1,7} {2,9}" -f "$rule $($labels[$rule])".TrimEnd(), $rows[$rule][0], $rows[$rule][1])
     }
 
     if ($UpdateBaseline) {
         $written = [string[]]@($counts.Keys)
         [Array]::Sort($written, [StringComparer]::Ordinal)
-        $notes = @($baseline.notes)
-        $lines = @("{", '  "notes": [')
-        for ($i = 0; $i -lt $notes.Count; $i++) {
-            $lines += '    "' + $notes[$i] + '"' + $(if ($i -lt $notes.Count - 1) { "," } else { "" })
-        }
-        $lines += '  ],'
-        $lines += '  "counts": {'
-        for ($i = 0; $i -lt $written.Count; $i++) {
-            $lines += '    "' + $written[$i] + '": ' + $counts[$written[$i]] + $(if ($i -lt $written.Count - 1) { "," } else { "" })
-        }
-        $lines += '  }'
-        $lines += '}'
-        [IO.File]::WriteAllText($baselinePath, ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding $false))
+        $notes = @($baseline.notes | ForEach-Object { '    "' + $_ + '"' }) -join ",`n"
+        $lines = @($written | ForEach-Object { '    "' + $_ + '": ' + $counts[$_] }) -join ",`n"
+        $text = "{`n  `"notes`": [`n$notes`n  ],`n  `"counts`": {`n$lines`n  }`n}`n"
+        [IO.File]::WriteAllText($baselinePath, $text, (New-Object System.Text.UTF8Encoding $false))
         Write-Host "ci-local: wrote Scripts/warning-baseline.json" -ForegroundColor Green
         $global:LASTEXITCODE = 0
         return
