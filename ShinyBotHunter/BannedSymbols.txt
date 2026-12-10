@@ -1,0 +1,27 @@
+M:System.Threading.Tasks.Task.Delay(System.Int32);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.TimeProvider);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.TimeProvider,System.Threading.CancellationToken);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Thread.Sleep(System.Int32);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:System.Threading.Thread.Sleep(System.TimeSpan);R1: A fixed delay does not prove the game reached a state. Wait on the byte with GameStateWait.UntilAsync, or press with PressUntilAsync. If no byte is known, find it on the emulator and name it in the research doc.
+M:ShinyBotHunter.Emulators.ICommandClient.Tap(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.ICommandClient.Hold(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.ICommandClient.HoldFrames(System.String,System.Int32);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+M:ShinyBotHunter.Emulators.ICommandClient.RunMacroString(System.String);R2: A press must be confirmed by the memory value it changes. Use PressUntilAsync with this press's gate. An ungated press plus a retry is a doubled press (#260).
+T:System.Console;R5: Log through ILogger so the line reaches the console in development and the log directory in production. Console output is lost in production.
+M:System.Threading.Tasks.Task.Wait;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Threading.Tasks.Task.Wait(System.Int32);R6: Blocking on async can stall the bot loop. Await it.
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);R6: Blocking on async can stall the bot loop. Await it.
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);R6: Blocking on async can stall the bot loop. Await it.
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);R6: Blocking on async can stall the bot loop. Await it.
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);R6: Blocking on async can stall the bot loop. Await it.
+P:System.Threading.Tasks.Task`1.Result;R6: Blocking on async can stall the bot loop. Await it.
+P:System.Threading.Tasks.ValueTask`1.Result;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;R6: Blocking on async can stall the bot loop. Await it.
