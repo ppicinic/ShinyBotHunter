@@ -98,6 +98,8 @@ If a task turns out to need a backend source change, the scenario for that code 
 - `Scripts/build-release.ps1` into a scratch folder: exit 0, both files built; this includes the ApiHawk build. Nothing published.
 - Playwright: the spec listing is unchanged (103 tests in 103 files). `dashboard-alive` and `dashboard-themes` were run and both fail; `dashboard-alive` fails the same way on `main` (#857), so neither is a passing check and neither is caused by this branch.
 - Not covered by any rule: comment counts in TypeScript (QA specs about 3,170 lines, dashboard `src` about 570); files with no namespace (IDE0130 reports only a wrong one).
+- After the plan session's target review, T9 (#858) was merged and `ci-local` passed again on 2123d09: 12 of 12 steps, 4:20, same counts.
+- `dashboard-themes` was then run on `main` and fails the same way there, so both failing specs predate the branch (#857).
 - No emulator QA was run, as agreed for this phase.
 
 ## Out of scope
