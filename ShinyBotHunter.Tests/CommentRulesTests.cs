@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -14,6 +15,14 @@ namespace ShinyBotHunter.Tests
             SyntaxKind.MultiLineCommentTrivia,
             SyntaxKind.SingleLineDocumentationCommentTrivia,
             SyntaxKind.MultiLineDocumentationCommentTrivia,
+        ];
+
+        private static readonly Regex[] BannedPatterns =
+        [
+            new(@"\b[A-Z]{1,3}-\d+[a-z]?\b"),
+            new(@"(?<![\w&])#\d+\b"),
+            new(@"[-=*#~_─━═]{3,}"),
+            new(@"\b(previously|originally|formerly|used to|was changed|now uses|instead of the old)\b", RegexOptions.IgnoreCase),
         ];
 
         private static readonly Lazy<List<(string Path, SyntaxTree Tree)>> Trees = new(() =>
@@ -36,6 +45,16 @@ namespace ShinyBotHunter.Tests
             Ratchet("R17", "comment lines", 2, Trees.Value.Select(t => (t.Path, CommentLines(t.Tree))), (file, n, m) =>
                 $"{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead. " +
                 "If the comment records a memory fact, a measured value or how a field is protected, keep it to one line and raise the baseline in this PR.");
+        }
+
+        [Fact]
+        public void BannedCommentPatternsMayNotRise()
+        {
+            var matches = Trees.Value.ToDictionary(t => t.Path, t => BannedMatches(t.Tree));
+            Ratchet("R18", "banned comment patterns", 0, matches.Select(m => (m.Key, m.Value.Count)), (file, n, m) =>
+                $"{file} has {n} banned comment patterns; the limit is {m}. Comments describe what is true now. " +
+                "History and requirement links belong in the PR and the spec; git blame finds them. " +
+                $"Remove '{string.Join("', '", matches[file].Distinct())}'.");
         }
 
         private static void Ratchet(string name, string counted, int allowance, IEnumerable<(string Path, int Count)> counts, Func<string, int, int, string> rising)
@@ -89,5 +108,30 @@ namespace ShinyBotHunter.Tests
             }
             return lines.Count;
         }
+
+        private static List<string> BannedMatches(SyntaxTree tree)
+        {
+            var root = tree.GetRoot();
+            var matches = Comments(tree)
+                .SelectMany(c => BannedPatterns.SelectMany(p => p.Matches(c.ToFullString()).Select(m => m.Value)))
+                .ToList();
+            matches.AddRange(root.DescendantTrivia().Where(t => t.IsKind(SyntaxKind.RegionDirectiveTrivia)).Select(_ => "#region"));
+            foreach (var member in root.DescendantNodes().OfType<MemberDeclarationSyntax>())
+            {
+                if (member is BaseNamespaceDeclarationSyntax or EnumMemberDeclarationSyntax
+                    || member.Parent is InterfaceDeclarationSyntax
+                    || member.Modifiers.Any(SyntaxKind.PublicKeyword)
+                    || !member.GetLeadingTrivia().Any(t => t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || t.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)))
+                {
+                    continue;
+                }
+                matches.Add($"/// on {NameOf(member)}");
+            }
+            return matches;
+        }
+
+        private static string NameOf(MemberDeclarationSyntax member) => member is BaseFieldDeclarationSyntax field
+            ? field.Declaration.Variables[0].Identifier.Text
+            : member.ChildTokens().FirstOrDefault(t => t.IsKind(SyntaxKind.IdentifierToken)).Text is { Length: > 0 } name ? name : member.Kind().ToString();
     }
 }
