@@ -36,7 +36,7 @@ Deviate from the plan only when the plan is wrong about a fact (a file does not 
 
 Write the tests the plan names. A test must run without an emulator; if it cannot, it is not a test, note it under Tests in the PR as QA.
 
-Before every commit run the local checks: `Scripts/ci-local.ps1` if present, otherwise the build and test commands in `AGENTS.md`.
+Before every commit run the local checks: `Scripts/ci-local.ps1`.
 
 If you notice a bug or a cleanup outside the task, write it down for the PR's "Noticed, not done" section. Do not fix it.
 

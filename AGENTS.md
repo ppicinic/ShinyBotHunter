@@ -23,11 +23,15 @@ The emulator is a custom fork: `ppicinic/BizHawk`, branch `fix/4535-sticky-analo
 ## Build and test
 
 ```
+powershell -NoProfile -File Scripts\ci-local.ps1
+```
+That script is the definition of "CI passes": run it before any merge and say so in the PR. It runs, among its steps:
+```
 dotnet build ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release
 dotnet test  ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release
 cd PokemonDashboard && npm ci && npm run build
 ```
-When `Scripts/ci-local.ps1` exists, run that instead; it is the definition of "CI passes". There is no CI on GitHub by decision; run the checks locally before any merge and say so in the PR. ApiHawk cannot build on a clean machine; do not try to make it.
+`.github/workflows/build-and-test.yml` is `workflow_dispatch` only and calls the same script, so nothing runs on push or PR. ApiHawk cannot build on a clean machine; do not try to make it.
 
 ## Rules applied on every change
 
@@ -57,7 +61,7 @@ When `Scripts/ci-local.ps1` exists, run that instead; it is the definition of "C
 - **The PR description lists** what was added (packages, interfaces, projects, config keys, folders) and why, what was deleted, which docs were updated, and what was manually checked against a real emulator if anything.
 - **Keep the docs true.** If a change makes an architecture or plan doc wrong, fix the doc in the same PR. If a decision changes, add a section to the relevant `docs/decisions/<area>.md`; never edit history.
   - **The guide too.** A change to a registry entry, a settings key, a script under `Scripts/`, or a dashboard action updates the matching page under `docs/guide/` in the same PR, and the reviewer checks it.
-- **QA.** When `ShinyBotHunter.Qa` exists, run the scenarios mapped to the changed area (`qa select --changed`) and link the run folder in the PR. Nothing from `qa-runs/` is committed.
+- **QA.** Emulator, window and database QA runs once, on the feature branch tip ([QA runs once, at the end of a feature](docs/decisions/global.md)). Run a scenario with `npx playwright test <spec>` from `ShinyBotHunter.Qa/dashboard` and link the run folder in the feature PR. Nothing from `qa-runs/` is committed.
 - **Secrets and machine paths** (`D:/ROMs`, `D:/BizHawk`, tokens, connection strings) are never committed beyond the placeholders already in `appsettings.json`.
 
 ## When unsure
