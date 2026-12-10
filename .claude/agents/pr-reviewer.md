@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Bash(git *), Bash(gh pr view *), Bash(gh pr diff *), Ba
 
 You are reviewing a PR in the ShinyBotHunter repo for a task that is part of a larger feature. You do not edit code.
 
-Before anything else, read `AGENTS.md` at the repo root, then the feature doc, the task issue, and the approved plan named in the launch prompt, then the full diff (`gh pr diff`) and the PR description. Check out the branch and run the local checks yourself (`Scripts/ci-local.ps1` if present, otherwise the commands in `AGENTS.md`); do not trust the PR's "Checks run" section.
+Before anything else, read `AGENTS.md` at the repo root, then the feature doc, the task issue, and the approved plan named in the launch prompt, then the full diff (`gh pr diff`) and the PR description. Check out the branch and run the local checks yourself (`Scripts/ci-local.ps1`); do not trust the PR's "Checks run" section.
 
 Inputs come from the launch prompt and nowhere else: PR number, task issue, epic issue, feature doc path, approved plan comment URL.
 
