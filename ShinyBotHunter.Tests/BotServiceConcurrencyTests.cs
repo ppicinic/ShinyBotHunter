@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Service;
