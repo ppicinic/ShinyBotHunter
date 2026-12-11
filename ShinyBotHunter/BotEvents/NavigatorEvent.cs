@@ -42,7 +42,6 @@ namespace ShinyBotHunter.BotEvents
         // How long the trainer can stay on one tile mid-walk before the segment counts as blocked.
         // Has to outlast a warp transition, which freezes the coordinates for around a second.
         private const int StallTimeoutMs = 2500;
-        private const int StallPollIntervalMs = 250;
 
         // Extra cost applied to a tile the bot got stuck on. Large next to a normal step (1, or 2
         // through a turn) so A* takes any reasonable detour, but finite so the tile stays usable when
@@ -695,40 +694,28 @@ namespace ShinyBotHunter.BotEvents
         /// stall, and the snapshot when the held wait ends at a sign (<see cref="IsSign"/>), the Repel message or a trainer's
         /// challenge (<see cref="IsTrainerChallenge"/>).
         /// </summary>
-        private async Task<GameSnapshot?> WaitForStallAsync(IBot bot, CancellationToken cancellationToken)
+        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, CancellationToken cancellationToken)
         {
-            (short lastX, short lastY) = await bot.Overworld.GetPositionAsync(cancellationToken);
-            var still = Stopwatch.StartNew();
             while (true)
             {
-                await Task.Delay(StallPollIntervalMs, cancellationToken);
-                GameSnapshot snapshot = await bot.State.ReadAsync(cancellationToken);
-                if (snapshot.Screen != GameScreen.FieldFree)
+                GameSnapshot seen = default;
+                var (notFree, _) = await GameStateWait.TryUntilAsync<(short X, short Y)?>(async () =>
                 {
-                    Console.WriteLine($"[Navigator] Stall timer held: {snapshot}");
-                    GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, cancellationToken);
-                    if (ready.Screen != GameScreen.FieldFree)
-                    {
-                        Console.WriteLine(IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Trainer challenge seen: {ready}"
-                            : RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Repel message seen: {ready}"
-                            : $"[Navigator] Sign seen: {ready}");
-                        return ready;
-                    }
-                    (lastX, lastY) = await bot.Overworld.GetPositionAsync(cancellationToken);
-                    still.Restart();
-                    continue;
-                }
-                (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
-                if (x != lastX || y != lastY)
-                {
-                    lastX = x;
-                    lastY = y;
-                    still.Restart();
-                    continue;
-                }
-                if (still.ElapsedMilliseconds >= StallTimeoutMs)
+                    seen = await bot.State.ReadAsync(cancellationToken);
+                    return seen.Screen == GameScreen.FieldFree ? await bot.Overworld.GetPositionAsync(cancellationToken) : null;
+                }, t => t is null, TimeSpan.FromMilliseconds(StallTimeoutMs), null, cancellationToken);
+                if (!notFree)
                 {
                     return null;
+                }
+                Console.WriteLine($"[Navigator] Stall timer held: {seen}");
+                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, cancellationToken);
+                if (ready.Screen != GameScreen.FieldFree)
+                {
+                    Console.WriteLine(IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Trainer challenge seen: {ready}"
+                        : RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Repel message seen: {ready}"
+                        : $"[Navigator] Sign seen: {ready}");
+                    return ready;
                 }
             }
         }

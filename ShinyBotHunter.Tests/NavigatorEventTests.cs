@@ -5,6 +5,7 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
@@ -459,6 +460,18 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["W.60"], presses);
         }
 
+        [Fact]
+        public async Task StallOnAFreeFieldReturnsNullAfterTheStallTimeout()
+        {
+            FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
+            Stopwatch elapsed = Stopwatch.StartNew();
+
+            GameSnapshot? end = await NavigatorEvent.WaitForStallAsync(bot, CancellationToken.None);
+
+            Assert.Null(end);
+            Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");
+        }
+
         // "Repel's effect wore off..." (docs/research/milestone-builder.md, "HeartGold: the message during a navigator walk").
         private static readonly GameSnapshot RepelPrinting = Script(Printing, 2022, 0);
         private static readonly GameSnapshot RepelWaiting = Script(0x02041001, 2022);
@@ -702,7 +715,7 @@ namespace ShinyBotHunter.Tests
                 null => Free,
                 "W.60" => RepelWaiting,
                 A => afterA++ == 0 ? RepelTaken : Free,
-                _ => fadeReads++ < 3 ? ChildTask(FadeTask) : Free,
+                _ => fadeReads++ < 5 ? ChildTask(FadeTask) : Free,
             };
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
             FakeBot bot = new(Task.CompletedTask, hgss)
