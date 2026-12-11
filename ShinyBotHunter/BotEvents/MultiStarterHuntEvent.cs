@@ -3,6 +3,7 @@ using ShinyBotHunter.Context;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -197,7 +198,7 @@ namespace ShinyBotHunter.BotEvents
                 catch (OperationCanceledException) { continue; }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[StarterHunt] An emulator stopped with an error: {ex.Message}");
+                    Console.WriteLine($"[StarterHunt] An emulator stopped with an error: {ex}");
                     continue;
                 }
                 if (winner is null) continue;
@@ -228,7 +229,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 await alert(shiny, $"found on {copyHandle}, waiting for its battle and Resume");
             }
-            catch (Exception ex)
+            catch (ChannelClosedException ex)
             {
                 Console.WriteLine(
                     $"[StarterHunt] The Discord alert for the shiny {shiny.PokemonData.Name} on {copyHandle} was not sent; it stays parked." +
@@ -259,7 +260,7 @@ namespace ShinyBotHunter.BotEvents
                 PokemonData? shiny = await hunt.ExecuteWithResultAsync(huntState, cancellationToken);
                 if (shiny is null)
                 {
-                    await DisposeQuietly(bot);
+                    await bot.DisposeAsync();
                     ReleasePosition(position);
                     return null;
                 }
@@ -287,8 +288,9 @@ namespace ShinyBotHunter.BotEvents
                 catch (Exception ex)
                 {
                     Console.WriteLine(
-                        $"[StarterHunt] Could not record the pending shiny on {context.GameName} ({ex.Message}). " +
-                        "The emulator stays parked; a restart before Resume will not know about this one.");
+                        $"[StarterHunt] Could not record the pending shiny on {context.GameName}. " +
+                        "The emulator stays parked; a restart before Resume will not know about this one." +
+                        $"{Environment.NewLine}{ex}");
                 }
 
                 return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, context.GameName, position);
@@ -299,7 +301,7 @@ namespace ShinyBotHunter.BotEvents
                 // cancellation is how every cancelled wave stranded its losers: a run that died on
                 // any other exception left EmuHawk open and frozen mid-battle, starter on screen,
                 // looking exactly like a find nothing ever collected.
-                if (bot is not null) await DisposeQuietly(bot);
+                if (bot is not null) await bot.DisposeAsync();
                 ReleasePosition(position);
                 throw;
             }
@@ -340,7 +342,7 @@ namespace ShinyBotHunter.BotEvents
             progress.PendingShinies.RemoveAll(p => string.Equals(p.RomHandle, oldest.CopyHandle, StringComparison.OrdinalIgnoreCase));
             await stateStore.SaveAsync(progress);
 
-            await DisposeQuietly(oldest.Bot);
+            await oldest.Bot.DisposeAsync();
             int remaining;
             lock (gate)
             {
@@ -406,21 +408,9 @@ namespace ShinyBotHunter.BotEvents
             // actions when a state push arrives, so a park that does not broadcast leaves the Resume
             // button invisible until the user happens to switch tabs -- pushing here is what makes
             // it appear the moment a shiny parks.
-            try
-            {
-                var botService = provider.GetRequiredService<BotService>();
-                var hub = provider.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<ElectronHub, IElectronClient>>();
-                _ = hub.Clients.All.ReceiveDashboardState(botService.GetBotDashboardState());
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[StarterHunt] Could not push a dashboard update: {ex.Message}");
-            }
-        }
-
-        private static async Task DisposeQuietly(IBot bot)
-        {
-            try { await bot.DisposeAsync(); } catch { }
+            var botService = provider.GetRequiredService<BotService>();
+            var hub = provider.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<ElectronHub, IElectronClient>>();
+            _ = hub.Clients.All.ReceiveDashboardState(botService.GetBotDashboardState());
         }
     }
 }
