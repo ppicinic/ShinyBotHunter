@@ -121,7 +121,6 @@ namespace ShinyBotHunter.BotEvents
                 }
                 Console.WriteLine($"[Run] seek: {seekMs} ms from the macro to the field leaving free, {(long)toBattle.TotalMilliseconds} ms to the battle screen");
                 state.State.Pop();
-                // TODO we should go into Waiting if its a non wild battle
                 state.State.Push(EventState.BattleStart);
                 return state;
             }

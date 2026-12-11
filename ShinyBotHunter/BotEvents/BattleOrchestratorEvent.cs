@@ -113,7 +113,6 @@ namespace ShinyBotHunter.BotEvents
                     }
                     else if (topState == EventState.OurPokemonFainted || topState == EventState.BothPokemonFainted)
                     {
-                        // TODO Implement losing our pokemon - for now we just defer to user to regain control
                         state.State.Pop();
                         state.State.Push(EventState.Waiting);
                     }

@@ -94,7 +94,6 @@ namespace ShinyBotHunter.BotEvents
             // way RunEncounterEvent does. Returning the flag alone left Encountering on top of
             // the stack, so the next loop spun again on top of the battle instead of fighting it.
             state.State.Pop();
-            // TODO we should go into Waiting if its a non wild battle
             state.State.Push(EventState.BattleStart);
             return true;
         }
