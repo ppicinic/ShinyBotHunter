@@ -1,4 +1,5 @@
-﻿using Microsoft.ClearScript.V8;
+﻿using Microsoft.ClearScript;
+using Microsoft.ClearScript.V8;
 using Microsoft.VisualBasic;
 using Newtonsoft.Json;
 using ShinyBotHunter.Pokemon;
@@ -183,12 +184,12 @@ namespace ShinyBotHunter.Service
                             }
                         });
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (ex is ScriptEngineException or JsonException)
                     {
                         // A move the calculator can't handle must not take down the run. Leaving this
                         // slot null drops that move from consideration; if every move fails the caller
                         // gets -1 and flees, which is recoverable.
-                        Console.WriteLine($"[Damage] Skipping {moveMetadata.Name}: {ex.Message}");
+                        Console.WriteLine($"[Damage] Skipping {moveMetadata.Name}.{Environment.NewLine}{ex}");
                         continue;
                     }
                     if (result[i]!.minDamage > defender.HP)

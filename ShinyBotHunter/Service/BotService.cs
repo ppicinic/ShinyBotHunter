@@ -884,11 +884,11 @@ namespace ShinyBotHunter.Service
             {
                 party = await GetPartyAsync(pos);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException)
             {
                 // A transient bad read is not grounds for refusing to start -- the event polls the
                 // party itself and reports properly if this is more than a blip.
-                Console.WriteLine($"[BotService] Could not read the party to check for a free egg slot: {ex.Message}");
+                Console.WriteLine($"[BotService] Could not read the party to check for a free egg slot.{Environment.NewLine}{ex}");
                 return;
             }
             if (party.Count >= fullPartySize)
@@ -1044,8 +1044,8 @@ namespace ShinyBotHunter.Service
         }
 
         /// <summary>
-        /// The live party, or null when it could not be read or is empty. Never faults: a failed
-        /// read is logged.
+        /// The live party, or null when it could not be read or is empty. A failed emulator read is
+        /// logged; a read the parser disagrees with faults.
         /// </summary>
         private async Task<PokemonState?> ReadPartyAsync(IBot bot)
         {
@@ -1054,7 +1054,7 @@ namespace ShinyBotHunter.Service
             {
                 party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException or ObjectDisposedException)
             {
                 Console.WriteLine($"[BotService] Could not read the party for the Run checks: {ex}");
                 return null;

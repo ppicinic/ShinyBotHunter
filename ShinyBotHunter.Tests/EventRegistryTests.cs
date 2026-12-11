@@ -28,8 +28,9 @@ namespace ShinyBotHunter.Tests
         private static BotService Build(GameProfile? profile = null)
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
-            // The launch and idle paths touch neither the hub, the provider nor the ROM index.
-            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), null!, null!, null!, null!);
+            // The launch and idle paths touch neither the hub nor the ROM index; the action list reads the party.
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), provider, null!, null!, null!);
         }
 
         [Fact]
