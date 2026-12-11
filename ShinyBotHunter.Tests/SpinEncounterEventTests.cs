@@ -271,14 +271,13 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[Spin] Found battle after ", text);
         }
 
-        // Three locks add up to more than the bound, but none reaches it alone: each FieldFree resets the clock, and the
+        // Twenty locks add up to more than the bound, but none reaches it alone: each FieldFree resets the clock, and the
         // macro is neither cleared nor sent again.
         [Fact]
         public async Task LockThatClearsGoesOnSeeking()
         {
             FakeBot bot = RsBot(14, 4, 0x22);
-            GameSnapshot[] lockThenFree = [.. Enumerable.Repeat(At(GameScreen.FieldTask), 6), Free];
-            bot.State = new ScriptedReader([Free, Free, .. lockThenFree, .. lockThenFree, .. lockThenFree, Battle]);
+            bot.State = new ScriptedReader([Free, Free, .. Enumerable.Repeat<GameSnapshot[]>([At(GameScreen.FieldTask), Free], 20).SelectMany(r => r), Battle]);
             GameState state = Encountering(14, 4);
 
             bool found = await new SpinEncounterEvent(bot) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }.ExecuteWithResultAsync(state, CancellationToken.None);

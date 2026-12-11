@@ -109,12 +109,12 @@ namespace ShinyBotHunter.Tests
         }
 
         // #262's failed run: the grid A landed and the list took longer than the old 1.5 s gate, which pressed A again.
-        // 50 reads outlast that gate (at most about 45 polls of 33 ms) and stay inside the 3 s transition timeout even
-        // with each poll stretched to Windows' 15.6 ms timer ticks (50 x 47 ms = 2.35 s).
+        // 35 reads outlast the 1 s gate (at most about 30 polls of 33 ms) and stay inside the 3 s transition timeout even
+        // with each poll stretched to Windows' 15.6 ms timer ticks (35 x 47 ms = 1.65 s).
         [Fact]
         public async Task LateScreenChangeIsNotPressedAgain()
         {
-            FakeEasyChatApp app = new(grid: 0) { ListOpenReads = 50 };
+            FakeEasyChatApp app = new(grid: 0) { ListOpenReads = 35 };
             HgssEasyChatInput input = new(app, app, Table);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);

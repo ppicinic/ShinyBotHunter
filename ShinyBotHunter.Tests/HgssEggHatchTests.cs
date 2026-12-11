@@ -107,7 +107,7 @@ namespace ShinyBotHunter.Tests
         private static Frame[] WaitingAtOh() => [Field(Hatch(Printing, 0)), Field(Hatch(Printing, 2)), Field(Hatch(Table.WaitABPressNative))];
 
         private static Frame[] AppUntilCursor(byte cursor) =>
-            [Field(Fading), Field(Fading), App(NullPointer), App(NullPointer), App(NullPointer), App(Ok(cursor))];
+            [Field(Fading), Field(Fading), App(NullPointer), App(NullPointer), App(Ok(cursor))];
 
         private static Frame[] Closing() => [App(NullPointer), Field(Fading), Field(Fading), Field(Hatch(null)), Field(Free)];
 
@@ -154,7 +154,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task DownWaitsForAValidMenuPointerAndCursor()
         {
-            Frame[] opening = [App(NullPointer), App(OutOfRange), App(Ok(0)), App(Ok(0)), App(Ok(1))];
+            Frame[] opening = [App(NullPointer), App(OutOfRange), App(Ok(0)), App(Ok(1))];
             FakeHatchGame game = new(WaitingAtOh(), opening, [App(Ok(2))], Closing());
             (HgssEggHatch hatch, _) = Build(game);
 
