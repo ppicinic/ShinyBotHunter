@@ -25,7 +25,8 @@ $testsProject = Join-Path $repoDir "ShinyBotHunter.Tests\ShinyBotHunter.Tests.cs
 $dashboardDir = Join-Path $repoDir "PokemonDashboard"
 $qaDashboardDir = Join-Path $repoDir "ShinyBotHunter.Qa\dashboard"
 $baselinePath = Join-Path $PSScriptRoot "warning-baseline.json"
-$buildLog = Join-Path $env:TEMP "ci-local-build-warnings.log"
+$runDir = Join-Path $env:TEMP ("ci-local-" + [guid]::NewGuid().ToString("N"))
+$buildLog = Join-Path $runDir "build-warnings.log"
 $r3Message = "Catching everything hides the bug. Catch the type you can handle, or log the exception object (not ex.Message) and rethrow."
 
 $totalSteps = 12
@@ -50,6 +51,7 @@ function Invoke-Step([string]$name, [scriptblock]$command) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host ""
         Write-Host "ci-local: FAIL at $name ($script:stepsDone/$totalSteps, $(Format-Elapsed))" -ForegroundColor Red
+        Remove-Item $runDir -Recurse -Force
         exit 1
     }
     $script:stepsDone++
@@ -87,8 +89,7 @@ function Read-BuildWarnings {
 
 # One ESLint run: errors are printed, warnings are counted, and ESLint's exit code is the step's.
 function Invoke-Lint([string]$project) {
-    $json = Join-Path $env:TEMP "ci-local-eslint-$project.json"
-    if (Test-Path $json) { Remove-Item $json }
+    $json = Join-Path $runDir "eslint-$project.json"
     npm run lint -- --format json --output-file $json
     $code = $LASTEXITCODE
     if (Test-Path $json) {
@@ -162,6 +163,7 @@ function Invoke-Ratchet {
     $global:LASTEXITCODE = [int]$failed
 }
 
+New-Item $runDir -ItemType Directory | Out-Null
 Invoke-Step "dotnet restore" { dotnet restore $testsProject }
 Invoke-Step "dotnet build"   { dotnet build $testsProject --no-restore --no-incremental -c Release "-flp:warningsonly;logfile=$buildLog" }
 Invoke-Step "dotnet test"    { dotnet test $testsProject --no-build -c Release }
@@ -189,6 +191,7 @@ finally {
 }
 
 Invoke-Step "warning ratchet" { Invoke-Ratchet }
+Remove-Item $runDir -Recurse -Force
 
 Write-Host ""
 Write-Host "ci-local: PASS ($stepsDone/$totalSteps steps, $(Format-Elapsed))" -ForegroundColor Green
