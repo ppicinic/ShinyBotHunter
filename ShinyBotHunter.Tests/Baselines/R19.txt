@@ -153,6 +153,7 @@ R19 legacy BotService -> MultiStarterHuntEvent
 R19 legacy BotService -> NoTarget
 R19 legacy BotService -> OrchestratorEvent
 R19 legacy BotService -> Overworld
+R19 legacy BotService -> PartyReadUnavailableException
 R19 legacy BotService -> PathfindingService
 R19 legacy BotService -> PhaseTarget
 R19 legacy BotService -> PickerMilestone

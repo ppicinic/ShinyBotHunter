@@ -26,6 +26,7 @@ public sealed class DiscordBotService
     private readonly IOptions<ApplicationSettings> _options;
     private readonly InteractionService _interactions;
     private readonly IServiceProvider _services;
+    private readonly ILogger<DiscordBotService> _logger;
     private bool isReady = false;
     private ulong guildId;
     private ulong newMoveChannelId;
@@ -37,13 +38,15 @@ public sealed class DiscordBotService
         InteractionService interactions,
         IOptions<ApplicationSettings> options,
         IServiceProvider services,
-        PokemonMetadataService metadataService)
+        PokemonMetadataService metadataService,
+        ILogger<DiscordBotService> logger)
     {
         _client = client;
         _interactions = interactions;
         _options = options;
         _services = services;
         this.metadataService = metadataService;
+        _logger = logger;
         this.guildId = options.Value.DiscordGuildId!.Value;
         this.newMoveChannelId = options.Value.DiscordNewMoveChannelId!.Value;
     }
@@ -337,7 +340,10 @@ public sealed class DiscordBotService
                 await _client.LogoutAsync();
             await _client.StopAsync();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Discord logout or stop failed at shutdown");
+        }
     }
 
     private Task OnLogAsync(LogMessage msg)

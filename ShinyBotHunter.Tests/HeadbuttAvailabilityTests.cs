@@ -6,6 +6,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Context;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
@@ -108,7 +109,7 @@ namespace ShinyBotHunter.Tests
         public async Task PartyReadThatThrows_GivesTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);
-            bot.PartyReadError = new TimeoutException("party read timed out");
+            bot.PartyReadError = new PartyReadUnavailableException("No party passed validation.");
 
             var actions = await service.GetBotActionsAsync(0);
 
@@ -382,7 +383,7 @@ namespace ShinyBotHunter.Tests
         public async Task StartWithHeadbuttWhenThePartyCannotBeRead_Is400WithTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);
-            bot.PartyReadError = new TimeoutException("party read timed out");
+            bot.PartyReadError = new PartyReadUnavailableException("No party passed validation.");
             var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
 
             var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
