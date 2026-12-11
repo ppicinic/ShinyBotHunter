@@ -14,7 +14,6 @@ BizHawkReaderWriterLockTests.cs 4
 BonusDisc.cs 22
 BonusDiscTests.cs 3
 Bot.cs 11
-BotController.cs 7
 BotDtos.cs 30
 BotEventRunner.cs 21
 BotFactory.cs 12
