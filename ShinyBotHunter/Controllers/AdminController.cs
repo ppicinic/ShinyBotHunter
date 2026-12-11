@@ -6,7 +6,9 @@ using ShinyBotHunter.Service;
 namespace ShinyBotHunter.Controllers
 {
     public record GamePhaseRaw(string game, string phase, string? gameName, bool followsHunt = false);
-    public class AdminController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class AdminController : ControllerBase
     {
         private AdminService adminService;
         private PhaseInfoService phaseInfoService;
