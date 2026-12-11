@@ -1,4 +1,4 @@
-using System.Text.Json;
+using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -24,20 +24,8 @@ namespace ShinyBotHunter.BotEvents
 
         public static PickupConfig Load(string path)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException($"Pickup config not found at '{path}'. It holds the party menu's touch targets, none of which has a sensible default.", path);
-            }
-            var config = JsonSerializer.Deserialize<PickupConfig>(File.ReadAllText(path), new JsonSerializerOptions()
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
-            if (config is null)
-            {
-                throw new InvalidOperationException($"Pickup config at '{path}' is empty.");
-            }
+            var config = EventConfigFile.Read<PickupConfig>(path,
+                $"Pickup config not found at '{path}'. It holds the party menu's touch targets, none of which has a sensible default.");
             config.Validate(path);
             return config;
         }

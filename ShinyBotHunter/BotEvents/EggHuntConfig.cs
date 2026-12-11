@@ -1,6 +1,5 @@
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Pathfinding;
-using System.Text.Json;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -86,21 +85,8 @@ namespace ShinyBotHunter.BotEvents
 
         public static EggHuntConfig Load(string path)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException(
-                    $"Egg hunt config not found at '{path}'. It holds the macro names and the hatching corridor, neither of which has a sensible default.", path);
-            }
-            var config = JsonSerializer.Deserialize<EggHuntConfig>(File.ReadAllText(path), new JsonSerializerOptions()
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
-            if (config is null)
-            {
-                throw new InvalidOperationException($"Egg hunt config at '{path}' is empty.");
-            }
+            var config = EventConfigFile.Read<EggHuntConfig>(path,
+                $"Egg hunt config not found at '{path}'. It holds the macro names and the hatching corridor, neither of which has a sensible default.");
             config.Validate(path);
             return config;
         }

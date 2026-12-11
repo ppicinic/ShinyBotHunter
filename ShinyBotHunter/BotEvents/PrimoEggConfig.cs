@@ -1,4 +1,4 @@
-using System.Text.Json;
+using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -47,21 +47,8 @@ namespace ShinyBotHunter.BotEvents
 
         public static PrimoEggConfig Load(string path)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException(
-                    $"Primo egg config not found at '{path}'. It holds the line's start tile and the line, none of which has a sensible default.", path);
-            }
-            var config = JsonSerializer.Deserialize<PrimoEggConfig>(File.ReadAllText(path), new JsonSerializerOptions()
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
-            if (config is null)
-            {
-                throw new InvalidOperationException($"Primo egg config at '{path}' is empty.");
-            }
+            var config = EventConfigFile.Read<PrimoEggConfig>(path,
+                $"Primo egg config not found at '{path}'. It holds the line's start tile and the line, none of which has a sensible default.");
             config.Validate(path);
             return config;
         }

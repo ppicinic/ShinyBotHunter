@@ -1,4 +1,4 @@
-using System.Text.Json;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Emulators.Dolphin;
 
 namespace ShinyBotHunter.BotEvents
@@ -40,21 +40,7 @@ namespace ShinyBotHunter.BotEvents
 
         public static WishmakerJirachiConfig Load(string path = DefaultPath)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException($"Wishmaker Jirachi config not found at {path}.", path);
-            }
-
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            };
-
-            WishmakerJirachiConfig config = JsonSerializer.Deserialize<WishmakerJirachiConfig>(File.ReadAllText(path), options)
-                ?? throw new InvalidOperationException($"Wishmaker Jirachi config at {path} deserialized to nothing.");
-
+            WishmakerJirachiConfig config = EventConfigFile.Read<WishmakerJirachiConfig>(path, $"Wishmaker Jirachi config not found at {path}.");
             config.Validate(path);
             return config;
         }

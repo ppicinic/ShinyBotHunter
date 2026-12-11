@@ -101,5 +101,43 @@ namespace ShinyBotHunter.Tests
                 File.Delete(path);
             }
         }
+
+        [Fact]
+        public void EveryConfigNamesItselfWhenItsFileIsMissing()
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"NoSuchEventConfig-{Guid.NewGuid():N}.json");
+
+            Assert.StartsWith("Egg hunt config not found at", Assert.Throws<FileNotFoundException>(() => EggHuntConfig.Load(path)).Message);
+            Assert.StartsWith("Pickup config not found at", Assert.Throws<FileNotFoundException>(() => PickupConfig.Load(path)).Message);
+            Assert.StartsWith("Primo egg config not found at", Assert.Throws<FileNotFoundException>(() => PrimoEggConfig.Load(path)).Message);
+            Assert.StartsWith("Starter hunt config not found at", Assert.Throws<FileNotFoundException>(() => StarterHuntConfig.Load(path)).Message);
+            Assert.StartsWith("Static encounter config not found at", Assert.Throws<FileNotFoundException>(() => StaticEncounterConfig.Load(path)).Message);
+            Assert.StartsWith("Wishmaker Jirachi config not found at", Assert.Throws<FileNotFoundException>(() => WishmakerJirachiConfig.Load(path)).Message);
+        }
+
+        [Fact]
+        public void EveryConfigNamesItsPathWhenItsJsonIsMalformed()
+        {
+            string path = WriteTemp("{ \"hatchLow\": }");
+            try
+            {
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => EggHuntConfig.Load(path)).Message);
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => PickupConfig.Load(path)).Message);
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => PrimoEggConfig.Load(path)).Message);
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => StarterHuntConfig.Load(path)).Message);
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => StaticEncounterConfig.Load(path)).Message);
+                Assert.StartsWith($"{path}: ", Assert.Throws<InvalidOperationException>(() => WishmakerJirachiConfig.Load(path)).Message);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ShippedTogepiEggConfigLoads()
+        {
+            EggHuntConfig.Load(Path.Combine(RepoPaths.AppProject, EggHuntConfig.DefaultPath));
+        }
     }
 }
