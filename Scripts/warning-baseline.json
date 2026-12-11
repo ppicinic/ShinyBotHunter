@@ -42,7 +42,6 @@
     "backend R1 ShinyBotHunter/Service/BotService.cs": 1,
     "backend R1 ShinyBotHunter/Service/PokemonStateReader.cs": 2,
     "backend R1 ShinyBotHunter/Service/RsStartMenuService.cs": 2,
-    "backend R1 ShinyBotHunter/Startup.cs": 2,
     "backend R2 ShinyBotHunter/Bot/Bot.cs": 4,
     "backend R2 ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs": 2,
     "backend R2 ShinyBotHunter/BotEvents/CreateSaveEvent.cs": 1,

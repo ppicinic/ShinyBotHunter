@@ -65,18 +65,16 @@ namespace ShinyBotHunter
 
         private async Task MainRunnerAsync(WebApplication app, IServiceProvider services)
         {
-            var _ = Task.Run(async () =>
-            {
-                await app.RunAsync();
-            });
-            await Task.Delay(5000);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var startedRegistration = app.Lifetime.ApplicationStarted.Register(() => started.TrySetResult());
+            var running = app.RunAsync();
+            await await Task.WhenAny(started.Task, running);
 
             string? s = "";
             do
             {
                 s = Console.ReadLine();
             } while (s != "end");
-            await Task.Delay(1000);
         }
 
         public void CreateServices(IServiceCollection services)
