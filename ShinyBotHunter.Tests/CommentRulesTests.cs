@@ -43,9 +43,102 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void CommentLinesPerFileMayNotRise()
         {
-            Ratchet("R17", "comment lines", 2, Trees.Value.Select(t => (t.Path, CommentLines(t.Tree))), (file, n, m) =>
-                $"{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead. " +
-                "If the comment records a memory fact, a measured value or how a field is protected, keep it to one line and raise the baseline in this PR.");
+            Ratchet("R17", "comment lines", 2, Trees.Value.Select(t => (t.Path, CommentLines(t.Tree))), CommentLinesRising);
+        }
+
+        [Fact]
+        public void TypeScriptCommentLinesPerFileMayNotRise()
+        {
+            var files = Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Qa", "dashboard"), "*.ts")
+                .Concat(Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, "PokemonDashboard", "src"), "*", SearchOption.AllDirectories)
+                    .Where(p => p.EndsWith(".ts") || p.EndsWith(".tsx")));
+            Ratchet("R17-ts", "comment lines", 2, files.Select(p => (Path.GetRelativePath(RepoPaths.Root, p).Replace('\\', '/'), TypeScriptCommentLines(File.ReadAllText(p)))), CommentLinesRising);
+        }
+
+        private static string CommentLinesRising(string file, int n, int m) =>
+            $"{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead. " +
+            "If the comment records a memory fact, a measured value or how a field is protected, keep it to one line and raise the baseline in this PR.";
+
+        private static int TypeScriptCommentLines(string text)
+        {
+            var lines = new HashSet<int>();
+            var substitutions = new Stack<int>();
+            var (line, depth, last) = (0, 0, ';');
+            char At(int k) => k < text.Length ? text[k] : '\0';
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c == '\n')
+                {
+                    line++;
+                }
+                else if (c == '/' && At(i + 1) == '/')
+                {
+                    lines.Add(line);
+                    while (At(i + 1) is not ('\n' or '\0'))
+                    {
+                        i++;
+                    }
+                }
+                else if (c == '/' && At(i + 1) == '*')
+                {
+                    lines.Add(line);
+                    for (i += 2; i < text.Length && !(text[i] == '*' && At(i + 1) == '/'); i++)
+                    {
+                        if (text[i] == '\n')
+                        {
+                            lines.Add(++line);
+                        }
+                    }
+                    i++;
+                }
+                else if (c is '\'' or '"' || (c == '/' && "(,=:[!&|?{};".Contains(last)))
+                {
+                    var inClass = false;
+                    for (i++; i < text.Length && (inClass || text[i] != c) && text[i] != '\n'; i++)
+                    {
+                        if (text[i] == '\\')
+                        {
+                            line += At(++i) == '\n' ? 1 : 0;
+                        }
+                        else if (c == '/')
+                        {
+                            inClass = text[i] == '[' || (inClass && text[i] != ']');
+                        }
+                    }
+                    if (At(i) == '\n')
+                    {
+                        i--;
+                    }
+                    last = c;
+                }
+                else if (c == '`' || (c == '}' && substitutions.TryPeek(out var open) && open == depth))
+                {
+                    if (c == '}')
+                    {
+                        substitutions.Pop();
+                    }
+                    for (i++; i < text.Length && text[i] != '`' && !(text[i] == '$' && At(i + 1) == '{'); i++)
+                    {
+                        if ((text[i] == '\\' ? At(++i) : text[i]) == '\n')
+                        {
+                            line++;
+                        }
+                    }
+                    if (At(i) == '$')
+                    {
+                        substitutions.Push(depth);
+                        i++;
+                    }
+                    last = At(i) == '{' ? '{' : '`';
+                }
+                else if (!char.IsWhiteSpace(c))
+                {
+                    depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+                    last = c;
+                }
+            }
+            return lines.Count;
         }
 
         [Fact]
