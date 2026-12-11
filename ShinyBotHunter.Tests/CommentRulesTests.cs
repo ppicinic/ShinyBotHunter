@@ -210,6 +210,7 @@ namespace ShinyBotHunter.Tests
         {
             var limits = Limits(name);
             var found = new List<(string Line, string Message)>();
+            var lowered = new HashSet<string>(StringComparer.Ordinal);
             foreach (var file in counts.GroupBy(c => Path.GetFileName(c.Path)).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
                 var n = file.Sum(c => c.Count);
@@ -223,8 +224,12 @@ namespace ShinyBotHunter.Tests
                     ? rising(path, n, m)
                     : $"{path} has {n} {counted}, below its baseline of {m}; lower the baseline in this PR (UPDATE_BASELINES=1)";
                 found.Add(($"{file.Key} {n}", message));
+                if (n < m)
+                {
+                    lowered.Add($"{file.Key} {n}");
+                }
             }
-            Baseline.Check(name, found);
+            Baseline.Check(name, found, lowered);
         }
 
         private static Dictionary<string, int> Limits(string name)
