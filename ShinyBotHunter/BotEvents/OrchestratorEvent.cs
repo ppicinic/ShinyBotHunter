@@ -14,19 +14,6 @@ namespace ShinyBotHunter.BotEvents
 {
     public class OrchestratorEvent : AbstractBotEvent<EventState>
     {
-        private bool gameStateSet = false;
-        public GameState GameState
-        {
-            get; set
-            {
-                if (!gameStateSet)
-                {
-                    gameStateSet = true;
-                    field = value;
-                }
-            }
-        } = new GameState();
-
         // The catch check is the one read worth waiting a long time for -- see
         // ReadStateForCatchCheckAsync.
         private const int CatchReadAttempts = 5;
@@ -71,7 +58,6 @@ namespace ShinyBotHunter.BotEvents
 
         public override async Task<EventState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            GameState = state;
             // Resume can sit on top of an unfinished state, not just on an idle stack: an encounter
             // during a heal trip or the walk home leaves the navigation state underneath. Popping
             // back to it lets that leg carry on instead of spinning on a state nothing handles.
