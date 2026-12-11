@@ -16,7 +16,7 @@ param([switch]$UpdateBaseline)
 $ErrorActionPreference = "Stop"
 
 if ($env:UPDATE_BASELINES) {
-    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite their files and pass. Unset it and run again." -ForegroundColor Red
+    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite removed lines and lowered counts instead of checking them. Unset it and run again." -ForegroundColor Red
     exit 1
 }
 
