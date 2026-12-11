@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -130,11 +129,9 @@ namespace ShinyBotHunter.Tests
 
         private static async Task AssertRefusedAsync(BotService service, NewEventArguments args, string sentence)
         {
-            var result = await new BotController(service).StartAction(0, args);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(sentence, content.Content);
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => new BotController(service).StartAction(0, args));
+            Assert.True(ex is ArgumentException or InvalidOperationException, ex.ToString());
+            Assert.Equal(sentence, ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
@@ -323,11 +320,9 @@ namespace ShinyBotHunter.Tests
         {
             var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(152));
 
-            var result = await new BotController(service).StartAction(0, RunPrimo);
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartAction(0, RunPrimo));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("Party is full (6/6)", content.Content);
+            Assert.Contains("Party is full (6/6)", ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 

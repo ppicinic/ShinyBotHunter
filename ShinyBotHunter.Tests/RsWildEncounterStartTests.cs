@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -94,12 +92,10 @@ namespace ShinyBotHunter.Tests
 
         private static async Task<string?> RefusalAsync(BotService service, NewEventArguments args)
         {
-            var result = await new BotController(service).StartAction(0, args);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => new BotController(service).StartAction(0, args));
+            Assert.True(ex is ArgumentException or InvalidOperationException, ex.ToString());
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
-            return content.Content;
+            return ex.Message;
         }
 
         [Fact]

@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -258,7 +256,7 @@ namespace ShinyBotHunter.Tests
             File.WriteAllBytes(Path.Combine(dir, fileName), rom);
         }
 
-        private static async Task<ContentResult> StartAsync(NewEventArguments args)
+        private static async Task<ArgumentException> StartAsync(NewEventArguments args)
         {
             string dir = Path.Combine(Path.GetTempPath(), "sbh-starter-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
@@ -278,9 +276,7 @@ namespace ShinyBotHunter.Tests
                 IServiceProvider provider = new ServiceCollection().AddSingleton(Metadata).BuildServiceProvider();
                 var service = new BotService(settings, null!, provider, null!, roms, profiles);
 
-                var result = await new BotController(service).StartTopLevelAction(args);
-
-                return Assert.IsType<ContentResult>(result.Result);
+                return await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartTopLevelAction(args));
             }
             finally
             {
@@ -300,10 +296,9 @@ namespace ShinyBotHunter.Tests
             args.Legs[0].GameName = "diamond";
             args.Legs[1].GameName = "platinum";
 
-            ContentResult content = await StartAsync(args);
+            var ex = await StartAsync(args);
 
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum.", content.Content);
+            Assert.Equal("One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum.", ex.Message);
         }
 
         [Fact]
@@ -317,10 +312,9 @@ namespace ShinyBotHunter.Tests
                 Legs = [new NewEventLegArguments { GameName = "ruby", Starter = "Mudkip", TrainerName = "Brendan" }],
             };
 
-            ContentResult content = await StartAsync(args);
+            var ex = await StartAsync(args);
 
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum.", content.Content);
+            Assert.Equal("Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum.", ex.Message);
         }
     }
 }
