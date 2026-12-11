@@ -36,7 +36,7 @@ DolphinGbaWindow.cs 11
 DolphinLauncher.cs 13
 DolphinMemory.cs 4
 DolphinPad.cs 33
-DpptNewGame.cs 43
+DpptNewGame.cs 42
 DpptNewGameTests.cs 18
 DpptPointerService.cs 53
 DpptSaveFile.cs 31

@@ -196,7 +196,6 @@ R19 legacy DiscordBotService -> PingModule
 R19 legacy DiscordBotService -> PokemonData
 R19 legacy DiscordBotService -> PokemonLevelUpMoveMetadata
 R19 legacy DiscordBotService -> PokemonMoveMetadata
-R19 legacy DpptNewGame -> Constant
 R19 legacy DpptNewGame -> IBot
 R19 legacy DpptPointerService -> BoxLayout
 R19 legacy DpptPointerService -> IPointerService

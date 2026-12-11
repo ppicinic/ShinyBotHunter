@@ -2,7 +2,6 @@ using System.Diagnostics;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games.Dppt
 {
@@ -228,43 +227,26 @@ namespace ShinyBotHunter.Games.Dppt
             return await UntilAsync($"{what} after {macro}", end, ct);
         }
 
-        // These two are not GameStateWait and RsBattleEvent.PressConfirmedAsync: the intro's bytes are not a GameSnapshot, and
-        // the intro stays out of DpptStateReader, since nothing but this class reads it.
         // Sends one press and waits for the byte it writes (taken). Unchanged after the drop window, the press was dropped
         // and is sent once more; unchanged after that, it is a stop.
         private async Task<Intro> PressAsync(string press, string what, Intro at, Func<Intro, bool> taken, CancellationToken ct)
         {
-            for (int sent = 1; ; sent++)
+            bool pressed = false;
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
             {
+                if (pressed) Console.WriteLine($"[NewGame] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({at}); dropped, sent again.");
+                pressed = true;
                 bot.RunMacroString(press);
                 await bot.WaitForMacroAsync(ct);
-                Stopwatch since = Stopwatch.StartNew();
-                Intro now = await ReadAsync(ct);
-                while (!taken(now) && since.Elapsed < dropWindow)
-                {
-                    await Task.Delay(Constant.PollIntervalMs, ct);
-                    now = await ReadAsync(ct);
-                }
-                if (taken(now)) return now;
-                if (sent == 2) throw Stop($"{what} was sent twice and its byte did not change", now);
-                Console.WriteLine($"[NewGame] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({at}); dropped, sent again.");
-            }
+            }, taken, dropWindow, 2, ct);
+            return matched ? last : throw Stop($"{what} was sent twice and its byte did not change", last);
         }
 
         // Polls until done; throws once the bytes have stood still for the stale time.
         private async Task<Intro> UntilAsync(string what, Func<Intro, bool> done, CancellationToken ct)
         {
-            Intro last = await ReadAsync(ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!done(last))
-            {
-                if (unchanged.Elapsed >= stale) throw Stop($"waited for {what}", last);
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                Intro next = await ReadAsync(ct);
-                if (next.ToString() != last.ToString()) unchanged.Restart();
-                last = next;
-            }
-            return last;
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct), done, stale, null, ct);
+            return matched ? last : throw Stop($"waited for {what}", last);
         }
 
         private async Task<Intro> ReadAsync(CancellationToken ct)
@@ -307,6 +289,11 @@ namespace ShinyBotHunter.Games.Dppt
             public override string ToString() =>
                 $"state {State?.ToString() ?? "-"}, waiting {Waiting?.ToString() ?? "-"}, gender {Gender?.ToString() ?? "-"}, " +
                 $"list {ListCursor?.ToString() ?? "-"}, keyboard {Keyboard?.ToString() ?? "-"}";
+
+            // Unchanged is the same text: Keyboard's arrays compare by reference.
+            public bool Equals(Intro? other) => other is not null && ToString() == other.ToString();
+
+            public override int GetHashCode() => ToString().GetHashCode();
         }
 
         private sealed record Keyboard(int X, int Y, int Length, ushort[] Name, ushort[] Keys)
