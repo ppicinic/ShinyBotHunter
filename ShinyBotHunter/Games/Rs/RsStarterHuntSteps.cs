@@ -108,10 +108,9 @@ namespace ShinyBotHunter.Games.Rs
             try
             {
                 DateTime started = DateTime.UtcNow;
-                DateTime deadline = started.AddMilliseconds(config.BattleWaitTimeoutMs);
                 bool seenOnField = false;
 
-                while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
+                var (menuUp, _) = await GameStateWait.TryUntilAsync(async () =>
                 {
                     try
                     {
@@ -132,20 +131,21 @@ namespace ShinyBotHunter.Games.Rs
 
                         // Both, not either: the species appears mid-intro, and the menu value alone
                         // could in principle recur in a state where the party is not what we think.
-                        if (seenOnField && comm[1] == ActionMenuCommValue)
-                        {
-                            return true;
-                        }
+                        return seenOnField && comm[1] == ActionMenuCommValue;
                     }
                     catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                     {
                         Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed.{Environment.NewLine}{ex}");
+                        return false;
                     }
+                }, up => up, stale: null, changed: null, cancellationToken, TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs));
 
-                    await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
+                if (menuUp)
+                {
+                    return true;
                 }
 
-                // A cancelled wave lands here through the loop condition rather than through an
+                // A cancelled wave can land here as the deadline passes rather than through an
                 // await, which used to fall through into the starter read and come out as a
                 // refuse-to-reset error nothing cleaned up after. Cancellation is cancellation.
                 cancellationToken.ThrowIfCancellationRequested();

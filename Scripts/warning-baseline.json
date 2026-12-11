@@ -23,7 +23,6 @@
     "backend R1 ShinyBotHunter/BotEvents/OrchestratorEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/PlanEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/ShinyStarterEvent.cs": 6,
-    "backend R1 ShinyBotHunter/BotEvents/StarterHuntEvent.cs": 2,
     "backend R1 ShinyBotHunter/BotEvents/WishmakerJirachiEvent.cs": 13,
     "backend R1 ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs": 4,
     "backend R1 ShinyBotHunter/Emulators/BizHawkClientBase.cs": 2,
@@ -34,7 +33,7 @@
     "backend R1 ShinyBotHunter/Games/Dppt/DpptNewGame.cs": 2,
     "backend R1 ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs": 4,
     "backend R1 ShinyBotHunter/Games/GameStateWait.cs": 2,
-    "backend R1 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 5,
+    "backend R1 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 4,
     "backend R1 ShinyBotHunter/Service/BotService.cs": 1,
     "backend R1 ShinyBotHunter/Service/PokemonStateReader.cs": 2,
     "backend R1 ShinyBotHunter/Service/RsStartMenuService.cs": 2,
@@ -72,7 +71,7 @@
     "dashboard @typescript-eslint/no-unsafe-return": 2,
     "dashboard @typescript-eslint/require-await": 1,
     "qa @typescript-eslint/no-explicit-any": 23,
-    "qa no-restricted-syntax": 182,
+    "qa no-restricted-syntax": 177,
     "qa no-useless-assignment": 1,
     "qa preserve-caught-error": 6
   }
