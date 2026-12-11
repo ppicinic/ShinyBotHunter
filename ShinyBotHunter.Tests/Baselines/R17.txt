@@ -3,7 +3,7 @@ AdminService.cs 21
 AppearanceFile.cs 7
 ApplicationSettings.cs 17
 Backfill.cs 5
-BattleOrchestratorEvent.cs 52
+BattleOrchestratorEvent.cs 51
 BattleReadiness.cs 6
 BizHawkApiHawkLauncher.cs 28
 BizHawkClientBase.cs 15
@@ -137,7 +137,7 @@ MultiStarterHuntEvent.cs 74
 NavigatorEvent.cs 186
 NavigatorEventTests.cs 50
 NoTarget.cs 4
-OrchestratorEvent.cs 87
+OrchestratorEvent.cs 86
 OrchestratorEventTests.cs 61
 PartyReadOptions.cs 13
 PartyReadUnavailableException.cs 7
@@ -195,14 +195,14 @@ RsStarterHuntSteps.cs 31
 RsStateReader.cs 65
 RsStateReaderTests.cs 80
 RsWildEncounterStartTests.cs 18
-RunEncounterEvent.cs 27
+RunEncounterEvent.cs 26
 RunEncounterEventTests.cs 36
 ServiceRegistrationTests.cs 21
 ShinyAlertService.cs 12
 ShinyStarterEvent.cs 4
 SmogonDamageService.cs 13
 SmogonDamageServiceTests.cs 5
-SpinEncounterEvent.cs 21
+SpinEncounterEvent.cs 20
 SpinEncounterEventTests.cs 17
 StarterHuntConfig.cs 39
 StarterHuntConfigTests.cs 8

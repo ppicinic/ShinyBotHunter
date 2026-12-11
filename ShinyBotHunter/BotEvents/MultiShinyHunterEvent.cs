@@ -10,7 +10,6 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
-using System.Xml.Linq;
 
 namespace ShinyBotHunter.BotEvents
 {

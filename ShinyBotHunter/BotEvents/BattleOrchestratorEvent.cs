@@ -1,6 +1,4 @@
-﻿﻿using Discord;
-using Microsoft.Extensions.Options;
-using Mono.TextTemplating;
+﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -12,8 +10,6 @@ using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Diagnostics;
-using System.Diagnostics.Eventing.Reader;
-using YamlDotNet.Core;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -113,7 +109,6 @@ namespace ShinyBotHunter.BotEvents
                     }
                     else if (topState == EventState.OurPokemonFainted || topState == EventState.BothPokemonFainted)
                     {
-                        // TODO Implement losing our pokemon - for now we just defer to user to regain control
                         state.State.Pop();
                         state.State.Push(EventState.Waiting);
                     }

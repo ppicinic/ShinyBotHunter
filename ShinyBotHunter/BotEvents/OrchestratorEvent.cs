@@ -3,7 +3,6 @@ using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
@@ -530,7 +529,7 @@ namespace ShinyBotHunter.BotEvents
             int moveCount = 0;
             foreach(var move in pokemon.Moves)
             {
-                if(move.Id > 0 && moveMetadata(move.Id).IsDamageMove) // TODO check for bad moves like False Swipe or recoil
+                if(move.Id > 0 && moveMetadata(move.Id).IsDamageMove)
                 {
                     moveCount += move.PP;
                 }

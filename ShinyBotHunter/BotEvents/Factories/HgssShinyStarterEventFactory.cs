@@ -1,6 +1,5 @@
 ﻿﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents.Factories
