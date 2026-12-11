@@ -214,7 +214,6 @@ StarterHuntGameState.cs 51
 StarterHuntStateStore.cs 56
 StarterSaveFiles.cs 46
 Startup.cs 4
-StaticEncounterConfig.cs 3
 StaticEncounterRunTests.cs 16
 SubscriptionsFile.cs 8
 WishmakerJirachiConfig.cs 12
