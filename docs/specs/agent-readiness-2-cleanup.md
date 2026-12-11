@@ -128,6 +128,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 939 (with 936) | #917 parts 1 and 2 | `hgss-pickup-greyed`, `hgss-route33-train-free`, `hgss-route33-evolve`, `hgss-route33-evolve-learn-free`, `hgss-poison-walk` (restaged; the last four on saves built with PKHeX on 2026-12-11) | all pass | |
 | 937 | #923 | `rs-starter`, `dppt-starter-newsave` (pt, dp), `dppt-starter-shiny` (dp) | all pass | the two `WhenAny` waits in `MultiStarterHuntEvent.cs`, left out of the PR |
 | 938 | #924 part 2 | `hgss-primo-egg-shiny`, `hgss-primo-egg-hatch` | all pass | Togepi egg |
+| 946 | #917 part 3 | `hgss-static-refusals`, `hgss-primo-egg-refusals` (restaged) | all pass | |
 | 944 | #940 | `hgss-navigate-heal-return`, `hgss-heal-variants` ×3, `hgss-route33`, `hgss-poison-walk` | all pass | Primo egg walks |
 | 943 | #941 | `hgss-route33`, `hgss-route33-train-free`, `hgss-route33-evolve`, `hgss-plan-wait`, `hgss-plan-weekday` | all pass | a battle switch (`WaitForSwitchAsync`) |
 | 945 | #942 | `dppt-starter-shiny` (dp ×1, pt ×4), `dppt-starter-newsave` (pt, dp) | dp and both newsave pass; pt 3 of 4: one run failed after the shiny was parked, when the scenario's battle playback read `NoEmulator` once | |
@@ -165,7 +166,7 @@ None yet.
 ## Open
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
-- The five QA saves are built (PKHeX, 2026-12-11; hashes on #917). Four load and pass (PR 939). `qa-route33-evolve-learn` and the three specs that need the operator's Discord click (`evolve-learn`, `evolve-learn-replace`, `train-replace`) wait for a run with the owner present; `hgss-static-refusals` and `hgss-primo-egg-refusals` are not restaged yet (#917).
+- The five QA saves are built (PKHeX, 2026-12-11; hashes on #917). Four load and pass (PR 939). `qa-route33-evolve-learn` and the three specs that need the operator's Discord click (`evolve-learn`, `evolve-learn-replace`, `train-replace`) wait for a run with the owner present; `hgss-static-refusals` and `hgss-primo-egg-refusals` are restaged (PR 946), so no spec names `Pokemon HeartGold` for an unattended run any more.
 - A cancel with the Discord move question open does not complete (`hgss-route33-train`, PR 928's run). The owner ruled it a non-case on 2026-12-11: the operator never cancels there. #935 is closed as not planned and nothing changes in the code; no scenario cancels while the question is open.
 - `LevelUpFlow`'s move-question path is unjudged: no scenario that reaches it passes unattended. Task 2.8 decides between a Discord read helper and the spec answering the question as the operator's click does.
 - `dppt-starter-shiny` (pt) failed once in four runs on PR 945: after the hunt parked the shiny, the scenario's battle playback read `NoEmulator` (`dppt-starter.ts`, "the parked emulator does not answer"). The backend log shows no error. Three more runs on the merged tip (`f4de58d`) all passed, so it stands at 6 of 7. Not traced; a second occurrence is traced before any fixed-sleep work on the DPPt step files, starting with what that read got from the backend and whether the park hands the emulator client over at that moment.
@@ -195,3 +196,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: PRs 937, 938 and 939 merged and their runs recorded; R1 at 97 in 28 files; `LevelUpFlow`'s hold lifted for the free-slot path; the five saves built; the cancel with an open move question ruled a non-case (#935 closed).
 - 2026-12-11: PRs 943, 944 and 945 merged and their runs recorded; R1 at 85 in 25 files; the loops left out of the poll conversions listed; one `NoEmulator` read in `dppt-starter-shiny` (pt) added to "Open".
 - 2026-12-11: the wave C paths with no scenario listed under "Open".
+- 2026-12-11: PR 946 merged; the refusal specs restaged.
