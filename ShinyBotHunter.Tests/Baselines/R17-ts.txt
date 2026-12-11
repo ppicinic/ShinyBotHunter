@@ -73,7 +73,7 @@ hgss-route33-evolve-learn.spec.ts 28
 hgss-route33-evolve.spec.ts 26
 hgss-route33-train-free.spec.ts 28
 hgss-route33-train-replace.spec.ts 29
-hgss-route33-train.spec.ts 24
+hgss-route33-train.spec.ts 18
 hgss-route33.spec.ts 19
 hgss-sign-walk.spec.ts 31
 hgss-static-anchor-walk.spec.ts 24
