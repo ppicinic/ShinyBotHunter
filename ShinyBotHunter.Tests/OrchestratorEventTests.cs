@@ -152,7 +152,7 @@ namespace ShinyBotHunter.Tests
 
             bool checkedCatch = await OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
-                _ => { calls.Add("milestone"); return Task.CompletedTask; });
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, CancellationToken.None);
 
             Assert.True(checkedCatch);
             Assert.Equal(["save", "caught", "milestone"], calls);
@@ -170,7 +170,7 @@ namespace ShinyBotHunter.Tests
 
             bool checkedCatch = await OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
-                _ => { calls.Add("milestone"); return Task.CompletedTask; });
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, CancellationToken.None);
 
             Assert.True(checkedCatch);
             Assert.Equal(["milestone"], calls);
@@ -192,10 +192,29 @@ namespace ShinyBotHunter.Tests
 
             bool checkedCatch = await OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
-                _ => { calls.Add("milestone"); return Task.CompletedTask; });
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, CancellationToken.None);
 
             Assert.True(checkedCatch);
             Assert.Equal(["save", "caught", "milestone"], calls);
+        }
+
+        [Fact]
+        public async Task CatchCheck_PartyUnreadable_RetriesUntilCancelled()
+        {
+            List<string> calls = [];
+            FakeBot bot = new(Task.CompletedTask, NoNavigationProfile(calls)) { PartyReadError = new PartyReadUnavailableException("No party passed validation.") };
+            GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
+            state.TargetPokemon = Caught();
+            using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(200));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(),
+                new ServiceCollection().BuildServiceProvider(),
+                _ => { calls.Add("caught"); return Task.CompletedTask; },
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, cts.Token));
+
+            Assert.True(bot.PartyReads > 1);
+            Assert.Empty(calls);
+            Assert.NotNull(state.TargetPokemon);
         }
 
         private static readonly GameSnapshot FieldFree = new(GameScreen.FieldFree, null, null, null, null);
@@ -220,7 +239,7 @@ namespace ShinyBotHunter.Tests
         private static Task ResumeAsync(GameState state, List<string> calls) => OrchestratorEvent.ResumeAsync(state,
             () => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
-                _ => { calls.Add("milestone"); return Task.CompletedTask; }),
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, CancellationToken.None),
             TimeSpan.FromMilliseconds(50), CancellationToken.None);
 
         private static FakeBot RsBot(List<string> calls, IGameStateReader game) =>
