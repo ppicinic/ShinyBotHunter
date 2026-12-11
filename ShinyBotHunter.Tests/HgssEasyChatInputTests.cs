@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Service.Pointers;
@@ -109,12 +110,12 @@ namespace ShinyBotHunter.Tests
         }
 
         // #262's failed run: the grid A landed and the list took longer than the old 1.5 s gate, which pressed A again.
-        // 35 reads outlast the 1 s gate (at most about 30 polls of 33 ms) and stay inside the 3 s transition timeout even
-        // with each poll stretched to Windows' 15.6 ms timer ticks (35 x 47 ms = 1.65 s).
+        // The list opens 2 s after the A by the fake's own clock: past the 1 s gate, which checks its clock before it reads,
+        // and inside the 3 s transition, which reads before it checks its clock, so no scheduler stall changes the outcome.
         [Fact]
         public async Task LateScreenChangeIsNotPressedAgain()
         {
-            FakeEasyChatApp app = new(grid: 0) { ListOpenReads = 35 };
+            FakeEasyChatApp app = new(grid: 0) { ListOpensAfter = TimeSpan.FromSeconds(2) };
             HgssEasyChatInput input = new(app, app, Table);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
@@ -185,7 +186,7 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(app.Presses);
         }
 
-        // The easy-chat app as the research doc describes it, over placed memory, with the read count as its clock.
+        // The easy-chat app as the research doc describes it, over placed memory, with the read count as its clock (a late list keeps wall time).
         // An A writes its step (slots 4, grid 1, list 3; Confirm 1, then the question at + 0x2C) when pressed, and the
         // screen changes a number of reads later, as the game's graphics tasks end. While the step is not 0, or a
         // handler other than the question reading input is at + 0x2C, the game ignores every press (counted).
@@ -203,7 +204,7 @@ namespace ShinyBotHunter.Tests
             public ushort[] Words { get; } = { 0xFFFF, 0xFFFF };
             public ushort? WrongWord { get; init; }
             public int TransitionReads { get; init; } = 2;
-            public int? ListOpenReads { get; init; }
+            public TimeSpan? ListOpensAfter { get; init; }
             public int GridADrops { get; set; }
             public int Ignored { get; private set; }
             public bool Open { get; private set; }
@@ -211,6 +212,7 @@ namespace ShinyBotHunter.Tests
             private readonly FakeMemoryClient memory = new();
             private readonly Queue<(int Reads, Action Apply)> pending = new();
             private int readsLeft;
+            private Stopwatch? listClock;
             private readonly int startGrid;
             private readonly bool startOpening;
             private readonly int[] counts = new int[12];
@@ -268,7 +270,7 @@ namespace ShinyBotHunter.Tests
             // One read is one tick of the app: the pending change at the head of the queue comes one read closer.
             public Task<ChainBlockResult[]> ReadChainBlocksAsync(IReadOnlyList<ChainBlockRequest> blocks, int retryFrames = 0, CancellationToken ct = default)
             {
-                if (pending.Count > 0 && --readsLeft <= 0)
+                if (pending.Count > 0 && (listClock == null || listClock.Elapsed >= ListOpensAfter) && --readsLeft <= 0)
                 {
                     pending.Dequeue().Apply();
                     if (pending.Count > 0) readsLeft = pending.Peek().Reads;
@@ -338,8 +340,10 @@ namespace ShinyBotHunter.Tests
                 else if (button == "A")
                 {
                     step = 1;
-                    Then(ListOpenReads ?? TransitionReads, () =>
+                    if (ListOpensAfter != null) listClock = Stopwatch.StartNew();
+                    Then(ListOpensAfter == null ? TransitionReads : 1, () =>
                     {
+                        listClock = null;
                         screen = Table.EasyChatListScreen;
                         step = 0;
                         scroll = listRow = listColumn = 0;
