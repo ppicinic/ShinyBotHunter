@@ -5,8 +5,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ShinyBotHunter.Tests
 {
-    // R17 and R18 of docs/plans/2026-12-agent-readiness.md over the backend and test C# (not ApiHawk, not
-    // TypeScript). A baseline line is "{file name} {count}", keyed by name so a file move does not rewrite it.
+    // R17 and R18 of docs/plans/2026-12-agent-readiness.md over the backend and test C# (not ApiHawk), and R17 over the
+    // dashboard and QA TypeScript. A baseline line is "{file name} {count}", keyed by name so a file move does not rewrite it.
     public class CommentRulesTests
     {
         private static readonly SyntaxKind[] CommentKinds =
@@ -149,6 +149,61 @@ namespace ShinyBotHunter.Tests
                 $"{file} has {n} banned comment patterns; the limit is {m}. Comments describe what is true now. " +
                 "History and requirement links belong in the PR and the spec; git blame finds them. " +
                 $"Remove '{string.Join("', '", matches[file].Distinct())}'.");
+        }
+
+        [Theory]
+        [InlineData("// FR12")]
+        [InlineData("// fr-12")]
+        [InlineData("// Fr12b")]
+        [InlineData("// NFR3")]
+        [InlineData("// FR-12")]
+        [InlineData("// https://github.com/o/r/issues/123")]
+        [InlineData("// see /pull/45")]
+        public void BannedPatternsMatchRequirementIdsAndIssueUrls(string comment)
+        {
+            Assert.Single(BannedPatterns.SelectMany(p => p.Matches(comment)));
+        }
+
+        [Theory]
+        [InlineData("D4")]
+        [InlineData("X2")]
+        [InlineData("ARM9")]
+        [InlineData("UTF8")]
+        [InlineData("0xFF12")]
+        [InlineData("Gen3")]
+        [InlineData("R1")]
+        [InlineData("R19")]
+        [InlineData("Route33")]
+        [InlineData("PC0101")]
+        [InlineData("CA1031")]
+        [InlineData("MEM1")]
+        [InlineData("u8")]
+        [InlineData("of-14")]
+        public void BannedPatternsSkipFormatSpecifiersAndHex(string word)
+        {
+            Assert.Empty(BannedPatterns.SelectMany(p => p.Matches($"// {word}")));
+        }
+
+        [Fact]
+        public void CommentsOnDirectiveLinesAreCounted()
+        {
+            var tree = CSharpSyntaxTree.ParseText("#if DEBUG\nclass A { }\n#endif // fr-3\n");
+            Assert.Equal(1, CommentLines(tree));
+            Assert.Contains("fr-3", BannedMatches(tree));
+        }
+
+        [Fact]
+        public void TypeScriptScannerSkipsStringsTemplatesAndRegex()
+        {
+            var text = """
+                const a = 'x // y';
+                const b = `a ${ `${c}` } // z`; // real
+                const r = /\/\//; x = a / b; // two
+                /* a
+                 b */
+                return <div>{/* jsx */}</div>;
+                """;
+            Assert.Equal(5, TypeScriptCommentLines(text));
         }
 
         private static void Ratchet(string name, string counted, int allowance, IEnumerable<(string Path, int Count)> counts, Func<string, int, int, string> rising)
