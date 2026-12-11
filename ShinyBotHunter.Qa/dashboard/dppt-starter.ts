@@ -615,10 +615,10 @@ export function method1Shiny(lo: number, tid: number, sid: number, oldIvWord: nu
 
 /**
  * From the Start: polls position 0's party every 50 ms until the count reads 1 and slot 1 decodes as `species` with a valid
- * checksum, then rewrites it at once as a Method 1 shiny keeping the PID's low half (gender and ability), only the
- * differing bytes written, read back. With `male`, a low byte under 31 (female: the starters' gender threshold is 31) is
- * raised by 31 first, so the shiny reads male, and the stored gender (block B +0x18, bits 1 and 2) is written male to
- * agree with it. Fails on a hunt stop in the log from `from` on, or after `ms`.
+ * checksum, then rewrites it as a Method 1 shiny keeping the PID's low half, read back. The writes span frames and a game
+ * read between them sets byte 4's bad-checksum bit, so byte 4 is written alone once the rest are acked. With `male`, a low
+ * byte under 31 (the starters' gender threshold) is raised by 31, and the stored gender (block B +0x18, bits 1 and 2) is
+ * written male to agree. Fails on a hunt stop in the log from `from` on, or after `ms`.
  */
 export async function forceShiny(flavor: Flavor, species: number, from: number, ms: number, male = false): Promise<{ oldPid: string; newPid: string }> {
   const deadline = Date.now() + ms
@@ -639,11 +639,21 @@ export async function forceShiny(flavor: Flavor, species: number, from: number, 
         .toEqual([true, true, species, ivWord, raised ? 0 : mon.storedGender])
       if (male) expect(check.storedGender, 'the male shiny\'s stored gender').toBe(0)
       const differing = [...rewritten.keys()].filter((i) => rewritten[i] !== party.raw[i])
-      await Promise.all(differing.map((i) => writeU8(party.addr + i, rewritten[i])))
+      const sent = performance.now()
+      const acks: number[] = []
+      const write = async (i: number): Promise<void> => {
+        await writeU8(party.addr + i, rewritten[i])
+        acks.push(performance.now() - sent)
+      }
+      await Promise.all(differing.filter((i) => i !== 4).map(write))
+      await write(4)
       const after = await readMemory(party.addr, MON_SIZE)
+      const bursts = acks.filter((t, k) => k === 0 || t - acks[k - 1] > 8).length
+      const misread = [...after.keys()].filter((i) => after[i] !== rewritten[i]).map((i) => `${i}:${party.raw[i]}:${rewritten[i]}:${after[i]}`).join(', ')
       step(`forced shiny: PID ${hex8(mon.pid)} IVs ${hex8(mon.ivWord)} -> PID ${hex8(pid)} IVs ${hex8(ivWord)}; ${differing.length} bytes written ` +
-        `${Date.now() - seenAt} ms after slot 1 read as ${species}`)
-      expect(after.equals(rewritten), 'slot 1 does not read back as written').toBe(true)
+        `${Date.now() - seenAt} ms after slot 1 read as ${species}; acks over ${Math.round(acks[acks.length - 1])} ms in ${bursts} bursts; ` +
+        `differing [offset:old:wrote:read]: [${misread}]`)
+      expect(misread, `slot 1 does not read back as written; differing [offset:old:wrote:read]: ${misread}`).toBe('')
       return { oldPid: hex8(mon.pid), newPid: hex8(pid) }
     }
     await sleep(50)
