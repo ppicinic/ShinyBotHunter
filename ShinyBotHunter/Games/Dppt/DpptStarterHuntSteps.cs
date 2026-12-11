@@ -5,7 +5,6 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games.Dppt
 {
@@ -125,27 +124,17 @@ namespace ShinyBotHunter.Games.Dppt
         // missed leaves the title (overlay 0xFFFFFFFF) on top, and the stop names it.
         private async Task IntroOnTopAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
-            string last = "";
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (true)
+            var (matched, last) = await GameStateWait.TryUntilAsync<(bool OnTop, string Seen)>(async () =>
             {
                 ChainBlockResult top = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [TopOverlayAt], TopStateAt - TopOverlayAt + 4)], ct: cancellationToken))[0];
-                if (top.Status == ChainBlockStatus.Ok && BitConverter.ToUInt32(top.Bytes, 0) == addresses.IntroOverlayId) return;
-                string now = top.Status == ChainBlockStatus.Ok
+                bool read = top.Status == ChainBlockStatus.Ok;
+                return (read && BitConverter.ToUInt32(top.Bytes, 0) == addresses.IntroOverlayId, read
                     ? $"overlay {BitConverter.ToUInt32(top.Bytes, 0):X}, state {BitConverter.ToUInt32(top.Bytes, TopStateAt - TopOverlayAt)}"
-                    : $"{top.Status} at hop {top.Hop}";
-                if (now != last)
-                {
-                    last = now;
-                    unchanged.Restart();
-                }
-                else if (unchanged.Elapsed >= stale)
-                {
-                    throw new InvalidOperationException(
-                        $"{bot.GameFileName}: {NewGameTitle} ran; waited for Rowan's intro (overlay {addresses.IntroOverlayId:X}); the top application stayed {now}.");
-                }
-                await Task.Delay(Constant.PollIntervalMs, cancellationToken);
-            }
+                    : $"{top.Status} at hop {top.Hop}");
+            }, r => r.OnTop, stale, null, cancellationToken);
+            if (!matched)
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: {NewGameTitle} ran; waited for Rowan's intro (overlay {addresses.IntroOverlayId:X}); the top application stayed {last.Seen}.");
         }
 
         // FR-9: TEXT SPEED to FAST in the options, from the start menu. Every press is gated on the byte it writes. A snapshot
