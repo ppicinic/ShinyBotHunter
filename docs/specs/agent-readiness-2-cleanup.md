@@ -118,12 +118,19 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 |---|---|---|---|---|
 | 920 | #909 part 1 | `hgss-route33` (restaged) | pass | |
 | 921 | #915 | `hgss-static-dialga`, `rs-wild-run`, `hgss-rates-repel` (run), `rs-rates-repel`, `dppt-starter-newsave` (pt), `hgss-primo-egg-hatch` | all pass | Togepi egg, HGSS training and heal |
+| 929 | #914 | `dppt-starter-shiny`: dp ×4 on the diagnostic commit, dp ×4 and pt ×1 on the fix | diagnostic 1 pass, 3 fail, each with only offset 4 differing (old 0, not written, read 4); fix 5 of 5 pass | |
+| 928 | #909 part 2 | `hgss-route33-train` (restaged) | staged, trained to Lv 15, reached the Discord move question; no operator click, so it timed out and its cancel did not complete in 60 s | a full pass, which needs the operator's click |
+| 934 (with 930) | #909 parts 3 and 4 | `hgss-navigate-heal-return`, `hgss-heal-variants` ×3 (restaged) | all pass | |
+| 927 | #925 | `rs-wild-shiny`, `hgss-route33` | all pass | |
+| 933 | #922 | `rs-wild-shiny`, `rs-wild-run`, `rs-nav-heal-return` (route101, house) | all pass | |
+| 932 | #926 | `rs-wild-shiny`, `hgss-static-shiny` | all pass | a start with Discord unreachable; `dashboard-alive` (#857) |
+| 931 | #924 part 1 | `hgss-static-dialga`, `hgss-static-shiny`, `hgss-primo-egg-hatch` | all pass | |
 
-`rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on.
+`rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
 ## Wave C ledger
 
-The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. After #915 the count is 114 in 34 files. Cut so far: #922 (RS wild loop), #923 (RS and DPPt starter polls, the `WhenAny` waits), #924 (HGSS static and egg), #925 (catch-check reads), #926 (Discord and host signals). Decisions on it, agreed with the plan session on 2026-12-11:
+The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. After #915 the count is 114 in 34 files; after PRs 927, 931, 932 and 933 it is 105 in 30. Cut so far: #922 (RS wild loop), #923 (RS and DPPt starter polls, the `WhenAny` waits), #924 (HGSS static and egg), #925 (catch-check reads), #926 (Discord and host signals). Decisions on it, agreed with the plan session on 2026-12-11:
 
 - **The primitive.** The generic read overloads are `GameStateWait.TryUntilAsync<T>` and `TryPressUntilAsync<T>`; they return `(Matched, Last)` and do not throw. The snapshot overloads keep their names and throw.
 - **Waits for cancellation (5).** The two inside a `WhenAny` in `MultiStarterHuntEvent` become `await work.WaitAsync(ct)`. The three parks (`MultiShinyHunterEvent`, Wishmaker) call one `GameStateWait.UntilCancelledAsync(ct)`.
@@ -135,8 +142,9 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - **Poll interval.** A loop that reads emulator memory moves to 33 ms with no parameter, named in its PR. A loop that polls something else (a file time, a window, the clock, "the emulator answers") may take an optional interval, added by the first PR that needs it.
 - **Deadlines.** An optional deadline is added the same way. A deadline that passes names what it last saw.
 - **Reference-type reads.** `EqualityComparer<T>.Default` on a `byte[]` never sees "unchanged", so the stale would not fire. The primitive gets a unit test for this, or the DPPt conversions read a value type.
-- **Held files.** `ShinyStarterEvent.cs` and `MultiShinyHunterEvent.cs` are not touched until the fix for #916 has been carried forward. `LevelUpFlow`, `PickupTakeEvent` and the navigator wait for #909 and #917.
-- **`dppt-starter-shiny`** is not a judge for a DPPt starter change until #914 is fixed.
+- **Held files.** `ShinyStarterEvent.cs` and `MultiShinyHunterEvent.cs` are not touched until the fix for #916 has been carried forward. `LevelUpFlow`, `PickupTakeEvent` and the navigator wait for #909 and #917. #909 is done: `NavigatorEvent.cs`, `SpinEncounterEvent.cs` and `Pathfinding/PathfindingService.cs` have `hgss-navigate-heal-return` and the heal variants as judges, so the navigator's hold is lifted. `LevelUpFlow` stays held: its only restaged scenario needs the operator's click, and the unattended one (`hgss-route33-train-free`) has no save. `PickupTakeEvent` waits for #917.
+- **`PokemonStateReader.cs`.** Its two retry loops stay until Phase 4 task 4.4, because converting them before the folder move would add a line to the R19 baseline. Two R1 sites remain there through Phase 2.
+- **`dppt-starter-shiny`** is a judge for DPPt starter changes again: #914 is fixed (PR 929).
 - **`rs-nav-heal-return`**: a failure on a timing PR gets three reruns with the numbers reported.
 
 ## Sleeps kept
@@ -146,7 +154,8 @@ None yet.
 ## Open
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
-- `forceShiny` in the DPPt starter scenarios races the game (#914). It fails on `main` as well, so it is older than this phase. Until it is fixed, a red `dppt-starter-shiny` on Diamond is read from its failure message before it is counted against a change, and `DpptStarterHuntSteps.cs` and `DpptNewGame.cs` are not converted.
+- Five QA saves are missing (`qa-route33-movelearn-3`, `qa-route33-evolve`, `qa-route33-evolve-learn`, `qa-route33-evolve-learn-3`, `qa-poison`); six older specs wait for them (#917). Who makes them is the owner's call.
+- With the Discord move question open, a cancel from the dashboard did not complete within 60 s (`hgss-route33-train`, PR 928's run). Not looked into yet.
 
 ## Carried to Phase 3
 
@@ -166,3 +175,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: baseline QA results recorded; the HGSS starter hunt's failure path passed on the emulator (PR 913), so it leaves "Open"; #914 added there.
 - 2026-12-11: "Wave C ledger" added: the R1 site table and the decisions on it.
 - 2026-12-11: "QA per merged task" added (PR 920, PR 921); #914 seen on `main` too; wave C issues #922 to #926 named in the ledger.
+- 2026-12-11: PRs 927 to 934 merged and their runs recorded; #914 fixed and its holds lifted; the navigator's hold lifted; `PokemonStateReader.cs` held for Phase 4; R1 at 105 in 30 files.
