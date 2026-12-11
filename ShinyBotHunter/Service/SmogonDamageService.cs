@@ -122,7 +122,6 @@ namespace ShinyBotHunter.Service
             try
             {
                 string result = engine.Script.calculateDamage(generation, attacker, defender, move, options);
-                //Console.WriteLine(result);
                 //var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
                 var toReturn = JsonConvert.DeserializeObject<DamageResult>(result)!;
                 return toReturn;
