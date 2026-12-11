@@ -44,7 +44,7 @@ namespace ShinyBotHunter.BotEvents
         public int StartX { get; set; } = -1;
         public Direction StartFacing { get; set; } = Direction.None;
         public bool MilestoneComplete { get; set; } = false;
-        public BotService BotService { get; set; } = null!;
+        public BotService? BotService { get; set; }
         public List<NodePoint>? NavigationPath { get; set; } = null;
         public int NavigationPathIndex { get; set; } = 0;
         /// <summary>

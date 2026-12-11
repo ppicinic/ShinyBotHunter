@@ -853,7 +853,7 @@ namespace ShinyBotHunter.Service
                 // The hunt's main task is still running; Resume is a call into it, not a restart.
                 // Awaited under the gate, so a second Resume click settles the next parked shiny
                 // rather than the same one, and a fault fails this request.
-                var resumeState = new GameState { Profile = profiles.Get(GameFlavor.RS), BotService = this, Target = new ShinyTarget() };
+                var resumeState = new GameState { Profile = slots.Entries[pos].GameState!.Profile, BotService = this, Target = new ShinyTarget() };
                 resumeState.State.Push(EventState.Resume);
                 await multiHunt.ExecuteWithResultAsync(resumeState, CancellationToken.None);
                 Dictionary<int, EmulatorState> state = GetBotDashboardState();
