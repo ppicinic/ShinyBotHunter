@@ -18,7 +18,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task UntilReturnsOnMatch()
         {
-            Queue<GameSnapshot> snapshots = new([Screen(GameScreen.FieldTask), Screen(GameScreen.FieldTask), Screen(GameScreen.FieldFree)]);
+            Queue<GameSnapshot> snapshots = new([Screen(GameScreen.FieldTask), Screen(GameScreen.FieldFree)]);
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.UntilAsync(

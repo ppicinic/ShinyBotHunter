@@ -201,7 +201,7 @@ namespace ShinyBotHunter.Tests
         public async Task Attempt_WaitsForTheAnchorTile_NotAnyFreeToMove()
         {
             GameSnapshot elsewhere = PtAnchor with { Tile = (342, 112, 854) };
-            var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, elsewhere, elsewhere, PtAnchor), Stage(1, Opening, Menu));
+            var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, elsewhere, PtAnchor), Stage(1, Opening, Menu));
 
             await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
 
@@ -379,7 +379,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task SoftReset_AnchorUnreadOnTwoReadsInARow_Returns()
         {
-            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok, ChainBlockStatus.OutOfRange, ChainBlockStatus.NullPointer);
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.OutOfRange, ChainBlockStatus.NullPointer);
 
             await steps.SoftResetAsync(ResetStale, CancellationToken.None);
 
