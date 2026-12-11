@@ -89,7 +89,7 @@ Configuration is `appsettings.json` bound to `ApplicationSettings` plus user sec
 
 ## 5. HTTP API surface
 
-All under `/api` (`ApiControllerBase`). Consumers: the dashboard only.
+All under `/api`. Consumers: the dashboard only.
 
 | Controller | Endpoints | Backing service |
 |---|---|---|
