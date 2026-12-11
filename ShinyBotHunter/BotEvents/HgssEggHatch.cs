@@ -5,7 +5,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -39,32 +38,23 @@ namespace ShinyBotHunter.BotEvents
             bot.RunRepeatMacro(pacingMacro);
             try
             {
-                byte counter = await ReadCounterAsync(ct);
-                Stopwatch unchanged = Stopwatch.StartNew();
+                GameSnapshot snapshot = default;
                 Stopwatch sinceLog = Stopwatch.StartNew();
-                while (true)
+                var (hatching, counter) = await GameStateWait.TryUntilAsync<byte?>(async () =>
                 {
-                    GameSnapshot snapshot = await bot.State.ReadAsync(ct);
-                    if (snapshot.Script == addresses.HatchEggScript) return;
-
-                    byte next = await ReadCounterAsync(ct);
-                    if (next != counter)
-                    {
-                        counter = next;
-                        unchanged.Restart();
-                    }
-                    else if (unchanged.Elapsed >= stale)
-                    {
-                        throw new GameStateTimeoutException(
-                            $"script {addresses.HatchEggScript} while pacing; the day care step counter stayed {counter} for {stale.TotalSeconds:0.###} s",
-                            snapshot);
-                    }
-                    if (sinceLog.Elapsed >= CounterLogInterval)
-                    {
-                        Console.WriteLine($"[EggHatch] day care step counter {counter}");
-                        sinceLog.Restart();
-                    }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    snapshot = await bot.State.ReadAsync(ct);
+                    return snapshot.Script == addresses.HatchEggScript ? null : await ReadCounterAsync(ct);
+                }, c => c is null, stale, c =>
+                {
+                    if (c is null || sinceLog.Elapsed < CounterLogInterval) return;
+                    Console.WriteLine($"[EggHatch] day care step counter {c}");
+                    sinceLog.Restart();
+                }, ct);
+                if (!hatching)
+                {
+                    throw new GameStateTimeoutException(
+                        $"script {addresses.HatchEggScript} while pacing; the day care step counter stayed {counter} for {stale.TotalSeconds:0.###} s",
+                        snapshot);
                 }
             }
             finally
