@@ -25,8 +25,8 @@ namespace ShinyBotHunter.BotEvents
         // running through this window -- nothing is interrupted until both reads agree.
         private const int PoisonConfirmDelayMs = 250;
 
-        // How many times a party read is retried before giving up on getting a plausible one.
-        private const int PartyReadAttempts = 3;
+        // How long a party read is retried before giving up on getting a plausible one.
+        private static readonly TimeSpan PartyReadWindow = TimeSpan.FromMilliseconds(750);
 
         // Highest HP any gen 4 pokemon can have (Blissey at level 100 is 714). Anything above this
         // means the read landed mid-rewrite.
@@ -42,7 +42,6 @@ namespace ShinyBotHunter.BotEvents
         // How long the trainer can stay on one tile mid-walk before the segment counts as blocked.
         // Has to outlast a warp transition, which freezes the coordinates for around a second.
         private const int StallTimeoutMs = 2500;
-        private const int StallPollIntervalMs = 250;
 
         // Extra cost applied to a tile the bot got stuck on. Large next to a normal step (1, or 2
         // through a turn) so A* takes any reasonable detour, but finite so the tile stays usable when
@@ -695,40 +694,28 @@ namespace ShinyBotHunter.BotEvents
         /// stall, and the snapshot when the held wait ends at a sign (<see cref="IsSign"/>), the Repel message or a trainer's
         /// challenge (<see cref="IsTrainerChallenge"/>).
         /// </summary>
-        private async Task<GameSnapshot?> WaitForStallAsync(IBot bot, CancellationToken cancellationToken)
+        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, CancellationToken cancellationToken)
         {
-            (short lastX, short lastY) = await bot.Overworld.GetPositionAsync(cancellationToken);
-            var still = Stopwatch.StartNew();
             while (true)
             {
-                await Task.Delay(StallPollIntervalMs, cancellationToken);
-                GameSnapshot snapshot = await bot.State.ReadAsync(cancellationToken);
-                if (snapshot.Screen != GameScreen.FieldFree)
+                GameSnapshot seen = default;
+                var (notFree, _) = await GameStateWait.TryUntilAsync<(short X, short Y)?>(async () =>
                 {
-                    Console.WriteLine($"[Navigator] Stall timer held: {snapshot}");
-                    GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, cancellationToken);
-                    if (ready.Screen != GameScreen.FieldFree)
-                    {
-                        Console.WriteLine(IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Trainer challenge seen: {ready}"
-                            : RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Repel message seen: {ready}"
-                            : $"[Navigator] Sign seen: {ready}");
-                        return ready;
-                    }
-                    (lastX, lastY) = await bot.Overworld.GetPositionAsync(cancellationToken);
-                    still.Restart();
-                    continue;
-                }
-                (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
-                if (x != lastX || y != lastY)
-                {
-                    lastX = x;
-                    lastY = y;
-                    still.Restart();
-                    continue;
-                }
-                if (still.ElapsedMilliseconds >= StallTimeoutMs)
+                    seen = await bot.State.ReadAsync(cancellationToken);
+                    return seen.Screen == GameScreen.FieldFree ? await bot.Overworld.GetPositionAsync(cancellationToken) : null;
+                }, t => t is null, TimeSpan.FromMilliseconds(StallTimeoutMs), null, cancellationToken);
+                if (!notFree)
                 {
                     return null;
+                }
+                Console.WriteLine($"[Navigator] Stall timer held: {seen}");
+                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, cancellationToken);
+                if (ready.Screen != GameScreen.FieldFree)
+                {
+                    Console.WriteLine(IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Trainer challenge seen: {ready}"
+                        : RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Repel message seen: {ready}"
+                        : $"[Navigator] Sign seen: {ready}");
+                    return ready;
                 }
             }
         }
@@ -843,14 +830,8 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task<PokemonState?> ReadValidatedPartyWithRetriesAsync(IBot bot, CancellationToken cancellationToken)
         {
-            for (int attempt = 0; attempt < PartyReadAttempts; attempt++)
-            {
-                var party = await ReadValidatedPartyAsync(bot);
-                if (party is not null)
-                    return party;
-                await Task.Delay(PoisonConfirmDelayMs, cancellationToken);
-            }
-            return null;
+            var (_, party) = await GameStateWait.TryUntilAsync(() => ReadValidatedPartyAsync(bot), p => p is not null, null, null, cancellationToken, PartyReadWindow);
+            return party;
         }
 
         /// <summary>
@@ -969,30 +950,32 @@ namespace ShinyBotHunter.BotEvents
             IReadOnlyList<int> destMapIds, int? destX, int? destY, TimeSpan stale, CancellationToken cancellationToken)
         {
             string dest = string.Join("/", destMapIds);
-            (GameScreen Screen, int MapId)? last = null;
-            var unchanged = Stopwatch.StartNew();
-            while (true)
+            GameSnapshot snapshot = default;
+            (GameScreen Screen, int MapId)? logged = null;
+            var (matched, last) = await GameStateWait.TryUntilAsync(async () =>
             {
-                GameSnapshot snapshot = await game.ReadAsync(cancellationToken);
+                snapshot = await game.ReadAsync(cancellationToken);
                 int mapId = await overworld.GetMapIdAsync(cancellationToken);
-                if (last != (snapshot.Screen, mapId))
+                if (logged != (snapshot.Screen, mapId))
                 {
                     Console.WriteLine($"[Navigator] Warp to map {dest}: on map {mapId}, {snapshot}");
-                    last = (snapshot.Screen, mapId);
-                    unchanged.Restart();
+                    logged = (snapshot.Screen, mapId);
                 }
+                bool arrived = false;
                 if (destMapIds.Contains(mapId) && snapshot.Screen == GameScreen.FieldFree)
                 {
                     if (!destX.HasValue || !destY.HasValue)
-                        break;
-                    var (x, y) = await overworld.GetPositionAsync(cancellationToken);
-                    if (Math.Abs(x - destX.Value) <= 1 && Math.Abs(y - destY.Value) <= 1)
-                        break;
+                        arrived = true;
+                    else
+                    {
+                        var (x, y) = await overworld.GetPositionAsync(cancellationToken);
+                        arrived = Math.Abs(x - destX.Value) <= 1 && Math.Abs(y - destY.Value) <= 1;
+                    }
                 }
-                if (unchanged.Elapsed >= stale)
-                    throw new GameStateTimeoutException($"the warp to map {dest} (still on map {mapId})", snapshot);
-                await Task.Delay(Constant.PollIntervalMs, cancellationToken);
-            }
+                return (snapshot.Screen, MapId: mapId, Arrived: arrived);
+            }, r => r.Arrived, stale, null, cancellationToken);
+            if (!matched)
+                throw new GameStateTimeoutException($"the warp to map {dest} (still on map {last.MapId})", snapshot);
             await press("W.60");
         }
 
