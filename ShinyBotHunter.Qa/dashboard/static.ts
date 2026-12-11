@@ -15,8 +15,6 @@ import { MON_SIZE } from './egg-pid'
 // --- constants ---------------------------------------------------------------------------------------
 
 export const ROM = 'HG-Static'
-// hgss.qa-route33, off the stage, for the map refusal.
-export const ROUTE33_ROM = 'Pokemon HeartGold'
 export const saveOf = (rom: string): string => path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${rom}.SaveRAM`)
 // Beside the main checkout, found through git so a worktree resolves it too (as rs-jirachi-setup-refusals does).
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())
@@ -174,7 +172,7 @@ export function installPristine(): void {
 }
 
 /** For the finally, once EmuHawk is gone: keeps the end-state save in the run folder, then installs the pristine one. */
-function keepAndRestore(): void {
+export function keepAndRestore(): void {
   for (const file of [saveOf(ROM), saveOf(ROM) + '.bak']) {
     if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
   }

@@ -63,7 +63,7 @@ hgss-poison-walk.spec.ts 23
 hgss-primo-anchor-walk.spec.ts 38
 hgss-primo-egg-hatch.spec.ts 24
 hgss-primo-egg-password.spec.ts 28
-hgss-primo-egg-refusals.spec.ts 17
+hgss-primo-egg-refusals.spec.ts 13
 hgss-primo-egg-shiny.spec.ts 34
 hgss-rates-clock.spec.ts 21
 hgss-rates-repel.spec.ts 24
@@ -135,7 +135,7 @@ rs-wild-speed.spec.ts 20
 rs-wild.ts 129
 signalRClient.ts 5
 sprites.ts 16
-static.ts 87
+static.ts 86
 theme.test.ts 4
 theme.ts 28
 windowContracts.ts 10
