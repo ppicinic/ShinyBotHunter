@@ -77,7 +77,38 @@ Scenario mapping:
 
 ## Baseline QA results
 
-Not run yet.
+Run on 2026-12-11 on the wave A tip (`7a4eed7`), one scenario at a time, local stores. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/` (not committed).
+
+| Scenario | Variant | Result |
+|---|---|---|
+| `dppt-starter-refusals` | | pass |
+| `hgss-plan-editor-tab` | | pass |
+| `rs-milestone-seed` | | pass |
+| `hgss-milestone-refusals` | | pass |
+| `hgss-rates-repel` | run | pass |
+| `hgss-rates-repel` | spin | pass |
+| `hgss-milestone-complete` | | pass |
+| `hgss-static-dialga` | | pass |
+| `hgss-static-shiny` | | pass |
+| `hgss-primo-egg-hatch` | | pass |
+| `hgss-primo-egg-shiny` | | pass |
+| `rs-wild-shiny` | | pass |
+| `rs-wild-run` | | pass |
+| `rs-nav-heal-return` | route101 | failed once, passed on rerun |
+| `rs-starter` | | pass |
+| `dppt-starter-shiny` | pt | pass |
+| `dppt-starter-shiny` | dp | failed 3 of 4 runs on this tip; passed 1 of 1 on `main` |
+| `dppt-starter-newsave` | dp | pass |
+| `dppt-starter-newsave` | pt | pass |
+| `hgss-starter-fault` (#910) | | pass on its second run |
+
+The three failures are in the tests, not the bot:
+
+- `rs-nav-heal-return`: the spec's limit on the Navigator's script-state time (100 ms) read 157 ms once and 16 ms on the rerun. The heal trip itself completed both times.
+- `dppt-starter-shiny` on Diamond: the spec rewrites the party record one byte at a time while the game runs. When the game reads it half written, it sets the Bad Egg bit and the spec's read-back differs by that one byte (offset 4). The writes go to ApiHawk directly, so the backend is not in the path. Issue #914.
+- `hgss-starter-fault`, first run: the spec compared the encounters PID unsigned against a signed column. Fixed in PR 913 before the merge. Both failure paths behaved as the feature doc says on both runs: a killed emulator stops the whole hunt, and a find whose save is killed stays recorded.
+
+Not run, because they launch the owner's game copies or their staged saves are missing: the `hgss-route33` family and heal variants (#909 restages them), `hgss-togepi-egg-hatch`, `rs-jirachi-*`, and six older specs (train-replace, evolve, evolve-learn, train-free, poison-walk, pickup-greyed).
 
 ## Sleeps kept
 
