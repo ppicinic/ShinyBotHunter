@@ -167,16 +167,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return BadRequest($"{v} is not a version of {game}");
             }
-            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows;
-            try
-            {
-                rows = PhaseInfoService.Seed(milestones, locationId, version is { } only ? [only] : milestones.Keys.ToList(), preset, pokemonMetadataService);
-            }
-            catch (ArgumentException e)
-            {
-                // No female forms preset on Ruby and Sapphire, no version exclusives on Platinum.
-                return BadRequest(e.Message);
-            }
+            var rows = PhaseInfoService.Seed(milestones, locationId, version is { } only ? [only] : milestones.Keys.ToList(), preset, pokemonMetadataService);
             return Ok(new
             {
                 at.Values.First().Name,
@@ -216,20 +207,12 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult> DetachLocationAsync(string game, string name)
             => await phaseInfoService.SetLocationAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
-        // E-3: the milestone's anchor from where the bot at pos stands, saved at once; a refusal is its sentence alone, with the
-        // same mapping as BotController.StartAction.
+        // E-3: the milestone's anchor from where the bot at pos stands, saved at once; a refusal is its sentence alone.
         [HttpPut("milestones/{game}/{name}/anchor")]
         public async Task<ActionResult<MilestoneAnchor>> SetAnchorAsync(string game, string name, [FromQuery] int pos, [FromQuery] EncounterType encounterType,
             [FromQuery] int xRange, [FromQuery] int yRange)
         {
-            try
-            {
-                return await botService.SetAnchorAsync(pos, Enum.Parse<GameFlavor>(game), name, encounterType, xRange, yRange) is { } anchor ? Ok(anchor) : NotFound();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            return await botService.SetAnchorAsync(pos, Enum.Parse<GameFlavor>(game), name, encounterType, xRange, yRange) is { } anchor ? Ok(anchor) : NotFound();
         }
 
         // E-4: needs no bot.
@@ -241,30 +224,23 @@ namespace ShinyBotHunter.Controllers
         [HttpGet("milestones/{game}/{name}/trees")]
         public async Task<ActionResult> GetTreesAsync(string game, string name, [FromQuery] int pos)
         {
-            try
+            if (await botService.TreeOptionsAsync(pos, Enum.Parse<GameFlavor>(game), name) is not { } options)
             {
-                if (await botService.TreeOptionsAsync(pos, Enum.Parse<GameFlavor>(game), name) is not { } options)
-                {
-                    return NotFound();
-                }
-                return Ok(new
-                {
-                    options.GameFileName,
-                    Trees = options.Trees.Select(t => new
-                    {
-                        t.Tree,
-                        t.Kind,
-                        Species = t.Species.Select(s => pokemonMetadataService.GetPokemonMetadata(s).PokemonName),
-                        t.Stand,
-                        t.Facing,
-                        t.Useful
-                    })
-                });
+                return NotFound();
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            return Ok(new
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+                options.GameFileName,
+                Trees = options.Trees.Select(t => new
+                {
+                    t.Tree,
+                    t.Kind,
+                    Species = t.Species.Select(s => pokemonMetadataService.GetPokemonMetadata(s).PokemonName),
+                    t.Stand,
+                    t.Facing,
+                    t.Useful
+                })
+            });
         }
 
         // E-10: the tree, by its index in the location's list, saved for the game file at once; needs no bot. The location is read
@@ -280,11 +256,11 @@ namespace ShinyBotHunter.Controllers
             if (phase.Location is not { } location || gameProfiles.Get(flavor).Milestones is not { } milestones
                 || PhaseInfoService.At(milestones, location).Values.FirstOrDefault() is not { Modality: Modality.Headbutt } generated)
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{name} is not at a headbutt location.", ContentType = "text/plain" };
+                return BadRequest($"{name} is not at a headbutt location.");
             }
             if (!HeadbuttTrees.HasStand(generated, tree))
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{generated.Name}: tree {tree + 1} has no stand.", ContentType = "text/plain" };
+                return BadRequest($"{generated.Name}: tree {tree + 1} has no stand.");
             }
             return await phaseInfoService.SetTreeAsync(flavor, name, gameFile, tree) ? NoContent() : NotFound();
         }
@@ -324,46 +300,25 @@ namespace ShinyBotHunter.Controllers
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
             if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = error, ContentType = "text/plain" };
+                return BadRequest(error);
             }
-            try
-            {
-                await botService.SavePlanAsync(plan);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.SavePlanAsync(plan);
+            return NoContent();
         }
 
-        // FR-37b: refused while a hunt uses the plan, with the same mapping as BotController.StartAction.
+        // FR-37b: refused while a hunt uses the plan.
         [HttpDelete("plans/{game}/{name}")]
         public async Task<ActionResult> DeletePlanAsync(string game, string name)
         {
-            try
-            {
-                await botService.DeletePlanAsync(Enum.Parse<GameFlavor>(game), name);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.DeletePlanAsync(Enum.Parse<GameFlavor>(game), name);
+            return NoContent();
         }
 
         [HttpPost("plans/{game}/{name}/rename")]
         public async Task<ActionResult> RenamePlanAsync(string game, string name, [FromQuery] string? to)
         {
-            try
-            {
-                await botService.RenamePlanAsync(Enum.Parse<GameFlavor>(game), name, to);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.RenamePlanAsync(Enum.Parse<GameFlavor>(game), name, to);
+            return NoContent();
         }
 
         // Wait has no registry entry, so its schema is empty.

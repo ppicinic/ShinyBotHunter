@@ -454,7 +454,7 @@ namespace ShinyBotHunter.BotEvents
         // player's own tile presses nothing.
         internal static async Task<EventState> NavigateAsync(IBot bot, NavigatorEvent navigator, int map, int x, int y, CancellationToken ct)
         {
-            GameState walk = new() { Bot = bot, StartMapId = map, StartX = x, StartY = y };
+            GameState walk = new() { Bot = bot, Profile = bot.Profile, StartMapId = map, StartX = x, StartY = y };
             walk.State.Push(EventState.ReturnToStart);
             await navigator.ExecuteWithResultAsync(walk, ct);
             return walk.State.Peek();

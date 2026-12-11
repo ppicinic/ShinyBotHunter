@@ -145,7 +145,7 @@ PartyReadUnavailableException.cs 7
 PathfindingService.cs 48
 PathfindingTests.cs 9
 PhaseInfoService.cs 53
-PhaseMetadataController.cs 35
+PhaseMetadataController.cs 33
 PhaseTarget.cs 5
 PhaseTargetTests.cs 6
 PickupConfig.cs 8
