@@ -9,6 +9,7 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -148,7 +149,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Orchestrator] Resume: {ex.Message}");
+                    Console.WriteLine($"[Orchestrator] Resume: {ex}");
                     state.SwapState(EventState.Waiting);
                     return;
                 }
@@ -290,7 +291,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (PartyReadUnavailableException ex)
                 {
-                    Console.WriteLine($"[Orchestrator] Catch check read failed (attempt {attempt}/{CatchReadAttempts}): {ex.Message}");
+                    Console.WriteLine($"[Orchestrator] Catch check read failed (attempt {attempt}/{CatchReadAttempts}): {ex}");
                     await Task.Delay(CatchReadRetryDelayMs);
                 }
             }
@@ -349,7 +350,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 await send(sentence);
             }
-            catch (Exception ex)
+            catch (ChannelClosedException ex)
             {
                 Console.WriteLine($"[Orchestrator] The milestone message was not sent: {sentence}{Environment.NewLine}{ex}");
             }

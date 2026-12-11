@@ -276,7 +276,7 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(calls);
             Assert.Empty(bot.Macros);
             Assert.Equal(0, bot.PartyReads);
-            Assert.Contains($"[Orchestrator] Resume: Waited for the free field after the trainer stop; the game state stayed {seen}", log.ToString());
+            Assert.Contains($"[Orchestrator] Resume: ShinyBotHunter.Games.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed {seen}", log.ToString());
         }
 
         // The operator fights on after pressing Resume: each change restarts the stale clock, and the free field carries on.
