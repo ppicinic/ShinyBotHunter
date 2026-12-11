@@ -225,7 +225,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(BotService.NoHuntYet(dialga));
         }
 
-        private static GameState Captured() => new() { StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
+        private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
 
         [Fact]
         public void UseAnchor_SetsStartTile_GeneratedKeepsFacing()
