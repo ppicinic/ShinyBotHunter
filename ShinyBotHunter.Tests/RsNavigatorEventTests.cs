@@ -412,10 +412,10 @@ namespace ShinyBotHunter.Tests
         private static Nurse[][] Visit(uint native, Nurse[] first) =>
         [
             first,
-            [new Nurse(Native: native), Talking(0), Talking(1), Talking(3), Talking(8)],
+            [Talking(0), Talking(1), Talking(3), Talking(8)],
             [Talking(2), Talking(3), Talking(8)],
             [Talking(2), Talking(0), YesNo(1), YesNo(2), YesNo(3), YesNo(4), YesNo(5)],
-            [new(Lock: 1, Status: 0, Mode: 2, Native: Healing), new(Lock: 1, Status: 0, Mode: 2, Native: Healing), Talking(1), Talking(3), Talking(8)],
+            [new(Lock: 1, Status: 0, Mode: 2, Native: Healing), Talking(1), Talking(3), Talking(8)],
             [Talking(2), new(Lock: 1, Status: 0, Mode: 2, Native: Bowing), Talking(1), Talking(3), Talking(0), LastWait(native)],
             [new(Lock: 1, Status: 0, Mode: 1, Native: native), new(Native: native)],
         ];
