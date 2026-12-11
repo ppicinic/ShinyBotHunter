@@ -296,7 +296,7 @@ namespace ShinyBotHunter.Tests
         // A hatched shiny on the hunt's stack, Running.
         private static GameState Hatched()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
             state.TargetPokemon = new PersistPokemonData { PokemonData = new PokemonData { PID = 0x00010001 }, Phase = "", GameFileName = "" };
             return state;
@@ -421,7 +421,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ParkOnFullParty_SixParksInWaitingAndNothingIsPressed()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
 
             Assert.True(HgssPrimoEggEvent.ParkOnFullParty(state, 6));
@@ -431,7 +431,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ParkOnFullParty_FiveGoesOn()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
 
             Assert.False(HgssPrimoEggEvent.ParkOnFullParty(state, 5));
@@ -464,7 +464,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState RunningState()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
             return state;
         }

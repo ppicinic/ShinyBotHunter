@@ -149,7 +149,7 @@ namespace ShinyBotHunter.Tests
         {
             var slots = new EmulatorSlotRegistry(2);
             var runner = new BotEventRunner(slots, () => Task.CompletedTask);
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state, PartyRead = Task.FromResult<PokemonState?>(new PokemonState()) };
             slots.Entries[0] = entry;
 
@@ -383,7 +383,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ChainedLegCarriesPickup()
         {
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
 
             ChainedOrchestratorEvent.ApplyLeg(state, new EventLeg(null!, "a", new EncounterParams(EncounterType.Spin), TrainType.Standard, 101, null, Pickup: true));
             Assert.True(state.Pickup);

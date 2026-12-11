@@ -34,7 +34,7 @@ namespace ShinyBotHunter.Tests
             memory.Place((uint)(AnchorTarget + Table.FacingOffset), [(byte)Direction.Down]);
             memory.Place(Table.TrainerX, BitConverter.GetBytes(426u << 16));
             memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
 
             await OrchestratorEvent.CaptureStartAsync(state, new HgssOverworldReader(memory, Table), CancellationToken.None);
 
@@ -81,7 +81,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Encountering(int startX = 426, int startY = 464, Direction startFacing = Direction.Down)
         {
-            GameState state = new() { StartX = startX, StartY = startY, StartFacing = startFacing };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), StartX = startX, StartY = startY, StartFacing = startFacing };
             state.State.Push(EventState.Encountering);
             return state;
         }
@@ -299,7 +299,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ChainedLegDropsHeadbuttMacros()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.EncounterMacros["Run"] = "run";
             state.EncounterMacros["Headbutt:426,463,Up"] = "behind";
             state.EncounterMacros["Headbutt:425,464,Left"] = "beside";

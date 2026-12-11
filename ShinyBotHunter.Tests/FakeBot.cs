@@ -24,8 +24,10 @@ namespace ShinyBotHunter.Tests
         public FakeBot(Task launch, GameProfile? profile = null)
         {
             this.launch = launch;
-            Profile = profile ?? HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
+            Profile = profile ?? DefaultProfile();
         }
+
+        public static GameProfile DefaultProfile() => HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
         public bool Disposed { get; private set; }
 
