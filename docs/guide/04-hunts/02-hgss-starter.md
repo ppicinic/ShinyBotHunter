@@ -49,7 +49,7 @@ The first shiny always comes from HeartGold and the rest from SoulSilver. Every 
 ## What does it log?
 
 - Every attempt writes three encounters, one for each starter, under the milestone "1-1 Starters", with the name of the copy it was found in.
-- Every shiny starter it picks is added to your caught Pokémon.
+- Every shiny starter it picks and saves is added to your caught Pokémon. If its emulator fails while saving it, the shiny is still in the encounter log and in the hunt's progress, but not in your caught Pokémon.
 - How far the hunt has got (which stage, which shinies it has, which copies are done) is kept in the database. If you start the hunt again after cancelling it, it carries on from there.
 
 [Your data](../06-your-data.md) explains where these are kept.

@@ -69,7 +69,7 @@ Scenario mapping:
 | HGSS wild loop | `hgss-route33`, `hgss-route33-train`, `hgss-navigate-heal-return` |
 | HGSS eggs | `hgss-togepi-egg-hatch`, `hgss-primo-egg-hatch`, `hgss-primo-egg-shiny` |
 | HGSS static | `hgss-static-dialga`, `hgss-static-shiny` |
-| HGSS starter hunt | none exists; see "Open" |
+| HGSS starter hunt | `hgss-starter-fault` |
 | RS wild loop | `rs-wild-shiny`, `rs-wild-run`, `rs-nav-heal-return` |
 | Wishmaker | `rs-jirachi-shiny`, `rs-jirachi-saves` |
 | RS starter hunt | `rs-starter` |
@@ -102,3 +102,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: added "Carried to Phase 3": `GameState.Bot`, `Target` and `Milestone` wait for task 3.5 (#866, option B).
 - 2026-12-11: CA1031 is `error`; the allowed files and the count of 16 named under "How a rule becomes an error"; the HGSS starter hunt's new failure path added under "Open".
 - 2026-12-11: IDE0005 held at 0, named under "How a rule becomes an error" (#906).
+- 2026-12-11: the HGSS starter hunt maps to `hgss-starter-fault` (#910).
