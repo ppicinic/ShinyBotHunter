@@ -759,6 +759,19 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task FastText_OptionsNeverTakeInput_StopsNamingTheOptions()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages[5] = new(OptionsApp, (1, 0, 1));
+            var (steps, game, _) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("waited for the options taking input; the options read state 1, cursor 0, text speed 1", stop.Message);
+            Assert.Equal("H.A.4", game.Pressed[^1]);
+        }
+
+        [Fact]
         public async Task FastText_OptionsByteNotFastAfterTheClose_StopsBeforeClosingTheMenu()
         {
             List<NewSaveStage> stages = FromBedroom(GameFlavor.DP);
