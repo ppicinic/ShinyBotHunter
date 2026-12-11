@@ -110,6 +110,24 @@ The three failures are in the tests, not the bot:
 
 Not run, because they launch the owner's game copies or their staged saves are missing: the `hgss-route33` family and heal variants (#909 restages them), `hgss-togepi-egg-hatch`, `rs-jirachi-*`, and six older specs (train-replace, evolve, evolve-learn, train-free, poison-walk, pickup-greyed).
 
+## Wave C ledger
+
+The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. Decisions on it, agreed with the plan session on 2026-12-11:
+
+- **The primitive.** The generic read overloads are `GameStateWait.TryUntilAsync<T>` and `TryPressUntilAsync<T>`; they return `(Matched, Last)` and do not throw. The snapshot overloads keep their names and throw.
+- **Waits for cancellation (5).** The two inside a `WhenAny` in `MultiStarterHuntEvent` become `await work.WaitAsync(ct)`. The three parks (`MultiShinyHunterEvent`, Wishmaker) call one `GameStateWait.UntilCancelledAsync(ct)`.
+- **Wishmaker's random play stretch and summary on view.** Kept by design ("hunts act as a human would"); allowed sites pinned at their count, noted as "design, not a wait for state".
+- **Press lengths** (`DolphinGbaWindow`, `DolphinPad`) and the **transport retry backoff** (`BizHawkClientBase`): allowed sites.
+- **Confirm gaps in `NavigatorEvent`.** A stability wait over consecutive reads; converted with the navigator, after its specs are restaged.
+- **`DiscordBotService` and `Startup`.** Rewritten onto the client's ready signal and the host's started signal; neither stays a delay.
+- **`Bot.LaunchAsync`'s 5 s settle.** Launch code: gated on the first successful state read if that holds, else a launch wait.
+- **Poll interval.** A loop that reads emulator memory moves to 33 ms with no parameter, named in its PR. A loop that polls something else (a file time, a window, the clock, "the emulator answers") may take an optional interval, added by the first PR that needs it.
+- **Deadlines.** An optional deadline is added the same way. A deadline that passes names what it last saw.
+- **Reference-type reads.** `EqualityComparer<T>.Default` on a `byte[]` never sees "unchanged", so the stale would not fire. The primitive gets a unit test for this, or the DPPt conversions read a value type.
+- **Held files.** `ShinyStarterEvent.cs` and `MultiShinyHunterEvent.cs` are not touched until the fix for #916 has been carried forward. `LevelUpFlow`, `PickupTakeEvent` and the navigator wait for #909 and #917.
+- **`dppt-starter-shiny`** is not a judge for a DPPt starter change until #914 is fixed.
+- **`rs-nav-heal-return`**: a failure on a timing PR gets three reruns with the numbers reported.
+
 ## Sleeps kept
 
 None yet.
@@ -135,3 +153,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: IDE0005 held at 0, named under "How a rule becomes an error" (#906).
 - 2026-12-11: the HGSS starter hunt maps to `hgss-starter-fault` (#910).
 - 2026-12-11: baseline QA results recorded; the HGSS starter hunt's failure path passed on the emulator (PR 913), so it leaves "Open"; #914 added there.
+- 2026-12-11: "Wave C ledger" added: the R1 site table and the decisions on it.
