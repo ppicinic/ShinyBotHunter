@@ -19,10 +19,11 @@ namespace ShinyBotHunter.Tests
 
         private static readonly Regex[] BannedPatterns =
         [
-            new(@"\b[A-Z]{1,3}-\d+[a-z]?\b"),
+            new(@"\b[A-Z]{1,3}-\d+[a-z]?\b|\b(?i:FR|NFR|RW|MC|HS|PC|SP|NF)-?\d{1,3}[a-z]?\b"),
             new(@"(?<![\w&])#\d+\b"),
             new(@"[-=*#~_─━═]{3,}"),
             new(@"\b(previously|originally|formerly|used to|was changed|now uses|instead of the old)\b", RegexOptions.IgnoreCase),
+            new(@"/(?:issues|pull)/\d+"),
         ];
 
         private static readonly Lazy<List<(string Path, SyntaxTree Tree)>> Trees = new(() =>
