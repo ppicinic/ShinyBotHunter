@@ -160,19 +160,19 @@ namespace ShinyBotHunter.Games.Dppt
                     cancellationToken);
                 await PressAsync(A, $"{copy}: A on OPTIONS", "the options app", s, x => x.Screen == GameScreen.OtherApp, dropWindow, stale, cancellationToken);
 
-                await OptionsUntilAsync("the options taking input", o => o is not null && OptionsState(o) == OptionsTakingInput, stale, cancellationToken);
-                await OptionsPressAsync(Right, "Right on TEXT SPEED", o => o is not null && o[OptionsTextSpeedAt] == DpptSaveFile.FastTextSpeed, dropWindow, cancellationToken);
+                await OptionsUntilAsync("the options taking input", o => o?.State == OptionsTakingInput, stale, cancellationToken);
+                await OptionsPressAsync(Right, "Right on TEXT SPEED", o => o?.TextSpeed == DpptSaveFile.FastTextSpeed, dropWindow, cancellationToken);
                 if (bot.GameFlavor == GameFlavor.Pt)
                 {
-                    await OptionsPressAsync(B, "B in the options", o => o is not null && OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
-                    await OptionsUntilAsync("YES or NO at \"Switch to the selected settings?\"", o => o is not null && OptionsState(o) == OptionsYesNoTakingInput,
+                    await OptionsPressAsync(B, "B in the options", o => o is { } x && x.State != OptionsTakingInput, dropWindow, cancellationToken);
+                    await OptionsUntilAsync("YES or NO at \"Switch to the selected settings?\"", o => o?.State == OptionsYesNoTakingInput,
                         stale, cancellationToken);
-                    await OptionsPressAsync(A, "A on YES", o => o is null || OptionsState(o) != OptionsYesNoTakingInput, dropWindow, cancellationToken);
+                    await OptionsPressAsync(A, "A on YES", o => o?.State != OptionsYesNoTakingInput, dropWindow, cancellationToken);
                 }
                 else
                 {
-                    await OptionsPressAsync(Up, "Up to CONFIRM", o => o is not null && (o[OptionsCursorAt] >> 2 & 7) == OptionsConfirmRow, dropWindow, cancellationToken);
-                    await OptionsPressAsync(A, "A on CONFIRM", o => o is null || OptionsState(o) != OptionsTakingInput, dropWindow, cancellationToken);
+                    await OptionsPressAsync(Up, "Up to CONFIRM", o => o?.Cursor == OptionsConfirmRow, dropWindow, cancellationToken);
+                    await OptionsPressAsync(A, "A on CONFIRM", o => o?.State != OptionsTakingInput, dropWindow, cancellationToken);
                 }
                 s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", StartMenu, stale, cancellationToken);
 
@@ -245,53 +245,41 @@ namespace ShinyBotHunter.Games.Dppt
             await bot.FlushSave(cancellationToken);
         }
 
-        // The options app's work up to TEXT SPEED's choice; null while the app is not open.
-        private async Task<byte[]?> OptionsAsync(CancellationToken cancellationToken)
+        // The options app's state, cursor row and TEXT SPEED's choice; null while the app is not open.
+        private async Task<(uint State, int Cursor, byte TextSpeed)?> OptionsAsync(CancellationToken cancellationToken)
         {
             ChainBlockResult work = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [0x00, 0x04, 0x1C, 0x00], OptionsTextSpeedAt + 1)], ct: cancellationToken))[0];
-            return work.Status == ChainBlockStatus.Ok ? work.Bytes : null;
+            return work.Status == ChainBlockStatus.Ok
+                ? (BitConverter.ToUInt32(work.Bytes, OptionsStateAt), work.Bytes[OptionsCursorAt] >> 2 & 7, work.Bytes[OptionsTextSpeedAt])
+                : null;
         }
 
-        private static uint OptionsState(byte[] o) => BitConverter.ToUInt32(o, OptionsStateAt);
-
-        private static string ShowOptions(byte[]? o) => o is null
+        private static string ShowOptions((uint State, int Cursor, byte TextSpeed)? o) => o is not { } x
             ? "not open"
-            : $"state {OptionsState(o)}, cursor {o[OptionsCursorAt] >> 2 & 7}, text speed {o[OptionsTextSpeedAt]}";
+            : $"state {x.State}, cursor {x.Cursor}, text speed {x.TextSpeed}";
 
         // One press in the options, gated on its byte: unchanged after the drop window it was dropped and is sent once more;
         // unchanged after that, it is a stop.
-        private async Task OptionsPressAsync(string press, string what, Func<byte[]?, bool> taken, TimeSpan dropWindow, CancellationToken cancellationToken)
+        private async Task OptionsPressAsync(string press, string what, Func<(uint State, int Cursor, byte TextSpeed)?, bool> taken, TimeSpan dropWindow,
+            CancellationToken cancellationToken)
         {
-            for (int sent = 1; ; sent++)
+            bool pressed = false;
+            (uint State, int Cursor, byte TextSpeed)? seen = null;
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => OptionsAsync(cancellationToken), async () =>
             {
+                if (pressed) Console.WriteLine($"[StarterHunt] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({ShowOptions(seen)}); dropped, sent again.");
+                pressed = true;
                 bot.RunMacroString(press);
                 await bot.WaitForMacroAsync(cancellationToken);
-                Stopwatch since = Stopwatch.StartNew();
-                byte[]? now = await OptionsAsync(cancellationToken);
-                while (!taken(now) && since.Elapsed < dropWindow)
-                {
-                    await Task.Delay(Constant.PollIntervalMs, cancellationToken);
-                    now = await OptionsAsync(cancellationToken);
-                }
-                if (taken(now)) return;
-                if (sent == 2) throw new InvalidOperationException($"{bot.GameFileName}: {what} was sent twice and its byte did not change; the options read {ShowOptions(now)}.");
-                Console.WriteLine($"[StarterHunt] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({ShowOptions(now)}); dropped, sent again.");
-            }
+            }, o => { seen = o; return taken(o); }, dropWindow, 2, cancellationToken);
+            if (!matched) throw new InvalidOperationException($"{bot.GameFileName}: {what} was sent twice and its byte did not change; the options read {ShowOptions(last)}.");
         }
 
         // Polls the options until done; a stop once they have stood still for stale.
-        private async Task OptionsUntilAsync(string what, Func<byte[]?, bool> done, TimeSpan stale, CancellationToken cancellationToken)
+        private async Task OptionsUntilAsync(string what, Func<(uint State, int Cursor, byte TextSpeed)?, bool> done, TimeSpan stale, CancellationToken cancellationToken)
         {
-            byte[]? last = await OptionsAsync(cancellationToken);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!done(last))
-            {
-                if (unchanged.Elapsed >= stale) throw new InvalidOperationException($"{bot.GameFileName}: waited for {what}; the options read {ShowOptions(last)}.");
-                await Task.Delay(Constant.PollIntervalMs, cancellationToken);
-                byte[]? next = await OptionsAsync(cancellationToken);
-                if (ShowOptions(next) != ShowOptions(last)) unchanged.Restart();
-                last = next;
-            }
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => OptionsAsync(cancellationToken), done, stale, null, cancellationToken);
+            if (!matched) throw new InvalidOperationException($"{bot.GameFileName}: waited for {what}; the options read {ShowOptions(last)}.");
         }
 
         public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)

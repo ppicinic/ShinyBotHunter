@@ -30,7 +30,7 @@
     "backend R1 ShinyBotHunter/Emulators/Dolphin/DolphinGbaWindow.cs": 3,
     "backend R1 ShinyBotHunter/Emulators/Dolphin/DolphinLauncher.cs": 2,
     "backend R1 ShinyBotHunter/Emulators/Dolphin/DolphinPad.cs": 1,
-    "backend R1 ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs": 4,
+    "backend R1 ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs": 2,
     "backend R1 ShinyBotHunter/Games/GameStateWait.cs": 2,
     "backend R1 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 4,
     "backend R1 ShinyBotHunter/Service/BotService.cs": 1,
