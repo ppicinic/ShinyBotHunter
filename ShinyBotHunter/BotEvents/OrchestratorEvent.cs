@@ -16,8 +16,7 @@ namespace ShinyBotHunter.BotEvents
     {
         // The catch check is the one read worth waiting a long time for -- see
         // ReadStateForCatchCheckAsync.
-        private const int CatchReadAttempts = 5;
-        private const int CatchReadRetryDelayMs = 1000;
+        private static readonly TimeSpan CatchReadStale = TimeSpan.FromSeconds(12);
 
         // As Overworld.WaitForReadyAsync: the snapshot may stay unchanged this long before Resume parks again.
         private static readonly TimeSpan TrainerResumeStale = TimeSpan.FromSeconds(10);
@@ -65,7 +64,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 await ResumeAsync(state, async () =>
                 {
-                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState)) return false;
+                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState, cancellationToken)) return false;
                     // MC-3b, MC-4: queued after the check, so it runs behind any catch the check queued.
                     await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
                     return true;
@@ -240,7 +239,7 @@ namespace ShinyBotHunter.BotEvents
         /// run parked rather than moving on and losing the catch.
         /// </summary>
         internal static async Task<bool> CheckForCatchAsync(GameState state, PokemonStateReader reader, IServiceProvider provider,
-            Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState)
+            Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState, CancellationToken ct)
         {
             if (state.TargetPokemon is null)
             {
@@ -250,7 +249,7 @@ namespace ShinyBotHunter.BotEvents
                 return true;
             }
             // The boxes are read too: a caught pokemon may have gone straight to the PC.
-            PokemonState? pokemonState = await ReadStateForCatchCheckAsync(state, reader);
+            PokemonState? pokemonState = await ReadStateForCatchCheckAsync(state, reader, ct);
             if (pokemonState is null)
             {
                 // TargetPokemon is deliberately left set so a later resume can still record it.
@@ -280,9 +279,9 @@ namespace ShinyBotHunter.BotEvents
         /// completes -- state that has to be repaired by hand. Returning null instead parks the run so
         /// the check can be retried.
         /// </summary>
-        private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader)
+        private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader, CancellationToken ct)
         {
-            for (int attempt = 1; attempt <= CatchReadAttempts; attempt++)
+            var (matched, pokemonState) = await GameStateWait.TryUntilAsync<PokemonState?>(async () =>
             {
                 try
                 {
@@ -290,10 +289,11 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (PartyReadUnavailableException ex)
                 {
-                    Console.WriteLine($"[Orchestrator] Catch check read failed (attempt {attempt}/{CatchReadAttempts}): {ex}");
-                    await Task.Delay(CatchReadRetryDelayMs);
+                    Console.WriteLine($"[Orchestrator] Catch check read failed: {ex}");
+                    return null;
                 }
-            }
+            }, s => s is not null, CatchReadStale, null, ct);
+            if (matched) return pokemonState;
             Console.WriteLine("[Orchestrator] Could not read party and boxes to confirm the catch. The pokemon is caught in game but not yet recorded -- staying in Waiting so Resume can try again.");
             return null;
         }

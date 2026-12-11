@@ -21,7 +21,7 @@
     "backend R1 ShinyBotHunter/BotEvents/MultiShinyHunterEvent.cs": 13,
     "backend R1 ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs": 3,
     "backend R1 ShinyBotHunter/BotEvents/NavigatorEvent.cs": 7,
-    "backend R1 ShinyBotHunter/BotEvents/OrchestratorEvent.cs": 2,
+    "backend R1 ShinyBotHunter/BotEvents/OrchestratorEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/PlanEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/RsBattleEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/RsNavigatorEvent.cs": 2,
