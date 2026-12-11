@@ -95,7 +95,13 @@ namespace ShinyBotHunter.BotEvents
 
             public bool AtPageBreak => Lock != 0 && FieldButtonWaits.Contains(Window);
 
-            public bool SameAs(NurseRead other) => this with { Frame = 0 } == other with { Frame = 0 };
+            // Equal but for the frame, so a nurse wait's stale counts a read that only moved the frame as unchanged.
+            public bool Equals(NurseRead other) => Unframed == other.Unframed;
+
+            public override int GetHashCode() => Unframed.GetHashCode();
+
+            private (byte, uint, ushort, byte, byte, uint, short?, byte, byte) Unframed =>
+                (Lock, Callback1, Window, Status, Mode, Native, YesNo, Facing, TileTransition);
 
             public override string ToString() =>
                 $"(f {Frame}: lock {Lock}, callback 1 0x{Callback1:X8}, window {Window}, status {Status}, mode {Mode}, native 0x{Native:X8}, "
@@ -203,51 +209,54 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(macro);
                 macroEnded = bot.WaitForMacroAsync(ct);
                 uint sent = at.Frame;
-                Stopwatch sinceSent = Stopwatch.StartNew();
                 // The first read of the current locked run with the map and tile unchanged, and how long it has lasted.
                 WalkRead? lockedFrom = null;
                 Stopwatch locked = new();
-                while (true)
+                bool handedOff = false, onTile = false;
+                (bool ended, at) = await GameStateWait.TryUntilAsync(() => ReadAsync(bot, addresses, ct), r =>
                 {
-                    at = await ReadAsync(bot, addresses, ct);
-                    if (at.Battle)
+                    if (r.Battle)
                     {
-                        Console.WriteLine($"{segment} battle bit on {Tile(maps, at.Map, at.X, at.Y)} after {at.Frame - sent} frames; planning again after the battle");
-                        await ClearAsync(bot, macroEnded);
-                        state.State.Push(EventState.BattleStart);
-                        return (false, null);
+                        return true;
                     }
-                    if (!at.Locked)
+                    if (!r.Locked)
                     {
                         lockedFrom = null;
                     }
-                    else if (lockedFrom is not { } from || !at.On(from.Map, from.X, from.Y))
+                    else if (lockedFrom is not { } from || !r.On(from.Map, from.X, from.Y))
                     {
-                        lockedFrom = at;
+                        lockedFrom = r;
                         locked.Restart();
                     }
                     else if (locked.Elapsed >= handOff)
                     {
-                        Console.WriteLine($"{segment} field locked {at.Frame - from.Frame} frames on {Tile(maps, at.Map, at.X, at.Y)} with no battle; handing the lock to the battle event");
-                        await ClearAsync(bot, macroEnded);
-                        state.State.Push(EventState.BattleStart);
-                        return (false, null);
+                        return handedOff = true;
                     }
-                    bool onTile = macroEnded.IsCompleted && at.Free && at.On(map, x, y);
-                    if (onTile && (!last || (at.Running == 0 && at.TileTransition == 0)))
-                    {
-                        Console.WriteLine($"{segment} on {Tile(maps, map, x, y)} after {at.Frame - sent} frames");
-                        break;
-                    }
-                    if (sinceSent.Elapsed >= SegmentStale)
-                    {
-                        await ClearAsync(bot, macroEnded);
-                        return (false, Stop(state, onTile
-                            ? $"The last step to {Tile(maps, map, x, y)} did not end (running state {at.Running}, tile transition {at.TileTransition})."
-                            : $"Stuck walking to {Tile(maps, map, x, y)}.", at));
-                    }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    onTile = macroEnded.IsCompleted && r.Free && r.On(map, x, y);
+                    return onTile && (!last || (r.Running == 0 && r.TileTransition == 0));
+                }, null, null, ct, deadline: SegmentStale);
+                if (at.Battle)
+                {
+                    Console.WriteLine($"{segment} battle bit on {Tile(maps, at.Map, at.X, at.Y)} after {at.Frame - sent} frames; planning again after the battle");
+                    await ClearAsync(bot, macroEnded);
+                    state.State.Push(EventState.BattleStart);
+                    return (false, null);
                 }
+                if (handedOff)
+                {
+                    Console.WriteLine($"{segment} field locked {at.Frame - lockedFrom!.Value.Frame} frames on {Tile(maps, at.Map, at.X, at.Y)} with no battle; handing the lock to the battle event");
+                    await ClearAsync(bot, macroEnded);
+                    state.State.Push(EventState.BattleStart);
+                    return (false, null);
+                }
+                if (!ended)
+                {
+                    await ClearAsync(bot, macroEnded);
+                    return (false, Stop(state, onTile
+                        ? $"The last step to {Tile(maps, map, x, y)} did not end (running state {at.Running}, tile transition {at.TileTransition})."
+                        : $"Stuck walking to {Tile(maps, map, x, y)}.", at));
+                }
+                Console.WriteLine($"{segment} on {Tile(maps, map, x, y)} after {at.Frame - sent} frames");
             }
             // The last segment's hold keeps B down until the macro is cleared.
             await ClearAsync(bot, macroEnded);
@@ -267,75 +276,68 @@ namespace ShinyBotHunter.BotEvents
             NurseRead at = await ReadNurseAsync(bot, addresses, ct);
             uint start = at.Frame;
             string waitingFor = "the player at rest on the counter tile";
-            // The press waiting for its confirming value, and what was pressed on which read; null between presses.
-            Func<NurseRead, bool>? confirmed = null;
-            string pressed = "";
-            NurseRead pressedOn = at;
             bool spun = false, talked = false, yes = false, last = false;
             int presses = 0;
-            Stopwatch unchanged = Stopwatch.StartNew();
+            (string Macro, string Confirming, Func<NurseRead, bool> Confirmed)? Choose(NurseRead r)
+            {
+                if (!talked && r.AtRest && r.FacesUp)
+                {
+                    talked = true;
+                    return ("FieldAdvance", "the field locked after the talk", n => n.Lock != 0);
+                }
+                if (!talked && r.AtRest && !spun)
+                {
+                    spun = true;
+                    return ("SpinUp", "the facing up after SpinUp", n => n.FacesUp);
+                }
+                if (talked && r.AtPageBreak)
+                {
+                    ushort window = r.Window;
+                    return ("FieldAdvance", $"the window leaving {window}", n => n.Window != window);
+                }
+                if (talked && !yes && r.YesNo == YesNoReady)
+                {
+                    yes = true;
+                    return ("FieldAdvance", "the Yes/No task gone after Yes", n => n.YesNo is null);
+                }
+                // The native alone is stale after any script ends: only after the Yes, and only with status 0 and mode 2.
+                if (yes && r.Status == ScriptRunning && r.Mode == NativeMode && r.Native == addresses.WaitForAorBPress)
+                {
+                    last = true;
+                    return ("FieldAdvance", "the lock 0 and status 2 after the last line", n => n.Lock == 0 && n.Status == NoScript);
+                }
+                return null;
+            }
+            Task<NurseRead> Read() => ReadNurseAsync(bot, addresses, ct);
             while (true)
             {
-                if (confirmed is not null && confirmed(at))
+                var press = Choose(at);
+                if (press is null)
                 {
-                    Console.WriteLine($"[Navigator] nurse: {pressed} at {pressedOn}, confirmed by {at} after {at.Frame - pressedOn.Frame} frames");
-                    confirmed = null;
-                    if (last)
+                    (bool open, at) = await GameStateWait.TryUntilAsync(Read, r => (press = Choose(r)) is not null, NurseStale, null, ct);
+                    if (!open)
                     {
-                        break;
-                    }
-                    waitingFor = yes ? "a page break or the script's last button wait"
-                        : talked ? "a page break or the Yes/No with its counter at 5"
-                        : "the player at rest on the counter tile facing up";
-                }
-                (string Macro, string Confirming, Func<NurseRead, bool> Confirmed)? press = null;
-                if (confirmed is null)
-                {
-                    if (!talked && at.AtRest && at.FacesUp)
-                    {
-                        talked = true;
-                        press = ("FieldAdvance", "the field locked after the talk", r => r.Lock != 0);
-                    }
-                    else if (!talked && at.AtRest && !spun)
-                    {
-                        spun = true;
-                        press = ("SpinUp", "the facing up after SpinUp", r => r.FacesUp);
-                    }
-                    else if (talked && at.AtPageBreak)
-                    {
-                        ushort window = at.Window;
-                        press = ("FieldAdvance", $"the window leaving {window}", r => r.Window != window);
-                    }
-                    else if (talked && !yes && at.YesNo == YesNoReady)
-                    {
-                        yes = true;
-                        press = ("FieldAdvance", "the Yes/No task gone after Yes", r => r.YesNo is null);
-                    }
-                    // The native alone is stale after any script ends: only after the Yes, and only with status 0 and mode 2.
-                    else if (yes && at.Status == ScriptRunning && at.Mode == NativeMode && at.Native == addresses.WaitForAorBPress)
-                    {
-                        last = true;
-                        press = ("FieldAdvance", "the lock 0 and status 2 after the last line", r => r.Lock == 0 && r.Status == NoScript);
+                        return Stop(state, $"Waited for {waitingFor}; the game state stayed {at}.", null);
                     }
                 }
-                if (press is { } p)
+                var p = press!.Value;
+                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, p.Macro));
+                await bot.WaitForMacroAsync(ct);
+                presses++;
+                NurseRead pressedOn = at;
+                (bool taken, at) = await GameStateWait.TryUntilAsync(Read, p.Confirmed, NurseStale, null, ct);
+                if (!taken)
                 {
-                    bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, p.Macro));
-                    await bot.WaitForMacroAsync(ct);
-                    presses++;
-                    (pressed, pressedOn, waitingFor, confirmed) = (p.Macro, at, p.Confirming, p.Confirmed);
+                    return Stop(state, $"Waited for {p.Confirming}; the game state stayed {at}.", null);
                 }
-                else if (unchanged.Elapsed >= NurseStale)
+                Console.WriteLine($"[Navigator] nurse: {p.Macro} at {pressedOn}, confirmed by {at} after {at.Frame - pressedOn.Frame} frames");
+                if (last)
                 {
-                    return Stop(state, $"Waited for {waitingFor}; the game state stayed {at}.", null);
+                    break;
                 }
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                NurseRead next = await ReadNurseAsync(bot, addresses, ct);
-                if (!next.SameAs(at))
-                {
-                    unchanged.Restart();
-                }
-                at = next;
+                waitingFor = yes ? "a page break or the script's last button wait"
+                    : talked ? "a page break or the Yes/No with its counter at 5"
+                    : "the player at rest on the counter tile facing up";
             }
             Console.WriteLine($"[Navigator] nurse: {presses} presses, {at.Frame - start} frames");
 

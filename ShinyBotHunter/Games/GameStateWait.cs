@@ -6,15 +6,20 @@ namespace ShinyBotHunter.Games
     // The bounded waits of docs/specs/hgss-state-reader.md ("Stale-timeouts").
     public static class GameStateWait
     {
-        // Reads until until holds, or until the read has not changed for stale; a null stale waits until cancelled.
+        // Reads until until holds, the read has not changed for stale, or deadline has passed; unbounded, until cancelled.
         public static async Task<(bool Matched, T Last)> TryUntilAsync<T>(
-            Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct)
+            Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null)
         {
+            Stopwatch sinceStart = Stopwatch.StartNew();
             T last = await read();
             Stopwatch unchanged = Stopwatch.StartNew();
             while (!until(last))
             {
                 if (stale is not null && unchanged.Elapsed >= stale)
+                {
+                    return (false, last);
+                }
+                if (deadline is not null && sinceStart.Elapsed >= deadline)
                 {
                     return (false, last);
                 }

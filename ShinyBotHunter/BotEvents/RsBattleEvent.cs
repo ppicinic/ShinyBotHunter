@@ -10,7 +10,6 @@ using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -318,16 +317,13 @@ namespace ShinyBotHunter.BotEvents
                     if (!seenMenu)
                     {
                         PokemonData wild = state.Bot.Profile.Parser.Parse(menu[0].Bytes)!;
-                        Stopwatch corrupt = Stopwatch.StartNew();
-                        while (wild.IsCorrupt)
-                        {
-                            if (corrupt.Elapsed >= checksumWindow)
+                        if (wild.IsCorrupt && !(await GameStateWait.TryUntilAsync(async () =>
                             {
-                                return Stop(state, Corrupt, s.ToString());
-                            }
-                            await Task.Delay(Constant.PollIntervalMs, ct);
-                            menu = await ReadMenuAsync(bot, addresses, battler, ct);
-                            wild = state.Bot.Profile.Parser.Parse(menu[0].Bytes)!;
+                                menu = await ReadMenuAsync(bot, addresses, battler, ct);
+                                return wild = state.Bot.Profile.Parser.Parse(menu[0].Bytes)!;
+                            }, w => !w.IsCorrupt, null, null, ct, deadline: checksumWindow)).Matched)
+                        {
+                            return Stop(state, Corrupt, s.ToString());
                         }
                         Console.WriteLine($"[RsBattle] {wild.Name} species {wild.Species} Lv {wild.Level} PV {wild.PID:X8} "
                             + $"shiny value {wild.ShinyValue} shiny {wild.IsShiny}");
