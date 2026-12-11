@@ -155,7 +155,9 @@ None yet.
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
 - Five QA saves are missing (`qa-route33-movelearn-3`, `qa-route33-evolve`, `qa-route33-evolve-learn`, `qa-route33-evolve-learn-3`, `qa-poison`); six older specs wait for them (#917). Who makes them is the owner's call.
-- With the Discord move question open, a cancel from the dashboard did not complete within 60 s (`hgss-route33-train`, PR 928's run). Not looked into yet.
+- With the Discord move question open, a cancel from the dashboard did not complete within 60 s (`hgss-route33-train`, PR 928's run). `LevelUpFlow` awaits `DiscordBotService.SendNewMoveDecisionAndWaitAsync`, which takes no token and ends only on a button click; the call is the same on `main` and at `v0.1.10`, so it is an old bug (#935), by code read. A run on `main` to confirm is owed.
+- `LevelUpFlow` is unjudged: no scenario that reaches it passes unattended. Task 2.8 decides between a Discord read helper and the spec answering the question as the operator's click does; the file stays held until one exists.
+- `PokemonStateReader.cs`'s two R1 sites are carried into the Phase 4 spec as a named item on task 4.4.
 
 ## Carried to Phase 3
 
@@ -176,3 +178,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: "Wave C ledger" added: the R1 site table and the decisions on it.
 - 2026-12-11: "QA per merged task" added (PR 920, PR 921); #914 seen on `main` too; wave C issues #922 to #926 named in the ledger.
 - 2026-12-11: PRs 927 to 934 merged and their runs recorded; #914 fixed and its holds lifted; the navigator's hold lifted; `PokemonStateReader.cs` held for Phase 4; R1 at 105 in 30 files.
+- 2026-12-11: the cancel hang traced to the Discord wait (#935); `LevelUpFlow` listed as unjudged.
