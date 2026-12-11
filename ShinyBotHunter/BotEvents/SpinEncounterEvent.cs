@@ -1,5 +1,4 @@
-﻿using DnsClient;
-using ShinyBotHunter.Bot;
+﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Util;

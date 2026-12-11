@@ -1,7 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.Context;
-
-namespace ShinyBotHunter.BotEvents
+﻿namespace ShinyBotHunter.BotEvents
 {
     public enum EventState
     {

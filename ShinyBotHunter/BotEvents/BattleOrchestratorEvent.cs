@@ -1,6 +1,4 @@
-﻿﻿using Discord;
-using Microsoft.Extensions.Options;
-using Mono.TextTemplating;
+﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -12,8 +10,6 @@ using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Diagnostics;
-using System.Diagnostics.Eventing.Reader;
-using YamlDotNet.Core;
 
 namespace ShinyBotHunter.BotEvents
 {
