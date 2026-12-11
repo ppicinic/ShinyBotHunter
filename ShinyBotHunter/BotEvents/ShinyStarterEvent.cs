@@ -105,13 +105,9 @@ namespace ShinyBotHunter.BotEvents
                 
                 return shinyPokemon.PokemonData;
             }
-            catch { }
             finally {
                 await bot.DisposeAsync();
             }
-            return shinyPokemon is not null ? shinyPokemon.PokemonData : null;
-            // therotically this could return null if this event is cancelled,
-            // but if we did that we wouldn't await this response so /shrug ?
         }
     }
 }
