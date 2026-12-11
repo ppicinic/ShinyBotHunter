@@ -126,9 +126,9 @@ namespace ShinyBotHunter.Bot
                 }
                 actual = Encoding.ASCII.GetString(raw);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
             {
-                Console.WriteLine($"[{context.SourceGameName}] Runtime game-code check skipped: {ex.Message}");
+                Console.WriteLine($"[{context.SourceGameName}] Runtime game-code check skipped.{Environment.NewLine}{ex}");
                 return;
             }
 

@@ -137,9 +137,9 @@ namespace ShinyBotHunter.Games.Rs
                             return true;
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                     {
-                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed ({ex.Message}).");
+                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed.{Environment.NewLine}{ex}");
                     }
 
                     await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
