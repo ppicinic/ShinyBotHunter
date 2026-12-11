@@ -203,51 +203,54 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(macro);
                 macroEnded = bot.WaitForMacroAsync(ct);
                 uint sent = at.Frame;
-                Stopwatch sinceSent = Stopwatch.StartNew();
                 // The first read of the current locked run with the map and tile unchanged, and how long it has lasted.
                 WalkRead? lockedFrom = null;
                 Stopwatch locked = new();
-                while (true)
+                bool handedOff = false, onTile = false;
+                (bool ended, at) = await GameStateWait.TryUntilAsync(() => ReadAsync(bot, addresses, ct), r =>
                 {
-                    at = await ReadAsync(bot, addresses, ct);
-                    if (at.Battle)
+                    if (r.Battle)
                     {
-                        Console.WriteLine($"{segment} battle bit on {Tile(maps, at.Map, at.X, at.Y)} after {at.Frame - sent} frames; planning again after the battle");
-                        await ClearAsync(bot, macroEnded);
-                        state.State.Push(EventState.BattleStart);
-                        return (false, null);
+                        return true;
                     }
-                    if (!at.Locked)
+                    if (!r.Locked)
                     {
                         lockedFrom = null;
                     }
-                    else if (lockedFrom is not { } from || !at.On(from.Map, from.X, from.Y))
+                    else if (lockedFrom is not { } from || !r.On(from.Map, from.X, from.Y))
                     {
-                        lockedFrom = at;
+                        lockedFrom = r;
                         locked.Restart();
                     }
                     else if (locked.Elapsed >= handOff)
                     {
-                        Console.WriteLine($"{segment} field locked {at.Frame - from.Frame} frames on {Tile(maps, at.Map, at.X, at.Y)} with no battle; handing the lock to the battle event");
-                        await ClearAsync(bot, macroEnded);
-                        state.State.Push(EventState.BattleStart);
-                        return (false, null);
+                        return handedOff = true;
                     }
-                    bool onTile = macroEnded.IsCompleted && at.Free && at.On(map, x, y);
-                    if (onTile && (!last || (at.Running == 0 && at.TileTransition == 0)))
-                    {
-                        Console.WriteLine($"{segment} on {Tile(maps, map, x, y)} after {at.Frame - sent} frames");
-                        break;
-                    }
-                    if (sinceSent.Elapsed >= SegmentStale)
-                    {
-                        await ClearAsync(bot, macroEnded);
-                        return (false, Stop(state, onTile
-                            ? $"The last step to {Tile(maps, map, x, y)} did not end (running state {at.Running}, tile transition {at.TileTransition})."
-                            : $"Stuck walking to {Tile(maps, map, x, y)}.", at));
-                    }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    onTile = macroEnded.IsCompleted && r.Free && r.On(map, x, y);
+                    return onTile && (!last || (r.Running == 0 && r.TileTransition == 0));
+                }, null, null, ct, deadline: SegmentStale);
+                if (at.Battle)
+                {
+                    Console.WriteLine($"{segment} battle bit on {Tile(maps, at.Map, at.X, at.Y)} after {at.Frame - sent} frames; planning again after the battle");
+                    await ClearAsync(bot, macroEnded);
+                    state.State.Push(EventState.BattleStart);
+                    return (false, null);
                 }
+                if (handedOff)
+                {
+                    Console.WriteLine($"{segment} field locked {at.Frame - lockedFrom!.Value.Frame} frames on {Tile(maps, at.Map, at.X, at.Y)} with no battle; handing the lock to the battle event");
+                    await ClearAsync(bot, macroEnded);
+                    state.State.Push(EventState.BattleStart);
+                    return (false, null);
+                }
+                if (!ended)
+                {
+                    await ClearAsync(bot, macroEnded);
+                    return (false, Stop(state, onTile
+                        ? $"The last step to {Tile(maps, map, x, y)} did not end (running state {at.Running}, tile transition {at.TileTransition})."
+                        : $"Stuck walking to {Tile(maps, map, x, y)}.", at));
+                }
+                Console.WriteLine($"{segment} on {Tile(maps, map, x, y)} after {at.Frame - sent} frames");
             }
             // The last segment's hold keeps B down until the macro is cleared.
             await ClearAsync(bot, macroEnded);
