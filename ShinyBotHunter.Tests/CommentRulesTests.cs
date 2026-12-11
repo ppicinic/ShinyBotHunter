@@ -87,7 +87,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static IEnumerable<SyntaxTrivia> Comments(SyntaxTree tree) =>
-            tree.GetRoot().DescendantTrivia().Where(t => CommentKinds.Contains(t.Kind()));
+            tree.GetRoot().DescendantTrivia(descendIntoTrivia: true).Where(t => CommentKinds.Contains(t.Kind()));
 
         private static int CommentLines(SyntaxTree tree)
         {
