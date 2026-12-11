@@ -116,7 +116,6 @@ namespace ShinyBotHunter.Service
             ");
         }
 
-        // TODO typed options
         public DamageResult GetDamageResult(int generation, string attacker, string defender, string move, dynamic options)
         {
             try
@@ -153,7 +152,6 @@ namespace ShinyBotHunter.Service
                             attackerOpts = new
                             {
                                 level = attacker.Level,
-                                // TODO ability
                                 nature = Constant.NATURE_NAMES[attacker.Pokemon.Nature],
                                 ivs = new
                                 {

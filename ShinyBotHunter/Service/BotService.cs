@@ -1459,7 +1459,6 @@ namespace ShinyBotHunter.Service
             }
             else if(eventTask is null && bot is not null)
             {
-                // TODO continue game.
                 // A hunt's entry has no bot, and is visible idle while it starts and tears down.
                 return EventRegistry.All
                     .Where(e => !e.OwnsEmulators && e.Name != "Resume")

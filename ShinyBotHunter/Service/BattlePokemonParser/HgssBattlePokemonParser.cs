@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Service.BattlePokemonParser
 
         private BattlePokemon ParseBattlePokemon(byte[] data)
         {
-            //TODO 0x18 is where the modifier data is it's 9 bytes
+            // 0x18 is where the modifier data is it's 9 bytes
             // byte 2 - stat affected by growl
             // byte 3 - def
             return new BattlePokemon()

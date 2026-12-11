@@ -171,7 +171,6 @@ namespace ShinyBotHunter.Service
                 LatestEncounters = cache.LatestEncounters.Reverse().ToArray(),
                 CaughtPokemons = cache.CaughtPokemon.ToArray()
             };
-            // TODO game level stuff
             foreach(var gameFileName in request.GameFileNames)
             {
                 toReturn.GameSpecificResponse.Add(gameFileName, LoadGameLevelDashboard(cache.GameLevelCache[gameFileName], gameFileName, request));
