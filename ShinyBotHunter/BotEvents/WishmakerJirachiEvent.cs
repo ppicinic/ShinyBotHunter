@@ -199,7 +199,7 @@ namespace ShinyBotHunter.BotEvents
                     await bot.ReadUShortAsync(pointers.Anchor);
                     return;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                 {
                     lastProblem = ex.Message;
                 }
@@ -273,7 +273,7 @@ namespace ShinyBotHunter.BotEvents
                 catch (IOException ex)
                 {
                     lastSeen = ex.Message;
-                    Console.WriteLine($"[Wishmaker] Save poll: read failed mid-write ({ex.Message}).");
+                    Console.WriteLine($"[Wishmaker] Save poll: read failed mid-write.{Environment.NewLine}{ex}");
                 }
 
                 if (save is not null && save.Length < FlashSize)
