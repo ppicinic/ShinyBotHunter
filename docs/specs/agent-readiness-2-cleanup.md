@@ -97,7 +97,7 @@ Run on 2026-12-11 on the wave A tip (`7a4eed7`), one scenario at a time, local s
 | `rs-nav-heal-return` | route101 | failed once, passed on rerun |
 | `rs-starter` | | pass |
 | `dppt-starter-shiny` | pt | pass |
-| `dppt-starter-shiny` | dp | failed 3 of 4 runs on this tip; passed 1 of 1 on `main` |
+| `dppt-starter-shiny` | dp | failed 3 of 4 runs on this tip; on `main` (`469c896`) passed 2 and failed 3 of 5, same assertion |
 | `dppt-starter-newsave` | dp | pass |
 | `dppt-starter-newsave` | pt | pass |
 | `hgss-starter-fault` (#910) | | pass on its second run |
@@ -110,9 +110,20 @@ The three failures are in the tests, not the bot:
 
 Not run, because they launch the owner's game copies or their staged saves are missing: the `hgss-route33` family and heal variants (#909 restages them), `hgss-togepi-egg-hatch`, `rs-jirachi-*`, and six older specs (train-replace, evolve, evolve-learn, train-free, poison-walk, pickup-greyed).
 
+## QA per merged task
+
+Each run is on the PR's tip before the merge, one scenario at a time, local stores.
+
+| PR | Task | Scenarios run | Result | Not run on the emulator |
+|---|---|---|---|---|
+| 920 | #909 part 1 | `hgss-route33` (restaged) | pass | |
+| 921 | #915 | `hgss-static-dialga`, `rs-wild-run`, `hgss-rates-repel` (run), `rs-rates-repel`, `dppt-starter-newsave` (pt), `hgss-primo-egg-hatch` | all pass | Togepi egg, HGSS training and heal |
+
+`rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on.
+
 ## Wave C ledger
 
-The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. Decisions on it, agreed with the plan session on 2026-12-11:
+The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. After #915 the count is 114 in 34 files. Cut so far: #922 (RS wild loop), #923 (RS and DPPt starter polls, the `WhenAny` waits), #924 (HGSS static and egg), #925 (catch-check reads), #926 (Discord and host signals). Decisions on it, agreed with the plan session on 2026-12-11:
 
 - **The primitive.** The generic read overloads are `GameStateWait.TryUntilAsync<T>` and `TryPressUntilAsync<T>`; they return `(Matched, Last)` and do not throw. The snapshot overloads keep their names and throw.
 - **Waits for cancellation (5).** The two inside a `WhenAny` in `MultiStarterHuntEvent` become `await work.WaitAsync(ct)`. The three parks (`MultiShinyHunterEvent`, Wishmaker) call one `GameStateWait.UntilCancelledAsync(ct)`.
@@ -135,7 +146,7 @@ None yet.
 ## Open
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
-- `forceShiny` in the DPPt starter scenarios races the game (#914). Until it is fixed, a red `dppt-starter-shiny` on Diamond is read from its failure message before it is counted against a change.
+- `forceShiny` in the DPPt starter scenarios races the game (#914). It fails on `main` as well, so it is older than this phase. Until it is fixed, a red `dppt-starter-shiny` on Diamond is read from its failure message before it is counted against a change, and `DpptStarterHuntSteps.cs` and `DpptNewGame.cs` are not converted.
 
 ## Carried to Phase 3
 
@@ -154,3 +165,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: the HGSS starter hunt maps to `hgss-starter-fault` (#910).
 - 2026-12-11: baseline QA results recorded; the HGSS starter hunt's failure path passed on the emulator (PR 913), so it leaves "Open"; #914 added there.
 - 2026-12-11: "Wave C ledger" added: the R1 site table and the decisions on it.
+- 2026-12-11: "QA per merged task" added (PR 920, PR 921); #914 seen on `main` too; wave C issues #922 to #926 named in the ledger.
