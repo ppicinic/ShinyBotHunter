@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -149,24 +148,16 @@ namespace ShinyBotHunter.Games.Hgss
             (string what, Func<byte[]?, string> value, Func<byte[]?, bool> landed, string end) = GateFor(start, button);
 
             string seen = value(start);
-            for (int press = 1; ; press++)
+            bool pressed = false;
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
             {
+                if (pressed) Console.WriteLine($"[EasyChat] {button} not confirmed ({what} stayed {seen}); pressing again");
+                pressed = true;
                 commands.RunMacroString($"H.{button}.4");
                 await commands.WaitForMacroAsync(ct);
-                bool passed = false;
-                Stopwatch clock = Stopwatch.StartNew();
-                while (!passed && clock.ElapsedMilliseconds < GateTimeoutMs)
-                {
-                    byte[]? read = await ReadAsync(ct);
-                    seen = value(read);
-                    passed = landed(read);
-                    if (!passed) await Task.Delay(Constant.PollIntervalMs, ct);
-                }
-                if (passed) break;
-                if (press == MaxPresses)
-                    throw new InvalidOperationException($"[EasyChat] {button} not confirmed after {MaxPresses} presses: {what} stayed {seen}");
-                Console.WriteLine($"[EasyChat] {button} not confirmed ({what} stayed {seen}); pressing again");
-            }
+            }, b => { seen = value(b); return landed(b); }, TimeSpan.FromMilliseconds(GateTimeoutMs), MaxPresses, ct);
+            if (!matched)
+                throw new InvalidOperationException($"[EasyChat] {button} not confirmed after {MaxPresses} presses: {what} stayed {value(last)}");
 
             byte[]? block = await SettleAsync(button, end == Closed, ct);
             if (End(block) != end)
@@ -183,15 +174,10 @@ namespace ShinyBotHunter.Games.Hgss
         // Reads until the app takes input, or until it has closed; a stale-timeout names what it saw last.
         private async Task<byte[]?> SettleAsync(string button, bool closes, CancellationToken ct)
         {
-            Stopwatch clock = Stopwatch.StartNew();
-            while (true)
-            {
-                byte[]? block = await ReadAsync(ct);
-                if (closes ? block == null : Idle(block)) return block;
-                if (clock.ElapsedMilliseconds >= TransitionTimeoutMs)
-                    throw new InvalidOperationException($"[EasyChat] {button}: the app did not {(closes ? "close" : "take input")} within 3 s ({State(block)})");
-                await Task.Delay(Constant.PollIntervalMs, ct);
-            }
+            var (matched, block) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct), b => closes ? b == null : Idle(b), null, null, ct,
+                TimeSpan.FromMilliseconds(TransitionTimeoutMs));
+            return matched ? block
+                : throw new InvalidOperationException($"[EasyChat] {button}: the app did not {(closes ? "close" : "take input")} within 3 s ({State(block)})");
         }
 
         // What a press of the button on the current screen writes (observed in the #264 probe), and the screen it ends on.
@@ -246,16 +232,11 @@ namespace ShinyBotHunter.Games.Hgss
         // screen); a failed read counts as not yet.
         private async Task<byte[]> WaitForSlotsAsync(CancellationToken ct)
         {
-            Stopwatch clock = Stopwatch.StartNew();
-            while (true)
-            {
-                byte[]? block = await ReadAsync(ct);
-                if (block != null && BitConverter.ToUInt32(block, addresses.EasyChatScreenOffset) == addresses.EasyChatSlotsScreen && Idle(block))
-                    return block;
-                if (clock.ElapsedMilliseconds >= OpenTimeoutMs)
-                    throw new InvalidOperationException($"[EasyChat] the slots screen did not appear within 10 s ({State(block)})");
-                await Task.Delay(Constant.PollIntervalMs, ct);
-            }
+            var (matched, block) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct),
+                b => b != null && BitConverter.ToUInt32(b, addresses.EasyChatScreenOffset) == addresses.EasyChatSlotsScreen && Idle(b),
+                null, null, ct, TimeSpan.FromMilliseconds(OpenTimeoutMs));
+            return matched ? block!
+                : throw new InvalidOperationException($"[EasyChat] the slots screen did not appear within 10 s ({State(block)})");
         }
 
         // The data block up to the word area, one frame; null when the chain does not reach it (the app is not open).

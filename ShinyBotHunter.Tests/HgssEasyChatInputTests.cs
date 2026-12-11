@@ -110,7 +110,7 @@ namespace ShinyBotHunter.Tests
         }
 
         // #262's failed run: the grid A landed and the list took longer than the old 1.5 s gate, which pressed A again.
-        // The list opens 2 s after the A by the fake's own clock: past the 1 s gate, which checks its clock before it reads,
+        // The list opens 2 s after the A by the fake's own clock: past the 1 s gate, which the step byte passes on its first read,
         // and inside the 3 s transition, which reads before it checks its clock, so no scheduler stall changes the outcome.
         [Fact]
         public async Task LateScreenChangeIsNotPressedAgain()
@@ -123,6 +123,19 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("A Down Right A R R R R R Down Down Right A".Split(' '), app.Presses);
             Assert.Equal(0, app.Ignored);
             Assert.Equal(Klutz, app.Words[0]);
+        }
+
+        [Fact]
+        public async Task TransitionThatNeverEndsStopsAfterThreeSeconds()
+        {
+            FakeEasyChatApp app = new(grid: 0) { TransitionReads = int.MaxValue };
+            HgssEasyChatInput input = new(app, app, Table);
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => input.EnterAsync(0, Klutz, CancellationToken.None));
+
+            Assert.Contains("A: the app did not take input within 3 s", ex.Message);
+            Assert.Equal(new[] { "A" }, app.Presses);
         }
 
         [Fact]
