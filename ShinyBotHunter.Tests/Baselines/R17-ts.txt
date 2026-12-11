@@ -45,7 +45,7 @@ hgss-milestone-anchor.spec.ts 17
 hgss-milestone-complete.spec.ts 26
 hgss-milestone-editor.spec.ts 38
 hgss-milestone-refusals.spec.ts 25
-hgss-navigate-heal-return.spec.ts 25
+hgss-navigate-heal-return.spec.ts 19
 hgss-pickup-greyed.spec.ts 20
 hgss-pickup-items-window.spec.ts 38
 hgss-pickup-take.spec.ts 25
