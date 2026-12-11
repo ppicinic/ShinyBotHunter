@@ -266,9 +266,7 @@ R19 legacy HgssAnchorFinder -> MapService
 R19 legacy HgssAnchorFinder -> NodePoint
 R19 legacy HgssAnchorFinder -> PathfindingService
 R19 legacy HgssBattlePokemonParser -> PokemonData
-R19 legacy HgssEasyChatInput -> Constant
 R19 legacy HgssEasyChatInput -> HgssPointerService
-R19 legacy HgssEggHatch -> Constant
 R19 legacy HgssEggHatch -> HgssPointerService
 R19 legacy HgssEggHatch -> IBot
 R19 legacy HgssEggHatch -> PokemonState
@@ -295,7 +293,6 @@ R19 legacy HgssPointerService -> PartyAddressing
 R19 legacy HgssPointerService -> PokemonScheme
 R19 legacy HgssPokemonParser -> PokemonMetadataService
 R19 legacy HgssPrimoEggEvent -> BotService
-R19 legacy HgssPrimoEggEvent -> Constant
 R19 legacy HgssPrimoEggEvent -> HgssPointerService
 R19 legacy HgssPrimoEggEvent -> IBot
 R19 legacy HgssPrimoEggEvent -> Overworld
