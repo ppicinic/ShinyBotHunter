@@ -969,30 +969,32 @@ namespace ShinyBotHunter.BotEvents
             IReadOnlyList<int> destMapIds, int? destX, int? destY, TimeSpan stale, CancellationToken cancellationToken)
         {
             string dest = string.Join("/", destMapIds);
-            (GameScreen Screen, int MapId)? last = null;
-            var unchanged = Stopwatch.StartNew();
-            while (true)
+            GameSnapshot snapshot = default;
+            (GameScreen Screen, int MapId)? logged = null;
+            var (matched, last) = await GameStateWait.TryUntilAsync(async () =>
             {
-                GameSnapshot snapshot = await game.ReadAsync(cancellationToken);
+                snapshot = await game.ReadAsync(cancellationToken);
                 int mapId = await overworld.GetMapIdAsync(cancellationToken);
-                if (last != (snapshot.Screen, mapId))
+                if (logged != (snapshot.Screen, mapId))
                 {
                     Console.WriteLine($"[Navigator] Warp to map {dest}: on map {mapId}, {snapshot}");
-                    last = (snapshot.Screen, mapId);
-                    unchanged.Restart();
+                    logged = (snapshot.Screen, mapId);
                 }
+                bool arrived = false;
                 if (destMapIds.Contains(mapId) && snapshot.Screen == GameScreen.FieldFree)
                 {
                     if (!destX.HasValue || !destY.HasValue)
-                        break;
-                    var (x, y) = await overworld.GetPositionAsync(cancellationToken);
-                    if (Math.Abs(x - destX.Value) <= 1 && Math.Abs(y - destY.Value) <= 1)
-                        break;
+                        arrived = true;
+                    else
+                    {
+                        var (x, y) = await overworld.GetPositionAsync(cancellationToken);
+                        arrived = Math.Abs(x - destX.Value) <= 1 && Math.Abs(y - destY.Value) <= 1;
+                    }
                 }
-                if (unchanged.Elapsed >= stale)
-                    throw new GameStateTimeoutException($"the warp to map {dest} (still on map {mapId})", snapshot);
-                await Task.Delay(Constant.PollIntervalMs, cancellationToken);
-            }
+                return (snapshot.Screen, MapId: mapId, Arrived: arrived);
+            }, r => r.Arrived, stale, null, cancellationToken);
+            if (!matched)
+                throw new GameStateTimeoutException($"the warp to map {dest} (still on map {last.MapId})", snapshot);
             await press("W.60");
         }
 
