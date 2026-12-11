@@ -225,7 +225,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(BotService.NoHuntYet(dialga));
         }
 
-        private static GameState Captured() => new() { StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
+        private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
 
         [Fact]
         public void UseAnchor_SetsStartTile_GeneratedKeepsFacing()
@@ -264,7 +264,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(EventState.Waiting, false)]
         public void AnchorWalkGoesOn_UntilTheWalkEnds(EventState top, bool goesOn)
         {
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(top);
 
             Assert.Equal(goesOn, OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass"));
@@ -275,7 +275,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void AnchorWalkGoesOn_NoPath_ParksInsteadOfComplete()
         {
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Complete);
             var output = new StringWriter();
             var console = Console.Out;
