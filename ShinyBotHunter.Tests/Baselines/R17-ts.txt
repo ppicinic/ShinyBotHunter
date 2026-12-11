@@ -40,7 +40,7 @@ hgss-headbutt-greyed.spec.ts 19
 hgss-headbutt-shiny.spec.ts 29
 hgss-headbutt-sideways.spec.ts 21
 hgss-headbutt.spec.ts 22
-hgss-heal-variants.spec.ts 30
+hgss-heal-variants.spec.ts 23
 hgss-milestone-anchor.spec.ts 17
 hgss-milestone-complete.spec.ts 26
 hgss-milestone-editor.spec.ts 38
