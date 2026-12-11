@@ -39,7 +39,6 @@ R19 legacy AppearanceFile -> Appearance
 R19 legacy ApplicationSettings -> ConsoleType
 R19 legacy BattleOrchestratorEvent -> ApplicationSettings
 R19 legacy BattleOrchestratorEvent -> BattlePokemon
-R19 legacy BattleOrchestratorEvent -> Constant
 R19 legacy BattleOrchestratorEvent -> DiscordBotService
 R19 legacy BattleOrchestratorEvent -> HgssPointerService
 R19 legacy BattleOrchestratorEvent -> IBot
