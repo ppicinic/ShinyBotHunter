@@ -8,7 +8,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
