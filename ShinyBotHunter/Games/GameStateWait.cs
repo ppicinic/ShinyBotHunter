@@ -8,7 +8,8 @@ namespace ShinyBotHunter.Games
     {
         // Reads until until holds, the read has not changed for stale, or deadline has passed; unbounded, until cancelled.
         public static async Task<(bool Matched, T Last)> TryUntilAsync<T>(
-            Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null)
+            Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null,
+            TimeSpan? interval = null)
         {
             Stopwatch sinceStart = Stopwatch.StartNew();
             T last = await read();
@@ -23,7 +24,7 @@ namespace ShinyBotHunter.Games
                 {
                     return (false, last);
                 }
-                await Task.Delay(Constant.PollIntervalMs, ct);
+                await Task.Delay(interval ?? TimeSpan.FromMilliseconds(Constant.PollIntervalMs), ct);
                 T next = await read();
                 if (!EqualityComparer<T>.Default.Equals(next, last))
                 {

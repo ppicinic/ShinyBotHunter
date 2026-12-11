@@ -191,27 +191,15 @@ namespace ShinyBotHunter.BotEvents
             state.SwapState(EventState.Running);
             await RefreshDashboardAsync(state);
             Console.WriteLine($"[Plan] {plan.Name}: {weekday} {hour}h picks {Plan.Wait}");
-            (DayOfWeek Weekday, int Hour) seen = (weekday, hour);
-            DateTime since = DateTime.UtcNow;
-            while (true)
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(state, ct),
+                c => plan.Pick(c.Weekday, c.Hour, done) is { } p && p.EventName != Plan.Wait, stale, null, ct, interval: poll);
+            if (matched)
             {
-                await Task.Delay(poll, ct);
-                var now = await ReadClockAsync(state, ct);
-                if (plan.Pick(now.Weekday, now.Hour, done) is { } pick && pick.EventName != Plan.Wait)
-                {
-                    return (pick, now.Weekday, now.Hour);
-                }
-                if (now != seen)
-                {
-                    (seen, since) = (now, DateTime.UtcNow);
-                }
-                else if (DateTime.UtcNow - since >= stale)
-                {
-                    Console.WriteLine($"[Plan] {plan.Name}: the in-game clock stayed at {seen.Weekday} {seen.Hour}h for {stale.TotalMinutes:0} minutes; waiting for Resume.");
-                    state.SwapState(EventState.Waiting);
-                    return (null, now.Weekday, now.Hour);
-                }
+                return (plan.Pick(last.Weekday, last.Hour, done), last.Weekday, last.Hour);
             }
+            Console.WriteLine($"[Plan] {plan.Name}: the in-game clock stayed at {last.Weekday} {last.Hour}h for {stale.TotalMinutes:0} minutes; waiting for Resume.");
+            state.SwapState(EventState.Waiting);
+            return (null, last.Weekday, last.Hour);
         }
 
         private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(GameState state, CancellationToken ct)
