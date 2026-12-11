@@ -3,8 +3,6 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
-using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -69,46 +67,37 @@ namespace ShinyBotHunter.BotEvents
             }
             (short X, short Y) tile = await bot.Overworld.GetPositionAsync(ct);
             string turn = $"The turn to face {location.Facing.ToString().ToLowerInvariant()}";
-            Direction facing = before;
-            for (int press = 1; press <= TurnPresses; press++)
+            try
             {
-                try
+                var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                    async () => (Facing: await bot.Overworld.GetFacingAsync(ct), Tile: await bot.Overworld.GetPositionAsync(ct)),
+                    async () =>
+                    {
+                        await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, ct);
+                        await PressAsync(bot, $"H.{location.Facing}.3", ct);
+                    },
+                    v => v.Tile != tile || v.Facing != before, confirm, TurnPresses, ct);
+                if (!matched)
                 {
-                    await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, ct);
+                    return $"{turn} was not taken after {TurnPresses} presses: map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
+                        $"facing {last.Facing.ToString().ToLowerInvariant()}.";
                 }
-                catch (GameStateTimeoutException ex)
+                if (last.Tile != tile)
                 {
-                    // Its message already names what was awaited and the state that stayed.
-                    return ex.Message;
+                    return $"{turn} moved the player to ({last.Tile.X}, {last.Tile.Y}).";
                 }
-                await PressAsync(bot, $"H.{location.Facing}.3", ct);
-                Stopwatch sincePress = Stopwatch.StartNew();
-                while (true)
+                if (last.Facing != location.Facing)
                 {
-                    facing = await bot.Overworld.GetFacingAsync(ct);
-                    (short X, short Y) now = await bot.Overworld.GetPositionAsync(ct);
-                    if (now != tile)
-                    {
-                        return $"{turn} moved the player to ({now.X}, {now.Y}).";
-                    }
-                    if (facing == location.Facing)
-                    {
-                        return null;
-                    }
-                    if (facing != before)
-                    {
-                        return $"{turn} left the player on map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
-                            $"facing {facing.ToString().ToLowerInvariant()}.";
-                    }
-                    if (sincePress.Elapsed >= confirm)
-                    {
-                        break;
-                    }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    return $"{turn} left the player on map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
+                        $"facing {last.Facing.ToString().ToLowerInvariant()}.";
                 }
+                return null;
             }
-            return $"{turn} was not taken after {TurnPresses} presses: map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
-                $"facing {facing.ToString().ToLowerInvariant()}.";
+            catch (GameStateTimeoutException ex)
+            {
+                // Its message already names what was awaited and the state that stayed.
+                return ex.Message;
+            }
         }
 
         // The direct read outside the snapshot (16 blocks), one request per poll: the save counter, the last good sector,
