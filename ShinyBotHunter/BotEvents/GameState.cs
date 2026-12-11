@@ -30,7 +30,7 @@ namespace ShinyBotHunter.BotEvents
         public BattleMode BattleMode { get; set; }
         public BattleMode OriginalBattleMode { get; set; }
         public Stack<EventState> State { get; private set; } = new Stack<EventState>();
-        public GameProfile Profile { get; set; } = null!;
+        public required GameProfile Profile { get; set; }
         public GameFlavor GameFlavor => Profile.Flavor;
         public string Milestone { get; set; } = null!;
 

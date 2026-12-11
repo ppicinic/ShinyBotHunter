@@ -75,7 +75,7 @@ namespace ShinyBotHunter.Emulators
                 }
                 catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
                 {
-                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.Message}; retrying...");
+                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.GetType().Name}: {ex.Message}; retrying...");
                     await Task.Delay(BackoffMs(attempt), ct).ConfigureAwait(false);
                 }
             }
@@ -92,7 +92,7 @@ namespace ShinyBotHunter.Emulators
                 }
                 catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, CancellationToken.None))
                 {
-                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.Message}; retrying...");
+                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.GetType().Name}: {ex.Message}; retrying...");
                     Thread.Sleep(BackoffMs(attempt));
                 }
             }

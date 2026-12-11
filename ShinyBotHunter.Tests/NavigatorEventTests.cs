@@ -407,7 +407,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void StuckTilePenaltyAddsToTheTileItIsGiven()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
 
             int first = NavigatorEvent.AddStuckTilePenalty(state, 73, 488, 264);
             int second = NavigatorEvent.AddStuckTilePenalty(state, 73, 488, 264);
