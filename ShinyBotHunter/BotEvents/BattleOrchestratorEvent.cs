@@ -360,8 +360,7 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task<SwitchOutcome> WaitForSwitchAsync(GameState state, uint expectedPid, CancellationToken ct)
         {
-            var sw = Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < SwitchConfirmTimeoutMs)
+            var (_, outcome) = await GameStateWait.TryUntilAsync(async () =>
             {
                 if ((await state.Bot.State.ReadAsync(ct)).Screen is GameScreen.FieldFree or GameScreen.FieldTask)
                 {
@@ -373,9 +372,9 @@ namespace ShinyBotHunter.BotEvents
                     state.BattleState = battleState;
                     return SwitchOutcome.Landed;
                 }
-                await Task.Delay(Constant.PollIntervalMs, ct);
-            }
-            return SwitchOutcome.NotLanded;
+                return SwitchOutcome.NotLanded;
+            }, o => o != SwitchOutcome.NotLanded, null, null, ct, deadline: TimeSpan.FromMilliseconds(SwitchConfirmTimeoutMs));
+            return outcome;
         }
 
         private async Task PokemonDataPending(GameState state, CancellationToken ct)
