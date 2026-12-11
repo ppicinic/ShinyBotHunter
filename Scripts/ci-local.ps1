@@ -1,5 +1,5 @@
 # The single definition of "CI passes". Run it from any cwd before asking for a merge:
-#   powershell -File Scripts\ci-local.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
 # It restores, builds and tests ShinyBotHunter.Tests, then runs npm ci, the TypeScript typecheck,
 # eslint, the vitest tests and the production build in PokemonDashboard, then npm ci, the typecheck
 # and eslint in ShinyBotHunter.Qa/dashboard. The last step is the warning ratchet: the analyzer and
