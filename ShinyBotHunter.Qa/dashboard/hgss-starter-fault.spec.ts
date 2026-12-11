@@ -256,7 +256,6 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
     step(`PhaseStates: ${JSON.stringify(mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1, PokemonData: 1 })`)).slice(0, 600)}`)
     const find = `{ ...${STATE}, State: 3, PokemonData: { $size: 1, $elemMatch: { 'PokemonData.PID': ${forced.newPid}, 'PokemonData.Species': 158, GameId: '1', Game: '${HG}' } } }`
     expect(mongo(`db.PhaseStates.countDocuments(${find})`), 'the hunt state holds State 3 and the one find').toBe(1)
-    // The encounters PID column is a signed 32-bit integer.
     step(`${HG}1's Totodile rows: ${JSON.stringify(psql(config().pg, `SELECT "PID","IsShiny","Milestone" FROM encounters WHERE "GameFileName" = '${HG}1' AND "Species" = 158`))}`)
     await expect.poll(() => Number(psql(config().pg, `SELECT count(*) FROM encounters WHERE "GameFileName" = '${HG}1' AND "Milestone" = '1-1 Starters' ` +
       `AND "PID" = ${forced.newPid | 0} AND "Species" = 158 AND "IsShiny"`)[0]), { message: 'the shiny Totodile encounters row', timeout: MINUTE, intervals: [2000] }).toBe(1)
