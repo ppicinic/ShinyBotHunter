@@ -79,7 +79,7 @@
     "dashboard @typescript-eslint/no-unsafe-return": 2,
     "dashboard @typescript-eslint/require-await": 1,
     "qa @typescript-eslint/no-explicit-any": 23,
-    "qa no-restricted-syntax": 186,
+    "qa no-restricted-syntax": 185,
     "qa no-useless-assignment": 1,
     "qa preserve-caught-error": 6
   }
