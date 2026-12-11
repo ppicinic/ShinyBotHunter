@@ -8,7 +8,6 @@ using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
-using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -210,27 +209,20 @@ namespace ShinyBotHunter.BotEvents
         // Polls the sub-app's overlay id until it is the easy-chat app's; throws naming what it saw when that stays the same (R36).
         private async Task WaitForEasyChatAsync(CancellationToken ct)
         {
-            string? last = null;
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (true)
+            var (matched, last) = await GameStateWait.TryUntilAsync<(uint? Overlay, string Seen)>(async () =>
             {
                 ChainBlockResult read = (await bot.ReadChainBlocksAsync(new[]
                 {
                     new ChainBlockRequest(addresses.Anchor, new[] { addresses.AppSlotsOffset, addresses.SubAppOffset, addresses.AppOverlayIdOffset }, 4),
                 }, ct: ct))[0];
-                if (read.Status == ChainBlockStatus.Ok && BitConverter.ToUInt32(read.Bytes, 0) == addresses.EasyChatOverlayId) return;
-                string seen = read.Status == ChainBlockStatus.Ok ? $"overlay {BitConverter.ToUInt32(read.Bytes, 0)}" : $"{read.Status} at hop {read.Hop}";
-                if (seen != last)
-                {
-                    last = seen;
-                    unchanged.Restart();
-                }
-                else if (unchanged.Elapsed >= EasyChatOpenStale)
-                {
-                    throw new InvalidOperationException(
-                        $"Waited for the easy-chat app (overlay {addresses.EasyChatOverlayId}) to open; the sub-app stayed {seen} for {EasyChatOpenStale.TotalSeconds:0} s");
-                }
-                await Task.Delay(Constant.PollIntervalMs, ct);
+                return read.Status == ChainBlockStatus.Ok
+                    ? (BitConverter.ToUInt32(read.Bytes, 0), $"overlay {BitConverter.ToUInt32(read.Bytes, 0)}")
+                    : (null, $"{read.Status} at hop {read.Hop}");
+            }, v => v.Overlay == addresses.EasyChatOverlayId, EasyChatOpenStale, null, ct);
+            if (!matched)
+            {
+                throw new InvalidOperationException(
+                    $"Waited for the easy-chat app (overlay {addresses.EasyChatOverlayId}) to open; the sub-app stayed {last.Seen} for {EasyChatOpenStale.TotalSeconds:0} s");
             }
         }
 
