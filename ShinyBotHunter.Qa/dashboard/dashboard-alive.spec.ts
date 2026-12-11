@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { localStoreHosts } from './local-stores'
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
 // over the SignalR IPC channel by hand. driver.ts is not imported, because importing it creates an hgss-route33
@@ -40,6 +41,7 @@ async function answers(): Promise<boolean> {
 
 // Appended, because the backend is started twice in one run.
 async function startBackend(): Promise<ChildProcess> {
+  localStoreHosts()
   const log = fs.openSync(path.join(runDir, 'backend.log'), 'a')
   const proc = spawn('dotnet', ['run', '-c', 'Debug'], { cwd: path.join(repoDir, 'ShinyBotHunter'), stdio: ['pipe', log, log] })
   const deadline = Date.now() + 4 * 60 * 1000
