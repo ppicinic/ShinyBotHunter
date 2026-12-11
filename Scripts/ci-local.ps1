@@ -35,7 +35,7 @@ $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 # Warning count per baseline key and the first message per "<project> <rule>", filled by the lint
 # steps and the ratchet step.
-$counts = @{ "backend CA1031" = 0; "backend IDE0130" = 0; "backend R5" = 0; "backend R6" = 0 }
+$counts = @{ "backend CA1031" = 0; "backend IDE0005" = 0; "backend IDE0130" = 0; "backend R5" = 0; "backend R6" = 0 }
 $messages = @{}
 
 function Format-Elapsed {
@@ -78,7 +78,7 @@ function Read-BuildWarnings {
         $site = "$file|$($Matches[2])|$($Matches[3])|$id"
         if ($seen[$site]) { continue }
         $seen[$site] = $true
-        if ($id -eq "CA1031" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
+        if ($id -eq "CA1031" -or $id -eq "IDE0005" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
         elseif ($id -eq "RS0030") {
             if ($text -notmatch 'banned in this project: (R\d+): (.*?)( \(https://\S+\))?$') { throw "ci-local: RS0030 without a rule ID: $line" }
             $key = if ($Matches[1] -eq "R1" -or $Matches[1] -eq "R2") { "backend $($Matches[1]) $file" } else { "backend $($Matches[1])" }
