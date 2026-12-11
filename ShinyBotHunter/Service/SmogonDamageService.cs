@@ -1,8 +1,6 @@
 ﻿using Microsoft.ClearScript;
 using Microsoft.ClearScript.V8;
-using Microsoft.VisualBasic;
 using Newtonsoft.Json;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Service

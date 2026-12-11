@@ -1,6 +1,4 @@
-﻿using ShinyBotHunter.Macro;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
+﻿using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Service.BattlePokemonParser
 {

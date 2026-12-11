@@ -2,7 +2,6 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Context;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
@@ -15,8 +14,6 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
-using System.Runtime.CompilerServices;
-using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Service
 {

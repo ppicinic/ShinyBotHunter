@@ -1,10 +1,7 @@
-﻿using Mono.TextTemplating;
-using ShinyBotHunter.Bot;
+﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts;
 using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
