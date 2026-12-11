@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Primitives;
-using ShinyBotHunter.Service;
+﻿using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Pokemon
 {
@@ -232,14 +231,11 @@ namespace ShinyBotHunter.Pokemon
                 }
                 else
                 {
-                    //Console.Write($"{val}:?, ");
                     sb.Append("?");
                 }
             }
 
             string result = sb.ToString();
-            //Console.WriteLine();
-            //Console.WriteLine(result);
             return result;
         }
     }

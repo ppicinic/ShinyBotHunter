@@ -55,14 +55,12 @@ namespace ShinyBotHunter.Macro
             { "PartySlotFive",  (60, 125) },
             { "PartySlotSix",   (192, 135) },
             { "Summary",        (176, 42) },     // "Summary" on the party-member submenu
-            // Switch-train flow. TODO fill in every coordinate below -- they are placeholders and
-            // will tap the wrong pixels until measured against the running game.
-            { "BattlePokemonMenu", (220, 170) },  // TODO "Pokemon" button on the battle command menu
-            { "SwitchInButton", (126, 76) },     // TODO "Switch In" entry on the party-member submenu
+            { "BattlePokemonMenu", (220, 170) },  // "Pokemon" button on the battle command menu
+            { "SwitchInButton", (126, 76) },     // "Switch In" entry on the party-member submenu
         };
 
         /// <summary>
-        /// Shorthands whose coordinates are still unmeasured placeholders (see the TODOs above).
+        /// Shorthands whose coordinates are still unmeasured placeholders.
         /// The macro recorder must not snap a recorded touch onto one of these, or it would bake a
         /// known-wrong coordinate into a freshly recorded macro under a name that looks correct.
         /// </summary>

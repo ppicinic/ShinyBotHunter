@@ -2,16 +2,10 @@
 using MongoDB.Driver;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokemon;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 namespace ShinyBotHunter.Scripts
 {
     // --- Models ---
@@ -306,7 +300,6 @@ namespace ShinyBotHunter.Scripts
 
         private void ValidateEvoData(string url, EvolvesTo chain, string evolvesFrom, Dictionary<string, PokemonMetadata> pokemonMap)
         {
-            // todo evolution details for feebas-milotic.
             var evoDetails = chain.evolution_details.Where(x => x.region is null).ToList();
             if(evoDetails.Count() > 0)
             {
@@ -621,7 +614,6 @@ namespace ShinyBotHunter.Scripts
             }
             await GetEvolutions(pokemonMap);
             // --- MongoDB Save ---
-            //TODO use mongodb url
             string connectionUri = $"mongodb://{mongoDbUrl}";
             var mongoClient = new MongoClient(connectionUri);
             var database = mongoClient.GetDatabase(mongoDbDatabase);
