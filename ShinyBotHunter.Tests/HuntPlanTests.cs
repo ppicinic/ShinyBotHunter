@@ -361,7 +361,7 @@ namespace ShinyBotHunter.Tests
         public void PlanInUse_ParkedHunt_Refused()
         {
             var parked = Hunt(2, BotService.PlanEventName("Johto"));
-            parked.Value.GameState = new GameState();
+            parked.Value.GameState = new GameState { Profile = FakeBot.DefaultProfile() };
             parked.Value.GameState.State.Push(EventState.Waiting);
 
             Assert.Equal("Johto is in use by the hunt on bot #2; cancel that hunt first.",

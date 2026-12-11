@@ -301,7 +301,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(false)]
         public void AnchorWalkGoesOn_TrainerStop_KeepsTheWalk(bool stoppedForTrainer)
         {
-            GameState state = new() { StoppedForTrainer = stoppedForTrainer };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), StoppedForTrainer = stoppedForTrainer };
             state.State.Push(EventState.ReturnToStart);
             state.State.Push(EventState.Waiting);
 
@@ -407,7 +407,7 @@ namespace ShinyBotHunter.Tests
 
         private static bool CanFight(TrainType trainType, int? switchSlot, params PokemonData[] party)
         {
-            GameState state = new() { TrainType = trainType, SwitchSlot = switchSlot };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), TrainType = trainType, SwitchSlot = switchSlot };
             PokemonState pokeState = new() { PartySize = party.Length };
             party.CopyTo(pokeState.PartyPokemon, 0);
             return OrchestratorEvent.CanFightNextEncounter(state, pokeState, party[0], Moves().GetPokemonMoveMetadata);

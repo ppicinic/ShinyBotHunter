@@ -86,6 +86,10 @@ None yet.
 
 - The HGSS starter hunt (`MultiShinyHunterEvent`, `ShinyStarterEvent`, `CreateSaveEvent`) has no QA scenario, and it is the first hunt in the plan's order for task 2.4 and the file with the most fixed delays. A scenario is written before its sleeps are touched, or its checks are manual runs recorded here.
 
+## Carried to Phase 3
+
+- `GameState.Bot`, `Target` and `Milestone` keep `= null!` (task 2.10, #866). The starter, Wishmaker, plan and Primo-walk states have no honest value for them, so a dummy would hide that. Plan task 3.5, the `GameState` split, removes them. `Profile` is `required` and `BotService` is nullable.
+
 ## Out of scope
 
 Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timing settings (task 3.3).
@@ -93,3 +97,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 ## Changelog
 
 - 2026-12-11: first version.
+- 2026-12-11: added "Carried to Phase 3": `GameState.Bot`, `Target` and `Milestone` wait for task 3.5 (#866, option B).

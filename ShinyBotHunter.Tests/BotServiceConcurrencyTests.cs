@@ -112,7 +112,7 @@ namespace ShinyBotHunter.Tests
         {
             var slots = new EmulatorSlotRegistry(2);
             var runner = new BotEventRunner(slots, () => Task.CompletedTask);
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.LevelUp);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
             slots.Entries[0] = entry;

@@ -96,7 +96,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Deciding()
         {
-            GameState state = new() { Milestone = "Route 33" };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), Milestone = "Route 33" };
             state.State.Push(EventState.DecideOverworldAction);
             return state;
         }

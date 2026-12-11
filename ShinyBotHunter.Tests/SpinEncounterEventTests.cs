@@ -39,7 +39,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Encountering(int startX, int startY)
         {
-            GameState state = new() { StartX = startX, StartY = startY };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), StartX = startX, StartY = startY };
             state.State.Push(EventState.Encountering);
             return state;
         }

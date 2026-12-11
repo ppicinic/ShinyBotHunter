@@ -677,7 +677,7 @@ namespace ShinyBotHunter.Scripts
                     }
                     await DownloadImageAsync(item.sprites.@default, $"{rootSpriteDirectory}/Items/{gen4.game_index}.png");
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or JsonException)
                 {
                     Console.WriteLine($"Item {entry.name} failed: {ex}");
                 }
