@@ -8,6 +8,7 @@
   ],
   "counts": {
     "backend CA1031": 16,
+    "backend IDE0005": 0,
     "backend IDE0130": 0,
     "backend R1 ShinyBotHunter/Bot/Bot.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs": 3,

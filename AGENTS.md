@@ -23,7 +23,7 @@ The emulator is a custom fork: `ppicinic/BizHawk`, branch `fix/4535-sticky-analo
 ## Build and test
 
 ```
-powershell -NoProfile -File Scripts\ci-local.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
 ```
 That script is the definition of "CI passes": run it before any merge and say so in the PR. It runs, among its steps:
 ```

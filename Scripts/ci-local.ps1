@@ -1,5 +1,5 @@
 # The single definition of "CI passes". Run it from any cwd before asking for a merge:
-#   powershell -File Scripts\ci-local.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
 # It restores, builds and tests ShinyBotHunter.Tests, then runs npm ci, the TypeScript typecheck,
 # eslint, the vitest tests and the production build in PokemonDashboard, then npm ci, the typecheck
 # and eslint in ShinyBotHunter.Qa/dashboard. The last step is the warning ratchet: the analyzer and
@@ -16,7 +16,7 @@ param([switch]$UpdateBaseline)
 $ErrorActionPreference = "Stop"
 
 if ($env:UPDATE_BASELINES) {
-    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite their files and pass. Unset it and run again." -ForegroundColor Red
+    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite removed lines and lowered counts instead of checking them. Unset it and run again." -ForegroundColor Red
     exit 1
 }
 
@@ -35,7 +35,7 @@ $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 # Warning count per baseline key and the first message per "<project> <rule>", filled by the lint
 # steps and the ratchet step.
-$counts = @{ "backend CA1031" = 0; "backend IDE0130" = 0; "backend R5" = 0; "backend R6" = 0 }
+$counts = @{ "backend CA1031" = 0; "backend IDE0005" = 0; "backend IDE0130" = 0; "backend R5" = 0; "backend R6" = 0 }
 $messages = @{}
 
 function Format-Elapsed {
@@ -78,7 +78,7 @@ function Read-BuildWarnings {
         $site = "$file|$($Matches[2])|$($Matches[3])|$id"
         if ($seen[$site]) { continue }
         $seen[$site] = $true
-        if ($id -eq "CA1031" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
+        if ($id -eq "CA1031" -or $id -eq "IDE0005" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
         elseif ($id -eq "RS0030") {
             if ($text -notmatch 'banned in this project: (R\d+): (.*?)( \(https://\S+\))?$') { throw "ci-local: RS0030 without a rule ID: $line" }
             $key = if ($Matches[1] -eq "R1" -or $Matches[1] -eq "R2") { "backend $($Matches[1]) $file" } else { "backend $($Matches[1])" }

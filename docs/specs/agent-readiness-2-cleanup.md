@@ -20,6 +20,7 @@ The requirement IDs are the plan's rule IDs (R1 to R19) and task numbers (2.1 to
 - **End state for analyzer rules: error by default, warning in the allowed files.** RS0030 is one diagnostic for R1, R2, R5 and R6, so a path exemption with `severity = none` would free all four in that path. Instead RS0030 becomes `error` in `.editorconfig`, and the sections for the allowed files set it back to `warning`. Those warnings keep going through the ratchet with their per-rule counts, so an allowed file is pinned, not free. The flip happens when every site outside the allowed files is gone for all four rules; R2 reaches that in Phase 3, so until then the ratchet carries RS0030.
 - **CA1031 (R3)** follows the same shape in this phase: `error` by default, `warning` in the allowed files, their count pinned by the ratchet at 16. The files are the dispose paths (`Bot/Bot.cs`, `Emulators/BizHawkApiHawkLauncher.cs`, `Emulators/BizHawkClientBase.cs`), the runner's keep-alive loop (`Service/BotEventRunner.cs`), and the loop and shutdown sites the catches task kept because removing them changes behaviour: `BotEvents/MultiStarterHuntEvent.cs` (the wave keep-alive, and the pending-shiny bookkeeping, where naming a Mongo exception type would break R12), `Persistence/BackgroundLoop.cs`, the dashboard pushes in `Service/AdminService.cs` and `Service/PokemonPersistenceService.cs`, Discord registration and shutdown in `Service/DiscordBotService.cs`, and `Service/LegalityService.cs`.
 - **ESLint rules** go to `error` in the config in the PR that brings them to zero.
+- **IDE0005 (unused usings)** is a `warning` in both .NET projects and `none` in `Migrations/`, held at 0 by the ratchet. The build reports it only with `GenerateDocumentationFile` on, so `Directory.Build.props` sets it, silences the XML-doc warnings it switches on, and keeps the `.xml` file out of publish.
 
 ## R1: there is one allowed-site list
 
@@ -100,3 +101,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: first version.
 - 2026-12-11: added "Carried to Phase 3": `GameState.Bot`, `Target` and `Milestone` wait for task 3.5 (#866, option B).
 - 2026-12-11: CA1031 is `error`; the allowed files and the count of 16 named under "How a rule becomes an error"; the HGSS starter hunt's new failure path added under "Open".
+- 2026-12-11: IDE0005 held at 0, named under "How a rule becomes an error" (#906).
