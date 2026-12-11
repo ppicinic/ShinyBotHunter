@@ -234,6 +234,21 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task TryUntilWithAnIntervalPausesThatLongBetweenReads()
+        {
+            int reads = 0;
+            Stopwatch elapsed = Stopwatch.StartNew();
+
+            var (matched, _) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(++reads), v => v == 3, null, null, CancellationToken.None,
+                interval: TimeSpan.FromMilliseconds(50));
+
+            Assert.True(matched);
+            Assert.Equal(3, reads);
+            Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(100));
+        }
+
+        [Fact]
         public async Task TryUntilOverAReadReportsOnlyChanges()
         {
             Queue<int> reads = new([1, 1, 2, 2, 3]);
