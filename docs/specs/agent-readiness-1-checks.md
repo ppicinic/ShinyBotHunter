@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 1: Checks On, With Baselines
 
-Status: Implemented on `feature/agent-readiness-1-checks`; not merged to `main`
+Status: Implemented; merged to `main` in PR 860 (2026-12-11)
 Last updated: 2026-12-10
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 1, "Rules and their messages", "Source layout"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 

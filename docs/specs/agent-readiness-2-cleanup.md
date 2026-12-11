@@ -1,0 +1,95 @@
+# Agent Readiness, Phase 2: Clean Up the Old Examples
+
+Status: In progress
+Last updated: 2026-12-11
+Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 2, the ranked pattern table, "Rules and their messages", "Comments"), [Phase 1 feature doc](agent-readiness-1-checks.md), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
+
+## Summary
+
+Phase 2 of the agent readiness plan. The plan is the design; this doc says how the phase is run. Where the two disagree, fix the plan.
+
+Outcome: each pattern in the plan's ranked table is gone, and its rule cannot regress. No hunt changes what it does; a timed wait becomes a wait on the state it stood in for.
+
+## Requirements
+
+The requirement IDs are the plan's rule IDs (R1 to R19) and task numbers (2.1 to 2.10). A task issue names the ones it satisfies.
+
+## How a rule becomes an error
+
+- **Interim: the ratchet at zero.** A key absent from `Scripts/warning-baseline.json` has limit 0, and a test baseline with no line allows none. The PR that brings a count to zero deletes the key or the line, and from then on one new violation fails `ci-local`.
+- **End state for analyzer rules: error by default, warning in the allowed files.** RS0030 is one diagnostic for R1, R2, R5 and R6, so a path exemption with `severity = none` would free all four in that path. Instead RS0030 becomes `error` in `.editorconfig`, and the sections for the allowed files set it back to `warning`. Those warnings keep going through the ratchet with their per-rule counts, so an allowed file is pinned, not free. The flip happens when every site outside the allowed files is gone for all four rules; R2 reaches that in Phase 3, so until then the ratchet carries RS0030.
+- **CA1031 (R3)** follows the same shape in this phase: `error` by default, `warning` in the dispose paths and the runner's keep-alive loop, their count pinned by the ratchet.
+- **ESLint rules** go to `error` in the config in the PR that brings them to zero.
+
+## R1: there is one allowed-site list
+
+`Task.Delay` is allowed in `Games/GameStateWait.cs` and in the emulator launch and exit code, and nowhere else. A poll pause inside a hand-written wait loop is not a second kind of allowed site: it leaves by moving the loop onto `GameStateWait`, which removes the call. No task rewrites a poll pause in place, and no task adds a file to the allowed list. The launch stagger and the shutdown waits stay delays and move into the launch and exit code (plan decision, 2026-12-10).
+
+## Wave C needs the byte before the plan
+
+Principle 16: a gate is the memory value the press or the save changes, found on the real emulator and named in the research doc. A read-only planner cannot find it. So each task that replaces a sleep starts with a research step on the emulator; its result goes into the hunt's research doc under `docs/research/` before the plan is written.
+
+If no byte is found for a sleep, the sleep stays. It is listed below under "Sleeps kept" with what was tried, and it keeps its baseline count. A gate on a convenient byte that passes through a retry is a doubled press (#260) and is worse than the sleep. A longer poll on such a byte is the same thing.
+
+Every wave C plan is checked at plan review against "hunts act as a human would" and principles 16 and 17: a gated action that goes faster than a person could, or anything that dismisses Elm's call, is a finding.
+
+## Baselines while several PRs are open
+
+- A PR that removes a warning runs `ci-local -UpdateBaseline`; a PR that edits a comment or closes a test-baseline line regenerates that baseline. Both refuse to raise a count or add a line (the test side from task A10 on).
+- Two open PRs can conflict in the baseline files even when their source files are disjoint. A coder merges the feature branch in and regenerates last. At merge the orchestrator regenerates on the merged tree and reads the baseline diff: an added line or a raised count stops the merge.
+
+## Order
+
+1. **Wave A**, no timing changes: A1 the load-sensitive test (#853); A2 typescript-eslint to 8.75.0; A4 controller errors (2.5); A5 one config loader (2.6); A6 `GameState` construction (2.10); A9 rules upkeep (R18 widened, comments on preprocessor lines, a TypeScript comment count); A10 test-side baseline guard; B1 catches (2.2); A3 dead bits (2.1) last, because it touches many files.
+2. **Baseline QA run** on the feature tip (below).
+3. **Wave C**, timing: C1 the generic wait primitive (2.3) and its per-file loop conversions; C2 gated save, launch and soft reset per hunt (2.4), in the plan's order: HGSS starter hunt, eggs, static, Wishmaker. One sleep removed per commit.
+4. **Logging**, all of it together so the QA line matchers change once: the setup (2.7a), then `Console` to `ILogger` one folder per PR (2.7b).
+5. **A8**, QA shared helpers (2.8), one PR per helper family, including the Discord read helper and the ApiHawk POST.
+6. **Wave D**, comment reduction (2.9), one folder per PR, comments only, to at most half of the 5,731 backend and 1,634 test comment lines the Phase 1 test counted.
+
+Plan task 3.3 (deleting the `...Ms` settings) stays in Phase 3.
+
+## QA
+
+Agreed with the plan session; the owner left when and what to the two sessions.
+
+- **Wave A:** no per-task emulator run. Two exceptions: A4 runs the refusal specs that read an error body; B1's two whole-body catch removals are checked by making the hunt fail on purpose once and seeing it stop loudly.
+- **Baseline run**, after wave A, before any timing PR: every wave C scenario once on the feature tip, result recorded per scenario below. A scenario that is red here is reported before any timing PR touches its hunt and is not counted against wave C. This run is also the QA for wave A.
+- **Wave C:** every PR runs the scenarios mapped to the hunt it touches on its task branch before merge, with the run folder named in the PR. C1 (the primitive) runs one scenario per hunt family. Each run records one video with the milestone card, the admin UI and the emulator.
+- **Logging PRs:** the specs whose line matchers the PR changed.
+- **A8:** three specs per helper family (one HGSS wild, one static or egg, one RS).
+- **Feature tip:** the wave C scenarios again, plus the refusal and plan scenarios. The full regression over every spec runs once at the end of the whole plan.
+- `dashboard-alive` and `dashboard-themes` fail on `main` (#857) and are excluded until fixed.
+
+Scenario mapping:
+
+| Hunt | Scenarios |
+|---|---|
+| HGSS wild loop | `hgss-route33`, `hgss-route33-train`, `hgss-navigate-heal-return` |
+| HGSS eggs | `hgss-togepi-egg-hatch`, `hgss-primo-egg-hatch`, `hgss-primo-egg-shiny` |
+| HGSS static | `hgss-static-dialga`, `hgss-static-shiny` |
+| HGSS starter hunt | none exists; see "Open" |
+| RS wild loop | `rs-wild-shiny`, `rs-wild-run`, `rs-nav-heal-return` |
+| Wishmaker | `rs-jirachi-shiny`, `rs-jirachi-saves` |
+| RS starter hunt | `rs-starter` |
+| DPPt starter hunt | `dppt-starter-shiny` (pt and dp), `dppt-starter-newsave` |
+
+## Baseline QA results
+
+Not run yet.
+
+## Sleeps kept
+
+None yet.
+
+## Open
+
+- The HGSS starter hunt (`MultiShinyHunterEvent`, `ShinyStarterEvent`, `CreateSaveEvent`) has no QA scenario, and it is the first hunt in the plan's order for task 2.4 and the file with the most fixed delays. A scenario is written before its sleeps are touched, or its checks are manual runs recorded here.
+
+## Out of scope
+
+Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timing settings (task 3.3).
+
+## Changelog
+
+- 2026-12-11: first version.
