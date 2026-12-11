@@ -127,7 +127,7 @@ namespace ShinyBotHunter.BotEvents
                     {
                         bot.ClearMacro();
                     }
-                    catch { }
+                    catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException) { }
                 }
             }
 
@@ -333,7 +333,7 @@ namespace ShinyBotHunter.BotEvents
                 // battle stats; if that turns out to be the case the reason text names the failing
                 // check, and the fix is an egg-aware branch in PokemonValidator rather than going back
                 // to reading the bytes here.
-                Console.WriteLine($"[TogepiEgg] Party not readable yet: {ex.Message}");
+                Console.WriteLine($"[TogepiEgg] Party not readable yet: {ex}");
                 return null;
             }
         }
