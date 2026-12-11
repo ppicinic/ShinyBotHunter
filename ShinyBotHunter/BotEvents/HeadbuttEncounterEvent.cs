@@ -177,7 +177,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Headbutt] {ex.Message}; cleared the return macro");
+                    Console.WriteLine($"[Headbutt] cleared the return macro{Environment.NewLine}{ex}");
                 }
                 return;
             }

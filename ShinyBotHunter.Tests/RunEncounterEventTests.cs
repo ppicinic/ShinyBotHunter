@@ -253,7 +253,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(3, presses.Count);
             Assert.Equal(EventState.Waiting, state.State.Peek());
-            Assert.Contains($"[Run] The Repel message did not close. Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", log.ToString());
+            Assert.Contains($"[Run] The Repel message did not close. ShinyBotHunter.Games.GameStateTimeoutException: Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", log.ToString());
         }
 
         // Nothing is pressed while the message prints; a message that never reaches its wait parks after the stale.

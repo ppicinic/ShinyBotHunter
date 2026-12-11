@@ -7,7 +7,7 @@
     "R1 counts every Task.Delay and Thread.Sleep call the analyzer reports (118 on 2026-12-10), including poll pauses and infinite waits. Finding F7 in the plan, about 56, counted fewer kinds of call; the ratchet uses the analyzer count."
   ],
   "counts": {
-    "backend CA1031": 17,
+    "backend CA1031": 16,
     "backend IDE0130": 0,
     "backend R1 ShinyBotHunter/Bot/Bot.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs": 3,
