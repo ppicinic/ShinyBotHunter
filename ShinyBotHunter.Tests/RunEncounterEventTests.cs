@@ -167,13 +167,12 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
         }
 
-        // Three locks add up to more than the bound, but none reaches it alone; the macro is neither cleared nor sent again.
+        // Twenty locks add up to more than the bound, but none reaches it alone; the macro is neither cleared nor sent again.
         [Fact]
         public async Task RunLockThatClearsGoesOnSeeking()
         {
             FakeBot bot = HgssBot(10, 20);
-            GameSnapshot[] lockThenFree = [.. Enumerable.Repeat(Lock, 6), Free];
-            bot.State = new ScriptedReader([Free, Free, .. lockThenFree, .. lockThenFree, .. lockThenFree, Battle]);
+            bot.State = new ScriptedReader([Free, Free, .. Enumerable.Repeat<GameSnapshot[]>([Lock, Free], 20).SelectMany(r => r), Battle]);
             GameState state = Encountering(10, 20);
 
             await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }
