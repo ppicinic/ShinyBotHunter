@@ -21,7 +21,7 @@ BotService.cs 194
 BotServiceConcurrencyTests.cs 9
 ChainBlock.cs 13
 ChainedOrchestratorEvent.cs 26
-CommandPreprocessor.cs 26
+CommandPreprocessor.cs 24
 CommandPreprocessorTests.cs 4
 CommentRulesTests.cs 3
 ConsoleType.cs 4
@@ -152,7 +152,7 @@ PickupTakeEvent.cs 11
 PickupTakeEventTests.cs 17
 PickupTally.cs 10
 PlanEvent.cs 45
-PokeApiParser.cs 1058
+PokeApiParser.cs 1056
 PokemonData.cs 21
 PokemonMetadataService.cs 9
 PokemonPersistenceService.cs 53

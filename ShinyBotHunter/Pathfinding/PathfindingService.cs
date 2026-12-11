@@ -1016,7 +1016,7 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     int pushY = point.Direction == Direction.Up ? point.Y - 1 : point.Direction == Direction.Down ? point.Y + 1 : point.Y;
                     int pushX = point.Direction == Direction.Left ? point.X - 1 : point.Direction == Direction.Right ? point.X + 1 : point.X;
-                    if (top.Direction == Direction.None) // protection for pushing. TODO we need the search to init the direction, by pulling facing
+                    if (top.Direction == Direction.None) // protection for pushing.
                     {
                         return null;
                     }
