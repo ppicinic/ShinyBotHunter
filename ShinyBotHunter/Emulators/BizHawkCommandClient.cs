@@ -1,6 +1,5 @@
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Macro;
-using System.Net.Http;
 
 namespace ShinyBotHunter.Emulators
 {
