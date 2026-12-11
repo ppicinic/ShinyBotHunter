@@ -21,7 +21,7 @@ BotService.cs 193
 BotServiceConcurrencyTests.cs 9
 ChainBlock.cs 13
 ChainedOrchestratorEvent.cs 26
-CommandPreprocessor.cs 26
+CommandPreprocessor.cs 24
 CommandPreprocessorTests.cs 4
 CommentRulesTests.cs 3
 ConsoleType.cs 4
@@ -72,7 +72,7 @@ Gen3SaveFileTests.cs 34
 Goal.cs 10
 GoalPresets.cs 12
 GoalPresetsTests.cs 3
-GraphProcessor.cs 17
+GraphProcessor.cs 13
 HeadbuttAvailabilityTests.cs 12
 HeadbuttEncounterEvent.cs 19
 HeadbuttEncounterEventTests.cs 7
@@ -90,7 +90,7 @@ HgssMilestoneDataTests.cs 11
 HgssMilestoneProcessor.cs 16
 HgssOverworldReader.cs 3
 HgssPointerService.cs 241
-HgssPokemonParser.cs 19
+HgssPokemonParser.cs 16
 HgssPokemonParserTests.cs 27
 HgssPrimoEggEvent.cs 54
 HgssPrimoEggEventTests.cs 26
@@ -119,9 +119,9 @@ LevelUpFlowTests.cs 14
 LocationService.cs 22
 MacroRecordingService.cs 12
 MacroTests.cs 17
-MapProcessor.cs 26
+MapProcessor.cs 20
 MapService.cs 13
-MatrixProcessor.cs 12
+MatrixProcessor.cs 5
 Milestone.cs 15
 MilestoneAnchorTests.cs 35
 MilestoneFile.cs 8
@@ -141,7 +141,7 @@ OrchestratorEvent.cs 87
 OrchestratorEventTests.cs 61
 PartyReadOptions.cs 13
 PartyReadUnavailableException.cs 7
-PathfindingService.cs 48
+PathfindingService.cs 44
 PathfindingTests.cs 9
 PhaseInfoService.cs 52
 PhaseMetadataController.cs 33
@@ -152,7 +152,7 @@ PickupTakeEvent.cs 11
 PickupTakeEventTests.cs 17
 PickupTally.cs 10
 PlanEvent.cs 45
-PokeApiParser.cs 1058
+PokeApiParser.cs 1056
 PokemonData.cs 21
 PokemonMetadataService.cs 9
 PokemonPersistenceService.cs 52

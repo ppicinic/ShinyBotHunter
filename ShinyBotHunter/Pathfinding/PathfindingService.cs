@@ -1,9 +1,7 @@
 ﻿using ShinyBotHunter.Games;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Util;
-using System.Drawing;
 using System.Text;
-using System.Xml.Linq;
 
 namespace ShinyBotHunter.Pathfinding
 {
@@ -1016,7 +1014,7 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     int pushY = point.Direction == Direction.Up ? point.Y - 1 : point.Direction == Direction.Down ? point.Y + 1 : point.Y;
                     int pushX = point.Direction == Direction.Left ? point.X - 1 : point.Direction == Direction.Right ? point.X + 1 : point.X;
-                    if (top.Direction == Direction.None) // protection for pushing. TODO we need the search to init the direction, by pulling facing
+                    if (top.Direction == Direction.None) // protection for pushing.
                     {
                         return null;
                     }
@@ -1174,10 +1172,6 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     return null;
                 }
-                //if (point.CameFrom.ActionNeeded != MoveAction.Surf && point.CameFrom.ActionNeeded != MoveAction.Waterfall)
-                //{
-                //    return null;
-                //}
                 if(point.Direction == Direction.Left || point.Direction == Direction.Right) // hack for walking underneath
                 {
                     point.Cost += 1 * thisCostFactor;

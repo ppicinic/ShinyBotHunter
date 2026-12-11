@@ -109,9 +109,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 for (int x = 0; x < width; x++)
                 {
                     headers[y, x] = readMatrix.ReadUInt16();
-                    //Console.Write($"{matrixId:D4} ");
                 }
-                //Console.WriteLine();
             }
 
             if (hiddenLayer)
@@ -127,7 +125,6 @@ namespace ShinyBotHunter.Scripts.Maps
             HashSet<ushort> values = new HashSet<ushort>();
             if (mapLayer)
             {
-                //Console.WriteLine(); Console.WriteLine();
                 for (int y = 0; y < height; y++)
                 {
                     for (int x = 0; x < width; x++)
@@ -142,13 +139,9 @@ namespace ShinyBotHunter.Scripts.Maps
                             values.Add(matrixId);
                         }
                         map[y, x] = matrixId;
-                        //Console.Write($"{matrixId:D4} ");
                     }
-                    //Console.WriteLine();
                 }
             }
-            //Console.WriteLine();
-            //Console.WriteLine();
             HashSet<ushort> loadZones = new HashSet<ushort>();
             foreach (var v in CustomLoadZoneMappings.OverworldLoadZones.Values)
             {
