@@ -1,6 +1,5 @@
 ﻿using Newtonsoft.Json;
 using System.IO.Compression;
-using System.Reflection.Metadata;
 namespace ShinyBotHunter.Scripts.Maps
 {
     public class EventData

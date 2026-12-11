@@ -1,9 +1,7 @@
 ﻿using ShinyBotHunter.Games;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Util;
-using System.Drawing;
 using System.Text;
-using System.Xml.Linq;
 
 namespace ShinyBotHunter.Pathfinding
 {

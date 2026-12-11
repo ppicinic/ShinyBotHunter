@@ -2,16 +2,10 @@
 using MongoDB.Driver;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokemon;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 namespace ShinyBotHunter.Scripts
 {
     // --- Models ---

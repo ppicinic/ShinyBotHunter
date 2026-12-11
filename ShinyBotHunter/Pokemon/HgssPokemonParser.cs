@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Primitives;
-using ShinyBotHunter.Service;
+﻿using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Pokemon
 {
