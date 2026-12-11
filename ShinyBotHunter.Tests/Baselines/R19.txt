@@ -575,7 +575,6 @@ R19 legacy RsMilestoneProcessor -> SlotCondition
 R19 legacy RsMilestoneProcessor.Entry -> Modality
 R19 legacy RsMilestoneProcessor.Entry -> RomVersion
 R19 legacy RsMilestoneProcessor.Entry -> Slot
-R19 legacy RsNavigatorEvent -> Constant
 R19 legacy RsNavigatorEvent -> IBot
 R19 legacy RsNavigatorEvent -> Overworld
 R19 legacy RsNavigatorEvent -> PokemonState
