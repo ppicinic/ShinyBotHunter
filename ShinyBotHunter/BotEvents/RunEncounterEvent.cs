@@ -4,7 +4,6 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 using System.Diagnostics;
 using RsScriptRead = (byte Lock, byte Depth, byte Mode, uint Native, uint Stack0);
 
@@ -172,7 +171,7 @@ namespace ShinyBotHunter.BotEvents
         private static async Task<string?> CloseRsRepelMessageAsync(IBot bot, RsPointerService rs, TimeSpan stale, TimeSpan pressConfirm, CancellationToken ct)
         {
             Func<RsScriptRead, bool> waitingForA = s => IsRsRepelMessage(s, rs) && s.Lock == 1 && s.Mode == 2 && s.Native == rs.WaitForAorBPress;
-            (bool atWait, RsScriptRead last) = await UntilRsScriptAsync(bot, rs, waitingForA, stale, ct);
+            (bool atWait, RsScriptRead last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), waitingForA, stale, null, ct);
             if (!atWait)
             {
                 return $"Waited for the Repel message to wait for A; the script state stayed {Describe(last)}";
@@ -184,11 +183,11 @@ namespace ShinyBotHunter.BotEvents
                 presses++;
                 bot.RunMacroString(PressA);
                 await bot.WaitForMacroAsync(ct);
-                (closed, last) = await UntilRsScriptAsync(bot, rs, s => s.Lock == 0, pressConfirm, ct);
+                (closed, last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, pressConfirm, null, ct);
             } while (!closed && waitingForA(last) && presses < RepelPressAttempts);
             if (!closed && !waitingForA(last))
             {
-                (closed, last) = await UntilRsScriptAsync(bot, rs, s => s.Lock == 0, stale, ct);
+                (closed, last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, stale, null, ct);
             }
             if (!closed)
             {
@@ -204,29 +203,6 @@ namespace ShinyBotHunter.BotEvents
             }
             Console.WriteLine($"[Run] REPEL's effect wore off: closed with {presses} A, confirmed by lock 0 ({Describe(last)})");
             return null;
-        }
-
-        // Reads until the script state matches, or until it has stayed unchanged for stale; whether it matched, and the last read.
-        private static async Task<(bool Matched, RsScriptRead Last)> UntilRsScriptAsync(IBot bot, RsPointerService rs, Func<RsScriptRead, bool> until,
-            TimeSpan stale, CancellationToken ct)
-        {
-            RsScriptRead last = await ReadRsScriptAsync(bot, rs, ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!until(last))
-            {
-                if (unchanged.Elapsed >= stale)
-                {
-                    return (false, last);
-                }
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                RsScriptRead next = await ReadRsScriptAsync(bot, rs, ct);
-                if (next != last)
-                {
-                    unchanged.Restart();
-                }
-                last = next;
-            }
-            return (true, last);
         }
 
         // Up then Down, or Right then Left, on both games. RunHold (RS) is joined to the first move with ":" so the move

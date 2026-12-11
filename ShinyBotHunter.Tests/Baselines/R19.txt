@@ -613,7 +613,6 @@ R19 legacy RsStarterHuntSteps -> IBot
 R19 legacy RsStarterHuntSteps -> RsPointerService
 R19 legacy RsStarterHuntSteps -> RsStartMenuService
 R19 legacy RsStateReader -> RsPointerService
-R19 legacy RunEncounterEvent -> Constant
 R19 legacy RunEncounterEvent -> HgssPointerService
 R19 legacy RunEncounterEvent -> IBot
 R19 legacy RunEncounterEvent -> IPointerService

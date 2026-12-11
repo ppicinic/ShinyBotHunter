@@ -195,7 +195,7 @@ RsStarterHuntSteps.cs 31
 RsStateReader.cs 65
 RsStateReaderTests.cs 80
 RsWildEncounterStartTests.cs 18
-RunEncounterEvent.cs 26
+RunEncounterEvent.cs 25
 RunEncounterEventTests.cs 36
 ServiceRegistrationTests.cs 21
 ShinyAlertService.cs 12
