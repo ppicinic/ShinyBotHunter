@@ -1,52 +1,34 @@
-import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, runMacro,
-  sendCheatHotkey, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  emuHawkRunning, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
+import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
-const BIZHAWK = 'C:\\BizHawk-2.11'
-const SAVE = path.join(BIZHAWK, 'NDS', 'SaveRAM', 'Pokemon HeartGold.SaveRAM')
+const HANDLE = 'HG-Route33'
+const SAVE = saveOf(HANDLE)
 const CHEAT_SOURCE = path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'hgss-usa-rev0', 'wild-shiny.cht')
-const CHEAT_TARGET = path.join(BIZHAWK, 'NDS', 'Cheats', 'Pokemon HeartGold.cht')
+const CHEAT_TARGET = path.join(path.dirname(path.dirname(SAVE)), 'Cheats', `${HANDLE}.cht`)
 // [address, original, patched] for the two halfwords of the wild-shiny cheat.
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
 test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', async () => {
-  let backend: ChildProcess | null = null
-  let app: ElectronApplication | null = null
-  // Before the try, so the finally block never kills an emulator this run did not start.
-  expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
+  const frame: Frame = { backend: null, app: null }
+  assertLocalStores()
+  // Before the try, so a refused stage never runs a teardown that closes an emulator this run did not start.
+  stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-route33' })
   try {
-    // 1. Build the dashboard so out/ carries the current test ids.
-    const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
-    fs.writeFileSync(path.join(runDir, 'dashboard-build.log'), build.stdout + build.stderr)
-    expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
-
-    // 2. Preconditions.
-    expect(fs.existsSync(SAVE), `missing ${SAVE}`).toBe(true)
-    expect(fs.existsSync(SAVE + '.bak'), `missing ${SAVE}.bak`).toBe(true)
-    step(`SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')}`)
-    // The cheat file is loaded disabled; BizHawk reads it when the ROM opens.
+    // 1. The cheat file is loaded disabled; BizHawk reads it when the ROM opens.
     fs.writeFileSync(CHEAT_TARGET, fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
     step(`cheat copied to ${CHEAT_TARGET}`)
 
-    // 3. Backend.
-    backend = await startBackend()
-    step('backend up on localhost:5000')
-
-    // 4. Dashboard and its windows.
-    app = await launchDashboard(path.join(runDir, 'videos'))
-    const admin = await windowByTitle(app, 'Pokemon Dashboard — Admin', 60_000)
-    const recent = await windowByTitle(app, 'Pokemon Dashboard — Recent Encounters', 60_000)
+    // 2.-4. Dashboard build, backend, dashboard and its windows.
+    const admin = await startFrame(frame)
+    const recent = await windowByTitle(frame.app!, 'Pokemon Dashboard — Recent Encounters', 60_000)
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
     const subscriptions = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
     await admin.waitForTimeout(2000) // the subscription list arrives over SignalR after load
@@ -60,7 +42,7 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
     }
     let phase: Page
     try {
-      phase = await windowByTitle(app, PHASE_TITLE, 60_000)
+      phase = await windowByTitle(frame.app!, PHASE_TITLE, 60_000)
     } catch {
       throw new Error(`no "${PHASE_TITLE}" window; check that HGSS / Route 33 is subscribed in Dashboard Config`)
     }
@@ -76,7 +58,7 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
     // 5. Launch the bot through the top-level action.
     await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
     const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
-    await launch.locator('select').selectOption('Pokemon HeartGold')
+    await launch.locator('select').selectOption(HANDLE)
     await launch.getByRole('button', { name: 'Start', exact: true }).click()
     const card = admin.getByTestId('emulator-card-0')
     const wildPicker = card.getByRole('button', { name: 'Wild Encounter', exact: true })
@@ -148,31 +130,16 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
 
     // 14. Nothing was saved in game.
     expect(fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
-    step(`SaveRAM equals .bak (sha256 ${sha256(SAVE)})`)
+    step('SaveRAM equals .bak')
 
-    // 15. Closing Electron finalises the videos.
-    const video = admin.video()
-    expect(video, 'no video for the Admin window').not.toBeNull()
-    await app.close()
-    app = null
-    await video!.saveAs(path.join(runDir, 'admin.webm'))
-    step('admin.webm saved')
-
-    // 16. The documented shutdown.
-    const exitCode = await stopBackend(backend)
-    expect(exitCode, 'backend did not exit within 60 s of "end"').not.toBeNull()
-    backend = null
-    step(`backend exited with ${exitCode}`)
+    // 15. Closing Electron finalises the videos; then the documented shutdown.
+    await shutdown(frame, admin)
   } finally {
-    // Failure path: leave nothing running. A forced kill does not flush SaveRAM.
-    await stopRecorder()
-    if (app) await app.close().catch(() => undefined)
-    if (backend && backend.exitCode === null) killTree(backend.pid!)
-    if (emuHawkRunning()) killEmuHawk()
-    // On every outcome: a forced kill must not have changed the save either.
-    if (fs.existsSync(SAVE) && fs.existsSync(SAVE + '.bak')) {
-      const same = fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak'))
-      step(`after teardown: SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')})`)
-    }
+    await teardown(frame, () => {
+      if (fs.existsSync(CHEAT_TARGET)) {
+        fs.rmSync(CHEAT_TARGET)
+        step(`cheat removed: ${CHEAT_TARGET}`)
+      }
+    })
   }
 })
