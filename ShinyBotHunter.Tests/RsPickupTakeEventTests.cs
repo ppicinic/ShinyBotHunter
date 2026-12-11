@@ -106,7 +106,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Deciding()
         {
-            GameState state = new() { Milestone = "Route 101" };
+            GameState state = new() { Profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())), Milestone = "Route 101" };
             state.State.Push(EventState.DecideOverworldAction);
             return state;
         }

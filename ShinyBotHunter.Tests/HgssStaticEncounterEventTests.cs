@@ -602,7 +602,7 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Running()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
             return state;
         }
