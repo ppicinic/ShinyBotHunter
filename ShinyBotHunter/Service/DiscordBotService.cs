@@ -259,7 +259,7 @@ public sealed class DiscordBotService
         {
             if(message.GuildId is null || message.ChannelId is null)
             {
-                continue; // skip this message
+                continue;
             }
             var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Task OnConnected()

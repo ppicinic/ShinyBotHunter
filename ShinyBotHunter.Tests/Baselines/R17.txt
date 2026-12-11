@@ -31,7 +31,7 @@ CountRows.cs 3
 CustomLoadZoneMappings.cs 20
 DependencyRulesTests.cs 10
 DevController.cs 7
-DiscordBotService.cs 23
+DiscordBotService.cs 22
 DolphinGbaWindow.cs 11
 DolphinLauncher.cs 13
 DolphinMemory.cs 4
