@@ -46,7 +46,7 @@ hgss-milestone-complete.spec.ts 26
 hgss-milestone-editor.spec.ts 38
 hgss-milestone-refusals.spec.ts 25
 hgss-navigate-heal-return.spec.ts 19
-hgss-pickup-greyed.spec.ts 20
+hgss-pickup-greyed.spec.ts 14
 hgss-pickup-items-window.spec.ts 38
 hgss-pickup-take.spec.ts 25
 hgss-pickup.spec.ts 32
@@ -59,7 +59,7 @@ hgss-plan-primo.spec.ts 65
 hgss-plan-refusals.spec.ts 24
 hgss-plan-wait.spec.ts 14
 hgss-plan-weekday.spec.ts 101
-hgss-poison-walk.spec.ts 29
+hgss-poison-walk.spec.ts 23
 hgss-primo-anchor-walk.spec.ts 38
 hgss-primo-egg-hatch.spec.ts 24
 hgss-primo-egg-password.spec.ts 28
@@ -67,11 +67,11 @@ hgss-primo-egg-refusals.spec.ts 17
 hgss-primo-egg-shiny.spec.ts 34
 hgss-rates-clock.spec.ts 21
 hgss-rates-repel.spec.ts 24
-hgss-route33-evolve-learn-free.spec.ts 30
+hgss-route33-evolve-learn-free.spec.ts 24
 hgss-route33-evolve-learn-replace.spec.ts 32
 hgss-route33-evolve-learn.spec.ts 28
-hgss-route33-evolve.spec.ts 26
-hgss-route33-train-free.spec.ts 28
+hgss-route33-evolve.spec.ts 20
+hgss-route33-train-free.spec.ts 22
 hgss-route33-train-replace.spec.ts 29
 hgss-route33-train.spec.ts 18
 hgss-route33.spec.ts 19
