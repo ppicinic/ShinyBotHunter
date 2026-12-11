@@ -493,7 +493,7 @@ namespace ShinyBotHunter.Tests
                 [Menu(3), Turn, Message(BattleOutcome.Fled)],
                 [Message(BattleOutcome.Fled), Turn, Free]));
 
-            string? stop = await battle.RunAsync(cursorWait: TimeSpan.FromSeconds(1));
+            string? stop = await battle.RunAsync(cursorWait: Long);
 
             Assert.Null(stop);
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
@@ -1255,8 +1255,8 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Train(Won([Message(), Turn, Prompt(5)], [Prompt(5)]));
             TaskCompletionSource<int> never = new();
-            battle.DecideMove = (_, _) => never.Task;
-            using CancellationTokenSource cancel = new(TimeSpan.FromMilliseconds(300));
+            using CancellationTokenSource cancel = new();
+            battle.DecideMove = (_, _) => { cancel.CancelAfter(TimeSpan.FromMilliseconds(300)); return never.Task; };
 
             string log = await CaptureAsync(() => Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cancel.Token)));
 
@@ -1349,7 +1349,7 @@ namespace ShinyBotHunter.Tests
             stages[3] = [MoveList(0), MoveList(0), MoveList(1)];
             Battle battle = Train(stages, slot: 1);
 
-            Assert.Null(await battle.RunAsync(cursorWait: TimeSpan.FromSeconds(1)));
+            Assert.Null(await battle.RunAsync(cursorWait: Long));
 
             Assert.Equal(["Advance", "Fight", "Right", "Move1", "Advance"], battle.Presses);
         }

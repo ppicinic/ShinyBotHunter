@@ -77,7 +77,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task PoisonScriptPressesOnceAtTheArrow()
         {
-            ScriptedReader reader = new(Script(Printing, 2003, 0), Script(Printing, 2003, 0), Script(Printing, 2003, 2), Script(Printing, 2003), Free);
+            ScriptedReader reader = new(Script(Printing, 2003, 0), Script(Printing, 2003, 2), Script(Printing, 2003), Free);
 
             List<string> presses = [];
             await PressThrough(reader, presses);
@@ -164,7 +164,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task MenuAfterTheYesGetsB()
         {
-            ScriptedReader reader = new(Script(MenuChoice), Script(Movement), Script(MenuChoice), Free);
+            ScriptedReader reader = new(Script(MenuChoice), Script(Movement), Script(Movement), Script(MenuChoice), Free);
 
             List<string> presses = [];
             await PressThrough(reader, presses);
@@ -349,7 +349,7 @@ namespace ShinyBotHunter.Tests
         public async Task BoardIsClosedWithOneBAtTheWaitNative()
         {
             ScriptedReader reader = new(
-                Script(null), Script(SlideIn), Script(SlideIn), Script(null), Script(SignWait), Script(null), Script(WaitStd), Script(null), Free);
+                Script(null), Script(SlideIn), Script(null), Script(SignWait), Script(null), Script(WaitStd), Script(null), Free);
 
             List<string> presses = [];
             await CloseSign(reader, presses);
@@ -361,7 +361,7 @@ namespace ShinyBotHunter.Tests
         public async Task TextSignGetsOneBAtItsArrowThenOneAtTheWait()
         {
             ScriptedReader reader = new(
-                Script(SlideIn), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 2, 0x022A7966),
+                Script(SlideIn), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 2, 0x022A7966),
                 Script(SignPrinting, 10), Script(SignWait, 10), Script(null, 10), Free);
 
             List<string> presses = [];
@@ -489,7 +489,7 @@ namespace ShinyBotHunter.Tests
         {
             List<string> presses = [];
 
-            await CloseRepel(new ScriptedReader(RepelPrinting, RepelPrinting, RepelWaiting, RepelTaken, Free), presses, TimeSpan.FromSeconds(1));
+            await CloseRepel(new ScriptedReader(RepelPrinting, RepelWaiting, RepelTaken, Free), presses, TimeSpan.FromSeconds(1));
 
             Assert.Equal([A], presses);
         }
