@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+﻿using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.BotEvents
@@ -90,21 +90,7 @@ namespace ShinyBotHunter.BotEvents
 
         public static StarterHuntConfig Load(string path = DefaultPath)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException($"Starter hunt config not found at {path}.", path);
-            }
-
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            };
-
-            StarterHuntConfig config = JsonSerializer.Deserialize<StarterHuntConfig>(File.ReadAllText(path), options)
-                ?? throw new InvalidOperationException($"Starter hunt config at {path} deserialized to nothing.");
-
+            StarterHuntConfig config = EventConfigFile.Read<StarterHuntConfig>(path, $"Starter hunt config not found at {path}.");
             config.Validate(path);
             return config;
         }

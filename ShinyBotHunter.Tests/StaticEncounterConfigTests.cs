@@ -96,6 +96,27 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void UnknownFieldInAnEncounterIsRejected()
+        {
+            JsonObject json = JsonNode.Parse(File.ReadAllText(StaticEncounterConfig.DefaultPath),
+                documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject();
+            json["encounters"]![0]!["walkTiles"] = new JsonArray();
+            string path = Path.Combine(Path.GetTempPath(), $"StaticEncounter-{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, json.ToJsonString());
+            try
+            {
+                var ex = Assert.Throws<InvalidOperationException>(() => StaticEncounterConfig.Load(path));
+
+                Assert.StartsWith(path, ex.Message);
+                Assert.Contains("walkTiles", ex.Message);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void MissingFileIsFileNotFound()
         {
             Assert.Throws<FileNotFoundException>(() => StaticEncounterConfig.Load("./Configs/Events/NoSuchStaticEncounter.json"));
