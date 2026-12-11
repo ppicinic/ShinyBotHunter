@@ -4,6 +4,7 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
@@ -150,7 +151,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReportReset_TellThrows_StillResets()
         {
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Legal, _ => throw new InvalidOperationException("discord down"));
+            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Legal, _ => throw new ChannelClosedException());
 
             Assert.True(reset);
         }
@@ -174,7 +175,7 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Pt-Shiny1" };
 
-            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (_, _) => throw new InvalidOperationException("discord down"));
+            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (_, _) => throw new ChannelClosedException());
         }
 
         [Fact]

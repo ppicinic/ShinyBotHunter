@@ -18,7 +18,7 @@ If the dashboard shows only a general server error, look in the backend's window
 This is the ApiHawk trust prompt.
 
 - **You see:** EmuHawk waiting on a yes/no question before the game starts. Then:
-  - In a starter hunt, the backend's window shows `[StarterHunt] An emulator stopped with an error: Emulator for <name> was not responding <n>ms after launch, so no macro was sent (<detail>).` The bot closes that emulator itself, and the rest of the hunt carries on without it.
+  - In a starter hunt, the backend's window shows `[StarterHunt] An emulator stopped with an error: System.TimeoutException: Emulator for <name> was not responding <n>ms after launch, so no macro was sent (<detail>).`, followed by the stack trace. The bot closes that emulator itself, and the rest of the hunt carries on without it.
   - In the Jirachi hunt, the hunt stops with `EmuHawk for <name> was not responding <n> ms after launch (<detail>).`
 - **It means:** BizHawk only loads the bot's tool without asking when it trusts that exact build. A new build of the tool has to be trusted again. An emulator the bot started never gets its answer, so the tool never starts and the bot gives up on it.
 - **Do:**
