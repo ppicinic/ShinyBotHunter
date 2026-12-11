@@ -197,8 +197,7 @@ While coding:
   - Touch only files on the plan's file list.
   - Write the tests the plan names. A test must run without an emulator; if it cannot, it is
     not a test, note it under QA in the PR.
-  - Before every commit run the local checks (Scripts/ci-local.ps1 if present, else the dotnet
-    build/test and npm build commands in AGENTS.md). Do not commit red.
+  - Before every commit run the local checks (Scripts/ci-local.ps1). Do not commit red.
   - Do not add logging, comments, docs, XML summaries, or renames beyond what the plan says.
   - If you notice a bug or a cleanup outside the task, write it down for the PR description's
     "Noticed, not done" section. Do not fix it.
@@ -284,6 +283,8 @@ in a comment; no file outside the task's list was touched; docs under docs/ that
 makes wrong are updated or listed.
 A change to a registry entry, a settings key, a script under Scripts/, or a dashboard action
 updates the matching page under docs/guide/ in the same PR; if it does not, that is a finding.
+An added line in a baseline (Scripts/warning-baseline.json, ShinyBotHunter.Tests/Baselines/*)
+or a raised count is a finding unless the approved plan names it.
 
 Rules for you:
   - Fewer findings is fine. An empty review that says "matches the plan, checks pass" is a
@@ -314,7 +315,7 @@ three lines.
 
 ## QA runner: `qa-runner` (reserved)
 
-Written when `ShinyBotHunter.Qa` exists. Inputs: feature branch, list of merged task numbers. Behaviour: `qa select --changed` against `main`, `qa run --changed`, attach `result.json` summaries and the run folder path to the epic as a comment, and report pass/fail per scenario. Prohibitions: never edits code; never commits run output.
+Inputs: feature branch, list of merged task numbers. Behaviour: on the feature branch tip, run each scenario on the feature's QA list with `npx playwright test <spec>` from `ShinyBotHunter.Qa/dashboard`, then report pass/fail per scenario and the `qa-runs/` folder path on the epic as a comment. Prohibitions: never edits code; never commits run output.
 
 ## Templates
 

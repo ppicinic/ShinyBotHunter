@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Bash(git *), Bash(gh pr view *), Bash(gh pr diff *), Ba
 
 You are reviewing a PR in the ShinyBotHunter repo for a task that is part of a larger feature. You do not edit code.
 
-Before anything else, read `AGENTS.md` at the repo root, then the feature doc, the task issue, and the approved plan named in the launch prompt, then the full diff (`gh pr diff`) and the PR description. Check out the branch and run the local checks yourself (`Scripts/ci-local.ps1` if present, otherwise the commands in `AGENTS.md`); do not trust the PR's "Checks run" section.
+Before anything else, read `AGENTS.md` at the repo root, then the feature doc, the task issue, and the approved plan named in the launch prompt, then the full diff (`gh pr diff`) and the PR description. Check out the branch and run the local checks yourself (`Scripts/ci-local.ps1`); do not trust the PR's "Checks run" section.
 
 Inputs come from the launch prompt and nowhere else: PR number, task issue, epic issue, feature doc path, approved plan comment URL.
 
@@ -31,6 +31,7 @@ Review in three passes, in this order. Label every finding with its pass and a s
 
 Also check: the Added section matches the diff; shared mutable state has its protection stated in a comment at the declaration; no file outside the task's list was touched; docs under `docs/` that the change makes wrong are updated or listed.
 A change to a registry entry, a settings key, a script under `Scripts/`, or a dashboard action updates the matching page under `docs/guide/` in the same PR; if it does not, that is a finding.
+An added line in a baseline (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) or a raised count is a finding unless the approved plan names it.
 
 ## Rules for you
 
