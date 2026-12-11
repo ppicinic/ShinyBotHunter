@@ -184,26 +184,11 @@ namespace ShinyBotHunter.BotEvents
         private static async Task<(GameSnapshot Game, SaveRead Save, string? Stop)> WaitAsync(IBot bot, HgssPointerService a, string waitingFor,
             Func<GameSnapshot, SaveRead, bool> until, TimeSpan stale, CancellationToken ct)
         {
-            GameSnapshot game = await bot.State.ReadAsync(ct);
-            SaveRead save = await ReadSaveAsync(bot, a, ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!until(game, save))
-            {
-                if (unchanged.Elapsed >= stale)
-                {
-                    return (game, save, $"Waited for {waitingFor}; the game state stayed {game}, {save.Seen}.");
-                }
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                GameSnapshot nextGame = await bot.State.ReadAsync(ct);
-                SaveRead nextSave = await ReadSaveAsync(bot, a, ct);
-                if (nextGame != game || nextSave != save)
-                {
-                    Console.WriteLine($"[Static] {waitingFor}: {nextGame}, {nextSave.Seen}");
-                    unchanged.Restart();
-                }
-                (game, save) = (nextGame, nextSave);
-            }
-            return (game, save, null);
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                async () => (Game: await bot.State.ReadAsync(ct), Save: await ReadSaveAsync(bot, a, ct)),
+                v => until(v.Game, v.Save), stale,
+                next => Console.WriteLine($"[Static] {waitingFor}: {next.Game}, {next.Save.Seen}"), ct);
+            return (last.Game, last.Save, matched ? null : $"Waited for {waitingFor}; the game state stayed {last.Game}, {last.Save.Seen}.");
         }
 
         private static async Task<SaveRead> ReadSaveAsync(IMemoryClient memory, HgssPointerService a, CancellationToken ct)

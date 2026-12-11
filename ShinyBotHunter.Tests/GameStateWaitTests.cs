@@ -197,5 +197,67 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Screen(GameScreen.BattleOver), snapshot);
             Assert.Equal(2, presses);
         }
+
+        [Fact]
+        public async Task TryUntilOverAReadReturnsTheFirstMatch()
+        {
+            Queue<int> reads = new([1, 2, 3]);
+
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(reads.Count > 1 ? reads.Dequeue() : reads.Peek()), v => v == 3, TimeSpan.FromMilliseconds(300), null, CancellationToken.None);
+
+            Assert.True(matched);
+            Assert.Equal(3, last);
+        }
+
+        [Fact]
+        public async Task TryUntilOverAReadReturnsTheLastReadWhenStale()
+        {
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(7), v => v == 3, TimeSpan.FromMilliseconds(200), null, CancellationToken.None);
+
+            Assert.False(matched);
+            Assert.Equal(7, last);
+        }
+
+        [Fact]
+        public async Task TryUntilOverAReadReportsOnlyChanges()
+        {
+            Queue<int> reads = new([1, 1, 2, 2, 3]);
+            List<int> changes = [];
+
+            await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(reads.Count > 1 ? reads.Dequeue() : reads.Peek()), v => v == 3, TimeSpan.FromMilliseconds(300), changes.Add, CancellationToken.None);
+
+            Assert.Equal([2, 3], changes);
+        }
+
+        [Fact]
+        public async Task TryPressUntilOverAReadPressesUntilTaken()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses), () => { presses++; return Task.CompletedTask; }, v => v >= 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task TryPressUntilOverAReadReturnsNotTakenAfterTheAttempts()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses), () => { presses++; return Task.CompletedTask; }, v => v > 3,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None);
+
+            Assert.False(matched);
+            Assert.Equal(3, last);
+            Assert.Equal(3, presses);
+        }
     }
 }
