@@ -221,6 +221,19 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task TryUntilWithADeadlineReturnsTheLastReadWhenItPasses()
+        {
+            int reads = 0;
+
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(new byte[] { (byte)++reads }), _ => false, null, null, CancellationToken.None,
+                deadline: TimeSpan.FromMilliseconds(150));
+
+            Assert.False(matched);
+            Assert.Equal(reads, last[0]);
+        }
+
+        [Fact]
         public async Task TryUntilOverAReadReportsOnlyChanges()
         {
             Queue<int> reads = new([1, 1, 2, 2, 3]);
