@@ -2,4 +2,34 @@ root = true
 
 [{ShinyBotHunter,ShinyBotHunter.Tests}/**.cs]
 dotnet_diagnostic.IDE0130.severity = warning
+dotnet_diagnostic.CA1031.severity = error
+
+[ShinyBotHunter/Bot/Bot.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Emulators/BizHawkClientBase.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Service/BotEventRunner.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Persistence/BackgroundLoop.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Service/AdminService.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Service/PokemonPersistenceService.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Service/DiscordBotService.cs]
+dotnet_diagnostic.CA1031.severity = warning
+
+[ShinyBotHunter/Service/LegalityService.cs]
 dotnet_diagnostic.CA1031.severity = warning

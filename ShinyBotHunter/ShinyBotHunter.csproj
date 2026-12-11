@@ -23,14 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Data\HGSS\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Phases\RS\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 

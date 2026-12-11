@@ -9,7 +9,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;

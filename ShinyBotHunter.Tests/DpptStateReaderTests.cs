@@ -1,4 +1,3 @@
-using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 

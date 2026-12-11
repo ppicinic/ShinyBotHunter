@@ -1,6 +1,4 @@
-﻿using System.Buffers.Binary;
-
-namespace ShinyBotHunter.Emulators
+﻿namespace ShinyBotHunter.Emulators
 {
     public interface IMemoryClient : IAsyncDisposable
     {

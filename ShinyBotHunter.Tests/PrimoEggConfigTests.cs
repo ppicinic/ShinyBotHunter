@@ -1,5 +1,4 @@
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests

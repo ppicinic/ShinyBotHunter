@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ShinyBotHunter;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
