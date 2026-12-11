@@ -343,7 +343,6 @@ namespace ShinyBotHunter.Service
 
         private static PokemonMetadata GetMetadata(PhasePokemonInfo pokemon, PokemonMetadataService metadataService)
         {
-            // TODO form code would be at the top as it's the most descriptive
             if(pokemon.SpeciesId != 0)
             {
                 return metadataService.GetPokemonMetadata(pokemon.SpeciesId);

@@ -1,8 +1,6 @@
 ﻿using Microsoft.ClearScript;
 using Microsoft.ClearScript.V8;
-using Microsoft.VisualBasic;
 using Newtonsoft.Json;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Service
@@ -116,13 +114,11 @@ namespace ShinyBotHunter.Service
             ");
         }
 
-        // TODO typed options
         public DamageResult GetDamageResult(int generation, string attacker, string defender, string move, dynamic options)
         {
             try
             {
                 string result = engine.Script.calculateDamage(generation, attacker, defender, move, options);
-                //Console.WriteLine(result);
                 //var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
                 var toReturn = JsonConvert.DeserializeObject<DamageResult>(result)!;
                 return toReturn;
@@ -154,7 +150,6 @@ namespace ShinyBotHunter.Service
                             attackerOpts = new
                             {
                                 level = attacker.Level,
-                                // TODO ability
                                 nature = Constant.NATURE_NAMES[attacker.Pokemon.Nature],
                                 ivs = new
                                 {

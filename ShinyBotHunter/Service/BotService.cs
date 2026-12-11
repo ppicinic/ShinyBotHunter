@@ -2,7 +2,6 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Context;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
@@ -15,8 +14,6 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
-using System.Runtime.CompilerServices;
-using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Service
 {
@@ -1459,7 +1456,6 @@ namespace ShinyBotHunter.Service
             }
             else if(eventTask is null && bot is not null)
             {
-                // TODO continue game.
                 // A hunt's entry has no bot, and is visible idle while it starts and tears down.
                 return EventRegistry.All
                     .Where(e => !e.OwnsEmulators && e.Name != "Resume")
