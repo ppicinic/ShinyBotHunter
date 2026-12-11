@@ -1174,10 +1174,6 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     return null;
                 }
-                //if (point.CameFrom.ActionNeeded != MoveAction.Surf && point.CameFrom.ActionNeeded != MoveAction.Waterfall)
-                //{
-                //    return null;
-                //}
                 if(point.Direction == Direction.Left || point.Direction == Direction.Right) // hack for walking underneath
                 {
                     point.Cost += 1 * thisCostFactor;

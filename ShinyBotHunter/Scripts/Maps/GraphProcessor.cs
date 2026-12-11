@@ -162,7 +162,6 @@ namespace ShinyBotHunter.Scripts.Maps
             sw.Start();
             Console.WriteLine($"Starting A* search for map {mapId}");
             List<int> capabilityCombinations = GetAllCapabilityMasks(mapId);
-            List<Task<List<EdgeData>>> tasks = new List<Task<List<EdgeData>>>();
             List<NodeData> nodes = maps[mapId];
             
             for(int i = 0; i < nodes.Count(); i++)
@@ -176,10 +175,6 @@ namespace ShinyBotHunter.Scripts.Maps
                     }
                 }
             }
-            //foreach(var task in tasks)
-            //{
-            //    edges.AddRange(await task);
-            //}
             sw.Stop();
             Console.WriteLine($"Completed all A* searches for map {mapId} in {(double)sw.ElapsedMilliseconds / 1000.0}s");
             return edges;

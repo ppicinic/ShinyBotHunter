@@ -87,7 +87,6 @@ namespace ShinyBotHunter.Scripts.Maps
             Dictionary<int, WarpData[]> result = new Dictionary<int, WarpData[]>();
             Dictionary<int, ObjectData[]> result2 = new Dictionary<int, ObjectData[]>();
             string[] files = Directory.GetFiles(Path.Combine(decompDir, "files", "fielddata", "eventdata", "zone_event"));
-            //Console.WriteLine(String.Join("\n", files));
             Dictionary<(int, int), WarpData> warpMap = new Dictionary<(int, int), WarpData>();
             foreach(var botMapId in forwardLookup.Keys)
             {
@@ -97,9 +96,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 foreach (var headerId in forwardLookup[botMapId])
                 {
                     string internalName = reverseLookup[headerId].InternalName;
-                    //Console.WriteLine(internalName);
                     var file = files.FirstOrDefault(x => x.Contains(internalName));
-                    //Console.WriteLine(file);
                     if(file is not null && file.Length > 0)
                     {
                         var fileData = JsonConvert.DeserializeObject<JsonEventData>(File.ReadAllText(file));
@@ -184,7 +181,6 @@ namespace ShinyBotHunter.Scripts.Maps
             var sourceFiles = Directory.GetFiles(Path.Combine(outputDir, "matrixMaps")).ToList();
             Dictionary<int, List<BoulderData>> boulderData = new Dictionary<int, List<BoulderData>>();
             sourceFiles.Sort();
-            //Console.WriteLine(String.Join("\n", sourceFiles));
             var reverseMap = JsonConvert.DeserializeObject<Dictionary<int, MapLookup>>(File.ReadAllText(Path.Combine(outputDir, "mapreverselookup.json")));
             Dictionary<int, List<int>> forwardLookup = new Dictionary<int, List<int>>();
             foreach(var (key, value) in reverseMap!)
@@ -389,8 +385,6 @@ namespace ShinyBotHunter.Scripts.Maps
 
         private void WriteMapToFile(byte[,] map, int id)
         {
-            //string json = JsonConvert.SerializeObject(map);
-            //File.WriteAllText($"D:\\Temp\\MapFiles\\{id:D4}.json", json);
             int rowCount = map.GetLength(0);
             int colCount = map.GetLength(1);
 
