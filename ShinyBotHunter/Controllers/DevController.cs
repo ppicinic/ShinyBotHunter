@@ -29,14 +29,7 @@ namespace ShinyBotHunter.Controllers
         {
             if (!locationService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await locationService.GetLocationAsync(pos));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await locationService.GetLocationAsync(pos));
         }
 
         [HttpPost("dev/macroRecord/start/{pos}")]
@@ -44,15 +37,8 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                await macroRecordingService.StartAsync(pos, ct);
-                return Ok();
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            await macroRecordingService.StartAsync(pos, ct);
+            return Ok();
         }
 
         [HttpPost("dev/macroRecord/stop/{pos}")]
@@ -61,14 +47,7 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await macroRecordingService.StopAsync(pos, request?.name ?? "RecordedMacro", ct));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await macroRecordingService.StopAsync(pos, request?.name ?? "RecordedMacro", ct));
         }
 
         [HttpGet("dev/macroRecord/status/{pos}")]
@@ -76,14 +55,7 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await macroRecordingService.GetStatusAsync(pos, ct));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await macroRecordingService.GetStatusAsync(pos, ct));
         }
     }
 }
