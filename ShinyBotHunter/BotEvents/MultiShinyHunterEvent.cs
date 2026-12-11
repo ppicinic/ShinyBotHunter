@@ -109,15 +109,7 @@ namespace ShinyBotHunter.BotEvents
                 // is this stage needed? or can the next stage do it anyway?
                 else if(gameState.State == ShinyStarterStates.HuntRestOfShinies)
                 {
-                    try
-                    {
-                        await HuntRestOfShinies(cancellationToken);
-                    }
-                    catch (Exception e)
-                    {
-                        Console.WriteLine(e.ToString());
-                        return new List<StarterPokemonData>();
-                    }
+                    await HuntRestOfShinies(cancellationToken);
                 }
             }
             return gameState.PokemonData;
@@ -134,19 +126,15 @@ namespace ShinyBotHunter.BotEvents
                 tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
                 await Task.Delay(5000);
             }
-            try
-            {
-                await Task.WhenAll(tasks);
-                gameState.State = ShinyStarterStates.HuntFirstShiny;
-                await SaveStateAsync(gameState);
-                await Task.Delay(10000);
-            }
-            catch { } // catch a user controlled cancellation
+            await Task.WhenAll(tasks);
+            gameState.State = ShinyStarterStates.HuntFirstShiny;
+            await SaveStateAsync(gameState);
+            await Task.Delay(10000);
         }
 
         private async Task HuntFirstShiny(CancellationToken cancellationToken)
         {
-            CancellationTokenSource cancellationTokenSource = new CancellationTokenSource();
+            CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             List<Task<PokemonData?>> tasks = new List<Task<PokemonData?>>();
             List<IBot> bots = new List<IBot>();
             for (int i = 0; i < maxEmulators; i++)
@@ -178,7 +166,7 @@ namespace ShinyBotHunter.BotEvents
                     await Task.Delay(20000);
                 }
             }
-            catch (OperationCanceledException) 
+            catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
             {
                 await cancellationTokenSource.CancelAsync();
                 await Task.WhenAll();

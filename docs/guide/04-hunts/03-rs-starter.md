@@ -109,7 +109,7 @@ See [Your data](../06-your-data.md) for where these are stored.
 
 See also [When something goes wrong](../07-when-something-goes-wrong.md).
 
-The log shows the first two messages after "An emulator stopped with an error:". For those two, only that one emulator stops; the rest of the wave carries on.
+The log shows the first two messages after "An emulator stopped with an error:" and the exception type, followed by the stack trace. For those two, only that one emulator stops; the rest of the wave carries on.
 
 | You see | It means | Do |
 |---|---|---|
