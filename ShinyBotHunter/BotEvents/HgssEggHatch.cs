@@ -137,43 +137,22 @@ namespace ShinyBotHunter.BotEvents
         private async Task<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor)> WaitAsync(
             string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> until, CancellationToken ct)
         {
-            var last = await ReadViewAsync(ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!until(last))
-            {
-                if (unchanged.Elapsed >= stale)
-                    throw new GameStateTimeoutException($"{waitingFor} ({Describe(last)})", last.Snapshot);
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                var next = await ReadViewAsync(ct);
-                if (next != last) unchanged.Restart();
-                last = next;
-            }
-            return last;
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadViewAsync(ct), until, stale, null, ct);
+            return matched ? last : throw new GameStateTimeoutException($"{waitingFor} ({Describe(last)})", last.Snapshot);
         }
 
         // Presses, then polls up to 1 s for the press to show; presses again at most twice more.
         private async Task PressAsync(
             string macro, string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> taken, CancellationToken ct)
         {
-            (GameSnapshot Snapshot, uint? Overlay, byte? Cursor) last = default;
-            for (int attempt = 1; attempt <= PressAttempts; attempt++)
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadViewAsync(ct), async () =>
             {
                 bot.RunMacroString(macro);
                 await bot.WaitForMacroAsync(ct);
-                Stopwatch sincePress = Stopwatch.StartNew();
-                while (true)
-                {
-                    last = await ReadViewAsync(ct);
-                    if (taken(last))
-                    {
-                        Console.WriteLine($"[EggHatch] {macro}: {Describe(last)}, {last.Snapshot}");
-                        return;
-                    }
-                    if (sincePress.Elapsed >= PressConfirm) break;
-                    await Task.Delay(Constant.PollIntervalMs, ct);
-                }
-            }
-            throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
+            }, taken, PressConfirm, PressAttempts, ct);
+            if (!matched)
+                throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
+            Console.WriteLine($"[EggHatch] {macro}: {Describe(last)}, {last.Snapshot}");
         }
 
         private static string Describe((GameSnapshot Snapshot, uint? Overlay, byte? Cursor) view) =>

@@ -13,7 +13,7 @@
     "backend R1 ShinyBotHunter/Bot/Bot.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/BattleOrchestratorEvent.cs": 3,
     "backend R1 ShinyBotHunter/BotEvents/CreateSaveEvent.cs": 2,
-    "backend R1 ShinyBotHunter/BotEvents/HgssEggHatch.cs": 3,
+    "backend R1 ShinyBotHunter/BotEvents/HgssEggHatch.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs": 4,
     "backend R1 ShinyBotHunter/BotEvents/HgssStaticEncounterEvent.cs": 4,
     "backend R1 ShinyBotHunter/BotEvents/HgssStaticStart.cs": 3,
