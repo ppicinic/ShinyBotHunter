@@ -61,8 +61,8 @@ namespace ShinyBotHunter.Tests
             {
                 Sent.Add(macro);
                 if (macro == Macro("NewGameIntroToGender")) { State = IntroToGenderEnd; return; }
-                // The yes/no state comes first; the menu waits (+0x2C = 1) only from the third read on.
-                if (macro == Macro("NewGameQuestion")) { State++; Waiting = 0; ReadsBeforeWaiting = 3; List = 0; return; }
+                // The yes/no state comes first; the menu waits (+0x2C = 1) only from the second read on.
+                if (macro == Macro("NewGameQuestion")) { State++; Waiting = 0; ReadsBeforeWaiting = 2; List = 0; return; }
                 if (macro == Macro("NewGameGenderToName")) { Open(77); return; }
                 if (macro == Macro("NewGameNameToRival")) { State = 90; Waiting = 1; List = 0; return; }
                 if (macro == Macro("NewGameRivalToBedroom")) { Field = true; return; }
