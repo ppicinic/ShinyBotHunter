@@ -116,8 +116,8 @@ None yet.
 
 ## Open
 
-- The HGSS starter hunt (`MultiShinyHunterEvent`, `ShinyStarterEvent`, `CreateSaveEvent`) has no QA scenario, and it is the first hunt in the plan's order for task 2.4 and the file with the most fixed delays. A scenario is written before its sleeps are touched, or its checks are manual runs recorded here.
-- The HGSS starter hunt's new failure path from the catches task (the post-detection catch in `ShinyStarterEvent.cs` and the linked cancel in `MultiShinyHunterEvent.HuntFirstShiny`, PR 889) is checked by reading only, because that hunt has no QA scenario.
+- The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
+- `forceShiny` in the DPPt starter scenarios races the game (#914). Until it is fixed, a red `dppt-starter-shiny` on Diamond is read from its failure message before it is counted against a change.
 
 ## Carried to Phase 3
 
@@ -134,3 +134,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: CA1031 is `error`; the allowed files and the count of 16 named under "How a rule becomes an error"; the HGSS starter hunt's new failure path added under "Open".
 - 2026-12-11: IDE0005 held at 0, named under "How a rule becomes an error" (#906).
 - 2026-12-11: the HGSS starter hunt maps to `hgss-starter-fault` (#910).
+- 2026-12-11: baseline QA results recorded; the HGSS starter hunt's failure path passed on the emulator (PR 913), so it leaves "Open"; #914 added there.
