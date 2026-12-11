@@ -46,7 +46,7 @@ Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) 
 7. **Delete, don't deprecate.** Dead code goes in the same PR that makes it dead. No `*Deprecated` files, no commented-out blocks.
 8. **Do not defend against the impossible.** No null checks, validation or retries for inputs and states this app cannot produce. Guard the real boundaries: dashboard requests, the emulator, the databases.
 9. **Concurrency is explicit.** Every shared mutable field says in a comment how it is protected. Never `lock` across an `await`; never block on async.
-10. **Errors are loud.** Catch only to add context, map to an HTTP status, or keep a loop alive with the full exception logged.
+10. **Errors are loud.** Catch only to add context, map to an HTTP status, or keep a loop alive with the full exception logged. A general catch builds only in the files `.editorconfig` sets CA1031 back to `warning` for (dispose paths and the kept loop and shutdown sites).
 11. **Size tripwire.** A bug fix over about 200 changed lines, or a task over about 10 files, stops and reports instead of continuing.
 12. **Smell words need a sentence.** `Manager`, `Helper`, `Base`, `Abstract`, `Provider`, `Strategy`, `Engine`, `Core`, `Common`, `Utils`: say why a plainer name does not fit, or rename.
 13. **Tests are plain.** Arrange, act, assert. No test base classes, fixture frameworks, builders, or a mock per interface. `FakeMemoryClient` is the model.
