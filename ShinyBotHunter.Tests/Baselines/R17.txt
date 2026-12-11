@@ -17,7 +17,7 @@ Bot.cs 11
 BotDtos.cs 30
 BotEventRunner.cs 21
 BotFactory.cs 12
-BotService.cs 194
+BotService.cs 193
 BotServiceConcurrencyTests.cs 9
 ChainBlock.cs 13
 ChainedOrchestratorEvent.cs 26
@@ -143,7 +143,7 @@ PartyReadOptions.cs 13
 PartyReadUnavailableException.cs 7
 PathfindingService.cs 48
 PathfindingTests.cs 9
-PhaseInfoService.cs 53
+PhaseInfoService.cs 52
 PhaseMetadataController.cs 33
 PhaseTarget.cs 5
 PhaseTargetTests.cs 6
@@ -155,7 +155,7 @@ PlanEvent.cs 45
 PokeApiParser.cs 1058
 PokemonData.cs 21
 PokemonMetadataService.cs 9
-PokemonPersistenceService.cs 53
+PokemonPersistenceService.cs 52
 PokemonStateReader.cs 34
 PokemonStateReaderTests.cs 15
 PostgreSQLEncounterDao.cs 12
@@ -200,7 +200,7 @@ RunEncounterEventTests.cs 36
 ServiceRegistrationTests.cs 21
 ShinyAlertService.cs 12
 ShinyStarterEvent.cs 4
-SmogonDamageService.cs 16
+SmogonDamageService.cs 13
 SmogonDamageServiceTests.cs 5
 SpinEncounterEvent.cs 21
 SpinEncounterEventTests.cs 17
