@@ -11,7 +11,9 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {
-    public class PhaseMetadataController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class PhaseMetadataController : ControllerBase
     {
         private PhaseInfoService phaseInfoService;
         private PokemonPersistenceService pokemonPersistenceService;

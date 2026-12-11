@@ -174,7 +174,7 @@ namespace ShinyBotHunter.Service
                 LogFindings(info);
                 return info;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 logger.LogWarning(ex, "Could not read ROM header from {Path}; skipping.", path);
                 return null;

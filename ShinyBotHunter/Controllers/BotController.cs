@@ -6,7 +6,9 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {
-    public class BotController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class BotController : ControllerBase
     {
         private BotService botService;
 

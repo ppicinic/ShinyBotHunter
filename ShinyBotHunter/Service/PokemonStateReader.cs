@@ -272,7 +272,7 @@ namespace ShinyBotHunter.Service
             {
                 // The battle party is only populated during a battle, so an unreadable one is an
                 // expected outcome here rather than a fault -- the caller polls.
-                Console.WriteLine($"[PokemonStateReader] Battle party unavailable: {ex.Message}");
+                Console.WriteLine($"[PokemonStateReader] Battle party unavailable.{Environment.NewLine}{ex}");
                 return null;
             }
             foreach (var block in battleBlocks)

@@ -9,7 +9,9 @@ namespace ShinyBotHunter.Controllers
     /// Dev-mode endpoints. Every action 404s unless ApplicationSettings.EnableMacroRecording is on —
     /// hiding the dashboard tab is cosmetic, this is the actual guard.
     /// </summary>
-    public class DevController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class DevController : ControllerBase
     {
         private readonly MacroRecordingService macroRecordingService;
         private readonly LocationService locationService;
