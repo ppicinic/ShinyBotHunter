@@ -1,6 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
-using ShinyBotHunter.Macro;
+﻿using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
@@ -171,7 +169,6 @@ namespace ShinyBotHunter.Service
                 LatestEncounters = cache.LatestEncounters.Reverse().ToArray(),
                 CaughtPokemons = cache.CaughtPokemon.ToArray()
             };
-            // TODO game level stuff
             foreach(var gameFileName in request.GameFileNames)
             {
                 toReturn.GameSpecificResponse.Add(gameFileName, LoadGameLevelDashboard(cache.GameLevelCache[gameFileName], gameFileName, request));

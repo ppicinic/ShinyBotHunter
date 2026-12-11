@@ -1,13 +1,11 @@
 ﻿using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord.Interactions;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
-using static System.Net.Mime.MediaTypeNames;
 using IResult = Discord.Interactions.IResult;
 
 namespace ShinyBotHunter.Service;
