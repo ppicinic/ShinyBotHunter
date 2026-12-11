@@ -131,7 +131,7 @@ namespace ShinyBotHunter.BotEvents
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
                 IBot bot = botFactory.CreateBot(context);
                 CreateSaveEvent createSave = new CreateSaveEvent(bot, context, serviceProvider);
-                tasks.Add(createSave.ExecuteAsync(new GameState()));
+                tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
                 await Task.Delay(5000);
             }
             try
@@ -155,7 +155,7 @@ namespace ShinyBotHunter.BotEvents
                 IBot bot = botFactory.CreateBot(context);
                 bots.Add(bot);
                 HgssShinyStarterEvent hgssShinyStarter = shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS);
-                tasks.Add(hgssShinyStarter.ExecuteWithResultAsync(new GameState(), cancellationTokenSource.Token));
+                tasks.Add(hgssShinyStarter.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, cancellationTokenSource.Token));
                 await Task.Delay(5000);
             }
             var pauseTasks = new List<Task<PokemonData?>>(tasks);
@@ -306,7 +306,7 @@ namespace ShinyBotHunter.BotEvents
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 IBot bot = botFactory.CreateBot(context);
                 var e = shinyStarterEventFactory.CreateEvent(bot, context.GameFlavor);
-                var pokemonData = await e.ExecuteWithResultAsync(new GameState(), token);
+                var pokemonData = await e.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
                 if (pokemonData is not null)
                 {
                     await channel.Writer.WriteAsync(new StarterPokemonData() { Game = RomHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
@@ -320,11 +320,11 @@ namespace ShinyBotHunter.BotEvents
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 IBot createBot = botFactory.CreateBot(context);
                 CreateSaveEvent saveEvent = new CreateSaveEvent(createBot, context, serviceProvider);
-                await saveEvent.ExecuteAsync(new GameState());
+                await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });
                 await Task.Delay(10000);
                 IBot shinyBot = botFactory.CreateBot(context);
                 HgssShinyStarterEvent shinyEvent = shinyStarterEventFactory.CreateEvent(shinyBot, GameFlavor.HGSS);
-                var pokemonData = await shinyEvent.ExecuteWithResultAsync(new GameState(), token);
+                var pokemonData = await shinyEvent.ExecuteWithResultAsync(new GameState { Profile = shinyBot.Profile }, token);
                 if (pokemonData is not null)
                 {
                     await Task.Delay(10000);

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
@@ -29,7 +30,7 @@ namespace ShinyBotHunter
                 return;
             }
             var builder = WebApplication.CreateBuilder();
-            builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            builder.Services.AddControllers(o => o.Filters.Add<ControllerExceptionFilter>()).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             CreateServices(builder.Services);
             var app = builder.Build();
