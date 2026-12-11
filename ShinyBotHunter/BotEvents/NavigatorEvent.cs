@@ -25,8 +25,8 @@ namespace ShinyBotHunter.BotEvents
         // running through this window -- nothing is interrupted until both reads agree.
         private const int PoisonConfirmDelayMs = 250;
 
-        // How many times a party read is retried before giving up on getting a plausible one.
-        private const int PartyReadAttempts = 3;
+        // How long a party read is retried before giving up on getting a plausible one.
+        private static readonly TimeSpan PartyReadWindow = TimeSpan.FromMilliseconds(750);
 
         // Highest HP any gen 4 pokemon can have (Blissey at level 100 is 714). Anything above this
         // means the read landed mid-rewrite.
@@ -830,14 +830,8 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task<PokemonState?> ReadValidatedPartyWithRetriesAsync(IBot bot, CancellationToken cancellationToken)
         {
-            for (int attempt = 0; attempt < PartyReadAttempts; attempt++)
-            {
-                var party = await ReadValidatedPartyAsync(bot);
-                if (party is not null)
-                    return party;
-                await Task.Delay(PoisonConfirmDelayMs, cancellationToken);
-            }
-            return null;
+            var (_, party) = await GameStateWait.TryUntilAsync(() => ReadValidatedPartyAsync(bot), p => p is not null, null, null, cancellationToken, PartyReadWindow);
+            return party;
         }
 
         /// <summary>
