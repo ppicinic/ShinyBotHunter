@@ -1,7 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Controllers;
@@ -247,11 +245,9 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Chained Encounter", PhaseName = "x" };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("HasChainedEncounter", content.Content);
+            Assert.Contains("HasChainedEncounter", ex.Message);
             // No GameState was assigned, so no event was built.
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -263,22 +259,18 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Shiny Starter Hunt", Mode = "RS" };
 
-            var result = await new BotController(service).StartTopLevelAction(args);
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartTopLevelAction(args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", content.Content);
+            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", ex.Message);
             Assert.Single(service.GetBotDashboardState());
         }
 
         [Fact]
         public async Task CancelOnMissingPosition_IsA400()
         {
-            var result = await new BotController(Build()).CancelAction(3);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(Build()).CancelAction(3));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("position 3", content.Content);
+            Assert.Contains("position 3", ex.Message);
         }
 
         [Fact]
@@ -288,21 +280,16 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Static Encounter", PhaseName = "x", StaticEncounter = "Dialga (Sinjoh Ruins)" };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("HasStaticEncounter", content.Content);
+            Assert.Contains("HasStaticEncounter", ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
         [Fact]
         public async Task UnknownTopLevelActionIs400()
         {
-            var result = await new BotController(Build()).StartTopLevelAction(new NewEventArguments { EventName = "No Such Action" });
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(Build()).StartTopLevelAction(new NewEventArguments { EventName = "No Such Action" }));
         }
 
         // A verbatim copy of Configs/SpecialEvents/SpecialEvents.json as it was when the registry

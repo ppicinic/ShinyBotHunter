@@ -24,20 +24,7 @@ namespace ShinyBotHunter.Controllers
         [HttpPost("startTopLevelAction")]
         public async Task<ActionResult<Dictionary<int, EmulatorState>>> StartTopLevelAction([FromBody] NewEventArguments args)
         {
-            try
-            {
-                return Ok(await botService.ExecuteNewBotOrSpecialEvent(args));
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FileNotFoundException)
-            {
-                // The same mapping as StartAction: a refused request comes back as its message alone.
-                return new ContentResult
-                {
-                    StatusCode = StatusCodes.Status400BadRequest,
-                    Content = ex.Message,
-                    ContentType = "text/plain",
-                };
-            }
+            return Ok(await botService.ExecuteNewBotOrSpecialEvent(args));
         }
 
         [HttpGet("bot/getDashboardState")]
@@ -76,42 +63,13 @@ namespace ShinyBotHunter.Controllers
         [HttpPost("bot/startAction/{pos}")]
         public async Task<ActionResult<Dictionary<int, EmulatorState>>> StartAction(int pos, [FromBody] NewEventArguments args)
         {
-            try
-            {
-                return Ok(await botService.ExecuteEvent(pos, args));
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FileNotFoundException)
-            {
-                // These are the "you asked for something that cannot work" cases -- bad arguments, an
-                // unmeasured config value, a full party. The dashboard shows the response body
-                // verbatim, so return the message alone rather than letting it become a 500 carrying
-                // the whole developer exception page. Anything else still surfaces as a 500, because
-                // an unexpected exception is a bug and should look like one.
-                return new ContentResult
-                {
-                    StatusCode = StatusCodes.Status400BadRequest,
-                    Content = ex.Message,
-                    ContentType = "text/plain",
-                };
-            }
+            return Ok(await botService.ExecuteEvent(pos, args));
         }
 
         [HttpPost("bot/cancelAction")]
         public async Task<ActionResult<Dictionary<int, EmulatorState>>> CancelAction([FromBody] int pos)
         {
-            try
-            {
-                return Ok(await botService.CancelBotOrEventAsync(pos));
-            }
-            catch (ArgumentException ex)
-            {
-                return new ContentResult
-                {
-                    StatusCode = StatusCodes.Status400BadRequest,
-                    Content = ex.Message,
-                    ContentType = "text/plain",
-                };
-            }
+            return Ok(await botService.CancelBotOrEventAsync(pos));
         }
     }
 }
