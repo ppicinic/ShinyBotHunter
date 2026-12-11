@@ -1,5 +1,4 @@
-﻿using Discord;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;

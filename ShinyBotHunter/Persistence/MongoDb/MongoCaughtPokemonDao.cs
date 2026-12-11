@@ -4,7 +4,6 @@ using MongoDB.Driver;
 using MongoDB.Driver.Linq;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Persistence.MongoDb
