@@ -328,6 +328,17 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task Turn_AnotherFacing_StopsWithoutASecondPress()
+        {
+            Game game = new(FacingDown, [At(Free) with { Facing = Direction.Left }]);
+
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+
+            Assert.Equal("The turn to face up left the player on map 522, tile (16, 14), facing left.", stop);
+            Assert.Equal([Up], game.Macros);
+        }
+
+        [Fact]
         public async Task Turn_ThreeDroppedPresses_StopNamesWhatWasRead()
         {
             Game game = new(FacingDown);

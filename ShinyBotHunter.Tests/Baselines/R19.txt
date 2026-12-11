@@ -318,7 +318,6 @@ R19 legacy HgssShinyStarterEvent -> PokemonPersistenceService
 R19 legacy HgssShinyStarterEventFactory -> IBot
 R19 legacy HgssShinyStarterEventFactory -> PokemonPersistenceService
 R19 legacy HgssStaticEncounterEvent -> BotService
-R19 legacy HgssStaticEncounterEvent -> Constant
 R19 legacy HgssStaticEncounterEvent -> HgssPointerService
 R19 legacy HgssStaticEncounterEvent -> IBot
 R19 legacy HgssStaticEncounterEvent -> Overworld
@@ -326,7 +325,6 @@ R19 legacy HgssStaticEncounterEvent -> PokemonPersistenceService
 R19 legacy HgssStaticEncounterEvent -> PokemonState
 R19 legacy HgssStaticEncounterEvent -> PokemonStateReader
 R19 legacy HgssStaticEncounterEvent -> ShinyAlertService
-R19 legacy HgssStaticStart -> Constant
 R19 legacy HgssStaticStart -> HgssPointerService
 R19 legacy HgssStaticStart -> IBot
 R19 legacy HgssStaticStart.SaveRead -> HgssPointerService

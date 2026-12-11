@@ -229,18 +229,7 @@ namespace ShinyBotHunter.BotEvents
                 return "no walk (already on the anchor)";
             }
             bot.RunMacroString(macro);
-            (short X, short Y) tile = await bot.Overworld.GetPositionAsync(ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (tile != (location.Anchor.X, location.Anchor.Y) && unchanged.Elapsed < stale)
-            {
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                (short X, short Y) now = await bot.Overworld.GetPositionAsync(ct);
-                if (now != tile)
-                {
-                    unchanged.Restart();
-                }
-                tile = now;
-            }
+            await GameStateWait.TryUntilAsync(() => bot.Overworld.GetPositionAsync(ct), t => t == (location.Anchor.X, location.Anchor.Y), stale, null, ct);
             bot.ClearMacro();
             return $"the walk {macro}";
         }
