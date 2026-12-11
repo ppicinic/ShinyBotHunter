@@ -20,7 +20,7 @@ const STILL_RECORDED = /Shiny (\S+) found on (\S+), but the emulator failed whil
 const ANCHOR = 0x21d4158
 const PREVIEW = 0x1bc00
 const STARTERS = [152, 155, 158]
-const OWN_ROM = /^(\d+)\|.*[\\/](0-(?:HG|SS)-Starter\d*)\.nds"?\s*$/
+const OWN_ROM = /^(\d+)\|.*[\\/](0-(?:HG|SS)-Starter\d*)\.nds"(?:\s|$)/
 
 const ours = (file: string): boolean => file.startsWith(HG) || file.startsWith(SS)
 const saveRamDir = (): string => path.join(config().bizHawkDir, 'NDS', 'SaveRAM')
@@ -118,11 +118,18 @@ async function forceTotodile(from: number): Promise<{ oldPid: number; newPid: nu
   return { oldPid: mon.pid, newPid }
 }
 
+const frame: Frame = { backend: null, app: null }
+let stopFollowing = async (): Promise<void> => undefined
+let mine = false
+
+test.afterEach(async () => {
+  await stopFollowing()
+  if (mine) await cleanUp(frame)
+  else step('teardown: the run refused before staging; nothing of this run to remove')
+})
+
 test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, and a find whose save is killed stays recorded', async () => {
   test.setTimeout(40 * MINUTE)
-  const frame: Frame = { backend: null, app: null }
-  let stopFollowing = async (): Promise<void> => undefined
-  let mine = false
   const launched = new Set<number>()
   const seeOwn = (): { pid: number; rom: string }[] => {
     const own = ownEmuHawks()
@@ -133,10 +140,15 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
   assertLocalStores()
   try {
     expect(emuHawkRunning(), 'an EmuHawk is already running; close every EmuHawk first').toBe(false)
+    const answering = await rest('GET', 'getAllGames').then(() => true, () => false)
+    expect(answering, 'something already answers on localhost:5000: a backend started before staging would list ROMs without this run\'s bases; stop it first').toBe(false)
     const n = dsEmulators()
+    if (stateDoc()) {
+      throw new Error(`refusing to start: the local Mongo holds a PhaseStates document ${STATE}. It is probably the owner's own HGSS starter hunt state: ` +
+        'do NOT delete it to make this scenario run; ask the owner what to do with it')
+    }
     const leftovers = [
       ...ownFiles(),
-      ...(stateDoc() ? [`a PhaseStates document ${STATE} in the local Mongo (an HGSS starter hunt state; this scenario never moves one)`] : []),
       ...(caughtCount() > 0 ? ['CaughtPokemon documents whose GameFileName starts with 0-HG-Starter or 0-SS-Starter'] : []),
       ...(rowCount() > 0 ? [`Postgres encounters rows whose GameFileName starts with ${HG} or ${SS}`] : [])
     ]
@@ -183,6 +195,9 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
       return roms.size === n && spids >= 3 * n ? spids : null
     }, [2000])
     step(`stage 1 running: ${launched.size} EmuHawks`)
+    const running = seeOwn()
+    step(`own EmuHawks before the kill: ${JSON.stringify(running)}`)
+    expect(running.length, `own EmuHawks found by command line before the first kill (the backend launches ${n})`).toBe(n)
     const run1 = backendLog().length
     killOwn(`${HG}2`)
     const crashAt = await until('the crash line', 2 * MINUTE, () => {
@@ -222,6 +237,10 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
     }))!
     step(`logged: ${recorded[0]}`)
     expect([recorded[1].toLowerCase(), recorded[2]], 'the still-recorded line').toEqual(['totodile', `${HG}1`])
+    await until('PhaseStates State 3 with the find, before Cancel (the hunt then waits for its emulators and pauses 20 s)', 2 * MINUTE, () => {
+      failOnCrash(run2.from)
+      return stateDoc()?.State === 3 ? 3 : null
+    }, [500])
     await cancelHunt(run2.card)
     await until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
     step(`run 2 launched ${launched.size} EmuHawks`)
@@ -246,9 +265,6 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
   } catch (e) {
     step(`FAILED: ${(e as Error).message.split('\n')[0]}`)
     throw e
-  } finally {
-    await stopFollowing()
-    if (mine) await cleanUp(frame)
   }
 })
 
@@ -281,5 +297,9 @@ async function cleanUp(frame: Frame): Promise<void> {
   } catch (e) {
     left.push(`database cleanup: ${(e as Error).message}`)
   }
-  step(left.length > 0 ? `teardown: LEFT BEHIND, remove by hand: ${left.join('; ')}` : 'teardown: nothing left behind')
+  if (left.length > 0) {
+    step(`teardown: LEFT BEHIND, remove by hand: ${left.join('; ')}`)
+    throw new Error(`teardown left behind: ${left.join('; ')}`)
+  }
+  step('teardown: nothing left behind')
 }
