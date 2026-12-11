@@ -23,7 +23,6 @@
     "backend R1 ShinyBotHunter/BotEvents/NavigatorEvent.cs": 7,
     "backend R1 ShinyBotHunter/BotEvents/OrchestratorEvent.cs": 2,
     "backend R1 ShinyBotHunter/BotEvents/PlanEvent.cs": 1,
-    "backend R1 ShinyBotHunter/BotEvents/RsBattleEvent.cs": 1,
     "backend R1 ShinyBotHunter/BotEvents/RsNavigatorEvent.cs": 2,
     "backend R1 ShinyBotHunter/BotEvents/ShinyStarterEvent.cs": 6,
     "backend R1 ShinyBotHunter/BotEvents/StarterHuntEvent.cs": 2,

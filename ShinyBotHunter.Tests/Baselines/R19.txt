@@ -538,7 +538,6 @@ R19 legacy RouteSearch -> BoulderData
 R19 legacy RouteSearch -> Constant
 R19 legacy RouteSearch -> IPointerService
 R19 legacy RsBattleEvent -> BattlePokemon
-R19 legacy RsBattleEvent -> Constant
 R19 legacy RsBattleEvent -> IBot
 R19 legacy RsBattleEvent -> LegalityResult
 R19 legacy RsBattleEvent -> LegalityService
