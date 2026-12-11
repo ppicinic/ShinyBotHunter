@@ -169,6 +169,7 @@ None yet.
 - A cancel with the Discord move question open does not complete (`hgss-route33-train`, PR 928's run). The owner ruled it a non-case on 2026-12-11: the operator never cancels there. #935 is closed as not planned and nothing changes in the code; no scenario cancels while the question is open.
 - `LevelUpFlow`'s move-question path is unjudged: no scenario that reaches it passes unattended. Task 2.8 decides between a Discord read helper and the spec answering the question as the operator's click does.
 - `dppt-starter-shiny` (pt) failed once in four runs on PR 945: after the hunt parked the shiny, the scenario's battle playback read `NoEmulator` (`dppt-starter.ts`, "the parked emulator does not answer"). The backend log shows no error. Not traced; a second occurrence gets an issue.
+- Paths changed in wave C with no scenario, so the end-of-plan regression list shows them as gaps: the battle switch (`BattleOrchestratorEvent.WaitForSwitchAsync`, PR 943), the Togepi egg hunt (PRs 921, 938), the Primo egg walks through the navigator's converted loops (PR 944). Each was a pause-only change with its unit tests unchanged.
 - `PokemonStateReader.cs`'s two R1 sites are carried into the Phase 4 spec as a named item on task 4.4.
 
 ## Carried to Phase 3
@@ -193,3 +194,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: the cancel hang traced to the Discord wait (#935); `LevelUpFlow` listed as unjudged.
 - 2026-12-11: PRs 937, 938 and 939 merged and their runs recorded; R1 at 97 in 28 files; `LevelUpFlow`'s hold lifted for the free-slot path; the five saves built; the cancel with an open move question ruled a non-case (#935 closed).
 - 2026-12-11: PRs 943, 944 and 945 merged and their runs recorded; R1 at 85 in 25 files; the loops left out of the poll conversions listed; one `NoEmulator` read in `dppt-starter-shiny` (pt) added to "Open".
+- 2026-12-11: the wave C paths with no scenario listed under "Open".
