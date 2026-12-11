@@ -231,7 +231,7 @@ There is no backend-for-frontend layer and, per [principle 2.3](../engineering-p
 ## 10. Cross-cutting
 
 - **Logging:** `Console.WriteLine` for most output, `ILogger` for the three supervised background loops (`BackgroundLoop.RunSupervisedAsync`), which log a fault with the full exception and restart. Fine for a console-hosted tool.
-- **Error handling:** controllers mostly let exceptions become 500s; `PhaseMetadataController`'s `phaseinfo` routes answer 404 only for an unknown phase, and it maps a save naming an unknown location, a refused seed and refused plan writes to 400 with the reason.
+- **Error handling:** every controller action goes through `ControllerExceptionFilter`. `ArgumentException`, `InvalidOperationException` and `FileNotFoundException` become a `text/plain` 400 holding the message, logged at Warning with the exception; any other exception is logged at Error with the exception and becomes an empty 500. A 404 is a bare `NotFound()`.
 - **Config:** one `ApplicationSettings` class.
 - **Testing:** hermetic unit tests, no emulator in the loop; see review section 3.
 
