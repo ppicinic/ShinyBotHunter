@@ -1,6 +1,4 @@
-﻿using System.Net.Http;
-
-namespace ShinyBotHunter.Emulators
+﻿namespace ShinyBotHunter.Emulators
 {
     /// <summary>
     /// Base for the HTTP-based emulator clients. Holds a shared <see cref="HttpClient"/>

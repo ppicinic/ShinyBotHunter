@@ -7,6 +7,7 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -167,7 +168,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     await tell(NotFemaleSentence(starter, entry));
                 }
-                catch (Exception ex)
+                catch (ChannelClosedException ex)
                 {
                     Console.WriteLine($"[StarterHunt] The not-female message was not sent; resetting anyway.{Environment.NewLine}{ex}");
                 }
@@ -266,7 +267,7 @@ namespace ShinyBotHunter.BotEvents
                     await steps.AfterLaunchAsync(cancellationToken);
                     return;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                 {
                     lastProblem = ex.Message;
                 }
@@ -363,7 +364,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
             {
                 return $"unavailable ({ex.Message})";
             }

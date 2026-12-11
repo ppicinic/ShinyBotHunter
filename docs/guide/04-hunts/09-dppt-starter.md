@@ -154,7 +154,7 @@ See [Your data](../06-your-data.md) for where these are stored.
 
 See also [When something goes wrong](../07-when-something-goes-wrong.md).
 
-The log shows these messages after "An emulator stopped with an error:". The bot closes that one emulator without resetting it; the rest of the wave carries on. If every emulator of a wave stops, the hunt moves on to the next starter in the queue, and the starter that stopped is not marked as done.
+The log shows these messages after "An emulator stopped with an error:" and the exception type, followed by the stack trace. The bot closes that one emulator without resetting it; the rest of the wave carries on. If every emulator of a wave stops, the hunt moves on to the next starter in the queue, and the starter that stopped is not marked as done.
 
 | You see | It means | Do |
 |---|---|---|

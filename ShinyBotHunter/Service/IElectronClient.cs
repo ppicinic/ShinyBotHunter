@@ -2,7 +2,6 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Pokemon;
 using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Service
