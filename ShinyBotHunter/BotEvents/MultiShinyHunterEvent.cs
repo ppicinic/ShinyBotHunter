@@ -166,7 +166,7 @@ namespace ShinyBotHunter.BotEvents
                     await Task.Delay(20000);
                 }
             }
-            catch (OperationCanceledException) 
+            catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
             {
                 await cancellationTokenSource.CancelAsync();
                 await Task.WhenAll();
