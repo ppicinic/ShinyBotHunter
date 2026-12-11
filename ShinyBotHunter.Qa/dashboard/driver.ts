@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+import { localStoreHosts } from './local-stores'
 
 export const repoDir = path.resolve(__dirname, '..', '..')
 export const dashboardDir = path.join(repoDir, 'PokemonDashboard')
@@ -21,6 +22,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 // --- backend ---------------------------------------------------------------------------------------
 
 export async function startBackend(): Promise<ChildProcess> {
+  localStoreHosts()
   const log = fs.openSync(path.join(runDir, 'backend.log'), 'w')
   const proc = spawn('dotnet', ['run', '-c', 'Debug'], { cwd: path.join(repoDir, 'ShinyBotHunter'), stdio: ['pipe', log, log] })
   const deadline = Date.now() + 4 * 60 * 1000

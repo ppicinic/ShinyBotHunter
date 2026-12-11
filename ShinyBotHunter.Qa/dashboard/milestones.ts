@@ -14,6 +14,7 @@ import {
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
+import { localStoreHosts } from './local-stores'
 import { dashboardState, RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
 import { API, backendLog, CRASHED, MINUTE, readTile, saveOf, settings, sha256, slotAddr, type Frame } from './static'
@@ -71,11 +72,7 @@ export function config(): NonNullable<typeof cached> {
 
 /** qa-automation NFR-4: fails unless the backend's Mongo and Postgres are on this PC (192.168.1.4 is production). Call it first. */
 export function assertLocalStores(): void {
-  const { mongoUri, pg } = config()
-  const hosts = { Mongo: new URL(mongoUri).hostname, Postgres: pg.PGHOST ?? '' }
-  for (const [store, host] of Object.entries(hosts)) {
-    if (host !== 'localhost' && host !== '127.0.0.1') throw new Error(`the backend's ${store} is on "${host}", not localhost; refusing to run`)
-  }
+  const hosts = localStoreHosts()
   made.local = true
   step(`stores are local: ${JSON.stringify(hosts)}`)
 }
