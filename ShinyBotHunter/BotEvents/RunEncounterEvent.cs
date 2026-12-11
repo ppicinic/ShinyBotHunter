@@ -73,7 +73,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Run] {SpinEncounterEvent.NotAWildBattle} {ex.Message}");
+                    Console.WriteLine($"[Run] {SpinEncounterEvent.NotAWildBattle} {ex}");
                     battle = false;
                 }
                 finally
@@ -94,7 +94,7 @@ namespace ShinyBotHunter.BotEvents
                     }
                     catch (GameStateTimeoutException ex)
                     {
-                        Console.WriteLine($"[Run] The Repel message did not close. {ex.Message}");
+                        Console.WriteLine($"[Run] The Repel message did not close. {ex}");
                         state.SwapState(EventState.Waiting);
                         return state;
                     }

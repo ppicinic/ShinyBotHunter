@@ -74,7 +74,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (GameStateTimeoutException ex)
             {
-                Console.WriteLine($"[Spin] {NotAWildBattle} {ex.Message}");
+                Console.WriteLine($"[Spin] {NotAWildBattle} {ex}");
                 battle = false;
             }
             finally

@@ -5,6 +5,7 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
@@ -956,11 +957,11 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = TrainerBot(memory, walk);
             GameState state = Returning(bot, (474, 294), (471, 292));
 
-            string log = await NavigateLogged(new NavigatorEvent(new PokemonStateReader(), _ => throw new InvalidOperationException("the queue is closed")), state);
+            string log = await NavigateLogged(new NavigatorEvent(new PokemonStateReader(), _ => throw new ChannelClosedException("the queue is closed")), state);
 
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
             Assert.True(state.StoppedForTrainer);
-            Assert.Contains($"[Navigator] The trainer stop's message was not sent: {TrainerSentence}{Environment.NewLine}System.InvalidOperationException: the queue is closed", log);
+            Assert.Contains($"[Navigator] The trainer stop's message was not sent: {TrainerSentence}{Environment.NewLine}System.Threading.Channels.ChannelClosedException: the queue is closed", log);
         }
     }
 }

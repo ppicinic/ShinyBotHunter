@@ -8,6 +8,7 @@ using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Diagnostics;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -596,7 +597,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 await notifyStop(sentence);
             }
-            catch (Exception ex)
+            catch (ChannelClosedException ex)
             {
                 Console.WriteLine($"[Navigator] The trainer stop's message was not sent: {sentence}{Environment.NewLine}{ex}");
             }
@@ -825,7 +826,7 @@ namespace ShinyBotHunter.BotEvents
             catch (PartyReadUnavailableException ex)
             {
                 // The emulator already retried per frame and gave up. Nothing to add by retrying here.
-                Console.WriteLine($"[Navigator] Party read unavailable: {ex.Message}");
+                Console.WriteLine($"[Navigator] Party read unavailable: {ex}");
                 return null;
             }
             for (int i = 0; i < party.PartySize; i++)
