@@ -4,11 +4,9 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
@@ -388,20 +386,13 @@ namespace ShinyBotHunter.BotEvents
                 new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.EnemyCount], 1),
                 new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.Enemy], bot.Addresses.PartyPokemonSize),
             ];
-            ChainBlockResult[] foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-            while (foe[0].Status != ChainBlockStatus.Ok || foe[0].Bytes[0] == 0)
+            await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
+                f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
+            var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
             {
-                await Task.Delay(Constant.PollIntervalMs);
-                foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-            }
-
-            PokemonData? pokemon = foe[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(foe[1].Bytes) : null;
-            while (pokemon is null || pokemon.IsCorrupt)
-            {
-                await Task.Delay(Constant.PollIntervalMs);
-                foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-                pokemon = foe[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(foe[1].Bytes) : null;
-            }
+                ChainBlockResult[] f = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
+                return f[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(f[1].Bytes) : null;
+            }, p => p is not null && !p.IsCorrupt, null, null, ct);
 
 
             // tap B until battle menu
