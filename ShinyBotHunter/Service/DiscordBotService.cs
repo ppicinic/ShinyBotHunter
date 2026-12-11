@@ -30,6 +30,8 @@ public sealed class DiscordBotService
     private ulong newMoveChannelId;
     private PokemonMetadataService metadataService;
     private Channel<DiscordMessage> messageQueue = Channel.CreateUnbounded<DiscordMessage>();
+    // Cancelled once, by StopAsync; CancellationTokenSource is thread-safe.
+    private readonly CancellationTokenSource _stopping = new();
 
     public DiscordBotService(
         DiscordSocketClient client,
@@ -259,9 +261,28 @@ public sealed class DiscordBotService
             {
                 continue; // skip this message
             }
-            while(_client.ConnectionState != ConnectionState.Connected)
+            var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task OnConnected()
             {
-                await Task.Delay(1000);
+                connected.TrySetResult();
+                return Task.CompletedTask;
+            }
+            _client.Connected += OnConnected;
+            try
+            {
+                if (_client.ConnectionState != ConnectionState.Connected)
+                {
+                    await connected.Task.WaitAsync(_stopping.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogWarning("Discord is not connected at shutdown (state {ConnectionState}); dropping message: {Message}", _client.ConnectionState, message.StringMessage ?? message.EmbedMessage?.Title);
+                continue;
+            }
+            finally
+            {
+                _client.Connected -= OnConnected;
             }
             var channel = _client.GetGuild(message.GuildId.Value).GetTextChannel(message.ChannelId.Value);
             if (message.EmbedMessage is not null)
@@ -331,6 +352,7 @@ public sealed class DiscordBotService
     public async Task StopAsync()
     {
         messageQueue.Writer.TryComplete();
+        _stopping.Cancel();
         await messageQueue.Reader.Completion;
         try
         {
