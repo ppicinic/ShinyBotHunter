@@ -256,28 +256,29 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         private async Task WaitUntilEmulatorReadyAsync(CancellationToken cancellationToken)
         {
-            DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.LaunchReadyTimeoutMs);
             string lastProblem = "no attempt completed";
 
-            while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
+            var (answered, _) = await GameStateWait.TryUntilAsync(async () =>
             {
                 try
                 {
                     await bot.ReadUShortAsync(bot.Addresses.Anchor);
-                    await steps.AfterLaunchAsync(cancellationToken);
-                    return;
+                    return true;
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                 {
                     lastProblem = ex.Message;
+                    return false;
                 }
+            }, a => a, stale: null, changed: null, cancellationToken, TimeSpan.FromMilliseconds(config.LaunchReadyTimeoutMs));
 
-                await Task.Delay(config.BattlePollIntervalMs, cancellationToken);
+            if (!answered)
+            {
+                throw new TimeoutException(
+                    $"Emulator for {entry.RecordingName} was not responding {config.LaunchReadyTimeoutMs}ms after " +
+                    $"launch, so no macro was sent ({lastProblem}).");
             }
-
-            throw new TimeoutException(
-                $"Emulator for {entry.RecordingName} was not responding {config.LaunchReadyTimeoutMs}ms after " +
-                $"launch, so no macro was sent ({lastProblem}).");
+            await steps.AfterLaunchAsync(cancellationToken);
         }
 
         /// <summary>
@@ -294,10 +295,9 @@ namespace ShinyBotHunter.BotEvents
         /// <returns>The starter. Never returns without one; it throws instead.</returns>
         private async Task<PokemonData> ReadStarterAsync(CancellationToken cancellationToken)
         {
-            DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.StarterReadTimeoutMs);
             string lastProblem = "no attempt completed";
 
-            while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
+            var (_, starter) = await GameStateWait.TryUntilAsync<PokemonData?>(async () =>
             {
                 try
                 {
@@ -323,8 +323,12 @@ namespace ShinyBotHunter.BotEvents
                 {
                     lastProblem = ex.Message;
                 }
+                return null;
+            }, p => p is not null, stale: null, changed: null, cancellationToken, TimeSpan.FromMilliseconds(config.StarterReadTimeoutMs));
 
-                await Task.Delay(config.StarterReadPollIntervalMs, cancellationToken);
+            if (starter is not null)
+            {
+                return starter;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
