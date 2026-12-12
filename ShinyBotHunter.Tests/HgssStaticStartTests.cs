@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -139,6 +140,16 @@ namespace ShinyBotHunter.Tests
             // Each A at the question it answers, not at the transients 5 and 2 between them.
             Assert.Equal(App(Menu(7), 4), game.Presses[1].At);
             Assert.Equal(App(Menu(7), 7), game.Presses[2].At);
+        }
+
+        [Fact]
+        public async Task ProfileSaveGame_IsTheGatedSave()
+        {
+            Game game = new(Field, AfterTouch, AfterFirstA, AfterSecondA, AfterB);
+
+            await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
+
+            Assert.Equal([Touch, A, A, B], game.Macros);
         }
 
         [Fact]

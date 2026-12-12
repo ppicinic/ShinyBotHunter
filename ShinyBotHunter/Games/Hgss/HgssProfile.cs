@@ -56,8 +56,11 @@ namespace ShinyBotHunter.Games.Hgss
             createBattleEvent: provider => provider.GetRequiredService<BattleOrchestratorEvent>(),
             saveGame: async (provider, bot) =>
             {
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SaveGame"));
-                await bot.WaitForMacroAsync();
+                var (_, stop) = await HgssStaticStart.SaveAsync(bot, Table, HgssStaticStart.Stale, HgssStaticStart.WriteStale, CancellationToken.None);
+                if (stop is not null)
+                {
+                    throw new InvalidOperationException($"{bot.GameFileName}: the save after the catch stopped. {stop} The Pokémon is caught, but its save was not confirmed and the catch is not recorded. The emulator is left open; save it by hand before closing anything.");
+                }
             },
             createNavigatorEvent: provider => provider.GetRequiredService<NavigatorEvent>(),
             isPickupMember: member => member.Ability == AbilityPickup,

@@ -3,7 +3,7 @@
     "Written by Scripts/ci-local.ps1 -UpdateBaseline, which keeps these notes. A count may only fall; lower it in the PR that removes a warning.",
     "Keys: <project> <rule> is a total; backend R1 <file> and backend R2 <file> are per file, and a file not listed has a limit of 0. CA1031 is R3; no-restricted-syntax is R8 in dashboard and R15 in qa.",
     "R1 allowed sites, 8 calls: ShinyBotHunter/Games/GameStateWait.cs, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs, ShinyBotHunter/Emulators/Dolphin/DolphinLauncher.cs. Emulators/BizHawkClientBase.cs, Dolphin/BonusDisc.cs, Dolphin/DolphinGbaWindow.cs and Dolphin/DolphinPad.cs wait on plan task 2.4. Every other R1 entry is a violation.",
-    "R2 allowed sites, 19 calls: ShinyBotHunter/Bot/Bot.cs, ShinyBotHunter/Games/Dppt/DpptNewGame.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/HgssProfile.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs. Every other R2 entry is a violation.",
+    "R2 allowed sites, 18 calls: ShinyBotHunter/Bot/Bot.cs, ShinyBotHunter/Games/Dppt/DpptNewGame.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs. Every other R2 entry is a violation.",
     "R1 counts every Task.Delay and Thread.Sleep call the analyzer reports (118 on 2026-12-10), including poll pauses and infinite waits. Finding F7 in the plan, about 56, counted fewer kinds of call; the ratchet uses the analyzer count."
   ],
   "counts": {
@@ -54,7 +54,6 @@
     "backend R2 ShinyBotHunter/Games/Dppt/DpptNewGame.cs": 3,
     "backend R2 ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs": 8,
     "backend R2 ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs": 1,
-    "backend R2 ShinyBotHunter/Games/Hgss/HgssProfile.cs": 1,
     "backend R2 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 2,
     "backend R2 ShinyBotHunter/Service/BotService.cs": 1,
     "backend R2 ShinyBotHunter/Service/RsStartMenuService.cs": 3,
