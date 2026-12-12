@@ -1,8 +1,10 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service;
+using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
@@ -21,12 +23,12 @@ namespace ShinyBotHunter.Tests
 
         public void Dispose() => File.Delete(file);
 
-        private static (RsStarterHuntSteps Steps, FakeBot Bot) Steps(int battleWaitTimeoutMs)
+        private static (RsStarterHuntSteps Steps, FakeBot Bot) Steps(int battleWaitTimeoutMs, Func<GameProfile, FakeBot>? makeBot = null)
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
             config.BattleWaitTimeoutMs = battleWaitTimeoutMs;
             var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
-            var bot = new FakeBot(Task.CompletedTask, profile);
+            var bot = makeBot?.Invoke(profile) ?? new FakeBot(Task.CompletedTask, profile);
             var entry = new StarterHuntEntry("copy", "Treecko", "copy", false, "phase");
             return (new RsStarterHuntSteps(bot, entry, config, new RsStartMenuService()), bot);
         }
@@ -88,6 +90,68 @@ namespace ShinyBotHunter.Tests
             Assert.False(matched);
             Assert.Contains("block 0x0000 [2,", last);
             Assert.Contains("block 0xE000 [3,", last);
+        }
+
+        private static Func<uint, int, byte[]> StartMenuOnSave(GameProfile profile)
+        {
+            var pointers = (RsPointerService)profile.Addresses(null, 1);
+            return (address, length) =>
+                address == pointers.StartMenuCursorPos ? [5]
+                : address == pointers.StartMenuActionCount ? [7]
+                : address == pointers.StartMenuActions ? [0, 1, 2, 3, 4, 5, 6, 0, 0, 0]
+                : new byte[length];
+        }
+
+        private static byte[] NewerSave()
+        {
+            byte[] save = Gen3SaveFileTests.CompleteSave();
+            foreach (var section in Gen3SaveFile.ReadSections(save, 0x0000))
+            {
+                BitConverter.GetBytes(4u).CopyTo(save, section.Offset + 0xFFC);
+            }
+            return save;
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_NoNewerBlock_RefusesNamingTheCountersAndNeverResets()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Contains("above counter 3", ex.Message);
+            Assert.Contains("block 0xE000 [3,", ex.Message);
+            Assert.Contains("still on the emulator", ex.Message);
+            Assert.Equal(["T.Start", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+            Assert.False(bot.Disposed);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_NewerBlockAfterTheSave_Returns()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            string saveGame = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame");
+            var events = new List<string>();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Memory = StartMenuOnSave(profile),
+                Pressed = events.Add,
+                Flushed = () =>
+                {
+                    if (events.Contains(saveGame))
+                    {
+                        File.WriteAllBytes(file, NewerSave());
+                    }
+                    events.Add("flush");
+                    return Task.CompletedTask;
+                },
+            });
+
+            await steps.SaveAfterShinyAsync(file, TimeSpan.FromSeconds(10), CancellationToken.None);
+
+            Assert.Equal(["flush", "T.Start"], events.Take(2));
         }
     }
 }

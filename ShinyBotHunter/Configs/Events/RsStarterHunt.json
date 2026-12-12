@@ -53,9 +53,6 @@
   // Settling time after a soft reset before the continue macro is sent.
   "SoftResetSettleMs": 4000,
 
-  // Safety pause after saving, so SaveRAM is flushed before anything closes the emulator.
-  "SaveSettleMs": 10000,
-
   // How long to keep trying to read the starter after the battle begins. The battle flag turns on
   // before the pokemon is out of its ball, so early reads legitimately fail and are retried; this is
   // the budget for the game to settle, not an expected wait.

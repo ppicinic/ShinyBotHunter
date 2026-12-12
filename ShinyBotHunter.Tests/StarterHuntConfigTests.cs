@@ -133,7 +133,7 @@ namespace ShinyBotHunter.Tests
             HashSet<string> keys = TopLevelKeys(StarterHuntConfig.PathFor(flavor));
 
             Assert.Subset(rsKeys, keys);
-            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe", "SoftResetSettleMs", "LaunchSettleMs", "SaveSettleMs" })
+            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe", "SoftResetSettleMs", "LaunchSettleMs" })
             {
                 Assert.DoesNotContain(dropped, keys);
             }

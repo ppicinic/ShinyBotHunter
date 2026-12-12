@@ -68,7 +68,6 @@ namespace ShinyBotHunter.BotEvents
         /// <summary>Settle after the emulator responds, covering the rest of the boot.</summary>
         public int LaunchSettleMs { get; set; } = 5000;
         public int SoftResetSettleMs { get; set; } = 4000;
-        public int SaveSettleMs { get; set; } = 10000;
 
         /// <summary>
         /// How long to keep trying to read the starter after the battle begins. The battle flag turns
@@ -137,7 +136,6 @@ namespace ShinyBotHunter.BotEvents
                 throw new InvalidOperationException($"{path}: SaveTrainerIdRetries cannot be negative.");
             }
             Positive(SoftResetSettleMs, nameof(SoftResetSettleMs));
-            Positive(SaveSettleMs, nameof(SaveSettleMs));
             Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
             Positive(StarterReadPollIntervalMs, nameof(StarterReadPollIntervalMs));
             if (StarterReadPollIntervalMs > StarterReadTimeoutMs)
