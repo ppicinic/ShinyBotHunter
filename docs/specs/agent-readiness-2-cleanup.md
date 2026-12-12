@@ -162,7 +162,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - **`rs-nav-heal-return`**: a failure on a timing PR gets three reruns with the numbers reported.
 
 - **First fixed sleep: the Ruby and Sapphire save settle (#947).** Measured on the emulator on 2026-12-12, from the last A of the save presses to a block with 14 valid sections above the old counter: 4.9 to 5.0 s on an existing game (three saves, flush every 250 ms; 5.2 s polled every 1 s) and 4.9 to 5.0 s on a fresh game (five boots). Flushing during the write changes nothing. The field lock clears 1 to 2 s after the block with no press. The bot waits 21.6 s after that A today on the catch and shiny saves (`W.695` in `SaveGame`, then `SaveSettleMs`) and 18.5 s on the new save (`W.508`, then `SaveSettleMs`). #947 replaces `SaveSettleMs` with the file gate and removes `W.508`; `W.695` stays, shared with Wishmaker. Baselines on `6249e4d`: `rs-wild-catch-resume` 2.3 min, `rs-starter` 7.8 min. A forced-shiny `rs-starter` scenario (the RNG-freeze cheat on a staged save with known trainer IDs) is its own QA task; until it exists "RS starter find and save" is a gap.
-- **#947 after part B.** The new save (PR 949) and the shiny save wait on the save file for a block with 14 valid sections above the counter read before the save; `SaveSettleMs` is deleted. `RsStarterHuntSteps.cs` keeps two R1 sites, `LaunchSettleMs` and `SoftResetSettleMs`. `W.695` remains in the RS `SaveGame` macro, shared with Wishmaker; when it goes, the next press needs the field lock `0x030006A4` at 0. The RS catch save is not gated yet; it waits for the save path to reach `SaveGame`, with the shared `Task.Delay(1000)` task. Wishmaker joins `TryUntilSavedAsync` when it has a runnable scenario.
+- **#947 after part B.** The new save (PR 949) and the shiny save wait on the save file for a block with 14 valid sections above the counter read before the save; `SaveSettleMs` is deleted. `RsStarterHuntSteps.cs` keeps two R1 sites, `LaunchSettleMs` and `SoftResetSettleMs`. `W.695` remains in the RS `SaveGame` macro, shared with Wishmaker; when it goes, the next press needs the field lock `0x030006A4` at 0. The RS catch save waits on the save file through `RsStarterHuntSteps.SaveAsync` (#952), with the path built in `RsProfile` from the BizHawk directory that `Startup` hands to `RsProfile.Create`; the shared `Task.Delay(1000)` in `CheckForCatchAsync` stays until the HGSS catch save is gated. Wishmaker joins `TryUntilSavedAsync` when it has a runnable scenario.
 
 ## Sleeps kept
 
@@ -190,8 +190,7 @@ Placements the R19 baseline decided, because the right home would have added a l
 | What | Where it sits now | Home it should move to |
 |---|---|---|
 | The two retry loops, still on `Task.Delay` (two R1 sites) | `PokemonStateReader.cs` | Converted to the wait primitive on Phase 4 task 4.4, after the folder move |
-| The Gen 3 save gate, `TryUntilSavedAsync` (#947) | `Games/Rs/RsStarterHuntSteps.cs`, a starter file | With the Gen 3 save file code (`Gen3SaveFile`), once that folder has a rank; its other users will be the wild catch save and Wishmaker |
-| The RS catch save's gate (#947, left out) | Not written; `RsProfile.SaveGame` cannot reach the `.SaveRAM` path without `RsProfile -> ApplicationSettings` | Inside the RS save, with the path handed to `SaveGame`; cut with the task that removes the shared `Task.Delay(1000)` in `OrchestratorEvent.CheckForCatchAsync` |
+| The Gen 3 save gate, `TryUntilSavedAsync` (#947) | `Games/Rs/RsStarterHuntSteps.cs`, a starter file | With the Gen 3 save file code (`Gen3SaveFile`), once that folder has a rank; the wild catch save uses it through `SaveAsync` (#952), Wishmaker will. The `GBA/SaveRAM/<name>.SaveRAM` rule is in three places: `StarterSaveFiles`, `WishmakerJirachiEvent.PathsFor`, `RsProfile` |
 
 ## Out of scope
 
@@ -218,3 +217,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: PR 949 merged and its run recorded; #947 part B gates the RS shiny save and deletes `SaveSettleMs`; R1 at 83 in 24 files; "RS starter find and save" added to the gaps under "Open".
 - 2026-12-12: PRs 949 and 950 merged (#947 closed); R1 at 83 in 24 files; `ci-local` passes on `f8f8301`.
 - 2026-12-12: #951 fixed Resume with the copy's save file missing: Ruby and Sapphire now say the shiny is still on the paused emulator; removed from "Open".
+- 2026-12-12: #952 PR A gates the RS catch save on the save file (`RsStarterHuntSteps.SaveAsync`, the BizHawk directory from `Startup`); the R19 row for it removed; R1 unchanged at 83, the HGSS half and the shared delay held.

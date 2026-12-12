@@ -110,6 +110,13 @@ namespace ShinyBotHunter.Games.Rs
                     $"No save file at {saveRamFile}, so nothing was pressed. The shiny is still on the paused emulator; save manually before closing anything.");
             }
 
+            await SaveAsync(bot, startMenu, pointers, config, saveRamFile, deadline,
+                "The game is still on the emulator unsaved; save it by hand before closing anything.", cancellationToken);
+        }
+
+        internal static async Task SaveAsync(IBot bot, RsStartMenuService startMenu, RsPointerService pointers, StarterHuntConfig config,
+            string saveRamFile, TimeSpan deadline, string unsaved, CancellationToken cancellationToken)
+        {
             uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
             await startMenu.SaveViaStartMenuAsync(
                 bot,
@@ -123,7 +130,7 @@ namespace ShinyBotHunter.Games.Rs
             if (!saved)
             {
                 throw new InvalidOperationException(
-                    $"{bot.GameFileName}: {config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}. The game is still on the emulator unsaved; save it by hand before closing anything.");
+                    $"{bot.GameFileName}: {config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}. {unsaved}");
             }
         }
 

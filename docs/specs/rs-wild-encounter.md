@@ -242,7 +242,7 @@ Implemented on `feature/rs-wild-encounter`, epic #380, 2026-11-15. The requireme
 - `RsBattleEvent`: A at a battle message, the read at the action menu, the PKHeX check on a shiny, the log and the target question, Right and Down as one macro confirmed by the cursor reading 3, A on RUN, A at "Got away safely!". Macros `BattleAdvance`, `BattleCursorToRun`, `BattleConfirm`.
 - `OrchestratorEvent`: the battle event from the profile, the catch check over the party and the PC boxes on both games (#413), the save through the profile, completing in place without navigation, `LogEncounterAndAskTargetAsync` shared by both battle events.
 - `RsPointerService.BoxLayout` is `gPokemonStorage`'s boxes; the RS profile declares `CanReadBoxes` (#413).
-- `RsStartMenuService.SaveViaStartMenuAsync` is the save step for the starter hunt and for Resume after a catch.
+- `RsStartMenuService.SaveViaStartMenuAsync` is the save step for the starter hunt and for Resume after a catch. Since #952 both call it through `RsStarterHuntSteps.SaveAsync`, which waits for a newer complete block in the copy's save file and throws, naming the counters, when none arrives within 40 s.
 - Speed lines at Run on `EmulatorState.SpeedLines`, shown on the emulator card.
 - QA: `ShinyBotHunter.Qa/Cheats/rs-usa-rev2/`, `rs-wild.ts`, eight `rs-wild-*` scenarios.
 - No ApiHawk change, no package, no project, no interface.
@@ -329,3 +329,4 @@ None that block the merge. Not run on the emulator: a fainted lead, a trap (twel
 - 2026-11-16: FR-18 (#421, owner): the RS starter hunt matches the wild hunt; it analyses a shiny starter before writing its row, and an illegal shiny starter is written with `IsShiny` false and reset past.
 - 2026-11-17 (owner): the emulator card no longer shows the speed lines under the emulator's name; they stay in the backend log and on `EmulatorState.SpeedLines`.
 - 2026-11-21 (epic #485): Pickup is offered on Ruby and Sapphire with a train mode ([RS Pickup spec](rs-pickup.md)). FR-1's "train modes, Pickup" under `HasTraining` and FR-12's Pickup refusal no longer hold: `HasPickup` is deleted, Pickup is greyed and refused only by the party read (no Pickup member) and refused without a train mode, with the HGSS sentences.
+- 2026-12-12 (#952): the save after a catch on Ruby and Sapphire is gated on the save file: `RsProfile`'s `SaveGame` flushes, reads the live block's counter, saves through the start menu and waits for a newer complete block in `<BizHawk>/GBA/SaveRAM/<copy>.SaveRAM` (`RsStarterHuntSteps.SaveAsync`). On a timeout the event faults before the catch is recorded, with the emulator left open. The BizHawk directory reaches `RsProfile.Create` from `Startup`.

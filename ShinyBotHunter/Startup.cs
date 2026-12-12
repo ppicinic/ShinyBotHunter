@@ -3,6 +3,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
@@ -100,7 +101,7 @@ namespace ShinyBotHunter
                 .AddSingleton<PokemonMetadataService>()
                 .AddSingleton(sp => new GameProfiles(
                     HgssProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
-                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
+                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>(), sp.GetRequiredService<IOptions<ApplicationSettings>>().Value.BizHawkBaseDirectory),
                     DpptProfile.CreateDp(sp.GetRequiredService<PokemonMetadataService>()),
                     DpptProfile.CreatePt(sp.GetRequiredService<PokemonMetadataService>())))
                 .AddSingleton<HgssShinyStarterEventFactory>()

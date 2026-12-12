@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
@@ -166,6 +167,61 @@ namespace ShinyBotHunter.Tests
             await steps.SaveAfterShinyAsync(file, TimeSpan.FromSeconds(10), CancellationToken.None);
 
             Assert.Equal(["flush", "T.Start"], events.Take(2));
+        }
+
+        [Fact]
+        public async Task RsProfileSaveGame_FlushesFirstAndWaitsForTheNewBlockInTheCopysFile()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"rs-bizhawk-{Guid.NewGuid()}");
+            string copyFile = Path.Combine(dir, "GBA", "SaveRAM", "fake.nds.SaveRAM");
+            Directory.CreateDirectory(Path.GetDirectoryName(copyFile)!);
+            File.WriteAllBytes(copyFile, Gen3SaveFileTests.CompleteSave());
+            string saveGame = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame");
+            var events = new List<string>();
+            var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), bizHawkDirectory: dir);
+            var bot = new FakeBot(Task.CompletedTask, profile)
+            {
+                Memory = StartMenuOnSave(profile),
+                Pressed = events.Add,
+                Flushed = () =>
+                {
+                    if (events.Contains(saveGame))
+                    {
+                        File.WriteAllBytes(copyFile, NewerSave());
+                    }
+                    events.Add("flush");
+                    return Task.CompletedTask;
+                },
+            };
+            try
+            {
+                await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+
+            Assert.Equal(["flush", "T.Start"], events.Take(2));
+            Assert.Contains(saveGame, events);
+        }
+
+        [Fact]
+        public async Task SaveAsync_NoNewerBlock_SaysTheCatchIsUnconfirmedWithTheCountersAndTheEmulatorOpen()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile) });
+            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => RsStarterHuntSteps.SaveAsync(bot, new RsStartMenuService(),
+                (RsPointerService)bot.Profile.Addresses(null, 1), config, file, TimeSpan.FromMilliseconds(100), RsProfile.CatchUnsaved, CancellationToken.None));
+
+            Assert.Contains("above counter 3", ex.Message);
+            Assert.Contains("block 0xE000 [3,", ex.Message);
+            Assert.Contains("The Pokémon is caught", ex.Message);
+            Assert.Contains("save was not confirmed", ex.Message);
+            Assert.Contains("emulator is left open", ex.Message);
+            Assert.Contains("save it by hand before closing anything", ex.Message);
         }
     }
 }
