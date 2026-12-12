@@ -133,6 +133,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 943 | #941 | `hgss-route33`, `hgss-route33-train-free`, `hgss-route33-evolve`, `hgss-plan-wait`, `hgss-plan-weekday` | all pass | a battle switch (`WaitForSwitchAsync`) |
 | 945 | #942 | `dppt-starter-shiny` (dp ×1, pt ×4), `dppt-starter-newsave` (pt, dp) | dp and both newsave pass; pt 3 of 4: one run failed after the shiny was parked, when the scenario's battle playback read `NoEmulator` once | |
 | 949 | #947 part A | `rs-starter` with the file assert | pass, 7.5 min on `cbaf526`; the file assert passed | |
+| 950 | #947 part B | `rs-starter` | pass, 8.1 min; creating to created 279 s (303 s before #947) | `SaveAfterShinyAsync` by unit tests only (#948) |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -140,7 +141,7 @@ PR 932's two startup paths other than the normal one, no token and "logged in bu
 
 ## Wave C ledger
 
-The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. After #915 the count is 114 in 34 files; after PRs 927, 931, 932 and 933 it is 105 in 30; after PRs 937 and 938 it is 97 in 28; after PRs 943, 944 and 945 it is 85 in 25; after PR 949 it is 84 in 24; after #947 part B it is 83 in 24. Cut so far: #922 (RS wild loop), #923 (RS and DPPt starter polls, the `WhenAny` waits), #924 (HGSS static and egg), #925 (catch-check reads), #926 (Discord and host signals). Decisions on it, agreed with the plan session on 2026-12-11:
+The table of every R1 site by file, kind, hunt family and covering scenario is on [#915](https://github.com/ppicinic/ShinyBotHunter/issues/915#issuecomment-7621926458): 118 calls in 35 files; 39 poll pauses, 38 fixed sleeps, 13 launch or shutdown waits, 8 allowed sites, 16 of no kind. Task issues are cut from it. After #915 the count is 114 in 34 files; after PRs 927, 931, 932 and 933 it is 105 in 30; after PRs 937 and 938 it is 97 in 28; after PRs 943, 944 and 945 it is 85 in 24; after PR 949 it is 84 in 24; after #947 part B it is 83 in 24. Cut so far: #922 (RS wild loop), #923 (RS and DPPt starter polls, the `WhenAny` waits), #924 (HGSS static and egg), #925 (catch-check reads), #926 (Discord and host signals). Decisions on it, agreed with the plan session on 2026-12-11:
 
 - **The primitive.** The generic read overloads are `GameStateWait.TryUntilAsync<T>` and `TryPressUntilAsync<T>`; they return `(Matched, Last)` and do not throw. The snapshot overloads keep their names and throw.
 - **Waits for cancellation (5).** The two inside a `WhenAny` in `MultiStarterHuntEvent` become `await work.WaitAsync(ct)`; they were left out of #923 because no unit test reaches a cancel there. Their task first tries a scenario step (cancel a running RS multi starter hunt from the dashboard between resets; it ends cancelled, with no relaunch and no failure record) and adds a test seam for the store only if that cannot judge it. The three parks (`MultiShinyHunterEvent`, Wishmaker) call one `GameStateWait.UntilCancelledAsync(ct)`.
@@ -176,6 +177,8 @@ None yet.
 - `dppt-starter-shiny` (pt) failed once in four runs on PR 945: after the hunt parked the shiny, the scenario's battle playback read `NoEmulator` (`dppt-starter.ts`, "the parked emulator does not answer"). The backend log shows no error. Three more runs on the merged tip (`f4de58d`) all passed, so it stands at 6 of 7. Not traced; a second occurrence is traced before any fixed-sleep work on the DPPt step files, starting with what that read got from the backend and whether the park hands the emulator client over at that moment.
 - Paths changed in wave C with no scenario, so the end-of-plan regression list shows them as gaps: the battle switch (`BattleOrchestratorEvent.WaitForSwitchAsync`, PR 943), the Togepi egg hunt (PRs 921, 938), the Primo egg walks through the navigator's converted loops (PR 944). Each was a pause-only change with its unit tests unchanged. Also "RS starter find and save" (`RsStarterHuntSteps.SaveAfterShinyAsync`, #947 part B), judged by its unit tests until #948's scenario exists.
 - `PokemonStateReader.cs`'s two R1 sites are carried into the Phase 4 spec as a named item on task 4.4.
+
+- Resume after a shiny with the copy's save file missing: Ruby and Sapphire now throw `FileNotFoundException` from the counter read before `StarterHuntEvent.FinishShinyAsync`'s `File.Exists` check, so the message does not say the shiny is still parked (PR 950 review). The check is in shared code; fixed with the next task that touches it.
 
 ## Carried to Phase 3
 
@@ -214,3 +217,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: the RS save write timed on the emulator; #947 cut for the save settle.
 - 2026-12-12: #947 plan ruled (catch save left out, two PRs); the placements R19 deferred to Phase 4 listed.
 - 2026-12-12: PR 949 merged and its run recorded; #947 part B gates the RS shiny save and deletes `SaveSettleMs`; R1 at 83 in 24 files; "RS starter find and save" added to the gaps under "Open".
+- 2026-12-12: PRs 949 and 950 merged (#947 closed); R1 at 83 in 24 files; `ci-local` passes on `f8f8301`.
