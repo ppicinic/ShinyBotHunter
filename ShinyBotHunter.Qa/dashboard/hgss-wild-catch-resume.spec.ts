@@ -26,7 +26,6 @@ const OWN_CAUGHT = `{ GameFileName: ${JSON.stringify(HANDLE)} }`
 const OWN_ROWS = `FROM encounters WHERE "GameFileName" = '${HANDLE}'`
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 
-
 const ANCHOR = 0x021d4158
 const PRINTERS = 0x021d1f74
 const SAVE_APP = 0x021d1124
@@ -103,6 +102,13 @@ async function press(name: string, macro: string, gate: (r: Read) => boolean, do
     } catch (e) {
       if (!touch || attempt === 3) throw e
     }
+    const now = await battleRead()
+    if (show(now) !== show(g)) {
+      step(`  moved but not yet confirmed: ${show(now)}`)
+      step(`  confirmed by ${show(await until(battleRead, done, 4000, `${name} confirmed`))}`)
+      return
+    }
+    step(`  resend: the whole read still equals the gate's 1 s after the touch: ${show(now)}`)
   }
 }
 
