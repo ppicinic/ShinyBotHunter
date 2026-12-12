@@ -183,6 +183,8 @@ None yet.
 - `PokemonStateReader.cs`'s two R1 sites are carried into the Phase 4 spec as a named item on task 4.4.
 
 
+- `hgss-wild-catch-resume` resent one touch in nine runs (the Poké Balls pocket, HeartGold): the whole read was unchanged 1 s after the touch, so the press was dropped, not doubled. The pocket's gate (bag input state 1) reads ready slightly before the pocket takes touches. QA code only; the gate is tightened if a resend shows again.
+
 ## Carried to Phase 3
 
 - `GameState.Bot`, `Target` and `Milestone` keep `= null!` (task 2.10, #866). The starter, Wishmaker, plan and Primo-walk states have no honest value for them, so a dummy would hide that. Plan task 3.5, the `GameState` split, removes them. `Profile` is `required` and `BotService` is nullable.
@@ -224,3 +226,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: #952 PR A gates the RS catch save on the save file (`RsStarterHuntSteps.SaveAsync`, the BizHawk directory from `Startup`); the R19 row for it removed; R1 unchanged at 83, the HGSS half and the shared delay held.
 - 2026-12-12: PR 954 merged and its runs recorded; the HGSS save gate's values read on SoulSilver; #952 part B held for a catch-save scenario on both versions.
 - 2026-12-12: #955: `hgss-wild-catch-resume` passes on HeartGold and SoulSilver; the start menu values read the same on both; the hold on #952 part B updated.
+- 2026-12-12: PR 956 merged (#955 closed): `hgss-wild-catch-resume` passes on HeartGold and SoulSilver; #952 part B's hold lifted.
