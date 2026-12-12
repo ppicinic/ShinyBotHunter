@@ -159,6 +159,8 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - **`dppt-starter-shiny`** is a judge for DPPt starter changes again: #914 is fixed (PR 929).
 - **`rs-nav-heal-return`**: a failure on a timing PR gets three reruns with the numbers reported.
 
+- **First fixed sleep: the Ruby and Sapphire save settle (#947).** Measured on the emulator on 2026-12-12, from the last A of the save presses to a block with 14 valid sections above the old counter: 4.9 to 5.0 s on an existing game (three saves, flush every 250 ms; 5.2 s polled every 1 s) and 4.9 to 5.0 s on a fresh game (five boots). Flushing during the write changes nothing. The field lock clears 1 to 2 s after the block with no press. The bot waits 21.6 s after that A today on the catch and shiny saves (`W.695` in `SaveGame`, then `SaveSettleMs`) and 18.5 s on the new save (`W.508`, then `SaveSettleMs`). #947 replaces `SaveSettleMs` with the file gate and removes `W.508`; `W.695` stays, shared with Wishmaker. Baselines on `6249e4d`: `rs-wild-catch-resume` 2.3 min, `rs-starter` 7.8 min. A forced-shiny `rs-starter` scenario (the RNG-freeze cheat on a staged save with known trainer IDs) is its own QA task; until it exists "RS starter find and save" is a gap.
+
 ## Sleeps kept
 
 None yet.
@@ -197,3 +199,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: PRs 943, 944 and 945 merged and their runs recorded; R1 at 85 in 25 files; the loops left out of the poll conversions listed; one `NoEmulator` read in `dppt-starter-shiny` (pt) added to "Open".
 - 2026-12-11: the wave C paths with no scenario listed under "Open".
 - 2026-12-11: PR 946 merged; the refusal specs restaged.
+- 2026-12-12: the RS save write timed on the emulator; #947 cut for the save settle.
