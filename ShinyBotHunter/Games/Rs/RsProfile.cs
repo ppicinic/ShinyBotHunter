@@ -21,12 +21,14 @@ namespace ShinyBotHunter.Games.Rs
 
         internal const string NoTrainingAddresses = "Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).";
 
+        internal const string CatchUnsaved = "The Pokémon is caught, but its save was not confirmed and the catch is not recorded. The emulator is left open; save it by hand before closing anything.";
+
         // RS plans over the maps alone (RouteSearch), so they carry elevation and events and there is no graph or pathfinding.
-        public static GameProfile Create(PokemonMetadataService metadata)
-            => Create(metadata, new MapService(DataDirectory, withElevationAndEvents: true), MilestoneFile.Load(DataDirectory));
+        public static GameProfile Create(PokemonMetadataService metadata, string bizHawkDirectory)
+            => Create(metadata, new MapService(DataDirectory, withElevationAndEvents: true), MilestoneFile.Load(DataDirectory), bizHawkDirectory);
 
         internal static GameProfile Create(PokemonMetadataService metadata, MapService maps,
-            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null) => new(
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null, string bizHawkDirectory = "") => new(
             GameFlavor.RS,
             new GameCapabilities(
                 HasOverworldNavigation: true,
@@ -51,12 +53,14 @@ namespace ShinyBotHunter.Games.Rs
             createBattleEvent: provider => new RsBattleEvent(provider.GetRequiredService<PokemonPersistenceService>(), provider.GetRequiredService<ShinyAlertService>(), provider.GetRequiredService<LegalityService>(),
                 metadata, p => provider.GetRequiredService<SmogonDamageService>().PickBestMove(p, 3),
                 (p, m) => provider.GetRequiredService<DiscordBotService>().SendNewMoveDecisionAndWaitAsync(p, m)),
-            saveGame: (provider, bot) =>
+            saveGame: async (provider, bot) =>
             {
                 // The starter hunt's save step and its values (FR-13); loaded per save, as the hunt loads it per start.
                 StarterHuntConfig config = StarterHuntConfig.Load();
-                return provider.GetRequiredService<RsStartMenuService>().SaveViaStartMenuAsync(bot, Table,
-                    config.SaveMenuActionId, config.SaveConfirmMacro, config.BattleWaitTimeoutMs, config.BattlePollIntervalMs, CancellationToken.None);
+                await bot.FlushSave(CancellationToken.None);
+                await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
+                    Path.Combine(bizHawkDirectory, "GBA", "SaveRAM", $"{bot.GameFileName}.SaveRAM"), RsStarterHuntSteps.SaveDeadline,
+                    CatchUnsaved, CancellationToken.None);
             },
             // Above both wild transitions from the lock to the battle bit: the short one, about 1.4 s
             // (docs/research/rs-wild-encounter.md, "What memory shows through one cycle"; 1.6 to 2.1 s in the QA logs), and
