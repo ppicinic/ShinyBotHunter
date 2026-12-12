@@ -134,6 +134,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 945 | #942 | `dppt-starter-shiny` (dp ×1, pt ×4), `dppt-starter-newsave` (pt, dp) | dp and both newsave pass; pt 3 of 4: one run failed after the shiny was parked, when the scenario's battle playback read `NoEmulator` once | |
 | 949 | #947 part A | `rs-starter` with the file assert | pass, 7.5 min on `cbaf526`; the file assert passed | |
 | 950 | #947 part B | `rs-starter` | pass, 8.1 min; creating to created 279 s (303 s before #947) | `SaveAfterShinyAsync` by unit tests only (#948) |
+| 954 | #952 part A | `rs-wild-catch-resume`, `rs-wild-catch-box` | pass, 2.2 and 2.3 min on `7ee0b95` (baseline 2.3) | |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -163,6 +164,8 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 - **First fixed sleep: the Ruby and Sapphire save settle (#947).** Measured on the emulator on 2026-12-12, from the last A of the save presses to a block with 14 valid sections above the old counter: 4.9 to 5.0 s on an existing game (three saves, flush every 250 ms; 5.2 s polled every 1 s) and 4.9 to 5.0 s on a fresh game (five boots). Flushing during the write changes nothing. The field lock clears 1 to 2 s after the block with no press. The bot waits 21.6 s after that A today on the catch and shiny saves (`W.695` in `SaveGame`, then `SaveSettleMs`) and 18.5 s on the new save (`W.508`, then `SaveSettleMs`). #947 replaces `SaveSettleMs` with the file gate and removes `W.508`; `W.695` stays, shared with Wishmaker. Baselines on `6249e4d`: `rs-wild-catch-resume` 2.3 min, `rs-starter` 7.8 min. A forced-shiny `rs-starter` scenario (the RNG-freeze cheat on a staged save with known trainer IDs) is its own QA task; until it exists "RS starter find and save" is a gap.
 - **#947 after part B.** The new save (PR 949) and the shiny save wait on the save file for a block with 14 valid sections above the counter read before the save; `SaveSettleMs` is deleted. `RsStarterHuntSteps.cs` keeps two R1 sites, `LaunchSettleMs` and `SoftResetSettleMs`. `W.695` remains in the RS `SaveGame` macro, shared with Wishmaker; when it goes, the next press needs the field lock `0x030006A4` at 0. The RS catch save waits on the save file through `RsStarterHuntSteps.SaveAsync` (#952), with the path built in `RsProfile` from the BizHawk directory that `Startup` hands to `RsProfile.Create`; the shared `Task.Delay(1000)` in `CheckForCatchAsync` stays until the HGSS catch save is gated. Wishmaker joins `TryUntilSavedAsync` when it has a runnable scenario.
+
+- **The HGSS catch save (#952 part B) is held.** It replaces the blind `SaveGame` macro with `HgssStaticStart.SaveAsync`, whose reads were HeartGold only, and the owner's HGSS wild hunts run on SoulSilver. The shared `Task.Delay(1000)` in `CheckForCatchAsync` stays, pinned, until then. On 2026-12-12 the save app's function and states, the save counter and the last good sector read the same on a SoulSilver copy as on HeartGold over five saves each (`docs/research/static-encounter-milestones.md`, reading 3a). Part B goes ahead when an HGSS catch-save scenario passes on both a HeartGold and a SoulSilver copy; no scenario reaches that save today.
 
 ## Sleeps kept
 
@@ -218,3 +221,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: PRs 949 and 950 merged (#947 closed); R1 at 83 in 24 files; `ci-local` passes on `f8f8301`.
 - 2026-12-12: #951 fixed Resume with the copy's save file missing: Ruby and Sapphire now say the shiny is still on the paused emulator; removed from "Open".
 - 2026-12-12: #952 PR A gates the RS catch save on the save file (`RsStarterHuntSteps.SaveAsync`, the BizHawk directory from `Startup`); the R19 row for it removed; R1 unchanged at 83, the HGSS half and the shared delay held.
+- 2026-12-12: PR 954 merged and its runs recorded; the HGSS save gate's values read on SoulSilver; #952 part B held for a catch-save scenario on both versions.

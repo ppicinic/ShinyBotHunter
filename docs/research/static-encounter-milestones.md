@@ -93,6 +93,22 @@ So a save on a file that already has one is **two A presses and one B**, and not
 
 The save app's block has one pointer to it in RAM, in its own task. In this session that task was `[[0x021D1124] + 0x08]` (function 0x0225D701 at task + 0x14, the block at task + 0x10), and the block sat at the same heap address for all four openings. One session on one ROM: the chain is an observation, and a build that reads the app's state confirms it first. Without it the first A has no byte to gate on; the touch, the second A, the end of the write and the B all have one that the bot already reads or reads from a fixed offset.
 
+### 3a. The same reads on SoulSilver (2026-12-12)
+
+Reading 3 was English HeartGold only. On 2026-12-12 the save's presses (`S.125.75.3`, `W.5;H.A.6` at each question, nothing during the write, `W.5;H.B.6`) were replayed through ApiHawk on a staged HeartGold copy (`HG-Route32.nds`, `qa-route32`) and a staged SoulSilver copy (`Pokemon SoulSilver.nds`, `qa-ss-route30`), five saves in a row on each, reading the four values `HgssStaticStart.ReadSaveAsync` reads every 100 ms.
+
+| Value | HeartGold | SoulSilver |
+|---|---|---|
+| Save app task function (`[[0x021D1124] + 0x08] + 0x14`) while the save app is up | `0x0225D701` | `0x0225D701` |
+| `TouchSaveAppData.state` at "Would you like to save the game?" | 4 | 4 |
+| State at the overwrite question | 7 | 7 |
+| Save counter (`[[0x021D4158] + 0x0C] + 0x23010`) | +1 after the second A, each save (19 to 24) | +1 after the second A, each save (33 to 38) |
+| Last good sector (`+ 0x2330A`) | flips between 0 and 1 at the end of each write | the same |
+| Touch to the first question | 1.42 to 1.49 s | 1.45 to 1.52 s |
+| Second A to the sector flip (the write) | 15.9 s on the first save after the boot, then 7.1 to 7.2 s | 7.2 to 7.4 s |
+
+The save app's addresses and states are the same on both versions, and so are the save block's two offsets. Not read in this pass: the start menu task's function and its states (`StartMenuTask`, `StartMenuSaving`, `StartMenuIdle`), which the gate reads through the state reader; `hgss-plan-weekday`'s `ss` variant runs that reader on SoulSilver but opens no save. They are read on SoulSilver by the catch-save scenario that comes before #952 part B. Script and logs: session scratchpad `hgss-save-reads.mjs`, `hgss-reads-hg.log`, `hgss-reads-ss.log`.
+
 ### 4. Back on the saved tile after a reset
 
 After save 22, the held reset (`H.Start.8:H.Select.8:H.L.8:H.R.8`) and three A presses to continue: map 158, (12, 12), facing up, field free, counter 22; A started Primo's script.
