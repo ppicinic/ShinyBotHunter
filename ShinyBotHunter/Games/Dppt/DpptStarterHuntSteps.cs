@@ -91,7 +91,7 @@ namespace ShinyBotHunter.Games.Dppt
 
         public string ParkInstruction => "Play the battle and the scene after it until the game can be saved, then press Resume.";
 
-        public Task MakeSaveAsync(CancellationToken cancellationToken)
+        public Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken)
             => MakeSaveAsync(new DpptNewGame(bot, addresses), DropWindow, NewGameStale, WalkStale, FirstSaveStale, cancellationToken);
 
         /// <summary>

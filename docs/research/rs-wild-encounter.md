@@ -228,6 +228,29 @@ The seed belongs to the save's trainer IDs and the route's encounter rate; `seed
 
 After a run with no in-game save, `SA-Wild.SaveRAM` differed from its `.bak` in five bytes at offsets 131076 to 131081. The file is 131,088 bytes: the 128 KB flash and a 16-byte clock footer the emulator rewrites on close. The first 131,072 bytes were identical. A "save unchanged" check for these games compares those.
 
+### How long an in-game save takes to reach the file (2026-12-12, #947)
+
+One EmuHawk on a Sapphire Rev 2 copy, driven over ApiHawk. Each save was timed from the release of the last A of the save presses to the first flush-and-read of the SaveRAM that held a block with 14 valid sections, all above the counter read before the presses.
+
+| Case | Saves | Complete after the last A |
+|---|---|---|
+| Prior block (qa-route101, seven saves in a row), flush every 250 ms | 3 | 4963, 4913, 4981 ms |
+| Prior block, flush every 1000 ms | 3 | 5249, 5215, 5214 ms |
+| Prior block, no flush until 15 s, then one | 1 | complete on that read |
+| Fresh game (no save file, the new-save macro without its trailing wait), flush every 250 ms | 5 boots | 4978, 4877, 4910, 4912, 4929 ms |
+
+- The first newer section appears at about 0.9 s, then one section about every 290 ms.
+- A flush costs 27 to 33 ms. Eighteen flushes during a write changed neither the time nor the result; every save in the prior-block chain started from the counter the one before left.
+- With a prior save the blocks alternate: the block being written drops to 13 valid sections and climbs back to 14, and the other stays 14 of 14.
+- On a fresh game the first save lands in the block at 0xE000 with counter 1, and the block at 0x0000 stays blank (counter 0xFFFFFFFF, no valid section). `Gen3SaveFile.HasCompleteBlockAfter(save, 0)` is true for it, so "no counter before" is 0 and the same check serves both cases.
+- The field lock (`0x030006A4`) reads 1 at the complete block and 0 between 1 and 2 s later with no press, in all twelve saves. The "saved" box closes by itself, so no press has to follow the save.
+- `wishmaker-jirachi.md` measured a slower write on a loaded machine: a 6 s wait left 8 of 14 sections, and the write took about 9 to 10 s. The bot's deadline, 40 s, is set from that figure, not from this run.
+- The macros carry their own trailing frame waits: `SaveGame` ends in `W.695` (11.6 s), and `CreateNewSavePart2` ended in `W.508` (8.5 s). Both are longer than the write.
+
+The new save (`RsStarterHuntSteps.MakeSaveAsync`) now waits on the file instead of a fixed settle: after the new-save macro it flushes and reads the SaveRAM once a second until a block has 14 valid sections above counter 0, and stops the emulator with the counters it last saw if none has after 40 s. `W.508` is gone from `create_new_save_2.yaml`, so that wait is the real one.
+
+Why a file-side gate meets rule 16: the flash contents are emulator state, and the save press is what changes them. The flush hands the emulator's flash to the file without pressing anything, so the read is of that state. A complete block above the old counter is the awaited state itself, the save written, not a proxy for it. No press follows the gate, so nothing is retried or doubled.
+
 ## Not proved
 
 - The lead fainting, a whiteout, a wild Pokémon that traps (Arena Trap, Shadow Tag, Magnet Pull), a roaming Latios or Latias, the Safari Zone (a different battle controller).
