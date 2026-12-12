@@ -13,7 +13,7 @@ namespace ShinyBotHunter.Games
         /// From a launched, answering emulator on a copy with no save: plays a new game to the hunt's save point
         /// and saves there. Done when the save is flushed to disk; the caller closes the emulator and reads the file.
         /// </summary>
-        Task MakeSaveAsync(CancellationToken cancellationToken);
+        Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken);
 
         /// <summary>
         /// From the title screen after a launch or a soft reset: continues the save, takes the entry's starter

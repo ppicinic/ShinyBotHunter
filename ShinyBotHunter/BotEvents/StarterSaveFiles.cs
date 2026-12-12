@@ -80,7 +80,7 @@ namespace ShinyBotHunter.BotEvents
                 Console.WriteLine($"[StarterHunt] {entry.RecordingName}: creating a new save on {context.GameName}.");
 
                 await launchAndWaitReady(cancellationToken);
-                await steps.MakeSaveAsync(cancellationToken);
+                await steps.MakeSaveAsync(SaveRamFile, cancellationToken);
                 await bot.DisposeAsync();
 
                 // A save that is not the one the entry asks for is remade on the same attempts as a clashing
