@@ -41,6 +41,7 @@ namespace ShinyBotHunter.Tests
         public byte[][] PartyBlocks { get; set; } = Array.Empty<byte[]>();
         public Action<string> Pressed { get; init; } = _ => { };
         public Func<Task> Flushed { get; init; } = () => Task.CompletedTask;
+        public Func<uint, int, byte[]> Memory { get; init; } = (_, length) => new byte[length];
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
         public Func<Task> MacroDone { get; init; } = () => Task.CompletedTask;
 
@@ -74,10 +75,10 @@ namespace ShinyBotHunter.Tests
         public Task<string> StopRecordingAsync(CancellationToken ct = default) => Task.FromResult("");
         public Task<string> GetRecordingStatusAsync(CancellationToken ct = default) => Task.FromResult("");
 
-        public Task<byte> ReadByteAsync(uint address) => Task.FromResult((byte)0);
+        public Task<byte> ReadByteAsync(uint address) => Task.FromResult(Memory(address, 1)[0]);
         public Task<ushort> ReadUShortAsync(uint address) => Task.FromResult((ushort)0);
         public Task<uint> ReadUIntAsync(uint address) => Task.FromResult(0u);
-        public Task<byte[]> ReadBytesAsync(uint address, int length, CancellationToken ct = default) => Task.FromResult(new byte[length]);
+        public Task<byte[]> ReadBytesAsync(uint address, int length, CancellationToken ct = default) => Task.FromResult(Memory(address, length));
         public Task WriteByteAsync(uint address, byte value) => Task.CompletedTask;
         public Task<byte[]> ReadBytesViaPointerAsync(uint anchorAddress, int length, CancellationToken ct, params int[] hopOffsets) => Task.FromResult(new byte[length]);
         public Task<byte> ReadByteViaPointerAsync(uint anchorAddress, params int[] hopOffsets) => Task.FromResult((byte)0);

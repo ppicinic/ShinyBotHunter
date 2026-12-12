@@ -46,7 +46,7 @@ namespace ShinyBotHunter.Games.Rs
         internal static async Task<(bool Matched, string Last)> TryUntilSavedAsync(
             IBot bot, string saveRamFile, uint counterBefore, TimeSpan deadline, CancellationToken cancellationToken)
         {
-            var (matched, last) = await GameStateWait.TryUntilAsync(async () =>
+            var (matched, last) = await GameStateWait.TryUntilAsync(async Task<(byte[]? Save, string Seen)> () =>
             {
                 await bot.FlushSave(cancellationToken);
                 byte[] save;
@@ -61,14 +61,17 @@ namespace ShinyBotHunter.Games.Rs
                     return ((byte[]?)null, ex.Message);
                 }
                 return save.Length < FlashSize ? (null, $"a {save.Length}-byte file") : (save, Counters(save));
-            }, s => s.Item1 is not null && Gen3SaveFile.HasCompleteBlockAfter(s.Item1, counterBefore),
+            }, s => s.Save is not null && Gen3SaveFile.HasCompleteBlockAfter(s.Save, counterBefore),
                 stale: null, changed: null, cancellationToken, deadline, SavePoll);
-            return (matched, last.Item2);
+            return (matched, last.Seen);
         }
 
         private static string Counters(byte[] save) =>
             string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
                 $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
+
+        private static uint MaxLiveCounter(byte[] save) =>
+            Gen3SaveFile.ReadSections(save, Gen3SaveFile.LiveBlockOffset(save)!.Value).Max(s => s.Counter);
 
         public async Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
         {
@@ -95,8 +98,13 @@ namespace ShinyBotHunter.Games.Rs
             await Task.Delay(config.SoftResetSettleMs, cancellationToken);
         }
 
-        public async Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
+        public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken) =>
+            SaveAfterShinyAsync(saveRamFile, SaveDeadline, cancellationToken);
+
+        internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan deadline, CancellationToken cancellationToken)
         {
+            await bot.FlushSave(cancellationToken);
+            uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
             await startMenu.SaveViaStartMenuAsync(
                 bot,
                 pointers,
@@ -105,8 +113,12 @@ namespace ShinyBotHunter.Games.Rs
                 menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
                 pollIntervalMs: config.BattlePollIntervalMs,
                 cancellationToken: cancellationToken);
-            await Task.Delay(config.SaveSettleMs, cancellationToken);
-            await bot.FlushSave();
+            var (saved, last) = await TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
+            if (!saved)
+            {
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: {config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}. The game is still on the emulator unsaved; save it by hand before closing anything.");
+            }
         }
 
         public ushort? ReadTrainerId(string saveRamFile) => Gen3SaveFile.ReadTrainerIdFromFile(saveRamFile);
