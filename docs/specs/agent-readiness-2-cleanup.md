@@ -179,6 +179,16 @@ None yet.
 
 - `GameState.Bot`, `Target` and `Milestone` keep `= null!` (task 2.10, #866). The starter, Wishmaker, plan and Primo-walk states have no honest value for them, so a dummy would hide that. Plan task 3.5, the `GameState` split, removes them. `Profile` is `required` and `BotService` is nullable.
 
+## Deferred to Phase 4 by R19
+
+Placements the R19 baseline decided, because the right home would have added a legacy line. Each moves when its folder has a rank; the Phase 4 spec is checked against this list.
+
+| What | Where it sits now | Home it should move to |
+|---|---|---|
+| The two retry loops, still on `Task.Delay` (two R1 sites) | `PokemonStateReader.cs` | Converted to the wait primitive on Phase 4 task 4.4, after the folder move |
+| The Gen 3 save gate, `TryUntilSavedAsync` (#947) | `Games/Rs/RsStarterHuntSteps.cs`, a starter file | With the Gen 3 save file code (`Gen3SaveFile`), once that folder has a rank; its other users will be the wild catch save and Wishmaker |
+| The RS catch save's gate (#947, left out) | Not written; `RsProfile.SaveGame` cannot reach the `.SaveRAM` path without `RsProfile -> ApplicationSettings` | Inside the RS save, with the path handed to `SaveGame`; cut with the task that removes the shared `Task.Delay(1000)` in `OrchestratorEvent.CheckForCatchAsync` |
+
 ## Out of scope
 
 Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timing settings (task 3.3).
@@ -200,3 +210,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-11: the wave C paths with no scenario listed under "Open".
 - 2026-12-11: PR 946 merged; the refusal specs restaged.
 - 2026-12-12: the RS save write timed on the emulator; #947 cut for the save settle.
+- 2026-12-12: #947 plan ruled (catch save left out, two PRs); the placements R19 deferred to Phase 4 listed.
