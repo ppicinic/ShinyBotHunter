@@ -129,6 +129,20 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task SaveAfterShiny_NoSaveFile_RefusesSayingTheShinyIsStillParkedAndPressesNothing()
+        {
+            var pressed = new List<string>();
+            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Contains(file, ex.Message);
+            Assert.Contains("still on the paused emulator", ex.Message);
+            Assert.Empty(pressed);
+            Assert.False(bot.Disposed);
+        }
+
+        [Fact]
         public async Task SaveAfterShiny_NewerBlockAfterTheSave_Returns()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());

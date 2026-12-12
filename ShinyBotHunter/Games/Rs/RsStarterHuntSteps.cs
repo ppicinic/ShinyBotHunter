@@ -104,6 +104,12 @@ namespace ShinyBotHunter.Games.Rs
         internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan deadline, CancellationToken cancellationToken)
         {
             await bot.FlushSave(cancellationToken);
+            if (!File.Exists(saveRamFile))
+            {
+                throw new InvalidOperationException(
+                    $"No save file at {saveRamFile}, so nothing was pressed. The shiny is still on the paused emulator; save manually before closing anything.");
+            }
+
             uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
             await startMenu.SaveViaStartMenuAsync(
                 bot,
