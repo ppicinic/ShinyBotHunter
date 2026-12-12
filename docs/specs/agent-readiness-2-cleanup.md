@@ -178,7 +178,6 @@ None yet.
 - Paths changed in wave C with no scenario, so the end-of-plan regression list shows them as gaps: the battle switch (`BattleOrchestratorEvent.WaitForSwitchAsync`, PR 943), the Togepi egg hunt (PRs 921, 938), the Primo egg walks through the navigator's converted loops (PR 944). Each was a pause-only change with its unit tests unchanged. Also "RS starter find and save" (`RsStarterHuntSteps.SaveAfterShinyAsync`, #947 part B), judged by its unit tests until #948's scenario exists.
 - `PokemonStateReader.cs`'s two R1 sites are carried into the Phase 4 spec as a named item on task 4.4.
 
-- Resume after a shiny with the copy's save file missing: Ruby and Sapphire now throw `FileNotFoundException` from the counter read before `StarterHuntEvent.FinishShinyAsync`'s `File.Exists` check, so the message does not say the shiny is still parked (PR 950 review). The check is in shared code; fixed with the next task that touches it.
 
 ## Carried to Phase 3
 
@@ -218,3 +217,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: #947 plan ruled (catch save left out, two PRs); the placements R19 deferred to Phase 4 listed.
 - 2026-12-12: PR 949 merged and its run recorded; #947 part B gates the RS shiny save and deletes `SaveSettleMs`; R1 at 83 in 24 files; "RS starter find and save" added to the gaps under "Open".
 - 2026-12-12: PRs 949 and 950 merged (#947 closed); R1 at 83 in 24 files; `ci-local` passes on `f8f8301`.
+- 2026-12-12: #951 fixed Resume with the copy's save file missing: Ruby and Sapphire now say the shiny is still on the paused emulator; removed from "Open".
