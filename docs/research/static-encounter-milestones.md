@@ -107,7 +107,29 @@ Reading 3 was English HeartGold only. On 2026-12-12 the save's presses (`S.125.7
 | Touch to the first question | 1.42 to 1.49 s | 1.45 to 1.52 s |
 | Second A to the sector flip (the write) | 15.9 s on the first save after the boot, then 7.1 to 7.2 s | 7.2 to 7.4 s |
 
-The save app's addresses and states are the same on both versions, and so are the save block's two offsets. Not read in this pass: the start menu task's function and its states (`StartMenuTask`, `StartMenuSaving`, `StartMenuIdle`), which the gate reads through the state reader; `hgss-plan-weekday`'s `ss` variant runs that reader on SoulSilver but opens no save. They are read on SoulSilver by the catch-save scenario that comes before #952 part B. Script and logs: session scratchpad `hgss-save-reads.mjs`, `hgss-reads-hg.log`, `hgss-reads-ss.log`.
+The save app's addresses and states are the same on both versions, and so are the save block's two offsets. The start menu task's function and its states (`StartMenuTask`, `StartMenuSaving`, `StartMenuIdle`) were not read in this pass. `hgss-wild-catch-resume` read them on 2026-12-12 through the blind `SaveGame` macro after a catch, three runs on each version, one read every few hundred ms from the Resume click: the function `0x0203BEF1` and the states 6, 7, 3 on both, the same values as HeartGold's constants (`StartMenuSaving` 7, `StartMenuIdle` 3); the counter rose by 1 and the sector flipped on every run; counter rise to sector flip 16.2 to 17.0 s on HeartGold and 16.7 to 17.5 s on SoulSilver (each the first save after the boot); the menu's state 3 was seen 22.5 to 23.9 s after the click, before the macro's B closed it, and once on SoulSilver its closing state 16 too. The macro's first B comes 1260 frames (21 s) after its third A; on every run the menu was back at 3, the write done, before the field was free. Script and logs: session scratchpad `hgss-save-reads.mjs`, `hgss-reads-hg.log`, `hgss-reads-ss.log`.
+
+### 3b. A catch on the touch screen (2026-12-12)
+
+No QA code had thrown a ball in HeartGold or SoulSilver. On 2026-12-12 a staged HeartGold copy (`HG-Route32.nds`, `qa-route32-catch`) and a staged SoulSilver copy (`Pokemon SoulSilver.nds`, `qa-ss-route30-catch`) each met a wild shiny under the wild-shiny cheat and caught it with a Master Ball, every value read in one ApiHawk chain read every 100 ms. `BS` is the battle system `[[[0x021D4158] + 0] + 4] + 0x1C`, `ctx` is `[BS + 0x30]`.
+
+| Press | Touch | Taken when | Confirmed by |
+|---|---|---|---|
+| Bag on the battle menu | `W.10;S.40.172.3` | `ctx.command` 5, `ctx.sel` 1, no printer | `ctx.sel` 7, then 8 |
+| Poké Balls pocket | `S.190.55.3` | the bag's page 0 and its input state 1 | page 1 |
+| Master Ball, first in the pocket | `S.62.35.3` | page 1, input state 2 | page 2 |
+| USE | `S.104.172.3` | page 2, input state 3 | `ctx.sel` 13, then 14; `ctx.command` 22 with script 11 ("throw ball") |
+| A on the Pokédex page (a new species only) | `H.A.3` | getter state 13 and the page's ready word 1 | getter state 14 |
+| No at "Give a nickname to the caught X?" | `W.10;S.128.140.3` | getter state 19, no printer | getter state 22, then 33 |
+
+- The bag's page and input state are bytes `[BS + 0x19C] + 0x114C` (0 pockets, 1 the pocket's list, 2 the item) and `+ 0x114A` (1, 2, 3 while each waits for a touch; 5 and 0x0B between). The block `[BS + 0x19C]` is zeroed when the bag opens and reused for other data once it closes, so the two bytes mean something only while `ctx.sel` is 8. Read on both versions, the same.
+- "Gotcha! X was caught!" and the Pokédex line need no press; the game moves on by itself.
+- The getter is `[ctx + 0x178]` (the work `Task_GetPokemon` runs, `battle_command.c:6643`), state at + 0x28: 13 is the Pokédex page (`STATE_GET_POKEMON_DISMISS_POKEDEX_ENTRY`), 19 the nickname Yes/No (`STATE_GET_POKEMON_WAIT_FOR_YESNO`), 33 done. For a species already caught it goes from 10 to 16 and on to 19 with no page.
+- The page takes A only once `ov18_021F89C8` returns 1: the word at `[getter + 0x50] + 0x254`. On SoulSilver an A sent at state 13 before that word was 1 was dropped. The nickname's No touch sent while its question was still printing (printer 0) was dropped too, so it waits for the printer to go.
+- The patch sites of `Cheats/hgss-usa-rev0/wild-shiny.cht` read `2300` and `FE3F` on SoulSilver as on HeartGold; armed, the next SoulSilver encounter was a Weedle with a shiny PID (`F65D2A89` for TID 37726, SID 20362). The HeartGold cheat serves both versions.
+- Party slot 6 held the catch after the free field on both versions.
+- The battle outcome (`BS + 0x2420`) reads 4 only as the battle ends, after getter state 33; read at 33 it was still 0.
+- The `encounters` table's `PID` column is a signed int, so a PID above 0x7FFFFFFF reads negative there.
 
 ### 4. Back on the saved tile after a reset
 
