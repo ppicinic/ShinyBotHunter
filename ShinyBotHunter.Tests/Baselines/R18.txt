@@ -1,12 +1,8 @@
-AdminController.cs 1
 AdminService.cs 6
-AppearanceFile.cs 4
 BattleOrchestratorEvent.cs 5
 BotEventRunner.cs 1
 BotService.cs 48
 ChainedOrchestratorEvent.cs 1
-Constants.cs 1
-DevController.cs 1
 DpptNewGame.cs 1
 DpptSaveFile.cs 1
 DpptSaveFileTests.cs 1
@@ -47,8 +43,6 @@ MilestoneAnchorTests.cs 23
 MilestoneLocationTests.cs 3
 MilestonePickerTests.cs 6
 MilestoneRowsTests.cs 6
-MongoDashboardConfigDao.cs 3
-MongoHuntPlanDao.cs 2
 MultiShinyHunterEvent.cs 1
 MultiStarterHuntEvent.cs 5
 NavigatorEvent.cs 16
@@ -57,7 +51,6 @@ OrchestratorEvent.cs 17
 OrchestratorEventTests.cs 11
 PathfindingTests.cs 1
 PhaseInfoService.cs 14
-PhaseMetadataController.cs 12
 PhaseTarget.cs 1
 PhaseTargetTests.cs 1
 PickupTakeEvent.cs 2
@@ -95,7 +88,6 @@ StarterHuntStateStore.cs 2
 StarterSaveFiles.cs 2
 StaticEncounterConfigTests.cs 1
 StaticEncounterRunTests.cs 3
-SubscriptionsFile.cs 3
 WishmakerJirachiConfig.cs 1
 WishmakerJirachiEvent.cs 39
 WishmakerJirachiEventTests.cs 3

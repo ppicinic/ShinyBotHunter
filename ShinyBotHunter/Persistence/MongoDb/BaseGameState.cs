@@ -6,7 +6,7 @@ using ShinyBotHunter.Macro;
 namespace ShinyBotHunter.Persistence.MongoDb
 {
     [BsonIgnoreExtraElements]
-    [BsonKnownTypes(typeof(ShinyStarterGameState))] // Register other types here as you create them
+    [BsonKnownTypes(typeof(ShinyStarterGameState))]
     public class BaseGameState
     {
         [BsonId]

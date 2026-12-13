@@ -20,7 +20,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
 
         public void Init()
         {
-            // Fire and forget background processor
             _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(PostgreSQLEncounterDao)));
         }
 
@@ -55,11 +54,8 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                 .ToListAsync();
         }
 
-        // One statement, two groupings: per ROM copy against that copy's last shiny, and per phase against the
-        // last shiny across all copies. GROUPING SETS cannot do it because the since-filter differs per grouping.
-        // A group whose last row is its last shiny is Held and counts from the shiny before it, so that shiny is included.
-        // file_from and phase_from are MATERIALIZED: inlined, their sub-select for the shiny before runs once per joined
-        // encounter row, not once per group, and the query times out on a few million rows.
+        // Not GROUPING SETS: the since-filter differs per grouping. file_from and phase_from are MATERIALIZED: inlined,
+        // their sub-select runs once per joined encounter row, not per group, and times out on a few million rows.
         public async Task<List<ProgressRow>> GetPhaseProgressAsync(GameFlavor game)
         {
             using var context = await _contextFactory.CreateDbContextAsync();
@@ -109,7 +105,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
         public async Task<double> GetEncountersPerHour(GameFlavor game, string phase, string? gameFileName)
         {
             using var _context = await _contextFactory.CreateDbContextAsync();
-            // Define the 24-hour cutoff
             var cutoff = DateTime.UtcNow.AddHours(-24);
 
             // Bins are ordered and disjoint, so the first bin's MIN and the last bin's MAX are the window bounds.
@@ -134,7 +129,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             return CalculateEncounters(hourlyData, hourlyData[0].FirstTime, hourlyData[^1].LastTime);
         }
 
-        // DTO for raw SQL results
         public record EncounterBin(DateTime Time, int HourlyCount, DateTime FirstTime, DateTime LastTime);
 
         internal static double CalculateEncounters(List<EncounterBin> bins, DateTime firstTime, DateTime lastTime)
@@ -149,18 +143,15 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
 
             double sum = 0.0;
 
-            // Handle First Bin (Weighted by time since start of bin)
             var firstBin = bins[0];
             var firstBinEnd = firstBin.Time.AddHours(1);
             var firstDiff = (firstBinEnd - firstTime).TotalMilliseconds;
             sum += (OneHourMs / firstDiff) * firstBin.HourlyCount;
 
-            // Handle Last Bin (Weighted by time since bin start)
             var lastBin = bins[^1];
             var lastDiff = (lastTime - lastBin.Time).TotalMilliseconds;
             sum += (OneHourMs / lastDiff) * lastBin.HourlyCount;
 
-            // Handle Middle Bins (Full hours)
             for (int i = 1; i < bins.Count - 1; i++)
             {
                 sum += bins[i].HourlyCount;
