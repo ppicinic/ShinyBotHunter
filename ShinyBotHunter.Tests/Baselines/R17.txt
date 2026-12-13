@@ -92,11 +92,11 @@ HgssOverworldReader.cs 3
 HgssPointerService.cs 241
 HgssPokemonParser.cs 16
 HgssPokemonParserTests.cs 27
-HgssPrimoEggEvent.cs 54
+HgssPrimoEggEvent.cs 53
 HgssPrimoEggEventTests.cs 26
 HgssProfile.cs 3
 HgssRates.cs 20
-HgssStaticEncounterEvent.cs 54
+HgssStaticEncounterEvent.cs 53
 HgssStaticEncounterEventTests.cs 58
 HgssStaticStart.cs 24
 HgssStaticStartTests.cs 13
@@ -159,7 +159,7 @@ PokemonPersistenceService.cs 52
 PokemonStateReader.cs 34
 PokemonStateReaderTests.cs 15
 PostgreSQLEncounterDao.cs 12
-PrimoEggConfig.cs 19
+PrimoEggConfig.cs 18
 PrimoEggConfigTests.cs 3
 PrimoPassword.cs 12
 PrimoPasswordTests.cs 8

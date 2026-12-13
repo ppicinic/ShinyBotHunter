@@ -93,6 +93,8 @@ So a save on a file that already has one is **two A presses and one B**, and not
 
 The save app's block has one pointer to it in RAM, in its own task. In this session that task was `[[0x021D1124] + 0x08]` (function 0x0225D701 at task + 0x14, the block at task + 0x10), and the block sat at the same heap address for all four openings. One session on one ROM: the chain is an observation, and a build that reads the app's state confirms it first. Without it the first A has no byte to gate on; the touch, the second A, the end of the write and the B all have one that the bot already reads or reads from a fixed offset.
 
+The flush after a confirmed save is synchronous: ApiHawk answers `/flush` only after the frame thread has run `SaveRam()`, so nothing needs to wait after a confirmed, flushed save (#971).
+
 ### 3a. The same reads on SoulSilver (2026-12-12)
 
 Reading 3 was English HeartGold only. On 2026-12-12 the save's presses (`S.125.75.3`, `W.5;H.A.6` at each question, nothing during the write, `W.5;H.B.6`) were replayed through ApiHawk on a staged HeartGold copy (`HG-Route32.nds`, `qa-route32`) and a staged SoulSilver copy (`Pokemon SoulSilver.nds`, `qa-ss-route30`), five saves in a row on each, reading the four values `HgssStaticStart.ReadSaveAsync` reads every 100 ms.
@@ -149,6 +151,78 @@ The turn: `H.Up.3` from there read facing 0 after 0.20 s with the tile still (16
 
 The 28 bytes at `0x021D1058` (year, month, day, weekday, hour, minute, second; the plan reads weekday and hour at + 0x0C) were read on Route 32 before a held reset, every 3 s on the title screen, and in the field after Continue, with the install's own real-time clock. They followed the PC's clock to the second throughout: 23:46:32 before, 23:46:33 to 23:46:48 on the title, 23:47:06 in the field. The reset does not set the clock back, and it reads on the title screen. So a plan's time rules read the same after an egg hunt's reset as before it (#614 R5-3a). Not read: the same under a fixed-clock config, which only QA scenarios use.
 
+### 7. The title takes the continue, a launch's first read, a new game's first save, a relaunch (2026-12-13)
+
+The readings #971 and #972 asked for (#974). Method: EmuHawk at `C:\BizHawk-2.11` started as the backend starts it (`EmuHawk.exe <rom> --open-ext-tool-dll=BotServer`, the ports by env var), the owner's `config.ini` unchanged, no backend, one EmuHawk at a time, killed by pid with `taskkill /F`. Staged copies only: `R974-HG` (`HG-Route32.nds` with `qa-route32-catch`), `R974-SS` (the SoulSilver ROM with `qa-ss-route30-catch`), `R974-Pt` (`Pt-Starter.nds`, no save), `R974-SA` (`SA-Wild.gba`, no save). Every sample is one ApiHawk cmd 0x05 read (all blocks on one frame), one per frame. Taps go as the backend sends them (`T.A` as `H.A.3`). No Lua, except the frame logger in 7b. Frames are `gSystem.vblankCounter` (`0x021D1138`, `gSystem` at `0x021D110C` + 0x2C, pret/pokeheartgold `system.h`). The game zeroes it at every power-on and soft reset. On the intro the game loop runs once every two vblanks, so the game reads keys only on odd counts (221, 223, 225 and so on). A count below is the first read at that value. Sessions: 10 on HeartGold and 9 on SoulSilver for 7a, 15 launches for 7b, 5 boots for 7c, 20 launches for 7d. Scripts and raw logs: session scratchpad `r974\`. Not committed.
+
+#### 7a. The continue's first A, and the read that gates it
+
+The screens, from pret/pokeheartgold (`main.c`, `intro_movie.c`, `title_screen.c`) and read on both versions with the same values. The main overlay manager is `[0x0211186C]` (`_02111868.overlayManager`), with `exec` at + 0x04, `proc_state` at + 0x14 and `data` at + 0x1C. The intro movie runs first, then the title screen, then the main menu. A soft reset (`DoSoftReset(0)`) goes back through the intro, like a power-on.
+
+| App | `exec` | Takes A when |
+|---|---|---|
+| Intro movie (overlay 60) | `0x021E6C09` (`IntroMovie_Main`) | `IntroMovieOverlayData.skipAllowed` (u8, `data + 0x628`) is 1. The A sets `introSkipped` (`data + 0x08`) and the title follows. |
+| Title screen | `0x021E59C9` (`TitleScreen_Main`) | `proc_state` 2 and `initialDelay` (`data + 0x2E4`) 0 |
+| Main menu | `0x022289D5` | `proc_state` 5. CONTINUE is the first entry. |
+
+**The gate:** `[[0x0211186C] + 0x04] == 0x021E6C09` and `[[[0x0211186C] + 0x1C] + 0x628] == 1`. These are two hops of one chain read. `skipAllowed` is set by the intro's first scene 20 frames after the copyright fades out. The gate first reads true at count **223** in every session: 13 cold boots and 26 resets on both versions, from the field and from the summary alike. It stays true until the intro ends by itself, at count 3966 to 3972. In 172,891 samples it never read true before 223, and never with the field up (`[0x021D4158]` non-zero).
+
+**The floor.** An A that the game first reads at count 223, the gate's own frame, is dropped: the intro checks the key before its scene sets the flag. The next key read, at 225, takes it. The bot posts only after it has read the gate true, so its A is always held from a later frame.
+
+| First A read by the game at count | 221 | 223 | 225 | 226 | 227 |
+|---|---|---|---|---|---|
+| HeartGold, cold boot | dropped (2) | dropped (2) | taken (2) | | |
+| HeartGold, `SoftReset` from the field | dropped (1) | dropped (2) | taken (2) | taken (1) | |
+| HeartGold, `SoftResetHeld` from the summary | dropped (2) | dropped (1) | taken (3) | | |
+| SoulSilver, cold boot | dropped (2) | dropped (2) | taken (3) | | |
+| SoulSilver, `SoftReset` from the field | dropped (1) | dropped (2) | taken (2) | | taken (1) |
+| SoulSilver, `SoftResetHeld` from the summary | dropped (1) | dropped (2) | taken (2) | | taken (1) |
+
+The summary was reached as the static hunt reaches it (`H.X.6`, then POKéMON, slot 2, SUMMARY by touch), and confirmed by the app's init `0x02088299` with state 2.
+
+- **A taken A** (`ContinueGame`, its waits at their minimum: A, `W.120`, A, `W.240`, A) ends on the saved tile every time: HeartGold (474, 294), SoulSilver (556, 374). From a first A at 225, the title takes keys from 290 and the second A comes at 324. The main menu reaches state 5 at 493 and the third A comes at 553. The counter runs behind real frames while a screen loads.
+- **A dropped first A** ends on the main menu (state 5) every time, never in the field. The second A skips the intro, and the third takes the title.
+- **Today's 15 s** puts the first A at count 613 to 615, on the intro's second scene: taken, the saved tile, in 5 of 5 runs (`today-field`: 2 HeartGold, 1 SoulSilver; `today-summary`: 1 each).
+- **Wall clock at 100 % speed.** Cold boot: the gate is first read 7,825 to 7,827 ms after the first answered read (13 boots), which is 10.26 to 10.52 s after the process start. After a reset, it is 8,470 to 8,521 ms after the reset post (26 resets).
+- **The ceiling.** The intro ends by itself at about count 3966, and the title starts at 3972. A first A sent later still ended on the saved tile on every try: on the intro at 3938, 3962 and 3964; between the two apps at 3972; on the title while it loads at 3974 and 3977; on the ready title at 4101. That is 5 tries on HeartGold and 3 on SoulSilver. Once the intro has ended, the title absorbs one A either way: a dropped A while it loads, or a second A during its flash. When the title gives up and restarts the intro (`TITLE_SCREEN_DURATION`, 2340 of its loops) was not read.
+- **Continue's last A to the free field** (the snapshot's `FieldFree`): 2,861 to 2,944 ms, 47 to 48 counts, in every run that took the first A. That is well inside `Overworld.WaitForReadyAsync`'s 10 s.
+
+**The reset itself.** The combo shows in `gSystem.heldKeys` (`0x30C`) on the first read after the post, 14 to 52 ms later. The counter then stands still while the game's reset loop runs. **`[0x021D4158]` reads 0 only 1,002 to 1,040 ms after the post**, from the field and from the summary alike (26 resets). Until then the field, or the summary's app, still reads as before: a free field from the field, and the summary app from the summary. So the static hunt's "the soft reset to leave the summary" passes about 1.0 s after the post, and a field reset taken or not cannot be told apart by the anchor in its first second. The intro app is first read 4,558 to 4,604 ms after the post.
+
+#### 7b. R-A: a launch's first answered read
+
+From the spawn, one 4-byte cmd 0x01 read every 20 ms at `RomInfoService.RuntimeGameCodeAddress` (what `Bot.VerifyLoadedGameAsync` reads). `emu.framecount()` came from a Lua logger (`--lua=`) that writes it to a file every frame. Five launches each:
+
+| | HeartGold (melonDS) | Platinum (melonDS) | Sapphire (mGBA) |
+|---|---|---|---|
+| Requests refused before the first answer | 76 to 78 | 75 to 76 | 48 to 49 |
+| First answer after the spawn | 2,451 to 2,500 ms | 2,404 to 2,439 ms | 1,556 to 1,601 ms |
+| First answer's bytes | `IPKE`, 5 of 5 | `CPUE`, 5 of 5 | `AXPE`, 5 of 5 |
+| Any other value seen | none | none | none |
+| Lua's first frame count, and when | 1 or 2, 244 to 259 ms after the first answer | 1 or 2, the same | 2, the same |
+
+So the first answered read already returns the launched ROM's code, before the Lua logger's first frame. On HGSS the game's own counter stays 0 until the intro app starts, about 4 s after that answer (7a). On HeartGold the gate comes 7.83 s after the first answer. Today `Bot.LaunchAsync`'s 5 s and `BotService`'s 4 s, counted from the window, put HGSS's bare first A about 9 s after it, which is about 1.2 s past the gate. `CreateSaveEvent`'s 5 + 10 s are about 7 s past it. Without `Bot.LaunchAsync`'s 5 s, `BotService`'s 4 s would land the first A 3.8 s before the gate. That A is dropped, and the continue ends on the main menu (7a). The window's own time was not logged in this pass. These figures take it to be the first answer's, as #967 found it within 50 ms on RS.
+
+#### 7c. R-C: a new game's first save
+
+Five fresh HeartGold boots with no SaveRAM. The product macro `CreateNewSave` was posted 15 s after the first answered read (`Bot.LaunchAsync`'s 5 s and `CreateSaveEvent`'s 10 s), and every frame read the save counter and the last good sector (readings 3a and 3b) and the start menu's state. The five boots agree to within 30 ms:
+
+| From the save's Yes (the `T.A` before the final `W.1260`) | |
+|---|---|
+| Save counter 0 → 1 | 1.36 s |
+| Last good sector 0 → 1 (the write's end) | **17.12 s** |
+| Start menu back at idle (3) | 19.07 s |
+| The macro's final `T.B` (the end of `W.1260`) | 21.11 s |
+| The B closes the menu (state 16, then the field) | at once |
+
+On a new game the first write ends **3.99 s before** the macro's own wait does, and the menu is idle 2.04 s before the B. During the write the game's counter moved only 74 counts in 17 s (the game blocks on the card), but `W.1260` counts emulator frames. The whole macro took 213.6 s.
+
+#### 7d. Relaunch after exit
+
+The same `R974-HG` copy on the same ports, 20 launches in a row. Each launch did the first answered read, a `/ping` on the command port, the continue to the free field, and a save counter read there, which only matches if the SaveRAM loaded. Then `/flush` (as `Bot.DisposeAsync` does), `taskkill /F`, and the next spawn at once. That was 306 to 690 ms after the kill returned, most of it the owner's mandatory `tasklist` check before each spawn. 7 times the old process was still listed, which cost one 50 ms retry each.
+
+All 20 launches answered on both ports (first answer 2,427 to 2,520 ms), reached the free field and read save counter 19, the staged save's. Every flush answered `flushed`, and the SaveRAM stayed 524,288 bytes. The exit was a kill, not the launcher's `CloseMainWindow`: a graceful close rewrites `config.ini` (its recent-ROM list), which these readings may not touch. So EmuHawk's own exit-time SaveRAM write is not covered.
+
 ## Not established
 
 1. The save's first A has a gate only through the save app's block, whose pointer chain was seen in one session (reading 3).
@@ -156,3 +230,4 @@ The 28 bytes at `0x021D1058` (year, month, day, weekday, hour, minute, second; t
 3. A file with no save yet (no overwrite question) was not run. From the decomp's state list the first A then goes straight to the write.
 4. The clock across a reset under a fixed-clock BizHawk config (QA's way of setting a time of day); reading 6 used the real-time clock.
 5. Primo's egg was not taken after this walk. Only the conversation's first A was read; the hunt itself was not run from a walked-in start.
+6. When the HGSS title takes the continue after a soft reset. Both hunts still sleep `softResetDelayMs` (15 s) between the reset and the continue macro, because no byte for it is known (#971). Needed, on HeartGold and SoulSilver, direct EmuHawk with no backend: (1) every frame from the reset (`SoftResetHeld` from the summary, `SoftReset` from the field) through the intro to the title and the main menu, the screens in order with the first frame of each; (2) a single A swept one frame apart around each edge, for the first frame from which the continue's first A is taken and ends on the saved tile, the frame after which the intro or title moves on by itself, and the screen today's 15 s lands on; (3) the one read that first turns true on that first frame and never before it (candidates: the main overlay manager's current application and its state, the fade's active flag); (4) the time from the continue's last A to the free field, against `Overworld.WaitForReadyAsync`'s 10 s stale; (5) when `[0x021D4158]` reads 0 after the `SoftReset` tap from the field, so Primo's reset can be confirmed.

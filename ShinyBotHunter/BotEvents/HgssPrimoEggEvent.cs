@@ -31,9 +31,6 @@ namespace ShinyBotHunter.BotEvents
         // How long the sub-app's overlay may stay the same while the easy-chat app opens (R36).
         private static readonly TimeSpan EasyChatOpenStale = TimeSpan.FromSeconds(10);
 
-        // Safety margin after a save so the flush lands before anything else happens; EggHuntConfig's default.
-        private const int PostSaveDelayMs = 10000;
-
         private readonly IBot bot;
         private readonly string phase;
         private readonly StaticLocation location;
@@ -79,7 +76,7 @@ namespace ShinyBotHunter.BotEvents
                 // Resume after a parked shiny: the save alone, from the free field the operator left (FR-20a).
                 if (gameState.TargetPokemon is { } unsaved)
                 {
-                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, TimeSpan.FromMilliseconds(PostSaveDelayMs),
+                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
                         HgssStaticStart.Stale, HgssStaticStart.WriteStale) is null;
                     await botService.RefreshDashboardState();
                     return complete ? unsaved.PokemonData : null;
@@ -89,7 +86,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     Console.WriteLine($"[PrimoEgg] walking to the anchor at map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}) through the navigator");
                     return $"the navigator in {await NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}";
-                }, TimeSpan.FromMilliseconds(PostSaveDelayMs), cancellationToken) is not null)
+                }, cancellationToken) is not null)
                 {
                     return null;
                 }
@@ -124,7 +121,7 @@ namespace ShinyBotHunter.BotEvents
                         gameState.TargetPokemon = persistPokemon;
                         Console.WriteLine($"[PrimoEgg] Shiny {hatched.Name}. Saving.");
                         await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
-                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, TimeSpan.FromMilliseconds(PostSaveDelayMs),
+                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
                             HgssStaticStart.Stale, HgssStaticStart.WriteStale) is not null)
                         {
                             return null;
@@ -235,7 +232,6 @@ namespace ShinyBotHunter.BotEvents
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
-            await Task.Delay(config.PostContinueDelayMs, ct);
             await Overworld.WaitForReadyAsync(bot.State, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
@@ -350,7 +346,7 @@ namespace ShinyBotHunter.BotEvents
         // The shiny's gated save (FR-20, FR-20a) from a free field, on the shiny branch and on Resume; uncancellable, as the
         // save it replaced was. A gate that fails parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
         // so Resume saves again. Null when saved, recorded and complete; otherwise the sentence.
-        internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught, TimeSpan postSave,
+        internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
             TimeSpan stale, TimeSpan writeStale)
         {
             var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, CancellationToken.None);
@@ -363,7 +359,6 @@ namespace ShinyBotHunter.BotEvents
             }
             await addCaught(state.TargetPokemon!);
             await bot.FlushSave(CancellationToken.None);
-            await Task.Delay(postSave, CancellationToken.None);
             state.TargetPokemon = null;
             CompleteState(state);
             return null;
@@ -384,7 +379,7 @@ namespace ShinyBotHunter.BotEvents
         // with no reset before the first cycle (FR-20). Nothing is pressed before the walk. Null when saved on the anchor,
         // otherwise the sentence a plan's step parked with; a failed read and the start's stop throw.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
-            Func<Task<string>> walk, TimeSpan postSave, CancellationToken ct)
+            Func<Task<string>> walk, CancellationToken ct)
         {
             PokemonState party = await reader.GetPartyState(bot);
             if (AlreadyReceived(party, location.Species) is { } received)
@@ -402,7 +397,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 return BotService.PartyFull(party.PartySize);
             }
-            if (await HgssStaticStart.RunAsync(bot, a, location, walk, postSave, ct) is { } startStop)
+            if (await HgssStaticStart.RunAsync(bot, a, location, walk, ct) is { } startStop)
             {
                 throw new InvalidOperationException(startStop);
             }
