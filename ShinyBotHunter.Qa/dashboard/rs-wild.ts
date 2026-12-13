@@ -8,7 +8,7 @@ import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
   backendLog, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, sha256, shotAll, sleep, startEmulatorRecorder,
-  step, stopRecorder, windowByTitle, writeU8
+  step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
 import { API, hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
@@ -118,8 +118,6 @@ export function snapshotField(snapshot: string, field: string): string {
   return m[1].trim()
 }
 
-const lastBotLines = (log: string[]): string => log.filter((l) => /\[(Spin|Run|RsBattle)\]/.test(l)).slice(-10).join('\n')
-
 /** Fails at once on a stop of the hunt (quoting its whole line), a crash or a stale-timeout in the log. */
 export function failOnStop(log: string[]): void {
   const stopped = log.find((l) => STOPPED.test(l))
@@ -132,22 +130,8 @@ export function failOnStop(log: string[]): void {
  * Polls backend.log (a file, not the emulator) every 250 ms until `pattern` has matched `count` lines, and returns the
  * count-th. A timeout names the unmet criterion and quotes the last ten [Spin], [Run] and [RsBattle] lines.
  */
-export async function waitForLine(pattern: RegExp, count: number, timeoutMs: number, criterion: string): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStop(log)
-    if (Date.now() > deadline) {
-      throw new Error(`${criterion}: ${found.length} of ${count} lines matching ${pattern} within ${timeoutMs / 1000} s; last lines:\n${lastBotLines(log)}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitForLine = (pattern: RegExp, count: number, timeoutMs: number, criterion: string): Promise<string> =>
+  waitForLogLine(pattern, count, timeoutMs, { criterion, failOn: failOnStop, quote: /\[(Spin|Run|RsBattle)\]/ })
 
 /** The log split into encounters: each runs from one seek line (`[Spin] facing=` or `[Run] from`) to the next. */
 export function battles(log: string[]): string[][] {

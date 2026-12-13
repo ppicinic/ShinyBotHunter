@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir, runMacro,
   sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { CRASHED, Y_ADDR } from './headbutt'
@@ -32,12 +32,6 @@ const FIRST_TALLY = [
 // With five empty Aipom about 41 % of won battles give an item, so ten with none is about 0.5 %.
 const MAX_BATTLES = 10
 const MINUTE = 60 * 1000
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 type Tally = { gameFileName: string; milestone: string; total: number; items: { id: number; name: string; count: number }[] }
 async function readTally(): Promise<Tally[]> {

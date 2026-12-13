@@ -7,7 +7,7 @@ import {
   sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  CRASHED, encounterRows, HEADBUTT_NAMES, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, readTile, Y_ADDR
+  builtFromTile, CRASHED, encounterRows, HEADBUTT_NAMES, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, Y_ADDR
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -92,7 +92,7 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
 
     // 7. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile ${startTile}`)
     expect(startTile, `${SAVE} does not stand at the tree`).toBe(START)
 

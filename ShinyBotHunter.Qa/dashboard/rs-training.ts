@@ -6,7 +6,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, sleep, step } from './driver'
+import { backendEntries, backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, sleep, step, waitForLine } from './driver'
 import {
   ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, dashboardState, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
   OVER, PARTY, PARTY_COUNT, parseEncounter, psqlRows, readBattleBit, readTile, readU32, readU8, removeCheats, ROMS, ROUTE101, type Save,
@@ -356,23 +356,8 @@ export function failOnStops(log: string[], expectedStop?: RegExp): void {
  * rs-wild.ts's wait, which also fails on a [Navigator] stop: polls backend.log every 250 ms until `pattern` has matched
  * `count` lines, and returns the count-th. A timeout names the criterion and quotes the bot's last ten lines.
  */
-export async function waitLine(pattern: RegExp, count: number, ms: number, criterion: string, { expectedStop }: { expectedStop?: RegExp } = {}): Promise<string> {
-  const deadline = Date.now() + ms
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStops(log, expectedStop)
-    if (Date.now() > deadline) {
-      const last = log.filter((l) => /\[(Spin|Run|RsBattle|Navigator|Orchestrator)\]/.test(l)).slice(-10).join('\n')
-      throw new Error(`${criterion}: ${found.length} of ${count} lines matching ${pattern} within ${ms / 1000} s; last lines:\n${last}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitLine = (pattern: RegExp, count: number, ms: number, criterion: string, { expectedStop }: { expectedStop?: RegExp } = {}): Promise<string> =>
+  waitForLine(pattern, count, ms, { criterion, failOn: (log) => failOnStops(log, expectedStop), quote: /\[(Spin|Run|RsBattle|Navigator|Orchestrator)\]/ })
 
 /** getDashboardState's eventState Complete, failing at once on a stop (other than `expectedStop`), a crash or a stale-timeout that is not a park. */
 export async function waitComplete(expectedStop: RegExp | undefined, ms: number): Promise<void> {

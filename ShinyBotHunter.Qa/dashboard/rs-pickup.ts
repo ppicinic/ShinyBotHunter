@@ -5,7 +5,7 @@
 // Cancels, at Complete) or Waiting, one awaited request at a time, each logged.
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, readMemory, shotAll, sleep, step } from './driver'
+import { backendLog, readMemory, shotAll, sleep, step, waitForLine } from './driver'
 import { BALL_SLOT, OVER, PHASE, POS, PRISTINE, snapshotField, startWild, type Save } from './rs-wild'
 import {
   failOnStops, MUDKIP, PP, readParty, refusal, STATE, trainingRun, writeLogged, writeSlot, type Mon, type Run, type TrainingResult
@@ -177,24 +177,16 @@ export async function startPickup(card: Locator, targetLevel = 101): Promise<str
  * rs-training.ts's waitLine, which also fails at once on a [Pickup] stop other than `expectedStop`: polls backend.log (a
  * file, never the emulator) every 250 ms until `pattern` has matched `count` lines, and returns the count-th.
  */
-export async function waitPickup(pattern: RegExp, count: number, ms: number, criterion: string, expectedStop?: RegExp): Promise<string> {
-  const deadline = Date.now() + ms
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    const stop = log.find((l) => PICKUP_STOP.test(l) && !expectedStop?.test(l))
-    if (stop) throw new Error(`${criterion}: the visit stopped: ${stop.trim()}`)
-    failOnStops(log)
-    if (Date.now() > deadline) {
-      const last = log.filter((l) => /\[(Pickup|RsBattle|Navigator|Orchestrator)\]/.test(l)).slice(-10).join('\n')
-      throw new Error(`${criterion}: ${found.length} of ${count} lines matching ${pattern} within ${ms / 1000} s; last lines:\n${last}`)
-    }
-    await sleep(250)
-  }
+export function waitPickup(pattern: RegExp, count: number, ms: number, criterion: string, expectedStop?: RegExp): Promise<string> {
+  return waitForLine(pattern, count, ms, {
+    criterion,
+    failOn: (log) => {
+      const stop = log.find((l) => PICKUP_STOP.test(l) && !expectedStop?.test(l))
+      if (stop) throw new Error(`${criterion}: the visit stopped: ${stop.trim()}`)
+      failOnStops(log)
+    },
+    quote: /\[(Pickup|RsBattle|Navigator|Orchestrator)\]/
+  })
 }
 
 // --- the pockets: read and written only with the bot idle or Waiting -------------------------------------------------
