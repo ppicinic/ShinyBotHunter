@@ -377,7 +377,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new([At(Free) with { X = 15 }]);
 
-            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () => Task.FromResult("the walk M.Right.16"), TimeSpan.Zero, CancellationToken.None);
+            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () => Task.FromResult("the walk M.Right.16"), CancellationToken.None);
 
             Assert.Equal("The walk to Sinjoh Ruins - Dialga's anchor ended on map 522, tile (15, 14), the walk M.Right.16; the anchor is map 522, tile (16, 14).", stop);
             Assert.Empty(game.Macros);
@@ -393,7 +393,7 @@ namespace ShinyBotHunter.Tests
             {
                 pressedBeforeTheWalk = game.Presses.Count;
                 return Task.FromResult("the walk M.Right.16;M.Down.14");
-            }, TimeSpan.Zero, CancellationToken.None);
+            }, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(0, pressedBeforeTheWalk);

@@ -65,7 +65,7 @@ Once per run, before the first attempt:
 1. The bot waits until your character can walk.
 2. It walks into the Pokémon Center to Primo's tile through the navigator, the same walker that takes it to and from the street. The backend's window shows `[PrimoEgg] walking to the anchor at map 158, tile (12, 12) through the navigator`. If you are already on the tile, it walks nowhere.
 3. It checks that your character is on Primo's tile, and turns to face him if it is not facing up.
-4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save, and the bot waits 10 seconds more after it. The backend's window shows `[Static] saved at the anchor map 158 (12, 12), save <number>`.
+4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save. The backend's window shows `[Static] saved at the anchor map 158 (12, 12), save <number>`.
 5. It reads your trainer ID and works out the Slugma password from it. It writes the password to the backend's window as four word numbers.
 
 The first attempt starts straight from there, with no soft reset first. Then each attempt:

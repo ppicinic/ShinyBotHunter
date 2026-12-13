@@ -39,9 +39,6 @@ namespace ShinyBotHunter.BotEvents
         /// <summary>Time for the console to come back up after a soft reset, before the continue macro.</summary>
         public int SoftResetDelayMs { get; set; } = 15000;
 
-        /// <summary>Time for the save to finish loading after the continue macro.</summary>
-        public int PostContinueDelayMs { get; set; } = 4000;
-
         /// <summary>How long the pacing counter or a hatch wait may see nothing change before it gives up.</summary>
         public int HatchStaleMs { get; set; } = 30000;
 
@@ -78,10 +75,6 @@ namespace ShinyBotHunter.BotEvents
             if (SoftResetDelayMs < 0)
             {
                 throw new InvalidOperationException($"{path}: softResetDelayMs must not be negative, got {SoftResetDelayMs}.");
-            }
-            if (PostContinueDelayMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: postContinueDelayMs must not be negative, got {PostContinueDelayMs}.");
             }
         }
 

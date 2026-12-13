@@ -29,7 +29,7 @@ namespace ShinyBotHunter.BotEvents
         // The shared start (FR-16, FR-17, FR-19): the caller's walk, the tile check, the turn, the save, the flush. walk
         // returns a phrase naming the walker for the stop sentence. Null at the anchor, saved; otherwise the stop.
         internal static async Task<string?> RunAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,
-            TimeSpan postSave, CancellationToken ct)
+            CancellationToken ct)
         {
             Anchor anchor = location.Anchor;
             string walker = await walk();
@@ -50,7 +50,6 @@ namespace ShinyBotHunter.BotEvents
                 return saveStop;
             }
             await bot.FlushSave(ct);
-            await Task.Delay(postSave, ct);
             Console.WriteLine($"[Static] saved at the anchor map {anchor.Map} ({anchor.X}, {anchor.Y}), save {counter}");
             return null;
         }

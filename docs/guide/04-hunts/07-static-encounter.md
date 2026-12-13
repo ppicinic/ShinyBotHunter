@@ -66,7 +66,7 @@ Once per run, before the first attempt:
 1. At **Run** the bot checks your save as listed above, and works out two walks: from where you stand to tile (16, 14), and from there, facing up, to the circle. Standing on (16, 14) already, only the second is worked out.
 2. It walks to (16, 14), unless you are on it already, and checks the tile.
 3. It turns to face up, if it is not facing up already.
-4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save, and the bot waits 10 seconds more after it. The backend's window shows `[Static] saved at the anchor map 522 (16, 14), save <number>`.
+4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save. The backend's window shows `[Static] saved at the anchor map 522 (16, 14), save <number>`.
 
 Then each attempt:
 
