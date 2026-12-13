@@ -6,17 +6,8 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Service
 {
-    /// <summary>
-    /// Identifies ROMs by parsing their headers, so the bot never has to infer a game from a filename.
-    /// Renaming a ROM must not change behaviour, and a mislabeled ROM must be detected rather than
-    /// believed — both fall out of reading the header instead of the name.
-    ///
-    /// Identity comes from the header alone, deliberately. Checking dumps against known-good hashes was
-    /// tried and dropped: it rejected ROMs that demonstrably work, because dumps vary in secure-area
-    /// handling and header patches without the game code differing at all. The header states what the
-    /// game is, which is the question being asked, and it answers it without a reference table to keep
-    /// current.
-    /// </summary>
+    // Identity comes from the header alone, never the filename or a known-good hash: dumps that work vary in
+    // secure-area handling and header patches without the game code differing.
     public class RomInfoService
     {
         // GBA header. Fields are contiguous from 0xA0: title(12) code(4) maker(2), then a fixed 0x96
@@ -34,11 +25,7 @@ namespace ShinyBotHunter.Service
         private const int NdsMakerOffset = 0x10;
         private const int NdsRevisionOffset = 0x1E;
 
-        /// <summary>
-        /// Where the loaded game's 4-byte game code can be read back through the emulator, to confirm
-        /// the core is running what we think we launched. On GBA the cartridge is memory-mapped so the
-        /// header is read in place; on NDS it is mirrored into main RAM at boot.
-        /// </summary>
+        // On GBA the cartridge header is memory-mapped and read in place; on NDS it is mirrored into main RAM at boot.
         public static uint RuntimeGameCodeAddress(ConsoleType console) => console switch
         {
             ConsoleType.GBA => 0x080000AC,
@@ -46,7 +33,7 @@ namespace ShinyBotHunter.Service
             _ => throw new ArgumentOutOfRangeException(nameof(console), console, "No runtime header address known.")
         };
 
-        /// <summary>First three characters of the game code identify the title; the fourth is region.</summary>
+        // The first three characters of the game code identify the title; the fourth is the region.
         private static readonly Dictionary<string, (string Name, GameFlavor? Flavor, RomVersion? Version)> GameCodes = new()
         {
             ["AXV"] = ("Pokemon Ruby", GameFlavor.RS, RomVersion.Ruby),
@@ -56,8 +43,7 @@ namespace ShinyBotHunter.Service
             ["ADA"] = ("Pokemon Diamond", GameFlavor.DP, RomVersion.Diamond),
             ["APA"] = ("Pokemon Pearl", GameFlavor.DP, RomVersion.Pearl),
             ["CPU"] = ("Pokemon Platinum", GameFlavor.Pt, RomVersion.Platinum),
-            // Recognised so the dashboard can name them, but no flavor yet: each becomes its own
-            // GameFlavor when implemented, and both relocate their save blocks via DMA.
+            // Named for the dashboard.
             ["BPE"] = ("Pokemon Emerald", null, null),
             ["BPR"] = ("Pokemon FireRed", null, null),
             ["BPG"] = ("Pokemon LeafGreen", null, null),
@@ -75,11 +61,7 @@ namespace ShinyBotHunter.Service
             ['K'] = "Korea",
         };
 
-        /// <summary>
-        /// The revision each flavor is actually exercised on. Everything else still runs — it is only
-        /// flagged as unproven, so promoting a revision later is a change here plus recorded macros,
-        /// never a refactor.
-        /// </summary>
+        // The revision each flavor is exercised on; any other still runs, flagged as unproven.
         private static readonly Dictionary<GameFlavor, int> TestedRevisions = new()
         {
             [GameFlavor.HGSS] = 0,
@@ -91,9 +73,8 @@ namespace ShinyBotHunter.Service
         private readonly string romDirectory;
         private readonly ILogger<RomInfoService> logger;
 
-        // Rehashing on every lookup would re-read gigabytes, so a scan is an explicit operation:
-        // once at startup, and again only when someone asks for a refresh. Everything in between is
-        // served from this snapshot.
+        // Rehashing on every lookup would re-read gigabytes, so a scan runs only at startup and on refresh; lookups
+        // read this snapshot.
         private volatile IReadOnlyList<RomInfo> snapshot = Array.Empty<RomInfo>();
 
         // Survives a refresh so rescanning only rehashes files that are new or actually changed.
@@ -105,13 +86,8 @@ namespace ShinyBotHunter.Service
             this.logger = logger;
         }
 
-        /// <summary>Scans and hashes the ROM folder once at application start.</summary>
         public Task InitAsync() => RefreshAsync();
 
-        /// <summary>
-        /// Rescans the ROM folder, picking up files added or replaced since the last scan. This is the
-        /// only thing that reads ROMs from disk — lookups never do.
-        /// </summary>
         public async Task<IReadOnlyList<RomInfo>> RefreshAsync()
         {
             if (!Directory.Exists(romDirectory))
@@ -129,8 +105,7 @@ namespace ShinyBotHunter.Service
                 })
                 .ToArray();
 
-            // Hashing is IO-bound and files run to 128 MB apiece, so read them concurrently rather
-            // than serially stalling startup.
+            // Hashing is IO-bound and files run to 128 MB apiece, so they are read concurrently.
             RomInfo?[] scanned = await Task.WhenAll(paths.Select(p => Task.Run(() => TryRead(p))));
 
             snapshot = scanned
@@ -143,17 +118,12 @@ namespace ShinyBotHunter.Service
             return snapshot;
         }
 
-        /// <summary>Every ROM found by the last scan. Does not touch the disk.</summary>
         public IReadOnlyList<RomInfo> GetAll() => snapshot;
 
-        /// <summary>
-        /// Resolves the file handle the dashboard passes around (a ROM's base filename) to its real
-        /// identity. The handle says which file; the returned info says what game that file is.
-        /// </summary>
+        // The handle is the ROM's base filename, as the dashboard passes it around.
         public RomInfo? GetByHandle(string handle)
             => GetAll().FirstOrDefault(r => string.Equals(r.Handle, handle, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Detected ROMs for a game, e.g. "Pokemon HeartGold" — replaces matching on filenames.</summary>
         public IReadOnlyList<RomInfo> FindByGame(string gameName)
             => GetAll().Where(r => string.Equals(r.GameName, gameName, StringComparison.OrdinalIgnoreCase)).ToList();
 

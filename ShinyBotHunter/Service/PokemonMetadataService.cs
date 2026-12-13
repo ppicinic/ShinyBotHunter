@@ -57,10 +57,7 @@ namespace ShinyBotHunter.Service
             return _metadata[id];
         }
 
-        /// <summary>
-        /// Null rather than throwing when a species has no metadata. Useful where a missing entry is
-        /// a gap in the seeded data rather than a bug worth aborting a read for.
-        /// </summary>
+        // Null, not a throw: a missing entry is a gap in the seeded data, not a bug worth aborting a read for.
         public PokemonMetadata? TryGetPokemonMetadata(int id)
         {
             return _metadata.TryGetValue(id, out var metadata) ? metadata : null;
@@ -119,11 +116,11 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // A goal row's name: an Unown letter row reads "Unown (A)" (the owner, 2026-11-26); every other row is the species name.
+        // A goal row's name: an Unown letter row reads "Unown (A)"; every other row is the species name.
         internal string RowName(int species, string? formCode)
         {
             string name = _metadata[species].PokemonName;
-            // The Goals tab's form field is free text, and a copy can carry a stored row's "unown": no letter, no form name.
+            // Free text in the Goals tab's form field can carry a stored row's "unown": no letter, no form name.
             if (species != 201 || formCode is null || !formCode.StartsWith("unown-") || formCode.Length == "unown-".Length)
             {
                 return name;
