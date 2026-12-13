@@ -62,7 +62,7 @@ hgss-plan-weekday.spec.ts 100
 hgss-poison-walk.spec.ts 23
 hgss-primo-anchor-walk.spec.ts 38
 hgss-primo-egg-hatch.spec.ts 24
-hgss-primo-egg-password.spec.ts 28
+hgss-primo-egg-password.spec.ts 27
 hgss-primo-egg-refusals.spec.ts 13
 hgss-primo-egg-shiny.spec.ts 34
 hgss-rates-clock.spec.ts 21
@@ -82,7 +82,7 @@ hgss-static-giratina.spec.ts 8
 hgss-static-milestone-seed.spec.ts 20
 hgss-static-refusals.spec.ts 6
 hgss-static-shiny.spec.ts 17
-hgss-togepi-egg-hatch.spec.ts 18
+hgss-togepi-egg-hatch.spec.ts 17
 hgss-wild-speed.spec.ts 21
 index.ts 7
 ipcSignalRService.ts 3

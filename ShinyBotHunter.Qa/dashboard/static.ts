@@ -7,7 +7,7 @@ import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
   backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, sleep, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine as waitForLogLine, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
 
@@ -134,23 +134,8 @@ export function failOnStop(log: string[]): void {
 }
 
 /** Polls backend.log every 250 ms until `pattern` has matched `count` lines, and returns the count-th. */
-export async function waitForLine(pattern: RegExp, count: number, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStop(log)
-    if (Date.now() > deadline) {
-      const last = log.filter((l) => l.includes('[Static]') || l.includes('[GameState]')).slice(-5)
-      throw new Error(`${found.length} of ${count} lines matching ${pattern} within ${timeoutMs / 1000} s; last lines:\n${last.join('\n')}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitForLine = (pattern: RegExp, count: number, timeoutMs: number): Promise<string> =>
+  waitForLogLine(pattern, count, timeoutMs, { failOn: failOnStop, quote: /\[(Static|GameState)\]/ })
 
 // --- the save: the bot saves at Run, and BizHawk's BackupSaveram moves the old SaveRAM over .bak on every flush, so
 // the reference is the pristine copy, never the .bak ---------------------------------------------------

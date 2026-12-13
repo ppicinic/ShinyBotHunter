@@ -4,7 +4,7 @@ import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, runDir, sha256, shotAll,
-  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine, windowByTitle
 } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
@@ -48,17 +48,7 @@ async function readSpecialVars(): Promise<number[] | null> {
   }
 }
 
-/** Waits up to timeoutMs for the first line matching pattern, failing at once on a crash line. */
-async function waitForLine(pattern: RegExp, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    expect(crashed(), 'the event crashed; see backend.log').toEqual([])
-    const line = backendLines(pattern)[0]
-    if (line) return line.trim()
-    if (Date.now() > deadline) throw new Error(`no ${pattern} line within ${timeoutMs / 1000} s`)
-    await sleep(250)
-  }
-}
+const noCrash = { failOn: (): void => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) }
 
 test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at Primo, the password entered, the script variables, outcome 5 and the egg', async () => {
   let backend: ChildProcess | null = null
@@ -111,8 +101,7 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at 
     // 6. The walk in (about 14 s, the line walk's length), the save at Primo (the write took up to 17.1 s in reading 3,
     // then the 10 s post-save wait), then the password from the trainer ID (FR-3, FR-4), printed by
     // HgssPrimoEggEvent.ExecuteWithResultAsync after HgssStaticStart.RunAsync returns.
-    const passwordLine = await waitForLine(/\[PrimoEgg\] trainer ID/, 3 * MINUTE)
-    step(`logged: ${passwordLine}`)
+    const passwordLine = await waitForLine(/\[PrimoEgg\] trainer ID/, 1, 3 * MINUTE, noCrash)
     expect(passwordLine, `not the password for trainer ID ${trainerId}`)
       .toContain(`[PrimoEgg] trainer ID ${trainerId}, password ${password[0]} ${password[1]} / ${password[2]} ${password[3]}`)
 
@@ -135,18 +124,15 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at 
       expect(vars?.slice(first, first + 2), `0x${(0x8000 + first).toString(16)} and the next do not read prompt ${prompt}'s words`)
         .toEqual(password.slice(first, first + 2))
       await shotAll(`0${prompt + 1}-prompt-${prompt}`, pages)
-      const after = await waitForLine(new RegExp(`\\[PrimoEgg\\] after prompt ${prompt}:`), MINUTE)
-      step(`logged: ${after}`)
+      const after = await waitForLine(new RegExp(`\\[PrimoEgg\\] after prompt ${prompt}:`), 1, MINUTE, noCrash)
       const [a, b] = [(0x8000 + first).toString(16).toUpperCase(), (0x8001 + first).toString(16).toUpperCase()]
       expect(after, `the event's prompt ${prompt} line`).toContain(`0x${a}=${password[first]} 0x${b}=${password[first + 1]}`)
     }
 
     // 8. Outcome 5 (the party count after the egg), then the egg.
-    const outcome = await waitForLine(/\[PrimoEgg\] outcome/, MINUTE)
-    step(`logged: ${outcome}`)
+    const outcome = await waitForLine(/\[PrimoEgg\] outcome/, 1, MINUTE, noCrash)
     expect(outcome, 'not outcome 5').toContain('[PrimoEgg] outcome 5 (party count)')
-    const eggLine = await waitForLine(/\[PrimoEgg\] egg in slot/, MINUTE)
-    step(`logged: ${eggLine}`)
+    const eggLine = await waitForLine(/\[PrimoEgg\] egg in slot/, 1, MINUTE, noCrash)
     const eggPid = eggLine.match(/egg in slot 6, pid=([0-9A-F]{8})/)?.[1]
     expect(eggPid, 'the egg is not in slot 6').toBeDefined()
 
