@@ -15,7 +15,6 @@ namespace ShinyBotHunter.Games
                 new EventArgumentOptions { Name = "Launch Bot + Continue", RequiredParameters = ["GameName"], OptionalParameters = ["SoundOn"] },
                 null, OwnsEmulators: true, (s, args, pos) => s.StartLaunchBotAndContinueAsync(args, pos)),
             new("Shiny Starter Hunt",
-                // HGSS mode keeps its own event and takes no parameters; every other mode runs the generalized hunt.
                 new EventArgumentOptions
                 {
                     Name = "Shiny Starter Hunt",

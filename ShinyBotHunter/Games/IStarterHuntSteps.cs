@@ -5,16 +5,18 @@ namespace ShinyBotHunter.Games
         // The sentence the park line ends with: what the owner plays before pressing Resume.
         string ParkInstruction { get; }
 
-        // From a launched emulator on a copy with no save: plays a new game to the hunt's save point and saves there.
-        // Done when the save is flushed to disk.
+        // From a launched, answering emulator on a copy with no save: plays a new game to the hunt's save point and
+        // saves there. Done when the save is flushed to disk.
         Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken);
 
-        // From the title screen: takes the starter (a dex number) and plays until it is out in the first battle.
-        // False when the wait ran out and the caller should read the party anyway; throws to stop the emulator.
+        // From the title screen: takes the starter (species, a dex number) and plays until it is out in the first
+        // battle. False when the wait ran out and the caller should read the party anyway; throws to stop the emulator.
         Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken);
 
+        // From an emulator that has just answered its first read: done when the first macro may be sent.
         Task AfterLaunchAsync(CancellationToken cancellationToken);
 
+        // Done when the next TakeStarterAsync may start.
         Task SoftResetAsync(CancellationToken cancellationToken);
 
         // Done when the save is flushed to disk. Throws to refuse the Resume; the shiny stays parked.

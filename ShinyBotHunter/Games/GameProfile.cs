@@ -98,7 +98,6 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasOverworldNavigation but has no maps.");
             }
-            // The navigator part is what reads the graph or the maps; RS's plans over the maps alone (RouteSearch).
             if (capabilities.HasOverworldNavigation && createNavigatorEvent is null)
             {
                 throw new ArgumentException($"{flavor} declares HasOverworldNavigation but has no navigator event.");
