@@ -3,6 +3,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
@@ -31,11 +32,16 @@ namespace ShinyBotHunter
                 return;
             }
             var builder = WebApplication.CreateBuilder();
+            var logDirectory = ConfigureLogging(builder.Logging, ReadConfiguration());
             builder.Services.AddControllers(o => o.Filters.Add<ControllerExceptionFilter>()).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             CreateServices(builder.Services);
             var app = builder.Build();
             var services = app.Services;
+            if (logDirectory != null)
+            {
+                app.Logger.LogInformation("Log files go to {Directory}", logDirectory);
+            }
             // Set here, not in launchSettings.json, which a published build never reads, and on the app, not
             // the builder: CreateServices replaces the host's IConfiguration, which drops the builder's urls.
             // All interfaces, so a dashboard on another PC reaches the bot. The ports match AsRequiredPort below.
@@ -78,16 +84,40 @@ namespace ShinyBotHunter
             } while (s != "end");
         }
 
+        public static string? ConfigureLogging(ILoggingBuilder logging, IConfiguration config)
+        {
+            logging.ClearProviders();
+            logging.AddJsonConsole(o =>
+            {
+                o.IncludeScopes = true;
+                o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffzzz";
+            });
+            switch (config["ApplicationSettings:LogMode"])
+            {
+                case "Development":
+                    return null;
+                case "Production":
+                    var directory = Path.GetFullPath(config["ApplicationSettings:LogDirectory"]!);
+                    logging.Services.AddSingleton<ILoggerProvider>(sp => new FileLoggerProvider(directory, sp.GetServices<ConsoleFormatter>().Single(f => f.Name == ConsoleFormatterNames.Json)));
+                    return directory;
+                case var mode:
+                    throw new InvalidOperationException($"ApplicationSettings:LogMode is '{mode}'; use Development or Production.");
+            }
+        }
+
+        private static IConfigurationRoot ReadConfiguration() =>
+            new ConfigurationBuilder()
+                .AddJsonFile("appsettings.json", optional: false)
+                .AddUserSecrets<Startup>()
+                .Build();
+
         public void CreateServices(IServiceCollection services)
         {
             InteractionServiceConfig interactionServiceConfig = new InteractionServiceConfig()
             {
                 DefaultRunMode = RunMode.Async
             };
-            var config = new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json", optional: false)
-                .AddUserSecrets<Startup>()
-                .Build();
+            var config = ReadConfiguration();
             var provider = services
                 .Configure<ApplicationSettings>(config.GetSection("ApplicationSettings"))
                 .AddDbContextFactory<PokemonDbContext>(options =>
