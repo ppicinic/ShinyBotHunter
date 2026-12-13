@@ -373,8 +373,11 @@ The bot records a catch only for a Pokémon it stopped on as a target: waiting a
 **You see** the bot waiting, and the backend's window shows a warning from `ShinyBotHunter.BotEvents.OrchestratorEvent` with `<file>: the save after the catch stopped. <stop> The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.` The same sentence goes to [Discord](../05-discord.md). `<stop>` is one of:
 - `Waited for a free field to save from; the game state stayed <state>.`: a menu, a message or a battle was still open when you pressed Resume, so nothing was pressed.
 - `No save file at <path>, so nothing was pressed.`
+- `Could not read <path>, so nothing was pressed: <reason>.`: the save file was held open by another program or had gone.
+- `No complete save in <path>, so nothing was pressed.`: the save file holds no save the bot can read, as in a game never saved in the game.
 - A start-menu sentence, such as `Start menu reports <n> entries, ...` or `Start-menu cursor would not settle on position <n> ...`: the start menu did not open as expected or the cursor did not reach SAVE, so A was not pressed.
 - `SaveGame ran but no block with 14 valid sections above counter <n> reached <path> within 40 s; last seen block 0x0000 [<counters>]; block 0xE000 [<counters>].`: the bot saved, but no newer save reached the save file within 40 s.
+- `The emulator did not answer during the save (<error type>: <message>).`: the emulator stopped answering partway; the error follows the sentence in the backend's window.
 
 **It means** after Resume found your catch, the save did not finish or did not start. The Pokémon is caught in the game but not recorded yet. The hunt is still waiting with the catch kept.
 **Do** close any menu or message in the emulator until your character can walk (a start menu left open counts), then press **Resume** again, as many times as it takes. Or save by hand and then press **Resume**. The bot records the catch once, after a save it saw reach the save file.

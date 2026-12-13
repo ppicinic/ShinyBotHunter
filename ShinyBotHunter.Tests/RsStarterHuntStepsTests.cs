@@ -254,6 +254,48 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task SaveAsync_SaveFileHeldOpen_ReturnsTheStopAndPressesNothing()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            string? stop;
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+            }
+
+            Assert.StartsWith($"Could not read {file}, so nothing was pressed: ", stop);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_NoCompleteSave_ReturnsTheStopAndPressesNothing()
+        {
+            File.WriteAllBytes(file, new byte[131072]);
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.Equal($"No complete save in {file}, so nothing was pressed.", stop);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterShiny_NoCompleteSave_ThrowsWithItsSuffixAndPressesNothing()
+        {
+            File.WriteAllBytes(file, new byte[131072]);
+            var pressed = new List<string>();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Equal($"fake.nds: No complete save in {file}, so nothing was pressed. The game is still on the emulator unsaved; save it by hand before closing anything.", ex.Message);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
         public async Task SaveAsync_StartMenuNotPopulated_ReturnsTheStop()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());

@@ -71,9 +71,6 @@ namespace ShinyBotHunter.Games.Rs
             string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
                 $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
 
-        private static uint MaxLiveCounter(byte[] save) =>
-            Gen3SaveFile.ReadSections(save, Gen3SaveFile.LiveBlockOffset(save)!.Value).Max(s => s.Counter);
-
         public async Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
         {
             RunMacro(config.ContinueMacro);
@@ -125,7 +122,22 @@ namespace ShinyBotHunter.Games.Rs
             {
                 return $"Waited for a free field to save from; the game state stayed {game}.";
             }
-            uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
+            byte[] save;
+            try
+            {
+                using var stream = new FileStream(saveRamFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                save = new byte[stream.Length];
+                stream.ReadExactly(save);
+            }
+            catch (IOException ex)
+            {
+                return $"Could not read {saveRamFile}, so nothing was pressed: {ex.Message}";
+            }
+            if (Gen3SaveFile.LiveBlockOffset(save) is not int live)
+            {
+                return $"No complete save in {saveRamFile}, so nothing was pressed.";
+            }
+            uint before = Gen3SaveFile.ReadSections(save, live).Max(s => s.Counter);
             try
             {
                 await startMenu.SaveViaStartMenuAsync(

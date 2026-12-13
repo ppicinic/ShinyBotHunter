@@ -264,10 +264,21 @@ namespace ShinyBotHunter.BotEvents
             Console.WriteLine($"Found pokemon: {found}");
             if (found)
             {
-                if (await state.Bot.Profile.SaveGame!(provider, state.Bot) is { } stop)
+                string? stop;
+                Exception? transport = null;
+                try
+                {
+                    stop = await state.Bot.Profile.SaveGame!(provider, state.Bot);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException)
+                {
+                    transport = ex;
+                    stop = $"The emulator did not answer during the save ({ex.GetType().Name}: {ex.Message}).";
+                }
+                if (stop is not null)
                 {
                     string sentence = $"{state.Bot.GameFileName}: the save after the catch stopped. {stop} The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.";
-                    logger.LogWarning("{Sentence}", sentence);
+                    logger.LogWarning(transport, "{Sentence}", sentence);
                     await TellAsync(notifyStop, sentence);
                     return false;
                 }
@@ -360,7 +371,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (ChannelClosedException ex)
             {
-                Console.WriteLine($"[Orchestrator] The Discord message was not sent: {sentence}{Environment.NewLine}{ex}");
+                Console.WriteLine($"[Orchestrator] The milestone message was not sent: {sentence}{Environment.NewLine}{ex}");
             }
         }
 
