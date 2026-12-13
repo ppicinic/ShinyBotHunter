@@ -101,7 +101,7 @@ namespace ShinyBotHunter.BotEvents
                     }
                     else if(topState == EventState.Encountering)
                     {
-                        await BuildEncounter(state.Bot, encounterParams).ExecuteAsync(state, cancellationToken);
+                        await BuildEncounter(state.Bot, encounterParams, provider.GetRequiredService<ILoggerFactory>()).ExecuteAsync(state, cancellationToken);
                     }
                     else if(topState == EventState.BattleStart)
                     {
@@ -174,10 +174,10 @@ namespace ShinyBotHunter.BotEvents
 
         // Dispatch on the configured type. The events report different result types, so they only
         // meet at the non-generic IBotEvent -- which is fine, the result is discarded.
-        internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams) => encounterParams.type switch
+        internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers) => encounterParams.type switch
         {
-            EncounterType.Spin => new SpinEncounterEvent(bot) { LockedHandOff = bot.Profile.SeekLockHandOff },
-            EncounterType.Headbutt => new HeadbuttEncounterEvent(bot),
+            EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
+            EncounterType.Headbutt => new HeadbuttEncounterEvent(bot, loggers.CreateLogger<HeadbuttEncounterEvent>()),
             _ => new RunEncounterEvent(bot, encounterParams) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 

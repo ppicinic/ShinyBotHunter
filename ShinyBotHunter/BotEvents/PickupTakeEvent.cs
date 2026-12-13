@@ -17,13 +17,15 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly PickupConfig config;
         private readonly PickupTally tally;
+        private readonly ILogger<PickupTakeEvent> logger;
 
-        public PickupTakeEvent(IBot bot, PokemonStateReader reader, PickupConfig config, PickupTally tally)
+        public PickupTakeEvent(IBot bot, PokemonStateReader reader, PickupConfig config, PickupTally tally, ILogger<PickupTakeEvent> logger)
         {
             this.bot = bot;
             this.reader = reader;
             this.config = config;
             this.tally = tally;
+            this.logger = logger;
         }
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -34,7 +36,7 @@ namespace ShinyBotHunter.BotEvents
                 await bot.WaitForMacroAsync(cancellationToken);
             };
             string? park = await TakeAsync(state, bot.State, (HgssPointerService)bot.Addresses, config, run, bot.ClearMacro,
-                () => reader.GetPartyState(bot), bot.Profile.IsPickupMember!, tally, bot.GameFileName, cancellationToken);
+                () => reader.GetPartyState(bot), bot.Profile.IsPickupMember!, tally, bot.GameFileName, logger, cancellationToken);
             return park is null;
         }
 
@@ -42,7 +44,7 @@ namespace ShinyBotHunter.BotEvents
         // state stack untouched, otherwise the reason the event parked in Waiting.
         internal static async Task<string?> TakeAsync(
             GameState state, IGameStateReader game, HgssPointerService addresses, PickupConfig config, Func<string, Task> run, Action clear, Func<Task<PokemonState>> readParty,
-            Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName, CancellationToken ct)
+            Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName, ILogger logger, CancellationToken ct)
         {
             Stopwatch trip = Stopwatch.StartNew();
             try
@@ -76,7 +78,7 @@ namespace ShinyBotHunter.BotEvents
                         slots.Add(i);
                     }
                 }
-                Console.WriteLine($"[Pickup] held {slots.Count} of {members} pickup members; {(slots.Count > 0 ? "take" : "nothing to take")}");
+                logger.LogInformation("[Pickup] held {Held} of {Members} pickup members; {Action}", slots.Count, members, slots.Count > 0 ? "take" : "nothing to take");
 
                 TimeSpan step = Stale(config.StepStaleMs);
                 foreach (int i in slots)
@@ -85,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
                     // Mail shows Mail where Item is (non-goal); left held, it is the still-holds stop below.
                     if (ItemIdIsMail(member.HeldItem))
                     {
-                        Console.WriteLine($"[Pickup] slot {i + 1} ({member.Name}) holds mail, item {member.HeldItem}; not visited");
+                        logger.LogInformation("[Pickup] slot {Slot} ({Name}) holds mail, item {Item}; not visited", i + 1, member.Name, member.HeldItem);
                         continue;
                     }
 
@@ -102,7 +104,7 @@ namespace ShinyBotHunter.BotEvents
 
                     await run("T.A");
                     await GameStateWait.UntilAsync(game, $"the party list after slot {i + 1}'s take", s => s.AppState == addresses.PartyMenuList, step, ct);
-                    Console.WriteLine($"[Pickup] took item {member.HeldItem} from slot {i + 1} ({member.Name})");
+                    logger.LogInformation("[Pickup] took item {Item} from slot {Slot} ({Name})", member.HeldItem, i + 1, member.Name);
                     await tally.RecordAsync(gameFileName, state.Milestone, member.HeldItem);
                 }
 
@@ -112,9 +114,9 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (GameStateTimeoutException ex)
             {
-                return Park(state, clear, $"Pickup: {ex.Message}");
+                return Park(state, clear, $"Pickup: {ex.Message}", logger);
             }
-            Console.WriteLine($"[Pickup] trip took {trip.ElapsedMilliseconds} ms");
+            logger.LogInformation("[Pickup] trip took {TripMs} ms", trip.ElapsedMilliseconds);
 
             PokemonState after = await readParty();
             for (int i = 0; i < after.PartySize; i++)
@@ -122,7 +124,7 @@ namespace ShinyBotHunter.BotEvents
                 PokemonData member = after.PartyPokemon[i]!;
                 if (isPickupMember(member) && member.HeldItem != 0)
                 {
-                    return Park(state, clear, $"Pickup: {member.Name} still holds item {member.HeldItem} after the take; check the Pokémon menu.");
+                    return Park(state, clear, $"Pickup: {member.Name} still holds item {member.HeldItem} after the take; check the Pokémon menu.", logger);
                 }
             }
             return null;
@@ -136,10 +138,10 @@ namespace ShinyBotHunter.BotEvents
 
         private static TimeSpan Stale(int ms) => TimeSpan.FromMilliseconds(ms);
 
-        private static string Park(GameState state, Action clear, string reason)
+        private static string Park(GameState state, Action clear, string reason, ILogger logger)
         {
             clear();
-            Console.WriteLine($"[Pickup] {reason}");
+            logger.LogWarning("[Pickup] {Reason}", reason);
             state.SwapState(EventState.Waiting);
             return reason;
         }

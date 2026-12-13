@@ -29,11 +29,13 @@ namespace ShinyBotHunter.BotEvents
 
         private readonly IBot bot;
         private readonly HgssPointerService addresses;
+        private readonly ILogger<HeadbuttEncounterEvent> logger;
 
-        public HeadbuttEncounterEvent(IBot bot)
+        public HeadbuttEncounterEvent(IBot bot, ILogger<HeadbuttEncounterEvent> logger)
         {
             this.bot = bot;
             this.addresses = (HgssPointerService)bot.Addresses;
+            this.logger = logger;
         }
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -43,7 +45,7 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(macro);
                 await bot.WaitForMacroAsync(cancellationToken);
             };
-            string? park = await RunCycleAsync(state, bot.State, bot.Overworld, addresses, run, bot.ClearMacro, cancellationToken);
+            string? park = await RunCycleAsync(state, bot.State, bot.Overworld, addresses, run, bot.ClearMacro, logger, cancellationToken);
             return park is null;
         }
 
@@ -54,14 +56,14 @@ namespace ShinyBotHunter.BotEvents
         // the event parked in Waiting.
         internal static async Task<string?> RunCycleAsync(
             GameState state, IGameStateReader game, IOverworldReader overworld, HgssPointerService addresses,
-            Func<string, Task> run, Action clear, CancellationToken ct)
+            Func<string, Task> run, Action clear, ILogger logger, CancellationToken ct)
         {
             try
             {
-                (string returned, string? stop) = await ReturnToTreeAsync(state, game, overworld, addresses, run, clear, ct);
+                (string returned, string? stop) = await ReturnToTreeAsync(state, game, overworld, addresses, run, clear, logger, ct);
                 if (stop is not null)
                 {
-                    return Park(state, stop);
+                    return Park(state, stop, logger);
                 }
 
                 int presses = 0;
@@ -79,18 +81,18 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException)
                 {
-                    return Park(state, NothingInFront);
+                    return Park(state, NothingInFront, logger);
                 }
                 if (started.Script != addresses.HeadbuttScript)
                 {
                     await GameStateWait.PressUntilAsync(game, () => counted(PressB), "the other script to close",
                         s => s.Screen == GameScreen.FieldFree, PressConfirm, CloseAttempts, ct);
-                    return Park(state, $"The thing in front of you is not a headbutt tree (script {started.Script}).");
+                    return Park(state, $"The thing in front of you is not a headbutt tree (script {started.Script}).", logger);
                 }
 
                 GameSnapshot end = await NavigatorEvent.PressThroughScriptAsync(game, addresses, counted, "the headbutt script", ScriptStale, ct, LeftTheScript);
                 bool battle = end.Screen != GameScreen.FieldFree;
-                Console.WriteLine($"[Headbutt] start=script {started.Script} presses={presses} end={(battle ? "battle" : "nothing")} return={returned}");
+                logger.LogInformation("[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}", started.Script, presses, battle ? "battle" : "nothing", returned);
                 if (battle)
                 {
                     state.State.Pop();
@@ -99,12 +101,12 @@ namespace ShinyBotHunter.BotEvents
                 }
 
                 // The swap happens on a tree with no Pokémon too, so the player is put back before the park.
-                (_, string? stopAfter) = await ReturnToTreeAsync(state, game, overworld, addresses, run, clear, ct);
-                return Park(state, stopAfter ?? NoPokemon);
+                (_, string? stopAfter) = await ReturnToTreeAsync(state, game, overworld, addresses, run, clear, logger, ct);
+                return Park(state, stopAfter ?? NoPokemon, logger);
             }
             catch (GameStateTimeoutException ex)
             {
-                return Park(state, ex.Message);
+                return Park(state, ex.Message, logger);
             }
         }
 
@@ -113,7 +115,7 @@ namespace ShinyBotHunter.BotEvents
         // Stop is set, with the position, when the player is not one step from the start or two macros missed.
         internal static async Task<(string Result, string? Stop)> ReturnToTreeAsync(
             GameState state, IGameStateReader game, IOverworldReader overworld, HgssPointerService addresses,
-            Func<string, Task> run, Action clear, CancellationToken ct)
+            Func<string, Task> run, Action clear, ILogger logger, CancellationToken ct)
         {
             await Overworld.WaitForReadyAsync(game, ct);
             (int x, int y, Direction facing) = await ReadPositionAsync(overworld, ct);
@@ -135,7 +137,7 @@ namespace ShinyBotHunter.BotEvents
                 state.EncounterMacros[key] = macro;
                 result = $"built from ({x},{y},{facing})";
             }
-            await RunReturnMacroAsync(game, run, clear, macro, ct);
+            await RunReturnMacroAsync(game, run, clear, macro, logger, ct);
             await Overworld.WaitForReadyAsync(game, ct);
             (x, y, facing) = await ReadPositionAsync(overworld, ct);
             if (AtStart(state, x, y, facing))
@@ -143,11 +145,11 @@ namespace ShinyBotHunter.BotEvents
                 return (result, null);
             }
 
-            Console.WriteLine($"[Headbutt] Cache miss at ({x}, {y}, {facing}); rebuilt");
+            logger.LogWarning("[Headbutt] Cache miss at ({X}, {Y}, {Facing}); rebuilt", x, y, facing);
             macro = BuildReturn(state, addresses, x, y);
             state.EncounterMacros[Key(x, y, facing)] = macro;
             string rebuilt = $"rebuilt from ({x},{y},{facing})";
-            await RunReturnMacroAsync(game, run, clear, macro, ct);
+            await RunReturnMacroAsync(game, run, clear, macro, logger, ct);
             await Overworld.WaitForReadyAsync(game, ct);
             (x, y, facing) = await ReadPositionAsync(overworld, ct);
             if (AtStart(state, x, y, facing))
@@ -159,7 +161,7 @@ namespace ShinyBotHunter.BotEvents
 
         // Races the macro against a stale watch, as NavigatorEvent.ExecuteSegmentMacroAsync races its walk: on the stale
         // the macro is cleared and waited out, and the caller's position check counts it as a miss.
-        private static async Task RunReturnMacroAsync(IGameStateReader game, Func<string, Task> run, Action clear, string macro, CancellationToken ct)
+        private static async Task RunReturnMacroAsync(IGameStateReader game, Func<string, Task> run, Action clear, string macro, ILogger logger, CancellationToken ct)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             Task macroTask = run(macro);
@@ -177,7 +179,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Headbutt] cleared the return macro{Environment.NewLine}{ex}");
+                    logger.LogWarning(ex, "[Headbutt] cleared the return macro");
                 }
                 return;
             }
@@ -211,9 +213,9 @@ namespace ShinyBotHunter.BotEvents
             return string.Join(";", steps);
         }
 
-        private static string Park(GameState state, string reason)
+        private static string Park(GameState state, string reason, ILogger logger)
         {
-            Console.WriteLine($"[Headbutt] {reason}");
+            logger.LogWarning("[Headbutt] {Reason}", reason);
             state.SwapState(EventState.Waiting);
             return reason;
         }

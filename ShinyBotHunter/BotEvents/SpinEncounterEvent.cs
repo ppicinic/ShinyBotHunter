@@ -18,12 +18,14 @@ namespace ShinyBotHunter.BotEvents
         internal TimeSpan? LockedHandOff { get; init; }
 
         private IBot bot;
+        private readonly ILogger<SpinEncounterEvent> logger;
         Queue<Direction> directions = new Queue<Direction>();
         Dictionary<Direction, string> cachedMacros = new Dictionary<Direction, string>();
 
-        public SpinEncounterEvent(IBot bot)
+        public SpinEncounterEvent(IBot bot, ILogger<SpinEncounterEvent> logger)
         {
             this.bot = bot; 
+            this.logger = logger;
             directions.Enqueue(Direction.Up);
             directions.Enqueue(Direction.Left);
             directions.Enqueue(Direction.Down);
@@ -42,7 +44,7 @@ namespace ShinyBotHunter.BotEvents
             catch (GameStateTimeoutException ex)
             {
                 // A stale-timeout parks the bot for the operator rather than crashing the event.
-                Console.WriteLine($"[Spin] {ex}");
+                logger.LogWarning(ex, "[Spin] ");
                 state.SwapState(EventState.Waiting);
                 return false;
             }
@@ -52,14 +54,14 @@ namespace ShinyBotHunter.BotEvents
             (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
             if (x != state.StartX || y != state.StartY)
             {
-                Console.WriteLine($"[Spin] {MovedWhileTurning} At ({x}, {y}), started on ({state.StartX}, {state.StartY}).");
+                logger.LogWarning("[Spin] {MovedWhileTurning} At ({X}, {Y}), started on ({StartX}, {StartY}).", MovedWhileTurning, x, y, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
                 return false;
             }
 
             Direction facing = await bot.Overworld.GetFacingAsync(cancellationToken);
             string macro = GetSpinMacro(facing);
-            Console.WriteLine($"[Spin] facing={facing} macro={macro}");
+            logger.LogInformation("[Spin] facing={Facing} macro={Macro}", facing, macro);
             bot.RunRepeatMacro(macro);
             Stopwatch sinceMacro = Stopwatch.StartNew();
 
@@ -73,7 +75,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (GameStateTimeoutException ex)
             {
-                Console.WriteLine($"[Spin] {NotAWildBattle} {ex}");
+                logger.LogWarning(ex, "[Spin] {NotAWildBattle} ", NotAWildBattle);
                 battle = false;
             }
             finally
@@ -87,8 +89,8 @@ namespace ShinyBotHunter.BotEvents
                 return false;
             }
 
-            Console.WriteLine($"[Spin] seek: {seekMs} ms from the macro to the field leaving free, {(long)toBattle.TotalMilliseconds} ms to the battle screen");
-            Console.WriteLine($"[Spin] Found battle after {sinceReady.ElapsedMilliseconds} ms");
+            logger.LogInformation("[Spin] seek: {SeekMs} ms from the macro to the field leaving free, {ToBattleMs} ms to the battle screen", seekMs, (long)toBattle.TotalMilliseconds);
+            logger.LogInformation("[Spin] Found battle after {ElapsedMs} ms", sinceReady.ElapsedMilliseconds);
             // The orchestrator expects the encounter event to advance the state itself, the same
             // way RunEncounterEvent does. Returning the flag alone left Encountering on top of
             // the stack, so the next loop spun again on top of the battle instead of fighting it.
@@ -154,7 +156,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 if (facing != directions.Peek())
                 {
-                    Console.WriteLine($"[Spin] Unexpected facing value {facing}; starting the rotation at {directions.Peek()}.");
+                    logger.LogInformation("[Spin] Unexpected facing value {Facing}; starting the rotation at {Start}.", facing, directions.Peek());
                 }
                 directions.Enqueue(directions.Dequeue());
                 List<string> turns = new List<string>();

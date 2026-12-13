@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Tests
             Assert.False(profile.IsPickupMember!(new PokemonData { Ability = 66 }));
             // The visit loads the shipped Pickup.json.
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
-            var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).BuildServiceProvider();
+            var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
             Assert.IsType<PickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
         }
 

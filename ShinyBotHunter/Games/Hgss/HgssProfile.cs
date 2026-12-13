@@ -60,7 +60,7 @@ namespace ShinyBotHunter.Games.Hgss
             isPickupMember: member => member.Ability == AbilityPickup,
             // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
             createPickupVisit: (provider, bot) => new PickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
-                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>()),
+                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<PickupTakeEvent>>()),
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,
