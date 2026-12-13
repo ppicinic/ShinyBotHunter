@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/ApplicationSettings.cs, ShinyBotHunter/appsettings.json, ShinyBotHunter/Startup.cs, ShinyBotHunter/ShinyBotHunter.csproj, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs, ShinyBotHunter/Emulators/EmulatorGrid.cs, ShinyBotHunter/Bot/BotFactory.cs, ShinyBotHunter/Service/ShinyAlertService.cs, ShinyBotHunter/Service/DiscordBotService.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, Scripts/deploy-dolphin.ps1, PokemonDashboard/config.json, PokemonDashboard/README.md, PokemonDashboard/src/main/index.ts, PokemonDashboard/src/renderer/src/components/PhaseCard.tsx, .gitignore, docs/guide/01-install.md (Install from a release) -->
+<!-- Derived from: ShinyBotHunter/ApplicationSettings.cs, ShinyBotHunter/appsettings.json, ShinyBotHunter/Startup.cs, ShinyBotHunter/FileLoggerProvider.cs, ShinyBotHunter/ShinyBotHunter.csproj, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs, ShinyBotHunter/Emulators/EmulatorGrid.cs, ShinyBotHunter/Bot/BotFactory.cs, ShinyBotHunter/Service/ShinyAlertService.cs, ShinyBotHunter/Service/DiscordBotService.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, Scripts/deploy-dolphin.ps1, PokemonDashboard/config.json, PokemonDashboard/README.md, PokemonDashboard/src/main/index.ts, PokemonDashboard/src/renderer/src/components/PhaseCard.tsx, .gitignore, docs/guide/01-install.md (Install from a release) -->
 # Configure
 
 Part of the [ShinyBotHunter guide](README.md)
@@ -138,6 +138,17 @@ These are for developing the bot. Leave them as they are.
 | Turns the macro recorder on. Off by default; when on, the dashboard shows a Dev Mode tab. | `EnableMacroRecording` | `false` | tuning |
 | A recorded button press this many frames long or shorter is saved as a tap. | `MacroRecordTapMaxFrames` | `5` | tuning |
 | How close, in pixels, a recorded touch must be to a known spot to snap to it. | `MacroRecordTouchSnapRadius` | `6` | tuning |
+
+### Logging
+
+Every line the bot logs is one JSON object. The bot's window always shows them. In `Production` the bot also keeps one file per day, `shinybothunter-<yyyy-MM-dd>.log`, in the log folder, and says at startup which folder that is.
+
+| What it means | Setting name | Example | Kind |
+|---|---|---|---|
+| `Development` shows the lines in the window only. `Production` also writes them to the dated files. Any other value stops the bot at startup. | `LogMode` | `Development` | tuning |
+| The folder for the dated files. A relative folder is inside the folder the bot starts in. | `LogDirectory` | `logs` | this PC's |
+
+To keep the files, put `"ApplicationSettings:LogMode": "Production"` in the secrets file, and `"ApplicationSettings:LogDirectory"` too if you want them somewhere other than `logs`.
 
 ## Dashboard settings
 
