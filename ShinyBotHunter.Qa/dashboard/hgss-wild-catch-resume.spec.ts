@@ -2,7 +2,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
+import { backendEntries, backendLog, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, config, launchHgss, mongo, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
@@ -169,9 +169,9 @@ async function parkWithMenuOpen(card: Locator, before: Read, pid: number): Promi
     return count(stop)
   }, { message: 'the stop line after Resume with the start menu open', timeout: 2 * MINUTE, intervals: [1000] }).toBe(1)
   const log = backendLog()
-  const at = log.findIndex((l) => stop.test(l))
-  step(`the stop, logged: ${log[at - 1].trim()} / ${log[at].trim()}`)
-  expect(log[at - 1], 'the stop is a warning of the orchestrator').toMatch(/^warn: ShinyBotHunter\.BotEvents\.OrchestratorEvent/)
+  const entry = backendEntries().find((e) => stop.test(e.Message))!
+  step(`the stop, logged: ${entry.LogLevel} ${entry.Category} / ${entry.Message}`)
+  expect([entry.LogLevel, entry.Category], 'the stop is a warning of the orchestrator').toEqual(['Warning', 'ShinyBotHunter.BotEvents.OrchestratorEvent'])
   expect(log.filter((l) => FOUND_POKEMON.test(l))[found], 'the catch check\'s line before the stop').toMatch(/Found pokemon: True/)
   await expect.poll(async () => (await dashboardState())?.eventState, { message: 'parked in Waiting after the stop', timeout: 30_000, intervals: [1000] })
     .toBe('Waiting')

@@ -215,6 +215,31 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
   It goes when Wishmaker and the HGSS starter hunt are unheld and gate their own continues, or when the gate moves into `LaunchAsync` (a separate task: it makes `RsStarterHuntSteps.AfterLaunchAsync` and `StarterHuntEvent`'s ready wait dead).
 
+## Logging ledger
+
+### 2.7a (#982)
+
+- **The mode is a setting, not the hosting environment.** `ApplicationSettings:LogMode` is `Development` or `Production`; any other value stops startup. `launchSettings.json` makes every `dotnet run` Development, so the operator's documented start and every QA run would be Development and only the release exe Production; the owner decided the mode and the directory are settings (plan, 2026-12-10).
+- **Deviation from the plan row, for the plan session's review.** Plan row 2.7a reads "production writes dated files". Production keeps the JSON console and adds the dated files (ruled on #982): files only would empty the window guide pages 01 and 07 describe, and QA and the bot share one `secrets.json`, so every spec reading `backend.log` would go blind.
+- **Files.** `shinybothunter-<yyyy-MM-dd>.log` in `ApplicationSettings:LogDirectory` (ships `logs`, relative to the folder the bot starts in; the full path is logged at startup). `FileLoggerProvider` renders each entry through the registered JSON console formatter, so a file line has the console line's shape.
+- **Flush.** Each line is opened, appended and closed before `Log` returns, under one lock. A crash, `taskkill /F` or QA's `killTree` loses no logged line; only a power cut can lose the OS cache. The date is read per line, so the file rolls at midnight. The console provider writes from a queue and can lose its last lines on a crash.
+- **A failed append does not throw into the caller** (orchestrator ruling on PR 984): a locked file or a deleted folder (`IOException`, `UnauthorizedAccessException`) is reported once per failure streak as a JSON error line through a console logger of the provider's own, and the hunt keeps running, so a hunt holding a caught or shiny Pokemon is never faulted by its log file.
+- Logging is configured in `MainAsync` only, never in `CreateServices`, so `ServiceRegistrationTests` writes no file.
+- The existing `ILogger` lines are JSON from this merge on. One QA matcher reads one of them, the catch-save stop sentence (`hgss-wild-catch-resume.spec.ts`, `rs-wild-catch-resume.spec.ts`); it relies on the shared `backendLog` reader of #983, which reads plain and JSON lines.
+
+### 2.7b convention
+
+- **`event`, `emulator` and `flavor` travel in a logging scope, not in message arguments.** `BotEventRunner.StartEvent` wraps `ev.ExecuteAsync(state, cts.Token)` in `using (logger.BeginScope("{event} on {emulator} ({flavor})", name, entry.Bot?.GameFileName, state.GameFlavor))`. Scopes are `AsyncLocal`, so every line the event and its callees write carries them. `MultiStarterHuntEvent` and `MultiShinyHunterEvent` open an inner `BeginScope("{emulator}", gameFileName)` per emulator; a reader takes the last `emulator` in `Scopes`. Lines outside an event have no scope. `event` is the running event's display name; `Category` names the class that wrote the line. The scope lands in the Service/ folder PR, the first 2.7b PR.
+- **The message renders byte-identical to today's line**, `[Tag]` prefix included. Each interpolation hole becomes a named placeholder with the expression as its argument; format specifiers are kept (`{Pid:X8}`); literal braces are doubled.
+- **`{ex}` becomes the exception argument**: `LogError(ex, "<text that preceded it>")`. The exception goes in its own `Exception` field, so a matcher that expects the exception text on the tag's line changes with its folder.
+- **Levels:** Information by default, Warning for park, stop and stale-timeout lines, Error for a line with an exception.
+- **Example**, `BotEvents/HeadbuttEncounterEvent.cs:93`. Before:
+  `Console.WriteLine($"[Headbutt] start=script {started.Script} presses={presses} end={(battle ? "battle" : "nothing")} return={returned}");`
+  After:
+  `logger.LogInformation("[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}", started.Script, presses, battle ? "battle" : "nothing", returned);`
+  The line on the console and in the file (values illustrative; the shape is the one `LoggingTests` reads):
+  `{"Timestamp":"2026-12-13T14:02:11.402-05:00","EventId":0,"LogLevel":"Information","Category":"ShinyBotHunter.BotEvents.HeadbuttEncounterEvent","Message":"[Headbutt] start=script 963 presses=4 end=battle return=True","State":{"Script":963,"Presses":4,"End":"battle","Return":true,"{OriginalFormat}":"[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}"},"Scopes":[{"Message":"Headbutt: Route 32 on HeartGold 2 (HGSS)","event":"Headbutt: Route 32","emulator":"HeartGold 2","flavor":"HGSS","{OriginalFormat}":"{event} on {emulator} ({flavor})"}]}`
+
 ## QA shared helpers (2.8)
 
 - **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
@@ -302,5 +327,7 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #979 PR A: the HGSS static and Primo soft resets wait for the intro to take keys (`HgssStaticStart.WaitForIntroAsync`, 35 s deadline); `softResetDelayMs` deleted from both hunts; R1 at 68 in 18 files; the gate's consts listed under "Deferred to Phase 4 by R19".
 
 - 2026-12-13: #979 PR B: `GameProfile.WaitForIntro` (HGSS, RS); Launch Bot + Continue's 4 s converted to it; `CreateSaveEvent`'s 10 s before the flush deleted and its 10 s after launch held with the HGSS starter hunt; `Bot.LaunchAsync`'s 5 s under "Sleeps kept" with its callers; R1 at 66 in 17 files.
+
+- 2026-12-13: #982 (task 2.7a): JSON console logging in both modes and dated files in Production (`LogMode`, `LogDirectory`); "Logging ledger" added with the flush, the 2.7b convention and its example; Production keeping the console recorded as a deviation from the plan row; a failed file append reports once and does not throw (PR 984 review).
 
 - 2026-12-13: #983 (2.8): one `backendLog` reader in `driver.ts` for plain and JSON console lines; "QA shared helpers (2.8)" added.

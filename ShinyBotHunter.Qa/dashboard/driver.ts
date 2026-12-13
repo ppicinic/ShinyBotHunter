@@ -50,12 +50,13 @@ export function stopBackend(proc: ChildProcess): Promise<number | null> {
   })
 }
 
+export interface BackendEntry { LogLevel: string; Category: string; Message: string; Exception?: string }
+const backendRead = (): (string | BackendEntry)[] =>
+  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1)
+    .map((line) => (line.startsWith('{"') ? (JSON.parse(line) as BackendEntry) : line))
+export const backendEntries = (): BackendEntry[] => backendRead().filter((e): e is BackendEntry => typeof e !== 'string')
 export const backendLog = (): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1).flatMap((line) => {
-    if (!line.startsWith('{"')) return [line]
-    const { Message, Exception } = JSON.parse(line) as { Message: string; Exception?: string }
-    return (Exception === undefined ? Message : `${Message}\n${Exception}`).split(/\r?\n/)
-  })
+  backendRead().flatMap((e) => (typeof e === 'string' ? [e] : (e.Exception === undefined ? e.Message : `${e.Message}\n${e.Exception}`).split(/\r?\n/)))
 export const backendLines = (pattern: RegExp, from = 0): string[] => backendLog().slice(from).filter((l) => pattern.test(l))
 
 // --- dashboard -------------------------------------------------------------------------------------
