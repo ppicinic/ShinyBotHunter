@@ -220,18 +220,14 @@ namespace ShinyBotHunter.Scripts.Maps
             int rowCount = newMap.GetLength(0);
             int colCount = newMap.GetLength(1);
 
-            // 1. Process each row
             var rows = Enumerable.Range(0, rowCount).Select(i =>
             {
-                // 2. Format each number to be exactly 5 characters wide
                 var formattedCells = Enumerable.Range(0, colCount)
                     .Select(j => $"{newMap[i, j],5}");
 
-                // 3. Join cells with commas and wrap in brackets
                 return "  [" + string.Join(",", formattedCells) + "]";
             });
 
-            // 4. Join rows with a comma and newline
             return "[\n" + string.Join(",\n", rows) + "\n]";
         }
     }

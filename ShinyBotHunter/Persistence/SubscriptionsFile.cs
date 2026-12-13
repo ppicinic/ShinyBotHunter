@@ -61,6 +61,7 @@ namespace ShinyBotHunter.Persistence
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { config.GamePhases, config.RecentEncounterCount, config.RecentWindows }, Options));
         }
 
+        // 10 is AdminService's default RecentEncounterCount, so an unreadable file starts like a new install.
         private static DashboardConfig Unreadable() => new([]) { RecentEncounterCount = 10 };
     }
 }

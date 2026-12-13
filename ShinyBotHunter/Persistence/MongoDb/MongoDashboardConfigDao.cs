@@ -5,7 +5,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Persistence.MongoDb
 {
-    // The old shared document; no longer written, and read only at start to copy to the per-PC files when missing.
+    // The old shared document; nothing writes it; it is read only at start to copy to the per-PC files when missing.
     public class MongoDashboardConfigDao
     {
         private const string Id = "dashboard";

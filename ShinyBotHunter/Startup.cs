@@ -45,7 +45,7 @@ namespace ShinyBotHunter
                 app.Logger.LogInformation("Log files go to {Directory}", logDirectory);
             }
             // On the app, not the builder: CreateServices replaces the host's IConfiguration, dropping builder urls.
-            // All interfaces, so a dashboard on another PC reaches the bot.
+            // Not launchSettings.json, which a published build never reads. All interfaces, so other PCs reach the bot.
             app.Urls.Add("http://*:5000");
             app.Urls.Add("http://*:5001");
             app.MapControllers().AsRequiredPort(5000);

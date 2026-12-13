@@ -7,15 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // A land milestone's anchor (FR-19, FR-20). The tiles are its kind's (grass, or floor in a cave) on its maps, out of
-    // every trainer's sight and off the tile below every sign, which the map data does not keep, so they are read from
-    // the decomp's zone events. A spot is a whole straight run of three tiles or more whose middle tile reaches a Pokémon
-    // Center and back, in tiers: left-right of range 3 or more, left-right of range 1 or 2, then the same for up-down. In
-    // the first tier with such a run, the run whose nearest tile is cheapest to a Pokémon Center wins, then the longer.
-    // With no run it is a spin on the cheapest tile. With no HM first, and only when nothing is reached, with every HM.
-    // A surf milestone's spot is found by the same rule on its water tiles, with Surf only first instead of no HM.
-    // A headbutt tree's stand (FR-21) is a tile beside the tree, on a free or grass tile and reached with no HM; it has
-    // no fallback to every HM.
+    // Anchor rule: docs/specs/hunt-plans-and-milestone-builder.md; HM fallback: docs/research/milestone-builder.md.
+    // Trainer sight and signs are not in the map data, so they are read from the decomp's zone events.
     public class HgssAnchorFinder
     {
         private static readonly Direction[] AllDirections = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
@@ -35,7 +28,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             this.owners = owners;
         }
 
-        // The milestone's maps as game map id, internal name and whether the map is on the overworld (matrix 0).
         public async Task<Anchor?> FindAsync(IReadOnlyList<(int Id, string Internal, bool Overworld)> milestoneMaps, byte kind)
         {
             var tiles = milestoneMaps.Select(m => (m.Id, Tiles(m.Id, m.Internal, m.Overworld, kind))).ToList();
@@ -43,9 +35,7 @@ namespace ShinyBotHunter.Scripts.Milestones
             return await FindAsync(tiles, first) ?? await FindAsync(tiles, new Capability { CapabilityMask = 0xFF });
         }
 
-        // Each tree of one headbutt map with the stand beside it that is cheapest to a Pokémon Center and reached back from
-        // it with no HM, on a free or grass tile; a tree with no such stand is returned unchanged. As for RS land (B1r) there
-        // is no HM fallback, and a stand on water, a Cut tile or a Rock Smash tile is not one (headbutt while surfing is not run).
+        // No HM fallback, and no stand on water, a Cut tile or a Rock Smash tile: headbutt while surfing is not run.
         public async Task<HeadbuttTree[]> StandAsync(HeadbuttTree[] trees, int id, string internalName, bool overworld)
         {
             var map = maps.GetMap(id);
@@ -81,8 +71,7 @@ namespace ShinyBotHunter.Scripts.Milestones
             return result;
         }
 
-        // Each tile beside a tree tile, facing it, in tile then Up, Down, Left, Right order. The tree tile is blocked, so the
-        // hunt's turn press toward it only turns; the stand is no tree's tile and is allowed (on the map, out of sight).
+        // Only beside a blocked tree tile, so the hunt's turn press toward it only turns.
         internal static List<(int X, int Y, Direction Facing)> Stands(HeadbuttTree tree, IReadOnlySet<(int X, int Y)> treeTiles,
             Func<int, int, bool> blocked, Func<int, int, bool> allowed)
         {
@@ -102,9 +91,8 @@ namespace ShinyBotHunter.Scripts.Milestones
             return stands;
         }
 
-        // A trainer (an object of type other than 0) sees param0 tiles: along its facing for movement 0 and 14 to 17,
-        // otherwise in all four directions from every tile of its xRange/yRange box, since it turns. Beaten and hidden
-        // trainers count and walls do not block sight. A sign (bg type 1) opens on an Up press from the tile below it.
+        // A trainer (object type other than 0) sees param0 tiles: along its facing for movement 0 and 14 to 17, else
+        // all four ways from its xRange/yRange box. Beaten trainers count; a sign (bg type 1) opens on Up from below.
         internal static HashSet<(int X, int Y)> Unsafe(JObject zoneEvent)
         {
             var tiles = new HashSet<(int X, int Y)>();
@@ -136,7 +124,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return tiles;
         }
 
-        // Every maximal row and column run of the tiles, by start tile in row-major order.
         internal static List<(int X, int Y, int Length, bool Horizontal)> Runs(HashSet<(int X, int Y)> tiles)
         {
             var runs = new List<(int X, int Y, int Length, bool Horizontal)>();
@@ -164,7 +151,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return runs;
         }
 
-        // The map's tiles of the kind: on the overworld only in the 32 x 32 cells the map owns.
         private HashSet<(int X, int Y)> Tiles(int id, string internalName, bool overworld, byte kind)
         {
             var map = maps.GetMap(id);
@@ -226,7 +212,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return await Cheapest(tiles.SelectMany(t => t.Tiles.OrderBy(p => p.Y).ThenBy(p => p.X).Select(p => new Anchor(t.Map, p.X, p.Y, 0, 0))), capability);
         }
 
-        // The first of the cheapest reached anchors, or null when none is reached.
         private async Task<Anchor?> Cheapest(IEnumerable<Anchor> anchors, Capability capability)
         {
             Anchor? best = null;
@@ -243,7 +228,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return best;
         }
 
-        // The cost to the closest Pokémon Center when the tile reaches it and is reached back from it, otherwise null.
         private async Task<int?> CenterCost(int map, int x, int y, Capability capability)
         {
             var toCenter = await pathfinding.FindClosestPokemonCenter(map, x, y, capability, (byte)Direction.Down);
