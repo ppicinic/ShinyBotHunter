@@ -69,7 +69,7 @@ namespace ShinyBotHunter.Tests
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
             // A start releases held phase counts, so the provider needs a PokemonPersistenceService; with no cache loaded it does nothing.
             var persistence = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
+            var provider = new ServiceCollection().AddLogging().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
             var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);

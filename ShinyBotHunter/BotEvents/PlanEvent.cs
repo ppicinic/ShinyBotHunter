@@ -28,6 +28,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> egg;
         private readonly TimeSpan poll;
         private readonly TimeSpan stale;
+        private readonly ILogger<PlanEvent> logger;
 
         // current, run, switching and done are written and read only by this event's one loop, in sequence (the hook runs
         // inside the step's hunt, on that loop); Resume restarts the loop only after it has returned, so there is no lock.
@@ -70,6 +71,7 @@ namespace ShinyBotHunter.BotEvents
             this.egg = egg;
             this.poll = poll;
             this.stale = stale;
+            this.logger = provider.GetRequiredService<ILogger<PlanEvent>>();
             done.UnionWith(doneAtStart);
         }
 
@@ -133,7 +135,7 @@ namespace ShinyBotHunter.BotEvents
             }
             current = steps.First(s => ReferenceEquals(s.Body, pick));
             EventLeg leg = current.Leg!;
-            Console.WriteLine($"[Plan] {plan.Name}: {weekday} {hour}h picks {current.Name}");
+            logger.LogInformation("[Plan] {Plan}: {Weekday} {Hour}h picks {Pick}", plan.Name, weekday, hour, current.Name);
             switching = false;
             ChainedOrchestratorEvent.ApplyLeg(state, leg);
             // The step's Init captures the start tile and walks to its anchor, or hunts where the bot stands without one.
@@ -190,14 +192,14 @@ namespace ShinyBotHunter.BotEvents
             // Running, not the Init or Complete left under it: Bot Control offers actions on Complete, and nothing is parked.
             state.SwapState(EventState.Running);
             await RefreshDashboardAsync(state);
-            Console.WriteLine($"[Plan] {plan.Name}: {weekday} {hour}h picks {Plan.Wait}");
+            logger.LogInformation("[Plan] {Plan}: {Weekday} {Hour}h picks {Pick}", plan.Name, weekday, hour, Plan.Wait);
             var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(state, ct),
                 c => plan.Pick(c.Weekday, c.Hour, done) is { } p && p.EventName != Plan.Wait, stale, null, ct, interval: poll);
             if (matched)
             {
                 return (plan.Pick(last.Weekday, last.Hour, done), last.Weekday, last.Hour);
             }
-            Console.WriteLine($"[Plan] {plan.Name}: the in-game clock stayed at {last.Weekday} {last.Hour}h for {stale.TotalMinutes:0} minutes; waiting for Resume.");
+            logger.LogWarning("[Plan] {Plan}: the in-game clock stayed at {Weekday} {Hour}h for {Minutes:0} minutes; waiting for Resume.", plan.Name, last.Weekday, last.Hour, stale.TotalMinutes);
             state.SwapState(EventState.Waiting);
             return (null, last.Weekday, last.Hour);
         }

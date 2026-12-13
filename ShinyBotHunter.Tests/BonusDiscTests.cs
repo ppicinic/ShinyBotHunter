@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators.Dolphin;
 
 namespace ShinyBotHunter.Tests
@@ -58,7 +59,7 @@ namespace ShinyBotHunter.Tests
                 return Task.CompletedTask;
             }
 
-            await BonusDisc.DriveGiftAsync(a => memory[a], Press, Reset, save, 60, 10, 40, TimeSpan.FromSeconds(5), CancellationToken.None);
+            await BonusDisc.DriveGiftAsync(a => memory[a], Press, Reset, save, 60, 10, 40, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([DolphinPad.PadE, DolphinPad.Cross, DolphinPad.Cross], presses);
             Assert.Equal(1, resets);
@@ -73,7 +74,7 @@ namespace ShinyBotHunter.Tests
 
             TimeoutException e = await Assert.ThrowsAsync<TimeoutException>(() => BonusDisc.DriveGiftAsync(
                 a => memory[a], (_, _) => { presses++; return Task.CompletedTask; }, _ => Task.CompletedTask,
-                "unused.sav", 1, 10, 40, TimeSpan.FromSeconds(5), CancellationToken.None));
+                "unused.sav", 1, 10, 40, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None));
 
             Assert.Contains("the Jirachi menu entry", e.Message);
             Assert.Contains("cursor 1, active 0", e.Message);
@@ -88,7 +89,7 @@ namespace ShinyBotHunter.Tests
 
             TimeoutException e = await Assert.ThrowsAsync<TimeoutException>(() => BonusDisc.DriveGiftAsync(
                 PastTheMenu(memory), (_, _) => { presses++; return Task.CompletedTask; }, _ => Task.CompletedTask,
-                "unused.sav", 60, 10, 1, TimeSpan.FromSeconds(5), CancellationToken.None));
+                "unused.sav", 60, 10, 1, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None));
 
             Assert.Contains("the power prompt", e.Message);
             Assert.Contains("active 1, phase 0, wait-for-power 0", e.Message);
@@ -103,7 +104,7 @@ namespace ShinyBotHunter.Tests
 
             TimeoutException e = await Assert.ThrowsAsync<TimeoutException>(() => BonusDisc.DriveGiftAsync(
                 PastTheMenu(memory), (_, _) => Task.CompletedTask, _ => Task.CompletedTask,
-                save, 60, 10, 40, TimeSpan.FromMilliseconds(500), CancellationToken.None));
+                save, 60, 10, 40, TimeSpan.FromMilliseconds(500), NullLogger.Instance, CancellationToken.None));
 
             Assert.Contains("the transfer", e.Message);
             Assert.Contains(".sav mtime 2026-10-25T12:00:00.0000000Z before the reset, 2026-10-25T12:00:00.0000000Z last", e.Message);
