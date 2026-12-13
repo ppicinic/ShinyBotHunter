@@ -7,11 +7,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, sha256, shotAll, sleep, startEmulatorRecorder,
-  step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
+  backendLog, dashboardState, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, sha256, shotAll, sleep,
+  startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
-import { API, hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
 
 // --- constants ---------------------------------------------------------------------------------------
 
@@ -447,9 +447,6 @@ export async function teardown(frame: Frame, rom: string): Promise<void> {
   if (frame.backend && frame.backend.exitCode === null) killTree(frame.backend.pid!)
   keepAndRestore(rom)
 }
-
-/** getDashboardState for position 0. */
-export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
 
 // --- RAM -------------------------------------------------------------------------------------------------
 

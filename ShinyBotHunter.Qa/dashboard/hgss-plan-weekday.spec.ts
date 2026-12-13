@@ -28,7 +28,7 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
@@ -36,7 +36,6 @@ import {
 } from './milestones'
 import { X_ADDR, Y_ADDR } from './headbutt'
 import { DISCORD_READY, discordMessages, expectResumeStayed, RESUME, writeLogged } from './rs-training'
-import { dashboardState } from './rs-wild'
 import { hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
 
 const which = variant(['hg', 'ss'] as const)

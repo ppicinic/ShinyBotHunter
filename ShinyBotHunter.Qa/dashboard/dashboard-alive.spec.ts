@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { sleep } from './driver'
+import { rest, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
@@ -13,7 +13,6 @@ const dashboardDir = path.join(repoDir, 'PokemonDashboard')
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-alive`)
 const userData = path.join(runDir, 'userdata')
-const API = 'http://localhost:5000/api'
 const DOTTED = 'QA.alive'
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
@@ -32,7 +31,7 @@ function killTree(pid: number): void {
 
 async function answers(): Promise<boolean> {
   try {
-    return (await fetch(`${API}/getAllGames`)).ok
+    return (await rest('GET', 'getAllGames')).status === 200
   } catch {
     return false
   }
@@ -106,8 +105,8 @@ const phaseName = (game: string, phase: string, gameName: string | null): string
   'phase:' + enc(game) + ':' + enc(phase) + ':' + enc(gameName ?? '')
 
 async function post(route: string, body: unknown): Promise<void> {
-  const res = await fetch(API + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  expect(res.ok, `POST ${route} returned ${res.status}`).toBe(true)
+  const res = await rest('POST', route, body)
+  expect(res.status, `POST ${route} returned ${res.status}`).toBe(200)
 }
 
 const ADMIN_TITLE = 'Pokemon Dashboard — Admin'
@@ -190,7 +189,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('dashboard built')
 
     backend = await startBackend()
-    const metadata = await (await fetch(`${API}/metadata`)).json()
+    const metadata = (await rest('GET', 'metadata')).json
     const names: string[] = (metadata.games.HGSS?.phases ?? []).map((p: { name: string }) => p.name).sort()
     expect(names.length, 'needs two HGSS milestones in Mongo').toBeGreaterThanOrEqual(2)
     // Two milestones, not one twice: AppContext keys a subscription by game and phase only.
@@ -207,9 +206,9 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
 
     // Reset to a known saved config, through the endpoints: the dashboard has no reset control.
     const snapshot = await admin.evaluate(() => (window as any).api.getSignalRState())
-    for (const s of snapshot.dashboardConfig.gamePhases) await post('/unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
-    await post('/admin/appearance', DEFAULT_APPEARANCE)
-    await post('/updateRecentEncounterConfig', 10)
+    for (const s of snapshot.dashboardConfig.gamePhases) await post('unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
+    await post('admin/appearance', DEFAULT_APPEARANCE)
+    await post('updateRecentEncounterConfig', 10)
     await expect(admin.getByText('Current: 10', { exact: true })).toBeVisible({ timeout: 30_000 })
     await expect.poll(() => app!.windows().filter((p) => p.url().includes('card=phase')).length, { timeout: 30_000 }).toBe(0)
     await expectTheme(admin, 'midnight')
@@ -223,7 +222,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await add.getByRole('button', { name: 'Add', exact: true }).click()
     let milestoneA = await windowByTitle(app, `HGSS — ${PHASE_A}`, 30_000)
     // Milestone B through the endpoint: the dropdown lists only ROM handles, and none here holds a dot.
-    await post('/subcribeGamePhase', { game: 'HGSS', phase: PHASE_B, gameName: DOTTED })
+    await post('subcribeGamePhase', { game: 'HGSS', phase: PHASE_B, gameName: DOTTED })
     let milestoneB = await windowByTitle(app, `HGSS — ${PHASE_B} (${DOTTED})`, 30_000)
     // Both windows' phase-info loads also refill Recent from the database; let them finish first.
     await sleep(5000)
@@ -487,7 +486,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
   } finally {
     if (backend && (await answers())) {
       try {
-        await post('/admin/appearance', DEFAULT_APPEARANCE)
+        await post('admin/appearance', DEFAULT_APPEARANCE)
         step('restore: Midnight, default times, animations high')
       } catch (err) {
         step(`restore failed: ${err}`)

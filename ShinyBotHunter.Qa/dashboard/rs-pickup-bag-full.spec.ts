@@ -4,10 +4,10 @@
 // stops with the still-holds sentence; in Waiting the scenario puts the pocket back and takes the mail away, then Resume,
 // and the next visit takes the Revive. The plan's run line (#490, Q1a): `npx playwright test rs-pickup-bag-full`.
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
-import { dashboardState, OVER } from './rs-wild'
+import { dashboardState, rest, step } from './driver'
+import { OVER } from './rs-wild'
 import { readSlot, writeSlot } from './rs-training'
-import { API, MINUTE } from './static'
+import { MINUTE } from './static'
 import {
   checkBag, checkEmptyHanded, checkVisit, ITEMS_POCKET, MAIL, PICKUP_HELD, PICKUP_ITEMS, PICKUP_SLOTS, PICKUP_STOP,
   PICKUP_TRIP, pickupRun, readPocket, STILL_HOLDS_AFTER_TAKE, STILL_HOLDS_STOP, takes, visit, waitPickup, writePocket, type BagSlot
@@ -38,7 +38,7 @@ test('RS Pickup rs-pickup-bag-full: a full Items pocket stops on the Revive, mai
       await expect.poll(async () => (await dashboardState())?.eventState, { message: '"the bot Waiting"', timeout: MINUTE, intervals: [1000] })
         .toBe('Waiting')
       await expect(run.card.getByText('Resume', { exact: true }), '"the bot Waiting": no Resume on the card').toBeVisible({ timeout: MINUTE })
-      const tally = (await (await fetch(`${API}/bot/getPickupItems`)).json()) as { gameFileName: string }[]
+      const tally = (await rest('GET', 'bot/getPickupItems')).json as { gameFileName: string }[]
       step(`GET getPickupItems before Resume: ${JSON.stringify(tally)}`)
       expect(tally.map((t) => t.gameFileName), 'a take recorded before Resume').not.toContain(run.rom)
 

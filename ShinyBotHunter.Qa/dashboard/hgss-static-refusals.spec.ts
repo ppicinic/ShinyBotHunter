@@ -1,10 +1,10 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLines, shotAll, step, writeU8 } from './driver'
+import { backendLines, rest, shotAll, step, writeU8 } from './driver'
 import { decodeMon } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
 import {
-  ACTION, API, cancelBot, countAddr, DIALGA, installPristine, keepAndRestore, launchBot, MAP_SENTENCE, PARTY_SENTENCE,
+  ACTION, cancelBot, countAddr, DIALGA, installPristine, keepAndRestore, launchBot, MAP_SENTENCE, PARTY_SENTENCE,
   PHASE, pristineSha, readPartyCount, readSlot, readTile, ROM, savedSha, saveOf, shutdown, slotAddr, START_TILE, startFrame, type Frame
 } from './static'
 
@@ -23,16 +23,12 @@ test('Static Encounter: a second Pokémon and a player off the stage are each re
 
     // A Start through the API is a 400 with exactly the sentence; no event starts and the hunt logs nothing.
     const refused = async (card: Locator, name: string, sentence: string): Promise<void> => {
-      const res = await fetch(`${API}/bot/startAction/0`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ EventName: ACTION, PhaseName: PHASE, StaticEncounter: DIALGA })
-      })
-      const body = await res.text()
+      const res = await rest('POST', 'bot/startAction/0', { EventName: ACTION, PhaseName: PHASE, StaticEncounter: DIALGA })
+      const body = res.text
       step(`${name}: startAction ${res.status} "${body}"`)
       expect(res.status, `${name}: the Start was not refused`).toBe(400)
       expect(body, `${name}: not the sentence`).toBe(sentence)
-      const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+      const state = (await rest('GET', 'bot/getDashboardState')).json
       step(`${name}: dashboard state ${JSON.stringify(state)}`)
       expect(state['0']?.eventState, `${name}: an event started`).toBe('None')
       await expect(card.getByRole('button', { name: ACTION, exact: true })).toBeVisible()

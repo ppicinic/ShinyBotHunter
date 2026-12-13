@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, sha256, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, runMacro, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
@@ -113,7 +113,7 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     step(`tile at the park ${parkedTile}`)
     expect(parkedTile, 'the player was not put back before the park').toBe(START)
     expect(await resume.isVisible(), 'no Resume on the card').toBe(true)
-    const state = await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
     expect(backendLines(/Exception|crashed/, from), 'an exception or crash after the Start').toEqual([])
