@@ -6,11 +6,9 @@ BattleOrchestratorEvent.cs 5
 BizHawkApiHawkLauncher.cs 4
 BizHawkCommandClient.cs 5
 BizHawkMemoryClient.cs 1
-Bot.cs 1
 BotEventRunner.cs 1
 BotService.cs 48
 ChainedOrchestratorEvent.cs 1
-CommandPreprocessor.cs 1
 Constants.cs 1
 DevController.cs 1
 DolphinGbaWindow.cs 1
@@ -28,7 +26,6 @@ GameEncounterCacheBuilderTests.cs 1
 GameProfile.cs 1
 GameProfileTests.cs 1
 GameState.cs 4
-Gen3PokemonParser.cs 5
 Gen3PokemonParserTests.cs 2
 Gen3SaveFile.cs 1
 Gen3SaveFileTests.cs 6
@@ -84,7 +81,6 @@ PokemonPersistenceService.cs 12
 PokemonStateReader.cs 1
 PokemonStateReaderTests.cs 1
 RateInputs.cs 2
-RecordedMacroEncoder.cs 4
 RomInfoService.cs 2
 RouteSearch.cs 16
 RouteSearchTests.cs 10

@@ -31,12 +31,6 @@ namespace ShinyBotHunter.Bot
             return new Bot(apiHawkLauncher, commandClient, memoryClient, profile, addresses, serviceProvider.GetRequiredService<ILogger<Bot>>(), context);
         }
 
-        /// <summary>
-        /// Builds the per-emulator context. <paramref name="sourceGame"/> is a file handle, so the
-        /// game it refers to is resolved from that ROM's header rather than assumed — an unidentified
-        /// ROM still launches, but leaves <see cref="GameContext.Rom"/> null so flavor-dependent
-        /// callers can refuse it.
-        /// </summary>
         public virtual GameContext BuildGameContext(string sourceGame, int gameId, int displayPosition, bool? soundOn = null)
         {
             RomInfo? rom = romInfoService.GetByHandle(sourceGame);
@@ -48,12 +42,8 @@ namespace ShinyBotHunter.Bot
                 SourceGameName = sourceGame,
                 GameId = gameId,
                 DisplayPosition = displayPosition,
-                // Deliberately below Windows' ephemeral range, which starts at 49152. The old base of
-                // 50100 sat inside it, so any program that opened a network connection could be
-                // handed one of these ports first -- pgAdmin and Spotify both did -- and ApiHawk's
-                // HttpListener then failed to start with a sharing violation on a random emulator.
-                // Reserving the old range is not the answer: an administered exclusion blocks
-                // http.sys from registering a prefix at all, which locks out the emulators too.
+                // Below Windows' ephemeral range (49152 up), where other programs took these ports and ApiHawk's
+                // HttpListener failed. Excluding that range instead stops http.sys registering the emulators too.
                 MemoryPort = 20001 + (displayPosition * 2),
                 CommandPort = 20000 + (displayPosition * 2),
                 Width = Setting(applicationSettings.DisplayWidth, key),

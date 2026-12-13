@@ -2,31 +2,15 @@ using System.Text;
 
 namespace ShinyBotHunter.Macro
 {
-    /// <summary>
-    /// One run of consecutive emulator frames that shared the same input state, as captured by the
-    /// ApiHawk macro recorder.
-    /// </summary>
     public sealed record RecordedInputRun(int Frames, IReadOnlyList<string> Buttons, bool Touch, int X, int Y)
     {
         public bool IsIdle => Buttons.Count == 0 && !Touch;
     }
 
-    /// <summary>
-    /// Turns a recorded frame trace into a macro YAML document.
-    ///
-    /// Pure — no I/O, no emulator, no clock — so the encoding rules can be pinned down by unit tests
-    /// rather than by replaying macros and squinting at the game.
-    /// </summary>
     public class RecordedMacroEncoder
     {
-        /// <summary>
-        /// The first frame entry of a macro is applied for one frame fewer than its written count.
-        /// <see cref="ApiHawk"/>'s stack stepper decrements the top entry *before* the joypad is
-        /// applied, so an entry written as N is applied on N-1 frames when it is pushed onto an empty
-        /// stack, and on exactly N frames thereafter (once a preceding entry's pop hands it a "free"
-        /// first frame). Adding one to the leading step makes a recording round-trip to the same
-        /// duration it was captured at.
-        /// </summary>
+        // ApiHawk's stack stepper decrements the top entry before applying the joypad, so a macro's first entry
+        // runs one frame short; one more makes a recording replay at its captured length.
         private const int FirstStepFrameCompensation = 1;
 
         private readonly int tapMaxFrames;
@@ -38,10 +22,7 @@ namespace ShinyBotHunter.Macro
             this.touchSnapRadius = touchSnapRadius;
         }
 
-        /// <summary>
-        /// Parses the recorder wire format: one run per line, <c>frames|btn1,btn2|x|y</c>, with the
-        /// x/y fields empty when the run is not a touch. Blank and malformed lines are skipped.
-        /// </summary>
+        // One run per line, frames|btn1,btn2|x|y, x and y empty when not a touch; malformed lines are skipped.
         public static List<RecordedInputRun> ParseRuns(string text)
         {
             List<RecordedInputRun> runs = new();
@@ -69,14 +50,7 @@ namespace ShinyBotHunter.Macro
             return runs;
         }
 
-        /// <summary>
-        /// Renders a recorded trace as a macro YAML document ready to paste into Macro/Configs.
-        ///
-        /// Every run is encoded, leading and trailing idle included. A leading pause is as much a
-        /// deliberate part of the recording as a button press, and for a macro that exists to wait
-        /// out something like an NPC's exit line, the trailing wait is often the entire reason it was
-        /// recorded -- trimming it used to silently discard exactly the timing being captured.
-        /// </summary>
+        // Leading and trailing idle runs are encoded too: a trailing wait is often why the macro was recorded.
         public string Encode(IReadOnlyList<RecordedInputRun> runs, string macroName, GameFlavor flavor)
         {
             int capturedFrames = runs.Sum(r => r.Frames);
@@ -125,12 +99,10 @@ namespace ShinyBotHunter.Macro
             {
                 if (CommandPreprocessor.TryFindShorthand(run.X, run.Y, touchSnapRadius, out string name, out string[] alternates))
                 {
-                    // The bare form lets CommandPreprocessor apply its own default tap length; only
-                    // spell out a count when the touch was genuinely held.
+                    // The bare form takes CommandPreprocessor's default tap length.
                     actions.Add(frames <= tapMaxFrames ? $"S.{name}" : $"S.{name}.{frames}");
 
-                    // Always show the raw pixel so a wrong snap is visible on review rather than
-                    // silently baked into the macro.
+                    // The raw pixel makes a wrong snap visible on review.
                     comment = $"recorded ({run.X},{run.Y})";
                     if (alternates.Length > 0)
                         comment += $"; same coords as {string.Join(", ", alternates)}";
@@ -147,10 +119,7 @@ namespace ShinyBotHunter.Macro
             return (actions, comment);
         }
 
-        /// <summary>
-        /// Macro names are dictionary keys and are referenced from C# by literal, so keep them to a
-        /// plain identifier rather than trusting whatever was typed into the dashboard.
-        /// </summary>
+        // Macro names are dictionary keys referenced from C# by literal, so they stay plain identifiers.
         private static string SanitizeName(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return "RecordedMacro";
