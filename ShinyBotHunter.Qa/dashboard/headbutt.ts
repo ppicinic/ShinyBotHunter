@@ -4,7 +4,7 @@
 import { spawnSync } from 'child_process'
 import * as path from 'path'
 import type { Locator } from '@playwright/test'
-import { backendLines, backendLog, repoDir, sleep, step } from './driver'
+import { backendLines, backendLog, repoDir, rest, sleep, step } from './driver'
 import { psql, readTile } from './static'
 
 export const X_ADDR = 0x21da6f4
@@ -21,9 +21,9 @@ export async function headbuttMilestone(card: Locator): Promise<string> {
   const names = (await card.getByTestId('param-PhaseName').locator('option')
     .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).filter((v) => v !== '')
   for (const name of names) {
-    const res = await fetch(`http://localhost:5000/api/phaseinfo/HGSS/${encodeURIComponent(name)}`)
-    if (!res.ok) continue
-    const ids = ((await res.json()).phaseInfo.pokemon as { speciesId: number }[]).map((p) => String(p.speciesId))
+    const res = await rest('GET', `phaseinfo/HGSS/${encodeURIComponent(name)}`)
+    if (res.status !== 200) continue
+    const ids = (res.json.phaseInfo.pokemon as { speciesId: number }[]).map((p) => String(p.speciesId))
     if (HEADBUTT_SPECIES.every((s) => ids.includes(s))) return name
   }
   throw new Error(`no HGSS milestone with ${HEADBUTT_NAMES.join(', ')} among ${names.join(', ')}; make one in the Milestone Editor`)

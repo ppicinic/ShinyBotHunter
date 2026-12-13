@@ -10,13 +10,12 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, runDir, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, runDir, shotAll, sleep, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, encountersSince, followEmulator, forceShiny, HUNTING, LEGALITY, PARK_LINE, PARKED, parseLegality, SHIPPED,
   SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, waitHunt
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
-import { dashboardState } from './rs-wild'
 import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const HANDLE = 'Pt-Queue'

@@ -87,7 +87,7 @@ hgss-wild-speed.spec.ts 21
 index.ts 7
 ipcSignalRService.ts 3
 jirachi-seed.ts 20
-milestones.ts 161
+milestones.ts 160
 pickup.ts 26
 primo-password.ts 12
 recent-windows.spec.ts 43
@@ -132,7 +132,7 @@ rs-wild-refusals.spec.ts 7
 rs-wild-run.spec.ts 10
 rs-wild-shiny.spec.ts 11
 rs-wild-speed.spec.ts 20
-rs-wild.ts 129
+rs-wild.ts 128
 signalRClient.ts 5
 sprites.ts 16
 static.ts 85

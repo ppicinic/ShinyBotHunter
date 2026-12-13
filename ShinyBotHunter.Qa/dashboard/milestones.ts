@@ -10,15 +10,15 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, sha256, sleep, startEmulatorRecorder, step, stopRecorder, toS16,
-  waitForLine, windowByTitle
+  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, readMemory, readU32, repoDir, rest, runDir, sha256, sleep, startEmulatorRecorder, step,
+  stopRecorder, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
 import { localStoreHosts } from './local-stores'
-import { dashboardState, RUN_FROM } from './rs-wild'
+import { RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
-import { API, crashLine, MINUTE, readTile, saveOf, settings, slotAddr, type Frame } from './static'
+import { crashLine, MINUTE, readTile, saveOf, settings, slotAddr, type Frame } from './static'
 
 export { CLEARING, HEAL_TRIP, RUN_FROM, saveOf }
 export { shutdown, startFrame, type Frame } from './static'
@@ -191,7 +191,7 @@ export function variant<T extends string>(allowed: readonly T[]): T {
   return value as T
 }
 
-const positions = async (): Promise<string[]> => Object.keys((await (await fetch(`${API}/bot/getDashboardState`)).json()) as object)
+const positions = async (): Promise<string[]> => Object.keys((await rest('GET', 'bot/getDashboardState')).json)
 
 /**
  * Launch Bot + Continue on the handle (Launch Bot alone with `continue: false`, the title screen), with Sound On ticked
@@ -532,7 +532,6 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
 // --- REST: each call logged with its status and the start of its body ---------------------------------------------
 
 export type Game = 'HGSS' | 'RS' | 'DP' | 'Pt'
-export type Res = { status: number; text: string; json: any }
 export type Preset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
 export type Version = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
@@ -543,21 +542,6 @@ export type PlanStep = { times: ('Morning' | 'Day' | 'Night')[]; weekdays: Weekd
 export type Plan = { name: string; rules: PlanStep[]; default: Record<string, unknown>; endWhenComplete: boolean }
 export type Subscription = { game: Game; phase: string; gameName?: string | null; followsHunt?: boolean }
 
-export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
-  if (method !== 'GET') requireLocal()
-  const res = await fetch(`${API}/${route}`, {
-    method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body)
-  })
-  const text = await res.text()
-  let json: any = null
-  try {
-    json = JSON.parse(text)
-  } catch {
-    // a plain-text refusal or an empty 204
-  }
-  step(`${method} ${route} -> ${res.status}${text ? ` ${text.slice(0, 300)}` : ''}`)
-  return { status: res.status, text, json }
-}
 const q = encodeURIComponent
 
 /** "New from game data": the location's rows at the preset's amounts, for one version or both. Stores nothing. */
