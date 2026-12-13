@@ -118,7 +118,7 @@ namespace ShinyBotHunter.Service
                 gamePhases.Remove(card);
                 gamePhases.Add(card with { phase = phase });
             }
-            // A dashboard card never stops a hunt: a failed push or save is logged and the move stays in memory.
+            // A dashboard card never stops or fails a hunt: a failed push or save is logged; the move stays in memory.
             try
             {
                 await UpdateDashboardsAsync();

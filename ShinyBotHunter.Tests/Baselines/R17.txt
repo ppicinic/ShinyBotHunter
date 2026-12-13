@@ -14,7 +14,7 @@ BonusDiscTests.cs 3
 Bot.cs 4
 BotDtos.cs 12
 BotEventRunner.cs 9
-BotService.cs 58
+BotService.cs 56
 BotServiceConcurrencyTests.cs 9
 ChainBlock.cs 7
 ChainedOrchestratorEvent.cs 26
