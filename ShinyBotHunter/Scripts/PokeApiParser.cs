@@ -8,7 +8,6 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 namespace ShinyBotHunter.Scripts
 {
-    // --- Models ---
     internal record PokemonDex(PokemonDexEntry[] results);
     internal record PokemonDexEntry(string name, string url);
     internal record PokemonSpecies(string name, string url);
@@ -60,10 +59,8 @@ namespace ShinyBotHunter.Scripts
             {
                 using (HttpClient client = new HttpClient())
                 {
-                    // Get the image bytes from the URL
                     byte[] imageBytes = await client.GetByteArrayAsync(url);
 
-                    // Write the bytes to a local file
                     await File.WriteAllBytesAsync(filePath, imageBytes);
                 }
             }
@@ -77,10 +74,7 @@ namespace ShinyBotHunter.Scripts
             }
         }
 
-        // FR-2 and FR-3: the animated GIF for one still, first hit wins. Generations 1 to 5 prefer the
-        // black-white pixel animation, 6 to 9 Showdown's. A form with no animation of its own takes its
-        // Pokemon's (c) unless Showdown has it under its own name (d). A female-only species, which
-        // PokeAPI marks by front_female equal to front_default, takes the ordinary animation as female.
+        // A female-only species, which PokeAPI marks by front_female equal to front_default, takes the ordinary animation as female.
         internal static string? AnimatedSpriteUrl(string form, int speciesId, PokemonSprite own, PokemonSprite? owner, bool shiny, bool female)
         {
             string? Field(PokemonSprite? sprite) => sprite is null ? null : (shiny, female) switch
@@ -108,7 +102,6 @@ namespace ShinyBotHunter.Scripts
             return url;
         }
 
-        // Showdown's ani folder name for the forms PokeAPI has no animation for.
         internal static string? ShowdownAniName(string form)
         {
             if (form == "furfrou-la-reine") return "furfrou-lareine";
@@ -121,8 +114,6 @@ namespace ShinyBotHunter.Scripts
             return null;
         }
 
-        // FR-2 (e): the forms with no animation in PokeAPI or on Showdown, and their Wikidex Scarlet/Violet
-        // model clips (normal, shiny), with the height the GIF is scaled to so it sits with the others.
         internal static readonly Dictionary<string, (string Normal, string Shiny, int Height)> WikidexClips = new()
         {
             ["iron-treads"] = ("Ferrodada EP.gif", "Ferrodada EP variocolor.gif", 70),
@@ -138,8 +129,7 @@ namespace ShinyBotHunter.Scripts
             ["pecharunt"] = ("Pecharunt (abierto) EP.webm", "Pecharunt (abierto) EP variocolor.webm", 60),
         };
 
-        // FR-2 (e): converts the Wikidex clips of the table's forms that have no GIF yet with ffmpeg,
-        // cropped to the Pokemon over every frame. Without ffmpeg on the PATH it says so and skips.
+        // Needs ffmpeg on the PATH; without it the clips are skipped with a message.
         private async Task ConvertWikidexClipsAsync(HttpClient client, HashSet<string> femaleFromClip)
         {
             var forms = WikidexClips.Keys
@@ -296,8 +286,6 @@ namespace ShinyBotHunter.Scripts
             }
         }
 
-        // need gender
-
         private void ValidateEvoData(string url, EvolvesTo chain, string evolvesFrom, Dictionary<string, PokemonMetadata> pokemonMap)
         {
             var evoDetails = chain.evolution_details.Where(x => x.region is null).ToList();
@@ -363,7 +351,6 @@ namespace ShinyBotHunter.Scripts
         {
             
             var moveData = await ScrapeMovesApiAsync();
-            // --- Execution Logic ---
             HttpClient client = new HttpClient();
             string baseUri = "https://pokeapi.co/api/v2/";
             string dexUri = "pokemon?limit=2000";
@@ -430,7 +417,6 @@ namespace ShinyBotHunter.Scripts
             {
                 Directory.CreateDirectory($"{rootSpriteDirectory}/Animated/{folder}");
             }
-            // Female-only forms with no animation anywhere but Wikidex: their female GIFs are copied from the clips.
             var femaleFromClip = new HashSet<string>();
 
             for (int i = 0; i < entries.results.Length; i++)
@@ -508,7 +494,6 @@ namespace ShinyBotHunter.Scripts
                         meta.HasFemaleForm = true;
                     }
                     meta.LevelUpMoves.Add(GameFlavor.HGSS, new List<PokemonLevelUpMoveMetadata>());
-                    // Move data
                     foreach (var move in pokemon.moves)
                     {
                         foreach (var vg in move.version_group_details)
@@ -613,7 +598,6 @@ namespace ShinyBotHunter.Scripts
                 }
             }
             await GetEvolutions(pokemonMap);
-            // --- MongoDB Save ---
             string connectionUri = $"mongodb://{mongoDbUrl}";
             var mongoClient = new MongoClient(connectionUri);
             var database = mongoClient.GetDatabase(mongoDbDatabase);
@@ -632,7 +616,6 @@ namespace ShinyBotHunter.Scripts
 
             await ConvertWikidexClipsAsync(client, femaleFromClip);
 
-            // FR-2a: the stills left without an animation, read from the disk.
             foreach (string folder in animatedFolders)
             {
                 var stills = Directory.GetFiles($"{rootSpriteDirectory}/{folder}", "*.png").Select(Path.GetFileNameWithoutExtension).ToList();
@@ -679,7 +662,6 @@ namespace ShinyBotHunter.Scripts
     }
 
 
-    // --- Static Helpers ---
     public static class PokemonNames
     {
         public static string GetName(int id)
@@ -696,7 +678,6 @@ namespace ShinyBotHunter.Scripts
         {
         "???",           // 0    (unused/invalid)
 
-        // ── Generation 1 ──────────────────────────────────────────────────────
         "Bulbasaur",     // 1
         "Ivysaur",       // 2
         "Venusaur",      // 3
@@ -849,7 +830,6 @@ namespace ShinyBotHunter.Scripts
         "Mewtwo",        // 150
         "Mew",           // 151
 
-        // ── Generation 2 ──────────────────────────────────────────────────────
         "Chikorita",     // 152
         "Bayleef",       // 153
         "Meganium",      // 154
@@ -951,7 +931,6 @@ namespace ShinyBotHunter.Scripts
         "Ho-Oh",         // 250
         "Celebi",        // 251
 
-        // ── Generation 3 ──────────────────────────────────────────────────────
         "Treecko",       // 252
         "Grovyle",       // 253
         "Sceptile",      // 254
@@ -1088,7 +1067,6 @@ namespace ShinyBotHunter.Scripts
         "Jirachi",       // 385
         "Deoxys",        // 386
 
-        // ── Generation 4 ──────────────────────────────────────────────────────
         "Turtwig",       // 387
         "Grotle",        // 388
         "Torterra",      // 389
@@ -1197,7 +1175,6 @@ namespace ShinyBotHunter.Scripts
         "Shaymin",       // 492
         "Arceus",        // 493
 
-        // ── Generation 5 ──────────────────────────────────────────────────────
         "Victini",       // 494
         "Snivy",         // 495
         "Servine",       // 496
@@ -1355,7 +1332,6 @@ namespace ShinyBotHunter.Scripts
         "Meloetta",      // 648
         "Genesect",      // 649
 
-        // ── Generation 6 ──────────────────────────────────────────────────────
         "Chespin",       // 650
         "Quilladin",     // 651
         "Chesnaught",    // 652
@@ -1429,7 +1405,6 @@ namespace ShinyBotHunter.Scripts
         "Hoopa",         // 720
         "Volcanion",     // 721
 
-        // ── Generation 7 ──────────────────────────────────────────────────────
         "Rowlet",        // 722
         "Dartrix",       // 723
         "Decidueye",     // 724
@@ -1519,7 +1494,6 @@ namespace ShinyBotHunter.Scripts
         "Meltan",        // 808
         "Melmetal",      // 809
 
-        // ── Generation 8 ──────────────────────────────────────────────────────
         "Grookey",       // 810
         "Thwackey",      // 811
         "Rillaboom",     // 812
@@ -1617,7 +1591,6 @@ namespace ShinyBotHunter.Scripts
         "Overqwil",      // 904
         "Enamorus",      // 905
 
-        // ── Generation 9 ──────────────────────────────────────────────────────
         "Sprigatito",    // 906
         "Floragato",     // 907
         "Meowscarada",   // 908

@@ -55,8 +55,7 @@ namespace ShinyBotHunter.Scripts.Maps
         private const byte MB_MUDDY_SLOPE = 0xD0;
         private const byte MB_HORIZONTAL_RAIL = 0xD6;
 
-        // The behaviours MetatileBehavior_IsLandWildEncounter (src/metatile_behavior.c) passes: the wild-encounter bit
-        // and no surfable bit in sTileBitAttributes. Cave floor is MB_UNUSED_CAVE and Route 111's desert MB_UNUSED_DEEP_SAND.
+        // The behaviours MetatileBehavior_IsLandWildEncounter (src/metatile_behavior.c) passes.
         private static readonly HashSet<byte> Grass = [MB_TALL_GRASS, MB_LONG_GRASS, MB_UNUSED_05, MB_UNUSED_DEEP_SAND, MB_UNUSED_CAVE, MB_INDOOR_ENCOUNTER, MB_ASHGRASS, MB_FOOTPRINTS];
         // The behaviours with the surfable bit in sTileBitAttributes (src/metatile_behavior.c).
         private static readonly HashSet<byte> Surfable = [0x10, 0x11, 0x12, 0x14, 0x15, 0x19, 0x22, 0x2A, 0x50, 0x51, 0x52, 0x53, 0x6C, 0x6D, 0x6F];
@@ -66,11 +65,9 @@ namespace ShinyBotHunter.Scripts.Maps
 
         private readonly string checkoutDir;
         private readonly string outputDir;
-        // Every map.json, by map id, and each map's MAP_* constant to its id.
         private readonly SortedDictionary<int, JObject> mapsById = new();
         private readonly Dictionary<string, int> idByConstant = new();
         private readonly Dictionary<string, JObject> layouts;
-        // gTileset_X to the path of its metatile_attributes.bin, and the files read so far.
         private readonly Dictionary<string, string> attributeFileByTileset;
         private readonly Dictionary<string, byte[]> attributes = new();
         private readonly Dictionary<string, string> flagDefines;
@@ -123,10 +120,8 @@ namespace ShinyBotHunter.Scripts.Maps
             return Constant.MAP_Free;
         }
 
-        // How the game fires a warp event on a tile of this behaviour (src/field_control_avatar.c): null when it does
-        // not; None for a step onto the tile (TryStartWarpEventScript, IsWarpMetatileBehavior), and for an animated
-        // door also a press Up into it from the tile below (map_warp_consider_2_to_inside); otherwise the direction to
-        // press while standing on the tile (mapheader_run_first_tag2_script_list_match_conditionally, IsArrowWarpMetatileBehavior).
+        // Null when no warp fires, None for a step onto the tile, otherwise the direction to press on it; the decomp sources
+        // are in docs/research/rs-navigation-and-training.md, "The generated data".
         internal static Direction? WarpArrow(byte behaviour) => behaviour switch
         {
             MB_ANIMATED_DOOR or MB_LADDER or MB_UP_ESCALATOR or MB_DOWN_ESCALATOR or MB_NON_ANIMATED_DOOR or MB_UNUSED_DEEP_SOUTH_WARP
@@ -138,13 +133,8 @@ namespace ShinyBotHunter.Scripts.Maps
             _ => null,
         };
 
-        // Where the player stands when control returns, from the destination warp event's tile, by the behaviour of
-        // the tile the warp fired on and of the tile it lands on. Escalators walk East (sub_8086A2C, sub_8086ED4) and
-        // the Lavaridge B1F warp jumps East (mapldr_080851BC, sub_8087548); the Lavaridge 1F warp and the Mt. Pyre hole
-        // fall in place (sub_8086748) and the Aqua Hideout warp appears in place (sub_8080B78). Every other warp goes
-        // through mapldr_default (src/field_fadetransition.c, sub_8080AE4): off a door one tile Down (sub_8080B9C), off
-        // a non-animated door one tile in the facing direction (task_map_chg_seq_0807E20C), which
-        // GetAdjustedInitialDirection (src/overworld.c) makes North for 0x6E and South for the others.
+        // Where the player stands when control returns, from the destination warp event's tile; the decomp sources are in
+        // docs/research/rs-navigation-and-training.md, "The generated data".
         internal static (int Dx, int Dy) ArrivalStep(byte fired, byte landing) => fired switch
         {
             MB_UP_ESCALATOR or MB_DOWN_ESCALATOR or MB_LAVARIDGE_GYM_B1F_WARP => (1, 0),
@@ -157,7 +147,6 @@ namespace ShinyBotHunter.Scripts.Maps
             },
         };
 
-        // The first tile in reading order that is diveable on the surface and can be surfaced from underwater.
         internal static (int X, int Y) PickDiveTile(string surfaceName, (byte Behaviour, int Collision, byte Elevation)[,] surface,
             string underwaterName, (byte Behaviour, int Collision, byte Elevation)[,] underwater)
         {
@@ -366,9 +355,8 @@ namespace ShinyBotHunter.Scripts.Maps
             Console.WriteLine($"Elapsed: {stopwatch.Elapsed.TotalSeconds:F1} s");
         }
 
-        // Null for a warp the side file keeps; otherwise why it is dropped. Warps to MAP_DYNAMIC (secret bases, the
-        // truck, the elevator) have no destination, and a few warps sit, or land, outside their map's layout. A warp
-        // event on a tile the game does not warp from (WarpArrow) is only ever a landing, for a script or another warp.
+        // Warps to MAP_DYNAMIC (secret bases, the truck, the elevator) have no destination. A warp event on a tile the game
+        // does not warp from (WarpArrow) is only ever a landing, for a script or another warp.
         private string? WhyDropped(JObject json, JToken warp, (byte Behaviour, int Collision, byte Elevation)[,] cells)
         {
             if (!idByConstant.TryGetValue((string)warp["dest_map"]!, out int destination))
@@ -389,7 +377,6 @@ namespace ShinyBotHunter.Scripts.Maps
             return WarpArrow(cells[y, x].Behaviour) is null ? "on a tile the game does not warp from" : null;
         }
 
-        // The destination map's warp event that the warp lands on.
         private JToken Landing(int destination, JToken warp)
             => mapsById[destination]["warp_events"]![ParseNumber((string)warp["dest_warp_id"]!)]!;
 
@@ -399,7 +386,6 @@ namespace ShinyBotHunter.Scripts.Maps
             return x >= 0 && x < (int)layout["width"]! && y >= 0 && y < (int)layout["height"]!;
         }
 
-        // Per tile of the map's layout: the behaviour from the tileset attributes, and the collision and elevation bits.
         private (byte Behaviour, int Collision, byte Elevation)[,] DecodeCells(JObject json)
         {
             var layout = layouts[(string)json["layout"]!];
@@ -426,7 +412,6 @@ namespace ShinyBotHunter.Scripts.Maps
                     }
                     else
                     {
-                        // Past the end of the secondary table reads 0, as the spike did.
                         int index = (metatile - 0x200) * 2;
                         behaviour = index < secondary.Length ? secondary[index] : (byte)0;
                     }
@@ -448,7 +433,6 @@ namespace ShinyBotHunter.Scripts.Maps
 
         private static IEnumerable<JToken> Entries(JObject json, string key) => (IEnumerable<JToken>?)(json[key] as JArray) ?? [];
 
-        // For each "Label::" in an assembler file, the first capture of the pattern in the lines that follow it.
         private static Dictionary<string, string> LabelValues(string path, Regex pattern)
         {
             var values = new Dictionary<string, string>();
@@ -470,7 +454,6 @@ namespace ShinyBotHunter.Scripts.Maps
             return values;
         }
 
-        // "#define NAME value" lines, comments stripped.
         private static Dictionary<string, string> Defines(string path)
         {
             var defines = new Dictionary<string, string>();
@@ -485,7 +468,6 @@ namespace ShinyBotHunter.Scripts.Maps
             return defines;
         }
 
-        // A number, another name, or (NAME + number), followed recursively; anything else does not resolve.
         private static int? Resolve(Dictionary<string, string> defines, string name)
         {
             if (!defines.TryGetValue(name, out string? value))

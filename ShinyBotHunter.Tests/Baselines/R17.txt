@@ -69,13 +69,12 @@ Gen3SaveFileTests.cs 34
 Goal.cs 10
 GoalPresets.cs 12
 GoalPresetsTests.cs 3
-GraphProcessor.cs 13
 HeadbuttAvailabilityTests.cs 12
 HeadbuttEncounterEvent.cs 19
 HeadbuttEncounterEventTests.cs 7
 HeadbuttTrees.cs 16
 HeadbuttTreesTests.cs 8
-HgssAnchorFinder.cs 25
+HgssAnchorFinder.cs 9
 HgssBattlePokemonParser.cs 3
 HgssEasyChatInput.cs 31
 HgssEasyChatInputTests.cs 11
@@ -84,7 +83,7 @@ HgssEggHatchTests.cs 5
 HgssFieldSystemStateReader.cs 39
 HgssFieldSystemStateReaderTests.cs 28
 HgssMilestoneDataTests.cs 11
-HgssMilestoneProcessor.cs 16
+HgssMilestoneProcessor.cs 10
 HgssOverworldReader.cs 3
 HgssPointerService.cs 241
 HgssPokemonParserTests.cs 27
@@ -113,9 +112,7 @@ LevelUpFlowTests.cs 14
 LocationService.cs 22
 MacroRecordingService.cs 12
 MacroTests.cs 17
-MapProcessor.cs 20
 MapService.cs 13
-MatrixProcessor.cs 5
 Milestone.cs 15
 MilestoneAnchorTests.cs 35
 MilestoneFile.cs 8
@@ -146,7 +143,7 @@ PickupTakeEvent.cs 11
 PickupTakeEventTests.cs 17
 PickupTally.cs 10
 PlanEvent.cs 45
-PokeApiParser.cs 1056
+PokeApiParser.cs 1030
 PokemonData.cs 5
 PokemonMetadataService.cs 9
 PokemonPersistenceService.cs 52
@@ -168,10 +165,10 @@ RouteSearch.cs 69
 RouteSearchTests.cs 42
 RsBattleEvent.cs 129
 RsBattleEventTests.cs 180
-RsMapProcessor.cs 33
+RsMapProcessor.cs 15
 RsMapProcessorTests.cs 5
 RsMilestoneDataTests.cs 6
-RsMilestoneProcessor.cs 23
+RsMilestoneProcessor.cs 13
 RsNavigatorEvent.cs 49
 RsNavigatorEventTests.cs 65
 RsOverworldReader.cs 6

@@ -35,7 +35,6 @@ HeadbuttAvailabilityTests.cs 1
 HeadbuttEncounterEvent.cs 2
 HeadbuttTrees.cs 5
 HeadbuttTreesTests.cs 1
-HgssAnchorFinder.cs 3
 HgssEasyChatInput.cs 3
 HgssEasyChatInputTests.cs 1
 HgssFieldSystemStateReader.cs 5
@@ -76,7 +75,6 @@ PhaseTarget.cs 1
 PhaseTargetTests.cs 1
 PickupTakeEvent.cs 2
 PlanEvent.cs 4
-PokeApiParser.cs 22
 PokemonPersistenceService.cs 12
 PokemonStateReader.cs 1
 PokemonStateReaderTests.cs 1
@@ -87,7 +85,6 @@ RouteSearchTests.cs 10
 RsBattleEvent.cs 18
 RsBattleEventTests.cs 3
 RsMilestoneDataTests.cs 1
-RsMilestoneProcessor.cs 1
 RsNavigatorEvent.cs 12
 RsNavigatorEventTests.cs 12
 RsPickupTakeEvent.cs 4

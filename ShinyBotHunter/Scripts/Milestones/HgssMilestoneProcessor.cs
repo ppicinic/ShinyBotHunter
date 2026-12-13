@@ -14,10 +14,8 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // Writes Data/HGSS/milestones.json.gz from a pret/pokeheartgold checkout: per version, one milestone per map and
-    // modality, where maps of one location (mapsec) whose slots for a modality are identical in both versions are one
-    // milestone. Headbutt never merges: a tree's type is its position in its own map's list. Weights and the slot
-    // rules are from src/field/encounter_check.c at 8946577; the swarm species are never read.
+    // Writes Data/HGSS/milestones.json.gz from a pret/pokeheartgold checkout; weights and slot rules from src/field/encounter_check.c
+    // at 8946577. Maps of one mapsec with the same slots in both versions merge, except headbutt: a tree's type is its list position.
     public class HgssMilestoneProcessor
     {
         private static readonly int[] LandWeights = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
@@ -33,7 +31,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         // Bank is the encounter table's name in gs_enc_data.json, null for ENCDATA_NA. Overworld: on matrix 0.
         private record Header(int Id, string Internal, string? Bank, string Mapsec, bool Overworld);
 
-        // One map's milestone before merging.
         private record Entry(Header Header, Modality Modality, bool HasGrass, Dictionary<RomVersion, Slot[]> Slots, HeadbuttTree[] Trees);
 
         private readonly string decompDir;
@@ -175,7 +172,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         private static Entry Make(Header header, Modality modality, bool hasGrass, Func<RomVersion, Slot[]> slots)
             => new(header, modality, hasGrass, Versions.ToDictionary(v => v, slots), []);
 
-        // Every header in src/data/map_headers.h, with its id and internal name from include/constants/maps.h.
         private List<Header> ReadHeaders()
         {
             var ids = new Dictionary<string, (int Id, string Internal)>();
@@ -235,7 +231,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return owners;
         }
 
-        // Any grass tile among the tiles the header owns: its cells of the overworld, or the whole grid of its bot map.
         private static bool HasGrass(MapService maps, ushort[,] owners, Header header)
         {
             var map = maps.GetMap(header.Id);
@@ -323,7 +318,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return slots.ToArray();
         }
 
-        // The map's trees in list order, then its secret trees.
         private static HeadbuttTree[] Trees(JObject trees)
         {
             HeadbuttTree Tree(JToken tiles, bool secret) => new(secret, tiles.Select(t => new[] { (int)t["x"]!, (int)t["y"]! }).ToArray());
