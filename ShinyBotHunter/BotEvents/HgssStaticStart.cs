@@ -15,10 +15,10 @@ namespace ShinyBotHunter.BotEvents
         internal const string SaveA = "W.5;H.A.6";
         internal const string SaveB = "W.5;H.B.6";
 
-        // How long a gate may read the same at the anchor (the trio's menu value), and the write's (8.4 to 17.1 s in
+        // How long a gate may read the same at the anchor (the trio's menu value), and the write's (7.1 to 17.5 s in
         // reading 3).
         internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
-        internal static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(30);
+        internal static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(120);
 
         // The turn read facing 0 after 0.20 s with the tile unchanged (reading 5).
         private static readonly TimeSpan TurnConfirm = TimeSpan.FromSeconds(1);
@@ -110,7 +110,7 @@ namespace ShinyBotHunter.BotEvents
 
         // The gated save from a free field (FR-19, FR-20a): the Save touch, A at "Would you like to save the game?", A at
         // the overwrite question when there is one, nothing during the write, B at the idle start menu. Returns the new
-        // save counter, or the stop. stale is how long a wait may read the same; writeStale is the write's (8.4 to 17.1 s).
+        // save counter, or the stop. stale is how long a wait may read the same; writeStale is the write's (7.1 to 17.5 s).
         internal static async Task<(uint Counter, string? Stop)> SaveAsync(IBot bot, HgssPointerService a, TimeSpan stale, TimeSpan writeStale, CancellationToken ct)
         {
             var (_, free, stop) = await WaitAsync(bot, a, "a free field to save from",
