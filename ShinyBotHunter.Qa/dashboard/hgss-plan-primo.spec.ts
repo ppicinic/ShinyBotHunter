@@ -247,7 +247,7 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       // Each cycle: the hatch, the reset back onto the anchor, the clock read on each side of it. The `[EggHatch] slot` line is
       // followed within about 50 ms by the soft reset (a 3-frame tap), faster than seen() polls, so the clock before the reset is
       // read at the A at "Oh?" (HgssEggHatch.HatchAsync, logged by PressAsync once taken), on the field about 15 s before the
-      // reset, and the tile poll starts there too. FieldSystem then reads 0 through the 15 s softResetDelayMs and the title
+      // reset, and the tile poll starts there too. FieldSystem then reads 0 through the intro movie and the title
       // screen (map -1), and the anchor shows from the Continue on, before the hook's own clock read. A cycle the hook keeps
       // (the reset landed before 04:00) begins Primo's script again.
       let cycle = 0

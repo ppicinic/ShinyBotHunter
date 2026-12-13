@@ -11,7 +11,6 @@ namespace ShinyBotHunter.BotEvents
 
         public string SoftResetMacro { get; set; } = "SoftReset";
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
-        public int SoftResetDelayMs { get; set; } = 15000;
         public int CutsceneStaleMs { get; set; } = 200000;
         public List<Entry> Encounters { get; set; } = [];
 
@@ -67,10 +66,6 @@ namespace ShinyBotHunter.BotEvents
             if (CutsceneStaleMs <= 0)
             {
                 throw new InvalidOperationException($"{path}: cutsceneStaleMs must be above 0, got {CutsceneStaleMs}.");
-            }
-            if (SoftResetDelayMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: softResetDelayMs must not be negative, got {SoftResetDelayMs}.");
             }
         }
 

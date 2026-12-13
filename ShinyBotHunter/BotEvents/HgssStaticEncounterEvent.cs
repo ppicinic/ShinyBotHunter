@@ -376,7 +376,10 @@ namespace ShinyBotHunter.BotEvents
             await bot.WaitForMacroAsync(ct);
             await GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
                 s => !(s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit), stale, ct);
-            await Task.Delay(config.SoftResetDelayMs, ct);
+            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+            {
+                return introStop;
+            }
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
             await Overworld.WaitForReadyAsync(bot.State, ct);

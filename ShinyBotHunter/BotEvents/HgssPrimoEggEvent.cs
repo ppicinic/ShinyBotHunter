@@ -228,7 +228,10 @@ namespace ShinyBotHunter.BotEvents
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
             await bot.WaitForMacroAsync(ct);
-            await Task.Delay(config.SoftResetDelayMs, ct);
+            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+            {
+                throw new InvalidOperationException(introStop);
+            }
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
