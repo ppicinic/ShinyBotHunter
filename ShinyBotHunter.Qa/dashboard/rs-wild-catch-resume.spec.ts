@@ -1,9 +1,9 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, readMemory, runMacro, shotAll, sleep, step } from './driver'
+import { backendEntries, backendLog, dashboardState, readMemory, runMacro, shotAll, sleep, step } from './driver'
 import { partyCount, partySlot } from './jirachi-seed'
 import {
-  ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, dashboardState, failOnStop, fieldBattleBit,
+  ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, failOnStop, fieldBattleBit,
   fieldLock, FLASH, FOUND_POKEMON, installCheat, installPristine, launchRs, LOCK, masterBallAndDex, OUTCOME, PARTY,
   PARTY_COUNT, pollWhileWaiting, PRISTINE, psqlRows, readU32, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE,
   SPIN_LINE, startWild, teardown, throwBall, withCrashText

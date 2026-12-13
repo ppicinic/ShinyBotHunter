@@ -2,13 +2,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
+import { backendEntries, backendLog, dashboardState, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, config, launchHgss, mongo, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
   startFrame, startWild, subscribe, teardown, variant, writeLeadExtension, type Frame
 } from './milestones'
-import { dashboardState, FOUND_POKEMON } from './rs-wild'
+import { FOUND_POKEMON } from './rs-wild'
 import { DISCORD_READY, discordMessages } from './rs-training'
 import { CRASHED, hex8, MINUTE, psql, readPartyCount, readSlot } from './static'
 

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, rest, runDir, sha256, shotAll,
   sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
@@ -22,7 +22,6 @@ const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format
 const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'rs', 'qa-jirachi.SaveRAM')
 const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-const API = 'http://localhost:5000/api'
 const PHASE = 'Jirachi'
 const SEED = 0xecdd
 const SHINY_PID = '987ED636'
@@ -127,11 +126,8 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     backend = await startBackend()
     step('backend up on localhost:5000')
     const runStart = new Date().toISOString()
-    const started = await fetch(`${API}/startTopLevelAction`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ EventName: 'Wishmaker Jirachi Hunt', GameName: ROM, PhaseName: PHASE })
-    })
-    const startBody = await started.text()
+    const started = await rest('POST', 'startTopLevelAction', { EventName: 'Wishmaker Jirachi Hunt', GameName: ROM, PhaseName: PHASE })
+    const startBody = started.text
     expect(started.status, `Start refused: ${startBody}`).toBe(200)
     expect(Object.keys(JSON.parse(startBody)), 'the event is not at position 0').toEqual(['0'])
     step(`event started at ${runStart}`)
@@ -199,7 +195,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect([...order].sort((a, b) => a - b), 'the shiny path is out of order').toEqual(order)
 
     // 8. Waiting.
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
 
@@ -261,9 +257,9 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(Date.parse(sentAt), 'the Jirachi alert is older than the Start').toBeGreaterThan(Date.parse(runStart))
 
     // 14. Cancel once (a second cancel of a removed position is a 500); nothing may be left running.
-    const cancel = await fetch(`${API}/bot/cancelAction`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '0' })
+    const cancel = await rest('POST', 'bot/cancelAction', 0)
     expect(cancel.status, 'Cancel failed').toBe(200)
-    await expect.poll(async () => Object.keys(await (await fetch(`${API}/bot/getDashboardState`)).json()).length, { timeout: 60_000 }).toBe(0)
+    await expect.poll(async () => Object.keys((await rest('GET', 'bot/getDashboardState')).json).length, { timeout: 60_000 }).toBe(0)
     await expect.poll(() => emuHawkRunning() || dolphinRunning(), { timeout: 60_000 }).toBe(false)
     step('cancelled; no event, no EmuHawk, no Dolphin')
 

@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLines, readMemory, runMacro, shotAll, step } from './driver'
+import { backendLines, dashboardState, readMemory, rest, runMacro, shotAll, step } from './driver'
 import {
-  ACTION, cancelBot, dashboardState, FAINTED_SENTENCE, FIELD_SENTENCE, flashUnchanged, HEADBUTT_SENTENCE, installPristine,
+  ACTION, cancelBot, FAINTED_SENTENCE, FIELD_SENTENCE, flashUnchanged, HEADBUTT_SENTENCE, installPristine,
   launchRs, LEAD_HP, LOCK, offered, PHASE, pollWhileWaiting, readU8, removeCheats, teardown, writeBytes
 } from './rs-wild'
-import { API, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 
@@ -22,12 +22,8 @@ test('RS Wild Encounter refusals: a fainted lead, Headbutt and a field message a
     // "each a 400 with its sentence, no event": exactly the sentence, no event state, Wild Encounter still offered, and
     // the hunt logged nothing.
     const refused = async (c: Locator, name: string, encounterType: string, sentence: string): Promise<void> => {
-      const res = await fetch(`${API}/bot/startAction/0`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ EventName: ACTION, PhaseName: PHASE, TargetType: 'ShinyTarget', EncounterType: encounterType, TrainType: 'None' })
-      })
-      const body = await res.text()
+      const res = await rest('POST', 'bot/startAction/0', { EventName: ACTION, PhaseName: PHASE, TargetType: 'ShinyTarget', EncounterType: encounterType, TrainType: 'None' })
+      const body = res.text
       step(`${name}: startAction ${res.status} "${body}"`)
       const criterion = `"each a 400 with its sentence, no event": ${name}`
       expect(res.status, `${criterion}: the Start was not refused`).toBe(400)

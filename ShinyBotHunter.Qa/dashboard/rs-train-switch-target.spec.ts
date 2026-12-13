@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { backendLog, sleep, step } from './driver'
+import { backendLog, dashboardState, sleep, step } from './driver'
 import {
   boxes, CLEARING, copyLeadToSlot2, expAt, failOnStops, PARTY_AFTER, switchLines, trainingRun, waitLine, writeSlot
 } from './rs-training'
-import { dashboardState, OVER, START } from './rs-wild'
+import { OVER, START } from './rs-wild'
 import { MINUTE } from './static'
 
 // rs-train-switch-target (#433, Q1c; spec QA table, FR-17 and FR-18). The battler as in rs-train-switch: the lead copied

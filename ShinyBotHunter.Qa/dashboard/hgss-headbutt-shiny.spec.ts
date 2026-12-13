@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, sendCheatHotkey,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, rest, runDir, sendCheatHotkey,
   sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
@@ -18,7 +18,6 @@ const CHEAT_TARGET = path.join(BIZHAWK, 'NDS', 'Cheats', `${ROM}.cht`)
 // [address, original, patched] for the two halfwords of the wild-shiny cheat, as hgss-route33.spec.ts has them.
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 const START = '(426,464,Down)'
-const API = 'http://localhost:5000/api'
 const FOE = /(\S+), isShiny: (True|False)/
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -160,7 +159,7 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
     step(`last foe: ${name}, isShiny: ${shiny}; ${backendLines(FOE, from).length} foes`)
     expect(shiny, 'the last foe is not shiny').toBe('True')
     expect(HEADBUTT_NAMES.map((n) => n.toLowerCase()), `${name} is not a headbutt species`).toContain(name.toLowerCase())
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
 
