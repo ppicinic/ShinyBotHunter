@@ -17,6 +17,7 @@ namespace ShinyBotHunter.Games.Rs
         private readonly RsPointerService pointers;
 
         internal static readonly TimeSpan SaveDeadline = TimeSpan.FromSeconds(40);
+        internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
         private const int FlashSize = 131072;
 
@@ -104,34 +105,46 @@ namespace ShinyBotHunter.Games.Rs
         internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan deadline, CancellationToken cancellationToken)
         {
             await bot.FlushSave(cancellationToken);
-            if (!File.Exists(saveRamFile))
+            if (await SaveAsync(bot, startMenu, pointers, config, saveRamFile, FieldStale, deadline, cancellationToken) is { } stop)
             {
                 throw new InvalidOperationException(
-                    $"No save file at {saveRamFile}, so nothing was pressed. The shiny is still on the paused emulator; save manually before closing anything.");
+                    $"{bot.GameFileName}: {stop} The game is still on the emulator unsaved; save it by hand before closing anything.");
             }
-
-            await SaveAsync(bot, startMenu, pointers, config, saveRamFile, deadline,
-                "The game is still on the emulator unsaved; save it by hand before closing anything.", cancellationToken);
         }
 
-        internal static async Task SaveAsync(IBot bot, RsStartMenuService startMenu, RsPointerService pointers, StarterHuntConfig config,
-            string saveRamFile, TimeSpan deadline, string unsaved, CancellationToken cancellationToken)
+        internal static async Task<string?> SaveAsync(IBot bot, RsStartMenuService startMenu, RsPointerService pointers, StarterHuntConfig config,
+            string saveRamFile, TimeSpan fieldStale, TimeSpan deadline, CancellationToken cancellationToken)
         {
-            uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
-            await startMenu.SaveViaStartMenuAsync(
-                bot,
-                pointers,
-                saveMenuActionId: config.SaveMenuActionId,
-                saveConfirmMacro: config.SaveConfirmMacro,
-                menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
-                pollIntervalMs: config.BattlePollIntervalMs,
-                cancellationToken: cancellationToken);
-            var (saved, last) = await TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
-            if (!saved)
+            if (!File.Exists(saveRamFile))
             {
-                throw new InvalidOperationException(
-                    $"{bot.GameFileName}: {config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}. {unsaved}");
+                return $"No save file at {saveRamFile}, so nothing was pressed.";
             }
+            var (free, game) = await GameStateWait.TryUntilAsync(() => bot.State.ReadAsync(cancellationToken),
+                s => s.Screen == GameScreen.FieldFree, fieldStale, null, cancellationToken);
+            if (!free)
+            {
+                return $"Waited for a free field to save from; the game state stayed {game}.";
+            }
+            uint before = MaxLiveCounter(File.ReadAllBytes(saveRamFile));
+            try
+            {
+                await startMenu.SaveViaStartMenuAsync(
+                    bot,
+                    pointers,
+                    saveMenuActionId: config.SaveMenuActionId,
+                    saveConfirmMacro: config.SaveConfirmMacro,
+                    menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
+                    pollIntervalMs: config.BattlePollIntervalMs,
+                    cancellationToken: cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+            var (saved, last) = await TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
+            return saved
+                ? null
+                : $"{config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}.";
         }
 
         public ushort? ReadTrainerId(string saveRamFile) => Gen3SaveFile.ReadTrainerIdFromFile(saveRamFile);

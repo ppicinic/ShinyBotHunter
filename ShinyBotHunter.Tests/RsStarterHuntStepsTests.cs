@@ -103,6 +103,13 @@ namespace ShinyBotHunter.Tests
                 : new byte[length];
         }
 
+        private sealed class Screen(GameScreen screen) : IGameStateReader
+        {
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(new GameSnapshot(screen, null, null, null, null));
+        }
+
+        private static readonly Screen Free = new(GameScreen.FieldFree);
+
         private static byte[] NewerSave()
         {
             byte[] save = Gen3SaveFileTests.CompleteSave();
@@ -118,7 +125,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add });
+            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -133,12 +140,12 @@ namespace ShinyBotHunter.Tests
         public async Task SaveAfterShiny_NoSaveFile_RefusesSayingTheShinyIsStillParkedAndPressesNothing()
         {
             var pressed = new List<string>();
-            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add });
+            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
-            Assert.Contains(file, ex.Message);
-            Assert.Contains("still on the paused emulator", ex.Message);
+            Assert.Contains($"No save file at {file}, so nothing was pressed.", ex.Message);
+            Assert.Contains("still on the emulator", ex.Message);
             Assert.Empty(pressed);
             Assert.False(bot.Disposed);
         }
@@ -153,6 +160,7 @@ namespace ShinyBotHunter.Tests
             {
                 Memory = StartMenuOnSave(profile),
                 Pressed = events.Add,
+                State = Free,
                 Flushed = () =>
                 {
                     if (events.Contains(saveGame))
@@ -183,6 +191,7 @@ namespace ShinyBotHunter.Tests
             {
                 Memory = StartMenuOnSave(profile),
                 Pressed = events.Add,
+                State = Free,
                 Flushed = () =>
                 {
                     if (events.Contains(saveGame))
@@ -193,35 +202,84 @@ namespace ShinyBotHunter.Tests
                     return Task.CompletedTask;
                 },
             };
+            string? stop;
             try
             {
-                await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
+                stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
             }
             finally
             {
                 Directory.Delete(dir, recursive: true);
             }
 
+            Assert.Null(stop);
             Assert.Equal(["flush", "T.Start"], events.Take(2));
             Assert.Contains(saveGame, events);
         }
 
+        private static Task<string?> SaveAsync(FakeBot bot, StarterHuntConfig config, string saveRamFile) => RsStarterHuntSteps.SaveAsync(bot,
+            new RsStartMenuService(), (RsPointerService)bot.Profile.Addresses(null, 1), config, saveRamFile,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
         [Fact]
-        public async Task SaveAsync_NoNewerBlock_SaysTheCatchIsUnconfirmedWithTheCountersAndTheEmulatorOpen()
+        public async Task SaveAsync_NoNewerBlock_ReturnsTheStopWithTheCounters()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile) });
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.Contains("above counter 3", stop);
+            Assert.Contains("block 0xE000 [3,", stop);
+            Assert.Equal(["T.Start", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_FieldNotFree_ReturnsTheStopAndPressesNothing()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Memory = StartMenuOnSave(profile),
+                Pressed = pressed.Add,
+                State = new Screen(GameScreen.FieldTask),
+            });
+
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.Equal($"Waited for a free field to save from; the game state stayed {new GameSnapshot(GameScreen.FieldTask, null, null, null, null)}.", stop);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_StartMenuNotPopulated_ReturnsTheStop()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free });
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
+            config.BattleWaitTimeoutMs = 100;
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => RsStarterHuntSteps.SaveAsync(bot, new RsStartMenuService(),
-                (RsPointerService)bot.Profile.Addresses(null, 1), config, file, TimeSpan.FromMilliseconds(100), RsProfile.CatchUnsaved, CancellationToken.None));
+            string? stop = await SaveAsync(bot, config, file);
 
-            Assert.Contains("above counter 3", ex.Message);
-            Assert.Contains("block 0xE000 [3,", ex.Message);
-            Assert.Contains("The Pokémon is caught", ex.Message);
-            Assert.Contains("save was not confirmed", ex.Message);
-            Assert.Contains("emulator is left open", ex.Message);
-            Assert.Contains("save it by hand before closing anything", ex.Message);
+            Assert.Contains("Start menu reports 0 entries", stop);
+            Assert.Equal(["T.Start"], pressed);
+        }
+
+        [Fact]
+        public async Task RsProfileSaveGame_NoSaveFile_ReturnsTheStopAndPressesNothing()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"rs-bizhawk-{Guid.NewGuid()}");
+            var pressed = new List<string>();
+            var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), bizHawkDirectory: dir);
+            var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free };
+
+            string? stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
+
+            Assert.Equal($"No save file at {Path.Combine(dir, "GBA", "SaveRAM", "fake.nds.SaveRAM")}, so nothing was pressed.", stop);
+            Assert.Empty(pressed);
         }
     }
 }
