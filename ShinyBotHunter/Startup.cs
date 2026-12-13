@@ -44,9 +44,8 @@ namespace ShinyBotHunter
             {
                 app.Logger.LogInformation("Log files go to {Directory}", logDirectory);
             }
-            // Set here, not in launchSettings.json, which a published build never reads, and on the app, not
-            // the builder: CreateServices replaces the host's IConfiguration, which drops the builder's urls.
-            // All interfaces, so a dashboard on another PC reaches the bot. The ports match AsRequiredPort below.
+            // On the app, not the builder: CreateServices replaces the host's IConfiguration, dropping builder urls.
+            // All interfaces, so a dashboard on another PC reaches the bot.
             app.Urls.Add("http://*:5000");
             app.Urls.Add("http://*:5001");
             app.MapControllers().AsRequiredPort(5000);
@@ -166,7 +165,6 @@ namespace ShinyBotHunter
                 .AddSingleton<PickupTally>()
                 .AddSingleton(new DiscordSocketConfig
                 {
-                    // Safe default for initial bot setup; add privileged intents later if needed.
                     UseInteractionSnowflakeDate = false,
                     AlwaysDownloadUsers = true,
                     GatewayIntents = GatewayIntents.All

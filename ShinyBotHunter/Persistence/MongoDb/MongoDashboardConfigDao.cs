@@ -5,8 +5,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Persistence.MongoDb
 {
-    // The old shared document of subscriptions, the recent count and an older appearance; no longer written, and read only at start
-    // to copy them to the per-PC files when those are missing (subscriptions-per-pc SP-3 and SP-6, appearance-per-pc FR-8).
+    // The old shared document; no longer written, and read only at start to copy to the per-PC files when missing.
     public class MongoDashboardConfigDao
     {
         private const string Id = "dashboard";
