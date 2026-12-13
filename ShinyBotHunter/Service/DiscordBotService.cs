@@ -53,24 +53,20 @@ public sealed class DiscordBotService
 
     public async Task<int> SendNewMoveDecisionAndWaitAsync(PokemonData pokemon, PokemonLevelUpMoveMetadata newMove)
     {
-        // Without a login there is no guild to post to and nobody to answer, so decline the move as
-        // "Do Not Learn" would; LevelUpFlow then walks the game through the decline.
+        // Without a login there is nobody to answer, so decline the move as "Do Not Learn" would; LevelUpFlow then
+        // walks the game through the decline.
         if (_client.LoginState != LoginState.LoggedIn)
         {
             _logger.LogInformation("Discord is not logged in; {Pokemon} will not learn {Move}.", pokemon.Name, newMove.Name);
             return -1;
         }
-        // 1. Create a TaskCompletionSource to return the CustomId string
         var tcs = new TaskCompletionSource<int>();
         EmbedBuilder eb = new EmbedBuilder();
         var channel = _client.GetGuild(guildId).GetTextChannel(newMoveChannelId);
         eb.WithTitle($"{pokemon.Name} - New Move");
         eb.WithDescription($"{pokemon.Name} is trying to learn a new move, {newMove.Name}. Should {pokemon.Name} forget a move to learn {newMove.Name}");
-        // 2. One button per occupied move slot, plus Do Not Learn.
-        // Empty slots are skipped: there is no move to forget, and no metadata entry to name the
-        // button either -- looking one up threw KeyNotFoundException and killed the run. The custom
-        // id stays bound to the slot index rather than the button position, so the answer still
-        // identifies the right slot when a slot is missing.
+        // An empty slot gets no button: no move to forget, and no metadata entry to name it. The custom id is the slot
+        // index, not the button position, so the answer names the right slot when one is missing.
         var moveStyles = new[] { ButtonStyle.Primary, ButtonStyle.Secondary, ButtonStyle.Success, ButtonStyle.Danger };
         var componentBuilder = new ComponentBuilder();
         var knownMoves = pokemon.Moves;
@@ -86,7 +82,6 @@ public sealed class DiscordBotService
             .WithButton("Do Not Learn", "do_not_learn", ButtonStyle.Primary)
             .Build();
 
-        // 3. Send the custom text message, embed, and the 5 buttons
         var message = await channel.SendMessageAsync(embed: eb.Build(), components: component);
         string? pendingChoice = null;
         // The move the clicked slot button names; at Confirm Choice the clicked button is Confirm Choice itself.
@@ -104,19 +99,16 @@ public sealed class DiscordBotService
                 .FirstOrDefault(btn => btn.CustomId == customId);
             string buttonLabel = clickedButton?.Label ?? customId;
 
-            // Step A: User clicked one of the main 5 buttons
             if (customId.StartsWith("move_") || customId == "do_not_learn")
             {
                 pendingChoice = customId;
                 pendingMoveName = buttonLabel;
 
-                // Build "Are you sure?" confirmation buttons
                 var confirmComponent = new ComponentBuilder()
                     .WithButton("Confirm Choice", "confirm_yes", ButtonStyle.Success)
                     .WithButton("Cancel", "confirm_no", ButtonStyle.Secondary)
                     .Build();
 
-                // Update message inline to ask for confirmation
                 if (customId == "do_not_learn")
                 {
                     EmbedBuilder eb2 = new EmbedBuilder();
@@ -142,7 +134,6 @@ public sealed class DiscordBotService
                 return;
             }
 
-            // Step B: User clicked "Confirm Choice"
             if (customId == "confirm_yes")
             {
                 try
@@ -185,7 +176,7 @@ public sealed class DiscordBotService
                             msg.Embed = eb3.Build();
                             msg.Components = null;
                         });
-                    } // Wake up the background task with the original choice
+                    }
                 }
                 catch(Exception e)
                 {
@@ -195,7 +186,6 @@ public sealed class DiscordBotService
                 return;
             }
 
-            // Step C: User clicked "Cancel" (Reset back to the 5 buttons)
             if (customId == "confirm_no")
             {
                 pendingChoice = null;
@@ -207,17 +197,14 @@ public sealed class DiscordBotService
             }
         }
 
-        // 5. Hook up the event
         _client.ButtonExecuted += ButtonHandler;
 
         try
         {
-            // 6. Await indefinitely until one of the 5 buttons is clicked
             return await tcs.Task;
         }
         finally
         {
-            // 7. Unhook the event to prevent memory leaks
             _client.ButtonExecuted -= ButtonHandler;
         }
     }
@@ -243,8 +230,8 @@ public sealed class DiscordBotService
 
     public async Task SendMessageAsync(DiscordMessage message)
     {
-        // The queue's only reader starts after login, so a message queued without one is never read
-        // and StopAsync would wait on the drain forever.
+        // The queue's only reader starts after login, so a message queued without one is never read and StopAsync would
+        // wait on the drain forever.
         if (_client.LoginState != LoginState.LoggedIn)
         {
             _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title ?? "");

@@ -20,10 +20,8 @@ namespace ShinyBotHunter.Service
         public Appearance Appearance { get; set; } = new();
     }
 
-    // A named Recent Encounters window and the game sets it shows (docs/specs/recent-encounter-windows.md RW-4).
     public record RecentWindow(string Name, GameFlavor[] Games);
 
-    // The dashboard themes (docs/specs/dashboard-alive.md FR-12): the day and night times, the default choice and the per-window overrides.
     public class Appearance
     {
         public string DayStart { get; set; } = "07:00";
@@ -40,7 +38,7 @@ namespace ShinyBotHunter.Service
         public string? Night { get; set; }
     }
 
-    // How much each kind of theme animation moves (docs/specs/dashboard-animation-cost.md FR-12); a missing member is high.
+    // A member missing from the stored config is high.
     public class AnimationChoice
     {
         [BsonRepresentation(BsonType.String)]
@@ -54,7 +52,6 @@ namespace ShinyBotHunter.Service
     // Lowercase because the member names are the values on the wire and in Mongo.
     public enum AnimationLevel { off, low, medium, high }
 
-    // One game file's Pickup tally: the GET body's entries and the push payload.
     public record PickupItemsResponse(string GameFileName, string Milestone, int Total, List<PickupItemCount> Items);
     public record PickupItemCount(int Id, string Name, int Count);
 

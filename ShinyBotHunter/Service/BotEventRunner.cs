@@ -4,12 +4,8 @@ namespace ShinyBotHunter.Service
 {
     public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, ILogger<BotEventRunner> logger)
     {
-        /// <summary>
-        /// Cancels the running event at <paramref name="pos"/>, drops a parked one, or closes an idle
-        /// bot. A running event is only signalled under the gate and awaited outside it, because its
-        /// own teardown in <see cref="RunEventAsync"/> takes the gate; this returns once that teardown
-        /// and its dashboard refresh have run.
-        /// </summary>
+        // A running event is signalled under the gate and awaited outside it, because its teardown in RunEventAsync
+        // takes the gate; this returns once that teardown and its dashboard refresh have run.
         public async Task CancelAsync(int pos)
         {
             Task? running = null;
@@ -47,11 +43,8 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        /// <summary>
-        /// Starts <paramref name="ev"/> on <paramref name="entry"/>. Only called under the gate, so
-        /// <see cref="RunEventAsync"/> always reaches its gate wait asynchronously and cannot clear
-        /// EventTask before this assigns it.
-        /// </summary>
+        // Only called under the gate, so RunEventAsync always reaches its gate wait asynchronously and cannot clear
+        // EventTask before this assigns it.
         public void StartEvent(int key, BotAndOrEvent entry, IBotEvent ev, GameState state, string name, string? emulator, bool removeWhenDone)
         {
             var cts = new CancellationTokenSource();
@@ -65,11 +58,8 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        /// <summary>
-        /// Owns the whole teardown of an event, whether it was cancelled or finished on its own, so
-        /// the order is decided in one place. Never faults: an event crash is logged here, and the
-        /// dashboard refresh is caught because nothing is guaranteed to await a natural finish.
-        /// </summary>
+        // Never faults: an event crash is logged here, and the dashboard refresh is caught because nothing is
+        // guaranteed to await a natural finish.
         private async Task RunEventAsync(int key, BotAndOrEvent entry, Task eventTask, CancellationTokenSource cts, GameState state, string name, bool removeWhenDone)
         {
             bool faulted = false;
@@ -83,8 +73,6 @@ namespace ShinyBotHunter.Service
             catch (Exception ex)
             {
                 faulted = true;
-                // Without this, an unhandled exception in the event loop is indistinguishable from a
-                // clean finish: the bot silently goes idle, or a hunt vanishes, with no trace of why.
                 logger.LogError(ex, "[BotService] Event '{Name}' crashed. State: {State}", name, state.State.TryPeek(out var crashedAt) ? crashedAt : EventState.None);
             }
 
@@ -98,7 +86,7 @@ namespace ShinyBotHunter.Service
             try
             {
                 bool parked = state.State.TryPeek(out var top) && top == EventState.Waiting;
-                // A crash leaves the stack at whatever state it died in, which the dashboard would keep showing as busy.
+                // A crash leaves the stack at the state it died in, which the dashboard would keep showing as busy.
                 if (cancelled || (faulted && !parked))
                 {
                     entry.Event = null;
