@@ -26,9 +26,9 @@ namespace ShinyBotHunter.Bot
             GameProfile profile = profiles.Get(context.GameFlavor);
             IPointerService addresses = profile.Addresses(context.Rom?.GameCode, context.Revision);
             var apiHawkLauncher = new BizHawkApiHawkLauncher(context, serviceProvider);
-            ICommandClient commandClient = new BizHawkCommandClient(port: apiHawkLauncher.CommandPort, console: context.ConsoleType);
-            IMemoryClient memoryClient = new BizHawkMemoryClient(port: apiHawkLauncher.MemoryPort);
-            return new Bot(apiHawkLauncher, commandClient, memoryClient, profile, addresses, context);
+            ICommandClient commandClient = new BizHawkCommandClient(serviceProvider.GetRequiredService<ILogger<BizHawkCommandClient>>(), port: apiHawkLauncher.CommandPort, console: context.ConsoleType);
+            IMemoryClient memoryClient = new BizHawkMemoryClient(serviceProvider.GetRequiredService<ILogger<BizHawkMemoryClient>>(), port: apiHawkLauncher.MemoryPort);
+            return new Bot(apiHawkLauncher, commandClient, memoryClient, profile, addresses, serviceProvider.GetRequiredService<ILogger<Bot>>(), context);
         }
 
         /// <summary>

@@ -13,8 +13,8 @@ namespace ShinyBotHunter.Emulators
         // Sentinel count the server sends when a validated party read exhausted its frame budget.
         private const byte PartyUnavailable = 0xFF;
 
-        public BizHawkMemoryClient(string host = "127.0.0.1", int port = 20001)
-            : base("BizHawkMemoryClient", host, port, TimeSpan.FromSeconds(15))
+        public BizHawkMemoryClient(ILogger<BizHawkMemoryClient> logger, string host = "127.0.0.1", int port = 20001)
+            : base("BizHawkMemoryClient", host, port, logger, TimeSpan.FromSeconds(15))
         {
         }
 

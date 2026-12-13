@@ -32,8 +32,10 @@ namespace ShinyBotHunter.Service
     {
         private V8ScriptEngine engine;
         private PokemonMetadataService pokemonMetadataService;
-        public SmogonDamageService(PokemonMetadataService pokemonMetadataService)
+        private readonly ILogger<SmogonDamageService> logger;
+        public SmogonDamageService(PokemonMetadataService pokemonMetadataService, ILogger<SmogonDamageService> logger)
         {
+            this.logger = logger;
             this.pokemonMetadataService = pokemonMetadataService;
             engine = new V8ScriptEngine();
             engine.Execute(@"
@@ -124,7 +126,7 @@ namespace ShinyBotHunter.Service
                 return toReturn;
             }catch(Exception e)
             {
-                Console.WriteLine(e.ToString());
+                logger.LogWarning(e, "[Damage]");
                 throw;
             }
         }
@@ -184,7 +186,7 @@ namespace ShinyBotHunter.Service
                         // A move the calculator can't handle must not take down the run. Leaving this
                         // slot null drops that move from consideration; if every move fails the caller
                         // gets -1 and flees, which is recoverable.
-                        Console.WriteLine($"[Damage] Skipping {moveMetadata.Name}.{Environment.NewLine}{ex}");
+                        logger.LogWarning(ex, "[Damage] Skipping {Move}.", moveMetadata.Name);
                         continue;
                     }
                     if (result[i]!.minDamage > defender.HP)
@@ -202,7 +204,7 @@ namespace ShinyBotHunter.Service
                 {
                     if (ohkos[i] is not null)
                     {
-                        Console.WriteLine($"OHKO - {i} - {ohkos[i]!.minDamage}");
+                        logger.LogInformation("OHKO - {Slot} - {MinDamage}", i, ohkos[i]!.minDamage);
                         var damage = ohkos[i]!.AverageDamage;
                         if(damage < minDamage)
                         {

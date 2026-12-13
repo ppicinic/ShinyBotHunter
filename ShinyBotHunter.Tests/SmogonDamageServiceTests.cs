@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
@@ -22,7 +23,7 @@ namespace ShinyBotHunter.Tests
             // The move collection's classes are Gen 4's: Crunch is physical there, special by type in Gen 3.
             metadata.SeedMove(new PokemonMoveMetadata { Id = Crunch, Name = "Crunch", DamageClass = "physical" });
             metadata.SeedMove(new PokemonMoveMetadata { Id = Headbutt, Name = "Headbutt", DamageClass = "physical" });
-            return new SmogonDamageService(metadata);
+            return new SmogonDamageService(metadata, NullLogger<SmogonDamageService>.Instance);
         }
 
         // A Machamp (Attack 130, Sp. Atk 65) with Crunch in slot 0 and Headbutt in slot 1 against a Rattata that no move

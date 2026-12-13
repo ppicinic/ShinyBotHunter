@@ -870,7 +870,7 @@ namespace ShinyBotHunter.Tests
             // The event's constructor only stores what it is given, so the services it never reaches here are null.
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings())))
+                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
                 .BuildServiceProvider();
 
@@ -883,7 +883,7 @@ namespace ShinyBotHunter.Tests
             int built = 0;
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings())))
+                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
                 .AddSingleton<SmogonDamageService>(_ => { built++; throw new InvalidOperationException("the calculator was built"); })
                 .AddSingleton<DiscordBotService>(_ => { built++; throw new InvalidOperationException("Discord was built"); })

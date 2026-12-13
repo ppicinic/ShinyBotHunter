@@ -14,6 +14,7 @@
         private readonly TimeSpan _timeout;
         protected readonly string _baseUrl;
         private readonly string _name;
+        private readonly ILogger _logger;
 
         private const int MaxRetries = 10;
         private const int RetryDelayMs = 200;
@@ -23,9 +24,10 @@
         // request while still recovering quickly from a brief transient blip.
         private static int BackoffMs(int attempt) => Math.Min(RetryDelayMs * (attempt + 1), MaxRetryDelayMs);
 
-        protected BizHawkClientBase(string name, string host, int port, TimeSpan? timeout = null)
+        protected BizHawkClientBase(string name, string host, int port, ILogger logger, TimeSpan? timeout = null)
         {
             _name = name;
+            _logger = logger;
             _baseUrl = $"http://{host}:{port}/";
             _timeout = timeout ?? TimeSpan.FromSeconds(30);
             _http = NewClient();
@@ -48,7 +50,7 @@
                 _http = NewClient();
                 _disposed = false;
             }
-            Console.WriteLine($"[{_name}] Using {_baseUrl}");
+            _logger.LogInformation("[{Name}] Using {BaseUrl}", _name, _baseUrl);
         }
 
         protected abstract void Disconnect();
@@ -73,7 +75,7 @@
                 }
                 catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
                 {
-                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.GetType().Name}: {ex.Message}; retrying...");
+                    _logger.LogWarning("[{Name}] request failed (attempt {Attempt}/{MaxRetries}): {ExceptionType}: {ExceptionMessage}; retrying...", _name, attempt + 1, MaxRetries, ex.GetType().Name, ex.Message);
                     await Task.Delay(BackoffMs(attempt), ct).ConfigureAwait(false);
                 }
             }
@@ -90,7 +92,7 @@
                 }
                 catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, CancellationToken.None))
                 {
-                    Console.WriteLine($"[{_name}] request failed (attempt {attempt + 1}/{MaxRetries}): {ex.GetType().Name}: {ex.Message}; retrying...");
+                    _logger.LogWarning("[{Name}] request failed (attempt {Attempt}/{MaxRetries}): {ExceptionType}: {ExceptionMessage}; retrying...", _name, attempt + 1, MaxRetries, ex.GetType().Name, ex.Message);
                     Thread.Sleep(BackoffMs(attempt));
                 }
             }
