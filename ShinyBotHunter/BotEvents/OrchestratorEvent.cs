@@ -33,6 +33,7 @@ namespace ShinyBotHunter.BotEvents
         private PokemonMetadataService metadataService;
         private PokemonPersistenceService persistenceService;
         private PhaseInfoService phaseInfoService;
+        private readonly ILogger<OrchestratorEvent> logger;
         // The hunt's anchor, or null to hunt where the bot stands (FR-23).
         private readonly MilestoneAnchor? anchor;
         // True from the Init that walks to the anchor until that walk ends; one orchestrator runs one bot loop in sequence, no lock.
@@ -53,6 +54,7 @@ namespace ShinyBotHunter.BotEvents
             this.metadataService = provider.GetRequiredService<PokemonMetadataService>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.phaseInfoService = provider.GetRequiredService<PhaseInfoService>();
+            this.logger = provider.GetRequiredService<ILogger<OrchestratorEvent>>();
         }
 
         public override async Task<EventState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -64,7 +66,8 @@ namespace ShinyBotHunter.BotEvents
             {
                 await ResumeAsync(state, async () =>
                 {
-                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState, cancellationToken)) return false;
+                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState,
+                        s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), logger, cancellationToken)) return false;
                     // MC-3b, MC-4: queued after the check, so it runs behind any catch the check queued.
                     await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
                     return true;
@@ -235,11 +238,12 @@ namespace ShinyBotHunter.BotEvents
         }
 
         /// <summary>
-        /// Returns false when the check could not be carried out at all, so the caller can leave the
+        /// Returns false when the check could not be carried out at all, or the save after a catch stopped, so the caller can leave the
         /// run parked rather than moving on and losing the catch.
         /// </summary>
         internal static async Task<bool> CheckForCatchAsync(GameState state, PokemonStateReader reader, IServiceProvider provider,
-            Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState, CancellationToken ct)
+            Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState, Func<string, Task> notifyStop,
+            ILogger logger, CancellationToken ct)
         {
             if (state.TargetPokemon is null)
             {
@@ -260,7 +264,24 @@ namespace ShinyBotHunter.BotEvents
             Console.WriteLine($"Found pokemon: {found}");
             if (found)
             {
-                await state.Bot.Profile.SaveGame!(provider, state.Bot);
+                string? stop;
+                Exception? transport = null;
+                try
+                {
+                    stop = await state.Bot.Profile.SaveGame!(provider, state.Bot);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException)
+                {
+                    transport = ex;
+                    stop = $"The emulator did not answer during the save ({ex.GetType().Name}: {ex.Message}).";
+                }
+                if (stop is not null)
+                {
+                    string sentence = $"{state.Bot.GameFileName}: the save after the catch stopped. {stop} The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.";
+                    logger.LogWarning(transport, "{Sentence}", sentence);
+                    await TellAsync(notifyStop, sentence);
+                    return false;
+                }
                 await addCaughtPokemon(state.TargetPokemon!);
                 await state.Bot.FlushSave();
             }

@@ -195,7 +195,7 @@ namespace ShinyBotHunter.Tests
                 createOverworldReader: (memory, t) => new RsOverworldReader(memory, (RsPointerService)t),
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
-                saveGame: (_, _) => Task.CompletedTask);
+                saveGame: (_, _) => Task.FromResult<string?>(null));
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
 
@@ -228,7 +228,7 @@ namespace ShinyBotHunter.Tests
                 maps: new MapService(new Dictionary<int, Map>()),
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
-                saveGame: (_, _) => Task.CompletedTask,
+                saveGame: (_, _) => Task.FromResult<string?>(null),
                 createNavigatorEvent: _ => throw new NotImplementedException());
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);

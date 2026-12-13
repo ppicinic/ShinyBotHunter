@@ -377,7 +377,7 @@ namespace ShinyBotHunter.Tests
             createOverworldReader: overworldReader ? (memory, t) => new RsOverworldReader(memory, (RsPointerService)t) : null,
             createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
             createBattleEvent: battleEvent ? _ => throw new NotImplementedException() : null,
-            saveGame: save ? (_, _) => Task.CompletedTask : null);
+            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null);
 
         [Fact]
         public void WildEncountersWithoutNavigationOrBattleParserIsAccepted()
