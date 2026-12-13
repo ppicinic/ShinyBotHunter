@@ -314,6 +314,12 @@ namespace ShinyBotHunter.Service.Pointers
         // observed; QA: none yet: rs-train-learn-slot1
         public uint BattleMainCallback2 => 0x0800F809;
 
+        // MainCB2_Intro, callback 2 while the intro plays; constant (ROM, pret symbols 0813b7b8 + 1, rev 1 equal to rev 2, rev 0 0813b798 + 1); observed on Sapphire 1.2 and Ruby 1.2 (research "When the intro takes keys"); QA: none yet: rs-starter
+        public uint IntroCallback2 => 0x0813B7B9;
+
+        // gIntroFrameCounter (s32), the intro's frame count, stale after the intro; root (absolute; same at rev 0-2); observed on Sapphire 1.2 and Ruby 1.2 (research "When the intro takes keys"); QA: none yet: rs-starter
+        public uint IntroFrameCounter => 0x03005ED0;
+
         // gMoveSelectionCursor[0] (u8), the move list cursor; root (absolute; pret symbols line 95); decomp only;
         // QA: none yet: rs-train
         public uint MoveSelectionCursor => 0x02024E64;

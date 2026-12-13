@@ -184,7 +184,7 @@ RsOverworldReader.cs 6
 RsOverworldReaderTests.cs 11
 RsPickupTakeEvent.cs 29
 RsPickupTakeEventTests.cs 31
-RsPointerService.cs 233
+RsPointerService.cs 235
 RsPointerServiceTests.cs 31
 RsProfile.cs 12
 RsRates.cs 11
