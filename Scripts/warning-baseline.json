@@ -18,7 +18,7 @@
     "backend R1 ShinyBotHunter/BotEvents/HgssTogepiEggEvent.cs": 8,
     "backend R1 ShinyBotHunter/BotEvents/MultiShinyHunterEvent.cs": 13,
     "backend R1 ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs": 1,
-    "backend R1 ShinyBotHunter/BotEvents/NavigatorEvent.cs": 4,
+    "backend R1 ShinyBotHunter/BotEvents/NavigatorEvent.cs": 3,
     "backend R1 ShinyBotHunter/BotEvents/ShinyStarterEvent.cs": 6,
     "backend R1 ShinyBotHunter/BotEvents/WishmakerJirachiEvent.cs": 13,
     "backend R1 ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs": 4,
