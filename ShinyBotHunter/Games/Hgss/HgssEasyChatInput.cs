@@ -13,13 +13,10 @@ namespace ShinyBotHunter.Games.Hgss
         private const int ListColumns = 2;
         private const int ListPage = 5; // on-screen rows, and the rows R and L scroll by
         private const int ConfirmRow = 1;
-        // How long a press's byte may take before the press counts as dropped. Moves and the slots, grid and list A write
-        // theirs 1 to 4 frames after the press (up to 70 ms), the Confirm A its question 3 to 5 frames after it (up to
-        // 85 ms); the Yes's menu answers 19 to 22 frames late (318 to 385 ms). Measured on hgss.qa-primo (#264); the
+        // A press's byte lands 1 to 5 frames after it, the Yes's 19 to 22 frames late (385 ms), on hgss.qa-primo; the
         // margin covers the emulator running slower under the screen recorder.
         private const int GateTimeoutMs = 1000;
-        // How long the app may take to take input again after a press landed; only throws. Longest observed: the list A,
-        // 43 to 45 frames (802 ms) in the #264 probe, and once over 90 frames in the spike.
+        // Until the app takes input again after a press landed. Longest seen: the list A, 43 to 45 frames; once 90+.
         private const int TransitionTimeoutMs = 3000;
         private const int OpenTimeoutMs = 10_000;
         private const int MaxPresses = 4; // the first press and at most three more
@@ -117,8 +114,7 @@ namespace ShinyBotHunter.Games.Hgss
             return (pressed.ToArray(), block);
         }
 
-        // The word's grid group and its index in that group's list, from the app's own tables: the first group in
-        // grid order whose list holds it.
+        // From the app's own tables: the first group in grid order whose list holds the word.
         private async Task<(int Group, int Index)> FindAsync(ushort word, byte[] block, CancellationToken ct)
         {
             int[] counts = new int[Groups];
@@ -140,10 +136,8 @@ namespace ShinyBotHunter.Games.Hgss
             throw new InvalidOperationException($"Word {word} is in none of the easy-chat app's unlocked groups");
         }
 
-        // One press, sent only while the app takes input, confirmed by the byte that press writes and pressed again, at most
-        // three times, only when that byte has not changed within the drop window. Then the app must take input again (or
-        // have closed, after Yes) on the screen the press leads to, within the transition timeout, which never presses.
-        // Returns the last read, null once the app has closed.
+        // Sent only while the app takes input, confirmed by the byte it writes, resent only if that byte did not change
+        // in the drop window. Then the app must take input again (or close, after Yes) on the next screen.
         private async Task<byte[]?> PressAsync(string button, CancellationToken ct)
         {
             byte[] start = (await SettleAsync(button, false, ct))!;
@@ -173,7 +167,6 @@ namespace ShinyBotHunter.Games.Hgss
             ? b[addresses.EasyChatQuestionStepOffset] == 1
             : BitConverter.ToUInt32(b, addresses.EasyChatQuestionOffset) == 0 && b[addresses.EasyChatBusyOffset] == 0);
 
-        // Reads until the app takes input, or until it has closed; a stale-timeout names what it saw last.
         private async Task<byte[]?> SettleAsync(string button, bool closes, CancellationToken ct)
         {
             var (matched, block) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct), b => closes ? b == null : Idle(b), null, null, ct,
@@ -182,11 +175,8 @@ namespace ShinyBotHunter.Games.Hgss
                 : throw new InvalidOperationException($"[EasyChat] {button}: the app did not {(closes ? "close" : "take input")} within 3 s ({State(block)})");
         }
 
-        // What a press of the button on the current screen writes (observed in the #264 probe), and the screen it ends on.
-        // A writes the screen's step on the frame it is read: slots 4, grid 1, list 3, the next screen following once the
-        // app's graphics tasks end (that screen also proves the step). At Confirm it writes step 1, then the question at
-        // + 0x2C 3 to 5 frames after the press; the question's Yes moves + 0x28 off 1, 19 to 22 frames late, and the app closes.
-        // Anything else moves the current screen's cursor.
+        // A writes the screen's step (slots 4, grid 1, list 3), then the next screen; at Confirm, the question at
+        // + 0x2C. The question's Yes moves + 0x28 off 1, then the app closes. Any other key moves the screen's cursor.
         private (string What, Func<byte[]?, string> Value, Func<byte[]?, bool> Landed, string End) GateFor(byte[] block, string button)
         {
             if (BitConverter.ToUInt32(block, addresses.EasyChatQuestionOffset) == addresses.EasyChatQuestionScreen)
@@ -230,8 +220,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         private static string Hex(uint value) => $"0x{value:X8}";
 
-        // Waits for the slots screen taking input (the app's opening handler runs at + 0x2C first, instead of the
-        // screen); a failed read counts as not yet.
+        // The app's opening handler runs at + 0x2C before the slots screen; a failed read counts as not yet.
         private async Task<byte[]> WaitForSlotsAsync(CancellationToken ct)
         {
             var (matched, block) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct),
