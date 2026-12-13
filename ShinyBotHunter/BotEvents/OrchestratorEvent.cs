@@ -262,7 +262,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 await state.Bot.Profile.SaveGame!(provider, state.Bot);
                 await addCaughtPokemon(state.TargetPokemon!);
-                await Task.Delay(1000);
                 await state.Bot.FlushSave();
             }
             state.TargetPokemon = null;

@@ -410,17 +410,5 @@ namespace ShinyBotHunter.Tests
 
             Assert.Same(battle, profile.CreateBattleEvent!(provider));
         }
-
-        [Fact]
-        public async Task HgssSaveGamePressesTheSaveGameMacro()
-        {
-            Directory.SetCurrentDirectory(RepoPaths.AppProject);
-            List<string> pressed = [];
-            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
-
-            await bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), bot);
-
-            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SaveGame")], pressed);
-        }
     }
 }

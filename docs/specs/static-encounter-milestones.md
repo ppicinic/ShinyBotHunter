@@ -363,3 +363,4 @@ None.
 - 2026-12-01: the end-of-feature QA ran on HeartGold and passed; the Evidence table filled, Status and "Emulator work owed" updated. 
 - 2026-12-01: implemented on `feature/static-encounters` (D1 to D4b-2); not yet run on an emulator. Status updated; "As built", "What diverged", "Emulator work owed" and "Evidence" added (#706).
 - 2026-12-01: QA, `hgss.qa-primo-outside` is made on HeartGold from `hgss.qa-route32`, not from `hgss.qa-primo` (#705, answer 1).
+- 2026-12-12 (#952 part B): the wild hunts' save after a catch is the gated save too (`HgssProfile`'s `SaveGame` calls `HgssStaticStart.SaveAsync`), so (d) under #720's review no longer holds: a shiny met on a plan's walk and caught is saved with the gated save. The save's values were read on SoulSilver as well (research doc, readings 3a and 3b).
