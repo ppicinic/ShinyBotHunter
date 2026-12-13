@@ -7,8 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // The anchor rule is in docs/specs/hunt-plans-and-milestone-builder.md. Trainer sight and signs are not in the map
-    // data, so they are read from the decomp's zone events.
+    // Anchor rule: docs/specs/hunt-plans-and-milestone-builder.md; HM fallback: docs/research/milestone-builder.md.
+    // Trainer sight and signs are not in the map data, so they are read from the decomp's zone events.
     public class HgssAnchorFinder
     {
         private static readonly Direction[] AllDirections = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
@@ -91,8 +91,8 @@ namespace ShinyBotHunter.Scripts.Milestones
             return stands;
         }
 
-        // A trainer (object type other than 0) sees param0 tiles, along its facing for movement 0 and 14 to 17, else all four
-        // ways from its xRange/yRange box. Beaten trainers count; a sign (bg type 1) opens on an Up press from below.
+        // A trainer (object type other than 0) sees param0 tiles: along its facing for movement 0 and 14 to 17, else
+        // all four ways from its xRange/yRange box. Beaten trainers count; a sign (bg type 1) opens on Up from below.
         internal static HashSet<(int X, int Y)> Unsafe(JObject zoneEvent)
         {
             var tiles = new HashSet<(int X, int Y)>();

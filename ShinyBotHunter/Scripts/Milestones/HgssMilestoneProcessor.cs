@@ -14,8 +14,8 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // Writes Data/HGSS/milestones.json.gz from a pret/pokeheartgold checkout; weights and slot rules from src/field/encounter_check.c
-    // at 8946577. Maps of one mapsec with the same slots in both versions merge, except headbutt: a tree's type is its list position.
+    // Writes Data/HGSS/milestones.json.gz from pokeheartgold 8946577; weights, slot rules: src/field/encounter_check.c.
+    // A mapsec's maps with the same slots in both versions merge, except headbutt: a tree's type is its list position.
     public class HgssMilestoneProcessor
     {
         private static readonly int[] LandWeights = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
@@ -247,7 +247,7 @@ namespace ShinyBotHunter.Scripts.Milestones
             return false;
         }
 
-        // A value is a scalar or one per version: {HEARTGOLD, SOULSILVER} in the wild tables, {gold, silver} in headbutt.
+        // A value is a scalar or one per version: {HEARTGOLD, SOULSILVER} in wild tables, {gold, silver} in headbutt.
         private static JToken Pick(JToken value, RomVersion version)
         {
             if (value is JObject pair && (pair["HEARTGOLD"] ?? pair["gold"]) is JToken gold)

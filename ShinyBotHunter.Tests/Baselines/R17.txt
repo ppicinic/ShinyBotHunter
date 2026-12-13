@@ -140,7 +140,7 @@ PickupTakeEvent.cs 11
 PickupTakeEventTests.cs 17
 PickupTally.cs 10
 PlanEvent.cs 45
-PokeApiParser.cs 1030
+PokeApiParser.cs 1029
 PokemonData.cs 5
 PokemonMetadataService.cs 9
 PokemonPersistenceService.cs 52
@@ -165,7 +165,7 @@ RsBattleEventTests.cs 180
 RsMapProcessor.cs 15
 RsMapProcessorTests.cs 5
 RsMilestoneDataTests.cs 6
-RsMilestoneProcessor.cs 13
+RsMilestoneProcessor.cs 11
 RsNavigatorEvent.cs 49
 RsNavigatorEventTests.cs 65
 RsOverworldReader.cs 6

@@ -120,8 +120,8 @@ namespace ShinyBotHunter.Scripts.Maps
             return Constant.MAP_Free;
         }
 
-        // Null when no warp fires, None for a step onto the tile, otherwise the direction to press on it; the decomp sources
-        // are in docs/research/rs-navigation-and-training.md, "The generated data".
+        // Null: no warp fires; None: a step onto the tile; else the direction to press on it.
+        // Decomp sources: docs/research/rs-navigation-and-training.md, "The generated data".
         internal static Direction? WarpArrow(byte behaviour) => behaviour switch
         {
             MB_ANIMATED_DOOR or MB_LADDER or MB_UP_ESCALATOR or MB_DOWN_ESCALATOR or MB_NON_ANIMATED_DOOR or MB_UNUSED_DEEP_SOUTH_WARP
@@ -133,8 +133,8 @@ namespace ShinyBotHunter.Scripts.Maps
             _ => null,
         };
 
-        // Where the player stands when control returns, from the destination warp event's tile; the decomp sources are in
-        // docs/research/rs-navigation-and-training.md, "The generated data".
+        // Where the player stands when control returns, from the destination warp event's tile.
+        // Decomp sources: docs/research/rs-navigation-and-training.md, "The generated data".
         internal static (int Dx, int Dy) ArrivalStep(byte fired, byte landing) => fired switch
         {
             MB_UP_ESCALATOR or MB_DOWN_ESCALATOR or MB_LAVARIDGE_GYM_B1F_WARP => (1, 0),
@@ -355,8 +355,8 @@ namespace ShinyBotHunter.Scripts.Maps
             Console.WriteLine($"Elapsed: {stopwatch.Elapsed.TotalSeconds:F1} s");
         }
 
-        // Warps to MAP_DYNAMIC (secret bases, the truck, the elevator) have no destination. A warp event on a tile the game
-        // does not warp from (WarpArrow) is only ever a landing, for a script or another warp.
+        // Warps to MAP_DYNAMIC (secret bases, the truck, the elevator) have no destination. A warp event on a tile
+        // the game does not warp from (WarpArrow) is only ever a landing, for a script or another warp.
         private string? WhyDropped(JObject json, JToken warp, (byte Behaviour, int Collision, byte Elevation)[,] cells)
         {
             if (!idByConstant.TryGetValue((string)warp["dest_map"]!, out int destination))

@@ -15,8 +15,8 @@ using Route = ShinyBotHunter.Pathfinding.Route;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // Writes Data/RS/milestones.json.gz from a pret/pokeruby checkout; weights from src/wild_encounter.c at 5784633. Maps of one
-    // region map section with the same slots in both versions merge. Feebas and mass outbreaks are not table slots.
+    // Writes Data/RS/milestones.json.gz from pokeruby 5784633, weights from src/wild_encounter.c. Feebas and mass
+    // outbreaks are not table slots. A region map section's maps with equal slots in both versions merge.
     public class RsMilestoneProcessor
     {
         private static readonly int[] LandWeights = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
@@ -48,7 +48,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         public void Generate()
         {
             var headers = ReadHeaders();
-            // Each map has one entry per version, its base_label ending in _Ruby or _Sapphire.
             var tables = JObject.Parse(File.ReadAllText(Path.Combine(decompDir, "src", "data", "wild_encounters.json")))["wild_encounter_groups"]![0]!["encounters"]!
                 .Cast<JObject>()
                 .GroupBy(e => (string)e["map"]!)
@@ -142,8 +141,8 @@ namespace ShinyBotHunter.Scripts.Milestones
             Console.WriteLine($"milestones.json.gz: {raw.Length} bytes raw, {compressed.Length} gzipped");
         }
 
-        // Zeroed flags and variables and no HM: the RS navigator walks no HM route. Signs are not excluded: on RS a sign
-        // needs an A press, and the spin presses none.
+        // Zeroed flags and variables and no HM: the RS navigator walks no HM route.
+        // Signs are not excluded: on RS a sign needs an A press, and the spin presses none.
         private Anchor? FindAnchor(List<Entry> group, MapService maps, RouteSearch search)
         {
             var watch = Stopwatch.StartNew();
@@ -197,8 +196,8 @@ namespace ShinyBotHunter.Scripts.Milestones
         private static Func<int, int, int, bool> IsCounter(MapService maps)
             => (map, x, y) => x == 7 && y == 4 && maps.GetMapLookup(map).InternalName.EndsWith("_PokemonCenter_1F");
 
-        // From src/trainer_see.c: a normal trainer facing one way sees along its facing, every other trainer (buried ones too)
-        // all four ways from its movement range. Beaten trainers count and walls do not block sight.
+        // From src/trainer_see.c: a normal trainer facing one way sees along its facing; every other trainer, buried
+        // ones too, all four ways from its movement range. Beaten trainers count and walls do not block sight.
         internal static HashSet<(int X, int Y)> TrainerSight(JObject map)
         {
             var tiles = new HashSet<(int X, int Y)>();
@@ -235,7 +234,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         private static Entry Make(Header header, Modality modality, bool hasGrass, Func<RomVersion, Slot[]> slots)
             => new(header, modality, hasGrass, Versions.ToDictionary(v => v, slots));
 
-        // The id is the group's index in group_order x 256 plus the position in the group, as RsMapProcessor numbers maps.
         private Dictionary<string, Header> ReadHeaders()
         {
             var groups = JObject.Parse(File.ReadAllText(Path.Combine(decompDir, "data", "maps", "map_groups.json")));

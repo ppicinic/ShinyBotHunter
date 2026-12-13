@@ -74,7 +74,7 @@ namespace ShinyBotHunter.Scripts
             }
         }
 
-        // A female-only species, which PokeAPI marks by front_female equal to front_default, takes the ordinary animation as female.
+        // A female-only species (PokeAPI: front_female equals front_default) takes the ordinary animation as female.
         internal static string? AnimatedSpriteUrl(string form, int speciesId, PokemonSprite own, PokemonSprite? owner, bool shiny, bool female)
         {
             string? Field(PokemonSprite? sprite) => sprite is null ? null : (shiny, female) switch
@@ -129,7 +129,6 @@ namespace ShinyBotHunter.Scripts
             ["pecharunt"] = ("Pecharunt (abierto) EP.webm", "Pecharunt (abierto) EP variocolor.webm", 60),
         };
 
-        // Needs ffmpeg on the PATH; without it the clips are skipped with a message.
         private async Task ConvertWikidexClipsAsync(HttpClient client, HashSet<string> femaleFromClip)
         {
             var forms = WikidexClips.Keys

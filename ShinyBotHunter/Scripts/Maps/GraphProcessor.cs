@@ -59,6 +59,7 @@ namespace ShinyBotHunter.Scripts.Maps
                     {
                         visited.Add((key, w.pos));
                         BaseWarp? w2 = FindMatchingWarp(key, w, warpSource);
+                        // Unpaired warps (double-tile warps, elevators) are left out of the graph.
                         if (w2 is not null && w.anchor == w2.pos && w2.anchor == w.pos)
                         {
                             visited.Add((w.header, w2.pos));
