@@ -103,7 +103,7 @@ namespace ShinyBotHunter.Service
                     // at the title screen. Only a profile with a state reader can tell when the field is up.
                     if (bot.Profile.CreateStateReader is not null)
                     {
-                        await Overworld.WaitForReadyAsync(bot.State, CancellationToken.None);
+                        await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
                     }
                 }
                 finally

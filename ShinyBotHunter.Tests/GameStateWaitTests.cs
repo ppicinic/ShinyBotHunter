@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Tests
@@ -22,7 +23,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.UntilAsync(
-                reader, "the free field", s => s.Screen == GameScreen.FieldFree, TimeSpan.FromMilliseconds(300), CancellationToken.None);
+                reader, "the free field", s => s.Screen == GameScreen.FieldFree, TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.FieldFree), snapshot);
         }
@@ -33,7 +34,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => Screen(GameScreen.BattleTurn));
 
             GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.UntilAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal(Screen(GameScreen.BattleTurn), e.Last);
             Assert.Equal("the battle menu", e.WaitingFor);
@@ -46,7 +47,7 @@ namespace ShinyBotHunter.Tests
             using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(300));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GameStateWait.UntilAsync(
-                reader, "a battle", s => s.Screen == GameScreen.BattleStarting, null, cts.Token));
+                reader, "a battle", s => s.Screen == GameScreen.BattleStarting, null, NullLogger.Instance, cts.Token));
         }
 
         [Fact]
@@ -54,13 +55,13 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader same = new(() => Script(6));
             await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.UntilAsync(
-                same, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+                same, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
 
             // Twenty polls are well past the stale window, but every one is a different script.
             int script = 0;
             ScriptedReader changing = new(() => Script(script++));
             GameSnapshot snapshot = await GameStateWait.UntilAsync(
-                changing, "script 20", s => s.Script == 20, TimeSpan.FromMilliseconds(300), CancellationToken.None);
+                changing, "script 20", s => s.Script == 20, TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Script(20), snapshot);
         }
@@ -74,7 +75,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
@@ -86,7 +87,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => Screen(GameScreen.BattleMenu));
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
         }
@@ -99,7 +100,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => { reads++; return Screen(GameScreen.BattleMenu); });
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.Equal(2, reads);
@@ -114,7 +115,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
@@ -129,7 +130,7 @@ namespace ShinyBotHunter.Tests
             await Task.Delay(150);
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), CancellationToken.None, menuSince);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, menuSince);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.Equal(2, reads);
@@ -146,7 +147,7 @@ namespace ShinyBotHunter.Tests
             await Task.Delay(150);
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), CancellationToken.None, menuSince);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, menuSince);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
@@ -165,7 +166,7 @@ namespace ShinyBotHunter.Tests
             });
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.True(menuReads > 2);

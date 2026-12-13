@@ -87,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 // BattleComplete can come before the field is free; START there would not be read.
                 GameSnapshot s = await GameStateWait.UntilAsync(game, "the field free before the Pickup visit", x => x.Screen == GameScreen.FieldFree,
-                    fieldFreeStale, ct);
+                    fieldFreeStale, logger, ct);
                 uint firstFrame = await readFrame();
                 Stopwatch trip = Stopwatch.StartNew();
 

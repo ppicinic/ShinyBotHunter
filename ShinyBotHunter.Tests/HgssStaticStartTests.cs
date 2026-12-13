@@ -313,7 +313,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Stale, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Empty(game.Macros);
@@ -324,7 +324,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(FacingDown, Field);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Up], game.Macros);
@@ -335,7 +335,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(FacingDown, FacingDown, Field);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Up, Up], game.Macros);
@@ -346,7 +346,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(FacingDown, [At(Free) with { Y = 13 }]);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("The turn to face up moved the player to (16, 13).", stop);
             Assert.Equal([Up], game.Macros);
@@ -357,7 +357,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(FacingDown, [At(Free) with { Facing = Direction.Left }]);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("The turn to face up left the player on map 522, tile (16, 14), facing left.", stop);
             Assert.Equal([Up], game.Macros);
@@ -368,7 +368,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(FacingDown);
 
-            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, CancellationToken.None);
+            string? stop = await HgssStaticStart.TurnAsync(game.Bot, Stage, Stale, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("The turn to face up was not taken after 3 presses: map 522, tile (16, 14), facing down.", stop);
             Assert.Equal([Up, Up, Up], game.Macros);

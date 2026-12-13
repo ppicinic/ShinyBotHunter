@@ -204,7 +204,7 @@ namespace ShinyBotHunter.BotEvents
                         // the slot gate, and ResumeAsync runs under the same gate, so the two never run at once and the gate
                         // orders the write before the read. No lock.
                         state.TargetPokemon = persist;
-                        await FinishAsync(bot, addresses, press, persist, alert, MenuStale, ct);
+                        await FinishAsync(bot, addresses, press, persist, alert, MenuStale, logger, ct);
                         return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
                     }
                     if (await ResetAsync(bot, addresses, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
@@ -245,7 +245,7 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 started = await GameStateWait.UntilAsync(bot.State, "the circle to start its script",
-                    s => s.Screen == GameScreen.FieldTask && s.Script is not null, stale, ct);
+                    s => s.Screen == GameScreen.FieldTask && s.Script is not null, stale, logger, ct);
             }
             catch (GameStateTimeoutException)
             {
@@ -271,14 +271,14 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, ct,
+            GameSnapshot ended = await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
                 return DidNotRespond;
             }
             await press(GameStateWait.MenuWait + HoldA);
-            await GameStateWait.UntilAsync(game, "the circle menu to take the Yes", s => s.Native != addresses.MenuChoiceNative, menuStale, ct);
+            await GameStateWait.UntilAsync(game, "the circle menu to take the Yes", s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
             logger.LogInformation("[Static] Yes");
             return null;
         }
@@ -300,7 +300,7 @@ namespace ShinyBotHunter.BotEvents
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, ct,
+            await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -309,7 +309,7 @@ namespace ShinyBotHunter.BotEvents
             }
             logger.LogInformation("[Static] cutscene {Ms} ms (Yes to party count 2)", cutscene.ElapsedMilliseconds);
             await press(GameStateWait.MenuWait + HoldB);
-            await GameStateWait.UntilAsync(game, "the nickname menu to take the No", s => s.Native != addresses.MenuChoiceNative, menuStale, ct);
+            await GameStateWait.UntilAsync(game, "the nickname menu to take the No", s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
             logger.LogInformation("[Static] No to the nickname");
             return null;
         }
@@ -323,10 +323,10 @@ namespace ShinyBotHunter.BotEvents
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, ct, pressA: HoldA, pressB: HoldB);
+                await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
                 await press("H.X.6");
                 GameSnapshot after = await GameStateWait.UntilAsync(game, "the start menu after X",
-                    s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, ct);
+                    s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);
                 if (after.Script is null)
                 {
                     return null;
@@ -346,15 +346,15 @@ namespace ShinyBotHunter.BotEvents
             Stopwatch route = Stopwatch.StartNew();
             await press(Touch(encounter.PokemonTouch));
             await GameStateWait.UntilAsync(game, "the party list after POKéMON",
-                s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, ct);
+                s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, logger, ct);
 
             await press(Touch(encounter.SlotTouch));
             await GameStateWait.UntilAsync(game, "slot 2's context menu",
-                s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == 1, stale, ct);
+                s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == 1, stale, logger, ct);
 
             await press(Touch(encounter.SummaryTouch));
             await GameStateWait.UntilAsync(game, "slot 2's summary after SUMMARY",
-                s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit && s.AppState == addresses.SummaryShown, stale, ct);
+                s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit && s.AppState == addresses.SummaryShown, stale, logger, ct);
             logger.LogInformation("[Static] summary on screen {Ms} ms", route.ElapsedMilliseconds);
 
             PokemonData mon = (await readParty()).PartyPokemon[1]!;
@@ -378,14 +378,14 @@ namespace ShinyBotHunter.BotEvents
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
             await bot.WaitForMacroAsync(ct);
             await GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
-                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit), stale, ct);
+                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit), stale, logger, ct);
             if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
             {
                 return introStop;
             }
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, ct);
+            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
             logger.LogInformation("[Static] reset {Ms} ms to the free field", reset.ElapsedMilliseconds);
 
             if (await checks() is { } refusal)
@@ -406,18 +406,18 @@ namespace ShinyBotHunter.BotEvents
         // it was opened from (not the field) in its idle state (3), the only state that takes input, and B at the start menu to the free field, each confirmed before the next,
         // because the save starts from the field.
         internal static async Task FinishAsync(IBot bot, HgssPointerService addresses, Func<string, Task> press, PersistPokemonData persist,
-            Func<PersistPokemonData, Task> alert, TimeSpan stale, CancellationToken ct)
+            Func<PersistPokemonData, Task> alert, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             await alert(persist);
 
             await press(GameStateWait.MenuWait + "H.B.6");
             await GameStateWait.UntilAsync(bot.State, "the party list after B from the summary",
-                s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, ct);
+                s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, logger, ct);
             await press(GameStateWait.MenuWait + "H.B.6");
             await GameStateWait.UntilAsync(bot.State, "the start menu after B from the party list",
-                s => s.Screen == GameScreen.FieldTask && s.Script is null && s.TaskFunction == addresses.StartMenuTask && s.StartMenuState == addresses.StartMenuIdle, stale, ct);
+                s => s.Screen == GameScreen.FieldTask && s.Script is null && s.TaskFunction == addresses.StartMenuTask && s.StartMenuState == addresses.StartMenuIdle, stale, logger, ct);
             await press(GameStateWait.MenuWait + "H.B.6");
-            await GameStateWait.UntilAsync(bot.State, "the field free after B from the start menu", s => s.Screen == GameScreen.FieldFree, stale, ct);
+            await GameStateWait.UntilAsync(bot.State, "the field free after B from the start menu", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
         }
 
         // The shiny's gated save (FR-20, FR-20a), from the free field FinishAsync left or, on Resume, the one the operator

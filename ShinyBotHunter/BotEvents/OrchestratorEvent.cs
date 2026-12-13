@@ -146,7 +146,7 @@ namespace ShinyBotHunter.BotEvents
                 try
                 {
                     await GameStateWait.UntilAsync(state.Bot.State, "the free field after the trainer stop",
-                        s => s.Screen == GameScreen.FieldFree, fieldFreeStale, ct);
+                        s => s.Screen == GameScreen.FieldFree, fieldFreeStale, logger, ct);
                 }
                 catch (GameStateTimeoutException ex)
                 {
@@ -178,7 +178,7 @@ namespace ShinyBotHunter.BotEvents
         {
             EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
             EncounterType.Headbutt => new HeadbuttEncounterEvent(bot, loggers.CreateLogger<HeadbuttEncounterEvent>()),
-            _ => new RunEncounterEvent(bot, encounterParams) { LockedHandOff = bot.Profile.SeekLockHandOff },
+            _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 
         // FR-23: the anchor becomes the start tile, so the walk there, the heal trips and the end-of-hunt return all go to it

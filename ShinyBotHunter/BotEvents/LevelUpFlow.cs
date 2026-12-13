@@ -116,7 +116,7 @@ namespace ShinyBotHunter.BotEvents
                 state.BattleState!.PartyPokemon = freshParty.PartyPokemon.Take(freshParty.PartySize).Select(x => x!).ToList();
             }
             await GameStateWait.UntilAsync(state.Bot.State, "the evolution app to close",
-                s => s.Screen is GameScreen.FieldFree or GameScreen.FieldTask, TimeSpan.FromSeconds(30), ct);
+                s => s.Screen is GameScreen.FieldFree or GameScreen.FieldTask, TimeSpan.FromSeconds(30), logger, ct);
             // The read inside the loop can come before the scene has written the species and the learned move; once
             // the app has closed, the party holds both. Ids, not names: an empty slot has no move metadata.
             var closedParty = await reader.GetPartyState(state.Bot);
@@ -192,7 +192,7 @@ namespace ShinyBotHunter.BotEvents
                 if (hasFourMoves)
                 {
                     // replace move.
-                    await GameStateWait.UntilAsync(state.Bot.State, "the forget-a-move prompt", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ForgetAMovePrompt, PromptStale, ct);
+                    await GameStateWait.UntilAsync(state.Bot.State, "the forget-a-move prompt", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ForgetAMovePrompt, PromptStale, logger, ct);
                     logger.LogInformation("[LevelUp] asking Discord whether {Name} learns {Move}", pokemon.Name, newMove.Name);
                     int moveId = await discordBotService.SendNewMoveDecisionAndWaitAsync(pokemon, newMove);
                     if(moveId == -1)
@@ -283,7 +283,7 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task PassStatBoxesAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
             await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesPrompt, logger, ct);
-            await GameStateWait.UntilAsync(game, $"prompt {StatBoxesTotalsPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == StatBoxesTotalsPrompt, PromptStale, ct);
+            await GameStateWait.UntilAsync(game, $"prompt {StatBoxesTotalsPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == StatBoxesTotalsPrompt, PromptStale, logger, ct);
             await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesTotalsPrompt, logger, ct);
         }
 
@@ -301,10 +301,10 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task ReplaceMoveAsync(IGameStateReader game, Func<string, Task> tap, int slot, ILogger logger, CancellationToken ct)
         {
             await PressAtYesNoAsync(game, tap, "S.NewMove", ForgetAMovePrompt, logger, ct);
-            await GameStateWait.UntilAsync(game, $"prompt {ChooseMoveToForgetPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ChooseMoveToForgetPrompt, PromptStale, ct);
+            await GameStateWait.UntilAsync(game, $"prompt {ChooseMoveToForgetPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ChooseMoveToForgetPrompt, PromptStale, logger, ct);
             await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{BattleOrchestratorEvent.MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
                 ForgetScreenPressConfirm, ForgetScreenPressAttempts, logger, ct);
-            await GameStateWait.UntilAsync(game, "the learned messages", s => s is not { Screen: GameScreen.BattleScript, Script: 276 }, LearnedMessagesStale, ct);
+            await GameStateWait.UntilAsync(game, "the learned messages", s => s is not { Screen: GameScreen.BattleScript, Script: 276 }, LearnedMessagesStale, logger, ct);
         }
 
         // A at "What?", then A at "evolved into".
@@ -320,7 +320,7 @@ namespace ShinyBotHunter.BotEvents
             await PressAtEvolutionStateAsync(game, tap, "T.A", WantsToLearnPrompt, logger, ct);
             await PressAtEvolutionStateAsync(game, tap, "T.A", KnowsFourMovesPrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"evolution state {EvolutionForgetAMovePrompt}",
-                s => s.Screen == GameScreen.Evolution && s.Prompt == EvolutionForgetAMovePrompt, PromptStale, ct);
+                s => s.Screen == GameScreen.Evolution && s.Prompt == EvolutionForgetAMovePrompt, PromptStale, logger, ct);
         }
 
         // The bottom button (keep old moves) at "should a move be deleted?", A (Yes) at "stop trying to teach?",
@@ -329,7 +329,7 @@ namespace ShinyBotHunter.BotEvents
         {
             await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.125.5", EvolutionForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"evolution state {StopTeachingPrompt}",
-                s => s.Screen == GameScreen.Evolution && s.Prompt == StopTeachingPrompt, PromptStale, ct);
+                s => s.Screen == GameScreen.Evolution && s.Prompt == StopTeachingPrompt, PromptStale, logger, ct);
             await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StopTeachingPrompt, EvolutionPressConfirm, EvolutionPressAttempts, logger, ct);
             await PressAtEvolutionStateAsync(game, tap, "T.A", DidNotLearnPrompt, logger, ct);
         }
@@ -340,7 +340,7 @@ namespace ShinyBotHunter.BotEvents
         {
             await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.75.5", EvolutionForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, "the forget-move list",
-                s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList }, PromptStale, ct);
+                s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList }, PromptStale, logger, ct);
 
             // The row touch moves the app to the confirm in the same frame.
             string row = $"{GameStateWait.MenuWait}S.Evo{BattleOrchestratorEvent.MoveShorthands[slot]}.5";
@@ -373,7 +373,7 @@ namespace ShinyBotHunter.BotEvents
         private static async Task PressAtEvolutionStateAsync(IGameStateReader game, Func<string, Task> tap, string macro, int state, ILogger logger, CancellationToken ct)
         {
             GameSnapshot ready = await GameStateWait.UntilAsync(game, $"evolution state {state} at the arrow",
-                s => s.Screen == GameScreen.Evolution && s.Prompt == state && (s.TextPrinter is null || s.AtTextArrow()), PromptStale, ct);
+                s => s.Screen == GameScreen.Evolution && s.Prompt == state && (s.TextPrinter is null || s.AtTextArrow()), PromptStale, logger, ct);
             if (ready.TextPrinter is null)
             {
                 await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + macro, state, EvolutionPressConfirm, EvolutionPressAttempts, logger, ct);
@@ -384,7 +384,7 @@ namespace ShinyBotHunter.BotEvents
                 $"evolution state {state}'s printer to close", s => s.Prompt != state || s.TextPrinter is null,
                 PromptPressConfirm, PromptPressAttempts, ct);
             logger.LogInformation("[LevelUp] {Macro} at prompt {Prompt} (printer {Printer}) after {Presses} press(es): {Left}", macro, state, ready.TextPrinter, presses, left);
-            await GameStateWait.UntilAsync(game, $"evolution state {state} to end", s => s.Prompt != state, PromptStale, ct);
+            await GameStateWait.UntilAsync(game, $"evolution state {state} to end", s => s.Prompt != state, PromptStale, logger, ct);
         }
 
         private static Task PressAtPromptAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, ILogger logger, CancellationToken ct)
@@ -398,7 +398,7 @@ namespace ShinyBotHunter.BotEvents
         private static async Task PressAtYesNoAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, ILogger logger, CancellationToken ct)
         {
             await GameStateWait.WaitForPrinterSeenThenClearedAsync(game, $"prompt {prompt}",
-                s => s.Screen == GameScreen.BattleMoveLearnPrompt && s.Prompt == prompt, QuestionPrintStart, PromptStale, ct);
+                s => s.Screen == GameScreen.BattleMoveLearnPrompt && s.Prompt == prompt, QuestionPrintStart, PromptStale, logger, ct);
             await PressAtPromptAsync(game, tap, GameStateWait.BattleMenuWait + macro, prompt, logger, ct);
         }
 
@@ -539,7 +539,7 @@ namespace ShinyBotHunter.BotEvents
         {
             GameSnapshot next = await GameStateWait.UntilAsync(state.Bot.State, "level-up or field",
                 s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.FieldFree or GameScreen.FieldTask
-                    || (s.Screen == GameScreen.Evolution && state.PendingEvolutions.Count > 0), PromptStale, ct);
+                    || (s.Screen == GameScreen.Evolution && state.PendingEvolutions.Count > 0), PromptStale, logger, ct);
             if (next.Screen == GameScreen.BattleExpPrompt)
             {
                 state.SwapState(EventState.LevelUp);

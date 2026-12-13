@@ -136,7 +136,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 await GameStateWait.UntilAsync(bot.State, $"free to move in the bedroom (map {Bedroom})",
-                    x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, ct);
+                    x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, logger, ct);
             }
             catch (GameStateTimeoutException timeout)
             {

@@ -145,7 +145,7 @@ namespace ShinyBotHunter.BotEvents
         {
             Stopwatch timer = Stopwatch.StartNew();
             await GameStateWait.WaitForPrinterSeenThenClearedAsync(state.Bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu,
-                MenuMessageSeenWithin, MenuMessageStale, ct, menuSince);
+                MenuMessageSeenWithin, MenuMessageStale, logger, ct, menuSince);
             menuSince = null;
             long waitMs = timer.ElapsedMilliseconds;
             timer.Restart();
@@ -158,7 +158,7 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 left = await GameStateWait.UntilAsync(state.Bot.State, "the Run presses to leave the battle menu",
-                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, ct);
+                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, logger, ct);
             }
             finally
             {
@@ -174,7 +174,7 @@ namespace ShinyBotHunter.BotEvents
             GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the turn to end",
                 s => s.Screen is GameScreen.BattleMenu or GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt
                     or GameScreen.FieldFree or GameScreen.FieldTask || s is { Screen: GameScreen.BattleScript, Script: 6 },
-                TimeSpan.FromSeconds(20), ct);
+                TimeSpan.FromSeconds(20), logger, ct);
             if (end.Screen is GameScreen.FieldFree or GameScreen.FieldTask)
             {
                 state.SwapState(EventState.BattleComplete);
@@ -275,7 +275,7 @@ namespace ShinyBotHunter.BotEvents
                 };
                 Stopwatch timer = Stopwatch.StartNew();
                 await GameStateWait.WaitForPrinterSeenThenClearedAsync(state.Bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu,
-                    MenuMessageSeenWithin, MenuMessageStale, ct, menuSince);
+                    MenuMessageSeenWithin, MenuMessageStale, logger, ct, menuSince);
                 menuSince = null;
                 long waitMs = timer.ElapsedMilliseconds;
                 timer.Restart();
@@ -404,7 +404,7 @@ namespace ShinyBotHunter.BotEvents
             bot.RunRepeatMacro("T.B;W.5");
             try
             {
-                await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(30), ct);
+                await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(30), logger, ct);
                 menuSince = Stopwatch.StartNew();
             }
             finally

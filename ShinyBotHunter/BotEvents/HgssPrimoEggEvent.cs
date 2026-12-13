@@ -64,7 +64,7 @@ namespace ShinyBotHunter.BotEvents
             this.logger = provider.GetRequiredService<ILogger<HgssPrimoEggEvent>>();
             this.easyChat = new HgssEasyChatInput(bot, bot, addresses, provider.GetRequiredService<ILogger<HgssEasyChatInput>>());
             this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs), provider.GetRequiredService<ILogger<HgssEggHatch>>());
-            this.navigator = new NavigatorEvent(reader, shinyAlertService);
+            this.navigator = new NavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<NavigatorEvent>>());
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
@@ -83,7 +83,7 @@ namespace ShinyBotHunter.BotEvents
                     await botService.RefreshDashboardState();
                     return complete ? unsaved.PokemonData : null;
                 }
-                await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
                 if (await StartAsync(gameState, bot, addresses, reader, location, endsAt is not null, async () =>
                 {
                     logger.LogInformation("[PrimoEgg] walking to the anchor at map {Map}, tile ({X}, {Y}) through the navigator", location.Anchor.Map, location.Anchor.X, location.Anchor.Y);
@@ -174,7 +174,7 @@ namespace ShinyBotHunter.BotEvents
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
             logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, ct);
+            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, logger, ct);
 
             PokemonState party = await reader.GetPartyState(bot);
             for (int i = 0; i < party.PartySize; i++)
@@ -192,13 +192,13 @@ namespace ShinyBotHunter.BotEvents
         // message. Returns the special variables, once the prompt's two words are checked.
         private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, Func<string, Task> press, CancellationToken ct)
         {
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, ct, EasyChatOpened);
+            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
             await WaitForEasyChatAsync(ct);
             int first = 2 * (prompt - 1);
             await easyChat.EnterAsync(0, password[first], ct);
             await easyChat.EnterAsync(1, password[first + 1], ct);
             await easyChat.ConfirmAsync(ct);
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, ct, AtMessage(addresses));
+            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
             logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);
@@ -237,7 +237,7 @@ namespace ShinyBotHunter.BotEvents
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, ct);
+            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
             if (where is not null)

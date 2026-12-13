@@ -185,7 +185,7 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader game = new(Free, At(GameScreen.FieldTask));
 
-            (TimeSpan locked, GameSnapshot at) = await SpinEncounterEvent.SeekAsync(game, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50), CancellationToken.None);
+            (TimeSpan locked, GameSnapshot at) = await SpinEncounterEvent.SeekAsync(game, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50), NullLogger.Instance, CancellationToken.None);
 
             Assert.InRange(locked, TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(5));
             Assert.Equal(At(GameScreen.FieldTask), at);
@@ -199,7 +199,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader game = new(Free, At(GameScreen.FieldTask), message);
             System.Diagnostics.Stopwatch elapsed = System.Diagnostics.Stopwatch.StartNew();
 
-            (_, GameSnapshot at) = await SpinEncounterEvent.SeekAsync(game, TimeSpan.FromSeconds(10), null, CancellationToken.None, s => s.Script == 2022);
+            (_, GameSnapshot at) = await SpinEncounterEvent.SeekAsync(game, TimeSpan.FromSeconds(10), null, NullLogger.Instance, CancellationToken.None, s => s.Script == 2022);
 
             Assert.Equal(message, at);
             Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5));
@@ -211,7 +211,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader game = new(Free, At(GameScreen.FieldTask));
 
             GameStateTimeoutException ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() =>
-                SpinEncounterEvent.SeekAsync(game, TimeSpan.FromMilliseconds(100), null, CancellationToken.None));
+                SpinEncounterEvent.SeekAsync(game, TimeSpan.FromMilliseconds(100), null, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("a battle within 0.1 s of the field leaving free", ex.WaitingFor);
         }

@@ -39,7 +39,7 @@ namespace ShinyBotHunter.BotEvents
             // wrong direction, so wait for the overworld the same way navigation does.
             try
             {
-                await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
@@ -70,7 +70,7 @@ namespace ShinyBotHunter.BotEvents
             long seekMs = 0;
             try
             {
-                (toBattle, _) = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, cancellationToken);
+                (toBattle, _) = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken);
                 seekMs = sinceMacro.ElapsedMilliseconds - (long)toBattle.TotalMilliseconds;
             }
             catch (GameStateTimeoutException ex)
@@ -106,7 +106,7 @@ namespace ShinyBotHunter.BotEvents
         // field task that lasts that long returns as a battle would, so the battle event reads what locked the field. A
         // snapshot that matches stopAt returns at once, before the deadline. Returns the snapshot that ended the seek.
         internal static async Task<(TimeSpan ToBattle, GameSnapshot At)> SeekAsync(IGameStateReader game, TimeSpan noBattleWithin, TimeSpan? lockedHandOff,
-            CancellationToken ct, Func<GameSnapshot, bool>? stopAt = null)
+            ILogger logger, CancellationToken ct, Func<GameSnapshot, bool>? stopAt = null)
         {
             Stopwatch? sinceLeftFree = null;
             GameSnapshot at = await GameStateWait.UntilAsync(game, "a battle", s =>
@@ -134,7 +134,7 @@ namespace ShinyBotHunter.BotEvents
                     throw new GameStateTimeoutException($"a battle within {noBattleWithin.TotalSeconds} s of the field leaving free", s);
                 }
                 return false;
-            }, stale: null, ct);
+            }, stale: null, logger, ct);
             // The time since the last poll that saw the field leave free; zero when no poll saw it before the battle screen.
             return (sinceLeftFree?.Elapsed ?? TimeSpan.Zero, at);
         }

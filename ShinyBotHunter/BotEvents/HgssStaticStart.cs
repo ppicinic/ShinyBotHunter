@@ -72,7 +72,7 @@ namespace ShinyBotHunter.BotEvents
                 return $"The walk to {location.Name}'s anchor ended on map {map}, tile ({x}, {y}), {walker}; " +
                     $"the anchor is map {anchor.Map}, tile ({anchor.X}, {anchor.Y}).";
             }
-            if (await TurnAsync(bot, location, TurnConfirm, Stale, ct) is { } turnStop)
+            if (await TurnAsync(bot, location, TurnConfirm, Stale, logger, ct) is { } turnStop)
             {
                 return turnStop;
             }
@@ -89,7 +89,7 @@ namespace ShinyBotHunter.BotEvents
         // The turn to the anchor's facing (FR-18): nothing when the player already faces it, otherwise H.<facing>.3 from a
         // free field, confirmed by the facing read being the anchor's with the tile unchanged. Pressed again only while
         // the facing is still the old one on the same tile; a step, another facing or TurnPresses dropped presses stop.
-        internal static async Task<string?> TurnAsync(IBot bot, StaticLocation location, TimeSpan confirm, TimeSpan stale, CancellationToken ct)
+        internal static async Task<string?> TurnAsync(IBot bot, StaticLocation location, TimeSpan confirm, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Direction before = await bot.Overworld.GetFacingAsync(ct);
             if (before == location.Facing)
@@ -104,7 +104,7 @@ namespace ShinyBotHunter.BotEvents
                     async () => (Facing: await bot.Overworld.GetFacingAsync(ct), Tile: await bot.Overworld.GetPositionAsync(ct)),
                     async () =>
                     {
-                        await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, ct);
+                        await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
                         await PressAsync(bot, $"H.{location.Facing}.3", ct);
                     },
                     v => v.Tile != tile || v.Facing != before, confirm, TurnPresses, ct);

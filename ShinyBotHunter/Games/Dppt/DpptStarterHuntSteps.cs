@@ -168,7 +168,7 @@ namespace ShinyBotHunter.Games.Dppt
                     await OptionsPressAsync(Up, "Up to CONFIRM", o => o?.Cursor == OptionsConfirmRow, dropWindow, cancellationToken);
                     await OptionsPressAsync(A, "A on CONFIRM", o => o?.State != OptionsTakingInput, dropWindow, cancellationToken);
                 }
-                s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", StartMenu, stale, cancellationToken);
+                s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", StartMenu, stale, logger, cancellationToken);
 
                 // The proof: the options byte in the save data, which the save writes to the file.
                 ChainBlockResult options = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [SaveDataAt, addresses.OptionsOffset], 1)], ct: cancellationToken))[0];
@@ -200,7 +200,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 await GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile} after {NewGameWalk}",
-                    s => walked.IsCompleted && s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, stale, cancellationToken);
+                    s => walked.IsCompleted && s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, stale, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -230,7 +230,7 @@ namespace ShinyBotHunter.Games.Dppt
             await bot.WaitForMacroAsync(cancellationToken);
             try
             {
-                await GameStateWait.UntilAsync(bot.State, $"free to move after {FirstSave}", x => x.Screen == GameScreen.FieldFree, saveStale, cancellationToken);
+                await GameStateWait.UntilAsync(bot.State, $"free to move after {FirstSave}", x => x.Screen == GameScreen.FieldFree, saveStale, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -313,7 +313,7 @@ namespace ShinyBotHunter.Games.Dppt
                 try
                 {
                     await GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile}",
-                        s => s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, anchorStale, cancellationToken);
+                        s => s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, anchorStale, logger, cancellationToken);
                     break;
                 }
                 catch (GameStateTimeoutException timeout)
@@ -352,7 +352,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 opened = await GameStateWait.UntilAsync(bot.State, "the battle to open",
-                    s => s.Screen is GameScreen.BattleStarting or GameScreen.BattleMenu, battleStale, cancellationToken);
+                    s => s.Screen is GameScreen.BattleStarting or GameScreen.BattleMenu, battleStale, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -371,7 +371,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 await GameStateWait.UntilAsync(bot.State, $"the battle menu with {entry.Starter} out",
-                    s => s.Screen == GameScreen.BattleMenu, battleStale, cancellationToken);
+                    s => s.Screen == GameScreen.BattleMenu, battleStale, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -460,7 +460,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 await GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
-                    x => x.Screen == GameScreen.FieldFree, stale, cancellationToken);
+                    x => x.Screen == GameScreen.FieldFree, stale, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
