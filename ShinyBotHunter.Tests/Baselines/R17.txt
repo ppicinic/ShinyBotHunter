@@ -1,7 +1,6 @@
-AdminController.cs 12
 AdminService.cs 21
-AppearanceFile.cs 7
-ApplicationSettings.cs 17
+AppearanceFile.cs 3
+ApplicationSettings.cs 5
 BattleOrchestratorEvent.cs 51
 BattleReadiness.cs 6
 BizHawkApiHawkLauncher.cs 28
@@ -22,12 +21,9 @@ ChainedOrchestratorEvent.cs 26
 CommandPreprocessor.cs 4
 CommandPreprocessorTests.cs 4
 CommentRulesTests.cs 3
-Constants.cs 3
 CopyAllocationTests.cs 12
-CountRows.cs 3
 CustomLoadZoneMappings.cs 20
 DependencyRulesTests.cs 10
-DevController.cs 7
 DiscordBotService.cs 22
 DolphinGbaWindow.cs 11
 DolphinLauncher.cs 13
@@ -118,8 +114,6 @@ MilestoneLocationTests.cs 17
 MilestonePickerTests.cs 14
 MilestoneRows.cs 6
 MilestoneRowsTests.cs 23
-MongoDashboardConfigDao.cs 3
-MongoHuntPlanDao.cs 3
 MultiShinyHunterEvent.cs 19
 MultiStarterHuntEvent.cs 74
 NavigatorEvent.cs 186
@@ -132,7 +126,7 @@ PartyReadUnavailableException.cs 7
 PathfindingService.cs 11
 PathfindingTests.cs 9
 PhaseInfoService.cs 52
-PhaseMetadataController.cs 33
+PhaseMetadataController.cs 10
 PhaseTarget.cs 5
 PhaseTargetTests.cs 6
 PickupConfig.cs 8
@@ -146,7 +140,7 @@ PokemonMetadataService.cs 9
 PokemonPersistenceService.cs 52
 PokemonStateReader.cs 34
 PokemonStateReaderTests.cs 15
-PostgreSQLEncounterDao.cs 12
+PostgreSQLEncounterDao.cs 3
 PrimoEggConfig.cs 17
 PrimoEggConfigTests.cs 3
 PrimoPassword.cs 12
@@ -200,9 +194,8 @@ StarterHuntEvent.cs 103
 StarterHuntGameState.cs 51
 StarterHuntStateStore.cs 56
 StarterSaveFiles.cs 46
-Startup.cs 4
 StaticEncounterRunTests.cs 16
-SubscriptionsFile.cs 8
+SubscriptionsFile.cs 4
 WishmakerJirachiConfig.cs 12
 WishmakerJirachiConfigTests.cs 4
 WishmakerJirachiEvent.cs 88

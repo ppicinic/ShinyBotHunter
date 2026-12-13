@@ -9,7 +9,7 @@ namespace ShinyBotHunter
         private readonly ConsoleFormatter formatter;
         private readonly ConsoleLoggerProvider console;
         private readonly ILogger failures;
-        // Serialises appends from every logger and guards failing; held for one synchronous write, never across an await.
+        // Serialises every logger's appends and guards failing; held for one synchronous write, never across an await.
         private readonly Lock gate = new();
         private bool failing;
         // Set once by the logger factory before it creates any logger.
