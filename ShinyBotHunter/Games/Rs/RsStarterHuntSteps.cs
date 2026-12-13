@@ -8,7 +8,6 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Rs
 {
-    /// <summary>Ruby and Sapphire's starter hunt steps.</summary>
     public sealed class RsStarterHuntSteps : IStarterHuntSteps
     {
         private readonly IBot bot;
@@ -116,7 +115,7 @@ namespace ShinyBotHunter.Games.Rs
             return (BitConverter.ToUInt32(read[0].Bytes), (read[1].Bytes[0] & 0x80) != 0, BitConverter.ToInt32(read[2].Bytes));
         }
 
-        // Counter 0 and 1 are the one key read between the save load and the fade-in, before the screen the macros start on.
+        // Counter 0 and 1 are the one key read between the save load and the fade-in, before the macros' screen.
         private static bool IntroTakesKeys(RsPointerService pointers, (uint Callback2, bool Fading, int IntroFrames) intro) =>
             intro.Callback2 == pointers.IntroCallback2 && !intro.Fading && intro.IntroFrames >= 2;
 
@@ -203,30 +202,10 @@ namespace ShinyBotHunter.Games.Rs
 
         public ushort? ReadTrainerId(string saveRamFile) => Gen3SaveFile.ReadTrainerIdFromFile(saveRamFile);
 
-        /// <summary>Ruby and Sapphire's entries name no trainer, gender or rival, so every save is the one asked for.</summary>
+        // Ruby and Sapphire's entries name no trainer, gender or rival, so every save is the one asked for.
         public string? SaveDifference(string saveRamFile) => null;
 
-        /// <summary>
-        /// Holds B until the starter is out on the battlefield.
-        ///
-        /// The pressing has to continue for the whole stretch, which is what went wrong before: the
-        /// mash was stopped as soon as gBattleTypeFlags turned on, but that is battle *start*, with
-        /// the intro text still to advance. Nothing was pressing B after that, so the game sat waiting
-        /// for input until the wait timed out and the run reset without the pokemon ever appearing.
-        ///
-        /// gBattleMons holds the active battler and carries the starter's species once it is on the
-        /// field, so that is the condition to stop on. The precise "FIGHT/BAG/POKEMON/RUN is up"
-        /// signal lives in gBattleMainFunc and gBattlerControllerFuncs, but those are ROM function
-        /// pointers that move between revisions and would pin the hunt to rev2.
-        /// </summary>
-        /// <summary>
-        /// The value gBattleCommunication[1] holds once the FIGHT/BAG/POKEMON/RUN menu is up and
-        /// waiting for input. Derived from probing a live battle rather than from a symbol: the
-        /// byte reads 0 for the whole intro, steps through 2 as the intro hands over, and settles at
-        /// 4 when the menu appears. gBattleCommunication is RAM and revision-invariant, unlike the
-        /// controller callbacks that would name this state directly but live in ROM and move per
-        /// revision. Re-derivable any time by enabling LogBattleStateProbe.
-        /// </summary>
+        // gBattleCommunication[1] at the action menu; values in rs-wild-encounter.md, "Memory read by the spike".
         private const byte ActionMenuCommValue = 4;
 
         private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, CancellationToken cancellationToken)
@@ -256,8 +235,7 @@ namespace ShinyBotHunter.Games.Rs
                                 "onField={OnField} comm=[{Comm}] cursor={Cursor}", (int)(DateTime.UtcNow - started).TotalMilliseconds, seenOnField, string.Join(",", comm), cursor);
                         }
 
-                        // Both, not either: the species appears mid-intro, and the menu value alone
-                        // could in principle recur in a state where the party is not what we think.
+                        // Both: the species appears mid-intro, and the menu value alone could recur with another party.
                         return seenOnField && comm[1] == ActionMenuCommValue;
                     }
                     catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
@@ -272,9 +250,7 @@ namespace ShinyBotHunter.Games.Rs
                     return true;
                 }
 
-                // A cancelled wave can land here as the deadline passes rather than through an
-                // await, which used to fall through into the starter read and come out as a
-                // refuse-to-reset error nothing cleaned up after. Cancellation is cancellation.
+                // A cancelled wave can reach here at the deadline with no await throwing; it must not read the starter.
                 cancellationToken.ThrowIfCancellationRequested();
                 return seenOnField;
             }

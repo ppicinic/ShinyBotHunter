@@ -58,6 +58,8 @@ All on the `System Bus` domain through ApiHawk's memory port. The addresses are 
 
 `gEnemyPartyCount` (`0x030045B8`) stayed 0 through wild battles, so it says nothing; the Pokémon's own checksum does.
 
+`gBattleCommunication[1]` (`0x02024D1F`, u8, the address from rs-navigation-and-training.md) in the starter hunt's first battle: 0 for the whole intro, 2 as the intro hands over, 4 once the action menu (FIGHT, BAG, POKéMON, RUN) is up and waiting for input. The starter hunt stops pressing at 4 (`RsStarterHuntSteps.ActionMenuCommValue`). It is RAM, so the same on every revision, unlike the ROM controller callbacks that name that state directly. Source: the code comment, which says it was probed in a live battle with `LogBattleStateProbe` (on the emulator); not re-read for this doc.
+
 One read takes about 20 ms (one per emulated frame), so a snapshot should be a few block reads, not a dozen single ones.
 
 ## What memory shows through one cycle
