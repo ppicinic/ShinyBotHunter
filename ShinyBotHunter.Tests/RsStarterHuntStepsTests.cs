@@ -236,6 +236,80 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["T.Start", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
         }
 
+        private static Func<uint, int, byte[]> StartMenuAt(GameProfile profile, Func<int> cursor)
+        {
+            var pointers = (RsPointerService)profile.Addresses(null, 1);
+            return (address, length) =>
+                address == pointers.StartMenuCursorPos ? [(byte)cursor()]
+                : address == pointers.StartMenuActionCount ? [7]
+                : address == pointers.StartMenuActions ? [0, 1, 2, 3, 4, 5, 6, 0, 0, 0]
+                : new byte[length];
+        }
+
+        [Fact]
+        public async Task SaveAsync_CursorTwoAboveSave_OneDownPerRow()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            int cursor = 3;
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Memory = StartMenuAt(profile, () => cursor),
+                Pressed = macro =>
+                {
+                    pressed.Add(macro);
+                    if (macro == "T.Down;W.15")
+                    {
+                        cursor++;
+                    }
+                },
+                State = Free,
+            });
+
+            await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.Equal(["T.Start", "T.Down;W.15", "T.Down;W.15", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_DownDropped_SentAgainOnlyForTheDrop()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            int cursor = 4;
+            int downs = 0;
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Memory = StartMenuAt(profile, () => cursor),
+                Pressed = macro =>
+                {
+                    pressed.Add(macro);
+                    if (macro == "T.Down;W.15" && ++downs > 1)
+                    {
+                        cursor++;
+                    }
+                },
+                State = Free,
+            });
+
+            await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.Equal(["T.Start", "T.Down;W.15", "T.Down;W.15", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_CursorNeverMoves_ReturnsTheStopAfter24Presses()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuAt(profile, () => 0), Pressed = pressed.Add, State = Free });
+
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+
+            Assert.StartsWith("Start-menu cursor would not settle on position 5 after 24 presses", stop);
+            Assert.Equal(["T.Start", .. Enumerable.Repeat("T.Down;W.15", 24)], pressed);
+        }
+
         [Fact]
         public async Task SaveAsync_FieldNotFree_ReturnsTheStopAndPressesNothing()
         {
