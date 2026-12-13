@@ -5,9 +5,7 @@ namespace ShinyBotHunter.Service
 {
     public enum RevisionSupport
     {
-        // The revision macros are recorded against and addresses are live-verified on.
         Tested,
-        // Runnable but unproven: logged as a warning, never refused.
         SupportedUntested
     }
 

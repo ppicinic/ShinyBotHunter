@@ -58,8 +58,8 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Never faults: an event crash is logged here, and the dashboard refresh is caught because nothing is
-        // guaranteed to await a natural finish.
+        // Owns the whole teardown, cancelled or finished, so the order is decided in one place. Never faults: a crash
+        // is logged here, and the refresh is caught because nothing is sure to await a natural finish.
         private async Task RunEventAsync(int key, BotAndOrEvent entry, Task eventTask, CancellationTokenSource cts, GameState state, string name, bool removeWhenDone)
         {
             bool faulted = false;

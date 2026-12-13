@@ -18,7 +18,7 @@ namespace ShinyBotHunter.Service
         }
         // Set once in the constructor; thread-safe for concurrent use.
         private PokemonMetadataService metadataService;
-        // Guards phaseInfos, gamePhases and rates; held only for dictionary access and the copy, never across an await.
+        // Guards phaseInfos, gamePhases and rates; held only for dictionary access, never across an await.
         private readonly object phasesLock = new();
         // Filled by InitAsync before the host starts, then read and written only under phasesLock. The editor sends no
         // Set, Pick or Clear during a Save, nor two Picks or Clears at once: both read, await Mongo, then write.
@@ -124,8 +124,6 @@ namespace ShinyBotHunter.Service
             return info;
         }
 
-        // Writes only Location (never rows or amounts) and drops the tree choices in that write if the location
-        // changes.
         public async Task<bool> SetLocationAsync(GameFlavor game, string name, string? location)
         {
             var key = new GamePhase(game, name, null);
@@ -164,7 +162,6 @@ namespace ShinyBotHunter.Service
             return true;
         }
 
-        // Writes only Trees, built from the cached entry; with no choice left the element is removed.
         public async Task<bool> SetTreeAsync(GameFlavor game, string name, string gameFile, int? tree)
         {
             var key = new GamePhase(game, name, null);

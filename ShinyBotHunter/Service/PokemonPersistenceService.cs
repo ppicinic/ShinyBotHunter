@@ -138,7 +138,6 @@ namespace ShinyBotHunter.Service
             await NotifyEncountersAsync(caughtPokemon.Game, caughtPokemon.Phase, caughtPokemon.GameFileName);
         }
 
-        // Every count is cloned, so nothing outside can change the cache through the response.
         public async Task<GameEncounterResponse> DashboardLoadRequestAsync(CacheLoadRequest request)
         {
             var cache = await GetOrLoadCacheAsync(request);
@@ -364,8 +363,6 @@ namespace ShinyBotHunter.Service
             GameFileNames = gameNames.ToList();
         }
 
-        // A row that pins a form is counted by form code, one that takes any form by species as "#id": one dictionary,
-        // as a key is only ever one or the other.
         public static string SpeciesKey(int speciesId) => "#" + speciesId;
 
         public GameFlavor Game { get; private set; }
@@ -392,7 +389,6 @@ namespace ShinyBotHunter.Service
     public class PhaseEncounterResponse
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
-        // Keyed by form code, not species: a milestone can list several forms of one species (male/female, Unown's 28).
         public Dictionary<string, PokemonCounts> PokemonEncounters { get; set; } = new();
         public int PhaseCount { get; set; } = 0;
         // The form code and "#species" key of the shiny whose catch is not yet checked, or empty.

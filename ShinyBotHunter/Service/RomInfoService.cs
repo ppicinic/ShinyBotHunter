@@ -43,7 +43,7 @@ namespace ShinyBotHunter.Service
             ["ADA"] = ("Pokemon Diamond", GameFlavor.DP, RomVersion.Diamond),
             ["APA"] = ("Pokemon Pearl", GameFlavor.DP, RomVersion.Pearl),
             ["CPU"] = ("Pokemon Platinum", GameFlavor.Pt, RomVersion.Platinum),
-            // Named for the dashboard, no flavor yet; Emerald and FireRed/LeafGreen relocate their save blocks via DMA.
+            // Named for the dashboard.
             ["BPE"] = ("Pokemon Emerald", null, null),
             ["BPR"] = ("Pokemon FireRed", null, null),
             ["BPG"] = ("Pokemon LeafGreen", null, null),

@@ -17,7 +17,6 @@ namespace ShinyBotHunter.Service.BattlePokemonParser
 
         private BattlePokemon ParseBattlePokemon(byte[] data)
         {
-            // 0x18 holds the 9 stat-modifier bytes: byte 2 the stat Growl lowers, byte 3 defense.
             return new BattlePokemon()
             {
                 Species = BitConverter.ToUInt16(data, 0),

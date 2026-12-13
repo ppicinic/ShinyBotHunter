@@ -79,7 +79,6 @@ namespace ShinyBotHunter.Service
         public static bool IsDone(StarterHuntGameState state, string starter)
             => state.CompletedStarters.Contains(starter, StringComparer.OrdinalIgnoreCase);
 
-        // Copies whose save is a caught shiny; they are never hunted on again.
         public async Task<IReadOnlyList<string>> GetRetiredCopiesAsync(GameFlavor game)
         {
             StarterHuntGameState? doc = await FindCreatedSavesDocAsync(game);

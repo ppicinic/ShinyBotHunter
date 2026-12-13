@@ -280,9 +280,7 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
             }
             var started = await entry.Create(this, args, pos);
-            // A Run or Resume on a bot ends the held phase counts of its game file.
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
-            // A hunt that started on a game file moves that file's follows-the-hunt card to its milestone.
             if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;
         }
@@ -653,6 +651,7 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException("PhaseName cannot be null for the Togepi egg hunt.");
             }
             await EnsurePartyHasRoomForEggAsync(pos);
+            // The constructor validates the config (facing, hatching corridor), so a bad one fails the start request.
             var eggEvent = new HgssTogepiEggEvent(slots.Entries[pos].Bot!, slots.Entries[pos].Bot!.GameFlavor, args.PhaseName, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
@@ -1093,7 +1092,6 @@ namespace ShinyBotHunter.Service
         internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
             => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
 
-        // The anchor's ranges passed the leg's range rules where they were made, by the generator or AnchorRefusal.
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {
             if (generated is { Modality: Modality.Headbutt })

@@ -8,7 +8,7 @@ namespace ShinyBotHunter.Service
     public class EmulatorSlotRegistry(int maxEmulators)
     {
         // Writers (anything changing Entries or an entry's fields) hold the gate across check-then-act. Readers never
-        // take it: running events read from their loops and would deadlock against a canceller. Not re-entrant.
+        // take it: ResumeAsync awaits a running hunt under it, and that hunt's reads would deadlock. Not re-entrant.
         public SemaphoreSlim Gate { get; } = new(1, 1);
 
         // Written only under Gate; concurrent so the lock-free readers can enumerate it.

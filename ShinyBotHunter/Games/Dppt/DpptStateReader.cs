@@ -2,13 +2,10 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    /// <summary>
-    /// The Diamond, Pearl and Platinum snapshot, from the chain in docs/research/dppt-starter.md, "The pointer chain". The
-    /// chain's shape is the same on the three games; what differs is in <see cref="DpptPointerService"/>.
-    /// </summary>
+    // The chain in docs/research/dppt-starter.md, "The pointer chain": the same shape on the three games; what differs
+    // is in DpptPointerService.
     public class DpptStateReader : IGameStateReader
     {
-        // The layout the three games share, research "The pointer chain".
         // slots = [FS + 0x00]: +4 launched app, +8 paused.
         private const int SlotsOffset = 0x00;
         private const int LaunchedAppOffset = 0x04;
@@ -24,8 +21,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const int AppStateOffset = 0x14;
         private const int AppWorkOffset = 0x1C;
 
-        // The starter choice's work: +0x00 step (3 choosing, 4 confirming, 5 done), +0x54 cursor (0 Turtwig, 1 Chimchar,
-        // 2 Piplup).
+        // The starter choice's work: +0x00 step (3 choosing, 4 confirming, 5 done), +0x54 cursor (0 Turtwig, 1
+        // Chimchar, 2 Piplup).
         private const int StarterStepOffset = 0x00;
         private const int StarterCursorOffset = 0x54;
 
@@ -37,9 +34,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const uint WaitingForPlayer = 5;
         private const byte FightBagPokemonRun = 1;
 
-        // The start menu's work: u16 +0x28 cursor, u16 +0x2A state, u8[] +0x30 the items shown. The research gives no count
-        // or end marker; pret/pokeplatinum's MAX_START_MENU_OPTIONS is 7, so all 7 are read. Five are shown before the first
-        // battle and six after it, with 0 filling the tail; no byte near the list holds the count ("The save after a shiny").
+        // The start menu's work: u16 +0x28 cursor, u16 +0x2A state, u8[] +0x30 the items, all 7
+        // (MAX_START_MENU_OPTIONS): 5 before the first battle, 6 after, 0 filling the tail ("The save after a shiny").
         private const int StartMenuCursorOffset = 0x28;
         private const int StartMenuStateOffset = 0x2A;
         private const int StartMenuItemsOffset = 0x30;
@@ -62,7 +58,6 @@ namespace ShinyBotHunter.Games.Dppt
         // The trailing hop of a block that starts at the struct its last pointer names.
         private const int StructStart = 0;
 
-        // Positions in blocks.
         private const int FsBlock = 0;
         private const int SlotsBlock = 1;
         private const int TaskBlock = 2;
@@ -135,8 +130,8 @@ namespace ShinyBotHunter.Games.Dppt
             }
             if (overlay != addresses.BattleOverlayId) return Snapshot(GameScreen.OtherApp) with { AppState = (int)state };
 
-            // Before the menu: the opening script (command 21), Diamond's command 3 and Platinum's menu byte 2 just before
-            // it, and the app states before 8 and after 9.
+            // Before the menu: the opening script (command 21), Diamond's command 3 and Platinum's menu byte 2 just
+            // before it, and the app states before 8 and after 9.
             GameSnapshot starting = Snapshot(GameScreen.BattleStarting) with { AppState = (int)state };
             if (state != BattleMain) return starting;
             if (!Ok(r[BattleContextBlock])) return Snapshot(GameScreen.Transitioning);

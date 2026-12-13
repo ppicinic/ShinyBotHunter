@@ -12,28 +12,18 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games
 {
-    /// <summary>
-    /// Names the parts one flavor uses. It composes and does no work; the only code is the
-    /// constructor's check that every declared capability has its part present.
-    /// </summary>
     public sealed record GameProfile
     {
         public GameFlavor Flavor { get; }
 
         public GameCapabilities Capabilities { get; }
 
-        /// <summary>
-        /// Address table for a ROM's game code and revision. Throws NotSupportedException for a revision without one. A null
-        /// game code gives the RAM-only table, with no per-game part.
-        /// </summary>
         public Func<string?, int, IPointerService> Addresses { get; }
 
         public IPokemonParser Parser { get; }
 
-        /// <summary>Null when the flavor has no battle reads.</summary>
         public IBattlePokemonParser? BattleParser { get; }
 
-        /// <summary>Null when the flavor has no overworld reads.</summary>
         public Func<IMemoryClient, IPointerService, IOverworldReader>? CreateOverworldReader { get; }
 
         public MapService? Maps { get; }
@@ -42,50 +32,39 @@ namespace ShinyBotHunter.Games
 
         public PathfindingService? Pathfinding { get; }
 
-        /// <summary>Null when the flavor has no state reads.</summary>
         public Func<IMemoryClient, IPointerService, IGameStateReader>? CreateStateReader { get; }
 
-        /// <summary>The battle a wild encounter hands to, made once per orchestrator. Null when the flavor has no wild encounters.</summary>
         public Func<IServiceProvider, IBotEvent<GameState>>? CreateBattleEvent { get; }
 
-        /// <summary>Saves the game after a catch: null when the save is confirmed, otherwise the stop with its reads. Null when the flavor has no wild encounters.</summary>
+        // Saves after a catch: null when the save is confirmed, otherwise the stop with its reads.
         public Func<IServiceProvider, IBot, Task<string?>>? SaveGame { get; }
 
-        /// <summary>How long a seek lets the field stay locked before it hands the lock to the battle event, which reads
-        /// what locked it. Null when the seek waits for the battle screen alone.</summary>
+        // How long a seek lets the field stay locked before it hands the lock to the battle event, which reads what
+        // locked it. Null when the seek waits for the battle screen alone.
         public TimeSpan? SeekLockHandOff { get; }
 
-        /// <summary>What walks to a Pokémon Center, heals and walks back to the start tile, made once per orchestrator at its
-        /// first navigation state. Null when the flavor has no overworld navigation.</summary>
         public Func<IServiceProvider, IBotEvent<GameState>>? CreateNavigatorEvent { get; }
 
-        /// <summary>Why a ROM's address table cannot train, or null when it can. Null when every table of the flavor can.</summary>
         public Func<IPointerService, string?>? TrainingRefusal { get; }
 
-        /// <summary>Whether a party member has Pickup. Null when the flavor has no Pickup.</summary>
         public Func<PokemonData, bool>? IsPickupMember { get; }
 
-        /// <summary>The Pickup visit, made per decision; done with true when every Pickup member is empty-handed, false when it
-        /// parked in Waiting. Null when the flavor has no Pickup visit.</summary>
+        // Done with true when every Pickup member is empty-handed, false when it parked in Waiting.
         public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
 
-        /// <summary>The species shares and survive share of a milestone: (milestone, time of day or for headbutt the tree kind,
-        /// Repel level or null, lead ability, lead level, lead is egg). Null when the flavor has no wild milestones.</summary>
+        // (milestone, time of day or for headbutt the tree kind, Repel level or null, lead ability, lead level,
+        // lead is egg) to the milestone's species shares and survive share.
         public Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? Rates { get; }
 
-        /// <summary>Each version's generated milestones, from the flavor's milestone file. Null when the flavor has none.</summary>
         public IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? Milestones { get; }
 
-        /// <summary>The map data's tile kind of a land milestone's encounter tiles, which its anchor must stand on (FR-24).
-        /// Null when the flavor has no land milestones.</summary>
+        // The map data's tile kind of a land milestone's encounter tiles, which its anchor must stand on.
         public Func<Milestone, byte>? LandTileKind { get; }
 
-        /// <summary>The starter hunt's per-game steps, made per StarterHuntEvent. Null when the flavor has no soft-reset starter hunt.</summary>
         public Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? CreateStarterHuntSteps { get; }
 
         public Func<IBot, CancellationToken, Task<string?>>? WaitForIntro { get; }
 
-        /// <param name="revisions">The revisions <paramref name="addresses"/> has a table for. Only the box check reads it.</param>
         public GameProfile(
             GameFlavor flavor,
             GameCapabilities capabilities,
@@ -119,7 +98,6 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasOverworldNavigation but has no maps.");
             }
-            // The navigator part is what reads the graph or the maps; RS's plans over the maps alone (RouteSearch).
             if (capabilities.HasOverworldNavigation && createNavigatorEvent is null)
             {
                 throw new ArgumentException($"{flavor} declares HasOverworldNavigation but has no navigator event.");
@@ -150,14 +128,14 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasWildEncounters but has no save.");
             }
-            // No battle parser rule: training's decisions read the party record, which carries HP and PP through the battle
-            // (docs/research/rs-navigation-and-training.md, R8).
+            // No battle parser rule: training's decisions read the party record, which carries HP and PP through
+            // the battle (docs/research/rs-navigation-and-training.md, R8).
             if (capabilities.HasTraining && !capabilities.HasOverworldNavigation)
             {
                 throw new ArgumentException($"{flavor} declares HasTraining but not HasOverworldNavigation.");
             }
-            // A chained leg may train, and the chained start greys no choice by capability, so a training leg must find the
-            // navigator part that HasTraining brings.
+            // A chained leg may train, and the chained start greys no choice by capability, so a training leg must
+            // find the navigator part that HasTraining brings.
             if (capabilities.HasChainedEncounter && !capabilities.HasTraining)
             {
                 throw new ArgumentException($"{flavor} declares HasChainedEncounter but not HasTraining.");

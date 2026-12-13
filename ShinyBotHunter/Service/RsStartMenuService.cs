@@ -84,7 +84,7 @@ namespace ShinyBotHunter.Service
 
             MenuState menu = await WaitForStartMenuAsync(bot, pointers, menuWaitTimeoutMs, pollIntervalMs, cancellationToken);
             int target = menu.IndexOf(saveMenuActionId);
-            // StepsTo only validates, with its diagnostic message; the cursor moves one verified step at a time below.
+            // This call only validates, with its diagnostic message; the cursor then moves one verified step at a time.
             RsStartMenuService.StepsTo(menu, saveMenuActionId);
             logger.LogInformation("[StartMenu] Start menu: {Menu}; SAVE is at position {Target}.", menu.Describe(), target);
 

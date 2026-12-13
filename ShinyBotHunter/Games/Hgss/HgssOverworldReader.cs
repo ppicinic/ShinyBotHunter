@@ -14,9 +14,8 @@ namespace ShinyBotHunter.Games.Hgss
             this.addresses = addresses;
         }
 
-        // The map id and facing go through the anchor. Reading the anchor and then reading through it
-        // as two calls put a frame between them, so the pointer could already have moved; the
-        // ViaPointer reads do both hops inside one emulator frame.
+        // The map id and facing go through the anchor: the ViaPointer reads do both hops in one frame, where two calls
+        // could see the pointer move between them.
 
         public async Task<ushort> GetMapIdAsync(CancellationToken cancellationToken)
         {

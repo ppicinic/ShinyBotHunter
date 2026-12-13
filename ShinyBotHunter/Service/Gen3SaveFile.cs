@@ -80,7 +80,6 @@ namespace ShinyBotHunter.Service
                     {
                         continue;
                     }
-                    // Not >: a save written once has both blocks at one counter, and neither would be taken.
                     if (bestBlock is null || counter >= bestCounter)
                     {
                         bestBlock = block;
