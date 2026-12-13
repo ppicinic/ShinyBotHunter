@@ -1,7 +1,7 @@
 // hgss-wild-catch-resume (#955): docs/specs/qa-automation.md has its row; the gates are reading 3b of docs/research/static-encounter-milestones.md.
 import * as fs from 'fs'
 import * as path from 'path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
@@ -9,9 +9,12 @@ import {
   startFrame, startWild, subscribe, teardown, variant, writeLeadExtension, type Frame
 } from './milestones'
 import { dashboardState, FOUND_POKEMON } from './rs-wild'
+import { DISCORD_READY, discordMessages } from './rs-training'
 import { backendLog, CRASHED, hex8, MINUTE, psql, readPartyCount, readSlot } from './static'
 
 const which = variant(['hg', 'ss'] as const)
+const MENU = process.env.QA_START_MENU ?? 'closed'
+if (!['closed', 'open'].includes(MENU)) throw new Error(`QA_START_MENU must be closed or open, not ${MENU}`)
 const CASES = {
   hg: { handle: 'HG-CatchResume', rom: 'HG-Route32.nds', save: 'hgss.qa-route32-catch', milestone: 'QA Route 32', location: '36-land' },
   ss: { handle: 'SS-CatchResume', rom: 'Pokemon SoulSilver.nds', save: 'hgss.qa-ss-route30-catch', milestone: 'QA Route 30', location: '34-land' }
@@ -90,25 +93,25 @@ async function until(read: () => Promise<Read>, done: (r: Read) => boolean, ms: 
   return last
 }
 
-async function press(name: string, macro: string, gate: (r: Read) => boolean, done: (r: Read) => boolean): Promise<void> {
-  const g = await until(battleRead, gate, 30_000, `the gate of ${name}`)
-  const touch = macro.includes('S.')
+async function press(name: string, macro: string, gate: (r: Read) => boolean, done: (r: Read) => boolean, read = battleRead): Promise<void> {
+  const g = await until(read, gate, 30_000, `the gate of ${name}`)
+  const resendable = macro.includes('S.') || read === saveRead
   for (let attempt = 1; ; attempt++) {
-    step(`catch: ${name}${attempt > 1 ? ` again (${attempt})` : ''}: ${macro} at ${show(g)}`)
+    step(`${read === saveRead ? 'menu' : 'catch'}: ${name}${attempt > 1 ? ` again (${attempt})` : ''}: ${macro} at ${show(g)}`)
     await runMacro(macro)
     try {
-      step(`  confirmed by ${show(await until(battleRead, done, touch ? 1000 : 5000, `${name} confirmed`))}`)
+      step(`  confirmed by ${show(await until(read, done, resendable ? 1000 : 5000, `${name} confirmed`))}`)
       return
     } catch (e) {
-      if (!touch || attempt === 3) throw e
+      if (!resendable || attempt === 3) throw e
     }
-    const now = await battleRead()
+    const now = await read()
     if (show(now) !== show(g)) {
       step(`  moved but not yet confirmed: ${show(now)}`)
-      step(`  confirmed by ${show(await until(battleRead, done, 4000, `${name} confirmed`))}`)
+      step(`  confirmed by ${show(await until(read, done, 4000, `${name} confirmed`))}`)
       return
     }
-    step(`  resend: the whole read still equals the gate's 1 s after the touch: ${show(now)}`)
+    step(`  resend: the whole read still equals the gate's 1 s after the press: ${show(now)}`)
   }
 }
 
@@ -150,6 +153,42 @@ async function traceSave(before: Read): Promise<Read> {
   return last
 }
 
+const menuOpen = (r: Read): boolean => r.smFn === hex8(START_MENU_TASK) && r.smState === 3
+
+async function parkWithMenuOpen(card: Locator, before: Read, pid: number): Promise<void> {
+  await press('X, the start menu', 'H.X.6', (r) => r.free, menuOpen, saveRead)
+  const open = await saveRead()
+  const found = count(FOUND_POKEMON)
+  const since = new Date().toISOString()
+  await card.getByRole('button', { name: 'Run', exact: true }).click()
+  step('Resume run with the start menu open')
+  const stop = new RegExp(`^\\s*${HANDLE}: the save after the catch stopped\\. Waited for a free field to save from; .*press Resume again`)
+  await expect.poll(() => {
+    const crash = backendLog().find((l) => CRASHED.test(l))
+    if (crash) throw new Error(`the event crashed: ${crash}`)
+    return count(stop)
+  }, { message: 'the stop line after Resume with the start menu open', timeout: 2 * MINUTE, intervals: [1000] }).toBe(1)
+  const log = backendLog()
+  const at = log.findIndex((l) => stop.test(l))
+  step(`the stop, logged: ${log[at - 1].trim()} / ${log[at].trim()}`)
+  expect(log[at - 1], 'the stop is a warning of the orchestrator').toMatch(/^warn: ShinyBotHunter\.BotEvents\.OrchestratorEvent/)
+  expect(log.filter((l) => FOUND_POKEMON.test(l))[found], 'the catch check\'s line before the stop').toMatch(/Found pokemon: True/)
+  await expect.poll(async () => (await dashboardState())?.eventState, { message: 'parked in Waiting after the stop', timeout: 30_000, intervals: [1000] })
+    .toBe('Waiting')
+  await expect(card.getByText('Resume', { exact: true }), 'Resume offered after the stop').toBeVisible()
+  const parked = await saveRead()
+  step(`the parked read: ${show(parked)}`)
+  expect([parked.counter, parked.sector, menuOpen(parked)], 'no press by the bot: the counter, the sector, the start menu still open')
+    .toEqual([before.counter, before.sector, true])
+  expect(show(parked), 'no press by the bot: the whole read equals the one with the menu just open').toBe(show(open))
+  expect(mongo(`db.CaughtPokemon.countDocuments(${OWN_CAUGHT})`), 'no CaughtPokemon document yet').toBe(0)
+  expect(Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS} AND "PID" = ${pid | 0}`)[0]), 'the encounter\'s own row alone').toBe(1)
+  expect(log.some((l) => DISCORD_READY.test(l)), 'the backend is logged into Discord').toBe(true)
+  await expect.poll(async () => (await discordMessages(since, `${HANDLE}: the save after the catch stopped`)).length,
+    { message: 'one Discord message for the stop', timeout: MINUTE, intervals: [5000] }).toBe(1)
+  await press('B, the start menu closed', 'W.5;H.B.6', menuOpen, (r) => r.free, saveRead)
+}
+
 function liveCopy(file: string): { at: number; counter: number; party: number; slot: (i: number) => Buffer } {
   const b = fs.readFileSync(file)
   const copies = [0, 0x40000].filter((c) => b.readUInt32LE(c + 0xf628 - 0x10 + 8) === 0x20060623)
@@ -160,7 +199,7 @@ function liveCopy(file: string): { at: number; counter: number; party: number; s
   return copy
 }
 
-test(`hgss-wild-catch-resume ${which}: a forced shiny caught with a Master Ball while Waiting, Resume finds it and saves`, async () => {
+test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''}: a forced shiny caught with a Master Ball while Waiting, Resume finds it and saves`, async () => {
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
@@ -222,6 +261,10 @@ test(`hgss-wild-catch-resume ${which}: a forced shiny caught with a Master Ball 
     await shotAll('02-caught', pages)
 
     const foesBefore = count(FOE)
+    if (MENU === 'open') {
+      await parkWithMenuOpen(card, before, caught.pid)
+      await shotAll('02b-parked-menu-closed', pages)
+    }
     const found = count(FOUND_POKEMON)
     await card.getByRole('button', { name: 'Run', exact: true }).click()
     step('Resume run')
