@@ -138,6 +138,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 956 | #955 | `hgss-wild-catch-resume` `hg` ×3, `ss` ×3 (new) | all pass, 2.8 to 3.3 min | |
 | 958 | #952 part B | `hgss-wild-catch-resume` (hg, ss), `hgss-milestone-complete`, `hgss-static-shiny`, `hgss-primo-egg-shiny`, `rs-wild-catch-resume`, `rs-wild-catch-box` | all pass on `21694f0`; the gated save's waits are in the backend log on both versions | |
 | 962 | #959 part 1 | `hgss-wild-catch-resume` (hg, ss), `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-milestone-complete`; `rs-starter` on the earlier tip | all pass on `6d3ecb8`, no stopped-save warning on the normal path | the park by unit tests until the menu-open variants (PR 1b) |
+| 964 | #963 | `dppt-starter-shiny` `pt-cancel` on the spec-only commit `a36a509` and on the tip; `dppt-starter-shiny` (pt, dp), `dppt-starter-queue` on the tip | all pass (`pt-cancel` 1.7 min both times) | the second wait, `WaitForAResumeAsync`, has no scenario |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -243,3 +244,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: #959 PR 1a: a catch save that stops parks the hunt in Waiting with the catch kept, logs the stop and sends it to Discord; the RS save waits for a free field before `T.Start`; Togepi's unchecked save added to the ledger and the gaps; the dashboard park-reason field added to "Open".
 - 2026-12-12: PR 962 merged and its runs recorded; `ci-local` passes on `1abdb8f`; closing menus before the save filed as backlog #961.
 - 2026-12-12: #963: the two waits for cancellation in `MultiStarterHuntEvent` end on the cancel (`WaitAsync`); a cancel at the park ends as a cancel, without `Queue finished.`; judged by `pt-starter-shiny-cancel`; the second wait added to the gaps; R1 at 80 in 23 files.
+- 2026-12-12: PR 964 merged (#963 closed) and its runs recorded; R1 at 80 in 23 files.
