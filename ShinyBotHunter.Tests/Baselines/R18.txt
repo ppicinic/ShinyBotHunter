@@ -13,7 +13,6 @@ EmulatorSlotRegistry.cs 1
 EncounterParams.cs 1
 EventRegistryTests.cs 1
 GameEncounterCacheBuilderTests.cs 1
-GameProfile.cs 1
 GameProfileTests.cs 1
 GameState.cs 4
 Gen3PokemonParserTests.cs 2
@@ -58,7 +57,6 @@ PlanEvent.cs 4
 PokemonPersistenceService.cs 12
 PokemonStateReader.cs 1
 PokemonStateReaderTests.cs 1
-RateInputs.cs 2
 RomInfoService.cs 2
 RouteSearchTests.cs 10
 RsBattleEvent.cs 18

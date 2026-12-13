@@ -1,6 +1,6 @@
 namespace ShinyBotHunter.Games
 {
-    /// <summary>How a battle ended, numbered as the HGSS outcome byte numbers it (hgss-state-reader.md, OutcomeOffset).</summary>
+    // Numbered as the HGSS outcome byte numbers it (hgss-state-reader.md, OutcomeOffset).
     public enum BattleOutcome
     {
         Won = 1,
