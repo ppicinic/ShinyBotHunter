@@ -12,7 +12,7 @@
 // logged under it" was not exercised (answer 8).
 // Run: `npx playwright test hgss-plan-primo`; `$env:QA_HGSS_VARIANT = "dawn"` for the second.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readMemory, shotAll, step } from './driver'
+import { backendLog, readMemory, shotAll, step } from './driver'
 import { decodeMon } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor, seen,
@@ -20,7 +20,7 @@ import {
   type Clock, type Frame, type Plan
 } from './milestones'
 import { dashboardState } from './rs-wild'
-import { backendLog, failOnStop, MINUTE, readPartyCount, readSaveCounter, readSlot, readTile, SAVED, type Tile } from './static'
+import { failOnStop, MINUTE, readPartyCount, readSaveCounter, readSlot, readTile, SAVED, type Tile } from './static'
 
 const which = variant(['evening', 'dawn'] as const)
 const HANDLE = 'HG-PlanPrimo'

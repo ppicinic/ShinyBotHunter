@@ -6,7 +6,7 @@
 // - `flee`: the shiny fled by the scenario, then Resume; the miss appears with `Found pokemon: False`, before the next encounter.
 // Run lines: `npx playwright test rs-wild-missed-count`; `$env:QA_RS_VARIANT = "flee"; npx playwright test rs-wild-missed-count`.
 import { expect, test, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, step } from './driver'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, BUTTON_WAITS, cancelBot, cancelEventAndBot, caughtCount, CURSOR, dashboardState, ENCOUNTER,
@@ -15,7 +15,7 @@ import {
   SLOT_SIZE, SPIN_LINE, startWild, teardown as rsTeardown, throwBall, waitForLine, WINDOW, withCrashText
 } from './rs-wild'
 import { variant } from './rs-training'
-import { backendLog, hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const VARIANT = variant(['catch', 'flee'] as const)

@@ -4,11 +4,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  backendLines, backendLog, encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, X_ADDR, Y_ADDR, type Cycle
+  encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, X_ADDR, Y_ADDR, type Cycle
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'

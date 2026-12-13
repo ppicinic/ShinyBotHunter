@@ -2,12 +2,12 @@
 // is disabled with its reason on the dashboard; API Starts with Pickup and Train Type None, and with Standard, are 400s with
 // the HGSS sentences; no event. The plan's run line (#490, Q1a): `npx playwright test rs-pickup-greyed`.
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import {
   ACTION, cancelBot, dashboardState, flashUnchanged, installPristine, launchRs, offered, PHASE, removeCheats, teardown
 } from './rs-wild'
 import { MUDKIP, readParty } from './rs-training'
-import { API, backendLog, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { API, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const NO_PICKUP = 'No Pokémon in your party has the Pickup ability.'

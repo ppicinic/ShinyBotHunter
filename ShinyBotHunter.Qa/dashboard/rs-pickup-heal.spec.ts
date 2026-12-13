@@ -4,12 +4,12 @@
 // the heal trip before any visit, the Pokémon Center and the walk back, the visit before the next battle, then two more
 // wins each followed by a visit; Cancel. The plan's run line (#490, Q1b): `npx playwright test rs-pickup-heal`.
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, step } from './driver'
 import {
   checkHome, CLEARING, HEAL_TRIP, indexOf, NURSE_HP, oneShort, PLAN, PP, readParty, STATE, tileOf, waitComplete, writeSlot
 } from './rs-training'
 import { OVER } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 import { checkDecisions, checkVisit, PICKUP_HELD, PICKUP_SLOTS, PICKUP_TRIP, pickupRun, startPickup, visit, waitPickup, WON } from './rs-pickup'
 
 const CENTER = 'OldaleTown_PokemonCenter_1F (7, 4)'

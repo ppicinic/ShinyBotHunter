@@ -3,10 +3,10 @@
 // save there (FR-16 to FR-19), the first attempt to the circle and its result, the reset back onto the anchor facing up,
 // and the second attempt. Run line: `npx playwright test hgss-static-anchor-walk`.
 import { expect, test, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLines, backendLog, runMacro, shotAll, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
 import {
-  ATTEMPT, backendLines, backendLog, checkAttempt, failOnStop, LOCATIONS, MACROS, MINUTE, PALKIA, parseResult, parseRunLine,
+  ATTEMPT, checkAttempt, failOnStop, LOCATIONS, MACROS, MINUTE, PALKIA, parseResult, parseRunLine,
   pristineSha, readSaveCounter, readTile, RESET, RESULT, RUN_LINE, runStatic, SAVED, saveOf, sha256, START_TILE, WALK, waitForLine,
   type Tile
 } from './static'

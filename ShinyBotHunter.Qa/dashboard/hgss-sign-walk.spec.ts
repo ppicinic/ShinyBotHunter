@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir,
   shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
@@ -29,9 +29,6 @@ async function readParty(): Promise<PartySlot[]> {
   const res = await fetch('http://localhost:5000/api/bot/getParty/0')
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
-
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 
 // Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
 async function readTile(): Promise<string> {
@@ -134,7 +131,7 @@ test('HGSS Route 32 through the dashboard: heal trip to Violet City, close the t
 
     // 10. What the navigator did, then the asserts.
     for (const line of backendLines(/\[Navigator\]|\[GameState\]|\[Spin\]|\[Orchestrator\]|crashed/)) step(`backend: ${line}`)
-    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    const log = backendLog()
     const at = (text: string): number => log.findIndex((l) => l.includes(text))
     const indicesOf = (text: string): number[] => log.flatMap((l, i) => (l.includes(text) ? [i] : []))
 

@@ -8,14 +8,14 @@
 // The clock: as dppt-starter-newsave, the real one (config.ini); one save on one copy.
 // Run line: `npx playwright test dp-starter-rename` (about 11 minutes).
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, CREATING, DIFFERS, encountersSince, failOnHuntStop, followEmulator, HUNTING, LEGALITY, NEW_DIFFERS,
   NEW_SAVE_MADE, parseLegality, parseTimes, qaMilestone, SAVE_CREATED, saveOnDisk, SPECIES, stageDppt, starterCleanup, startStarterHunt,
   TID_CLASH, TIMES, TRAINER_ID, waitHunt, WIPING
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
-import { backendLog, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const HANDLE = 'D-Rename'
 const COPY = `${HANDLE}1`

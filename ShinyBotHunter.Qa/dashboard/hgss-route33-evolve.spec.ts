@@ -1,8 +1,7 @@
 import * as fs from 'fs'
-import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, readU32, runDir, runMacro, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readU32, runMacro, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
@@ -19,9 +18,6 @@ async function readParty(): Promise<PartySlot[]> {
   const res = await fetch('http://localhost:5000/api/bot/getParty/0')
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
-
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 
 test('HGSS Route 33 through the dashboard: train the lead one level so it evolves, cancel', async () => {
   const frame: Frame = { backend: null, app: null }
@@ -127,7 +123,7 @@ test('HGSS Route 33 through the dashboard: train the lead one level so it evolve
     // 10. What LevelUpFlow did, then the asserts.
     for (const line of backendLines(/\[LevelUp\]|evolution|in an open move slot|already knows|crashed/)) step(`backend: ${line}`)
     step(`dashboard state: ${await (await fetch('http://localhost:5000/api/bot/getDashboardState')).text()}`)
-    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    const log = backendLog()
     const crashAt = log.findIndex((l) => l.includes('crashed'))
     expect(crashAt, `event crashed: ${log[crashAt + 1]}`).toBe(-1)
     const parked = await resume.isVisible()

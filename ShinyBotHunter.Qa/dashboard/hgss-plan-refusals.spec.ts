@@ -8,8 +8,7 @@
 // the same sentence in its red box. Run line: `npx playwright test hgss-plan-refusals`.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
-import { backendLines, backendLog } from './headbutt'
+import { backendLines, backendLog, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, launchHgss, putMilestone, putPlan, saveOf, shutdown, stageCopy, startAction, startFrame, startPlan,
   teardown, WILD, type Frame

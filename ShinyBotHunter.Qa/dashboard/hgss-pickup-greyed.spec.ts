@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
-import { emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle } from './driver'
-import { backendLines, backendLog, readTile, Y_ADDR } from './headbutt'
+import { backendLines, backendLog, emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle } from './driver'
+import { readTile, Y_ADDR } from './headbutt'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import { ABILITY_PICKUP, fillPickupForm, readPartyRam } from './pickup'
 

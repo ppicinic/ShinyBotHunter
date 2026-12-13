@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runDir, shotAll, startBackend, step, stopBackend, windowByTitle } from './driver'
-import { backendLog, MINUTE } from './static'
+import { backendLog, runDir, shotAll, startBackend, step, stopBackend, windowByTitle } from './driver'
+import { MINUTE } from './static'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, clockConfig, launchHgss, phaseInfo, putMilestone, readClock, saveOf, setAnchorHere,
   shutdown, stageCopy, startFrame, startWild, subscribe, teardown, variant, WILD, writeLeadExtension, type Frame

@@ -5,8 +5,8 @@
 // saved in game. Run line: `npx playwright test hgss-static-milestone-seed`.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
-import { ACTION, API, backendLines, DIALGA, GIRATINA, LOCATIONS, MINUTE, PALKIA, saveOf } from './static'
+import { backendLines, shotAll, step } from './driver'
+import { ACTION, API, DIALGA, GIRATINA, LOCATIONS, MINUTE, PALKIA, saveOf } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, claimMilestone, launchHgss, milestoneDoc, picker, seed, shutdown, stageCopy, startAction,
   startFrame, subscribe, teardown, WILD, type Frame, type Preset

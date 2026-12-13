@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, shotAll,
+  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
@@ -31,8 +31,6 @@ const OT_TID = 20043
 const MINUTE = 60 * 1000
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
-const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

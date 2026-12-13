@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, repoDir, runDir,
+  backendLines, dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, repoDir, runDir,
   shotAll, startBackend, step, stopBackend, windowByTitle
 } from './driver'
 
@@ -24,8 +24,6 @@ const HOUR = 60 * MINUTE
 const CYCLE_LIMIT_MS = 300 * 1000
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
 // --- Gen 3 sections: 14 of 0x1000 per block; footer id 0xFF4, checksum 0xFF6, signature 0xFF8, counter 0xFFC ---

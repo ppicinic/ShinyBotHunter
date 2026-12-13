@@ -240,6 +240,10 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
   The line on the console and in the file (values illustrative; the shape is the one `LoggingTests` reads):
   `{"Timestamp":"2026-12-13T14:02:11.402-05:00","EventId":0,"LogLevel":"Information","Category":"ShinyBotHunter.BotEvents.HeadbuttEncounterEvent","Message":"[Headbutt] start=script 963 presses=4 end=battle return=True","State":{"Script":963,"Presses":4,"End":"battle","Return":true,"{OriginalFormat}":"[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}"},"Scopes":[{"Message":"Headbutt: Route 32 on HeartGold 2 (HGSS)","event":"Headbutt: Route 32","emulator":"HeartGold 2","flavor":"HGSS","{OriginalFormat}":"{event} on {emulator} ({flavor})"}]}`
 
+## QA shared helpers (2.8)
+
+- **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
+
 ## Open
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
@@ -325,3 +329,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #979 PR B: `GameProfile.WaitForIntro` (HGSS, RS); Launch Bot + Continue's 4 s converted to it; `CreateSaveEvent`'s 10 s before the flush deleted and its 10 s after launch held with the HGSS starter hunt; `Bot.LaunchAsync`'s 5 s under "Sleeps kept" with its callers; R1 at 66 in 17 files.
 
 - 2026-12-13: #982 (task 2.7a): JSON console logging in both modes and dated files in Production (`LogMode`, `LogDirectory`); "Logging ledger" added with the flush, the 2.7b convention and its example; Production keeping the console recorded as a deviation from the plan row; a failed file append reports once and does not throw (PR 984 review).
+
+- 2026-12-13: #983 (2.8): one `backendLog` reader in `driver.ts` for plain and JSON console lines; "QA shared helpers (2.8)" added.
