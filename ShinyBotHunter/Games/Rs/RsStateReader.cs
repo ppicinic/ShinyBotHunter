@@ -3,23 +3,16 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Rs
 {
-    /// <summary>
-    /// Classifies the RS screen from seven direct reads made on one frame (docs/specs/rs-wild-encounter.md FR-7,
-    /// docs/research/rs-wild-encounter.md "What memory shows through one cycle"). Built with trainingReads it reads
-    /// sixteen blocks on one frame, plus one sprite and the palette fade on the battle and field party screens and the
-    /// palette fade on the forget-a-move screen and the start menu, and also classifies the training and field
-    /// script screens (docs/specs/rs-navigation-and-training.md) and the field party screen (docs/specs/rs-pickup.md);
-    /// the flee path's reader is built without it.
-    /// </summary>
+    // Seven direct reads on one frame (rs-wild-encounter.md, "What memory shows through one cycle"); trainingReads
+    // reads sixteen, plus a sprite and the fade on some screens. The flee path's reader is built without it.
     public class RsStateReader : IGameStateReader
     {
         // gMain.inBattle is bit 1 of its byte: pokeruby struct Main has oamLoadDisabled:1 then inBattle:1.
         private const byte InBattleBit = 0x02;
 
-        // The battle window's states that wait for a button (research doc, "Memory read by the spike"); 5 and 9 decomp only.
+        // The battle window's states that wait for a button ("Memory read by the spike"); 5 and 9 decomp only.
         internal static readonly int[] ButtonWaits = [5, 8, 9];
 
-        // Positions in blocks.
         private const int LockBlock = 0;
         private const int Callback1Block = 1;
         private const int InBattleBlock = 2;
@@ -37,8 +30,8 @@ namespace ShinyBotHunter.Games.Rs
         private const int TasksBlock = 14;
         private const int PokemonMenuBlock = 15;
 
-        // struct Task (include/task.h): func u32 at + 0, isActive u8 at + 4, s16 data[16] at + 8; 16 tasks of 0x28.
-        // Struct offsets, not addresses; decomp only.
+        // struct Task (include/task.h): func u32 at + 0, isActive u8 at + 4, s16 data[16] at + 8; 16 of 0x28. Decomp
+        // only.
         private const int TaskSize = 0x28;
         private const int TaskCount = 16;
         private const int TaskIsActive = 4;
@@ -48,17 +41,17 @@ namespace ShinyBotHunter.Games.Rs
         private const int SpriteSize = 0x44;
         private const int SpriteData = 0x2E;
 
-        // The evolution scene's move prompt: data[0] 21 and data[8] 4, with the question in data[9] ("Training: the readings behind …" R7).
+        // The evolution scene's move prompt: data[0] 21, data[8] 4, the question in data[9] ("Training: the readings",
+        // R7).
         private const int EvolutionMovePromptState = 21;
         private const int EvolutionMovePromptStep = 4;
 
         // data[8] 6 is the scene's forget-a-move screen, under the still active scene task; data[12] (tPartyID) is the
-        // evolving Pokémon's party slot ("Training: the readings behind …" R6, R7).
+        // evolving Pokémon's party slot ("Training: the readings", R6, R7).
         private const int EvolutionForgetScreenStep = 6;
         private const int EvolutionPartySlot = 12;
 
-        // atk5A_StateTracker on the forget-a-move screen and at either yes/no (research "Training"; "Training: the
-        // readings behind …" R1).
+        // atk5A_StateTracker on the forget-a-move screen and at either yes/no ("Training: the readings", R1).
         private const int ForgetMoveScreen = 3;
         private const int DeleteMovePrompt = 1;
 
@@ -74,28 +67,28 @@ namespace ShinyBotHunter.Games.Rs
         private readonly bool trainingReads;
         private readonly ChainBlockRequest[] blocks;
 
-        // One block from ExpGetterMonId to LevelUpBoxState inclusive (0x85 bytes); these are the trackers' places in it.
+        // One block from ExpGetterMonId to LevelUpBoxState inclusive (0x85 bytes); these are the trackers' places in
+        // it.
         private readonly int moveLearnPromptOffset;
         private readonly int levelUpBoxOffset;
 
-        // One block from ActiveBattlerPartyIndex to BattlescriptCurrInstr inclusive (0x1AA bytes); the script pointer's
-        // place in it.
+        // One block from ActiveBattlerPartyIndex to BattlescriptCurrInstr (0x1AA bytes); the script pointer's place.
         private readonly int scriptPointerOffset;
 
-        // With trainingReads the outcome's block starts at gBattleCommunication (9 bytes), whose [0] is the yes/no's state;
-        // the outcome's place in it. 0 for the flee reader, whose block is the outcome alone.
+        // With trainingReads the outcome's block starts at gBattleCommunication (9 bytes), whose [0] is the yes/no's
+        // state; the outcome's place in it. 0 for the flee reader, whose block is the outcome alone.
         private readonly int outcomeOffset;
 
-        // gBattleCommunication[0] once "Use next POKéMON?" takes keys: 0 draws the box, 1 reads the keys (research "A battler
-        // faints: the readings", round six, A).
+        // gBattleCommunication[0] at "Use next POKéMON?": 0 draws the box, 1 reads keys ("A battler faints", round 6).
         private const byte YesNoTakesKeys = 1;
 
-        // One block from FieldMessageWindowState to MenuWindowState inclusive (0x8E bytes); the party menu's printing flag
-        // and the menu window's state in it.
+        // One block from FieldMessageWindowState to MenuWindowState (0x8E bytes); the printing flag's and window's
+        // places.
         private readonly int partyMessagePrintingOffset;
         private readonly int menuWindowOffset;
 
-        // One block from PokemonMenuCursorPos through PokemonMenuActions (10 bytes); the count's and the entries' places in it.
+        // One block from PokemonMenuCursorPos through PokemonMenuActions (10 bytes); the count's and the entries'
+        // places in it.
         private readonly int pokemonMenuCountOffset;
         private readonly int pokemonMenuActionsOffset;
 
@@ -104,8 +97,8 @@ namespace ShinyBotHunter.Games.Rs
         private readonly int startCountOffset;
         private readonly int startActionsOffset;
 
-        // The start menu's input task takes keys once its data[0] reads 1: on the frame the task is listed it reads 0, and a
-        // press landing then or one frame later is dropped (emulator round 1, 2026-11-21, issue #485).
+        // The start menu's input task takes keys once its data[0] reads 1: on the frame the task is listed it reads 0,
+        // and a press landing then or one frame later is dropped (emulator round 1, 2026-11-21).
         private const int StartMenuTakesKeys = 1;
 
         public RsStateReader(IMemoryClient memory, RsPointerService addresses, bool trainingReads = false)
@@ -183,9 +176,8 @@ namespace ShinyBotHunter.Games.Rs
             }
             if ((FindTask(tasks, addresses.BattlePartyMenuTask) ?? FindTask(tasks, addresses.BattlePartyPopupTask)) is int party)
             {
-                // The task is up with callback 2 still CB2_InitPartyMenu and the fade off before the fade-in, and data[3]
-                // does not name the cursor sprite yet: the cursor and the fade are read only under CB2_PartyMenuMain
-                // (research "The in-battle switch, read frame by frame", point 1 and S1 b).
+                // Up under CB2_InitPartyMenu before the fade-in, data[3] naming no cursor sprite yet: cursor and fade
+                // are read only under CB2_PartyMenuMain ("The in-battle switch, read frame by frame", 1, S1 b).
                 uint function = BitConverter.ToUInt32(tasks, party);
                 if (BitConverter.ToUInt32(read[Callback2Block].Bytes, 0) != addresses.PartyMenuMainCallback2)
                 {
@@ -213,8 +205,8 @@ namespace ShinyBotHunter.Games.Rs
                 uint? yesNo = FindTask(tasks, addresses.TaskHandleYesNoInput) is null ? null : addresses.TaskHandleYesNoInput;
                 uint native = BitConverter.ToUInt32(read[NativeBlock].Bytes, 0);
                 byte[] fieldWindow = read[FieldWindowBlock].Bytes;
-                // The start menu takes keys under CB2_Overworld with its input task past its first frame; its fade is one
-                // more request, while it is up only (research rs-pickup.md, "Back in the field with the start menu open").
+                // The start menu takes keys under CB2_Overworld with its input task past its first frame; its fade is
+                // one more request, while it is up only (rs-pickup.md, "Back in the field with the start menu open").
                 if (yesNo is null && BitConverter.ToUInt32(read[Callback2Block].Bytes, 0) == addresses.OverworldCallback2
                     && addresses.StartMenuInputTask is uint startMenu && FindTask(tasks, startMenu) is int start
                     && TaskDatum(tasks, start, 0) == StartMenuTakesKeys)
@@ -241,11 +233,8 @@ namespace ShinyBotHunter.Games.Rs
             {
                 return await ReadForgetScreenAsync(read, tasks, outcome, ct);
             }
-            // "Use next POKéMON?" after a faint: only the script pointer tells it apart, and the tracker can be a stale 3
-            // there, so it comes before the trackers (research "A battler faints: the readings", F1). trainingReads is
-            // needed: the flee reader's script and an unknown game's address are both null. The box takes B only once
-            // gBattleCommunication[0] reads 1: on the frame the pointer arrives it reads 0 and a B is dropped, so until
-            // then it is a turn (round six, A).
+            // Before the trackers, which can be a stale 3: only the script pointer tells "Use next POKéMON?" apart.
+            // trainingReads first: the flee reader's script and an unknown game's address are both null.
             if (trainingReads && script == addresses.UseNextPokemonYesNo)
             {
                 return read[OutcomeBlock].Bytes[0] == YesNoTakesKeys
@@ -268,7 +257,7 @@ namespace ShinyBotHunter.Games.Rs
                 return new GameSnapshot(GameScreen.BattleExpPrompt, outcome, null, battleStruct[levelUpBoxOffset], null,
                     PartyMonIndex: battleStruct[0]);
             }
-            // A tracker of 1 is stale after "Stop learning?" until the next prompt; only the script on a yes/no is a prompt.
+            // After "Stop learning?" a tracker of 1 is stale to the next prompt; a prompt needs the script on a yes/no.
             int? learnQuestion = moveLearn != DeleteMovePrompt ? null
                 : script == addresses.DeleteMoveYesNo ? DeleteMoveQuestion
                 : script == addresses.StopLearningYesNo ? StopLearningQuestion
@@ -285,8 +274,6 @@ namespace ShinyBotHunter.Games.Rs
             return new GameSnapshot(GameScreen.BattleTurn, outcome, null, null, null);
         }
 
-        // The offset in the task list of the first active task running function, or null. An empty list (the flee
-        // reader's) has none.
         private static int? FindTask(byte[] tasks, uint function)
         {
             for (int at = 0; at < tasks.Length; at += TaskSize)
@@ -301,9 +288,8 @@ namespace ShinyBotHunter.Games.Rs
 
         private static short TaskDatum(byte[] tasks, int task, int index) => BitConverter.ToInt16(tasks, task + TaskData + index * 2);
 
-        // The forget-a-move screen: its cursor, the summary task that is running (the input task once it takes keys,
-        // the destroy task from the frame A is taken), and the palette fade, during which keys are dropped (R4). The fade
-        // is one more request, on this screen only.
+        // The summary task is the input task once it takes keys, the destroy task from the frame A is taken. Keys drop
+        // during the palette fade (R4); the fade is one more request, on this screen only.
         private async Task<GameSnapshot> ReadForgetScreenAsync(ChainBlockResult[] read, byte[] tasks, BattleOutcome? outcome,
             CancellationToken ct)
         {
@@ -315,11 +301,8 @@ namespace ShinyBotHunter.Games.Rs
                 AppState: fade[0].Bytes[0] >> FadeActiveShift);
         }
 
-        // The field party screen (docs/research/rs-pickup.md "The party menu, from the decomp and the probe"): one task whose
-        // function is the list's, the Pokémon submenu's or the ITEM submenu's. During the take message it runs the give/take
-        // follow-ups instead, so none is found and only the message is read: the menu window's state while
-        // gPartyMenuMessage_IsPrinting is 1. With one found, the party cursor and the fade (one more request, as on the
-        // battle party screen), the submenus' cursor, and the Pokémon submenu's entries.
+        // The field party screen (rs-pickup.md, "The party menu, from the decomp and the probe"). During the take
+        // message the give/take follow-ups run instead of the list's or a submenu's task, so only the message is read.
         private async Task<GameSnapshot> ReadFieldPartyAsync(ChainBlockResult[] read, byte[] tasks, CancellationToken ct)
         {
             byte[] window = read[FieldWindowBlock].Bytes;
@@ -340,8 +323,8 @@ namespace ShinyBotHunter.Games.Rs
                 PartyMonIndex: cursor, MenuEntries: entries);
         }
 
-        // The party cursor is data[0] of the sprite the party task's data[3] names in its high byte (research "The switch"), and the
-        // palette fade, during which the list and its popup take no key; one more request, on the party screen only.
+        // The party cursor is data[0] of the sprite named by the high byte of the party task's data[3] ("The switch"),
+        // and the palette fade, during which the list and its popup take no key.
         private async Task<(int Cursor, int Fade)> ReadPartyCursorAsync(byte[] tasks, int party, CancellationToken ct)
         {
             int sprite = (ushort)TaskDatum(tasks, party, 3) >> 8;
@@ -350,8 +333,8 @@ namespace ShinyBotHunter.Games.Rs
             return (BitConverter.ToInt16(read[0].Bytes, 0), read[1].Bytes[0] >> FadeActiveShift);
         }
 
-        // gBattleOutcome to the shared enum; 0 (during the battle), 5 (teleported) and 6 (the wild Pokémon fled) have no
-        // shared value.
+        // gBattleOutcome to the shared enum; 0 (during the battle), 5 (teleported) and 6 (the wild Pokémon fled) have
+        // no shared value.
         private static BattleOutcome? Map(byte outcome) => outcome switch
         {
             1 => BattleOutcome.Won,

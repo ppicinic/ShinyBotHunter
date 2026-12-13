@@ -26,7 +26,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const uint ChooseMoveToForget = 23;
         private const uint GiveUpLearning = 34;
 
-        // evo.state, the forget-move list: the summary app runs (pointer-discovery.md, "The forget-move list (yes path)").
+        // evo.state: forget-move list, summary app running (pointer-discovery.md, "The forget-move list (yes path)").
         private const byte ForgetMoveList = 23;
 
         // env.ctx[0..2] and ctx.mode (pointer-discovery.md, "Field scripts").
@@ -37,7 +37,6 @@ namespace ShinyBotHunter.Games.Hgss
         // The trailing hop of a block that starts at the struct its last pointer names.
         private const int StructStart = 0;
 
-        // Positions in blocks, as in the spec's block table ("The walk").
         private const int FsBlock = 0;
         private const int Sub0Block = 1;
         private const int TaskBlock = 2;
@@ -53,17 +52,15 @@ namespace ShinyBotHunter.Games.Hgss
         private const int PartyMenuBlock = 14;
         private const int StartMenuBlock = 15;
 
-        // The one sTextPrinterTasks slot read; every message observed used it (pointer-discovery.md, "Text printer state").
+        // The one sTextPrinterTasks slot read; every message seen used it (pointer-discovery.md, "Text printer state").
         private const byte ReadPrinterSlot = 0;
 
         private readonly IMemoryClient memory;
         private readonly HgssPointerService addresses;
         private readonly ChainBlockRequest[] blocks;
 
-        // The roamer section's offset after the sections' start, set by the first decision read that finds it in the
-        // save's section table; per launch, since the reader is made once per Bot. The offset, not an address: the save
-        // data moves across a soft reset. Read and written only by ReadClockAndRepelAsync, which the decision calls on
-        // the bot loop's thread, one call at a time.
+        // The roamer section's offset past the sections' start (an offset: the save data moves across a soft reset).
+        // Only ReadClockAndRepelAsync touches it, called by the decision on the bot loop's thread, one call at a time.
         private int? roamerSectionOffset;
 
         public HgssFieldSystemStateReader(IMemoryClient memory, HgssPointerService addresses)
@@ -92,14 +89,12 @@ namespace ShinyBotHunter.Games.Hgss
             ];
         }
 
-        // One request, every block from one frame (FR-2); no retry count (NFR-3).
+        // One request, every block from one frame; no retry count.
         public async Task<GameSnapshot> ReadAsync(CancellationToken ct)
             => Classify(await memory.ReadChainBlocksAsync(blocks, ct: ct));
 
-        // The clock and the Repel counter for the decision (FR-26), in one request of their own beside its party read: the
-        // snapshot's request is at ApiHawk's 16 blocks. Until the roamer section's offset is known the second block is the
-        // save's section table instead of the counter, so RepelSteps is null on that read; a table that does not read (on
-        // the title screen the first hop is NULL) or has no roamer entry yet is asked for again on the next read.
+        // Its own request: the snapshot's is at ApiHawk's 16 blocks. Until the roamer offset is known the second block
+        // is the section table and RepelSteps is null; a table unread or without the roamer is read again.
         public async Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(CancellationToken ct)
         {
             HgssPointerService a = addresses;
@@ -180,10 +175,8 @@ namespace ShinyBotHunter.Games.Hgss
             if (!Ok(r[CtxBlock])) return Snapshot(GameScreen.Transitioning);
             byte[] ctx = r[CtxBlock].Bytes;
 
-            // Precedence from the state table: battle done, then the getter prompts, then a script, then the menu.
-            // The getter goes before the script because the experience script 276 runs while the stat boxes and
-            // move-learn prompts wait for input, and before the menu because the stat boxes appear while the
-            // command is not 5.
+            // The getter goes before the script because script 276 runs while the stat boxes and move-learn prompts
+            // wait for input, and before the menu because the stat boxes appear while the command is not 5.
             uint command = U32(ctx, addresses.ServerCommandOffset);
             if (command == BattleDone) return BattleOver(r[OutcomeBlock]);
             if (U32(ctx, addresses.GetterOffset) != 0)
@@ -192,7 +185,6 @@ namespace ShinyBotHunter.Games.Hgss
                 uint getterState = U32(r[GetterBlock].Bytes, 0);
                 if (getterState is StatBoxes or StatBoxesTotals)
                     return Snapshot(GameScreen.BattleExpPrompt) with { Prompt = (int)getterState };
-                // The battle controller's printer slot is not read; every battle message observed used slot 0.
                 if (getterState is ForgetAMove or ChooseMoveToForget or GiveUpLearning)
                     return TryTextPrinter(r[PrinterBlock], ReadPrinterSlot, out int? printer, out uint? cursor)
                         ? Snapshot(GameScreen.BattleMoveLearnPrompt) with { Prompt = (int)getterState, TextPrinter = printer, TextCursor = cursor }
@@ -203,7 +195,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 switch (ctx[addresses.MenuStateOffset])
                 {
-                    // "What will X do?" prints at sel 1 before the menu is built; its printer slot is not read, slot 0 is.
+                    // "What will X do?" prints at sel 1 before the menu is built.
                     case MainMenu:
                         return TryTextPrinter(r[PrinterBlock], ReadPrinterSlot, out int? printer, out uint? cursor)
                             ? Snapshot(GameScreen.BattleMenu) with { TextPrinter = printer, TextCursor = cursor }
@@ -243,9 +235,6 @@ namespace ShinyBotHunter.Games.Hgss
             return script;
         }
 
-        // printer is pr.state of the screen's slot, null when that slot is not the one read or holds no printer; cursor is
-        // its current character while it waits at the arrow (AtTextArrow), null otherwise; false when the printer block
-        // failed otherwise (FR-3).
         private bool TryTextPrinter(ChainBlockResult block, byte slot, out int? printer, out uint? cursor)
         {
             printer = null;
@@ -258,9 +247,8 @@ namespace ShinyBotHunter.Games.Hgss
             return true;
         }
 
-        // The party menu's state, highlighted slot and slot 0's printer (research/pickup.md, "The party menu"); filled on
-        // every other app, since the party menu's ovyId (0xFFFFFFFF) does not identify it. A NULL data pointer gives no
-        // index (FR-3). The init function tells the party menu from the summary, both ovyId 0xFFFFFFFF.
+        // The party menu's reads (research/pickup.md, "The party menu"), on every other app: its ovyId, 0xFFFFFFFF,
+        // does not identify it. The init function tells the party menu from the summary, both ovyId 0xFFFFFFFF.
         private GameSnapshot OtherApp(byte[] app, ChainBlockResult partyMenu, ChainBlockResult printerBlock)
         {
             if (!Ok(partyMenu) && partyMenu.Status != ChainBlockStatus.NullPointer) return Snapshot(GameScreen.Transitioning);

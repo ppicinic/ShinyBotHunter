@@ -1,9 +1,7 @@
 namespace ShinyBotHunter.Games.Hgss
 {
-    // Primo's egg password: the four easy-chat words that his egg check (ov02_0224CBF8 in the
-    // decomp's asm/overlay_02_02248728.s) accepts for a trainer ID and an egg (8 Mareep, 9 Wooper,
-    // 10 Slugma). Encode runs the check's decode steps (docs/research/primo-slugma-egg.md, "The rule")
-    // backwards.
+    // The four words Primo's egg check (ov02_0224CBF8, asm/overlay_02_02248728.s) accepts for a trainer ID and an egg
+    // (8 Mareep, 9 Wooper, 10 Slugma). Encode undoes the check's steps (primo-slugma-egg.md, "The rule") in reverse.
     public static class PrimoPassword
     {
         // The easy-chat word ids of pret/pokeheartgold files/resource/eng/pms_aikotoba/pms_aikotoba.s,
@@ -50,26 +48,21 @@ namespace ShinyBotHunter.Games.Hgss
             int b2 = (trainerId & 0xFF) ^ b0;
             int b3 = ((b0 + (trainerId >> 8)) * (trainerId & 0xFF)) & 0xFF;
 
-            // Undoes step 5: the first three bytes rotated right by b3 & 0xF.
             uint first3 = (uint)(b0 << 16 | b1 << 8 | b2);
             int shift = b3 & 0xF;
             first3 = ((first3 << shift) | (first3 >> (24 - shift))) & 0xFFFFFF;
 
-            // Undoes step 4: the first three bytes XORed with the mask from b3.
             uint mask = (uint)((b3 & 0xF0) | (b3 >> 4));
             first3 ^= mask << 16 | mask << 8 | mask;
 
-            // Undoes step 3: all four bytes rotated right by 5.
             uint all4 = first3 << 8 | (uint)b3;
             all4 = (all4 << 5) | (all4 >> 27);
 
-            // Undoes step 2: each byte after the first is its index minus the one before, modulo the bank size.
             int i0 = (int)(all4 >> 24);
             int i1 = (i0 + (int)((all4 >> 16) & 0xFF)) % Bank.Length;
             int i2 = (i1 + (int)((all4 >> 8) & 0xFF)) % Bank.Length;
             int i3 = (i2 + (int)(all4 & 0xFF)) % Bank.Length;
 
-            // Undoes step 1: each index is a word's position in the bank.
             return new[] { Bank[i0], Bank[i1], Bank[i2], Bank[i3] };
         }
     }

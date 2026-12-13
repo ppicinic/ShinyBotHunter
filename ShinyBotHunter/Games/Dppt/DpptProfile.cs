@@ -5,7 +5,6 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    /// <summary>The Diamond/Pearl and Platinum profiles: they differ only in flavor, address table and tested revision.</summary>
     public static class DpptProfile
     {
         public static GameProfile CreateDp(PokemonMetadataService metadata) => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata,
