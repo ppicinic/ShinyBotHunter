@@ -13,13 +13,13 @@ It is one of the four choices of the **Static Encounter** action, `Slugma (Primo
 
 It runs in HeartGold and SoulSilver. The password, the egg, the walk to the street and the hatch were tested before the hunt became a Static Encounter choice. The walk in to Primo, the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator.
 
-**On SoulSilver the save has not been checked.** The values the bot reads during its save were read on HeartGold only. The bot presses the Save touch before it reads any of them, so if a SoulSilver value differs, the save stops partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+**On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the same save has run on SoulSilver after a wild catch, and this hunt's has not yet. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
 
 - a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
 - a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
 - a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
 
-None of this has been tried; it is what the code does, until SoulSilver is read.
+None of this has been tried; it is what the code does, until this hunt runs on SoulSilver.
 
 ## What does your save need?
 
@@ -156,7 +156,7 @@ The safe way back: with the bot idle, click **Cancel** on its entry once more. T
 **Do** look at the emulator, close anything on screen, and press **Run** again.
 
 **You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
-**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
+**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (120 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
 **Do** look at the emulator, close the save menu by hand if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
 
 **You see** "Primo gave no egg: this save already received the egg (FLAG_GOT_SLUGMA_EGG_FROM_PRIMO is set)."

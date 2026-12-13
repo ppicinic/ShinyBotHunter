@@ -131,6 +131,10 @@ No QA code had thrown a ball in HeartGold or SoulSilver. On 2026-12-12 a staged 
 - The battle outcome (`BS + 0x2420`) reads 4 only as the battle ends, after getter state 33; read at 33 it was still 0.
 - The `encounters` table's `PID` column is a signed int, so a PID above 0x7FFFFFFF reads negative there.
 
+### 3c. How long the write takes (open)
+
+The first save after a boot wrote for 15.6 to 17.5 s: 15.6 and 15.9 s on HeartGold, and 16.2 to 17.5 s in every `hgss-wild-catch-resume` run on both versions (reading 3a). Later saves in the same session wrote for 7.1 to 7.4 s, and one SoulSilver first save (pristine `qa-ss-route30`, reading 3a) for 7.2 s. That the game writes box data only when it has changed is suspected and not tested. The gate does not depend on it: `HgssStaticStart.WriteStale` (120 s) only bounds a write that never ends.
+
 ### 4. Back on the saved tile after a reset
 
 After save 22, the held reset (`H.Start.8:H.Select.8:H.L.8:H.R.8`) and three A presses to continue: map 158, (12, 12), facing up, field free, counter 22; A started Primo's script.
