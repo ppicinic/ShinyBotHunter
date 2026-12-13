@@ -10,10 +10,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// A bot with no emulator behind it. LaunchAsync finishes when the test says so, which is what
-    /// lets a test hold a launch open and see what a second caller does meanwhile.
-    /// </summary>
+    // A bot with no emulator behind it. LaunchAsync finishes when the test says so, so a test can hold a launch open
+    // and see what a second caller does meanwhile.
     public class FakeBot : IBot
     {
         private readonly Task launch;
@@ -45,7 +43,7 @@ namespace ShinyBotHunter.Tests
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
         public Func<Task> MacroDone { get; init; } = () => Task.CompletedTask;
 
-        // RunRepeatMacro as "RP:" + macro, ClearMacro as "clear". Written and read by the test's one async flow; no lock.
+        // RunRepeatMacro as "RP:" + macro, ClearMacro as "clear". Written and read by the test's one async flow.
         public List<string> Macros { get; } = new();
 
         public Task LaunchAsync() => launch;
@@ -91,7 +89,7 @@ namespace ShinyBotHunter.Tests
             return PartyReadError is { } error ? Task.FromException<byte[][]>(error) : Task.FromResult(PartyBlocks);
         }
 
-        /// <summary>When set, a party read fails with this instead of returning <see cref="PartyBlocks"/>.</summary>
+        // When set, a party read fails with this instead of returning PartyBlocks.
         public Exception? PartyReadError { get; set; }
         public int PartyReads { get; private set; }
 

@@ -2,17 +2,11 @@ using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Round-trips the Gen 3 structure: build one the way the game would, then assert the parser
-    /// recovers it. This is where the Gen 3 crypto is actually proven -- ApiHawk's validator mirrors
-    /// the same algorithm but cannot be tested here, since it targets net48 against BizHawk.
-    /// </summary>
+    // ApiHawk's validator mirrors this crypto but targets net48 against BizHawk, so the Gen 3 crypto is proven here.
     public class Gen3PokemonParserTests
     {
-        // Transcribed independently from pokebot-gen3's POKEMON_DATA_SUBSTRUCTS_ORDER, NOT copied
-        // from the parser. The pin test below compares the parser's table against this, which is the
-        // only defence that works here: a round trip shares the table with the decoder, so it passes
-        // with any permutation table -- including the wrong lexicographic one this file used to hold.
+        // Transcribed from pokebot-gen3's POKEMON_DATA_SUBSTRUCTS_ORDER, not copied from the parser: a round trip
+        // shares the table with the decoder and passes with any permutation, so only the pin test catches a wrong row.
         private static readonly int[][] ReferenceSubstructOrder =
         {
             new[] { 0, 1, 2, 3 }, new[] { 0, 1, 3, 2 }, new[] { 0, 2, 1, 3 }, new[] { 0, 3, 1, 2 },
@@ -23,10 +17,6 @@ namespace ShinyBotHunter.Tests
             new[] { 2, 1, 3, 0 }, new[] { 3, 1, 2, 0 }, new[] { 2, 3, 1, 0 }, new[] { 3, 2, 1, 0 },
         };
 
-        /// <summary>
-        /// Encodes a pokemon the way the game stores it: substructures filled in logical order, then
-        /// scrambled by PID % 24 and XORed with PID ^ OTID, with the checksum taken before scrambling.
-        /// </summary>
         private static byte[] Build(uint pid, uint otId, ushort internalSpecies, byte level = 5,
             ushort hp = 20, ushort maxHp = 20, uint ivs = 0, ushort move1 = 33, bool partySized = true, byte[]? pp = null)
         {
@@ -41,7 +31,6 @@ namespace ShinyBotHunter.Tests
             ushort checksum = 0;
             for (int i = 0; i < 48; i += 2) checksum += BitConverter.ToUInt16(logical, i);
 
-            // Scramble into stored order, which is the inverse of how the parser unscrambles.
             byte[] scrambled = new byte[48];
             int[] order = ReferenceSubstructOrder[pid % 24];
             for (int slot = 0; slot < 4; slot++)
@@ -73,7 +62,6 @@ namespace ShinyBotHunter.Tests
         
 
         [Theory]
-        // Every residue class picks a different substructure permutation, so this walks all 24.
         [InlineData(0u)]
         [InlineData(1u)]
         [InlineData(7u)]
@@ -95,10 +83,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void SubstructOrderMatchesThePokebotReferenceExactly()
         {
-            // The failure a wrong table produces is silent: the checksum sums all four blocks and is
-            // blind to their order, so whatever block lands in the Growth position is read as the
-            // species. Live, that logged a Nidorino (move 33, Tackle, read as species 33) and a run
-            // of species-0 mons (the zeroed EV block) in a Mudkip hunt.
+            // A wrong table fails silently: the checksum is blind to block order, so whatever block lands in Growth is
+            // read as the species (live: a Nidorino from move 33, Tackle, and species-0 mons from the zeroed EV block).
             var field = typeof(Gen3PokemonParser).GetField("SubstructOrder",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
             var actual = (int[][])field.GetValue(null)!;
@@ -114,8 +100,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ObservedNidorinoPidDecodesToTheChosenSpecies()
         {
-            // PID A705319E is class 22, one of the ten rows the old table had wrong; live it decoded a
-            // Mudkip as Nidorino. Mudkip is internal 283.
+            // PID A705319E is order 22, a row a lexicographic table gets wrong; live, a Mudkip (283) read as Nidorino.
             var mon = Gen3PokemonParser.Decode(Build(0xA705319E, 0x12345678, internalSpecies: 283))!;
 
             Assert.False(mon.IsCorrupt);
@@ -179,7 +164,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PartyRecordCarriesPp()
         {
-            // A non-zero key (pid ^ otId) and order 7 (pid % 24), so the Attacks block is neither in place nor in clear.
+            // A non-zero key (pid ^ otId) and order 7 (pid % 24): the Attacks block is neither in place nor in clear.
             var mon = Gen3PokemonParser.Decode(Build(0x12345607, 0x0BADF00D, 283, pp: [35, 0, 10, 5]))!;
 
             Assert.False(mon.IsCorrupt);
@@ -197,9 +182,8 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        // Every Hoenn species, internal index to National Dex, written out from pokeruby's
-        // include/constants/species.h (SPECIES_NAME paired with NATIONAL_DEX_NAME). Kept as its own
-        // copy of the header rather than read from the parser's table.
+        // Every Hoenn species, internal index to National Dex, from pokeruby's include/constants/species.h
+        // (SPECIES_NAME paired with NATIONAL_DEX_NAME); a copy of the header, not read from the parser's table.
         [InlineData(277, 252)] // Treecko
         [InlineData(278, 253)] // Grovyle
         [InlineData(279, 254)] // Sceptile

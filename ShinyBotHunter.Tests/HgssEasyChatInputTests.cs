@@ -110,9 +110,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Klutz, app.Words[0]);
         }
 
-        // #262's failed run: the grid A landed and the list took longer than the old 1.5 s gate, which pressed A again.
-        // The list opens 2 s after the A by the fake's own clock: past the 1 s gate, which the step byte passes on its first read,
-        // and inside the 3 s transition, which reads before it checks its clock, so no scheduler stall changes the outcome.
+        // The list opens 2 s after the A by the fake's clock: past the 1 s gate, which the step byte passes on its
+        // first read, inside the 3 s transition, which reads before checking its clock, so no scheduler stall matters.
         [Fact]
         public async Task LateScreenChangeIsNotPressedAgain()
         {
@@ -200,10 +199,8 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(app.Presses);
         }
 
-        // The easy-chat app as the research doc describes it, over placed memory, with the read count as its clock (a late list keeps wall time).
-        // An A writes its step (slots 4, grid 1, list 3; Confirm 1, then the question at + 0x2C) when pressed, and the
-        // screen changes a number of reads later, as the game's graphics tasks end. While the step is not 0, or a
-        // handler other than the question reading input is at + 0x2C, the game ignores every press (counted).
+        // The easy-chat app over placed memory, the read count as its clock. An A writes its step (slots 4, grid 1,
+        // list 3; Confirm 1); the screen changes reads later; while the step is not 0, presses are ignored (counted).
         private sealed class FakeEasyChatApp : ICommandClient, IMemoryClient
         {
             private const uint Fs = 0x02100000;

@@ -4,10 +4,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Places the bytes docs/research/rs-wild-encounter.md logged through one encounter at the pret addresses and checks
-    /// the screen read. The addresses are literals, so a wrong member in RsPointerService fails here.
-    /// </summary>
+    // The bytes docs/research/rs-wild-encounter.md logged through one encounter, at the pret addresses; the addresses
+    // are literals, so a wrong member in RsPointerService fails here.
     public class RsStateReaderTests
     {
         private const uint Lock = 0x030006A4;        // sLockFieldControls
@@ -180,7 +178,7 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(memory.PointerReads);
         }
 
-        // The flee path (rs-wild-speed): the bot's own reader keeps today's one request of seven blocks, whatever the screen.
+        // The flee path (rs-wild-speed): the bot's own reader keeps one request of seven blocks, whatever the screen.
         [Fact]
         public async Task FleeReaderSendsTodaysSevenBlocks()
         {
@@ -255,7 +253,6 @@ namespace ShinyBotHunter.Tests
             for (int i = 0; i < data.Length; i++) memory.Place((uint)(task + 8 + i * 2), BitConverter.GetBytes(data[i]));
         }
 
-        // A battle with the training values; callback 2 is the battle's unless a test says otherwise.
         private static FakeMemoryClient BattleMemory(uint controller = OtherController, ushort window = 0, uint callback2 = BattleMain,
             byte expGetter = 0, byte moveLearn = 0, byte levelUp = 0, uint script = 0)
         {
@@ -304,7 +301,7 @@ namespace ShinyBotHunter.Tests
             Assert.Single(battle.ChainReads);
         }
 
-        // The switch research, point 1 and S1 (b): the task is first read under CB2_InitPartyMenu with the fade off and
+        // Switch research point 1 and S1 (b): the task is first read under CB2_InitPartyMenu with the fade off and
         // data[3] still 0, so nothing more is read and the snapshot carries no cursor and no fade.
         [Fact]
         public async Task PartyScreen_BeforeCB2PartyMenuMain_NoCursorRead()
@@ -336,7 +333,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, snapshot.PartyMonIndex);
         }
 
-        // A game code with no per-game part has no CB2_PartyMenuMain, so the list never reads as taking keys.
         [Fact]
         public async Task PartyScreen_UnknownGameCode_NeverTakesKeys()
         {
@@ -404,8 +400,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(3, snapshot.PartyMonIndex);
         }
 
-        // Research R1: the tracker is stale at 1 after "Stop learning?", reads 4 then 0 after B, and the script is on the
-        // instruction after a printstring while a text waits; only the tracker at 1 with the script on a yes/no is a prompt.
+        // R1: the tracker is stale at 1 after "Stop learning?", reads 4 then 0 after B, and the script is on the
+        // instruction after a printstring while a text waits; only tracker 1 with the script on a yes/no is a prompt.
         [Theory]
         [InlineData("AXPE", 1, SapphireDelete, 0, GameScreen.BattleMoveLearnPrompt, 5)]
         [InlineData("AXPE", 1, SapphireStop, 0, GameScreen.BattleMoveLearnPrompt, 10)]
@@ -426,9 +422,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(question, snapshot.Question);
         }
 
-        // Research R1 and R4: the tracker is 2 while the battle fades out, 3 from the frame callback 2 changes, and still 3
-        // with the script on "Delete a move?" for 17 frames after callback 2 is the battle's again; a stale 3 has the script
-        // elsewhere.
+        // R1 and R4: the tracker is 2 as the battle fades out, 3 from the frame callback 2 changes, and 3 with the
+        // script on "Delete a move?" for 17 frames after callback 2 is the battle's again; a stale 3 is elsewhere.
         [Theory]
         [InlineData(3, SapphireDelete, SummaryCallback, GameScreen.OtherApp)]
         [InlineData(2, SapphireDelete, BattleMain, GameScreen.BattleTurn)]
@@ -442,7 +437,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, snapshot.Screen);
         }
 
-        // Research R4: the input task appears while the screen still fades, the fade ends, then A changes the task function.
+        // R4: the input task appears while the screen still fades, the fade ends, then A changes the task function.
         [Theory]
         [InlineData(0u, 0x80, 0, null, 1)]
         [InlineData(SummaryInput, 0xFF, 0, SummaryInput, 1)]
@@ -484,9 +479,8 @@ namespace ShinyBotHunter.Tests
             Assert.All(others, memory => Assert.Single(memory.ChainReads));
         }
 
-        // "Use next POKéMON?" (research "A battler faints: the readings", F1): the script pointer on the per-game yes/no, the
-        // controller PlayerBufferRunCommand, the window 0; the snapshot names the fainted slot. Round six, A: the box takes keys
-        // once gBattleCommunication[0] reads 1 (0 on the frame the pointer arrives, a stale 4 before).
+        // "Use next POKEMON?" (research "A battler faints: the readings", F1, round six A): the script on the game's
+        // yes/no, controller PlayerBufferRunCommand, window 0; it takes keys once gBattleCommunication[0] reads 1.
         private const uint PlayerBufferRunCommand = 0x0802C015;
         private const uint Communication = 0x02024D1E;    // gBattleCommunication
 
@@ -512,7 +506,7 @@ namespace ShinyBotHunter.Tests
             Assert.Single(memory.ChainReads);
         }
 
-        // The pointer on the prompt while the box is drawn (0) or before the byte is reset (a stale 4): a turn, no question.
+        // The pointer at the prompt while the box draws (0) or before the byte resets (a stale 4): a turn, no question.
         [Theory]
         [InlineData(0)]
         [InlineData(4)]
@@ -545,7 +539,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(BattleOutcome.Fled, snapshot.Outcome);
         }
 
-        // Ruby's pointer read on Sapphire, Sapphire's on Ruby, and either on a game code with no per-game part.
         [Theory]
         [InlineData("AXPE", 0x081D8CC6u)]
         [InlineData("AXVE", 0x081D8C56u)]
@@ -645,8 +638,8 @@ namespace ShinyBotHunter.Tests
             Assert.Single(memory.ChainReads);
         }
 
-        // Research R7: in the scene the battle script is a stale 0x081D8D78 and the tracker a stale 3; even a tracker and
-        // script that would be the battle's prompt or forget screen read as the scene.
+        // Research R7: in the scene the battle script is a stale 0x081D8D78 and the tracker a stale 3; even a tracker
+        // and script that would be the battle's prompt or forget screen read as the scene.
         [Theory]
         [InlineData(1, SapphireDelete, EvolutionCallback)]
         [InlineData(3, SapphireDelete, SummaryCallback)]
@@ -761,7 +754,6 @@ namespace ShinyBotHunter.Tests
         private const uint MenuWindow = 0x0202E91E;       // gMenuWindow + 0x16
         private const uint PokemonMenuCursor = 0x0202FFA8; // sPokeMenuCursorPos, then the count and 8 entries
 
-        // Out of battle under CB2_PartyMenuMain (Sapphire).
         private static FakeMemoryClient FieldPartyMemory(byte locked = 1)
         {
             FakeMemoryClient memory = Memory(locked: locked);
@@ -892,7 +884,7 @@ namespace ShinyBotHunter.Tests
             Assert.Single(memory.ChainReads);
         }
 
-        // Emulator round 1, 2026-11-21, issue #485: on the frame the task is listed data[0] reads 0 and a press is dropped.
+        // On the frame the task is listed, data[0] reads 0 and a press is dropped (emulator round 1, 2026-11-21).
         [Fact]
         public async Task StartMenu_TaskOnItsFirstFrame_IsNotTheStartMenu()
         {

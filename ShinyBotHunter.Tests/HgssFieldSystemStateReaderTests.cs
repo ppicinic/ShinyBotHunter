@@ -162,7 +162,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new GameSnapshot(GameScreen.FieldTask, null, null, null, HealAnimation), snapshot);
         }
 
-        // The idle menu, then the two states while it returns from the party app (#370).
+        // The idle menu, then the two states while it returns from the party app.
         [Theory]
         [InlineData(3)]
         [InlineData(0x0F)]
@@ -188,8 +188,8 @@ namespace ShinyBotHunter.Tests
             Assert.Null(snapshot.StartMenuState);
         }
 
-        // The start menu's block is read on every snapshot; on any other screen nothing it returns changes the snapshot
-        // (#370). On the free field it is always NullPointer: it hops through the taskman word the free field needs at 0.
+        // The start menu's block is read on every snapshot; on any other screen what it returns changes nothing. On
+        // the free field it is always NullPointer: it hops through the taskman word the free field needs at 0.
         [Theory]
         [InlineData("FieldFree", 0u, ChainBlockStatus.NullPointer)]
         [InlineData("ScriptTask", 0u, ChainBlockStatus.NullPointer)]
@@ -204,7 +204,7 @@ namespace ShinyBotHunter.Tests
             {
                 "FieldFree" => (Memory(env: env, startMenuState: 0xBEEF),
                     new GameSnapshot(GameScreen.FieldFree, null, null, null, null)),
-                // With the environment NULL the script is Transitioning, as before the block.
+                // With the environment NULL the script is Transitioning.
                 "ScriptTask" => (Memory(taskman: Taskman, taskFunction: RunScripts, env: env, scriptId: 2003,
                         scriptCtx0: ScriptCtx0, mode0: 2, native0: Printing, startMenuState: 0xBEEF),
                     env == 0
@@ -269,7 +269,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0x12345678u, snapshot.AppInit);
         }
 
-        // research/sinjoh-static.md, "The summary screen": the summary and the context menu differ only by the init function.
+        // sinjoh-static.md, "The summary screen": the summary and the context menu differ only by the init function.
         [Theory]
         [InlineData(0x02078E31u, 1)]
         [InlineData(0x02078E31u, 2)]
@@ -412,7 +412,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new GameSnapshot(GameScreen.FieldTask, null, 2003, null, RunScripts, Printing), otherSlot);
         }
 
-        // The question above the battle's Yes/No menu, drawing, then gone.
         [Theory]
         [InlineData(PrinterTask, 0)]
         [InlineData(0u, null)]
@@ -426,7 +425,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(snapshot.TextCursor);
         }
 
-        // "What will X do?" above the battle menu, drawing, then gone.
         [Theory]
         [InlineData(PrinterTask, 0)]
         [InlineData(0u, null)]
@@ -439,7 +437,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(snapshot.TextCursor);
         }
 
-        // The current character beside the printer at the arrow on every screen that carries the printer; null while it draws.
+        // The current character beside the printer at the arrow on every screen with the printer; null while it draws.
         [Theory]
         [InlineData("Evolution", 2, 0x022A7966u)]
         [InlineData("Evolution", 0, null)]
@@ -700,12 +698,12 @@ namespace ShinyBotHunter.Tests
             Assert.True(count <= ApiHawkMaxChainBlocks);
         }
 
-        // Where the save data and its roamer section sit in the decision read's tests; the offset is the research round's.
+        // Where the save data and its roamer section sit in the decision read's tests; the offset is the research's.
         private const uint SaveData = 0x02200000;
         private const uint RoamerOffset = 0x68A4;
 
-        // The decision read's memory: the clock, and the section table with the roamer entry at index 21 (entry n has id n,
-        // unplaced entries read id 0). saveData 0 leaves FS + 0x0C NULL; fs 0 is the title screen.
+        // The decision read's memory: the clock, and the section table with the roamer entry at index 21 (entry n has
+        // id n, unplaced entries read id 0). saveData 0 leaves FS + 0x0C NULL; fs 0 is the title screen.
         private static FakeMemoryClient DecisionMemory(uint weekday = 5, uint hour = 20, uint fs = Fs, uint saveData = SaveData, byte repelSteps = 150)
         {
             FakeMemoryClient memory = new();
@@ -780,8 +778,8 @@ namespace ShinyBotHunter.Tests
             });
         }
 
-        // FS + 0x0C NULL, then on the title screen the anchor itself NULL: no Repel steps, the clock still read, and the
-        // table asked for again until the save is there.
+        // FS + 0x0C NULL, then on the title screen the anchor itself NULL: no Repel steps, the clock still read, and
+        // the table asked for again until the save is there.
         [Theory]
         [InlineData(Fs, 0u)]
         [InlineData(0u, SaveData)]

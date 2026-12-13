@@ -3,10 +3,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins the DPPt SaveRAM reading against the general blocks of the two spike saves, each put at
-    /// 0x40000 in a 512KB image filled with 0xFF, which is how a first save leaves the file.
-    /// </summary>
+    // The general blocks of the two spike saves, each at 0x40000 in a 512KB image filled with 0xFF, which is how a
+    // first save leaves the file.
     public class DpptSaveFileTests
     {
         private const int SecondCopy = 0x40000;
@@ -81,8 +79,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(("Spike", 1u), (older!.TrainerName, older.Counters.Save));
         }
 
-        // The two footers of a file saved three times on the emulator (task #781, "The save after a shiny"): the save
-        // counter stays 1 and the block counter rises, (1, 2) in the copy at 0 and (1, 3) at 0x40000.
+        // The two footers of a file saved three times on the emulator (research doc, "The save after a shiny"): the
+        // save counter stays 1 and the block counter rises, (1, 2) in the copy at 0 and (1, 3) at 0x40000.
         [Theory]
         [InlineData(GameFlavor.DP,
             "01 00 00 00 02 00 00 00 00 c1 00 00 23 06 06 20 00 00 d2 3c", "01 00 00 00 03 00 00 00 00 c1 00 00 23 06 06 20 00 00 c8 2e")]

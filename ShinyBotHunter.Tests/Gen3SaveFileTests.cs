@@ -2,13 +2,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins the SaveRAM parsing the hunt uses to refuse a duplicated trainer.
-    ///
-    /// Getting the live block wrong is the failure that matters: the game alternates between two
-    /// save blocks, so reading the stale one reports the trainer a save used to have and lets a
-    /// genuine duplicate through, or rejects a save that was fine.
-    /// </summary>
+    // The game alternates between two save blocks, so reading the stale one reports the trainer an older save had and
+    // lets a genuine duplicate through, or rejects a save that was fine.
     public class Gen3SaveFileTests
     {
         private const int SectionSize = 4096;
@@ -16,7 +11,6 @@ namespace ShinyBotHunter.Tests
         private const uint Signature = 0x08012025;
         private const int TrainerIdOffset = 0x0A;
 
-        /// <summary>A 128KB flash image with section 0 written into each block at the given counters.</summary>
         private static byte[] Save((ushort trainerId, uint counter)? blockA, (ushort trainerId, uint counter)? blockB)
         {
             var save = new byte[128 * 1024];
@@ -40,12 +34,8 @@ namespace ShinyBotHunter.Tests
         private static readonly int[] SectionDataSizes =
             [0xF2C, 0xF80, 0xF80, 0xF80, 0xF08, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0x7D0];
 
-        /// <summary>
-        /// A 128KB flash image the way a hunt save looks after two saves: both blocks hold all 14 signed
-        /// sections with valid checksums, block A at counter 2 and block B (live) at 3, each block with
-        /// the Pokedex flag set and one party member. Sections are rotated on disk and their data is a
-        /// pattern that differs per block, so a wrong data size or a stale block gives a different answer.
-        /// </summary>
+        // A hunt save after two saves: both blocks hold 14 valid sections, A at counter 2 and B (live) at 3; sections
+        // are rotated and data differs per block, so a wrong data size or a stale block gives a different answer.
         internal static byte[] CompleteSave()
         {
             var save = new byte[128 * 1024];
@@ -70,7 +60,6 @@ namespace ShinyBotHunter.Tests
             return save;
         }
 
-        /// <summary>The offset of the section with this footer id in the block.</summary>
         internal static int Section(byte[] save, int block, int id)
         {
             for (int i = 0; i < 14; i++)
@@ -84,7 +73,7 @@ namespace ShinyBotHunter.Tests
             throw new InvalidOperationException($"No section {id} in block 0x{block:X4}.");
         }
 
-        /// <summary>The Gen 3 checksum of the section at <paramref name="start"/>: its data words summed, the halves folded.</summary>
+        // The Gen 3 checksum: the section's data words summed, the halves folded.
         private static ushort Checksum(byte[] save, int start)
         {
             int id = BitConverter.ToUInt16(save, start + FooterOffset);
@@ -96,7 +85,6 @@ namespace ShinyBotHunter.Tests
             return (ushort)((sum >> 16) + (sum & 0xFFFF));
         }
 
-        /// <summary>Writes the checksum of every section of the block into its footer, after an edit.</summary>
         internal static void Resign(byte[] save, int block)
         {
             for (int i = 0; i < 14; i++)
@@ -125,9 +113,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PrefersTheBlockWithTheHigherCounter()
         {
-            // Second block is newer, so its trainer is the live one.
             Assert.Equal((ushort)19231, Gen3SaveFile.ReadTrainerId(Save((23592, 4), (19231, 5))));
-            // ...and the same holds when the newer block is the first one.
             Assert.Equal((ushort)23592, Gen3SaveFile.ReadTrainerId(Save((23592, 9), (19231, 8))));
         }
 
@@ -205,7 +191,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ReadsTheWishmakerSeedFromTheFirstBlock()
         {
-            // Block B is live (counter 3 against 2), but the seed comes from the first block.
             byte[] save = CompleteSave();
             ushort firstBlock = Checksum(save, Section(save, 0x0000, 0));
             Assert.NotEqual(Checksum(save, Section(save, 0xE000, 0)), firstBlock);

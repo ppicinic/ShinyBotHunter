@@ -3,14 +3,6 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins how display slots become window positions.
-    ///
-    /// The row count used to be a hard-coded 2 in both launchers, which suits the DS window but
-    /// spread the GBA budget of 36 across 18 columns -- most of them off the side of the screen. Now
-    /// that it is configuration, the arithmetic is worth holding still, and the configuration is
-    /// worth checking for the missing console key that would only surface as a failed launch.
-    /// </summary>
     public class EmulatorGridTests
     {
         [Theory]

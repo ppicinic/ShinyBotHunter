@@ -3,10 +3,8 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The launch/shutdown gate. No sleeps: a held lock is the disposable the test has not yet
-    /// disposed, "blocked" is an incomplete task, and every await after a release has a 5 s hang guard.
-    /// </summary>
+    // No sleeps: a held lock is the disposable the test has not yet disposed, "blocked" is an incomplete task, and
+    // every await after a release has a 5 s hang guard.
     public class BizHawkReaderWriterLockTests
     {
         private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(5);
