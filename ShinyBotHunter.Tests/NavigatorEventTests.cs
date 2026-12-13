@@ -2,6 +2,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
@@ -773,6 +774,79 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["clear"], bot.Macros);
             Assert.Empty(state.TilePenalties);
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        private sealed class HpStatusPidParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => new PokemonData
+            {
+                HP = BitConverter.ToUInt16(raw, 0),
+                MaxHP = BitConverter.ToUInt16(raw, 2),
+                Level = raw[4],
+                Status = raw[5],
+                PID = BitConverter.ToUInt32(raw, 6),
+            };
+        }
+
+        private static byte[] Member(ushort hp, byte status) => [.. BitConverter.GetBytes(hp), .. BitConverter.GetBytes((ushort)30), 10, status, .. BitConverter.GetBytes(1u)];
+
+        private sealed class PoisonWalk
+        {
+            private readonly FakeMemoryClient memory;
+            private int segments;
+            private int scriptReads;
+
+            public PoisonWalk(FakeMemoryClient memory)
+            {
+                this.memory = memory;
+                GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+                GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new HpStatusPidParser(), hgss.BattleParser,
+                    hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
+                    createNavigatorEvent: hgss.CreateNavigatorEvent);
+                Bot = new FakeBot(Task.CompletedTask, profile)
+                {
+                    State = new FuncReader(Read),
+                    Overworld = new HgssOverworldReader(memory, Table),
+                    Pressed = Pressed,
+                    MacroDone = HeldUntilTheClear,
+                    PartyBlocks = [Member(6, 0x08)],
+                };
+            }
+
+            public FakeBot Bot { get; }
+            public List<string> Presses { get; } = [];
+
+            private void Pressed(string macro)
+            {
+                Presses.Add(macro);
+                segments++;
+                if (segments == 1)
+                    Bot.PartyBlocks = [Member(1, 0)];
+                else
+                    MoveTo(memory, 474, 292);
+            }
+
+            private Task HeldUntilTheClear() => Bot.Macros.Count > 0 ? Task.CompletedTask : new TaskCompletionSource().Task;
+
+            private GameSnapshot Read()
+                => Bot.Macros.Count == 0 || segments > 1 || scriptReads++ > 0 ? Free : Script(null, Table.SurvivePoisoningScript);
+        }
+
+        [Fact]
+        public async Task WalkClearsAConfirmedPoisonEventThenWalksTheSegmentAgain()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            PoisonWalk walk = new(memory);
+            FakeBot bot = walk.Bot;
+            GameState state = Returning(bot, (474, 294), (474, 292));
+
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([Segment(bot, 474, 294, 474, 292), Segment(bot, 474, 294, 474, 292)], walk.Presses);
+            Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal(6, bot.PartyReads);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Equal(((short)474, (short)292), await bot.Overworld.GetPositionAsync(CancellationToken.None));
         }
 
         private const string TrainerSentence = "A trainer battle started on R32.";
