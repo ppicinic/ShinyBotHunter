@@ -5,20 +5,17 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // One headbutt per call (docs/specs/headbutt-encounter.md): back to the start tile facing the tree, A, check that
-    // the tree's script started, press through it until a battle or the field is free again. Holds no state between
-    // cycles; the return macros are cached on GameState.EncounterMacros. Every stop parks in Waiting with
-    // the reason logged, as SpinEncounterEvent parks on a stale-timeout.
+    // Holds no state between cycles; the return macros are cached on GameState.EncounterMacros.
     public class HeadbuttEncounterEvent : AbstractBotEvent<bool>
     {
-        // FR-6: a script has to start within 3 s of the A.
+        // A script has to start within 3 s of the A.
         private static readonly TimeSpan PressConfirm = TimeSpan.FromSeconds(1);
         private const int StartAttempts = 3;
         private const int CloseAttempts = 20;
         // As the heal's press loop.
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
-        // The return macro is one step and a turn, well under a second. A step into something that blocks it holds the
-        // direction forever, so the macro is cleared once nothing has changed for this long.
+        // The return macro is one step and a turn, well under a second. A blocked step holds the direction forever, so
+        // the macro is cleared once nothing has changed for this long.
         private static readonly TimeSpan ReturnStale = TimeSpan.FromSeconds(3);
 
         private const string PressA = "T.A;W.20";
@@ -49,11 +46,9 @@ namespace ShinyBotHunter.BotEvents
             return park is null;
         }
 
-        // Ends the script loop once the screen has left the field for a battle, or the field is free with no battle.
         internal static bool LeftTheScript(GameSnapshot s) => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp);
 
-        // One cycle. Returns null when a battle started (Encountering swapped for BattleStart), otherwise the reason
-        // the event parked in Waiting.
+        // Null when a battle started, otherwise the reason the event parked in Waiting.
         internal static async Task<string?> RunCycleAsync(
             GameState state, IGameStateReader game, IOverworldReader overworld, HgssPointerService addresses,
             Func<string, Task> run, Action clear, ILogger logger, CancellationToken ct)
@@ -110,8 +105,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // Puts the player back on the start tile facing the tree (FR-9). Result is none, cached, or built or rebuilt
-        // with the tile and facing the macro was built from;
         // Stop is set, with the position, when the player is not one step from the start or two macros missed.
         internal static async Task<(string Result, string? Stop)> ReturnToTreeAsync(
             GameState state, IGameStateReader game, IOverworldReader overworld, HgssPointerService addresses,
@@ -123,7 +116,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 return ("none", null);
             }
-            // A swap only lands on a tile beside the start (research/headbutt.md, "The swap").
+            // A swap only lands on a tile beside the start (headbutt.md, "The swap").
             if (Math.Abs(x - state.StartX) + Math.Abs(y - state.StartY) > 1)
             {
                 return ("", $"The player is at ({x}, {y}) facing {facing}, more than one step from the start tile ({state.StartX}, {state.StartY}); that is not a swap.");
@@ -159,8 +152,7 @@ namespace ShinyBotHunter.BotEvents
             return (rebuilt, $"The return to the tree missed twice; the player is at ({x}, {y}) facing {facing}, not ({state.StartX}, {state.StartY}) facing {state.StartFacing}.");
         }
 
-        // Races the macro against a stale watch, as NavigatorEvent.ExecuteSegmentMacroAsync races its walk: on the stale
-        // the macro is cleared and waited out, and the caller's position check counts it as a miss.
+        // On the stale the macro is cleared and waited out, and the caller's position check counts it as a miss.
         private static async Task RunReturnMacroAsync(IGameStateReader game, Func<string, Task> run, Action clear, string macro, ILogger logger, CancellationToken ct)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

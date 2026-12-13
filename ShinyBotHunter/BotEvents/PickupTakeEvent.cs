@@ -7,10 +7,7 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // One Pickup visit after every decision (docs/specs/pickup-mode.md, FR-6 and FR-7): from the field free, X, POKéMON,
-    // then, with the slots read at the list, per held slot the slot, ITEM, TAKE and A, then CANCEL back to the field free. Every press is confirmed by the next snapshot on
-    // app.state, partyMonIndex or the printer; nothing is retried. Every stop clears the macro and parks in Waiting with
-    // the reason logged, as HeadbuttEncounterEvent parks.
+    // Every press is confirmed by the next snapshot on app.state, partyMonIndex or the printer; nothing is retried.
     public class PickupTakeEvent : AbstractBotEvent<bool>
     {
         private readonly IBot bot;
@@ -40,8 +37,7 @@ namespace ShinyBotHunter.BotEvents
             return park is null;
         }
 
-        // The visit. Returns null when every Pickup member is empty-handed afterwards, with the
-        // state stack untouched, otherwise the reason the event parked in Waiting.
+        // Null when every Pickup member is empty-handed afterwards, otherwise the reason the event parked in Waiting.
         internal static async Task<string?> TakeAsync(
             GameState state, IGameStateReader game, HgssPointerService addresses, PickupConfig config, Func<string, Task> run, Action clear, Func<Task<PokemonState>> readParty,
             Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName, ILogger logger, CancellationToken ct)
@@ -84,7 +80,7 @@ namespace ShinyBotHunter.BotEvents
                 foreach (int i in slots)
                 {
                     PokemonData member = party.PartyPokemon[i]!;
-                    // Mail shows Mail where Item is (non-goal); left held, it is the still-holds stop below.
+                    // Mail shows Mail where Item is; left held, it is the still-holds stop below.
                     if (ItemIdIsMail(member.HeldItem))
                     {
                         logger.LogInformation("[Pickup] slot {Slot} ({Name}) holds mail, item {Item}; not visited", i + 1, member.Name, member.HeldItem);
@@ -133,7 +129,6 @@ namespace ShinyBotHunter.BotEvents
         // ItemIdIsMail, pokeheartgold src/item.c: ITEM_GRASS_MAIL (137) to ITEM_BRICK_MAIL (148).
         private static bool ItemIdIsMail(ushort item) => item is >= 137 and <= 148;
 
-        // After the menu input-ready gap.
         private static string Touch(int[] xy) => $"{GameStateWait.MenuWait}S.{xy[0]}.{xy[1]}.3";
 
         private static TimeSpan Stale(int ms) => TimeSpan.FromMilliseconds(ms);

@@ -13,13 +13,11 @@ namespace ShinyBotHunter.BotEvents
     {
         internal const string OffTheRunLine = "The player is off the run line.";
 
-        // FR-9; init so a test can shorten it.
         internal TimeSpan NoBattleWithin { get; init; } = TimeSpan.FromSeconds(15);
 
-        // The profile's SeekLockHandOff, set where the orchestrator builds the encounter (SpinEncounterEvent.SeekAsync).
+        // The profile's SeekLockHandOff, set where the orchestrator builds the encounter.
         internal TimeSpan? LockedHandOff { get; init; }
 
-        // The Repel message's waits and its A (CloseRepelMessageAsync); init so a test can shorten them.
         internal TimeSpan RepelStale { get; init; } = TimeSpan.FromSeconds(20);
         internal TimeSpan RepelPressConfirm { get; init; } = TimeSpan.FromSeconds(1);
         private const int RepelPressAttempts = 3;
@@ -41,7 +39,7 @@ namespace ShinyBotHunter.BotEvents
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            // M holds its direction until the coordinate equals the end of the line, so from outside the line it holds for ever.
+            // M holds its direction until the coordinate equals the line's end, so from off the line it holds for ever.
             (short X, short Y) tile = await bot.Overworld.GetPositionAsync(cancellationToken);
             if (OffTheLine(param, state.StartX, state.StartY, tile) is { } stop)
             {
@@ -56,7 +54,7 @@ namespace ShinyBotHunter.BotEvents
             }
 
             logger.LogInformation("[Run] from ({X}, {Y}) macro={Macro}", tile.X, tile.Y, state.EncounterMacros["Run"]);
-            // On HGSS the seek stops at "Repel's effect wore off..." (FR-29), which waits for A with no battle to follow it.
+            // On HGSS the seek stops at "Repel's effect wore off...", which waits for A with no battle to follow it.
             HgssPointerService? hgss = addresses as HgssPointerService;
             Func<GameSnapshot, bool>? repelMessage = hgss is null ? null : s => IsRepelMessage(s, hgss);
             while (true)
@@ -102,9 +100,8 @@ namespace ShinyBotHunter.BotEvents
                     // RunMacro's coordinates are absolute, so the line resumes from wherever the message stopped it.
                     continue;
                 }
-                // On RS (FR-29) the seek's lock hand-off is where "REPEL's effect wore off..." is seen. The seek's clear has
-                // released the Run macro's held B, and a new B would close the box ungated, so nothing but the gated A is
-                // sent until the field is free.
+                // On RS the seek's lock hand-off is where "REPEL's effect wore off..." is seen. The clear released the
+                // held B, and a new B would close the box ungated, so only the gated A is sent until the field is free.
                 if (at.Screen == GameScreen.FieldTask && addresses is RsPointerService { WaitForAorBPress: not null, RepelWoreOffReturn: not null } rs)
                 {
                     RsScriptRead script = await ReadRsScriptAsync(bot, rs, cancellationToken);
@@ -131,10 +128,8 @@ namespace ShinyBotHunter.BotEvents
         internal static bool IsRepelMessage(GameSnapshot s, HgssPointerService hgss)
             => s.Screen == GameScreen.FieldTask && s.Script == hgss.RepelMessageScript;
 
-        // Rule 16, from docs/research/milestone-builder.md R5: the message waits in WaitABPressNative in context 0 with no
-        // printer, and one A takes ctx.mode 2 to 1, so the snapshot leaves that native. The A is sent only there; a snapshot
-        // still waiting there after pressConfirm shows the press was dropped, and only then is it sent again. Every wait
-        // throws, naming the snapshot it saw, when that snapshot stays unchanged for stale.
+        // One A at WaitABPressNative takes ctx.mode 2 to 1 (milestone-builder.md R5); a snapshot still waiting there
+        // after pressConfirm shows the press was dropped, and only then is it sent again.
         internal static async Task CloseRepelMessageAsync(IBot bot, HgssPointerService hgss, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
         {
             IGameStateReader game = bot.State;
@@ -151,8 +146,8 @@ namespace ShinyBotHunter.BotEvents
             logger.LogInformation("[Repel] Repel's effect wore off: closed with {Presses} A, confirmed by {Taken}", presses, taken);
         }
 
-        // One request of two blocks: FieldControlsLock, and the script context's stack depth (+ 0), mode (+ 1), native (+ 4)
-        // and stack[0] (+ 0xC). Both are absolute IWRAM, which always reads.
+        // FieldControlsLock, and the script context's stack depth (+ 0), mode (+ 1), native (+ 4) and stack[0] (+ 0xC).
+        // Both are absolute IWRAM, which always reads.
         private static async Task<RsScriptRead> ReadRsScriptAsync(IBot bot, RsPointerService rs, CancellationToken ct)
         {
             ChainBlockResult[] blocks = await bot.ReadChainBlocksAsync([new(rs.FieldControlsLock, [], 1), new(rs.ScriptContext, [], 16)], ct: ct);
@@ -165,11 +160,8 @@ namespace ShinyBotHunter.BotEvents
 
         private static string Describe(RsScriptRead s) => $"lock {s.Lock}, mode {s.Mode}, native 0x{s.Native:X8}, depth {s.Depth}, stack[0] 0x{s.Stack0:X8}";
 
-        // Rule 16, from docs/research/milestone-builder.md "The Repel message on Ruby and Sapphire": the box waits for A at
-        // lock 1, mode 2 and native WaitForAorBPress, and an A before that is eaten. One A takes mode 2 to 1 and the lock
-        // reads 0 a frame later. A read still at the wait pressConfirm after the A shows it was dropped, and only then is
-        // it sent again; any other read gets no second press. Every wait ends when its read has stayed unchanged for its
-        // stale. Returns null once the field is free, else the sentence naming what was waited for and the last read.
+        // An A before lock 1, mode 2 and WaitForAorBPress is eaten; the lock reads 0 a frame after one taken. A read
+        // still at the wait pressConfirm after the A shows it was dropped; any other read gets no second press.
         private static async Task<string?> CloseRsRepelMessageAsync(IBot bot, RsPointerService rs, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
         {
             Func<RsScriptRead, bool> waitingForA = s => IsRsRepelMessage(s, rs) && s.Lock == 1 && s.Mode == 2 && s.Native == rs.WaitForAorBPress;
@@ -207,9 +199,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // Up then Down, or Right then Left, on both games. RunHold (RS) is joined to the first move with ":" so the move
-        // is checked on the frame it starts; as a step of its own it overshoots (docs/research/rs-wild-encounter.md,
-        // "The Run macro's first frame").
+        // RunHold (RS) is joined to the first move with ":" so the move is checked on the frame it starts; as a step of
+        // its own it overshoots (rs-wild-encounter.md, "The Run macro's first frame").
         internal static string RunMacro(IPointerService addresses, GameFlavor flavor, EncounterParams param, int x, int y)
         {
             string hold = MacroRegistry.Instance.TryGetMacro(flavor, "RunHold", out string? runHold) ? ":" + runHold : "";
