@@ -1,10 +1,5 @@
 ﻿namespace ShinyBotHunter.Emulators
 {
-    /// <summary>
-    /// Base for the HTTP-based emulator clients. Holds a shared <see cref="HttpClient"/>
-    /// pointed at the server's loopback base URL and provides retry helpers so a transient
-    /// failure (e.g. the emulator briefly unavailable) does not abort a request.
-    /// </summary>
     public abstract class BizHawkClientBase : IAsyncDisposable
     {
         // Not readonly: a bot can be launched, disposed and launched again -- creating a save uses
@@ -41,10 +36,8 @@
 
         public void Connect()
         {
-            // HTTP is connectionless, so there is nothing to establish up front -- except after a
-            // dispose, which tears down the HttpClient for good. Reconnecting has to build a new one
-            // or every later request throws ObjectDisposedException, which reads as the emulator
-            // being unreachable rather than as the client having been thrown away.
+            // A dispose tears down the HttpClient for good: reconnecting builds a new one, or every later
+            // request throws ObjectDisposedException, which reads as the emulator being unreachable.
             if (_disposed)
             {
                 _http = NewClient();

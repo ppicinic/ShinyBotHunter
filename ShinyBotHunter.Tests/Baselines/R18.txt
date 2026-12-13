@@ -1,13 +1,8 @@
 AdminService.cs 6
 BattleOrchestratorEvent.cs 5
-BizHawkApiHawkLauncher.cs 4
-BizHawkCommandClient.cs 5
-BizHawkMemoryClient.cs 1
 BotEventRunner.cs 1
 BotService.cs 48
 ChainedOrchestratorEvent.cs 1
-DolphinGbaWindow.cs 1
-DolphinPad.cs 1
 DpptNewGame.cs 1
 DpptSaveFile.cs 1
 DpptSaveFileTests.cs 1
@@ -42,7 +37,6 @@ HgssStaticStart.cs 9
 HgssTogepiEggEvent.cs 7
 HuntPlanRunTests.cs 10
 HuntPlanTests.cs 4
-ICommandClient.cs 2
 IElectronClient.cs 3
 LocationService.cs 1
 MilestoneAnchorTests.cs 23

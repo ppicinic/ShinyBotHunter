@@ -13,8 +13,6 @@
 
         public void Release(string button);
 
-        // ── Macros ────────────────────────────────────────────────────────────────
-
         public void RunMacroString(string macro);
 
         public void RunRepeatMacro(string macro);
@@ -25,17 +23,14 @@
         public Task WaitForMacroAsync(CancellationToken ct = default);
         Task FlushSave(CancellationToken ct = default);
 
-        // -- Macro recording (dev only) --------------------------------------------
         // While recording, the emulator stops applying bot input entirely so a human can play
-        // and have every frame captured. Only supported by the ApiHawk command server.
-
-        /// <summary>Begin capturing per-frame input. Clears any running macro.</summary>
+        // and have every frame captured. Starting clears any running macro.
         Task StartRecordingAsync(CancellationToken ct = default);
 
-        /// <summary>Stop capturing and return the raw run-length-encoded frame text.</summary>
+        // Returns the raw run-length-encoded frame text.
         Task<string> StopRecordingAsync(CancellationToken ct = default);
 
-        /// <summary>Raw status line: <c>recording|runs|frames</c>.</summary>
+        // Raw status line: recording|runs|frames.
         Task<string> GetRecordingStatusAsync(CancellationToken ct = default);
     }
 }
