@@ -148,6 +148,8 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 978 | #974 | none (readings only, EmuHawk direct): `static-encounter-milestones.md` reading 7 | 13 cold boots and 26 resets for the HGSS title gate; 15 launches for the first answered read; 5 new-game saves; 20 relaunches | The relaunch exits were kills, not graceful closes |
 | 980 | #979 part A | `hgss-static-shiny`, `hgss-static-dialga`, `hgss-static-anchor-walk`, `hgss-primo-egg-shiny`, `hgss-plan-primo`, `hgss-primo-egg-hatch` | all pass on `c17abbb` (4.5, 8.2, 4.7, 15.4, 14.5, 30.2 min) | |
 | 981 | #979 part B | `hgss-poison-walk`, `rs-wild-catch-resume`, `dppt-starter-cycle` (pt), `dppt-starter-newsave` (p), `rs-starter`, `hgss-starter-fault` | all pass on `b35c781` (1.5, 2.0, 36.9, 15.0, 7.6, 12.2 min); `rs-wild-catch-resume` failed once first, in the harness's arming step after the first encounter, and passed on the rerun of the same commit | Launch + Continue on Diamond and Pearl has no run |
+| 985 | #983 | `rs-wild-catch-resume` with `QA_START_MENU=open`, `hgss-wild-catch-resume` hg, `hgss-static-dialga`, `hgss-heal-variants` lead-fainted, `hgss-primo-egg-shiny` | all pass on `ec4bfc0` (2.3, 3.0, 8.3, 1.6, 15.4 min) | The headbutt scenarios, whose reader now drops a partial last line, were not run |
+| 984 | #982 | `hgss-wild-catch-resume` hg, `hgss-static-shiny`, `hgss-poison-walk` on `fce1c50`; `rs-wild-catch-resume` and `hgss-wild-catch-resume` hg with `QA_START_MENU=open`, `rs-wild-catch-resume`, `hgss-starter-fault` on `0f635b99` | all pass (3.0, 4.5, 1.5; 2.2, 3.1, 2.0, 12.1 min); on `fce1c50` `rs-wild-catch-resume` open failed at the `warn:` header assertion, which `0f635b99` changed to read the entry's level and category | Production mode has no emulator run, only `LoggingTests` |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -225,7 +227,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - **Flush.** Each line is opened, appended and closed before `Log` returns, under one lock. A crash, `taskkill /F` or QA's `killTree` loses no logged line; only a power cut can lose the OS cache. The date is read per line, so the file rolls at midnight. The console provider writes from a queue and can lose its last lines on a crash.
 - **A failed append does not throw into the caller** (orchestrator ruling on PR 984): a locked file or a deleted folder (`IOException`, `UnauthorizedAccessException`) is reported once per failure streak as a JSON error line through a console logger of the provider's own, and the hunt keeps running, so a hunt holding a caught or shiny Pokemon is never faulted by its log file.
 - Logging is configured in `MainAsync` only, never in `CreateServices`, so `ServiceRegistrationTests` writes no file.
-- The existing `ILogger` lines are JSON from this merge on. One QA matcher reads one of them, the catch-save stop sentence (`hgss-wild-catch-resume.spec.ts`, `rs-wild-catch-resume.spec.ts`); it relies on the shared `backendLog` reader of #983, which reads plain and JSON lines.
+- The existing `ILogger` lines are JSON from this merge on. One QA matcher reads one of them, the catch-save stop sentence (`hgss-wild-catch-resume.spec.ts`, `rs-wild-catch-resume.spec.ts`); its text is read through the shared `backendLog` reader of #983 and its level and category through `backendEntries`, added with this task, which reads plain and JSON lines.
 
 ### 2.7b convention
 
@@ -246,6 +248,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 ## Open
 
+- `dashboard-alive` fails at its sprite-file check (no sprite files in Recent) on `main` (`469c896`), on the feature tip and on PR 984 alike, 2026-12-13. Not from this phase; the cause is not found. `PokemonDashboard/public/Animated/Default` is empty or absent in the main checkout, which may be it.
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
 - The five QA saves are built (PKHeX, 2026-12-11; hashes on #917). Four load and pass (PR 939). `qa-route33-evolve-learn` and the three specs that need the operator's Discord click (`evolve-learn`, `evolve-learn-replace`, `train-replace`) wait for a run with the owner present; `hgss-static-refusals` and `hgss-primo-egg-refusals` are restaged (PR 946), so no spec names `Pokemon HeartGold` for an unattended run any more.
 - A cancel with the Discord move question open does not complete (`hgss-route33-train`, PR 928's run). The owner ruled it a non-case on 2026-12-11: the operator never cancels there. #935 is closed as not planned and nothing changes in the code; no scenario cancels while the question is open.
