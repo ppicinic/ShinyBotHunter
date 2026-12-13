@@ -92,7 +92,7 @@ HgssOverworldReader.cs 3
 HgssPointerService.cs 241
 HgssPokemonParser.cs 16
 HgssPokemonParserTests.cs 27
-HgssPrimoEggEvent.cs 54
+HgssPrimoEggEvent.cs 53
 HgssPrimoEggEventTests.cs 26
 HgssProfile.cs 3
 HgssRates.cs 20

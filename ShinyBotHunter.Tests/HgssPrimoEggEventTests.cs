@@ -310,7 +310,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData shiny = state.TargetPokemon!;
             List<(PersistPokemonData Caught, int PressesBefore)> caught = [];
 
-            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; }, TimeSpan.Zero,
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; },
                 Stale, Stale);
 
             Assert.Null(stop);
@@ -330,7 +330,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Hatched();
             int caught = 0;
 
-            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
                 Stale, Stale);
 
             Assert.StartsWith("Waited for the save counter to rise to 23 after the second A;", stop);
@@ -353,7 +353,7 @@ namespace ShinyBotHunter.Tests
             state.SwapState(EventState.Running);
             int caught = 0;
 
-            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; }, TimeSpan.Zero,
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
                 Stale, Stale);
 
             Assert.Null(stop);
