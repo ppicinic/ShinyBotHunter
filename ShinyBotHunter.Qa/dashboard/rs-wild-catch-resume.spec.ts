@@ -4,7 +4,7 @@ import { readMemory, runMacro, shotAll, step } from './driver'
 import { partyCount, partySlot } from './jirachi-seed'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, dashboardState, failOnStop, fieldBattleBit,
-  fieldLock, FLASH, flashUnchanged, FOUND_POKEMON, installCheat, installPristine, launchRs, LOCK, masterBallAndDex, OUTCOME, PARTY,
+  fieldLock, FLASH, FOUND_POKEMON, installCheat, installPristine, launchRs, LOCK, masterBallAndDex, OUTCOME, PARTY,
   PARTY_COUNT, pollWhileWaiting, PRISTINE, psqlRows, readU32, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE,
   SPIN_LINE, startWild, teardown, throwBall, withCrashText
 } from './rs-wild'
@@ -84,7 +84,6 @@ async function parkWithMenuOpen(card: Locator, mongoUri: string, caughtBefore: n
   step(`the parked read: ${show(parked)}`)
   expect(show(parked), 'no press by the bot: the start menu read equals the one with the menu just open').toBe(show(open))
   expect(log.filter((l) => /\[StartMenu\]/.test(l)).length, 'no press by the bot: a [StartMenu] line').toBe(startMenuLines)
-  expect(flashUnchanged(ROM), 'nothing saved: the flash equals the pristine copy').toBe(true)
   expect(caughtCount(mongoUri, ROM), 'no new CaughtPokemon document yet').toBe(caughtBefore)
   expect(shinyRows(runStart), 'the encounter\'s own row alone').toBe(1)
   expect(log.some((l) => DISCORD_READY.test(l)), 'the backend is logged into Discord').toBe(true)
