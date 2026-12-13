@@ -146,6 +146,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 977 | #971 | `hgss-static-shiny`, `hgss-static-dialga`, `hgss-static-anchor-walk`, `hgss-primo-egg-hatch`, `hgss-primo-egg-shiny` | all pass on `da5c8c5` (4.5, 8.7, 5.1, 30.2, 15.5 min) | Togepi egg keeps its own post-save wait |
 | 976 | #973 | `rs-wild-catch-resume`, `rs-wild-catch-box`, `rs-wild-catch-resume` with `QA_START_MENU=open` | all pass on `e270209` (2.1, 2.3, 2.4 min); the cursor went 0 to 4 with four Downs in each | |
 | 978 | #974 | none (readings only, EmuHawk direct): `static-encounter-milestones.md` reading 7 | 13 cold boots and 26 resets for the HGSS title gate; 15 launches for the first answered read; 5 new-game saves; 20 relaunches | The relaunch exits were kills, not graceful closes |
+| 980 | #979 part A | `hgss-static-shiny`, `hgss-static-dialga`, `hgss-static-anchor-walk`, `hgss-primo-egg-shiny`, `hgss-plan-primo`, `hgss-primo-egg-hatch` | all pass on `c17abbb` (4.5, 8.2, 4.7, 15.4, 14.5, 30.2 min) | |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
