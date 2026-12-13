@@ -272,6 +272,10 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
 - **`sleep` and `sha256` (#996 P1).** `driver.ts` exports `sleep(ms)` and `sha256(file)`; the 37 `sleep` copies and the 21 file-hash `sha256` copies are deleted and every user imports both from `driver`; `rs-jirachi-saves.spec.ts`, which hashed a `Buffer`, inlines its two hashes; `rs-jirachi-soak.spec.ts`'s 30 s poll pause is a `sleep`. R15 at 116.
 
+## Wave D ledger (2.9)
+
+- **Running count, the sum of `R17.txt`.** 7,262 before wave D; 6,908 after #997 P2 (`Pokemon/`, `Macro/`, `Bot/`, `Context/`: 388 comment lines to 43, 11 R18 entries cleared). Done is 3,600 or below.
+
 ## Open
 
 - `dashboard-alive` fails at its sprite-file check (no sprite files in Recent) on `main` (`469c896`), on the feature tip and on PR 984 alike, 2026-12-13. Not from this phase; the cause is not found. `PokemonDashboard/public/Animated/Default` is empty or absent in the main checkout, which may be it.
@@ -370,3 +374,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #986 (task 2.7b) done: 306 `Console` lines to `ILogger` in PRs 987 to 994, 67 kept in 11 files; R5 keyed per file in the ratchet; the level rule settled in one place; the deviations and five follow-ups added under "Open".
 
 - 2026-12-13: #996 P1 (2.8): one `sleep` and one `sha256` in `driver.ts`, every copy deleted; R15 from 176 to 116.
+
+- 2026-12-13: #997 P2 (2.9): comments in `Pokemon/`, `Macro/`, `Bot/` and `Context/` cut to the keep-list, 388 lines to 43; "Wave D ledger (2.9)" added; R17 sum from 7,262 to 6,908.
