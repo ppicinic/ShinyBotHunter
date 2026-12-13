@@ -2,12 +2,8 @@ using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Which table an HGSS headbutt tree gives (FR-21), and which tree the bot faces (E-13). The rule is the game's
-    // (src/field/headbutt.c at 8946577): a regular tree's kind is a lookup on the trainer ID's last digit, trainerId % 10
-    // on the full 32-bit ID (profile->id, visible half in the low 16 bits), and the tree's position in its map's list.
-    // That reading is from the source, not observed on the emulator.
-    // One row of the Milestone Editor's tree list (E-9): the tree's index in its location's list, its kind on the file, the species
-    // that kind gives, its stand, and whether it holds a species the milestone still wants on the file.
+    // The game's rule (src/field/headbutt.c at 8946577, from the source, not observed): a regular tree's kind is a lookup on
+    // trainerId % 10 of the full 32-bit ID (profile->id) and the tree's position in its map's list.
     public record TreeOption(int Tree, SlotCondition? Kind, int[] Species, Anchor Stand, Direction Facing, bool Useful);
 
     public static class HeadbuttTrees
@@ -25,8 +21,7 @@ namespace ShinyBotHunter.Milestones
             [[N, C, C, R, R], [R, N, C, C, R], [R, R, N, C, C], [C, R, R, N, C], [C, C, R, R, N], [N, C, R, C, R], [R, N, C, R, C], [C, R, N, C, R], [R, C, R, N, C], [C, R, C, R, N]],
         ];
 
-        // E-13: the index of the first tree in list order with the tile one step ahead in its Tiles, stand or no stand; null on a
-        // map that is not the milestone's or when no tree has that tile. Tiles are the player's own global X and Y.
+        // The first tree in list order with the tile ahead in its Tiles, stand or no stand. Tiles are the player's own global X and Y.
         internal static int? Faced(Milestone milestone, int map, int x, int y, Direction facing)
         {
             if (!milestone.Maps.Contains(map))
@@ -44,14 +39,11 @@ namespace ShinyBotHunter.Milestones
             return index < 0 ? null : index;
         }
 
-        // Whether the index is a tree of the list with a stand; a stored choice can lose its stand when the data is regenerated.
+        // A stored choice can lose its stand when the data is regenerated.
         internal static bool HasStand(Milestone milestone, int tree) => milestone.Trees.ElementAtOrDefault(tree)?.Anchor is not null;
 
-        // The stand of a tree that has one.
         internal static MilestoneAnchor Stand(Milestone milestone, int tree) => new(milestone.Trees[tree].Anchor!, milestone.Trees[tree].Facing);
 
-        // E-9: every tree with a stand, with its kind for this ID and the distinct species of that kind's slots (none for a tree
-        // that gives nothing); useful when one of them is still wanted. Useful first, then the cheapest, then in list order.
         internal static List<TreeOption> Options(Milestone milestone, uint trainerId, IReadOnlySet<int> wantedSpecies)
             => Enumerable.Range(0, milestone.Trees.Length)
                 .Where(i => milestone.Trees[i].Anchor is not null)
@@ -64,8 +56,7 @@ namespace ShinyBotHunter.Milestones
                 .OrderByDescending(o => o.Useful).ThenBy(o => milestone.Trees[o.Tree].Cost).ThenBy(o => o.Tree)
                 .ToList();
 
-        // Headbutt_GetTreeType_Regular: with five or more regular trees the column is the index mod 5, otherwise the
-        // table of that many trees. Secret trees come after the regular ones in the list.
+        // Headbutt_GetTreeType_Regular. Secret trees come after the regular ones in the list.
         internal static SlotCondition? Kind(Milestone milestone, int index, uint trainerId)
         {
             if (milestone.Trees[index].Secret)

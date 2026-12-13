@@ -11,7 +11,6 @@ namespace ShinyBotHunter.Milestones
         VersionExclusives
     }
 
-    // FR-8's fills: each preset's default amounts over the whole dex of one version.
     public static class GoalPresets
     {
         private const ushort Unown = 201;
@@ -39,8 +38,7 @@ namespace ShinyBotHunter.Milestones
             {
                 GoalPreset.None => [],
 
-                // Unown is one of each letter, not its line's size (Decided). A species with two looks also has its male form at the
-                // number of its family with two looks; its female form is at 0, so it has no entry.
+                // A species with two looks also has its male form at the number of its family with two looks; its female form is at 0, so no entry.
                 GoalPreset.LivingDex => species.SelectMany(s => s == Unown
                     ? Enumerable.Range(0, UnownLetters).Select(i => new GoalEntry(Unown, metadata.GetFormCode(Unown, 0, i), 1))
                     : TwoLooks(version, s, metadata)
@@ -48,11 +46,9 @@ namespace ShinyBotHunter.Milestones
                            new GoalEntry(s, metadata.GetFormCode(s, Male, 0), Family(tree, s, maxSpecies).Count(f => TwoLooks(version, f, metadata)))]
                         : [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count)]).ToList(),
 
-                // Ruby and Sapphire have no female preset (Decided).
                 GoalPreset.FemaleForms when version is RomVersion.Ruby or RomVersion.Sapphire
                     => throw new ArgumentException($"{version} has no female forms preset"),
 
-                // The female form at the number of its family that have a female form, the male form a row at 0.
                 GoalPreset.FemaleForms => species.Where(s => TwoLooks(version, s, metadata)).SelectMany(s => new[]
                 {
                     new GoalEntry(s, metadata.GetFormCode(s, Female, 0),
@@ -60,7 +56,6 @@ namespace ShinyBotHunter.Milestones
                     new GoalEntry(s, metadata.GetFormCode(s, Male, 0), 0)
                 }).ToList(),
 
-                // Platinum has no second version, so nothing is exclusive to it.
                 GoalPreset.VersionExclusives when version is RomVersion.Platinum
                     => throw new ArgumentException("Platinum has no version exclusives preset"),
 
@@ -71,9 +66,6 @@ namespace ShinyBotHunter.Milestones
             };
         }
 
-        // One seeded species' rows at the preset's amounts, each with whether it is hidden on the card: Unown's 28 letters under Living
-        // dex, else the any-form row, followed for a species with two looks by its male and female rows. Under Female forms the
-        // any-form row of a species with two looks is hidden; under Version exclusives every male and female row is.
         internal static IEnumerable<(GoalEntry Entry, bool Hidden)> Rows(GoalPreset preset, RomVersion version, int species,
             IReadOnlyDictionary<string, int> amounts, PokemonMetadataService metadata)
         {
@@ -94,7 +86,6 @@ namespace ShinyBotHunter.Milestones
         private static bool TwoLooks(RomVersion version, int species, PokemonMetadataService metadata)
             => version is not (RomVersion.Ruby or RomVersion.Sapphire) && metadata.GetPokemonMetadata(species).HasFemaleForm;
 
-        // The species' whole evolution family within the version's dex: back to the base, then every evolution forward.
         private static List<ushort> Family(EvolutionTree tree, ushort species, int maxSpecies)
         {
             var root = tree.GetBaseSpeciesForm(species, 0);

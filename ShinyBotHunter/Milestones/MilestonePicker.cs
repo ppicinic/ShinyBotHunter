@@ -5,17 +5,12 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {
-    // One entry of the bot control's milestone picker: a saved milestone, with its location's modality on this file's version, or
-    // null with no location. Anchor is where its hunt starts on this file (MilestoneAnchor.For), null when hunted where the bot
-    // stands; AnchorSet is true when that is the anchor set on the milestone, or at a headbutt location the tree chosen for this
-    // file. Tree is the index of the tree chosen for this file at a headbutt location, null elsewhere and when none is chosen
-    // (E-12, E-13). A chosen tree with no stand is listed with no anchor, its Tree and AnchorSet true, so one stale choice fails
-    // only its Start. Choice is the Static Encounter drop-down's choice at a static location, null elsewhere (FR-13).
+    // Anchor is null when hunted where the bot stands. A chosen tree with no stand is listed with no anchor, its Tree and AnchorSet
+    // set, so one stale choice fails only its Start.
     public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet, int? Tree, string? Choice);
 
     public static class MilestonePicker
     {
-        // FR-15: the saved milestones ticked for the file, or for no file, that are not archived, in natural name order.
         public static List<PickerMilestone> List(IEnumerable<PhaseInfo> phases, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones,
             RomVersion? version, string gameFileName, IReadOnlyList<CaughtPokemon> caught)
         {
@@ -43,7 +38,6 @@ namespace ShinyBotHunter.Milestones
 
         private static readonly NaturalComparer Natural = new();
 
-        // Digit runs compare as numbers, so "1-4" comes before "1-10"; other characters compare ignoring case.
         private sealed class NaturalComparer : IComparer<string?>
         {
             public int Compare(string? a, string? b)

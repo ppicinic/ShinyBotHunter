@@ -1,11 +1,9 @@
 namespace ShinyBotHunter.Milestones
 {
-    // FR-43: moving an existing phase onto the generated data, as the location suggested for attaching it.
     public static class Backfill
     {
-        // The research doc's mapping of production's wild phases to generated milestones, with the owner's answers for Ruins of Alph
-        // (the underground hall), Dark Cave (the Route 31 side) and Slowpoke Well (B1F). Each id has the same maps in HeartGold
-        // and SoulSilver. A literal table, because the names are a closed set and a name rule gets three of nine places wrong.
+        // Production's wild phases mapped to generated milestones (the owner's answers for Ruins of Alph, Dark Cave, Slowpoke Well).
+        // A literal table, because the names are a closed set and a name rule gets three of nine places wrong.
         private static readonly Dictionary<string, string> Suggestions = new()
         {
             ["1-2 Route 29"] = "33-land",

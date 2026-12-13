@@ -34,7 +34,6 @@ namespace ShinyBotHunter.Pathfinding
         public byte ElevationAt(int y, int x) => Elevation is null ? (byte)0 : Elevation[y][x];
     }
 
-    // A map's script state and exits, from the side file (events.json.gz).
     public class MapEvents
     {
         public List<MapObject> Objects { get; set; } = [];
@@ -44,22 +43,19 @@ namespace ShinyBotHunter.Pathfinding
         public List<MapDive> Dive { get; set; } = [];
     }
 
-    // An object that stands while its flag is clear; a null Flag did not resolve and the object is always there.
+    // A null Flag did not resolve and the object is always there.
     public record MapObject(int X, int Y, int? Flag);
 
-    // A trigger that fires while its variable holds Value; a null Var did not resolve (or is "0") and the trigger is
-    // always live. The game compares the variable with Value cut to a byte (VarGet(var) == (u8)value).
+    // A null Var did not resolve (or is "0") and the trigger is always live. The game compares VarGet(var) == (u8)value.
     public record MapTrigger(int X, int Y, int? Var, int Value);
 
-    // ToX, ToY is the tile the player stands on when control returns: the destination warp event's tile, moved by the
-    // game's arrival step (one tile Down off a door or stairs, East off an escalator). Arrow: None is a step-on warp
-    // (door, stairs, ladder, escalator, hole), entered by stepping onto the tile, or for an animated door by pressing Up
-    // from the tile below; otherwise it is the direction to press while standing on the tile.
+    // ToX, ToY: the destination warp's tile moved by the game's arrival step (one Down off a door or stairs, East off an escalator).
+    // Arrow None is a step-on warp (an animated door: Up from the tile below); otherwise the direction to press on the tile.
     public record MapWarp(int X, int Y, int Map, int ToX, int ToY, Direction Arrow);
 
     public record MapConnection(Direction Direction, int Offset, int Map);
 
-    // The Dive access tile: the same (X, Y) on the surface map and on the underwater map, one entry on each.
+    // The same (X, Y) on the surface map and on the underwater map, one entry on each.
     public record MapDive(int X, int Y, int Map);
 
     public class MapLookup
@@ -161,9 +157,7 @@ namespace ShinyBotHunter.Pathfinding
             return mapLookup[id];
         }
 
-        // All raw/hardware game map ids that share the given internal (bot) map id.
-        // A single bot map id (e.g. the shared Pokemon Center or overworld layout) maps
-        // to many game map ids — one per physical location that reuses that layout.
+        // One game map id per physical location that reuses the bot map's layout (a Pokemon Center).
         public IReadOnlyList<int> GetGameMapIds(int botMapId)
         {
             return botMapGameIds.TryGetValue(botMapId, out var ids) ? ids : new List<int>();

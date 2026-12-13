@@ -281,11 +281,8 @@ namespace ShinyBotHunter.Pathfinding
             var extraEdges = await endNodeTask;
             var botMapId = mapService.GetMapLookups(destMapId, endInternalId)[0].BotMapId;
 
-            // The start node only has edges to graph nodes and the destination is only reachable
-            // from them, so without this a same-map trip has to detour out to a real node and come
-            // back -- which for a walk home means crossing a load zone and re-entering the map.
-            // Offering the direct walk as one more edge lets Dijkstra pick it on cost, and still
-            // fall back to the graph when the direct route is blocked.
+            // The start node has edges only to graph nodes, so a same-map trip would detour through a load zone; the direct walk
+            // is one more edge, so Dijkstra picks it on cost and falls back to the graph when it is blocked.
             if (startNode.MapId == botMapId && !extraEdges.ContainsKey(startNode.Id))
             {
                 var direct = ASearch(startMapId, startX, startY, destX, destY, capability, facing, startInternalId);
@@ -504,9 +501,7 @@ namespace ShinyBotHunter.Pathfinding
                 return null;
             }
             var path = ReconstructPath(point);
-            // When the final move steps through a warp, hand the emulator every raw game
-            // map id the destination internal map could resolve to so it can stop the move
-            // the moment any of them becomes live (the warp firing).
+            // Through a warp, every game map id the destination may resolve to, so the emulator stops the move when one goes live.
             IReadOnlyList<int>? destGameMapIds = destBotMapId.HasValue
                 ? mapService.GetGameMapIds(destBotMapId.Value)
                 : null;
@@ -542,8 +537,6 @@ namespace ShinyBotHunter.Pathfinding
             return walls.Length == 1 ? walls[0] : null;
         }
 
-        // Scans the 4 tiles adjacent to (nodeX, nodeY) for a portal tile, preferring the
-        // one in the direction of travel from the player's current position (x, y).
         public (int X, int Y)? GetAdjacentPortalTarget(int mapId, int nodeX, int nodeY, int x, int y)
         {
             Map map = mapService.GetMap(mapId);
@@ -565,7 +558,6 @@ namespace ShinyBotHunter.Pathfinding
                 byte tile = map[c.Y, c.X];
                 if (tile != Constant.MAP_Portal1 && tile != Constant.MAP_Portal2)
                     continue;
-                // Prefer the tile closest to the direction of travel (minimise Manhattan distance from player).
                 int dist = Math.Abs(c.X - x) + Math.Abs(c.Y - y);
                 if (dist < bestDist)
                 {
@@ -617,7 +609,7 @@ namespace ShinyBotHunter.Pathfinding
                 }
             }
 
-            return null; // no solution
+            return null;
         }
 
         private BoulderState[] CreateBoulderState(BoulderData[] boulders)
@@ -632,8 +624,6 @@ namespace ShinyBotHunter.Pathfinding
 
         private string FormatMove(string direction, int val, string addr, IReadOnlyList<int>? destGameMapIds)
         {
-            // When destGameMapIds is set this is a warp-crossing move: the emulator stops it
-            // the moment the live map id matches any of these destination game map ids.
             if (destGameMapIds is not null && destGameMapIds.Count > 0)
                 return $"M.{direction}.{val}.{addr}.{MapAnchorAddr}.{MapNegOffset}." + string.Join(".", destGameMapIds);
             return $"M.{direction}.{val}.{addr}";
@@ -677,7 +667,6 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
@@ -686,7 +675,7 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (enumerator.Current.Direction != direction)
                     {
-                        sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                        sb.Append($"T.{enumerator.Current.Direction};");
                     }
                     if (!initialStrength)
                     {
@@ -707,7 +696,6 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
@@ -716,7 +704,7 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (enumerator.Current.Direction != direction)
                     {
-                        sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                        sb.Append($"T.{enumerator.Current.Direction};");
                     }
                     sb.Append("W.5;T.A;W.100;T.A;W.70;T.A;W.5");
                     curX = enumerator.Current.X;
@@ -737,7 +725,6 @@ namespace ShinyBotHunter.Pathfinding
                         {
                             sb.Append(";");
                         }
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null));
@@ -756,7 +743,7 @@ namespace ShinyBotHunter.Pathfinding
                         }
                         if (enumerator.Current.Direction != direction)
                         {
-                            sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                            sb.Append($"T.{enumerator.Current.Direction};");
                         }
                         sb.Append("W.5;T.A;W.100;T.A;W.75;T.A;W.5");
                         curX = enumerator.Current.X;
@@ -777,7 +764,6 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
@@ -786,7 +772,7 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (enumerator.Current.Direction != direction)
                     {
-                        sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                        sb.Append($"T.{enumerator.Current.Direction};");
                     }
                     sb.Append("W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5");
                 }
@@ -802,14 +788,13 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
                     }
                     if (enumerator.Current.Direction != direction)
                     {
-                        sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                        sb.Append($"T.{enumerator.Current.Direction};");
                     }
                     sb.Append("W.5;T.A;W.100;T.A;W.65;T.A;W.5");
                 }
@@ -825,7 +810,6 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                         int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                         sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
@@ -834,12 +818,11 @@ namespace ShinyBotHunter.Pathfinding
                     }
                     if (enumerator.Current.Direction != direction)
                     {
-                        sb.Append($"T.{enumerator.Current.Direction};"); // face the surf tile if not already
+                        sb.Append($"T.{enumerator.Current.Direction};");
                     }
                     direction = enumerator.Current.Direction;
                     moveAction = MoveAction.Surf;
                     sb.Append($"W.5;T.A;W.90;T.A;W.65;T.A");
-                    //unsure this is needed
                     curX = enumerator.Current.X;
                     curY = enumerator.Current.Y;
                     enumerator.MoveNext();
@@ -851,7 +834,6 @@ namespace ShinyBotHunter.Pathfinding
                     int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                     if (!(startX == curX && startY == curY))
                     {
-                        //add action to string
                         if (first)
                         {
                             first = false;
@@ -942,7 +924,7 @@ namespace ShinyBotHunter.Pathfinding
         private List<MapPoint> GetNeighboringMapPoints(Map map, MapPoint top, Capability capability, IReadOnlyDictionary<(int X, int Y), int>? tilePenalties)
         {
             List<MapPoint> neighbors = new List<MapPoint>();
-            if(top.ActionNeeded == MoveAction.Portal) // if we hit a portal we can't move around we're on the portal.
+            if(top.ActionNeeded == MoveAction.Portal)
             {
                 return neighbors;
             }
@@ -987,16 +969,14 @@ namespace ShinyBotHunter.Pathfinding
                 X = x,
                 Y = y,
                 CameFrom = top,
-                // Learned penalties ride on the ordinary step cost, so a tile the bot got stuck on
-                // (standing beside a sign and pressing into it) becomes expensive rather than
-                // forbidden -- A* routes around it when there is an alternative and still uses it
-                // when there is not.
+                // A tile the bot got stuck on (pressing into a sign) becomes expensive, not forbidden: A* routes around it when there
+                // is an alternative and still uses it when there is not.
                 Cost = top.Cost + Penalty(tilePenalties, x, y),
                 BoulderState = top.BoulderState,
                 InitialStrength = top.InitialStrength,
             };
             int thisCostFactor = 1;
-            if (top.Direction != Direction.None && point.Direction != top.Direction) // what if Top is None direction? 
+            if (top.Direction != Direction.None && point.Direction != top.Direction)
             {
                 thisCostFactor = 2;
             }
@@ -1014,7 +994,7 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     int pushY = point.Direction == Direction.Up ? point.Y - 1 : point.Direction == Direction.Down ? point.Y + 1 : point.Y;
                     int pushX = point.Direction == Direction.Left ? point.X - 1 : point.Direction == Direction.Right ? point.X + 1 : point.X;
-                    if (top.Direction == Direction.None) // protection for pushing.
+                    if (top.Direction == Direction.None)
                     {
                         return null;
                     }
@@ -1049,7 +1029,7 @@ namespace ShinyBotHunter.Pathfinding
                 point.Cost += 1 * thisCostFactor;
                 return point;
             }
-            else if (tile == Constant.MAP_Portal1 || tile == Constant.MAP_Portal2) // no special logic for stepping on a portal.
+            else if (tile == Constant.MAP_Portal1 || tile == Constant.MAP_Portal2)
             {
                 point.Cost += 1 * thisCostFactor;
                 point.ActionNeeded = MoveAction.Portal;
@@ -1137,7 +1117,7 @@ namespace ShinyBotHunter.Pathfinding
             {
                 if (map[top.Y, top.X] == Constant.MAP_Bridge && top.ActionNeeded != MoveAction.Bridge)
                 {
-                    return null; // if we are on a bridge tile and not on a bridge can't go on this tile, we are underneath.
+                    return null; // on a bridge tile but not on the bridge: underneath it
                 }
                 point.ActionNeeded = MoveAction.Bridge;
                 return point;
@@ -1172,14 +1152,14 @@ namespace ShinyBotHunter.Pathfinding
                 {
                     return null;
                 }
-                if(point.Direction == Direction.Left || point.Direction == Direction.Right) // hack for walking underneath
+                if(point.Direction == Direction.Left || point.Direction == Direction.Right)
                 {
                     point.Cost += 1 * thisCostFactor;
                     return point;
                 }
                 int newY = point.Direction == Direction.Up ? point.Y - 1 : point.Direction == Direction.Down ? point.Y + 1 : point.Y;
                 int newX = point.Direction == Direction.Left ? point.X - 1 : point.Direction == Direction.Right ? point.X + 1 : point.X;
-                var newPoint = GetNeighboringMapPoint(newX, newY, top, map, capability, tilePenalties); // this needs to search until water. or we need to confirm if 0x22 is a surf tile (Tohjo Falls)
+                var newPoint = GetNeighboringMapPoint(newX, newY, top, map, capability, tilePenalties);
                 if(newPoint is null)
                 {
                     return null;
