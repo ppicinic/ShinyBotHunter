@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
-import { backendLines, backendLog, emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle } from './driver'
+import { backendLines, backendLog, emuHawkRunning, readU32, rest, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle } from './driver'
 import { builtFromTile, Y_ADDR } from './headbutt'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import { ABILITY_PICKUP, fillPickupForm, readPartyRam } from './pickup'
@@ -8,19 +8,14 @@ import { ABILITY_PICKUP, fillPickupForm, readPartyRam } from './pickup'
 // The Route 33 save: no party member has the Pickup ability.
 const HANDLE = 'HG-PickupGreyed'
 const SAVE = saveOf(HANDLE)
-const API = 'http://localhost:5000/api'
 const NO_PICKUP = 'No Pokémon in your party has the Pickup ability.'
 const NO_TRAIN = 'Pickup needs a train mode: the Pokémon must be knocked out, not fled from.'
 
 async function startWithPickup(extra: Record<string, unknown>): Promise<{ status: number; body: string }> {
-  const res = await fetch(`${API}/bot/startAction/0`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      EventName: 'Wild Encounter', PhaseName: 'Route 33', TargetType: 'ShinyTarget', EncounterType: 'Run', xRange: 3, Pickup: true, ...extra
-    })
+  const res = await rest('POST', 'bot/startAction/0', {
+    EventName: 'Wild Encounter', PhaseName: 'Route 33', TargetType: 'ShinyTarget', EncounterType: 'Run', xRange: 3, Pickup: true, ...extra
   })
-  return { status: res.status, body: await res.text() }
+  return { status: res.status, body: res.text }
 }
 
 test('HGSS Pickup with no Pickup member: the checkbox is greyed with its reason, both API Starts are 400s, cancel', async () => {
@@ -75,7 +70,7 @@ test('HGSS Pickup with no Pickup member: the checkbox is greyed with its reason,
     step(`startAction with Pickup and TrainType Standard: ${noMember.status} "${noMember.body}"`)
     expect(noMember.status, 'the Start with no Pickup member was not refused').toBe(400)
     expect(noMember.body, 'the refusal is not the no-Pickup sentence').toBe(NO_PICKUP)
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'an event started').toBe('None')
     await expect(wildPicker).toBeVisible()

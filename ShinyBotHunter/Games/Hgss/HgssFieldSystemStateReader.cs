@@ -26,8 +26,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const uint ChooseMoveToForget = 23;
         private const uint GiveUpLearning = 34;
 
-        // evo.state, the forget-move list: the summary app runs (pointer-discovery.md, "The forget-move list (yes
-        // path)").
+        // evo.state: forget-move list, summary app running (pointer-discovery.md, "The forget-move list (yes path)").
         private const byte ForgetMoveList = 23;
 
         // env.ctx[0..2] and ctx.mode (pointer-discovery.md, "Field scripts").
@@ -38,7 +37,6 @@ namespace ShinyBotHunter.Games.Hgss
         // The trailing hop of a block that starts at the struct its last pointer names.
         private const int StructStart = 0;
 
-        // Positions in blocks, as in the spec's block table ("The walk").
         private const int FsBlock = 0;
         private const int Sub0Block = 1;
         private const int TaskBlock = 2;
@@ -54,8 +52,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const int PartyMenuBlock = 14;
         private const int StartMenuBlock = 15;
 
-        // The one sTextPrinterTasks slot read; every message observed used it (pointer-discovery.md, "Text printer
-        // state").
+        // The one sTextPrinterTasks slot read; every message seen used it (pointer-discovery.md, "Text printer state").
         private const byte ReadPrinterSlot = 0;
 
         private readonly IMemoryClient memory;
@@ -238,8 +235,6 @@ namespace ShinyBotHunter.Games.Hgss
             return script;
         }
 
-        // printer is pr.state of the screen's slot, null when that slot is not the one read or holds no printer; cursor
-        // is its current character while it waits at the arrow. False when the printer block failed otherwise.
         private bool TryTextPrinter(ChainBlockResult block, byte slot, out int? printer, out uint? cursor)
         {
             printer = null;

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir, runMacro,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, rest, runDir, runMacro,
   sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
@@ -141,7 +141,7 @@ test('HGSS Route 33 through the dashboard: train the lead one level so it evolve
 
     // 10. What LevelUpFlow did, then the asserts.
     for (const line of backendLines(/\[LevelUp\]|evolution|in an open move slot|already knows|crashed/)) step(`backend: ${line}`)
-    step(`dashboard state: ${await (await fetch('http://localhost:5000/api/bot/getDashboardState')).text()}`)
+    step(`dashboard state: ${(await rest('GET', 'bot/getDashboardState')).text}`)
     const log = backendLog()
     const crashAt = log.findIndex((l) => l.includes('crashed'))
     expect(crashAt, `event crashed: ${log[crashAt + 1]}`).toBe(-1)

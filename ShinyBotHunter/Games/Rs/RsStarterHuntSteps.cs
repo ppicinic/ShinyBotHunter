@@ -115,8 +115,7 @@ namespace ShinyBotHunter.Games.Rs
             return (BitConverter.ToUInt32(read[0].Bytes), (read[1].Bytes[0] & 0x80) != 0, BitConverter.ToInt32(read[2].Bytes));
         }
 
-        // Counter 0 and 1 are the one key read between the save load and the fade-in, before the screen the macros
-        // start on.
+        // Counter 0 and 1 are the one key read between the save load and the fade-in, before the macros' screen.
         private static bool IntroTakesKeys(RsPointerService pointers, (uint Callback2, bool Fading, int IntroFrames) intro) =>
             intro.Callback2 == pointers.IntroCallback2 && !intro.Fading && intro.IntroFrames >= 2;
 
@@ -206,8 +205,7 @@ namespace ShinyBotHunter.Games.Rs
         // Ruby and Sapphire's entries name no trainer, gender or rival, so every save is the one asked for.
         public string? SaveDifference(string saveRamFile) => null;
 
-        // gBattleCommunication[1], probed (LogBattleStateProbe): 0 through the intro, 2 at the hand-over, 4 at the
-        // action menu. RAM, so revision-invariant, unlike the ROM controller callbacks that name the state.
+        // gBattleCommunication[1] at the action menu; values in rs-wild-encounter.md, "Memory read by the spike".
         private const byte ActionMenuCommValue = 4;
 
         private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, CancellationToken cancellationToken)
@@ -252,8 +250,7 @@ namespace ShinyBotHunter.Games.Rs
                     return true;
                 }
 
-                // A cancelled wave can reach here as the deadline passes, with no await throwing; it must not read the
-                // starter.
+                // A cancelled wave can reach here at the deadline with no await throwing; it must not read the starter.
                 cancellationToken.ThrowIfCancellationRequested();
                 return seenOnField;
             }

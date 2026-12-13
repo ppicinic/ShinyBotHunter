@@ -17,7 +17,7 @@ namespace ShinyBotHunter.Games.Dppt
         private const int MissedContinues = 3;
 
         // [Anchor] does not read for 140 to 161 frames of a reset, for 3 only on a title restart ("Gates in place of
-        // the settles"): two failed reads ResetPoll apart, at least 3 frames down to 12 frames a second, prove a reset.
+        // the settles"): two failed reads ResetPoll apart (3+ frames apart down to 12 frames a second) prove a reset.
         private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
 
@@ -29,11 +29,10 @@ namespace ShinyBotHunter.Games.Dppt
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
 
-        // Diamond and Pearl's macro from the anchor tile to the last lake box, with the entry's TrainerGender added.
         private const string SceneToStarterPick = "SceneToStarterPick";
 
         // Longest unchanged snapshots seen ("Making the save: title, fast text, walk, first save (T7c)"): walk 6.4 s,
-        // first save write 21.2 s (Platinum), the new game's other waits 118 frames (Diamond's title after its A).
+        // first save write 21.2 s (Platinum), the title and options waits 118 frames (Diamond's title after its A).
         private static readonly TimeSpan NewGameStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan WalkStale = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan FirstSaveStale = TimeSpan.FromSeconds(30);
@@ -165,8 +164,6 @@ namespace ShinyBotHunter.Games.Dppt
             }
         }
 
-        // The walk is one macro, not awaited blind: a snapshot standing still for stale (an M that cannot arrive, a
-        // script in the way) clears the macro and stops.
         private async Task WalkAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
@@ -286,8 +283,8 @@ namespace ShinyBotHunter.Games.Dppt
                 }
                 catch (GameStateTimeoutException timeout)
                 {
-                    // Transitioning also comes with a save loaded; it means empty here only because this wait follows
-                    // just the continue, on a save with an empty party. Never read it as empty after the pick.
+                    // Transitioning comes with a save loaded too; it is empty here only as this wait follows just the
+                    // continue, which cannot take a starter, on an empty party. Never read it as empty after the pick.
                     int count = timeout.Last.Screen == GameScreen.Transitioning ? 0 : await PartyCountAsync(timeout.Last, cancellationToken);
                     if (count != 0)
                     {
@@ -463,8 +460,7 @@ namespace ShinyBotHunter.Games.Dppt
             string copy = bot.GameFileName;
             (s, _) = await PressAsync(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu, dropWindow, stale, cancellationToken);
 
-            // The game remembers the start cursor; it is walked to the entry one press at a time, never through the
-            // wrap.
+            // The game remembers the start cursor; it is walked to the entry one press at a time, never through a wrap.
             int row = Array.IndexOf(s.MenuEntries!.Split(','), id.ToString());
             if (row < 0)
             {

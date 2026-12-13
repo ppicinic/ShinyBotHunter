@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, sleep, step, toS16 } from './driver'
+import { backendLog, dashboardState, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
 import { CRASHED, MINUTE, settings } from './static'
 import {
@@ -37,8 +37,8 @@ const ALERT = /^attachment:\/\//
 const FOUND_FALSE = /^Found pokemon: False\s*$/
 
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
-const state = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.eventState
-const entryName = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.name
+const state = async (): Promise<string> => (await dashboardState())?.eventState
+const entryName = async (): Promise<string> => (await dashboardState())?.name
 
 /**
  * With the bot parked in Waiting at the shiny's battle menu: one touch on Run per menu, each confirmed by the field position

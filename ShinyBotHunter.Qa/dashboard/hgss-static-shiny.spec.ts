@@ -2,10 +2,10 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, shotAll, sleep, step, writeU8 } from './driver'
+import { backendLines, backendLog, dashboardState, shotAll, sleep, step, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import {
-  API, ATTEMPT, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
+  ATTEMPT, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
   MINUTE, PALKIA, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic,
   SAVED, saveOf, savedSha, settings, SHINY_SAVED, shotPages, shutdown, SID, slotAddr, START_TILE, startFrame, teardown, TID, waitForLine,
   waitForSummary, YES, type Frame
@@ -122,7 +122,7 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
     expect(backendLines(ATTEMPT).length, 'an attempt after the shiny').toBe(SHINY_ATTEMPT)
 
     // 5. The event ends Complete.
-    await expect.poll(async () => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState,
+    await expect.poll(async () => (await dashboardState())?.eventState,
       { message: 'the event is not Complete', timeout: 2 * MINUTE, intervals: [2000] }).toBe('Complete')
     await shotAll('03-complete', pages)
     // The shiny's gated save (FR-20a) logs no counter (HgssStaticEncounterEvent.SaveShinyAsync): read with the event

@@ -10,11 +10,9 @@ namespace ShinyBotHunter.Games.Rs
         // gMain.inBattle is bit 1 of its byte: pokeruby struct Main has oamLoadDisabled:1 then inBattle:1.
         private const byte InBattleBit = 0x02;
 
-        // The battle window's states that wait for a button (research doc, "Memory read by the spike"); 5 and 9 decomp
-        // only.
+        // The battle window's states that wait for a button ("Memory read by the spike"); 5 and 9 decomp only.
         internal static readonly int[] ButtonWaits = [5, 8, 9];
 
-        // Positions in blocks.
         private const int LockBlock = 0;
         private const int Callback1Block = 1;
         private const int InBattleBlock = 2;
@@ -74,16 +72,14 @@ namespace ShinyBotHunter.Games.Rs
         private readonly int moveLearnPromptOffset;
         private readonly int levelUpBoxOffset;
 
-        // One block from ActiveBattlerPartyIndex to BattlescriptCurrInstr inclusive (0x1AA bytes); the script pointer's
-        // place.
+        // One block from ActiveBattlerPartyIndex to BattlescriptCurrInstr (0x1AA bytes); the script pointer's place.
         private readonly int scriptPointerOffset;
 
         // With trainingReads the outcome's block starts at gBattleCommunication (9 bytes), whose [0] is the yes/no's
         // state; the outcome's place in it. 0 for the flee reader, whose block is the outcome alone.
         private readonly int outcomeOffset;
 
-        // gBattleCommunication[0] once "Use next POKéMON?" takes keys: 0 draws the box, 1 reads the keys (research "A
-        // battler faints: the readings", round six, A).
+        // gBattleCommunication[0] at "Use next POKéMON?": 0 draws the box, 1 reads keys ("A battler faints", round 6).
         private const byte YesNoTakesKeys = 1;
 
         // One block from FieldMessageWindowState to MenuWindowState (0x8E bytes); the printing flag's and window's
@@ -237,8 +233,8 @@ namespace ShinyBotHunter.Games.Rs
             {
                 return await ReadForgetScreenAsync(read, tasks, outcome, ct);
             }
-            // Only the script pointer tells "Use next POKéMON?" apart and the tracker can be a stale 3 there, so it
-            // precedes the trackers ("A battler faints: the readings", F1). It takes B at gBattleCommunication[0] 1.
+            // Before the trackers, which can be a stale 3: only the script pointer tells "Use next POKéMON?" apart.
+            // trainingReads first: the flee reader's script and an unknown game's address are both null.
             if (trainingReads && script == addresses.UseNextPokemonYesNo)
             {
                 return read[OutcomeBlock].Bytes[0] == YesNoTakesKeys
@@ -261,8 +257,7 @@ namespace ShinyBotHunter.Games.Rs
                 return new GameSnapshot(GameScreen.BattleExpPrompt, outcome, null, battleStruct[levelUpBoxOffset], null,
                     PartyMonIndex: battleStruct[0]);
             }
-            // A tracker of 1 is stale after "Stop learning?" until the next prompt; only the script on a yes/no is a
-            // prompt.
+            // After "Stop learning?" a tracker of 1 is stale to the next prompt; a prompt needs the script on a yes/no.
             int? learnQuestion = moveLearn != DeleteMovePrompt ? null
                 : script == addresses.DeleteMoveYesNo ? DeleteMoveQuestion
                 : script == addresses.StopLearningYesNo ? StopLearningQuestion
@@ -293,8 +288,8 @@ namespace ShinyBotHunter.Games.Rs
 
         private static short TaskDatum(byte[] tasks, int task, int index) => BitConverter.ToInt16(tasks, task + TaskData + index * 2);
 
-        // The summary task is the input task once it takes keys, the destroy task from the frame A is taken; keys are
-        // dropped during the palette fade (R4), one more request, on this screen only.
+        // The summary task is the input task once it takes keys, the destroy task from the frame A is taken. Keys drop
+        // during the palette fade (R4); the fade is one more request, on this screen only.
         private async Task<GameSnapshot> ReadForgetScreenAsync(ChainBlockResult[] read, byte[] tasks, BattleOutcome? outcome,
             CancellationToken ct)
         {

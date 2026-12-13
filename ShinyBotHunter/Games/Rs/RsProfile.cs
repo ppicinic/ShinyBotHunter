@@ -60,8 +60,8 @@ namespace ShinyBotHunter.Games.Rs
                     Path.Combine(bizHawkDirectory, "GBA", "SaveRAM", $"{bot.GameFileName}.SaveRAM"), RsStarterHuntSteps.FieldStale,
                     RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
             },
-            // Above both wild lock-to-battle transitions, 1.4 s and 152 frames; a trainer's speech waits 148 to 180
-            // frames, so a later read is free (rs-navigation-and-training.md, "A trainer's intro speech").
+            // Above both wild lock-to-battle transitions, 1.4 s and 152 frames; a trainer's speech waits unpressed from
+            // frame 148 to 180 on (rs-navigation-and-training.md, "A trainer's intro speech").
             seekLockHandOff: TimeSpan.FromSeconds(4),
             createNavigatorEvent: provider => new RsNavigatorEvent(provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<ILogger<RsNavigatorEvent>>()),
             // Every RS land encounter tile is kind 3, caves included (RsMapProcessor).
@@ -79,8 +79,7 @@ namespace ShinyBotHunter.Games.Rs
             createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>(), provider.GetRequiredService<ILogger<RsStarterHuntSteps>>()),
             waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct));
 
-        // The species with Pickup and the slot that holds it (docs/research/rs-pickup.md); Ability is the Gen 3 ability
-        // slot.
+        // The species with Pickup and the slot holding it (docs/research/rs-pickup.md); Ability is the ability slot.
         private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch
         {
             263 or 264 or 52 or 216 or 231 => member.Ability == 0,

@@ -5,8 +5,8 @@
 // saved in game. Run line: `npx playwright test hgss-static-milestone-seed`.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLines, shotAll, step } from './driver'
-import { ACTION, API, DIALGA, GIRATINA, LOCATIONS, MINUTE, PALKIA, saveOf } from './static'
+import { backendLines, dashboardState, shotAll, step } from './driver'
+import { ACTION, DIALGA, GIRATINA, LOCATIONS, MINUTE, PALKIA, saveOf } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, claimMilestone, launchHgss, milestoneDoc, picker, seed, shutdown, stageCopy, startAction,
   startFrame, subscribe, teardown, WILD, type Frame, type Preset
@@ -34,7 +34,7 @@ const WRONG_ACTION = `${LOCATIONS[DIALGA]} is hunted with Static Encounter.`
 type SeedRow = { speciesId: number; name: string; amount: number }
 const optionValues = async (select: Locator): Promise<string[]> =>
   (await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).filter((v) => v !== '')
-const eventState = async (): Promise<string> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState
+const eventState = async (): Promise<string> => (await dashboardState())?.eventState
 
 test('Static Encounter milestones from game data: the Static section, the name, one row, the fixed Anchor line, the fill and the refusals', async () => {
   test.setTimeout(15 * MINUTE)

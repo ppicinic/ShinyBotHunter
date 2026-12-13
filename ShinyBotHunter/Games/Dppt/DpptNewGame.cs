@@ -191,8 +191,7 @@ namespace ShinyBotHunter.Games.Dppt
                     throw Stop($"A on '{name[n]}' should make the name {n + 1} letters ending in {code:X4}", s);
             }
 
-            // With the seventh letter in, the game puts the cursor on OK by itself (16 frames later); otherwise Start
-            // does.
+            // With the seventh letter in, the game puts the cursor on OK itself (16 frames on); otherwise Start does.
             if (name.Length == MaxLetters)
             {
                 s = await UntilAsync("the cursor on OK after the seventh letter", x => OnOk(x.Keyboard!), ct);

@@ -8,12 +8,12 @@
 // the same sentence in its red box. Run line: `npx playwright test hgss-plan-refusals`.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, shotAll, step } from './driver'
+import { backendLines, backendLog, dashboardState, rest, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, launchHgss, putMilestone, putPlan, saveOf, shutdown, stageCopy, startAction, startFrame, startPlan,
   teardown, WILD, type Frame
 } from './milestones'
-import { API, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HANDLE = 'HG-PlanRefuse'
 const ELSEWHERE = 'HG-PlanElsewhere'
@@ -82,11 +82,11 @@ const ORCHESTRATOR_STATE = /\[Orchestrator\] State:/
 // A started hunt's lines: the orchestrator's state, the Primo event's (HgssPrimoEggEvent) and the static start's (HgssStaticStart).
 const HUNT_LINE = /\[Orchestrator\] State:|\[PrimoEgg\]|\[Static\]/
 const eventState = async (): Promise<string> => {
-  const state = (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState
+  const state = (await dashboardState())?.eventState
   step(`position 0 eventState ${state}`)
   return state
 }
-const planStatus = async (name: string): Promise<number> => (await fetch(`${API}/plans/HGSS/${encodeURIComponent(name)}`)).status
+const planStatus = async (name: string): Promise<number> => (await rest('GET', `plans/HGSS/${encodeURIComponent(name)}`)).status
 
 test('hgss-plan-refusals: the Plan action lists the saved plans; each step refusal, an unknown plan and three refused saves', async () => {
   test.setTimeout(15 * MINUTE)
@@ -123,7 +123,7 @@ test('hgss-plan-refusals: the Plan action lists the saved plans; each step refus
     const card = await launchHgss(admin, HANDLE)
     // Bot Control lists Plan with the saved names.
     await card.getByRole('button', { name: 'Plan', exact: true }).click()
-    const saved = ((await (await fetch(`${API}/plans/HGSS`)).json()) as { name: string }[]).map((p) => p.name).sort()
+    const saved = ((await rest('GET', 'plans/HGSS')).json as { name: string }[]).map((p) => p.name).sort()
     expect(saved, 'GET plans/HGSS').toEqual(expect.arrayContaining(STARTS.map((p) => p.name)))
     const listed = async (): Promise<string[]> => (await card.getByTestId('param-HuntPlan').locator('select option')
       .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).filter((v) => v !== '').sort()

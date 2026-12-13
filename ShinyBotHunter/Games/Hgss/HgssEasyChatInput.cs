@@ -13,13 +13,13 @@ namespace ShinyBotHunter.Games.Hgss
         private const int ListColumns = 2;
         private const int ListPage = 5; // on-screen rows, and the rows R and L scroll by
         private const int ConfirmRow = 1;
-        // A press's byte lands 1 to 5 frames after it, the Yes's 19 to 22 frames late (385 ms), on hgss.qa-primo; the
-        // margin covers the emulator running slower under the screen recorder.
+        // A press's byte lands 1 to 5 frames after it, the Yes's 19 to 22 frames late (up to 385 ms), on hgss.qa-primo;
+        // the margin covers the emulator running slower under the screen recorder.
         private const int GateTimeoutMs = 1000;
         // Until the app takes input again after a press landed. Longest seen: the list A, 43 to 45 frames; once 90+.
         private const int TransitionTimeoutMs = 3000;
         private const int OpenTimeoutMs = 10_000;
-        private const int MaxPresses = 4; // the first press and at most three more
+        private const int MaxPresses = 4;
         private const string Closed = "closed";
         private const string Asked = "the question";
 
@@ -114,7 +114,6 @@ namespace ShinyBotHunter.Games.Hgss
             return (pressed.ToArray(), block);
         }
 
-        // From the app's own tables: the first group in grid order whose list holds the word.
         private async Task<(int Group, int Index)> FindAsync(ushort word, byte[] block, CancellationToken ct)
         {
             int[] counts = new int[Groups];
@@ -230,7 +229,6 @@ namespace ShinyBotHunter.Games.Hgss
                 : throw new InvalidOperationException($"[EasyChat] the slots screen did not appear within 10 s ({State(block)})");
         }
 
-        // The data block up to the word area, one frame; null when the chain does not reach it (the app is not open).
         private async Task<byte[]?> ReadAsync(CancellationToken ct)
         {
             ChainBlockResult[] read = await memory.ReadChainBlocksAsync(new[] { DataBlock(0, addresses.EasyChatGroupWordsOffset) }, ct: ct);

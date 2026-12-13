@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, sha256, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { builtFromTile, headbuttMilestone, Y_ADDR } from './headbutt'
@@ -11,7 +11,6 @@ import { builtFromTile, headbuttMilestone, Y_ADDR } from './headbutt'
 // Slowpoke's Headbutt replaced by Tackle: no party member knows Headbutt.
 const ROM = 'HG-Headbutt-NoMove'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
-const API = 'http://localhost:5000/api'
 const NO_HEADBUTT = 'No Pokémon in your party knows Headbutt.'
 
 test('HGSS Headbutt with no party member knowing it: the option is greyed with its reason, an API Start is a 400, cancel', async () => {
@@ -77,16 +76,12 @@ test('HGSS Headbutt with no party member knowing it: the option is greyed with i
     // 8. A Start with Headbutt through the API is refused with the same sentence (FR-4), and no event starts.
     // The last element is the empty string after the final newline; the first line after the click replaces it.
     const from = backendLog().length - 1
-    const res = await fetch(`${API}/bot/startAction/0`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ EventName: 'Wild Encounter', PhaseName: milestone, TargetType: 'ShinyTarget', EncounterType: 'Headbutt' })
-    })
-    const body = await res.text()
+    const res = await rest('POST', 'bot/startAction/0', { EventName: 'Wild Encounter', PhaseName: milestone, TargetType: 'ShinyTarget', EncounterType: 'Headbutt' })
+    const body = res.text
     step(`startAction with Headbutt: ${res.status} "${body}"`)
     expect(res.status, 'the Start was not refused').toBe(400)
     expect(body, 'the refusal is not the no-move sentence').toBe(NO_HEADBUTT)
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'an event started').toBe('None')
     await expect(wildPicker).toBeVisible()

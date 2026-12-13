@@ -6,7 +6,6 @@ namespace ShinyBotHunter.Games.Dppt
     // is in DpptPointerService.
     public class DpptStateReader : IGameStateReader
     {
-        // The layout the three games share, research "The pointer chain".
         // slots = [FS + 0x00]: +4 launched app, +8 paused.
         private const int SlotsOffset = 0x00;
         private const int LaunchedAppOffset = 0x04;
@@ -59,7 +58,6 @@ namespace ShinyBotHunter.Games.Dppt
         // The trailing hop of a block that starts at the struct its last pointer names.
         private const int StructStart = 0;
 
-        // Positions in blocks.
         private const int FsBlock = 0;
         private const int SlotsBlock = 1;
         private const int TaskBlock = 2;

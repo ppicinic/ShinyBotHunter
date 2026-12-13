@@ -3,6 +3,7 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games
 {
+    // The bounded waits of docs/specs/hgss-state-reader.md ("Stale-timeouts").
     public static class GameStateWait
     {
         // Reads until until holds, the read is unchanged for stale, or deadline passes; unbounded, until cancelled.
@@ -43,8 +44,8 @@ namespace ShinyBotHunter.Games
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
         }
 
-        // For a menu built only after its message prints: waits for a printer at the screen, or seenWithin there
-        // (it printed between polls), then for none. Zero seenWithin skips the first wait (message before the screen).
+        // For a menu built after its message prints: waits for a printer at the screen, or seenWithin there (the
+        // message printed between polls), then for no printer. Zero seenWithin skips the first wait (message up first).
         public static async Task<GameSnapshot> WaitForPrinterSeenThenClearedAsync(
             IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> atScreen, TimeSpan seenWithin, TimeSpan stale, ILogger logger, CancellationToken ct,
             Stopwatch? atScreenSince = null)

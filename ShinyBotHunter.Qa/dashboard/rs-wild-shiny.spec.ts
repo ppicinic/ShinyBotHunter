@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, runMacro, shotAll, sleep, step } from './driver'
 import {
-  armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, dashboardState, disarmCheat,
+  armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, disarmCheat,
   ENCOUNTER, FOUND, flashUnchanged, installCheat, installPristine, launchRs, LOCK, MENU_FN, parseEncounter, pollWhileWaiting,
   pressesAfterTarget, psqlRows, readBattleBit, readU16, readU32, readU8, removeCheats, SHINY_PV, startWild, TARGET, teardown,
   waitForLine, WINDOW
