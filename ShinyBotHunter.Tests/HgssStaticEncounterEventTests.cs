@@ -85,6 +85,11 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
+        private static ChainBlockResult[] Intro(byte skipAllowed)
+            => [new(ChainBlockStatus.Ok, 1, BitConverter.GetBytes(0x021E6C09u)), new(ChainBlockStatus.Ok, 2, [skipAllowed])];
+
+        private static readonly ChainBlockResult[] IntroTakesKeys = Intro(1);
+
         private static StaticEncounterConfig.Entry Dialga => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(483);
 
         private static readonly StaticLocation DialgaLocation =
@@ -119,7 +124,10 @@ namespace ShinyBotHunter.Tests
         {
             FakeMemoryClient memory = new();
             Stand(memory, 522, x, y, facing);
-            return new FakeBot(Task.CompletedTask) { Pressed = presses.Add, State = state, Overworld = new HgssOverworldReader(memory, Table) };
+            return new FakeBot(Task.CompletedTask)
+            {
+                Pressed = presses.Add, State = state, Overworld = new HgssOverworldReader(memory, Table), ChainBlocks = _ => IntroTakesKeys,
+            };
         }
 
         [Fact]
@@ -559,7 +567,6 @@ namespace ShinyBotHunter.Tests
         private static StaticEncounterConfig Config(int cutsceneStaleMs = 200000)
         {
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-            config.SoftResetDelayMs = 0;
             config.CutsceneStaleMs = cutsceneStaleMs;
             return config;
         }
@@ -583,7 +590,9 @@ namespace ShinyBotHunter.Tests
                     moved?.Invoke(macro, memory);
                     reader.Advance();
                 },
-                ChainBlocks = blocks => blocks.Count == 4 ? save.Read() : [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
+                ChainBlocks = blocks => blocks.Count == 4 ? save.Read()
+                    : blocks.Count == 2 ? IntroTakesKeys
+                    : [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
                 State = reader,
                 Overworld = new HgssOverworldReader(memory, Table),
             };
@@ -623,7 +632,8 @@ namespace ShinyBotHunter.Tests
 
         // A bot standing where the walk was made from, whose snapshots follow its presses, recording each press with the
         // snapshot that was current when it was sent.
-        private static FakeBot ResettingBot(PressedReader reader, List<(string Macro, GameSnapshot At)> presses)
+        private static FakeBot ResettingBot(PressedReader reader, List<(string Macro, GameSnapshot At)> presses,
+            Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]>? intro = null)
         {
             FakeMemoryClient memory = new();
             Stand(memory, 522, 16, 14, Direction.Up);
@@ -634,6 +644,7 @@ namespace ShinyBotHunter.Tests
                     presses.Add((macro, reader.Last));
                     reader.Advance();
                 },
+                ChainBlocks = intro ?? (_ => IntroTakesKeys),
                 State = reader,
                 Overworld = new HgssOverworldReader(memory, Table),
             };
@@ -655,6 +666,26 @@ namespace ShinyBotHunter.Tests
             Assert.Null(stop);
             Assert.Equal([Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses.Select(p => p.Macro));
             Assert.Equal(Rebooting, presses[1].At);
+        }
+
+        [Fact]
+        public async Task TheContinueWaitsForTheIntroToTakeKeys()
+        {
+            PressedReader reader = new([SummaryScreen], [Rebooting], [Free]);
+            List<(string Macro, GameSnapshot At)> presses = [];
+            List<int> pressesAtRead = [];
+            FakeBot bot = ResettingBot(reader, presses, _ =>
+            {
+                pressesAtRead.Add(presses.Count);
+                return pressesAtRead.Count < 3 ? Intro(0) : IntroTakesKeys;
+            });
+
+            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
+                Long, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal([1, 1, 1], pressesAtRead);
+            Assert.Equal([Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses.Select(p => p.Macro));
         }
 
         [Fact]
