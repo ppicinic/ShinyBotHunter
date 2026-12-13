@@ -27,13 +27,16 @@ const API = 'http://localhost:5000/api'
 
 export async function startBackend(): Promise<ChildProcess> {
   localStoreHosts()
+  if (await fetch(`${API}/getAllGames`, { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) {
+    throw new Error('a backend this run did not start is answering on localhost:5000; close it first')
+  }
   const log = fs.openSync(path.join(runDir, 'backend.log'), 'w')
   const proc = spawn('dotnet', ['run', '-c', 'Debug'], { cwd: path.join(repoDir, 'ShinyBotHunter'), stdio: ['pipe', log, log] })
   const deadline = Date.now() + 4 * 60 * 1000
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) throw new Error(`backend exited with ${proc.exitCode}; see backend.log`)
     try {
-      if ((await fetch(`${API}/getAllGames`)).ok) return proc
+      if (backendLines(/Now listening on: \S+:5000$/).length > 0 && (await fetch(`${API}/getAllGames`)).ok) return proc
     } catch {
       // not listening yet
     }
@@ -91,7 +94,7 @@ export async function readParty(): Promise<PartySlot[]> {
 }
 
 export type Res = { status: number; text: string; json: any }
-// Not locked: one scenario runs per worker process, on the one test thread.
+// Not locked: specs run on one worker, one test at a time.
 let storesLocal = false
 export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
   if (method !== 'GET' && !storesLocal) {

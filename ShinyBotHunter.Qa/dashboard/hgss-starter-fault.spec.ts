@@ -140,8 +140,6 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
   assertLocalStores()
   try {
     expect(emuHawkRunning(), 'an EmuHawk is already running; close every EmuHawk first').toBe(false)
-    const answering = await rest('GET', 'getAllGames').then(() => true, () => false)
-    expect(answering, 'something already answers on localhost:5000: a backend started before staging would list ROMs without this run\'s bases; stop it first').toBe(false)
     const n = dsEmulators()
     if (stateDoc()) {
       throw new Error(`refusing to start: the local Mongo holds a PhaseStates document ${STATE}. It is probably the owner's own HGSS starter hunt state: ` +
