@@ -20,7 +20,6 @@ const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format
 export const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'hgss', 'qa-sinjoh.SaveRAM')
 const PRISTINE_SHA_PREFIX = '828531f2b0e4'
 
-export const API = 'http://localhost:5000/api'
 // EventRegistry.All, the "Static Encounter" entry.
 export const ACTION = 'Static Encounter'
 export const PHASE = 'Sinjoh Static'

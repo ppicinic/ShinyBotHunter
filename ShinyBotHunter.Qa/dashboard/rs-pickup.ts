@@ -5,12 +5,12 @@
 // Cancels, at Complete) or Waiting, one awaited request at a time, each logged.
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, readMemory, shotAll, sleep, step, waitForLine } from './driver'
+import { backendLog, readMemory, rest, shotAll, sleep, step, waitForLine } from './driver'
 import { BALL_SLOT, OVER, PHASE, POS, PRISTINE, snapshotField, startWild, type Save } from './rs-wild'
 import {
   failOnStops, MUDKIP, PP, readParty, refusal, STATE, trainingRun, writeLogged, writeSlot, type Mon, type Run, type TrainingResult
 } from './rs-training'
-import { API, hex8 } from './static'
+import { hex8 } from './static'
 
 // --- log patterns: each matches one Console.WriteLine of RsPickupTakeEvent (#488) ---------------------------------------
 
@@ -419,9 +419,9 @@ export async function checkItemsWindow(admin: Page, rom: string, taken: Take[]):
   await expect.poll(pickupTitles, { timeout: 30_000, message: `no window titled "${title}"` }).toEqual([title])
   const window = (await pickupWindows())[0].page
 
-  const res = await fetch(`${API}/bot/getPickupItems`)
-  expect(res.ok, `GET getPickupItems returned ${res.status}`).toBe(true)
-  const tallies = (await res.json()) as { gameFileName: string; milestone: string; total: number; items: { id: number; name: string; count: number }[] }[]
+  const res = await rest('GET', 'bot/getPickupItems')
+  expect(res.status, `GET getPickupItems returned ${res.status}`).toBe(200)
+  const tallies = res.json as { gameFileName: string; milestone: string; total: number; items: { id: number; name: string; count: number }[] }[]
   step(`GET getPickupItems: ${JSON.stringify(tallies)}`)
   const tally = tallies.find((t) => t.gameFileName === rom)
   expect(tally && [tally.milestone, tally.total], `GET getPickupItems for ${rom}: the milestone and the total`).toEqual([PHASE, taken.length])

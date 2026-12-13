@@ -11,14 +11,14 @@
 // The Spin half of the row cannot happen: none of his sight tiles is grass in the committed Data/RS, and a turn in place
 // is not a step, so no Spin hunt can stand in his sight (#433's approval, answer 6).
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, runMacro, shotAll, sleep, step } from './driver'
 import {
   ARRIVED, checkPresses, CLEARING, discordMessages, discordMode, expectResumeStayed, failOnStops, HEAL_TRIP, LOCK_HANDED, NAV_HANDOFF, NURSE_DONE,
   NURSE_PRESS, PLAN, PRESS, readSlot, repel, RESUME, rsRom, SEGMENT, SEGMENT_ON, setTrainerFlag, SLOW_TRANSITION, TRAINER_STOP,
   trainingRun, variant, waitLine, walkTo, writeSlot, type Segment
 } from './rs-training'
 import {
-  battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, dashboardState, ENCOUNTER, flashUnchanged, installPristine,
+  battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, ENCOUNTER, flashUnchanged, installPristine,
   launchRs, LOCK, MENU_FN, OUTCOME, OVER, parseEncounter, pollWhileWaiting, PRESS_LINE, psqlRows, readBattleBit, readTile, readU16,
   readU32, readU8, removeCheats, RUN_FROM, seekOf, SPIN_LINE, startWild, teardown, WINDOW, type Tile
 } from './rs-wild'

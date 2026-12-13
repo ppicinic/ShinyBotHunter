@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, readMemory, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, readMemory, runMacro, shotAll, sleep, step } from './driver'
 import {
-  ARM_AT, armAndWaitOnShiny, assertUnarmed, battleWindow, BUTTON_WAITS, cancelEventAndBot, caughtCount, dashboardState, failOnStop,
+  ARM_AT, armAndWaitOnShiny, assertUnarmed, battleWindow, BUTTON_WAITS, cancelEventAndBot, caughtCount, failOnStop,
   fieldBattleBit, fieldLock, FLASH, installCheat, installPristine, launchRs, masterBallAndDex, OUTCOME, PARTY, PARTY_COUNT,
   pollWhileWaiting, PRISTINE, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE, SPIN_LINE, startWild, teardown,
   throwBall, withCrashText, writeBytes

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  backendLines, dashboardDir, dashboardState, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, shotAll,
   sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
@@ -27,7 +27,6 @@ const EGG_SLOT = 5
 const SAVE_DATA_OFFSET = 0x0c
 const TRAINER_ID_OFFSET = 0x84
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-const API = 'http://localhost:5000/api'
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
 const CHOICE = "Slugma (Primo's egg)"
@@ -187,7 +186,7 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
     await shotAll('03-hatched', pages)
 
     // 7. The event saves and ends Complete.
-    await expect.poll(async () => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState,
+    await expect.poll(async () => (await dashboardState())?.eventState,
       { message: 'the event is not Complete', timeout: 2 * MINUTE, intervals: [2000] }).toBe('Complete')
     for (const line of backendLines(/\[PrimoEgg\] (Hatched|Shiny)/)) step(`backend: ${line.trim()}`)
     await shotAll('04-complete', pages)

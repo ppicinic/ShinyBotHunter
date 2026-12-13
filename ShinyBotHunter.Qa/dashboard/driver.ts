@@ -23,6 +23,8 @@ export const sha256 = (file: string): string => createHash('sha256').update(fs.r
 
 // --- backend ---------------------------------------------------------------------------------------
 
+const API = 'http://localhost:5000/api'
+
 export async function startBackend(): Promise<ChildProcess> {
   localStoreHosts()
   const log = fs.openSync(path.join(runDir, 'backend.log'), 'w')
@@ -31,7 +33,7 @@ export async function startBackend(): Promise<ChildProcess> {
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) throw new Error(`backend exited with ${proc.exitCode}; see backend.log`)
     try {
-      if ((await fetch('http://localhost:5000/api/getAllGames')).ok) return proc
+      if ((await fetch(`${API}/getAllGames`)).ok) return proc
     } catch {
       // not listening yet
     }
@@ -84,11 +86,33 @@ export async function waitForLine(
 
 export type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 export async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
+  const res = await fetch(`${API}/bot/getParty/0`)
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
 
-// --- dashboard -------------------------------------------------------------------------------------
+export type Res = { status: number; text: string; json: any }
+// Not locked: one scenario runs per worker process, on the one test thread.
+let storesLocal = false
+export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
+  if (method !== 'GET' && !storesLocal) {
+    localStoreHosts()
+    storesLocal = true
+  }
+  const res = await fetch(`${API}/${route}`, {
+    method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body)
+  })
+  const text = await res.text()
+  let json: any
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = null
+  }
+  step(`${method} ${route} -> ${res.status}${text ? ` ${text.slice(0, 300)}` : ''}`)
+  return { status: res.status, text, json }
+}
+
+export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
 
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
