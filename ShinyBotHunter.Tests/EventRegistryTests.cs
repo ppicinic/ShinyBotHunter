@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.BotEvents;
@@ -27,7 +28,7 @@ namespace ShinyBotHunter.Tests
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             // The launch and idle paths touch neither the hub nor the ROM index; the action list reads the party.
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
-            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), provider, null!, null!, null!);
+            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), provider, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
         }
 
         [Fact]

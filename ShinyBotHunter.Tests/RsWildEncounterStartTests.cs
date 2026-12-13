@@ -71,7 +71,7 @@ namespace ShinyBotHunter.Tests
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
+            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             FakeBot bot = factory.Bots[0];
             bot.PartyBlocks = party;

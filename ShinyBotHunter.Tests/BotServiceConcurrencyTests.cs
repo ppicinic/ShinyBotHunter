@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
@@ -49,6 +51,17 @@ namespace ShinyBotHunter.Tests
                 Task.FromException(new InvalidOperationException("Event crashed"));
         }
 
+        private class ScopeReadingEvent(RecordingLogger<BotEventRunner> logger) : IBotEvent
+        {
+            public List<object> ScopesAtStart { get; } = [];
+
+            public Task ExecuteAsync(GameState state, CancellationToken cancellationToken)
+            {
+                ScopesAtStart.AddRange(logger.OpenScopes);
+                return Task.CompletedTask;
+            }
+        }
+
         private static readonly NewEventArguments LaunchBot = new() { EventName = "Launch Bot", GameName = "fake.nds" };
 
         private static (BotService Service, FakeBotFactory Factory) Build(Task launch, GameProfile? profile = null)
@@ -56,7 +69,7 @@ namespace ShinyBotHunter.Tests
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, launch, profile);
             // The launch and idle-cancel paths touch neither the hub, the provider nor the ROM index.
-            return (new BotService(settings, factory, null!, null!, null!, null!), factory);
+            return (new BotService(settings, factory, null!, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance), factory);
         }
 
         [Fact]
@@ -110,14 +123,14 @@ namespace ShinyBotHunter.Tests
         public async Task CrashedEvent_LeavesBotIdleWithNoGameState()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.LevelUp);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
             slots.Entries[0] = entry;
 
             await slots.Gate.WaitAsync();
-            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", removeWhenDone: false);
+            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
             Task running = entry.EventTask!;
             slots.Gate.Release();
             await running;
@@ -128,6 +141,54 @@ namespace ShinyBotHunter.Tests
             Assert.Null(entry.CancellationTokenSource);
             Assert.Null(entry.GameState);
             Assert.True(slots.Entries.ContainsKey(0));
+        }
+
+        [Fact]
+        public async Task StartEvent_RunsTheEventInsideItsScope()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var logger = new RecordingLogger<BotEventRunner>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+            var ev = new ScopeReadingEvent(logger);
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, ev, state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
+            Task running = entry.EventTask!;
+            slots.Gate.Release();
+            await running;
+
+            object scope = Assert.Single(ev.ScopesAtStart);
+            var values = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(scope).ToDictionary(p => p.Key, p => p.Value);
+            Assert.Equal("Route 33", values["event"]);
+            Assert.Equal("fake.nds", values["emulator"]);
+            Assert.Equal(state.GameFlavor, values["flavor"]);
+            Assert.Equal($"Route 33 on fake.nds ({state.GameFlavor})", scope.ToString());
+        }
+
+        [Fact]
+        public async Task ACrashIsOneErrorWithTheException()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var logger = new RecordingLogger<BotEventRunner>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
+            state.State.Push(EventState.LevelUp);
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
+            Task running = entry.EventTask!;
+            slots.Gate.Release();
+            await running;
+
+            var (level, message, exception) = Assert.Single(logger.Entries);
+            Assert.Equal(LogLevel.Error, level);
+            Assert.Equal("[BotService] Event 'Route 33' crashed. State: LevelUp", message);
+            Assert.Equal("Event crashed", Assert.IsType<InvalidOperationException>(exception).Message);
         }
 
         [Fact]

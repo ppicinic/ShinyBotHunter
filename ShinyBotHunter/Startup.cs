@@ -59,7 +59,7 @@ namespace ShinyBotHunter
             services.GetRequiredService<NotificationService>().Init();
             services.GetRequiredService<MongoCaughtPokemonDao>().Init();
             services.GetRequiredService<PokemonPersistenceService>().Init();
-            Console.WriteLine(string.Join(", ", args));
+            app.Logger.LogInformation("{Args}", string.Join(", ", args));
             await MainRunnerAsync(app, services);
 
             await services.GetRequiredService<SmogonDamageService>().DisposeAsync();

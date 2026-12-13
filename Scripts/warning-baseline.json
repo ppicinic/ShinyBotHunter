@@ -50,7 +50,7 @@
     "backend R2 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 2,
     "backend R2 ShinyBotHunter/Service/BotService.cs": 1,
     "backend R2 ShinyBotHunter/Service/RsStartMenuService.cs": 3,
-    "backend R5": 373,
+    "backend R5": 360,
     "backend R6": 0,
     "dashboard @typescript-eslint/no-base-to-string": 3,
     "dashboard @typescript-eslint/no-floating-promises": 18,
