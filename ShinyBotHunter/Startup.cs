@@ -98,7 +98,11 @@ namespace ShinyBotHunter
                     return null;
                 case "Production":
                     var directory = Path.GetFullPath(config["ApplicationSettings:LogDirectory"]!);
-                    logging.Services.AddSingleton<ILoggerProvider>(sp => new FileLoggerProvider(directory, sp.GetServices<ConsoleFormatter>().Single(f => f.Name == ConsoleFormatterNames.Json)));
+                    logging.Services.AddSingleton<ILoggerProvider>(sp =>
+                    {
+                        var formatters = sp.GetServices<ConsoleFormatter>().ToList();
+                        return new FileLoggerProvider(directory, formatters.Single(f => f.Name == ConsoleFormatterNames.Json), new ConsoleLoggerProvider(sp.GetRequiredService<IOptionsMonitor<ConsoleLoggerOptions>>(), formatters));
+                    });
                     return directory;
                 case var mode:
                     throw new InvalidOperationException($"ApplicationSettings:LogMode is '{mode}'; use Development or Production.");

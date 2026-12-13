@@ -7,15 +7,20 @@ namespace ShinyBotHunter
     {
         private readonly string directory;
         private readonly ConsoleFormatter formatter;
-        // Serialises appends from every logger; held for one synchronous write, never across an await.
+        private readonly ConsoleLoggerProvider console;
+        private readonly ILogger failures;
+        // Serialises appends from every logger and guards failing; held for one synchronous write, never across an await.
         private readonly Lock gate = new();
+        private bool failing;
         // Set once by the logger factory before it creates any logger.
         private IExternalScopeProvider? scopes;
 
-        public FileLoggerProvider(string directory, ConsoleFormatter formatter)
+        public FileLoggerProvider(string directory, ConsoleFormatter formatter, ConsoleLoggerProvider console)
         {
             this.directory = directory;
             this.formatter = formatter;
+            this.console = console;
+            failures = console.CreateLogger(typeof(FileLoggerProvider).FullName!);
             Directory.CreateDirectory(directory);
         }
 
@@ -23,15 +28,35 @@ namespace ShinyBotHunter
 
         public void SetScopeProvider(IExternalScopeProvider scopeProvider) => scopes = scopeProvider;
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => console.Dispose();
 
         private void Append(string line)
         {
+            var path = Path.Combine(directory, $"shinybothunter-{DateTime.Now:yyyy-MM-dd}.log");
             lock (gate)
             {
-                File.AppendAllText(Path.Combine(directory, $"shinybothunter-{DateTime.Now:yyyy-MM-dd}.log"), line);
+                try
+                {
+                    File.AppendAllText(path, line);
+                    failing = false;
+                }
+                catch (IOException ex)
+                {
+                    ReportFailure(path, ex);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    ReportFailure(path, ex);
+                }
+            }
+        }
+
+        private void ReportFailure(string path, Exception ex)
+        {
+            if (!failing)
+            {
+                failing = true;
+                failures.LogError(ex, "Log file {File} could not be written; lines go to the window only until it can", path);
             }
         }
 

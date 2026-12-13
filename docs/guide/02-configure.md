@@ -141,7 +141,7 @@ These are for developing the bot. Leave them as they are.
 
 ### Logging
 
-Every line the bot logs is one JSON object. The bot's window always shows them. In `Production` the bot also keeps one file per day, `shinybothunter-<yyyy-MM-dd>.log`, in the log folder, and says at startup which folder that is.
+Every line the bot logs is one JSON object. The bot's window always shows them. In `Production` the bot also keeps one file per day, `shinybothunter-<yyyy-MM-dd>.log`, in the log folder, and says at startup which folder that is. If the day's file cannot be written (another program holds it, or the folder was deleted), the window says so once and the bot keeps running; the lines still show in the window.
 
 | What it means | Setting name | Example | Kind |
 |---|---|---|---|

@@ -126,6 +126,31 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task ALockedFileDoesNotStopTheCallerAndTheNextLineLands()
+        {
+            string directory = TempDirectory();
+            var app = Build("Production", directory);
+            try
+            {
+                var logger = app.Services.GetRequiredService<ILogger<LoggingTests>>();
+                string path = Path.Combine(directory, $"shinybothunter-{DateTime.Now:yyyy-MM-dd}.log");
+                using (new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                {
+                    logger.LogInformation("[Test] while locked");
+                }
+
+                logger.LogInformation("[Test] after release");
+
+                Assert.Equal("[Test] after release", OnlyLine(directory).GetProperty("Message").GetString());
+            }
+            finally
+            {
+                await app.DisposeAsync();
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [Fact]
         public void AnUnknownLogModeStopsStartup()
         {
             var ex = Assert.Throws<InvalidOperationException>(() => Build("production", TempDirectory()));
