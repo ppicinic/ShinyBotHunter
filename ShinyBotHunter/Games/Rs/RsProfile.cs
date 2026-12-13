@@ -50,7 +50,7 @@ namespace ShinyBotHunter.Games.Rs
             createStateReader: (memory, table) => new RsStateReader(memory, (RsPointerService)table),
             createBattleEvent: provider => new RsBattleEvent(provider.GetRequiredService<PokemonPersistenceService>(), provider.GetRequiredService<ShinyAlertService>(), provider.GetRequiredService<LegalityService>(),
                 metadata, p => provider.GetRequiredService<SmogonDamageService>().PickBestMove(p, 3),
-                (p, m) => provider.GetRequiredService<DiscordBotService>().SendNewMoveDecisionAndWaitAsync(p, m)),
+                (p, m) => provider.GetRequiredService<DiscordBotService>().SendNewMoveDecisionAndWaitAsync(p, m), provider.GetRequiredService<ILogger<RsBattleEvent>>()),
             saveGame: async (provider, bot) =>
             {
                 // The starter hunt's save step and its values (FR-13); loaded per save, as the hunt loads it per start.
@@ -67,7 +67,7 @@ namespace ShinyBotHunter.Games.Rs
             // "A trainer's intro speech"), so the later read costs nothing. A transition that ever crossed the hand-off costs
             // one one-frame read, false because the script status is 2, and the battle then goes on as normal.
             seekLockHandOff: TimeSpan.FromSeconds(4),
-            createNavigatorEvent: provider => new RsNavigatorEvent(provider.GetRequiredService<PokemonStateReader>()),
+            createNavigatorEvent: provider => new RsNavigatorEvent(provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<ILogger<RsNavigatorEvent>>()),
             // Every RS land encounter tile is kind 3, caves included (RsMapProcessor).
             landTileKind: _ => Constant.MAP_Grass,
             // Training reads the per-game part (the new-move questions, the nurse's wait for A or B, the switch's party menu),
@@ -77,7 +77,7 @@ namespace ShinyBotHunter.Games.Rs
                 ? null
                 : NoTrainingAddresses,
             isPickupMember: HasPickupAbility,
-            createPickupVisit: (provider, bot) => new RsPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<PickupTally>()),
+            createPickupVisit: (provider, bot) => new RsPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<RsPickupTakeEvent>>()),
             rates: RsRates.Compute,
             milestones: milestones,
             createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>(), provider.GetRequiredService<ILogger<RsStarterHuntSteps>>()),

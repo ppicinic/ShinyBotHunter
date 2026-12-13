@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
@@ -112,24 +114,16 @@ namespace ShinyBotHunter.Tests
 
         // The visit with the presses fed to the scripted game through a FakeBot, as RunMacroString feeds the emulator.
         private static Task<string?> Visit(MenuGame game, GameState state, Action clear, Func<Task<PokemonState>> readParty, PickupTally tally,
-            TimeSpan? retryAfter = null, TimeSpan? stale = null, Func<Task<uint>>? readFrame = null)
+            TimeSpan? retryAfter = null, TimeSpan? stale = null, Func<Task<uint>>? readFrame = null, ILogger? logger = null)
             => RsPickupTakeEvent.TakeAsync(state, new FakeBot(Task.CompletedTask) { Pressed = game.Run }, game, Table, clear, readParty,
                 readFrame ?? Frames(1000, 1121), RsPickupMember, tally, "SA-Test", retryAfter ?? Second, stale ?? TwoSeconds, stale ?? TwoSeconds,
-                CancellationToken.None);
+                logger ?? NullLogger.Instance, CancellationToken.None);
 
-        private static async Task<(T Result, string Log)> Logged<T>(Func<Task<T>> run)
+        private static async Task<(T Result, string Log)> Logged<T>(Func<ILogger, Task<T>> run)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                return (await run(), log.ToString());
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<RsPickupTakeEvent> logger = new();
+            T result = await run(logger);
+            return (result, string.Concat(logger.Entries.Select(e => e.Message + Environment.NewLine)));
         }
 
         // START and A from the field to the list on cursor 0, with the start cursor already on POKéMON.
@@ -147,7 +141,7 @@ namespace ShinyBotHunter.Tests
             List<PickupItemsResponse> pushes = [];
             PickupTally tally = Tally(pushes);
 
-            (string? park, string log) = await Logged(() => Visit(game, state, () => calls.Add("clear"), Reads(Empty()), tally));
+            (string? park, string log) = await Logged(logger => Visit(game, state, () => calls.Add("clear"), Reads(Empty()), tally, logger: logger));
 
             Assert.Null(park);
             Assert.Equal([Start, A, B, B], game.Macros);
@@ -168,7 +162,7 @@ namespace ShinyBotHunter.Tests
         {
             MenuGame game = new(Free, [[Free, StartMenu(5)], [StartMenu(4)], [StartMenu(3)], [StartMenu(2)], [StartMenu(1)], [Blank, List(0)], .. Leave()]);
 
-            (string? park, string log) = await Logged(() => Visit(game, Deciding(), () => { }, Reads(Empty()), Tally([])));
+            (string? park, string log) = await Logged(logger => Visit(game, Deciding(), () => { }, Reads(Empty()), Tally([]), logger: logger));
 
             Assert.Null(park);
             Assert.Equal([Start, Up, Up, Up, Up, A, B, B], game.Macros);
@@ -195,8 +189,8 @@ namespace ShinyBotHunter.Tests
             // The first START is not taken: the field stays free past the retry window; the second opens the menu.
             MenuGame game = new(Free, [[Free], [Free, StartMenu(1)], [Blank, List(0)], .. Leave()]);
 
-            (string? park, string log) = await Logged(() => Visit(game, Deciding(), () => { }, Reads(Empty()), Tally([]),
-                retryAfter: TimeSpan.FromMilliseconds(50)));
+            (string? park, string log) = await Logged(logger => Visit(game, Deciding(), () => { }, Reads(Empty()), Tally([]),
+                retryAfter: TimeSpan.FromMilliseconds(50), logger: logger));
 
             Assert.Null(park);
             Assert.Equal([Start, Start, A, B, B], game.Macros);
@@ -244,7 +238,7 @@ namespace ShinyBotHunter.Tests
 
             string? park = await RsPickupTakeEvent.TakeAsync(state, new FakeBot(Task.CompletedTask) { Pressed = game.Run }, game, Table,
                 () => calls.Add("clear"), () => { reads++; return Task.FromResult(Empty()); }, Frames(0), RsPickupMember, Tally([]), "SA-Test",
-                Second, TwoSeconds, TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                Second, TwoSeconds, TimeSpan.FromMilliseconds(50), NullLogger.Instance, CancellationToken.None);
 
             Assert.NotNull(park);
             Assert.StartsWith("Pickup: Waited for the field free before the Pickup visit", park);
@@ -313,7 +307,7 @@ namespace ShinyBotHunter.Tests
                 Party(Mudkip(), Zigzagoon(), Zigzagoon(), Zigzagoon(110), Zigzagoon(), Zigzagoon()),
                 Empty());
 
-            (string? park, string log) = await Logged(() => Visit(game, state, () => calls.Add("clear"), reads, tally, readFrame: Frames(5000, 5300)));
+            (string? park, string log) = await Logged(logger => Visit(game, state, () => calls.Add("clear"), reads, tally, readFrame: Frames(5000, 5300), logger: logger));
 
             Assert.Null(park);
             Assert.Equal([Start, A, Down, A, Down, Down, A, Down, A, A, Down, Down, A, Down, Down, A, Down, A, A, B, B], game.Macros);
@@ -348,8 +342,8 @@ namespace ShinyBotHunter.Tests
         {
             MenuGame game = new(Free, [.. Open, .. Walk(0, 1), .. TakeSlot(1, "10,0,1,2,3"), .. Leave()]);
 
-            (string? park, string log) = await Logged(() => Visit(game, Deciding(), () => { },
-                Reads(Party(Mudkip(), Zigzagoon(110)), Party(Mudkip(), Zigzagoon())), Tally([])));
+            (string? park, string log) = await Logged(logger => Visit(game, Deciding(), () => { },
+                Reads(Party(Mudkip(), Zigzagoon(110)), Party(Mudkip(), Zigzagoon())), Tally([]), logger: logger));
 
             Assert.Null(park);
             Assert.Equal([Start, A, Down, .. TakeMacros(3), B, B], game.Macros);
@@ -365,8 +359,8 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             PickupTally tally = Tally([]);
 
-            (string? park, string log) = await Logged(() => Visit(game, state, () => { },
-                Reads(Party(Mudkip(), Zigzagoon(121), Zigzagoon(22)), Party(Mudkip(), Zigzagoon(121), Zigzagoon())), tally));
+            (string? park, string log) = await Logged(logger => Visit(game, state, () => { },
+                Reads(Party(Mudkip(), Zigzagoon(121), Zigzagoon(22)), Party(Mudkip(), Zigzagoon(121), Zigzagoon())), tally, logger: logger));
 
             Assert.Equal([Start, A, Down, Down, .. TakeMacros(), B, B], game.Macros);
             Assert.Contains("[Pickup] held 2 of 2 pickup members; take", log);
@@ -384,8 +378,8 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             PickupTally tally = Tally([]);
 
-            (string? park, string log) = await Logged(() => Visit(game, state, () => { },
-                Reads(Party(Mudkip(), Zigzagoon(22), Zigzagoon(23)), Party(Mudkip(), Zigzagoon(22), Zigzagoon())), tally));
+            (string? park, string log) = await Logged(logger => Visit(game, state, () => { },
+                Reads(Party(Mudkip(), Zigzagoon(22), Zigzagoon(23)), Party(Mudkip(), Zigzagoon(22), Zigzagoon())), tally, logger: logger));
 
             Assert.Equal([Start, A, Down, A, B, Down, .. TakeMacros(), B, B], game.Macros);
             Assert.Equal(Menu(1, 0, "0,1,3"), game.SeenAtPress[4]);
@@ -405,7 +399,7 @@ namespace ShinyBotHunter.Tests
             List<PickupItemsResponse> pushes = [];
             PickupTally tally = Tally(pushes);
 
-            (string? park, string log) = await Logged(() => Visit(game, state, () => { }, Reads(Party(Mudkip(), Zigzagoon(24))), tally));
+            (string? park, string log) = await Logged(logger => Visit(game, state, () => { }, Reads(Party(Mudkip(), Zigzagoon(24))), tally, logger: logger));
 
             Assert.Equal([Start, A, Down, .. TakeMacros(), B, B], game.Macros);
             Assert.Contains("[Pickup] slot 2 (Zigzagoon) still holds Revive (Gen 3 item 24) after TAKE; left for the stop", log);
@@ -426,9 +420,9 @@ namespace ShinyBotHunter.Tests
             MenuGame game = new(Free, [.. Open, .. Walk(0, 2), .. TakeSlot(2), .. Walk(2, 3), .. TakeSlot(3), .. Leave()]);
             PickupTally tally = Tally([]);
 
-            (string? park, string log) = await Logged(() => Visit(game, Deciding(), () => { },
+            (string? park, string log) = await Logged(logger => Visit(game, Deciding(), () => { },
                 Reads(Party(Mudkip(), egg, fainted, Zigzagoon(23)), Party(Mudkip(), egg, Zigzagoon(), Zigzagoon(23)), Party(Mudkip(), egg, Zigzagoon(), Zigzagoon())),
-                tally));
+                tally, logger: logger));
 
             Assert.Null(park);
             Assert.Contains("[Pickup] held 2 of 2 pickup members; take", log);
@@ -514,7 +508,7 @@ namespace ShinyBotHunter.Tests
         public void RsProfile_CreatesTheRsVisit()
         {
             GameProfile profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).BuildServiceProvider();
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
 
             Assert.IsType<RsPickupTakeEvent>(profile.CreatePickupVisit!(provider, new FakeBot(Task.CompletedTask, profile)));
         }

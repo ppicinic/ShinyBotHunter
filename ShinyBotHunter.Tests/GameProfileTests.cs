@@ -98,7 +98,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddLogging().BuildServiceProvider();
             Assert.IsType<RsNavigatorEvent>(profile.CreateNavigatorEvent!(provider));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXPE")));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXVE")));
