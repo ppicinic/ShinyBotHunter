@@ -2,12 +2,11 @@
 // the launch/run/cancel/teardown frame, the RAM reads and the per-attempt log check. Four specs call each of them, so
 // unlike headbutt.ts the frame lives here once (docs/specs/sinjoh-static.md, QA).
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
+  backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, sleep, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
@@ -125,7 +124,6 @@ export function parseResult(line: string): Result {
 }
 
 export const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Fails at once on a stop (quoting its whole line), a crash or a stale-timeout in the log. */
 export function failOnStop(log: string[]): void {
@@ -157,7 +155,6 @@ export async function waitForLine(pattern: RegExp, count: number, timeoutMs: num
 // --- the save: the bot saves at Run, and BizHawk's BackupSaveram moves the old SaveRAM over .bak on every flush, so
 // the reference is the pristine copy, never the .bak ---------------------------------------------------
 
-export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 export const savedSha = (): string => sha256(saveOf(ROM))
 export const pristineSha = (): string => sha256(PRISTINE)
 

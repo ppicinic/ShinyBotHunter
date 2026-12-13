@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, shotAll, step } from './driver'
+import { backendLines, backendLog, shotAll, sleep, step } from './driver'
 import {
   ATTEMPT, cancelEventAndBot, checkAttempt, DIALGA, failOnStop, hex8, installPristine, launchBot, LOCATIONS,
   MACROS, MINUTE, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readTile, RESET, RESULT, ROM,
   RUN_LINE, runStatic, SAVED, savedSha, settings, shotPages, shutdown, START_TILE, startFrame, teardown, waitForLine, waitForSummary,
   type Frame, type Result
 } from './static'
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('Static Encounter Dialga: one save at the anchor, two attempts each to the summary and a reset, two encounter rows', async () => {
   test.setTimeout(25 * MINUTE)

@@ -7,11 +7,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder,
+  backendLog, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, sha256, shotAll, sleep, startEmulatorRecorder,
   step, stopRecorder, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
-import { API, hex8, MINUTE, psql, settings, sha256, shutdown, startFrame, type Frame } from './static'
+import { API, hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
 
 // --- constants ---------------------------------------------------------------------------------------
 
@@ -118,7 +118,6 @@ export function snapshotField(snapshot: string, field: string): string {
   return m[1].trim()
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const lastBotLines = (log: string[]): string => log.filter((l) => /\[(Spin|Run|RsBattle)\]/.test(l)).slice(-10).join('\n')
 
 /** Fails at once on a stop of the hunt (quoting its whole line), a crash or a stale-timeout in the log. */

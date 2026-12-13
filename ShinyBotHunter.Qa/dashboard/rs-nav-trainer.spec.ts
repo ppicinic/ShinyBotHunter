@@ -11,7 +11,7 @@
 // The Spin half of the row cannot happen: none of his sight tiles is grass in the committed Data/RS, and a turn in place
 // is not a step, so no Spin hunt can stand in his sight (#433's approval, answer 6).
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, sleep, step } from './driver'
 import {
   ARRIVED, checkPresses, CLEARING, discordMessages, discordMode, expectResumeStayed, failOnStops, HEAL_TRIP, LOCK_HANDED, NAV_HANDOFF, NURSE_DONE,
   NURSE_PRESS, PLAN, PRESS, readSlot, repel, RESUME, rsRom, SEGMENT, SEGMENT_ON, setTrainerFlag, SLOW_TRANSITION, TRAINER_STOP,
@@ -78,7 +78,6 @@ const OFF_LINE = /\[Run\] The player is off the run line\./
 // Every line the bot logs for a press or a macro it sends: battle presses, the nurse's, a navigator segment, a seek.
 const ACTS = [PRESS_LINE, PRESS, NURSE_PRESS, SEGMENT, RUN_FROM, SPIN_LINE]
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const acts = (lines: string[]): string[] => lines.filter((l) => ACTS.some((p) => p.test(l)))
 const tileOf = (m: RegExpExecArray, at: number): string => `${m[at]} (${m[at + 1]}, ${m[at + 2]})`
 const named = (t: Tile): string => `Route102 (${t.x}, ${t.y})`

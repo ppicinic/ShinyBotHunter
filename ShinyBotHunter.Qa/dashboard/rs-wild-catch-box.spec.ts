@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, readMemory, runMacro, shotAll, step } from './driver'
+import { backendLog, readMemory, runMacro, shotAll, sleep, step } from './driver'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, battleWindow, BUTTON_WAITS, cancelEventAndBot, caughtCount, dashboardState, failOnStop,
   fieldBattleBit, fieldLock, FLASH, installCheat, installPristine, launchRs, masterBallAndDex, OUTCOME, PARTY, PARTY_COUNT,
@@ -10,7 +10,6 @@ import {
 import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // gPokemonStorage.boxes (RsPointerService.BoxLayout; research doc, "Memory read by the spike"): 14 boxes of 30 slots of
 // 80 bytes, the personality value the first u32 of each slot.

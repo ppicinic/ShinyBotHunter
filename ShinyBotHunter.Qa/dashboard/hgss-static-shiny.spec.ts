@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, shotAll, step, writeU8 } from './driver'
+import { backendLines, backendLog, shotAll, sleep, step, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import {
   API, ATTEMPT, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
@@ -13,7 +13,6 @@ import {
 
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 const show = (m: Mon): string => JSON.stringify({ ...m, pid: hex8(m.pid), ivWord: hex8(m.ivWord) })
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 function mongo(uri: string, script: string): any {
   const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })

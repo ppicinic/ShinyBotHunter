@@ -6,15 +6,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, step } from './driver'
+import { backendEntries, backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, sleep, step } from './driver'
 import {
   ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, dashboardState, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
   OVER, PARTY, PARTY_COUNT, parseEncounter, psqlRows, readBattleBit, readTile, readU32, readU8, removeCheats, ROMS, ROUTE101, type Save,
   SLOT_SIZE, startWild, STOPPED, teardown, TO_RUN, type Tile, writeBytes
 } from './rs-wild'
 import { crashLine, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // --- the party record: pret include/pokemon.h (struct Pokemon, 100 bytes) and src/pokemon_2.c (GetSubstruct) ---------
 

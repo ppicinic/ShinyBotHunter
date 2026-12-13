@@ -28,7 +28,7 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
@@ -90,7 +90,6 @@ const ACTS = [
   /\[LevelUp\]/, /\[Orchestrator\] State: BattleStart/
 ]
 const acts = (lines: string[]): string[] => lines.filter((l) => ACTS.some((p) => p.test(l)))
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The presses R5 played: A at a text wait, Fight on the battle menu with no printer, then Quick Attack, the fourth move (Scratch, the first,
 // has 0 PP on this save). `W.10` before a touch: the battle menus take input only a few frames after they are drawn.

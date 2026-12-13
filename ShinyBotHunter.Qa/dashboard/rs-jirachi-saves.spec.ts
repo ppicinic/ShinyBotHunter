@@ -13,7 +13,6 @@ const SAVES = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'rs')
 const REV0_BASE = path.join(SAVES, 'rs-rev0-base.SaveRAM')
 const SEED_ECDD = path.join(SAVES, 'rs-seed-ecdd.sav')
 
-const sha256 = (save: Buffer): string => createHash('sha256').update(save).digest('hex')
 const section = (save: Buffer, block: number, id: number): { start: number; counter: number } => sections(save, block).find((s) => s.id === id)!
 
 test('RS Wishmaker saves: the rev 0 base and the crafted ECDD save read as the spike recorded them', () => {
@@ -21,7 +20,7 @@ test('RS Wishmaker saves: the rev 0 base and the crafted ECDD save read as the s
 
   const base = fs.readFileSync(REV0_BASE)
   expect(base.length).toBe(131088)
-  expect(sha256(base)).toBe('8aebc82d4453815c91ecd6a6667d3f2b1e01521f992431aabb4016b66458cc9e')
+  expect(createHash('sha256').update(base).digest('hex')).toBe('8aebc82d4453815c91ecd6a6667d3f2b1e01521f992431aabb4016b66458cc9e')
   // Every section of both blocks valid, ids 0 to 13 once each.
   for (const block of [0, 0xe000]) {
     const all = sections(base, block)
@@ -45,6 +44,6 @@ test('RS Wishmaker saves: the rev 0 base and the crafted ECDD save read as the s
 
   const ecdd = fs.readFileSync(SEED_ECDD)
   expect(ecdd.length).toBe(131072)
-  expect(sha256(ecdd)).toBe('3d86c956005d064dcf5684486502ddd002a02e245befc8d9f85fa540c7a82dc7')
+  expect(createHash('sha256').update(ecdd).digest('hex')).toBe('3d86c956005d064dcf5684486502ddd002a02e245befc8d9f85fa540c7a82dc7')
   expect(firstBlockSeed(ecdd)).toBe(0xecdd)
 })

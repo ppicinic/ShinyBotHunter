@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { sleep } from './driver'
 import { localStoreHosts } from './local-stores'
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
@@ -24,8 +25,6 @@ function step(message: string): void {
   console.log(line)
   fs.appendFileSync(path.join(runDir, 'steps.log'), line + '\n')
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 function killTree(pid: number): void {
   spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)])

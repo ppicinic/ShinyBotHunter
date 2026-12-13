@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, sendCheatHotkey,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
   CRASHED, encounterRows, HEADBUTT_NAMES, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, readTile, Y_ADDR
@@ -22,9 +21,6 @@ const START = '(426,464,Down)'
 const API = 'http://localhost:5000/api'
 const FOE = /(\S+), isShiny: (True|False)/
 const TEN_MINUTES = 10 * 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The Discord token and the shiny channel: user secrets first, then appsettings.json; the values are never logged.
 function setting(key: string): string {

@@ -8,7 +8,7 @@
 // Run: `npx playwright test hgss-plan-ending`; `$env:QA_HGSS_VARIANT = "runs-on"` for the second.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, sleep, step } from './driver'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, CLEARING, clockConfig, launchHgss, milestoneMessages, PLAN_PICK, PLAN_STALE,
   putMilestone, putPlan, readClock, rowsFor, saveOf, anyFormRows, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan,
@@ -26,7 +26,6 @@ const PLAN: Plan = {
 }
 const BATTLE = /, isShiny: (True|False)\s*$/
 const STATE = /\[Orchestrator\] State:/
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const fields = (pattern: RegExp, line: string): string[] => pattern.exec(line)!.slice(1)
 const picks = (): string[][] => backendLog().filter((l) => PLAN_PICK.test(l)).map((l) => fields(PLAN_PICK, l))
 

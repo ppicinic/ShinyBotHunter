@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
 // A PKHeX copy of the Route 33 save: lead Totodile Lv 20, kept unevolved, one experience point short of Lv 21, with
@@ -21,8 +20,6 @@ const EVOLVED_NAME = 'Croconaw'
 const MOVES_AFTER = '423, 99, 44, 184'
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 async function readParty(): Promise<PartySlot[]> {

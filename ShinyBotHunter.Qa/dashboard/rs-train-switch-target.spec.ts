@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { backendLog, step } from './driver'
+import { backendLog, sleep, step } from './driver'
 import {
   boxes, CLEARING, copyLeadToSlot2, expAt, failOnStops, PARTY_AFTER, switchLines, trainingRun, waitLine, writeSlot
 } from './rs-training'
@@ -11,7 +11,6 @@ import { MINUTE } from './static'
 // home (Spin never left the start tile, so `already at start`) and the event is Complete.
 // T3b (#451): Train Type Switch, its SwitchSlot option 2 and No Target are chosen by rs-training.ts's startTraining.
 // Complete with No Target is approval answer 9.
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('rs-train-switch-target: Switch training ends at the target level, Lv 8, with Complete after the walk home', async () => {
   test.setTimeout(25 * MINUTE)

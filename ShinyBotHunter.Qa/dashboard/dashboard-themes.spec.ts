@@ -3,6 +3,7 @@ import * as fs from 'fs'
 import * as http from 'http'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { sleep } from './driver'
 
 // No emulator and no backend: a stub answers the two REST calls and the SignalR pushes are sent by hand.
 // driver.ts is not imported, because importing it creates an hgss-route33 run folder.
@@ -21,8 +22,6 @@ function step(message: string): void {
   console.log(line)
   fs.appendFileSync(path.join(runDir, 'steps.log'), line + '\n')
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 function run(command: string, cwd: string, log: string): void {
   const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8' })

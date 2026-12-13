@@ -3,11 +3,11 @@
 // save there (FR-16 to FR-19), the first attempt to the circle and its result, the reset back onto the anchor facing up,
 // and the second attempt. Run line: `npx playwright test hgss-static-anchor-walk`.
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, runMacro, shotAll, step } from './driver'
+import { backendLines, backendLog, runMacro, sha256, shotAll, sleep, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
 import {
   ATTEMPT, checkAttempt, failOnStop, LOCATIONS, MACROS, MINUTE, PALKIA, parseResult, parseRunLine,
-  pristineSha, readSaveCounter, readTile, RESET, RESULT, RUN_LINE, runStatic, SAVED, saveOf, sha256, START_TILE, WALK, waitForLine,
+  pristineSha, readSaveCounter, readTile, RESET, RESULT, RUN_LINE, runStatic, SAVED, saveOf, START_TILE, WALK, waitForLine,
   type Tile
 } from './static'
 import {
@@ -28,7 +28,6 @@ const OFF_ANCHOR: Tile = { map: 522, x: 14, y: 13, facing: 'left' }
 // logged, not pinned: reading 5's came from the navigator, not Pathfind.
 const WALK_MACRO = /^M\.\w+\.\d+\.\d+(;M\.\w+\.\d+\.\d+)*$/
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 test('Static Encounter from off the anchor: the walk to Sinjoh Ruins - Palkia\'s anchor, the turn, one save there, an attempt and a reset onto it', async () => {

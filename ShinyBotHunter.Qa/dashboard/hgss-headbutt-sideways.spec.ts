@@ -1,10 +1,9 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
@@ -17,8 +16,6 @@ const START = '(426,464,Down)'
 const CYCLES = 5
 // A step left and back leaves the follower on the tile beside the start, (425, 464); Down faces the tree again.
 const BESIDE = `M.Left.425.${X_ADDR};M.Right.426.${X_ADDR};W.8;H.Down.3;W.10`
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('HGSS Headbutt with the follower beside: five cycles, one return built from (425,464,Left) and four cached, cancel', async () => {
   let backend: ChildProcess | null = null

@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
   dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, repoDir, runDir,
-  shotAll, startBackend, step, stopBackend, windowByTitle
+  sha256, shotAll, startBackend, step, stopBackend, windowByTitle
 } from './driver'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
@@ -19,8 +18,6 @@ const FULL = path.join(SAVES, 'qa-jirachi-full.SaveRAM')
 const NODEX = path.join(SAVES, 'qa-jirachi-nodex.SaveRAM')
 const ACTION = 'Wishmaker Jirachi Hunt'
 const PHASE = 'Jirachi'
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('RS Wishmaker Jirachi through the dashboard: rev 2 only in the dropdown, three Start refusals, nothing launched', async () => {
   let backend: ChildProcess | null = null
