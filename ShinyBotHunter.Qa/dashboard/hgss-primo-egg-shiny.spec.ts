@@ -3,12 +3,12 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, dashboardDir, dashboardState, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, shotAll,
-  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
+  backendLines, dashboardDir, dashboardState, emuHawkRunning, launchDashboard, mongo, psql, readMemory, readU16, readU32, runDir, settings,
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
-import { ACTION, psql, readSaveCounter, SAVED } from './static'
+import { ACTION, readSaveCounter, SAVED } from './static'
 
 // A throwaway HeartGold copy under its own handle, staged here and removed by the teardown: the bot saves on it. The shiny is
 // forced by rewriting the egg's PID for the egg's own TID/SID, so it depends on no save's trainer ID or seed, and the
@@ -26,7 +26,6 @@ const EGG_SLOT = 5
 // The trainer ID: [[anchor] + 0x0C] + 0x84, u16 (HgssPrimoEggEvent.ReadTrainerIdAsync: SaveDataOffset, TrainerIdOffset).
 const SAVE_DATA_OFFSET = 0x0c
 const TRAINER_ID_OFFSET = 0x84
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
 const CHOICE = "Slugma (Primo's egg)"
@@ -36,36 +35,6 @@ const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const show = (m: Mon): string => JSON.stringify({ ...m, pid: hex8(m.pid), ivWord: hex8(m.ivWord) })
 
-// --- settings: user secrets first, then appsettings.json; values are never logged ---
-function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const value = (key: string): string => {
-    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-    if (secret) return secret.slice(key.length + 3).trim()
-    // As text: the channel id is above Number.MAX_SAFE_INTEGER.
-    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
-    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-    return json[1].trim()
-  }
-  const conn = value('ConnectionStrings:DefaultConnection')
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    pg: {
-      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-    },
-    discordToken: value('ApplicationSettings:DiscordToken'),
-    channel: value('ApplicationSettings:ShinyLogChannel'),
-    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
-  }
-}
-function mongo(uri: string, script: string): any {
-  const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim())
-}
 const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${ROM}' }`
 
 test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'s PID rewritten in party RAM, the hunt walks and hatches it, alert, catch, Complete, save', async () => {
@@ -75,14 +44,14 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
   // Before the try, so the finally block never closes an emulator or deletes a copy this run did not make.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   assertLocalStores()
-  const { pg, discordToken, channel, mongoUri } = settings()
+  const { pg, discordToken, channel } = settings()
   try {
     // 1. The throwaway copy, before the backend scans the ROMs. The staged SaveRAM is the reference: the bot saves on it.
     stageCopy(ROM, { rom: 'HG-Route32.nds', save: 'hgss.qa-primo-outside' })
     const pristine = sha256(SAVE)
 
     // 2. The catches already recorded for the copy, since a CaughtPokemon document has no timestamp.
-    const caughtBefore = mongo(mongoUri, `print(db.CaughtPokemon.countDocuments(${caughtFilter}))`) as number
+    const caughtBefore = mongo(`db.CaughtPokemon.countDocuments(${caughtFilter})`) as number
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
 
     // 3. Build the dashboard, then backend, dashboard, Bot Control.
@@ -225,8 +194,10 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
     expect(Date.parse(sentAt), 'the Slugma alert is older than the Run').toBeGreaterThan(Date.parse(runStart))
 
     // 9. Mongo: one new CaughtPokemon for the copy, the shiny. The insert is queued, so poll.
-    const findCaught = (): any => mongo(mongoUri,
-      `const d = db.CaughtPokemon.find(${caughtFilter}).toArray(); print(EJSON.stringify({ count: d.length, last: d.at(-1)?.Pokemon }, { relaxed: true }))`)
+    const findCaught = (): any => mongo(`(() => {
+      const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
+      return { count: d.length, last: d.at(-1)?.Pokemon }
+    })()`)
     await expect.poll(() => findCaught().count, { message: 'no new CaughtPokemon document', timeout: 60_000, intervals: [2000] })
       .toBe(caughtBefore + 1)
     const caught = findCaught()

@@ -427,39 +427,3 @@ export function checkAttempt(log: string[], n: number): Attempt {
   step(`attempt ${n}: walk ${attempt.walkMs} ms, cutscene ${attempt.cutsceneMs} ms, after ${attempt.afterMs} ms, summary ${attempt.summaryMs} ms`)
   return attempt
 }
-
-// --- settings: user secrets first, then appsettings.json; values are never logged (copied from hgss-primo-egg-shiny) ---
-
-// The other scenarios' path first; the PostgreSQL installer's when that one is not on this PC.
-const PSQL_PATHS = ['C:\\Tools\\pgsql\\bin\\psql.exe', 'C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe']
-export function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const value = (key: string): string => {
-    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-    if (secret) return secret.slice(key.length + 3).trim()
-    // As text: the channel id is above Number.MAX_SAFE_INTEGER.
-    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
-    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-    return json[1].trim()
-  }
-  const conn = value('ConnectionStrings:DefaultConnection')
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    pg: {
-      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-    },
-    discordToken: value('ApplicationSettings:DiscordToken'),
-    channel: value('ApplicationSettings:ShinyLogChannel'),
-    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
-  }
-}
-export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const exe = PSQL_PATHS.find((p) => fs.existsSync(p))
-  if (!exe) throw new Error(`no psql at ${PSQL_PATHS.join(' or ')}`)
-  const res = spawnSync(exe, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
-}

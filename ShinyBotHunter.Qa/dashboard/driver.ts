@@ -21,8 +21,6 @@ export function step(message: string): void {
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-// --- backend ---------------------------------------------------------------------------------------
-
 const API = 'http://localhost:5000/api'
 
 export async function startBackend(): Promise<ChildProcess> {
@@ -116,6 +114,52 @@ export async function rest(method: string, route: string, body?: unknown): Promi
 }
 
 export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
+
+// Not locked: specs run on one worker, one test at a time.
+let settingsRead: ReturnType<typeof settings> | null = null
+export function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
+  if (settingsRead) return settingsRead
+  localStoreHosts()
+  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
+  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
+  const value = (key: string): string => {
+    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
+    if (secret) return secret.slice(key.length + 3).trim()
+    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
+    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
+    return json[1].trim()
+  }
+  const conn = value('ConnectionStrings:DefaultConnection')
+  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
+    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
+  settingsRead = {
+    pg: {
+      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
+      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
+    },
+    discordToken: value('ApplicationSettings:DiscordToken'),
+    channel: value('ApplicationSettings:ShinyLogChannel'),
+    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
+  }
+  return settingsRead
+}
+
+const PSQL_PATHS = ['C:\\Tools\\pgsql\\bin\\psql.exe', 'C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe']
+export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
+  const exe = PSQL_PATHS.find((p) => fs.existsSync(p))
+  if (!exe) throw new Error(`no psql at ${PSQL_PATHS.join(' or ')}`)
+  const res = spawnSync(exe, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
+  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
+  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
+}
+
+const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
+export function mongo(script: string): any {
+  const { mongoUri } = settings()
+  const res = spawnSync(MONGOSH, [mongoUri, '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8' })
+  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
+  return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
+}
 
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }

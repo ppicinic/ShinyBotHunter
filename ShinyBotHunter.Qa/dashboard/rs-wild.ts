@@ -7,11 +7,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, dashboardState, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, sha256, shotAll, sleep,
-  startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
+  backendLog, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
+  shotAll, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
-import { hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 // --- constants ---------------------------------------------------------------------------------------
 
@@ -599,15 +599,9 @@ const WURMPLE = 265
 const START_MENU = /\[StartMenu\] Start menu: .*; SAVE is at position (\d+)\.\s*$/
 export const FOUND_POKEMON = /Found pokemon: (True|False)\s*$/
 
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-function mongo(uri: string, script: string): any {
-  const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim())
-}
 /** The CaughtPokemon documents with the shiny's personality value, on the ROM and the milestone. */
-export const caughtCount = (uri: string, rom: string): number =>
-  mongo(uri, `print(db.CaughtPokemon.countDocuments({ Phase: '${PHASE}', GameFileName: '${rom}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PV, 16)}') }))`) as number
+export const caughtCount = (rom: string): number =>
+  mongo(`db.CaughtPokemon.countDocuments({ Phase: '${PHASE}', GameFileName: '${rom}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PV, 16)}') })`) as number
 
 /** Every read the catch makes goes to steps.log, so one failed run is enough to tune the waits. */
 const logged = (name: string, read: () => Promise<number>) => async (): Promise<number> => {

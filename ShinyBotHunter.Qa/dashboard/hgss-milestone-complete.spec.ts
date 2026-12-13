@@ -1,9 +1,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, sleep, step, toS16 } from './driver'
+import { backendLog, dashboardState, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
-import { CRASHED, MINUTE, settings } from './static'
+import { CRASHED, MINUTE } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
   anyFormRows, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
