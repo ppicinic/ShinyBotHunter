@@ -280,7 +280,7 @@ namespace ShinyBotHunter.BotEvents
                 if (save is not null && save.Length < FlashSize)
                 {
                     lastSeen = $"a {save.Length}-byte file";
-                    logger.LogWarning("[Wishmaker] Save poll: skipped {LastSeen}, mid-write.", lastSeen);
+                    logger.LogInformation("[Wishmaker] Save poll: skipped {LastSeen}, mid-write.", lastSeen);
                 }
                 else if (save is not null)
                 {
@@ -518,7 +518,7 @@ namespace ShinyBotHunter.BotEvents
 
             state.TargetPokemon = caught;
             state.State.Push(EventState.Waiting);
-            logger.LogWarning(
+            logger.LogInformation(
                 "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", jirachi.PID, paths.ResultSave);
             await Task.Delay(Timeout.Infinite, ct);
         }

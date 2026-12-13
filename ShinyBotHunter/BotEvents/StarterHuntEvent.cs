@@ -107,7 +107,7 @@ namespace ShinyBotHunter.BotEvents
 
                 // Hand the emulator back rather than finishing. Parking on Waiting is what keeps this
                 // instance alive so Resume re-enters it with the battle already won.
-                logger.LogWarning("[StarterHunt] Shiny {Name} on {Recording}. {ParkInstruction}", starter.Name, entry.RecordingName, steps.ParkInstruction);
+                logger.LogInformation("[StarterHunt] Shiny {Name} on {Recording}. {ParkInstruction}", starter.Name, entry.RecordingName, steps.ParkInstruction);
                 state.State.Push(EventState.Waiting);
                 return Result;
             }

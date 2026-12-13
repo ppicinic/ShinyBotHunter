@@ -71,7 +71,7 @@ namespace ShinyBotHunter.BotEvents
                         else
                         {
                             // probably don't need this. will be expected on a cancellation.
-                            logger.LogWarning("ERROR: Cannot read pokemon data on starter data.");
+                            logger.LogInformation("ERROR: Cannot read pokemon data on starter data.");
                         }
                     }
                     await this.encounterService.AddEncounterAsync(pokemonData);

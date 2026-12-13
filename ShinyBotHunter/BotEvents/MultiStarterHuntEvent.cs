@@ -208,14 +208,14 @@ namespace ShinyBotHunter.BotEvents
                 lock (gate) { parked.Add(winner); }
                 Result = winner.HuntState.TargetPokemon?.PokemonData;
                 SetDashboardState(EventState.Waiting);
-                logger.LogWarning(
+                logger.LogInformation(
                     "[StarterHunt] Shiny {Starter} parked on {CopyHandle} (position {Position}). {Parked} waiting.",
                     entry.Starter, winner.CopyHandle, winner.Position, CountParked());
 
                 if (!waveCancelled)
                 {
                     waveCancelled = true;
-                    logger.LogWarning("[StarterHunt] Stopping the {Starter} wave and moving on.", entry.Starter);
+                    logger.LogInformation("[StarterHunt] Stopping the {Starter} wave and moving on.", entry.Starter);
                     await wave.CancelAsync();
                 }
 
