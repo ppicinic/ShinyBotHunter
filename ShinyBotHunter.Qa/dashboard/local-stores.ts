@@ -46,9 +46,9 @@ export function localStores(): {
   if (list.status !== 0) throw new Error(`dotnet user-secrets list exited with ${list.status}; the backend's store hosts are unknown`)
   const appsettings = JSON.parse(fs.readFileSync(path.join(backendDir, 'appsettings.json'), 'utf8').replace(/:\s*(\d{16,})/g, ': "$1"'))
   const value = (section: string, key: string): string => {
-    const prefix = `${section}:${key} = `.toLowerCase()
-    const secret = list.stdout.split(/\r?\n/).find((l) => l.toLowerCase().startsWith(prefix))
-    const found = secret ? secret.slice(prefix.length).trim() : appsettings[section]?.[key]
+    const name = `${section}:${key}`.toLowerCase()
+    const secret = list.stdout.split(/\r?\n/).find((l) => l.includes('=') && l.slice(0, l.indexOf('=')).trim().toLowerCase() === name)
+    const found = secret !== undefined ? secret.slice(secret.indexOf('=') + 1).trim() : appsettings[section]?.[key]
     if (found === undefined || found === null || String(found).trim() === '') throw new Error(`no ${section}:${key} in the backend user secrets or appsettings.json`)
     return String(found).trim()
   }
@@ -61,9 +61,12 @@ export function localStores(): {
   const withoutPort = (host: string): string => host.trim().replace(/:\d+$/, '')
 
   const mongoUrl = value('ApplicationSettings', 'MongoDbUrl')
-  const authority = mongoUrl.split(/[/?]/)[0]
-  if (mongoUrl.indexOf('@', authority.length) !== -1) throw new Error("ApplicationSettings:MongoDbUrl has an '@' after its host list; refusing to run")
-  const mongo = local('ApplicationSettings:MongoDbUrl', authority.slice(authority.lastIndexOf('@') + 1).split(',').map(withoutPort))
+  if (!/^([^:@/?#]+(:[^@/?#]*)?@)?[^@/?#,]+(,[^@/?#,]+)*$/.test(mongoUrl)) {
+    throw new Error("ApplicationSettings:MongoDbUrl must be [user[:password]@]host[:port][,host[:port]...] with no '@', '/', '?' or '#' inside a part; refusing to run")
+  }
+  const mongo = local('ApplicationSettings:MongoDbUrl', mongoUrl.slice(mongoUrl.indexOf('@') + 1).split(',').map(withoutPort))
+  const database = value('ApplicationSettings', 'MongoDbDatabase')
+  if (!/^[A-Za-z0-9_-]+$/.test(database)) throw new Error('ApplicationSettings:MongoDbDatabase must be letters, digits, _ or - only; refusing to run')
 
   const pairs = connectionPairs(value('ConnectionStrings', 'DefaultConnection'))
   const pgHosts = pairs.filter(([k]) => k === 'host' || k === 'server').flatMap(([, v]) => v.split(',')).map(withoutPort)
@@ -72,7 +75,7 @@ export function localStores(): {
   const last = (...keys: string[]): string | undefined => pairs.filter(([k]) => keys.includes(k)).at(-1)?.[1]
   return {
     hosts: { Mongo: mongo, Postgres: postgres },
-    mongoUri: `mongodb://${mongoUrl}/${value('ApplicationSettings', 'MongoDbDatabase')}`,
+    mongoUri: `mongodb://${mongoUrl}/${database}?directConnection=true`,
     pg: {
       host: last('host', 'server')!, port: last('port'), database: last('database'), user: last('username', 'user id'), password: last('password')
     },
