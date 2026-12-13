@@ -251,7 +251,7 @@ The save was checked on both HeartGold and SoulSilver: the values it reads are t
 
 If the bot could not read your party and boxes, it stays waiting. Press **Resume** again.
 
-If the save does not finish, the hunt ends with the Pokémon caught but not recorded; see [the save after a catch stopped](#if-it-stops-early).
+If the save does not finish, the bot stays waiting with the Pokémon caught but not yet recorded, and says so in the backend's window and on Discord; see [the save after a catch stopped](#if-it-stops-early).
 
 In a chained hunt, Resume carries on with the same leg, then the rest of the chain.
 
@@ -390,9 +390,9 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **It means** something stopped your character walking, such as a message or a script, and no battle started within 15 s. On Ruby and Sapphire a locked field (a message, a script, a trainer) is handed to the battle after 4 s instead, and a lock that is not a trainer stops with `[RsBattle] stopped: Something other than a wild battle started.` about 15 s after it began; see [Ruby and Sapphire wild encounters](08-rs-wild-encounter.md#the-bot-stops-and-waits).
 **Do** look at that emulator, finish what the game shows yourself (end or run from the battle, close the message) until your character can walk, put your character back on the start tile or the line, and press **Resume**.
 
-**You see** `[BotService] Event '<name>' crashed. State: Resume`, then `<file>: the save after the catch stopped. Waited for <what>; the game state stayed <state>, save counter <n>, last good sector <n>, save app <...>. The Pokémon is caught, but its save was not confirmed and the catch is not recorded. The emulator is left open; save it by hand before closing anything.` Before it, the backend's window shows the save's own `[Static] <what>: ...` lines.
-**It means** after Resume found your catch, a step of the save did not happen: the message names the step it waited for and what it read. The Pokémon is caught in the game, but it is neither confirmed saved nor recorded as caught, and the hunt has ended. The emulator stays open.
-**Do** close any menu or save screen left open in the emulator, save by hand, then start the hunt again.
+**You see** the bot waiting, and the backend's window shows a warning from `ShinyBotHunter.BotEvents.OrchestratorEvent` with `<file>: the save after the catch stopped. Waited for <what>; the game state stayed <state>, save counter <n>, last good sector <n>, save app <...>. The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.` Before it, the backend's window shows the save's own `[Static] <what>: ...` lines. The same sentence goes to [Discord](../05-discord.md).
+**It means** after Resume found your catch, a step of the save did not happen: the message names the step it waited for and what it read. The Pokémon is caught in the game but not recorded yet. The hunt is still waiting with the catch kept. If you pressed Resume with a menu open, the save stops at its first step, `a free field to save from`, with nothing pressed.
+**Do** close any menu or save screen left open in the emulator until your character can walk, then press **Resume** again, as many times as it takes. Or save by hand and then press **Resume**. The bot records the catch once, after a save it saw finish.
 
 For anything else, including the bot waiting because the game stopped changing, see [When something goes wrong](../07-when-something-goes-wrong.md).
 
