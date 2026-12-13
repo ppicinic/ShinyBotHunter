@@ -476,7 +476,7 @@ namespace ShinyBotHunter.Tests
             {
                 walked();
                 throw new WalkReached();
-            }, TimeSpan.Zero, CancellationToken.None);
+            }, CancellationToken.None);
 
         [Fact]
         public async Task Start_SlugmaEggInParty_StopsWithTheSentence_AndNothingIsPressed()

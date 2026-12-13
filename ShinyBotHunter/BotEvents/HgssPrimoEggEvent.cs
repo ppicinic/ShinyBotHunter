@@ -89,7 +89,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     Console.WriteLine($"[PrimoEgg] walking to the anchor at map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}) through the navigator");
                     return $"the navigator in {await NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}";
-                }, TimeSpan.FromMilliseconds(PostSaveDelayMs), cancellationToken) is not null)
+                }, cancellationToken) is not null)
                 {
                     return null;
                 }
@@ -384,7 +384,7 @@ namespace ShinyBotHunter.BotEvents
         // with no reset before the first cycle (FR-20). Nothing is pressed before the walk. Null when saved on the anchor,
         // otherwise the sentence a plan's step parked with; a failed read and the start's stop throw.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
-            Func<Task<string>> walk, TimeSpan postSave, CancellationToken ct)
+            Func<Task<string>> walk, CancellationToken ct)
         {
             PokemonState party = await reader.GetPartyState(bot);
             if (AlreadyReceived(party, location.Species) is { } received)
@@ -402,7 +402,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 return BotService.PartyFull(party.PartySize);
             }
-            if (await HgssStaticStart.RunAsync(bot, a, location, walk, postSave, ct) is { } startStop)
+            if (await HgssStaticStart.RunAsync(bot, a, location, walk, ct) is { } startStop)
             {
                 throw new InvalidOperationException(startStop);
             }

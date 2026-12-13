@@ -152,7 +152,7 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 // Once, after Run's checks, so every reset returns to the checked game at the anchor (FR-3, FR-16).
-                if (await HgssStaticStart.RunAsync(bot, addresses, location, () => WalkToAnchorAsync(bot, location, anchorWalk, AnchorWalkStale, ct), postSave, ct) is { } startStop)
+                if (await HgssStaticStart.RunAsync(bot, addresses, location, () => WalkToAnchorAsync(bot, location, anchorWalk, AnchorWalkStale, ct), ct) is { } startStop)
                 {
                     return Stop(state, bot, startStop);
                 }
