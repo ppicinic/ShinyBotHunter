@@ -38,10 +38,10 @@ namespace ShinyBotHunter.Games
 
         // The snapshot wait: logs each change, and throws where TryUntilAsync returns false.
         public static async Task<GameSnapshot> UntilAsync(
-            IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> until, TimeSpan? stale, CancellationToken ct)
+            IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> until, TimeSpan? stale, ILogger logger, CancellationToken ct)
         {
             var (matched, last) = await TryUntilAsync(() => reader.ReadAsync(ct), until, stale,
-                next => Console.WriteLine($"[GameState] {waitingFor}: {next}"), ct);
+                next => logger.LogInformation("[GameState] {WaitingFor}: {Next}", waitingFor, next), ct);
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
         }
 
@@ -52,7 +52,7 @@ namespace ShinyBotHunter.Games
         // screen alone is enough, and only a printer that is up at it is waited out (the battle menu, whose message prints
         // before the screen exists).
         public static async Task<GameSnapshot> WaitForPrinterSeenThenClearedAsync(
-            IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> atScreen, TimeSpan seenWithin, TimeSpan stale, CancellationToken ct,
+            IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> atScreen, TimeSpan seenWithin, TimeSpan stale, ILogger logger, CancellationToken ct,
             Stopwatch? atScreenSince = null)
         {
             await UntilAsync(reader, $"{waitingFor}'s message to start printing", s =>
@@ -60,8 +60,8 @@ namespace ShinyBotHunter.Games
                 if (!atScreen(s)) return false;
                 atScreenSince ??= Stopwatch.StartNew();
                 return s.TextPrinter is not null || atScreenSince.Elapsed >= seenWithin;
-            }, stale, ct);
-            return await UntilAsync(reader, $"{waitingFor}'s message to print", s => atScreen(s) && s.TextPrinter is null, stale, ct);
+            }, stale, logger, ct);
+            return await UntilAsync(reader, $"{waitingFor}'s message to print", s => atScreen(s) && s.TextPrinter is null, stale, logger, ct);
         }
 
         // Macro prefixes that wait before a press, in frames, so frame drops do not shift them as a wait in milliseconds

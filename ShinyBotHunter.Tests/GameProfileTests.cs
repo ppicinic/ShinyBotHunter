@@ -54,7 +54,7 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask);
+            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance);
             Assert.Same(navigator, profile.CreateNavigatorEvent!(new ServiceCollection().AddSingleton(navigator).BuildServiceProvider()));
             Assert.Null(profile.TrainingRefusal);
             Assert.True(profile.IsPickupMember!(new PokemonData { Ability = 53 }));

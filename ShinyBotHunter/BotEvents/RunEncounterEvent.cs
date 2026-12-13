@@ -28,13 +28,15 @@ namespace ShinyBotHunter.BotEvents
         private EncounterParams param;
         private IBot bot;
         private readonly IPointerService addresses;
+        private readonly ILogger<RunEncounterEvent> logger;
         private string? macro = null;
 
-        public RunEncounterEvent(IBot bot, EncounterParams param)
+        public RunEncounterEvent(IBot bot, EncounterParams param, ILogger<RunEncounterEvent> logger)
         {
             this.bot = bot;
             this.addresses = bot.Addresses;
             this.param = param;
+            this.logger = logger;
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -44,7 +46,7 @@ namespace ShinyBotHunter.BotEvents
             if (OffTheLine(param, state.StartX, state.StartY, tile) is { } stop)
             {
                 (string axis, int range) = param.yRange > 0 ? ("y", param.yRange) : ("x", param.xRange);
-                Console.WriteLine($"[Run] {stop} At ({tile.X}, {tile.Y}); the line is {axis} +-{range} from ({state.StartX}, {state.StartY}).");
+                logger.LogWarning("[Run] {Stop} At ({X}, {Y}); the line is {Axis} +-{Range} from ({StartX}, {StartY}).", stop, tile.X, tile.Y, axis, range, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
                 return state;
             }
@@ -53,7 +55,7 @@ namespace ShinyBotHunter.BotEvents
                 state.EncounterMacros.Add("Run", RunMacro(addresses, bot.GameFlavor, param, state.StartX, state.StartY));
             }
 
-            Console.WriteLine($"[Run] from ({tile.X}, {tile.Y}) macro={state.EncounterMacros["Run"]}");
+            logger.LogInformation("[Run] from ({X}, {Y}) macro={Macro}", tile.X, tile.Y, state.EncounterMacros["Run"]);
             // On HGSS the seek stops at "Repel's effect wore off..." (FR-29), which waits for A with no battle to follow it.
             HgssPointerService? hgss = addresses as HgssPointerService;
             Func<GameSnapshot, bool>? repelMessage = hgss is null ? null : s => IsRepelMessage(s, hgss);
@@ -67,12 +69,12 @@ namespace ShinyBotHunter.BotEvents
                 long seekMs = 0;
                 try
                 {
-                    (toBattle, at) = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, cancellationToken, repelMessage);
+                    (toBattle, at) = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, repelMessage);
                     seekMs = sinceMacro.ElapsedMilliseconds - (long)toBattle.TotalMilliseconds;
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Run] {SpinEncounterEvent.NotAWildBattle} {ex}");
+                    logger.LogWarning(ex, "[Run] {NotAWildBattle} ", SpinEncounterEvent.NotAWildBattle);
                     battle = false;
                 }
                 finally
@@ -89,11 +91,11 @@ namespace ShinyBotHunter.BotEvents
                 {
                     try
                     {
-                        await CloseRepelMessageAsync(bot, hgss!, RepelStale, RepelPressConfirm, cancellationToken);
+                        await CloseRepelMessageAsync(bot, hgss!, RepelStale, RepelPressConfirm, logger, cancellationToken);
                     }
                     catch (GameStateTimeoutException ex)
                     {
-                        Console.WriteLine($"[Run] The Repel message did not close. {ex}");
+                        logger.LogWarning(ex, "[Run] The Repel message did not close. ");
                         state.SwapState(EventState.Waiting);
                         return state;
                     }
@@ -108,17 +110,17 @@ namespace ShinyBotHunter.BotEvents
                     RsScriptRead script = await ReadRsScriptAsync(bot, rs, cancellationToken);
                     if (IsRsRepelMessage(script, rs))
                     {
-                        if (await CloseRsRepelMessageAsync(bot, rs, RepelStale, RepelPressConfirm, cancellationToken) is { } notClosed)
+                        if (await CloseRsRepelMessageAsync(bot, rs, RepelStale, RepelPressConfirm, logger, cancellationToken) is { } notClosed)
                         {
-                            Console.WriteLine($"[Run] The Repel message did not close. {notClosed}");
+                            logger.LogWarning("[Run] The Repel message did not close. {NotClosed}", notClosed);
                             state.SwapState(EventState.Waiting);
                             return state;
                         }
                         continue;
                     }
-                    Console.WriteLine($"[Run] lock handed over: not the Repel message ({Describe(script)})");
+                    logger.LogInformation("[Run] lock handed over: not the Repel message ({Script})", Describe(script));
                 }
-                Console.WriteLine($"[Run] seek: {seekMs} ms from the macro to the field leaving free, {(long)toBattle.TotalMilliseconds} ms to the battle screen");
+                logger.LogInformation("[Run] seek: {SeekMs} ms from the macro to the field leaving free, {ToBattleMs} ms to the battle screen", seekMs, (long)toBattle.TotalMilliseconds);
                 state.State.Pop();
                 state.State.Push(EventState.BattleStart);
                 return state;
@@ -133,11 +135,11 @@ namespace ShinyBotHunter.BotEvents
         // printer, and one A takes ctx.mode 2 to 1, so the snapshot leaves that native. The A is sent only there; a snapshot
         // still waiting there after pressConfirm shows the press was dropped, and only then is it sent again. Every wait
         // throws, naming the snapshot it saw, when that snapshot stays unchanged for stale.
-        internal static async Task CloseRepelMessageAsync(IBot bot, HgssPointerService hgss, TimeSpan stale, TimeSpan pressConfirm, CancellationToken ct)
+        internal static async Task CloseRepelMessageAsync(IBot bot, HgssPointerService hgss, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
         {
             IGameStateReader game = bot.State;
             Func<GameSnapshot, bool> waitingForA = s => IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative;
-            await GameStateWait.UntilAsync(game, "the Repel message to wait for A", waitingForA, stale, ct);
+            await GameStateWait.UntilAsync(game, "the Repel message to wait for A", waitingForA, stale, logger, ct);
             int presses = 0;
             GameSnapshot taken = await GameStateWait.PressUntilAsync(game, async () =>
             {
@@ -145,8 +147,8 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(PressA);
                 await bot.WaitForMacroAsync(ct);
             }, "the Repel message to take the A", s => !waitingForA(s), pressConfirm, RepelPressAttempts, ct);
-            await GameStateWait.UntilAsync(game, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, ct);
-            Console.WriteLine($"[Repel] Repel's effect wore off: closed with {presses} A, confirmed by {taken}");
+            await GameStateWait.UntilAsync(game, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
+            logger.LogInformation("[Repel] Repel's effect wore off: closed with {Presses} A, confirmed by {Taken}", presses, taken);
         }
 
         // One request of two blocks: FieldControlsLock, and the script context's stack depth (+ 0), mode (+ 1), native (+ 4)
@@ -168,7 +170,7 @@ namespace ShinyBotHunter.BotEvents
         // reads 0 a frame later. A read still at the wait pressConfirm after the A shows it was dropped, and only then is
         // it sent again; any other read gets no second press. Every wait ends when its read has stayed unchanged for its
         // stale. Returns null once the field is free, else the sentence naming what was waited for and the last read.
-        private static async Task<string?> CloseRsRepelMessageAsync(IBot bot, RsPointerService rs, TimeSpan stale, TimeSpan pressConfirm, CancellationToken ct)
+        private static async Task<string?> CloseRsRepelMessageAsync(IBot bot, RsPointerService rs, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
         {
             Func<RsScriptRead, bool> waitingForA = s => IsRsRepelMessage(s, rs) && s.Lock == 1 && s.Mode == 2 && s.Native == rs.WaitForAorBPress;
             (bool atWait, RsScriptRead last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), waitingForA, stale, null, ct);
@@ -195,13 +197,13 @@ namespace ShinyBotHunter.BotEvents
             }
             try
             {
-                await GameStateWait.UntilAsync(bot.State, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, ct);
+                await GameStateWait.UntilAsync(bot.State, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
             }
             catch (GameStateTimeoutException ex)
             {
                 return ex.Message;
             }
-            Console.WriteLine($"[Run] REPEL's effect wore off: closed with {presses} A, confirmed by lock 0 ({Describe(last)})");
+            logger.LogInformation("[Run] REPEL's effect wore off: closed with {Presses} A, confirmed by lock 0 ({Last})", presses, Describe(last));
             return null;
         }
 

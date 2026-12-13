@@ -1,4 +1,6 @@
-﻿using ShinyBotHunter.BotEvents;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -120,7 +122,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = HgssBot(10, 20);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
             Assert.Equal("M.Up.18.35497724;M.Down.22.35497724", state.EncounterMacros["Run"]);
@@ -132,19 +134,10 @@ namespace ShinyBotHunter.Tests
         {
             FakeBot bot = HgssBot(10, 20);
             GameState state = Encountering(10, 20);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<RunEncounterEvent> log = new();
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), log).ExecuteWithResultAsync(state, CancellationToken.None);
 
-            string text = log.ToString();
+            string text = string.Join(Environment.NewLine, log.Entries.Select(e => e.Message));
             Assert.Contains("[Run] from (10, 20) macro=M.Up.18.35497724;M.Down.22.35497724", text);
             Assert.Matches(@"\[Run\] seek: (\d+) ms from the macro to the field leaving free, (\d+) ms to the battle screen", text);
         }
@@ -159,7 +152,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Lock);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -174,7 +167,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader([Free, Free, .. Enumerable.Repeat<GameSnapshot[]>([Lock, Free], 20).SelectMany(r => r), Battle]);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -211,7 +204,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: 1);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["T.A;W.20"], presses);
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear", "RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
@@ -225,7 +218,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: 2);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelPressConfirm = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { RepelPressConfirm = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["T.A;W.20", "T.A;W.20"], presses);
@@ -237,22 +230,15 @@ namespace ShinyBotHunter.Tests
         {
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: int.MaxValue);
             GameState state = Encountering(10, 20);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelPressConfirm = TimeSpan.FromMilliseconds(50) }
-                    .ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<RunEncounterEvent> log = new();
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), log) { RepelPressConfirm = TimeSpan.FromMilliseconds(50) }
+                .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(3, presses.Count);
             Assert.Equal(EventState.Waiting, state.State.Peek());
-            Assert.Contains($"[Run] The Repel message did not close. ShinyBotHunter.Games.GameStateTimeoutException: Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", log.ToString());
+            var notClosed = Assert.Single(log.Entries, e => e.Message == "[Run] The Repel message did not close. ");
+            Assert.Equal(LogLevel.Warning, notClosed.Level);
+            Assert.Equal($"Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", Assert.IsType<GameStateTimeoutException>(notClosed.Exception).Message);
         }
 
         // Nothing is pressed while the message prints; a message that never reaches its wait parks after the stale.
@@ -264,7 +250,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, RepelPrinting);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelStale = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { RepelStale = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(presses);
@@ -289,7 +275,7 @@ namespace ShinyBotHunter.Tests
             };
             GameState state = Encountering(14, 4);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1)) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(presses);
@@ -364,24 +350,15 @@ namespace ShinyBotHunter.Tests
             return (bot, events);
         }
 
-        private static async Task<string> ExecuteLogged(RunEncounterEvent run, GameState state)
+        private static async Task<string> ExecuteLogged(FakeBot bot, GameState state)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await run.ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
-            return log.ToString();
+            RecordingLogger<RunEncounterEvent> log = new();
+            await RsRun(bot, log).ExecuteWithResultAsync(state, CancellationToken.None);
+            return string.Join(Environment.NewLine, log.Entries.Select(e => e.Message));
         }
 
         // The seek hands over at the second lock poll; the Repel waits are shortened.
-        private static RunEncounterEvent RsRun(FakeBot bot) => new(bot, new EncounterParams(EncounterType.Run, yRange: 1))
+        private static RunEncounterEvent RsRun(FakeBot bot, ILogger<RunEncounterEvent> logger) => new(bot, new EncounterParams(EncounterType.Run, yRange: 1), logger)
         {
             LockedHandOff = TimeSpan.FromMilliseconds(1),
             RepelPressConfirm = TimeSpan.FromMilliseconds(50),
@@ -396,7 +373,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses == 0 ? RsWaiting : RsClosed);
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal([
                 ("read 1: lock 1 mode 2 native 080670E5", 2),
@@ -419,7 +396,7 @@ namespace ShinyBotHunter.Tests
                 presses > 0 ? RsClosed : read <= 5 ? RsAt(1, (byte)(read % 2 == 1 ? 2 : 1), RsPrinting) : RsWaiting);
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             int press = Assert.Single(Enumerable.Range(0, events.Count), i => events[i].Event == "T.A;W.20");
             Assert.Equal("read 6: lock 1 mode 2 native 080670E5", events[press - 1].Event);
@@ -433,7 +410,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsAt(1, 2, RsPrinting));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.DoesNotContain(events, e => e.Event == "T.A;W.20");
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -448,7 +425,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsAt(1, 2, RsWaitForAorB, 0x081C2E54));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal([("read 1: lock 1 mode 2 native 080670E5", 2)], events);
             Assert.Equal([RsRunMacro, "clear"], bot.Macros);
@@ -463,7 +440,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses < 2 ? RsWaiting : RsClosed);
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(2, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -476,7 +453,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses == 0 ? RsWaiting : RsAt(1, 1, RsWaitForAorB));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal(1, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -490,7 +467,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting);
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal(3, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -506,7 +483,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Lock, Lock, Battle);
             GameState state = Encountering(14, 4);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1)) { LockedHandOff = TimeSpan.FromSeconds(4) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1), NullLogger<RunEncounterEvent>.Instance) { LockedHandOff = TimeSpan.FromSeconds(4) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(events);
@@ -520,7 +497,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting, RsPointerService.For(null));
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(events);
             Assert.Equal([RsRunMacro, "clear"], bot.Macros);
@@ -534,7 +511,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = HgssBot(10, 23);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Empty(bot.Macros);

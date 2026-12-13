@@ -51,15 +51,15 @@ namespace ShinyBotHunter.BotEvents
             {
                 // BattleComplete can come on a field task, where the X would be confirmed by the task already running.
                 await GameStateWait.UntilAsync(game, "the field free before the Pickup trip", s => s.Screen == GameScreen.FieldFree,
-                    Stale(config.FieldFreeStaleMs), ct);
+                    Stale(config.FieldFreeStaleMs), logger, ct);
 
                 await run("T.X");
                 await GameStateWait.UntilAsync(game, "the start menu after X", s => s.Screen == GameScreen.FieldTask,
-                    Stale(config.StartMenuStaleMs), ct);
+                    Stale(config.StartMenuStaleMs), logger, ct);
 
                 await run(Touch(config.PokemonTouch));
                 await GameStateWait.UntilAsync(game, "the party menu after POKéMON",
-                    s => s.Screen == GameScreen.OtherApp && s.AppState == addresses.PartyMenuList, Stale(config.PartyMenuStaleMs), ct);
+                    s => s.Screen == GameScreen.OtherApp && s.AppState == addresses.PartyMenuList, Stale(config.PartyMenuStaleMs), logger, ct);
 
                 // The list is on screen, with an item icon on each holder's card: the party is read here, not before.
                 PokemonState party = await readParty();
@@ -93,24 +93,24 @@ namespace ShinyBotHunter.BotEvents
 
                     await run(Touch(config.SlotTouches[i]));
                     await GameStateWait.UntilAsync(game, $"slot {i + 1}'s context menu",
-                        s => s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == i, step, ct);
+                        s => s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == i, step, logger, ct);
 
                     await run(Touch(config.ItemTouch));
-                    await GameStateWait.UntilAsync(game, $"slot {i + 1}'s Item menu", s => s.AppState == addresses.PartyMenuItemMenu, step, ct);
+                    await GameStateWait.UntilAsync(game, $"slot {i + 1}'s Item menu", s => s.AppState == addresses.PartyMenuItemMenu, step, logger, ct);
 
                     await run(Touch(config.TakeTouch));
                     await GameStateWait.UntilAsync(game, $"slot {i + 1}'s take message at the arrow",
-                        s => s.AppState == addresses.PartyMenuTakeMessage && s.TextPrinter is 2 or 3, step, ct);
+                        s => s.AppState == addresses.PartyMenuTakeMessage && s.TextPrinter is 2 or 3, step, logger, ct);
 
                     await run("T.A");
-                    await GameStateWait.UntilAsync(game, $"the party list after slot {i + 1}'s take", s => s.AppState == addresses.PartyMenuList, step, ct);
+                    await GameStateWait.UntilAsync(game, $"the party list after slot {i + 1}'s take", s => s.AppState == addresses.PartyMenuList, step, logger, ct);
                     logger.LogInformation("[Pickup] took item {Item} from slot {Slot} ({Name})", member.HeldItem, i + 1, member.Name);
                     await tally.RecordAsync(gameFileName, state.Milestone, member.HeldItem);
                 }
 
                 await run(Touch(config.CancelTouch));
                 await GameStateWait.UntilAsync(game, "the field free after CANCEL", s => s.Screen == GameScreen.FieldFree,
-                    Stale(config.FieldFreeStaleMs), ct);
+                    Stale(config.FieldFreeStaleMs), logger, ct);
             }
             catch (GameStateTimeoutException ex)
             {

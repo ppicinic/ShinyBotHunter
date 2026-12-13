@@ -16,6 +16,7 @@ namespace ShinyBotHunter.BotEvents
     {
         private readonly PokemonStateReader reader;
         private readonly Func<string, Task> notifyStop;
+        private readonly ILogger<NavigatorEvent> logger;
 
         // How often the party is re-read while walking to catch a poison faint. Each tick costs a
         // party read plus decrypt, so this is deliberately far slower than the battle poll.
@@ -90,15 +91,16 @@ namespace ShinyBotHunter.BotEvents
         // "HeartGold and SoulSilver: a trainer's challenge during a navigator walk").
         private const int TrainerApproachScript = 3739;
 
-        public NavigatorEvent(PokemonStateReader reader, ShinyAlertService alerts) : this(reader, alerts.NotifyStopAsync)
+        public NavigatorEvent(PokemonStateReader reader, ShinyAlertService alerts, ILogger<NavigatorEvent> logger) : this(reader, alerts.NotifyStopAsync, logger)
         {
         }
 
         // The test seam for the Discord boundary (AGENTS rule 2's exception), as RsBattleEvent.RunAsync takes notifyStop.
-        internal NavigatorEvent(PokemonStateReader reader, Func<string, Task> notifyStop)
+        internal NavigatorEvent(PokemonStateReader reader, Func<string, Task> notifyStop, ILogger<NavigatorEvent> logger)
         {
             this.reader = reader;
             this.notifyStop = notifyStop;
+            this.logger = logger;
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -110,14 +112,14 @@ namespace ShinyBotHunter.BotEvents
                 if (topState == EventState.GoToPokemonCenter)
                     await GoToPokemonCenterAsync(state, cancellationToken);
                 else if (topState == EventState.HealAtPokemonCenter)
-                    await HealAtPokemonCenterAsync(state, cancellationToken);
+                    await HealAtPokemonCenterAsync(state, logger, cancellationToken);
                 else if (topState == EventState.ReturnToStart)
                     await ReturnToStartAsync(state, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
                 // A stale-timeout parks the bot for the operator rather than crashing the event.
-                Console.WriteLine($"[Navigator] {ex}");
+                logger.LogWarning(ex, "[Navigator] ");
                 state.SwapState(EventState.Waiting);
             }
 
@@ -126,7 +128,7 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task GoToPokemonCenterAsync(GameState state, CancellationToken cancellationToken)
         {
-            await WaitForOverworldReadyAsync(state.Bot, cancellationToken);
+            await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
             if (state.NavigationPath is null)
             {
                 var mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
@@ -135,7 +137,7 @@ namespace ShinyBotHunter.BotEvents
                 var nodePath = await state.Bot.Profile.Pathfinding!.FindClosestPokemonCenter(mapId, x, y, new Capability(), (byte)facing);
                 if (nodePath is null)
                 {
-                    Console.WriteLine($"[Navigator] No pokemon center found from map={mapId} ({x},{y})");
+                    logger.LogWarning("[Navigator] No pokemon center found from map={MapId} ({X},{Y})", mapId, x, y);
                     state.SwapState(EventState.Complete);
                     return;
                 }
@@ -146,8 +148,8 @@ namespace ShinyBotHunter.BotEvents
                 // A* and the same faint detection as every other leg.
                 state.NavigationPath.Add(BuildHealTileNode(state.NavigationPath[^1].Node.MapId));
                 state.NavigationPathIndex = 0;
-                Console.WriteLine($"[Navigator] Path found: {string.Join(" -> ", state.NavigationPath.Select(n => $"map={n.Node.MapId}({n.Node.X},{n.Node.Y})"))}");
-                Console.WriteLine($"[Navigator] Starting from map={mapId} ({x},{y})");
+                logger.LogInformation("[Navigator] Path found: {Path}", string.Join(" -> ", state.NavigationPath.Select(n => $"map={n.Node.MapId}({n.Node.X},{n.Node.Y})")));
+                logger.LogInformation("[Navigator] Starting from map={MapId} ({X},{Y})", mapId, x, y);
             }
 
             SegmentOutcome walked = await ExecuteNavigationAsync(state, cancellationToken);
@@ -158,7 +160,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else if (walked == SegmentOutcome.Completed)
             {
-                ClearNavigation(state, "arrived at pokemon center");
+                ClearNavigation(state, "arrived at pokemon center", logger);
                 state.SwapState(EventState.HealAtPokemonCenter);
             }
         }
@@ -180,17 +182,17 @@ namespace ShinyBotHunter.BotEvents
             };
         }
 
-        private static async Task HealAtPokemonCenterAsync(GameState state, CancellationToken cancellationToken)
+        private static async Task HealAtPokemonCenterAsync(GameState state, ILogger logger, CancellationToken cancellationToken)
         {
             // Navigation has already walked us onto the counter tile.
-            Console.WriteLine("[Navigator] Healing with the script press loop");
+            logger.LogInformation("[Navigator] Healing with the script press loop");
             var addresses = (HgssPointerService)state.Bot.Addresses;
             Func<string, Task> press = Press(state.Bot, cancellationToken);
             // Retried rather than settled first: an A eaten by the last step's animation is pressed again.
             await GameStateWait.PressUntilAsync(state.Bot.State, () => press(StartNurseScriptMacro), "the nurse's script to start",
                 s => s.Screen == GameScreen.FieldTask && s.TaskFunction == addresses.RunScriptsTask,
                 ScriptPressConfirm, ScriptPressAttempts, cancellationToken);
-            await PressThroughScriptAsync(state.Bot.State, addresses, press, "the nurse's script", ScriptStale, cancellationToken);
+            await PressThroughScriptAsync(state.Bot.State, addresses, press, "the nurse's script", ScriptStale, logger, cancellationToken);
             state.SwapState(EventState.ReturnToStart);
         }
 
@@ -214,7 +216,7 @@ namespace ShinyBotHunter.BotEvents
         /// stale; the clock is not restarted by a press, so a box that never closes under presses still times out.
         /// </summary>
         internal static async Task<GameSnapshot> PressThroughScriptAsync(
-            IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, string waitingFor, TimeSpan stale, CancellationToken ct,
+            IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, string waitingFor, TimeSpan stale, ILogger logger, CancellationToken ct,
             Func<GameSnapshot, bool>? until = null, string pressA = PressA, string pressB = PressB)
         {
             until ??= s => s.Screen == GameScreen.FieldFree;
@@ -226,7 +228,7 @@ namespace ShinyBotHunter.BotEvents
                 GameSnapshot snapshot = await game.ReadAsync(ct);
                 if (snapshot != last)
                 {
-                    Console.WriteLine($"[GameState] {waitingFor}: {snapshot}");
+                    logger.LogInformation("[GameState] {WaitingFor}: {Snapshot}", waitingFor, snapshot);
                     last = snapshot;
                     unchanged.Restart();
                 }
@@ -249,7 +251,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     await GameStateWait.PressUntilAsync(game, () => press(GameStateWait.MenuWait + pressA), $"{waitingFor} Yes",
                         s => s.Native != addresses.MenuChoiceNative, ScriptPressConfirm, ScriptPressAttempts, ct);
-                    Console.WriteLine($"[Navigator] {waitingFor}: Yes at the menu native");
+                    logger.LogInformation("[Navigator] {WaitingFor}: Yes at the menu native", waitingFor);
                     yesGiven = true;
                 }
                 else if (native == addresses.PrintingNative)
@@ -260,13 +262,15 @@ namespace ShinyBotHunter.BotEvents
                         await GameStateWait.PressUntilAsync(game, () => { presses++; return press(yesGiven ? pressB : pressA); }, $"{waitingFor} box",
                             s => s.Native != addresses.PrintingNative || !s.AtTextArrow() || s.TextCursor != snapshot.TextCursor,
                             ScriptPressConfirm, ScriptPressAttempts, ct);
-                        Console.WriteLine($"[Navigator] {waitingFor}: {(yesGiven ? "T.B" : "T.A")} at native 0x{native:X8} (printer {snapshot.TextPrinter}) after {presses} press(es)");
+                        logger.LogInformation("[Navigator] {WaitingFor}: {Key} at native 0x{Native:X8} (printer {Printer}) after {Presses} press(es)",
+                            waitingFor, yesGiven ? "T.B" : "T.A", native, snapshot.TextPrinter, presses);
                     }
                 }
                 else if (native == addresses.WaitButtonNative || decompOnly || native == addresses.MenuChoiceNative)
                 {
                     await press(yesGiven ? pressB : pressA);
-                    Console.WriteLine($"[Navigator] {waitingFor}: {(yesGiven ? "T.B" : "T.A")} at native 0x{native:X8}{(decompOnly ? " (decomp-only)" : "")}");
+                    logger.LogInformation("[Navigator] {WaitingFor}: {Key} at native 0x{Native:X8}{DecompOnly}", waitingFor, yesGiven ? "T.B" : "T.A", native,
+                        decompOnly ? " (decomp-only)" : "");
                 }
                 await Task.Delay(Constant.PollIntervalMs, ct);
             }
@@ -285,11 +289,11 @@ namespace ShinyBotHunter.BotEvents
 
         // The overworld-ready wait that also stops at a sign, at "Repel's effect wore off..." printing or waiting (FR-29), or at a
         // trainer's challenge; a warp, a poison script or a battle behaves as in Overworld.WaitForReadyAsync.
-        internal static Task<GameSnapshot> WaitForFieldFreeOrSignAsync(IGameStateReader game, HgssPointerService addresses, CancellationToken ct)
+        internal static Task<GameSnapshot> WaitForFieldFreeOrSignAsync(IGameStateReader game, HgssPointerService addresses, ILogger logger, CancellationToken ct)
             => GameStateWait.UntilAsync(game, "the overworld ready",
                 s => s.Screen == GameScreen.FieldFree || IsSign(s, addresses) || RunEncounterEvent.IsRepelMessage(s, addresses)
                     || IsTrainerChallenge(s, addresses),
-                TimeSpan.FromSeconds(10), ct);
+                TimeSpan.FromSeconds(10), logger, ct);
 
         /// <summary>
         /// Closes a sign with B until the field is free (FR-3, rule 16). A B is sent only at the sign's wait native, or at
@@ -298,17 +302,17 @@ namespace ShinyBotHunter.BotEvents
         /// board slides in or the text draws; a state that never takes a key throws "the sign to take a key" after stale.
         /// </summary>
         internal static async Task CloseSignAsync(
-            IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, TimeSpan stale, CancellationToken ct)
+            IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             while (true)
             {
                 GameSnapshot at = await GameStateWait.UntilAsync(game, "the sign to take a key",
                     s => s.Screen == GameScreen.FieldFree || s.Native == addresses.SignWaitNative
                         || (s.Native == addresses.SignPrintingNative && s.AtTextArrow()),
-                    stale, ct);
+                    stale, logger, ct);
                 if (at.Screen == GameScreen.FieldFree)
                 {
-                    Console.WriteLine($"[Navigator] Sign closed: {at}");
+                    logger.LogInformation("[Navigator] Sign closed: {At}", at);
                     return;
                 }
                 Func<GameSnapshot, bool> taken = at.Native == addresses.SignWaitNative
@@ -317,13 +321,13 @@ namespace ShinyBotHunter.BotEvents
                 int presses = 0;
                 GameSnapshot confirmed = await GameStateWait.PressUntilAsync(game, () => { presses++; return press(PressB); }, "the sign close",
                     taken, ScriptPressConfirm, ScriptPressAttempts, ct);
-                Console.WriteLine($"[Navigator] Sign: T.B at native 0x{at.Native:X8} after {presses} press(es), confirmed by {confirmed}");
+                logger.LogInformation("[Navigator] Sign: T.B at native 0x{Native:X8} after {Presses} press(es), confirmed by {Confirmed}", at.Native, presses, confirmed);
             }
         }
 
         private async Task ReturnToStartAsync(GameState state, CancellationToken cancellationToken)
         {
-            await WaitForOverworldReadyAsync(state.Bot, cancellationToken);
+            await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
             if (state.NavigationPath is null)
             {
                 var mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
@@ -333,7 +337,7 @@ namespace ShinyBotHunter.BotEvents
                 // empty macro, so short circuit. Common when the run ends between encounters.
                 if (mapId == state.StartMapId && x == state.StartX && y == state.StartY)
                 {
-                    FinishReturn(state, "already at start");
+                    FinishReturn(state, "already at start", logger);
                     return;
                 }
 
@@ -344,15 +348,16 @@ namespace ShinyBotHunter.BotEvents
                     new Capability(), (byte)facing);
                 if (nodePath is null)
                 {
-                    Console.WriteLine($"[Navigator] No path back to start from map={mapId} ({x},{y}) -- completing in place");
+                    logger.LogWarning("[Navigator] No path back to start from map={MapId} ({X},{Y}) -- completing in place", mapId, x, y);
                     state.CompleteAfterReturn = false;
                     state.SwapState(EventState.Complete);
                     return;
                 }
                 state.NavigationPath = nodePath.ToList();
                 state.NavigationPathIndex = 0;
-                Console.WriteLine($"[Navigator] Return path found: {string.Join(" -> ", state.NavigationPath.Select(n => $"map={n.Node.MapId}({n.Node.X},{n.Node.Y})"))}");
-                Console.WriteLine($"[Navigator] Returning to start map={state.StartMapId} ({state.StartX},{state.StartY}) from map={mapId} ({x},{y})");
+                logger.LogInformation("[Navigator] Return path found: {Path}", string.Join(" -> ", state.NavigationPath.Select(n => $"map={n.Node.MapId}({n.Node.X},{n.Node.Y})")));
+                logger.LogInformation("[Navigator] Returning to start map={StartMapId} ({StartX},{StartY}) from map={MapId} ({X},{Y})",
+                    state.StartMapId, state.StartX, state.StartY, mapId, x, y);
             }
 
             SegmentOutcome walked = await ExecuteNavigationAsync(state, cancellationToken);
@@ -363,7 +368,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else if (walked == SegmentOutcome.Completed)
             {
-                FinishReturn(state, "arrived back at start");
+                FinishReturn(state, "arrived back at start", logger);
             }
         }
 
@@ -372,9 +377,9 @@ namespace ShinyBotHunter.BotEvents
         /// than at the point the condition was noticed, so the next event always begins from the
         /// same tile.
         /// </summary>
-        internal static void FinishReturn(GameState state, string reason)
+        internal static void FinishReturn(GameState state, string reason, ILogger logger)
         {
-            ClearNavigation(state, reason);
+            ClearNavigation(state, reason, logger);
             if (state.CompleteAfterReturn)
             {
                 state.CompleteAfterReturn = false;
@@ -388,10 +393,10 @@ namespace ShinyBotHunter.BotEvents
 
         // Single place navigation state is dropped, so the log always says which leg finished
         // and how far through the path it got.
-        private static void ClearNavigation(GameState state, string reason)
+        private static void ClearNavigation(GameState state, string reason, ILogger logger)
         {
             int segments = state.NavigationPath is null ? 0 : state.NavigationPath.Count - 1;
-            Console.WriteLine($"[Navigator] Clearing navigation path ({reason}) at segment {state.NavigationPathIndex}/{segments}");
+            logger.LogInformation("[Navigator] Clearing navigation path ({Reason}) at segment {Index}/{Segments}", reason, state.NavigationPathIndex, segments);
             state.NavigationPath = null;
             state.NavigationPathIndex = 0;
         }
@@ -404,7 +409,7 @@ namespace ShinyBotHunter.BotEvents
         {
             // Covers resuming navigation right after a mid-route battle, where the first
             // segment's position read would otherwise hit the post-battle (0,0).
-            await WaitForOverworldReadyAsync(state.Bot, cancellationToken);
+            await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
 
             var path = state.NavigationPath!;
 
@@ -462,9 +467,10 @@ namespace ShinyBotHunter.BotEvents
                     }
                 }
 
-                Console.WriteLine($"[Navigator] Segment {state.NavigationPathIndex}: map={mapId} ({x},{y}) -> ({destX},{destY}) portal={toNodeIsPortal} overshoot={overshoot}");
+                logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
+                    state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
                 string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
-                Console.WriteLine($"[Navigator] Macro: {(macro ?? "null")}");
+                logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
 
                 if (macro is not null)
                 {
@@ -478,7 +484,7 @@ namespace ShinyBotHunter.BotEvents
                     }
                     if (outcome == SegmentOutcome.PoisonEvent)
                     {
-                        await ClearPoisonScriptAsync(state, cancellationToken);
+                        await ClearPoisonScriptAsync(state, logger, cancellationToken);
                         // The mon that just resolved is now fainted or no longer poisoned, so
                         // re-snapshotting stops it from tripping the poll again -- each event is
                         // handled exactly once.
@@ -490,7 +496,7 @@ namespace ShinyBotHunter.BotEvents
                     if (outcome == SegmentOutcome.RepelMessage)
                     {
                         await RunEncounterEvent.CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
-                            cancellationToken);
+                            logger, cancellationToken);
                         // The A replaced the walk macro, and the player stands on the tile the box came up on, so the segment is
                         // walked again from the tile read next, as after poison.
                         continue;
@@ -500,11 +506,11 @@ namespace ShinyBotHunter.BotEvents
                         // Closed before the cap check, so a route that gives up leaves no sign open.
                         if (outcome == SegmentOutcome.Sign)
                             await CloseSignAsync(state.Bot.State, (HgssPointerService)state.Bot.Addresses, Press(state.Bot, cancellationToken),
-                                ScriptStale, cancellationToken);
+                                ScriptStale, logger, cancellationToken);
                         blockedRetries++;
                         if (blockedRetries > MaxBlockedRetries)
                         {
-                            Console.WriteLine($"[Navigator] Segment {state.NavigationPathIndex} blocked {MaxBlockedRetries} times; abandoning the route.");
+                            logger.LogWarning("[Navigator] Segment {Index} blocked {MaxBlockedRetries} times; abandoning the route.", state.NavigationPathIndex, MaxBlockedRetries);
                             return SegmentOutcome.Completed;
                         }
                         await RecoverFromBlockedSegmentAsync(state, outcome == SegmentOutcome.Sign ? "Walked under a sign" : "Movement blocked",
@@ -522,19 +528,20 @@ namespace ShinyBotHunter.BotEvents
                 {
                     var warpDest = path[state.NavigationPathIndex + 2].Node;
                     await WaitForWarpAsync(state.Bot.State, state.Bot.Overworld, Press(state.Bot, cancellationToken),
-                        state.Bot.Profile.Maps!.GetGameMapIds(warpDest.MapId), warpDest.X, warpDest.Y, WarpStale, cancellationToken);
+                        state.Bot.Profile.Maps!.GetGameMapIds(warpDest.MapId), warpDest.X, warpDest.Y, WarpStale, logger, cancellationToken);
                     // The warp wait accepts a landing within one tile of the spawn node, and walking
                     // back onto the spawn node can step onto the door again, so the next segment goes
                     // from where we landed to the node after it. When the spawn node is the last
                     // node, this ends the walk.
                     var (landX, landY) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
-                    Console.WriteLine($"[Navigator] Portal crossed: at ({landX},{landY}) on map {mapIdAfter}, skipping the spawn node ({warpDest.X},{warpDest.Y})");
+                    logger.LogInformation("[Navigator] Portal crossed: at ({LandX},{LandY}) on map {MapIdAfter}, skipping the spawn node ({SpawnX},{SpawnY})",
+                        landX, landY, mapIdAfter, warpDest.X, warpDest.Y);
                     advance = 2;
                 }
                 else if (mapIdAfter != mapId)
                 {
                     await WaitForWarpAsync(state.Bot.State, state.Bot.Overworld, Press(state.Bot, cancellationToken),
-                        [mapIdAfter], null, null, WarpStale, cancellationToken);
+                        [mapIdAfter], null, null, WarpStale, logger, cancellationToken);
                 }
 
                 if (macro is not null)
@@ -544,17 +551,17 @@ namespace ShinyBotHunter.BotEvents
                     if (end == SegmentOutcome.CompletedUnderRepelMessage)
                     {
                         await RunEncounterEvent.CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
-                            cancellationToken);
+                            logger, cancellationToken);
                     }
                     else if (end == SegmentOutcome.Sign)
                     {
                         await CloseSignAsync(state.Bot.State, (HgssPointerService)state.Bot.Addresses, Press(state.Bot, cancellationToken),
-                            ScriptStale, cancellationToken);
+                            ScriptStale, logger, cancellationToken);
                         await RecoverFromBlockedSegmentAsync(state, "Walked under a sign", cancellationToken);
                     }
                     else if (end == SegmentOutcome.PoisonEvent)
                     {
-                        await ClearPoisonScriptAsync(state, cancellationToken);
+                        await ClearPoisonScriptAsync(state, logger, cancellationToken);
                         partyAtStart = await ReadPartySnapshotAsync(state.Bot, cancellationToken);
                     }
                     else if (end == SegmentOutcome.Battle)
@@ -588,8 +595,8 @@ namespace ShinyBotHunter.BotEvents
             int mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
             (int x, int y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
             string sentence = $"A trainer battle started on {state.Bot.Profile.Maps!.GetMapLookup(mapId).InternalName}.";
-            Console.WriteLine($"[Navigator] stopped: {sentence} ({x}, {y}), {seen}");
-            ClearNavigation(state, "a trainer's challenge");
+            logger.LogWarning("[Navigator] stopped: {Sentence} ({X}, {Y}), {Seen}", sentence, x, y, seen);
+            ClearNavigation(state, "a trainer's challenge", logger);
             state.StoppedForTrainer = true;
             state.State.Push(EventState.Waiting);
             try
@@ -598,7 +605,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (ChannelClosedException ex)
             {
-                Console.WriteLine($"[Navigator] The trainer stop's message was not sent: {sentence}{Environment.NewLine}{ex}");
+                logger.LogWarning(ex, "[Navigator] The trainer stop's message was not sent: {Sentence}", sentence);
             }
         }
 
@@ -613,7 +620,7 @@ namespace ShinyBotHunter.BotEvents
             Task macroTask = state.Bot.WaitForMacroAsync(cancellationToken);
             Task battleTask = WaitForBattleAsync(state.Bot, cts.Token);
             Task poisonTask = WaitForPoisonEventAsync(state.Bot, partyAtStart, cts.Token);
-            Task<GameSnapshot?> stallTask = WaitForStallAsync(state.Bot, cts.Token);
+            Task<GameSnapshot?> stallTask = WaitForStallAsync(state.Bot, logger, cts.Token);
 
             Task first = await Task.WhenAny(macroTask, battleTask, poisonTask, stallTask);
 
@@ -655,21 +662,21 @@ namespace ShinyBotHunter.BotEvents
                 s => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || IsSign(s, hgss)
                     || s.Script == hgss.SurvivePoisoningScript || (RunEncounterEvent.IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative)
                     || IsTrainerChallenge(s, hgss),
-                TimeSpan.FromSeconds(10), cancellationToken);
+                TimeSpan.FromSeconds(10), logger, cancellationToken);
             if (end.Screen == GameScreen.FieldFree) return SegmentOutcome.Completed;
             if (IsTrainerChallenge(end, hgss))
             {
-                Console.WriteLine($"[Navigator] Trainer challenge seen: {end}");
+                logger.LogInformation("[Navigator] Trainer challenge seen: {End}", end);
                 return SegmentOutcome.Trainer;
             }
             if (RunEncounterEvent.IsRepelMessage(end, hgss))
             {
-                Console.WriteLine($"[Navigator] Repel message seen: {end}");
+                logger.LogInformation("[Navigator] Repel message seen: {End}", end);
                 return SegmentOutcome.CompletedUnderRepelMessage;
             }
             if (IsSign(end, hgss))
             {
-                Console.WriteLine($"[Navigator] Sign seen: {end}");
+                logger.LogInformation("[Navigator] Sign seen: {End}", end);
                 return SegmentOutcome.Sign;
             }
             if (end.Script == hgss.SurvivePoisoningScript)
@@ -677,9 +684,10 @@ namespace ShinyBotHunter.BotEvents
                 // The script on screen is the proof here; the party read names the member, as the poison watch's line does.
                 var party = await ReadValidatedPartyWithRetriesAsync(state.Bot, cancellationToken);
                 var poison = party is null ? null : FindPoisonEvent(party, partyAtStart);
-                Console.WriteLine(poison is null
-                    ? "[Navigator] Poison script at the end of the segment; the party read shows no poison event"
-                    : $"[Navigator] Poison event confirmed: {poison}");
+                if (poison is null)
+                    logger.LogInformation("[Navigator] Poison script at the end of the segment; the party read shows no poison event");
+                else
+                    logger.LogInformation("[Navigator] Poison event confirmed: {Poison}", poison);
                 return SegmentOutcome.PoisonEvent;
             }
             return SegmentOutcome.Battle;
@@ -694,7 +702,7 @@ namespace ShinyBotHunter.BotEvents
         /// stall, and the snapshot when the held wait ends at a sign (<see cref="IsSign"/>), the Repel message or a trainer's
         /// challenge (<see cref="IsTrainerChallenge"/>).
         /// </summary>
-        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, CancellationToken cancellationToken)
+        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, ILogger logger, CancellationToken cancellationToken)
         {
             while (true)
             {
@@ -708,13 +716,16 @@ namespace ShinyBotHunter.BotEvents
                 {
                     return null;
                 }
-                Console.WriteLine($"[Navigator] Stall timer held: {seen}");
-                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, cancellationToken);
+                logger.LogInformation("[Navigator] Stall timer held: {Seen}", seen);
+                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, logger, cancellationToken);
                 if (ready.Screen != GameScreen.FieldFree)
                 {
-                    Console.WriteLine(IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Trainer challenge seen: {ready}"
-                        : RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses) ? $"[Navigator] Repel message seen: {ready}"
-                        : $"[Navigator] Sign seen: {ready}");
+                    if (IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses))
+                        logger.LogInformation("[Navigator] Trainer challenge seen: {Ready}", ready);
+                    else if (RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses))
+                        logger.LogInformation("[Navigator] Repel message seen: {Ready}", ready);
+                    else
+                        logger.LogInformation("[Navigator] Sign seen: {Ready}", ready);
                     return ready;
                 }
             }
@@ -732,7 +743,7 @@ namespace ShinyBotHunter.BotEvents
 
             int cost = AddStuckTilePenalty(state, mapId, x, y);
 
-            Console.WriteLine($"[Navigator] {reason} at map={mapId} ({x},{y}); set tile cost {cost}.");
+            logger.LogInformation("[Navigator] {Reason} at map={MapId} ({X},{Y}); set tile cost {Cost}.", reason, mapId, x, y, cost);
         }
 
         // Adds the stuck-tile penalty to one tile and returns its new cost.
@@ -755,13 +766,13 @@ namespace ShinyBotHunter.BotEvents
 
         // Presses through std_survive_poisoning so the overworld accepts input again (R19). Seeing the script first
         // means the party diff saw the real message, not a garbage read.
-        private static async Task ClearPoisonScriptAsync(GameState state, CancellationToken cancellationToken)
+        private static async Task ClearPoisonScriptAsync(GameState state, ILogger logger, CancellationToken cancellationToken)
         {
             var addresses = (HgssPointerService)state.Bot.Addresses;
             await GameStateWait.UntilAsync(state.Bot.State, "the survive-poisoning script",
-                s => s.Screen == GameScreen.FieldTask && s.Script == addresses.SurvivePoisoningScript, ScriptStale, cancellationToken);
+                s => s.Screen == GameScreen.FieldTask && s.Script == addresses.SurvivePoisoningScript, ScriptStale, logger, cancellationToken);
             await PressThroughScriptAsync(state.Bot.State, addresses, Press(state.Bot, cancellationToken), "the survive-poisoning script",
-                ScriptStale, cancellationToken);
+                ScriptStale, logger, cancellationToken);
         }
 
         // Party members that could still produce a field poison message, keyed by PID rather than
@@ -813,7 +824,7 @@ namespace ShinyBotHunter.BotEvents
             catch (PartyReadUnavailableException ex)
             {
                 // The emulator already retried per frame and gave up. Nothing to add by retrying here.
-                Console.WriteLine($"[Navigator] Party read unavailable: {ex}");
+                logger.LogWarning(ex, "[Navigator] Party read unavailable: ");
                 return null;
             }
             for (int i = 0; i < party.PartySize; i++)
@@ -821,7 +832,8 @@ namespace ShinyBotHunter.BotEvents
                 var pokemon = party.PartyPokemon[i];
                 if (pokemon is not null && !IsPlausible(pokemon))
                 {
-                    Console.WriteLine($"[Navigator] Discarded implausible party read: slot {i + 1} {pokemon.Name} lv={pokemon.Level} hp={pokemon.HP}/{pokemon.MaxHP} status=0x{pokemon.Status:X2}");
+                    logger.LogInformation("[Navigator] Discarded implausible party read: slot {Slot} {Name} lv={Level} hp={Hp}/{MaxHp} status=0x{Status:X2}",
+                        i + 1, pokemon.Name, pokemon.Level, pokemon.HP, pokemon.MaxHP, pokemon.Status);
                     return null;
                 }
             }
@@ -850,7 +862,7 @@ namespace ShinyBotHunter.BotEvents
                 // Nothing trustworthy to watch. An empty snapshot simply means no poison event can
                 // fire for this leg -- a real faint still stops the walk when the battle check or
                 // the next segment's snapshot catches up.
-                Console.WriteLine("[Navigator] Party snapshot unavailable (reads kept coming back implausible); poison watch disabled for this leg");
+                logger.LogInformation("[Navigator] Party snapshot unavailable (reads kept coming back implausible); poison watch disabled for this leg");
                 return new PartySnapshot([], []);
             }
 
@@ -878,10 +890,12 @@ namespace ShinyBotHunter.BotEvents
                 }
                 else if (pokemon.IsPoisoned != confirm.IsPoisoned)
                 {
-                    Console.WriteLine($"[Navigator] Snapshot reads disagree on {pokemon.Name} poison (0x{pokemon.Status:X2} vs 0x{confirm.Status:X2}); not watching it");
+                    logger.LogInformation("[Navigator] Snapshot reads disagree on {Name} poison (0x{Status:X2} vs 0x{ConfirmStatus:X2}); not watching it",
+                        pokemon.Name, pokemon.Status, confirm.Status);
                 }
             }
-            Console.WriteLine($"[Navigator] Party snapshot: {alive.Count} alive, poisoned: {(poisonedNames.Count == 0 ? "none" : string.Join(", ", poisonedNames))}");
+            logger.LogInformation("[Navigator] Party snapshot: {Alive} alive, poisoned: {Poisoned}", alive.Count,
+                poisonedNames.Count == 0 ? "none" : string.Join(", ", poisonedNames));
             return new PartySnapshot(alive, poisoned);
         }
 
@@ -935,17 +949,18 @@ namespace ShinyBotHunter.BotEvents
                 var confirmParty = await ReadValidatedPartyAsync(bot);
                 if (confirmParty is null)
                 {
-                    Console.WriteLine($"[Navigator] Discarded unconfirmed poison event: saw {candidate}, re-read was implausible");
+                    logger.LogInformation("[Navigator] Discarded unconfirmed poison event: saw {Candidate}, re-read was implausible", candidate);
                     return false;
                 }
                 var confirm = FindPoisonEvent(confirmParty, partyAtStart);
                 if (confirm is not null && confirm.Pid == candidate.Pid && confirm.Reason == candidate.Reason)
                 {
-                    Console.WriteLine($"[Navigator] Poison event confirmed: {confirm}");
+                    logger.LogInformation("[Navigator] Poison event confirmed: {Confirm}", confirm);
                     return true;
                 }
 
-                Console.WriteLine($"[Navigator] Discarded unconfirmed poison event: saw {candidate}, re-read gave {(confirm is null ? "nothing" : confirm.ToString())}");
+                logger.LogInformation("[Navigator] Discarded unconfirmed poison event: saw {Candidate}, re-read gave {Confirm}", candidate,
+                    confirm is null ? "nothing" : confirm.ToString());
                 return false;
             }, confirmed => confirmed, null, null, cancellationToken, interval: TimeSpan.FromMilliseconds(FaintPollIntervalMs));
         }
@@ -953,7 +968,7 @@ namespace ShinyBotHunter.BotEvents
         // Waits until the field is free on one of the destination map ids (and, when given, within a tile of
         // the destination). Throws after the stale time with neither the screen nor the map id changing (R11).
         internal static async Task WaitForWarpAsync(IGameStateReader game, IOverworldReader overworld, Func<string, Task> press,
-            IReadOnlyList<int> destMapIds, int? destX, int? destY, TimeSpan stale, CancellationToken cancellationToken)
+            IReadOnlyList<int> destMapIds, int? destX, int? destY, TimeSpan stale, ILogger logger, CancellationToken cancellationToken)
         {
             string dest = string.Join("/", destMapIds);
             GameSnapshot snapshot = default;
@@ -964,7 +979,7 @@ namespace ShinyBotHunter.BotEvents
                 int mapId = await overworld.GetMapIdAsync(cancellationToken);
                 if (logged != (snapshot.Screen, mapId))
                 {
-                    Console.WriteLine($"[Navigator] Warp to map {dest}: on map {mapId}, {snapshot}");
+                    logger.LogInformation("[Navigator] Warp to map {Dest}: on map {MapId}, {Snapshot}", dest, mapId, snapshot);
                     logged = (snapshot.Screen, mapId);
                 }
                 bool arrived = false;
@@ -986,14 +1001,14 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // Wait until the field is free: no app, no task, map up, so we don't pathfind from a bogus origin.
-        private static Task WaitForOverworldReadyAsync(IBot bot, CancellationToken cancellationToken)
-            => Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+        private static Task WaitForOverworldReadyAsync(IBot bot, ILogger logger, CancellationToken cancellationToken)
+            => Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
 
         private async Task WaitForBattleAsync(IBot bot, CancellationToken cancellationToken)
         {
             await GameStateWait.UntilAsync(bot.State, "a battle",
                 s => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldFree or GameScreen.FieldTask or GameScreen.OtherApp),
-                stale: null, cancellationToken);
+                stale: null, logger, cancellationToken);
         }
     }
 }

@@ -174,7 +174,7 @@ namespace ShinyBotHunter.Tests
                 Script(Printing, 0), Script(Printing, 2), Script(Printing), Script(MenuChoice), Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            await NavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, CancellationToken.None,
+            await NavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, NullLogger.Instance, CancellationToken.None,
                 pressA: HoldA, pressB: HoldB);
 
             Assert.Equal([HoldA, Yes, HoldB], presses);
@@ -806,7 +806,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             await HgssStaticEncounterEvent.FinishAsync(bot, Table, macro => { order.Add(macro); bot.RunMacroString(macro); return Task.CompletedTask; },
-                persist, _ => { order.Add("alert"); return Task.CompletedTask; }, Long, CancellationToken.None);
+                persist, _ => { order.Add("alert"); return Task.CompletedTask; }, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;H.B.6", "W.5;H.B.6", "W.5;H.B.6"], presses.Select(p => p.Macro));
             // The first B's gate, the drawn summary, was confirmed by SummaryAsync before the ending; each later press is sent
@@ -825,7 +825,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.FinishAsync(bot, Table,
-                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, CancellationToken.None));
+                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after B from the party list", ex.WaitingFor);
             Assert.Contains("Screen = FieldFree", ex.Message);
@@ -842,7 +842,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             await HgssStaticEncounterEvent.FinishAsync(bot, Table, macro => { bot.RunMacroString(macro); return Task.CompletedTask; },
-                persist, _ => Task.CompletedTask, Long, CancellationToken.None);
+                persist, _ => Task.CompletedTask, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;H.B.6", "W.5;H.B.6", "W.5;H.B.6"], presses.Select(p => p.Macro));
             Assert.Equal(StartMenu, presses[2].At);
@@ -857,7 +857,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.FinishAsync(bot, Table,
-                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, CancellationToken.None));
+                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after B from the party list", ex.WaitingFor);
             Assert.Contains("StartMenuState = 17", ex.Message);

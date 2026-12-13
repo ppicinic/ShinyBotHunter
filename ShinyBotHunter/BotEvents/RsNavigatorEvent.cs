@@ -136,7 +136,7 @@ namespace ShinyBotHunter.BotEvents
 
             try
             {
-                await Overworld.WaitForReadyAsync(bot.State, ct);
+                await Overworld.WaitForReadyAsync(bot.State, logger, ct);
             }
             catch (GameStateTimeoutException ex)
             {
@@ -183,7 +183,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else
             {
-                NavigatorEvent.FinishReturn(state, route.Segments.Count == 0 ? "already at start" : "arrived back at start");
+                NavigatorEvent.FinishReturn(state, route.Segments.Count == 0 ? "already at start" : "arrived back at start", logger);
             }
             return null;
         }
