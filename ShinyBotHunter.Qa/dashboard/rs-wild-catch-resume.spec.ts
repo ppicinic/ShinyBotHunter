@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readMemory, runMacro, shotAll, step } from './driver'
+import { backendLog, readMemory, runMacro, shotAll, step } from './driver'
 import { partyCount, partySlot } from './jirachi-seed'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, dashboardState, failOnStop, fieldBattleBit,
@@ -9,7 +9,7 @@ import {
   SPIN_LINE, startWild, teardown, throwBall, withCrashText
 } from './rs-wild'
 import { DISCORD_READY, discordMessages } from './rs-training'
-import { backendLog, CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

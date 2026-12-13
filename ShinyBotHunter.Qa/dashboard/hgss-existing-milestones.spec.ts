@@ -4,13 +4,13 @@
 // seeded 1-1 Starters ticked, archived and attached. Run line: `npx playwright test hgss-existing-milestones`.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, attach, cancelEventAndBot, cardWindow, clearAnchor, clockConfig, detach, importPhases, keepExisting, launchHgss,
   milestoneDoc, phaseInfo, PHASES_FIXTURE, picker, rowsFor, seen, setAnchorHere, shutdown, stageCopy, START_TILE, startFrame, startWild,
   subscribe, teardown, writeLeadExtension, type Frame
 } from './milestones'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HANDLE = 'HG-Exist'
 const ROUTE30_PHASE = '1-4 Route 30'

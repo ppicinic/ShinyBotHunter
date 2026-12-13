@@ -8,14 +8,14 @@
 // Run: `npx playwright test hgss-plan-morning-back`.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor, RUN_FROM,
   saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, WILD, writeLeadExtension,
   type Clock, type Frame, type Plan
 } from './milestones'
 import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HANDLE = 'HG-Plan2'
 const R32 = { name: 'QA Route 32', location: '36-land', at: ['36', '474', '294'] }

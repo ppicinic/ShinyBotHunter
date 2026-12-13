@@ -50,6 +50,18 @@ export function stopBackend(proc: ChildProcess): Promise<number | null> {
   })
 }
 
+/**
+ * backend.log's complete lines as text: a JSON console line gives its Message, then its Exception, split into lines;
+ * any other line is kept as written. The last element of the split, a partial line or '', is dropped.
+ */
+export const backendLog = (): string[] =>
+  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1).flatMap((line) => {
+    if (!line.startsWith('{"')) return [line]
+    const { Message, Exception } = JSON.parse(line) as { Message: string; Exception?: string }
+    return (Exception === undefined ? Message : `${Message}\n${Exception}`).split(/\r?\n/)
+  })
+export const backendLines = (pattern: RegExp, from = 0): string[] => backendLog().slice(from).filter((l) => pattern.test(l))
+
 // --- dashboard -------------------------------------------------------------------------------------
 
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {

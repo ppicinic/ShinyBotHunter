@@ -21,7 +21,7 @@
 // (about 9 minutes); `$env:QA_DPPT_VARIANT = "pt-male"` for the male variant (about 5 minutes).
 import { spawnSync } from 'child_process'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, dpptVariant, encountersSince, failOnHuntStop, followEmulator, forceShiny, HUNTING, LEGALITY, NOT_FEMALE,
   PARK_LINE, PARKED, parseLegality, parseTimes, partyPid, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
@@ -31,7 +31,7 @@ import {
 import { assertLocalStores, cardWindow, config, mongo, subscribe, teardown } from './milestones'
 import { dashboardState } from './rs-wild'
 import { discordMessages } from './rs-training'
-import { backendLog, MINUTE, psql, saveOf, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, psql, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = dpptVariant(['pt', 'dp', 'pt-male', 'pt-cancel'] as const)
 const GAMES = {

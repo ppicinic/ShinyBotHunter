@@ -8,10 +8,10 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, readMemory, readU32, runDir, runMacro, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
+import { backendLog, emuHawkRunning, readMemory, readU32, runDir, runMacro, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { config, mongo, putMilestone, stageCopy } from './milestones'
-import { backendLog, CRASHED, hex8, MINUTE, psql, saveOf, sha256 } from './static'
+import { CRASHED, hex8, MINUTE, psql, saveOf, sha256 } from './static'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 

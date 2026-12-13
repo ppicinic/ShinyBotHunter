@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, step } from './driver'
 import { parseFr11, X_ADDR, Y_ADDR } from './headbutt'
-import { API, backendLog, MINUTE, readTile } from './static'
+import { API, MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, launchHgss, milestoneDoc, phaseInfo, putMilestone, rowsFor, saveOf, seen,
   shutdown, stageCopy, startFrame, startWild, subscribe, teardown, teachMove, TRAINER_ID, WILD, writeLeadExtension, writeRepel, type Frame

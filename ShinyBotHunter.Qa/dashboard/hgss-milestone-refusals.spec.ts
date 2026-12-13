@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
-import { backendLog, MINUTE, readTile } from './static'
+import { MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelBot, cardWindow, launchHgss, milestoneDoc, milestoneMessages, NO_PATH, picker, putMilestone, seen, setAnchorHere,
   shutdown, stageCopy, startAction, startFrame, startWild, subscribe, teardown, WILD, writeRepel, type Frame

@@ -2,10 +2,9 @@
 // the encounters rows. The FR-11 regex and the watch change together when the line changes, so they live here once;
 // the HGSS frame (launch, cancel, teardown) stays copied in each spec, as the other specs do.
 import { spawnSync } from 'child_process'
-import * as fs from 'fs'
 import * as path from 'path'
 import type { Locator } from '@playwright/test'
-import { readU16, readU32, repoDir, runDir, step, toS16 } from './driver'
+import { backendLines, backendLog, readU16, readU32, repoDir, step, toS16 } from './driver'
 import { psql } from './static'
 
 export const X_ADDR = 0x21da6f4
@@ -35,8 +34,6 @@ export async function headbuttMilestone(card: Locator): Promise<string> {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-export const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
-export const backendLines = (pattern: RegExp, from = 0): string[] => backendLog().slice(from).filter((l) => pattern.test(l))
 export const CRASHED = /\[BotService\] Event '.*' crashed/
 
 /** The player's tile and facing as "(x,y,Facing)", the format of FR-11's built-from tile. */

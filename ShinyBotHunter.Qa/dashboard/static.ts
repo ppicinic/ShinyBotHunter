@@ -7,7 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
+  backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
@@ -122,10 +122,6 @@ export function parseResult(line: string): Result {
 
 export const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** The complete lines of backend.log: the last element of the split is a partial line, or '' after the final newline. */
-export const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1)
-export const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 
 /** Fails at once on a stop (quoting its whole line), a crash or a stale-timeout in the log. */
 export function failOnStop(log: string[]): void {

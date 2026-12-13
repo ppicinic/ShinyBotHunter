@@ -3,9 +3,9 @@
 // every one; Cancel after the visit that follows the thirtieth; between the Cancels the party, the bag and the Pickup items
 // window. The plan's run line (#490, Q1b): `npx playwright test rs-pickup.spec`.
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, step } from './driver'
 import { expAt, readSlot } from './rs-training'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 import {
   checkBag, checkDecisions, checkEmptyHanded, checkItemsWindow, ITEMS_POCKET, PICKUP_ITEMS, PICKUP_SLOTS, PICKUP_TRIP, pickupRun,
   takes, waitPickup, WON

@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, runDir, shotAll,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
@@ -35,8 +35,6 @@ const CHOICE = "Slugma (Primo's egg)"
 const MINUTE = 60 * 1000
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -182,7 +180,7 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at 
     for (const line of backendLines(/\[EasyChat\] .* not confirmed/)) step(`backend retry: ${line.trim()}`)
 
     // 11. One save, at Primo's tile, before the password line (HgssStaticStart.RunAsync, then HgssPrimoEggEvent).
-    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    const log = backendLog()
     const saves = log.flatMap((l, i) => (SAVED.test(l) ? [i] : []))
     expect(saves.length, 'not exactly one save at the anchor').toBe(1)
     expect(SAVED.exec(log[saves[0]])!.slice(1, 4).map(Number), 'the save line: not Primo\'s tile').toEqual([158, 12, 12])

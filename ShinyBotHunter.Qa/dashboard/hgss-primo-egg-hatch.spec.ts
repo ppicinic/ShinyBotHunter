@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, launchDashboard, readU16, readU32, repoDir, runDir, shotAll,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU16, readU32, repoDir, runDir, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
@@ -28,8 +28,6 @@ const MINUTE = 60 * 1000
 const CYCLE_BUDGET = 20 * MINUTE
 
 const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
-const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 // A crash, or a stale-timeout or the walk's stop (both end in the crash line, with the reason on the lines after it).
 const failures = (): string[] => backendLines(/\[BotService\] Event '.*' crashed|stalled|stopped at/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')

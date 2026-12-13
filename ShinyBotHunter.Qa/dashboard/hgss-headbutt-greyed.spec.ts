@@ -4,10 +4,10 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, headbuttMilestone, readTile, Y_ADDR } from './headbutt'
+import { headbuttMilestone, readTile, Y_ADDR } from './headbutt'
 
 // Slowpoke's Headbutt replaced by Tackle: no party member knows Headbutt.
 const ROM = 'HG-Headbutt-NoMove'
