@@ -448,8 +448,8 @@ namespace ShinyBotHunter.BotEvents
             Move1PP = p.Move1PP, Move2PP = p.Move2PP, Move3PP = p.Move3PP, Move4PP = p.Move4PP,
         };
 
-        // The cursor clears bits (Left, Up) before setting them (Right, Down), so it never crosses an empty slot: the
-        // game refuses Right or Down onto a slot past the move count. Each step is confirmed by gMoveSelectionCursor.
+        // The cursor clears bits (Left, Up) before setting them (Right, Down), so it never crosses an empty slot: moves
+        // fill from slot 0 and the game refuses Right or Down past the move count; gMoveSelectionCursor confirms each.
         private static async Task<int> FightAsync(IBot bot, IGameStateReader reader, int slot, string chosen, TimeSpan cursorWait,
             TimeSpan stale, ILogger logger, CancellationToken ct)
         {

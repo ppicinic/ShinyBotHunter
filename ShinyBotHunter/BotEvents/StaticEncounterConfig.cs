@@ -32,7 +32,6 @@ namespace ShinyBotHunter.BotEvents
             return config;
         }
 
-        // Fails at Run rather than mid-hunt. Only checks values the flow uses.
         public void Validate(string path)
         {
             if (Encounters.Count == 0)

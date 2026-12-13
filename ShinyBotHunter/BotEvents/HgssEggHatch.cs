@@ -8,9 +8,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The HGSS egg hatch the egg hunts share (docs/research/primo-slugma-egg.md, "Counting to the hatch", "The hatch"):
-    // pace until the game starts the hatch script, then answer it from memory. Knows no egg species. Every wait goes
-    // through the state reader with a stale-timeout, and every press is confirmed by the next read.
+    // Paces until the game starts the hatch script, then answers it from memory; every press is confirmed by the next
+    // read (docs/research/primo-slugma-egg.md, "Counting to the hatch", "The hatch").
     public class HgssEggHatch
     {
         private static readonly TimeSpan CounterLogInterval = TimeSpan.FromSeconds(30);
@@ -33,8 +32,7 @@ namespace ShinyBotHunter.BotEvents
             this.logger = logger;
         }
 
-        // Runs the pacing macro until field script 2021 starts, logging the day care step counter every 30 s. Throws
-        // when the counter has not changed for stale (something is in the way). Clears the macro either way.
+        // Paces until field script 2021 starts; a step counter unchanged for stale means something is in the way.
         public async Task PaceUntilHatchAsync(string pacingMacro, CancellationToken ct)
         {
             bot.RunRepeatMacro(pacingMacro);
@@ -66,8 +64,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // From "Oh?" in script 2021 to the field free again: A at WaitABPress, No at the nickname question. Returns the
-        // party slot with the egg's PID, which must no longer be an egg.
         public async Task<PokemonData> HatchAsync(uint eggPid, CancellationToken ct)
         {
             uint hatchApp = addresses.HatchOverlayId;
@@ -100,7 +96,7 @@ namespace ShinyBotHunter.BotEvents
             throw new InvalidOperationException($"No party slot holds pid {eggPid:X8} after the hatch script ended");
         }
 
-        // The day care step counter, followed from FieldSystem through saveData each read (saveData moves between boots).
+        // Day care step counter, followed from FieldSystem through saveData each read (saveData moves between boots).
         private async Task<byte> ReadCounterAsync(CancellationToken ct)
         {
             ChainBlockResult read = (await bot.ReadChainBlocksAsync(
@@ -110,7 +106,6 @@ namespace ShinyBotHunter.BotEvents
             return read.Bytes[0];
         }
 
-        // The state, the sub-app's overlay id and the hatch app's Yes/No cursor, each null when its chain does not read Ok.
         private async Task<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor)> ReadViewAsync(CancellationToken ct)
         {
             GameSnapshot snapshot = await bot.State.ReadAsync(ct);
@@ -125,7 +120,6 @@ namespace ShinyBotHunter.BotEvents
             return (snapshot, overlay, cursor);
         }
 
-        // Polls the view until it matches; throws when the whole view has not changed for stale.
         private async Task<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor)> WaitAsync(
             string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> until, CancellationToken ct)
         {
@@ -133,7 +127,6 @@ namespace ShinyBotHunter.BotEvents
             return matched ? last : throw new GameStateTimeoutException($"{waitingFor} ({Describe(last)})", last.Snapshot);
         }
 
-        // Presses, then polls up to 1 s for the press to show; presses again at most twice more.
         private async Task PressAsync(
             string macro, string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> taken, CancellationToken ct)
         {

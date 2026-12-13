@@ -26,8 +26,8 @@ namespace ShinyBotHunter.BotEvents
         private static readonly TimeSpan EvolutionPressConfirm = TimeSpan.FromMilliseconds(1500);
         private const int EvolutionPressAttempts = 6;
 
-        // The getter state turns about 0.16 s before the question's printer exists (hgss-state-reader.md). Past
-        // this the wait falls through, so a question that printed between two polls does not hold the flow.
+        // The getter state turns about 0.16 s before the question's printer exists (hgss-state-reader.md,
+        // "Stale-timeouts"); past this the wait falls through, so a question printed between polls does not hold it.
         private static readonly TimeSpan QuestionPrintStart = TimeSpan.FromSeconds(1);
 
         // The getter's prompt states (hgss-state-reader.md, state table); the evolution scene's share 11, 13 and 21, so
