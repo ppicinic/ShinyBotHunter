@@ -1,6 +1,5 @@
 BattleOrchestratorEvent.cs 5
 ChainedOrchestratorEvent.cs 1
-DpptSaveFile.cs 1
 DpptSaveFileTests.cs 1
 EggHuntConfig.cs 1
 EmulatorGridTests.cs 1
@@ -10,7 +9,6 @@ GameEncounterCacheBuilderTests.cs 1
 GameProfileTests.cs 1
 GameState.cs 4
 Gen3PokemonParserTests.cs 2
-Gen3SaveFile.cs 1
 Gen3SaveFileTests.cs 6
 HeadbuttAvailabilityTests.cs 1
 HeadbuttEncounterEvent.cs 2
@@ -28,7 +26,6 @@ HgssStaticStart.cs 9
 HgssTogepiEggEvent.cs 7
 HuntPlanRunTests.cs 10
 HuntPlanTests.cs 4
-LocationService.cs 1
 MilestoneAnchorTests.cs 23
 MilestoneLocationTests.cs 3
 MilestonePickerTests.cs 6
@@ -40,15 +37,11 @@ NavigatorEventTests.cs 1
 OrchestratorEvent.cs 17
 OrchestratorEventTests.cs 11
 PathfindingTests.cs 1
-PhaseInfoService.cs 14
 PhaseTarget.cs 1
 PhaseTargetTests.cs 1
 PickupTakeEvent.cs 2
 PlanEvent.cs 4
-PokemonPersistenceService.cs 12
-PokemonStateReader.cs 1
 PokemonStateReaderTests.cs 1
-RomInfoService.cs 2
 RouteSearchTests.cs 10
 RsBattleEvent.cs 18
 RsBattleEventTests.cs 3
@@ -59,7 +52,6 @@ RsPickupTakeEvent.cs 4
 RsPickupTakeEventTests.cs 2
 RsPointerService.cs 2
 RsPointerServiceTests.cs 1
-RsStartMenuService.cs 3
 RsStateReaderTests.cs 1
 RsWildEncounterStartTests.cs 6
 RunEncounterEvent.cs 3
@@ -69,7 +61,6 @@ SpinEncounterEvent.cs 3
 SpinEncounterEventTests.cs 2
 StarterHuntEntry.cs 1
 StarterHuntEvent.cs 12
-StarterHuntStateStore.cs 2
 StarterSaveFiles.cs 2
 StaticEncounterConfigTests.cs 1
 StaticEncounterRunTests.cs 3

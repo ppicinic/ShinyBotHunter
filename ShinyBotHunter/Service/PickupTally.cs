@@ -3,8 +3,7 @@ using PKHeX.Core;
 
 namespace ShinyBotHunter.Service
 {
-    // The items the Pickup hunt took since the backend started, per game file and item id (docs/specs/pickup-items-dashboard.md).
-    // Memory only: never cleared, gone on restart.
+    // The Pickup hunt's takes since the backend started, per game file and item id; in memory and never cleared.
     public class PickupTally
     {
         private static readonly string[] Items = GameInfo.GetStrings("en").GetItemStrings(EntityContext.Gen4, GameVersion.HG);
@@ -12,7 +11,8 @@ namespace ShinyBotHunter.Service
         private readonly Func<PickupItemsResponse, Task> push;
 
         private readonly object gate = new();
-        // counts and milestones are guarded by gate; written together by every bot's Pickup visit and read by the GET. Nothing awaits under it.
+        // counts and milestones: guarded by gate, written together by each Pickup visit, read by the GET; no await
+        // inside.
         private readonly Dictionary<string, Dictionary<ushort, int>> counts = new();
         // The milestone of the hunt that made each game file's latest take.
         private readonly Dictionary<string, string> milestones = new();
@@ -28,7 +28,6 @@ namespace ShinyBotHunter.Service
             this.push = push;
         }
 
-        // Counts one take and pushes that game's tally.
         public async Task RecordAsync(string gameFileName, string milestone, ushort item)
         {
             PickupItemsResponse response;
@@ -46,7 +45,6 @@ namespace ShinyBotHunter.Service
             await push(response);
         }
 
-        // Every game's tally, ordered by game file name.
         public List<PickupItemsResponse> Read()
         {
             lock (gate)
@@ -55,10 +53,10 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // A Gen 3 number with no Gen 4 item is kept as this bit plus the Gen 3 number: no sprite, and no collision, since Gen 4 ids stop near 540 and Gen 3 ids at 376.
+        // A Gen 3 number with no Gen 4 item is kept as this bit plus the Gen 3 number: no sprite, and no collision, as
+        // Gen 4 ids stop near 540 and Gen 3 ids at 376.
         private const ushort Gen3Unknown = 0x8000;
 
-        // The tally's id for an RS take's Gen 3 item number.
         internal static ushort FromGen3(ushort gen3Item)
         {
             ushort id = ItemConverter.GetItemFuture3(gen3Item);
@@ -74,7 +72,6 @@ namespace ShinyBotHunter.Service
             return id < Items.Length ? Items[id] : $"Item {id}";
         }
 
-        // Items by count, most first, then by name.
         private static PickupItemsResponse Snapshot(string gameFileName, string milestone, Dictionary<ushort, int> items)
         {
             List<PickupItemCount> rows = items

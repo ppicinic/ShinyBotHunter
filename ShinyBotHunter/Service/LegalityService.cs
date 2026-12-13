@@ -3,27 +3,14 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Service
 {
-    /// <summary>Verdict for one pokemon, with the analyser's own reasoning kept for logging.</summary>
     public record LegalityResult(bool IsLegal, string Report)
     {
-        /// <summary>Used when a flavor has no legality support, so callers do not read it as a pass.</summary>
         public static LegalityResult Unsupported(GameFlavor flavor) =>
             new(true, $"Legality analysis is not implemented for {flavor}; treated as legal.");
     }
 
-    /// <summary>
-    /// Runs PKHeX's legality analysis over a pokemon read out of the emulator.
-    ///
-    /// This exists because Gen 3 emulation does not reliably produce legal pokemon: the RNG is seeded
-    /// from the cartridge clock, and how an emulator handles that clock can yield combinations the
-    /// real hardware would never generate. A shiny that no legitimate game could have produced is
-    /// worse than no shiny at all -- recorded as an encounter it silently corrupts the data the whole
-    /// hunt exists to collect.
-    ///
-    /// Analysis is deliberately over the raw bytes rather than the parsed model. PKHeX has its own
-    /// reader for these structures, so handing it the bytes avoids a disagreement between two decoders
-    /// being mistaken for an illegal pokemon.
-    /// </summary>
+    // Gen 3 emulation can yield Pokémon real hardware never would (the RNG is seeded from the cartridge clock). The raw
+    // bytes go to PKHeX's own reader, so two decoders disagreeing is not taken for illegal.
     public class LegalityService
     {
         private readonly ILogger<LegalityService> logger;
@@ -33,14 +20,8 @@ namespace ShinyBotHunter.Service
             this.logger = logger;
         }
 
-        /// <summary>
-        /// Analyses the raw block a party read returned.
-        ///
-        /// A flavor PKHeX cannot be handed is reported as legal-with-explanation rather than illegal:
-        /// the point is to catch pokemon that could not exist, and "we did not check" is not evidence
-        /// of that. An analyser that throws is treated the same way, for the same reason -- refusing a
-        /// genuine shiny because of a library error would be the worse failure.
-        /// </summary>
+        // A flavor PKHeX cannot take, or an analyser that throws, is reported legal with an explanation: refusing a
+        // genuine shiny on a library error is the worse failure.
         public LegalityResult Analyze(byte[] raw, GameFlavor flavor)
         {
             EntityContext context = ContextFor(flavor);
@@ -54,9 +35,8 @@ namespace ShinyBotHunter.Service
                 PKM? pkm = EntityFormat.GetFromBytes(raw, context);
                 if (pkm is null)
                 {
-                    // The block already passed the game's own checksum before reaching here, so PKHeX
-                    // failing to read it means the two decoders disagree -- not that the pokemon is
-                    // impossible. Rejecting on that would cost genuine shinies to a library quirk.
+                    // The block passed the game's own checksum, so PKHeX failing to read it means the decoders
+                    // disagree, not that the Pokémon is impossible.
                     logger.LogWarning("PKHeX could not read a {Flavor} block that passed validation.", flavor);
                     return new LegalityResult(true, "PKHeX could not read the block; treated as legal.");
                 }
