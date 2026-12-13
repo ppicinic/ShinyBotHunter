@@ -372,7 +372,7 @@ namespace ShinyBotHunter.BotEvents
         {
             Task waiter;
             lock (gate) { waiter = resumeHappened.Task; }
-            await Task.WhenAny(waiter, Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => { }));
+            await waiter.WaitAsync(cancellationToken);
         }
 
         private int CountParked() { lock (gate) { return parked.Count; } }
