@@ -58,7 +58,7 @@ namespace ShinyBotHunter.Milestones
                 ? $"{Maps[0]}-static-{s.Species}"
                 : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
 
-        // Set by MilestoneFile.Load on an entry with that sound playing; null on every entry in the file.
+        // HoennSound or SinnohSound, set by MilestoneFile.Load for that sound; null on every entry in the file.
         [JsonIgnore]
         public SlotCondition? Sound { get; init; }
 

@@ -3,7 +3,7 @@ namespace ShinyBotHunter.Milestones
     // As pokeruby's src/wild_encounter.c picks and cancels a wild Pokémon.
     public static class RsRates
     {
-        // condition and the lead are unused: Stench and Illuminate change the encounter rate, not the species.
+        // condition and the lead are unused: one species list; the only lead abilities, Stench and Illuminate, change the rate.
         public static (IReadOnlyDictionary<int, double> Shares, double Survive) Compute(
             Milestone milestone, SlotCondition condition, int? repelLevel, byte leadAbility, int leadLevel, bool leadIsEgg)
         {
