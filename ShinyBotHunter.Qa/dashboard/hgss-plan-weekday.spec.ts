@@ -28,14 +28,14 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
   writeLeadExtension, readRepel, writeRepel, type Clock, type Frame, type Plan
 } from './milestones'
 import { X_ADDR, Y_ADDR } from './headbutt'
-import { DISCORD_READY, discordMessages, RESUME, writeLogged } from './rs-training'
+import { DISCORD_READY, discordMessages, expectResumeStayed, RESUME, writeLogged } from './rs-training'
 import { dashboardState } from './rs-wild'
 import { API, hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
 
@@ -83,8 +83,6 @@ const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) fr
 // R1: the challenge starts on the step from (552, 333) up to (552, 332); the tile read at the stop may still be the first.
 const STOP_TILES = ['552,332', '552,333']
 const JOEY_TILE = { map: 34, x: 552, y: 332 }
-// OrchestratorEvent.ResumeAsync's park when the field is not free within 10 s.
-const STAYED = /^ShinyBotHunter\.Games\.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed /
 // Every line the HGSS bot logs for a press or a macro it sends: a navigator segment, a script press, a sign, the Repel
 // message, a Run or Spin seek, a battle or level-up press, and a battle the orchestrator takes on.
 const ACTS = [
@@ -419,8 +417,7 @@ async function meetJoey(card: Locator, pages: Record<string, Page>, runStart: st
   await card.getByRole('button', { name: 'Run', exact: true }).click()
   step('Resume during the speech')
   await seen(RESUME, resumes + 1, 20_000, { waiting: true })
-  const parked = backendEntries().filter((e) => RESUME.test(e.Message))[resumes]
-  expect(parked.Exception, `${resumeCriterion}: the Resume line's exception`).toMatch(STAYED)
+  expectResumeStayed(resumes + 1, resumeCriterion)
   await waitingWithResume(card, resumeCriterion)
   nothingSince(at, `${resumeCriterion}: after the Resume during the speech`)
   await oneMessage(runStart, `${resumeCriterion}: no second message`)

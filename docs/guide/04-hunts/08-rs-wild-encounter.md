@@ -211,7 +211,7 @@ A trainer who sees your character, or whom you talk to, starts a speech, and the
 
 There is nothing to catch, so Resume checks nothing in your party. It waits until your character is free to walk, then carries on hunting.
 
-- If you press **Resume** before the battle is over, the bot waits while the game changes and carries on when your character is free. If the game shows the same thing for 10 s (the speech waiting for you, a battle menu), the bot goes back to waiting and the backend's window shows `[Orchestrator] Resume: Waited for the free field after the trainer stop; the game state stayed <state>`. Nothing is pressed and no second Discord message is sent. Finish the speech or the battle, and press **Resume** again.
+- If you press **Resume** before the battle is over, the bot waits while the game changes and carries on when your character is free. If the game shows the same thing for 10 s (the speech waiting for you, a battle menu), the bot goes back to waiting and the backend's window shows `[Orchestrator] Resume: `, with `Waited for the free field after the trainer stop; the game state stayed <state>` in that line's `Exception` field, after the exception type. Nothing is pressed and no second Discord message is sent. Finish the speech or the battle, and press **Resume** again.
 - If you lose the battle, the game may treat later messages as that trainer again, and the bot can stop with the trainer sentence when no trainer is there. Close the message and press **Resume**. This has not been seen on the emulator.
 
 ## When it finds a target: catch it and press Resume
@@ -332,7 +332,7 @@ Each of these appears in the backend's window, and the entry shows the bot waiti
 **You see** `[Run] The Repel message did not close. Waited for <what>; the script state stayed <state>`, or the same ending `the game state stayed <state>`.
 **It means** on a Run hunt, "REPEL's effect wore off..." came up, and pressing A did not close it, or the box never reached the point where it waits for A, or your character was not free to walk afterwards. `<what>` is `the Repel message to wait for A`, `the Repel message to take the A` or `the field free after the Repel message`. You can close the box yourself, or simply press **Resume**: the B that Run holds closes it.
 
-**You see** `[Spin] Something other than a wild battle started. Waited for a battle within 15 s of the field leaving free; the game state stayed <state>`, or the same starting with `[Run]`.
+**You see** `[Spin] Something other than a wild battle started. `, with `Waited for a battle within 15 s of the field leaving free; the game state stayed <state>` in that line's `Exception` field, after the exception type, or the same starting with `[Run]`.
 **It means** the game left the field for something other than a message or a script, such as a loading screen, and no battle started within 15 s.
 
 **You see** `[RsBattle] stopped: A trainer battle started on <map>.` followed by `trainer <number>` or `battle type 0x<flags>`, and what the game showed.

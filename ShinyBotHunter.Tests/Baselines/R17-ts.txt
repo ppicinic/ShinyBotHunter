@@ -58,7 +58,7 @@ hgss-plan-pickup-switch.spec.ts 23
 hgss-plan-primo.spec.ts 65
 hgss-plan-refusals.spec.ts 24
 hgss-plan-wait.spec.ts 14
-hgss-plan-weekday.spec.ts 101
+hgss-plan-weekday.spec.ts 100
 hgss-poison-walk.spec.ts 23
 hgss-primo-anchor-walk.spec.ts 38
 hgss-primo-egg-hatch.spec.ts 24

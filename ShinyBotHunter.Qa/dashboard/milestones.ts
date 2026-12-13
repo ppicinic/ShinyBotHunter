@@ -17,7 +17,7 @@ import { encounterRows, Y_ADDR, type Row } from './headbutt'
 import { localStoreHosts } from './local-stores'
 import { dashboardState, RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
-import { API, CRASHED, MINUTE, readTile, saveOf, settings, sha256, slotAddr, type Frame } from './static'
+import { API, crashLine, MINUTE, readTile, saveOf, settings, sha256, slotAddr, type Frame } from './static'
 
 export { CLEARING, HEAL_TRIP, RUN_FROM, saveOf }
 export { shutdown, startFrame, type Frame } from './static'
@@ -747,7 +747,7 @@ export async function seen(pattern: RegExp, n: number, ms: number, { waiting = f
       step(`logged: ${lines[n - 1].trim()}`)
       return { line: lines[n - 1], at: Date.now() }
     }
-    const crashed = log.find((l) => CRASHED.test(l) || l.includes('GameStateTimeoutException'))
+    const crashed = crashLine(log)
     if (crashed) throw new Error(`the event crashed: ${crashed}`)
     // The log is read again after the state, since a line is written before the park it explains.
     if (!waiting && (await dashboardState())?.eventState === 'Waiting' && found().length < n) {
