@@ -4,11 +4,8 @@ using System.Text;
 
 namespace ShinyBotHunter.Emulators.Dolphin
 {
-    // Resets Dolphin's integrated GBA on port 2 through its window's context menu, with posted
-    // messages only: no focus, no coordinates, no synthesized input. The menu order is Connected,
-    // Load ROM, Unload ROM, a disabled e-Reader entry that keyboard navigation skips, Reset, so
-    // Down four times and Return. Success is observed by the caller (wait-for-power clears, the
-    // .sav changes), not here.
+    // Resets the port-2 GBA through its window's context menu, by posted messages only: no focus, no synthesized input.
+    // Menu: Connected, Load ROM, Unload ROM, a disabled e-Reader entry the keys skip, Reset; so Down x4, Return.
     public sealed class DolphinGbaWindow(int processId)
     {
         private const int PollMs = 100;
@@ -79,8 +76,6 @@ namespace ShinyBotHunter.Emulators.Dolphin
             }, IntPtr.Zero);
             return windows;
         }
-
-        // ── Win32 ─────────────────────────────────────────────────────────────────
 
         private const uint WM_KEYDOWN = 0x0100;
         private const uint WM_KEYUP = 0x0101;

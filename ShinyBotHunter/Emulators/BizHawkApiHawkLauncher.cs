@@ -6,16 +6,6 @@ using System.Text;
 
 namespace ShinyBotHunter.Emulators
 {
-    /// <summary>
-    /// Starts one EmuHawk with the ApiHawk external tool and places its window.
-    ///
-    ///   - Passes <c>--open-ext-tool-dll=BotServer</c> to load the external tool DLL.
-    ///   - Passes the ports in the <c>BIZHAWK_COMMAND_PORT</c> and <c>BIZHAWK_MEMORY_PORT</c>
-    ///     environment variables.
-    ///   - Waits for the main EmuHawk window.
-    ///   - Exposes <see cref="MemoryPort"/> and <see cref="CommandPort"/> so
-    ///     <see cref="Bot.BotFactory"/> can pass them to the clients.
-    /// </summary>
     public class BizHawkApiHawkLauncher : ILauncher
     {
         // Flags for SetWindowPos
@@ -40,10 +30,10 @@ namespace ShinyBotHunter.Emulators
         private readonly BizHawkReaderWriterLock _locker;
         private readonly ILogger<BizHawkApiHawkLauncher> _logger;
 
-        /// <summary>TCP port for memory reads/writes.</summary>
+        // TCP port for memory reads/writes.
         public int MemoryPort  { get; }
 
-        /// <summary>TCP port for button commands.</summary>
+        // TCP port for button commands.
         public int CommandPort { get; }
 
         public string GameFileName => _game;
@@ -64,7 +54,6 @@ namespace ShinyBotHunter.Emulators
             _locker           = provider.GetRequiredService<BizHawkReaderWriterLock>();
             _logger           = provider.GetRequiredService<ILogger<BizHawkApiHawkLauncher>>();
 
-            // Ports as derived by BotFactory.BuildGameContext
             MemoryPort  = context.MemoryPort;
             CommandPort = context.CommandPort;
 
@@ -86,16 +75,11 @@ namespace ShinyBotHunter.Emulators
                 }
             };
 
-            // Pass the ports to BotServer via env vars
             _process.StartInfo.EnvironmentVariables["BIZHAWK_COMMAND_PORT"] = CommandPort.ToString();
             _process.StartInfo.EnvironmentVariables["BIZHAWK_MEMORY_PORT"]  = MemoryPort.ToString();
-            // No save-slot variable: the fork now names SaveRAM after the ROM file rather than the
-            // gamedb title, so each copy writes "<copy>.SaveRAM" of its own accord. That replaced a
-            // per-instance directory driven by %BIZHAWK_SAVE_SLOT%, which existed only because every
-            // copy of one ROM resolved to a single save file and overwrote the others.
+            // No save-slot variable: the fork names SaveRAM after the ROM file rather than the gamedb
+            // title, so each copy writes "<copy>.SaveRAM" of its own accord.
         }
-
-        // ── ILauncher ─────────────────────────────────────────────────────────────
 
         public async Task LaunchAsync()
         {
@@ -121,12 +105,8 @@ namespace ShinyBotHunter.Emulators
             return RepositionAsync(x, y);
         }
 
-        // ── Window helpers ────────────────────────────────────────────────────────
-
-        // 60s, not 30: this is the first budget a large wave blows. Twenty EmuHawks starting inside
-        // a couple of minutes contend for the GUI and the disk, and an emulator that took longer than
-        // half a minute to paint its window failed here -- visibly, as the one that never moved to
-        // its position -- while the connection budget after it still had four times the headroom.
+        // 60s, not 30: twenty EmuHawks starting inside a couple of minutes contend for the GUI and the
+        // disk, and an emulator that took longer than half a minute to paint its window failed here.
         private static async Task<IntPtr> WaitForMainWindowAsync(Process process, int timeoutMs = 60_000)
         {
             var sw = Stopwatch.StartNew();
@@ -160,8 +140,6 @@ namespace ShinyBotHunter.Emulators
             throw new TimeoutException("Timed out waiting for EmuHawk main window.");
         }
 
-        // ── IAsyncDisposable ──────────────────────────────────────────────────────
-
         public async ValueTask DisposeAsync()
         {
             if (!_processStarted) return;
@@ -189,8 +167,6 @@ namespace ShinyBotHunter.Emulators
                 await Task.Delay(2000);
             }
         }
-
-        // ── Win32 ─────────────────────────────────────────────────────────────────
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
