@@ -36,9 +36,6 @@ namespace ShinyBotHunter.BotEvents
         /// <summary>Randomized rather than plain ContinueGame, so each attempt starts from a different seed.</summary>
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
 
-        /// <summary>Time for the console to come back up after a soft reset, before the continue macro.</summary>
-        public int SoftResetDelayMs { get; set; } = 15000;
-
         /// <summary>How long the pacing counter or a hatch wait may see nothing change before it gives up.</summary>
         public int HatchStaleMs { get; set; } = 30000;
 
@@ -71,10 +68,6 @@ namespace ShinyBotHunter.BotEvents
             if (HatchStaleMs <= 0)
             {
                 throw new InvalidOperationException($"{path}: hatchStaleMs must be above 0, got {HatchStaleMs}.");
-            }
-            if (SoftResetDelayMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: softResetDelayMs must not be negative, got {SoftResetDelayMs}.");
             }
         }
 

@@ -159,7 +159,7 @@ PokemonPersistenceService.cs 52
 PokemonStateReader.cs 34
 PokemonStateReaderTests.cs 15
 PostgreSQLEncounterDao.cs 12
-PrimoEggConfig.cs 18
+PrimoEggConfig.cs 17
 PrimoEggConfigTests.cs 3
 PrimoPassword.cs 12
 PrimoPasswordTests.cs 8

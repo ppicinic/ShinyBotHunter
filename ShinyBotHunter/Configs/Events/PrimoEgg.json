@@ -17,8 +17,6 @@
   "softResetMacro": "SoftReset",
   "continueMacro": "ContinueGameWithRandom",
 
-  "softResetDelayMs": 15000,
-
   // How long the day care step counter while pacing, or a hatch wait, may see nothing change.
   "hatchStaleMs": 30000
 }
