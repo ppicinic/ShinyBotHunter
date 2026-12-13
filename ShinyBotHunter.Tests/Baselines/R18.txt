@@ -1,13 +1,9 @@
-AdminService.cs 6
 BattleOrchestratorEvent.cs 5
-BotEventRunner.cs 1
-BotService.cs 48
 ChainedOrchestratorEvent.cs 1
 DpptSaveFile.cs 1
 DpptSaveFileTests.cs 1
 EggHuntConfig.cs 1
 EmulatorGridTests.cs 1
-EmulatorSlotRegistry.cs 1
 EncounterParams.cs 1
 EventRegistryTests.cs 1
 GameEncounterCacheBuilderTests.cs 1
@@ -32,7 +28,6 @@ HgssStaticStart.cs 9
 HgssTogepiEggEvent.cs 7
 HuntPlanRunTests.cs 10
 HuntPlanTests.cs 4
-IElectronClient.cs 3
 LocationService.cs 1
 MilestoneAnchorTests.cs 23
 MilestoneLocationTests.cs 3
@@ -70,7 +65,6 @@ RsWildEncounterStartTests.cs 6
 RunEncounterEvent.cs 3
 RunEncounterEventTests.cs 5
 ServiceRegistrationTests.cs 1
-ShinyAlertService.cs 3
 SpinEncounterEvent.cs 3
 SpinEncounterEventTests.cs 2
 StarterHuntEntry.cs 1

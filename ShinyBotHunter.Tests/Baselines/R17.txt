@@ -1,4 +1,4 @@
-AdminService.cs 21
+AdminService.cs 19
 AppearanceFile.cs 3
 ApplicationSettings.cs 5
 BattleOrchestratorEvent.cs 51
@@ -12,9 +12,9 @@ BizHawkReaderWriterLockTests.cs 4
 BonusDisc.cs 13
 BonusDiscTests.cs 3
 Bot.cs 4
-BotDtos.cs 30
-BotEventRunner.cs 21
-BotService.cs 193
+BotDtos.cs 12
+BotEventRunner.cs 9
+BotService.cs 56
 BotServiceConcurrencyTests.cs 9
 ChainBlock.cs 7
 ChainedOrchestratorEvent.cs 26
@@ -24,7 +24,7 @@ CommentRulesTests.cs 3
 CopyAllocationTests.cs 12
 CustomLoadZoneMappings.cs 20
 DependencyRulesTests.cs 10
-DiscordBotService.cs 22
+DiscordBotService.cs 8
 DolphinGbaWindow.cs 7
 DolphinLauncher.cs 9
 DolphinMemory.cs 3
@@ -41,7 +41,7 @@ DpptStateReaderTests.cs 7
 EggHuntConfig.cs 46
 EmulatorClientLifetimeTests.cs 16
 EmulatorGridTests.cs 18
-EmulatorSlotRegistry.cs 29
+EmulatorSlotRegistry.cs 6
 EventRegistry.cs 6
 EventRegistryTests.cs 11
 FakeBot.cs 10
@@ -93,7 +93,6 @@ HuntPlan.cs 3
 HuntPlanRunTests.cs 45
 HuntPlanTests.cs 11
 ICommandClient.cs 4
-IElectronClient.cs 5
 IMemoryClient.cs 6
 IPointerService.cs 13
 IStarterHuntSteps.cs 9
@@ -103,7 +102,6 @@ LegalityServiceTests.cs 8
 LevelUpFlow.cs 90
 LevelUpFlowTests.cs 14
 LocationService.cs 22
-MacroRecordingService.cs 12
 MacroTests.cs 17
 MapService.cs 7
 Milestone.cs 7
@@ -176,7 +174,6 @@ RsWildEncounterStartTests.cs 18
 RunEncounterEvent.cs 25
 RunEncounterEventTests.cs 36
 ServiceRegistrationTests.cs 21
-ShinyAlertService.cs 12
 ShinyStarterEvent.cs 4
 SmogonDamageService.cs 13
 SmogonDamageServiceTests.cs 5

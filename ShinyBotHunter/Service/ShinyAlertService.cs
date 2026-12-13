@@ -5,13 +5,6 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Service
 {
-    /// <summary>
-    /// Builds and sends the "a target turned up" Discord alert.
-    ///
-    /// This embed was copy-pasted between the battle orchestrator and the wild encounter event, so a
-    /// change to the sprite path or the IV table had to be made twice or the two silently drifted.
-    /// The egg hunt would have made it three copies.
-    /// </summary>
     public class ShinyAlertService
     {
         private readonly DiscordBotService discordBotService;
@@ -25,8 +18,6 @@ namespace ShinyBotHunter.Service
             this.appSettings = appSettings.Value;
         }
 
-        /// <param name="verb">How the target turned up. Only the wording changes -- a hatched egg
-        /// gets the same embed as a wild encounter, which is the point.</param>
         public async Task NotifyTargetFoundAsync(PersistPokemonData persistPokemonData, string verb = "encountered")
         {
             var pokemon = persistPokemonData.PokemonData;
@@ -58,9 +49,6 @@ namespace ShinyBotHunter.Service
             });
         }
 
-        // The RS battle's stop messages (docs/specs/rs-navigation-and-training.md): the trainer stop (FR-10) and the two stops
-        // after a faint, run failed and none able to battle (FR-18); the sentence, on the shiny log channel. Also FR-34a's
-        // milestone message (docs/specs/hunt-plans-and-milestone-builder.md).
         public Task NotifyStopAsync(string sentence) => discordBotService.SendMessageAsync(new DiscordMessage()
         {
             StringMessage = $"<@&{appSettings.ShinyLogMention}> {sentence}",
