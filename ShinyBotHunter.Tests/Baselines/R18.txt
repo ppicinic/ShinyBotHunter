@@ -28,8 +28,6 @@ MilestoneAnchorTests.cs 23
 MilestoneLocationTests.cs 3
 MilestonePickerTests.cs 6
 MilestoneRowsTests.cs 6
-MultiShinyHunterEvent.cs 1
-MultiStarterHuntEvent.cs 5
 NavigatorEventTests.cs 1
 OrchestratorEvent.cs 17
 OrchestratorEventTests.cs 11
@@ -50,11 +48,6 @@ RsWildEncounterStartTests.cs 6
 RunEncounterEventTests.cs 5
 ServiceRegistrationTests.cs 1
 SpinEncounterEventTests.cs 2
-StarterHuntEntry.cs 1
-StarterHuntEvent.cs 12
-StarterSaveFiles.cs 2
 StaticEncounterConfigTests.cs 1
 StaticEncounterRunTests.cs 3
-WishmakerJirachiConfig.cs 1
-WishmakerJirachiEvent.cs 39
 WishmakerJirachiEventTests.cs 3

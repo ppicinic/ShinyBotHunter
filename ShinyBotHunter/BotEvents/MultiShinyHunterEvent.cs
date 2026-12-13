@@ -31,12 +31,10 @@ namespace ShinyBotHunter.BotEvents
 
     public class ShinyStarterGameState : BaseGameState
     {
-        // Persist to MongoDB
         public ShinyStarterStates State { get; set; }
         public List<StarterPokemonData> PokemonData { get; set; } = null!;
         [BsonDictionaryOptions(DictionaryRepresentation.ArrayOfDocuments)]
         public Dictionary<int, bool> GameIds { get; set; } = new Dictionary<int, bool>();
-        // Active memory only do not persist.
         [BsonIgnore]
         public Dictionary<int, int> Placements { get; set; } = new Dictionary<int, int>();
     }
@@ -76,11 +74,7 @@ namespace ShinyBotHunter.BotEvents
             _collection = dbConnection.GetDatabase().GetCollection<BaseGameState>("PhaseStates");
         }
 
-        /// <summary>
-        /// Resolves which ROM file to use for a game by asking what the ROMs actually are, rather than
-        /// assuming a filename. A renamed ROM keeps working, and a missing one fails here by name
-        /// instead of surfacing later as an emulator that opened nothing.
-        /// </summary>
+        // Asks what the ROMs are, not a filename: a renamed ROM works, and a missing one fails here by name.
         private string RomHandleFor(string gameName)
         {
             var rom = romInfoService.FindByGame(gameName).FirstOrDefault();
@@ -107,7 +101,6 @@ namespace ShinyBotHunter.BotEvents
                 {
                     await HuntFirstShiny(cancellationToken);
                 }
-                // is this stage needed? or can the next stage do it anyway?
                 else if(gameState.State == ShinyStarterStates.HuntRestOfShinies)
                 {
                     await HuntRestOfShinies(cancellationToken);
@@ -165,7 +158,7 @@ namespace ShinyBotHunter.BotEvents
                     gameState.State = ShinyStarterStates.HuntRestOfShinies;
                     await SaveStateAsync(gameState);
                     await cancellationTokenSource.CancelAsync();
-                    await Task.WhenAll(tasks); // might throw exception, might need to this in a try/catch
+                    await Task.WhenAll(tasks);
                     await Task.Delay(20000);
                 }
             }
@@ -195,7 +188,6 @@ namespace ShinyBotHunter.BotEvents
                 }
 
             });
-            // load and starter all save gameIds up to max
             List<int> gameIdsReady = gameState.GameIds.Where(x => !x.Value).OrderBy(x => x.Key).Select(x => x.Key).ToList();
             for (int i = 0; i < gameIdsReady.Count() && i < maxEmulators; i++) {
                 int gameId = gameIdsReady[i];
@@ -237,9 +229,7 @@ namespace ShinyBotHunter.BotEvents
                         await SaveStateAsync(gameState);
                         await cancellationTokenSource.CancelAsync();
                         await Task.Delay(2 * 60 * 1000); // we wait 2 minutes for all tasks to cancel and queue
-                        channel.Writer.TryComplete(); // doesn't really matter if we close multiple times
-                                                      // we don't want to do more here cause it could run multiple times,
-                                                      // we should break out of this for loop after cancelling and running this multiple times
+                        channel.Writer.TryComplete();
                     }
                 }else
                 {
@@ -247,21 +237,16 @@ namespace ShinyBotHunter.BotEvents
                     List<int> readyGameIds = gameState.GameIds.Where(x => !x.Value && !gameState.Placements.ContainsKey(x.Key)).Select(x => x.Key).OrderBy(x => x).ToList();
                     if(readyGameIds.Count() > 0)
                     {
-                        // resume a game
                         int gameId = readyGameIds[0];
                         gameState.Placements.Add(gameId, placement);
                         ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
                     }
                     else
                     {
-                        // create a new game and hunt
                         int gameId = gameState.GameIds.Select(x => x.Key).OrderBy(x => x).LastOrDefault(0) + 1;
                         gameState.Placements.Add(gameId, placement);
                         gameState.GameIds.Add(gameId, false);
                         await SaveStateAsync(gameState);
-                        // it's possible gameIds can crash on create save and never get made, this will perm stuck them on false
-                        // ideally we want a concurrent dictionary and have CreateAndHuntTask add the gameId. we may want to have states as well. as with
-                        // concurrency we create a bigger problem of that this could try to create to games with the same id at the same time -yikes!-
                         CreateAndHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
                     }
                 }
