@@ -128,7 +128,7 @@ namespace ShinyBotHunter.Service
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "[BotService] Dashboard refresh after event '{Name}' failed: ", name);
+                logger.LogWarning(ex, "[BotService] Dashboard refresh after event '{Name}' failed: ", name);
             }
         }
     }
