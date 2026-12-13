@@ -101,6 +101,7 @@ namespace ShinyBotHunter.Tests
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
                 .AddSingleton(new ShinyAlertService(null!, settings, NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(admin)
+                .AddLogging()
                 .BuildServiceProvider();
             var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });

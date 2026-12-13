@@ -29,16 +29,18 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly IMemoryClient memory;
         private readonly ICommandClient commands;
         private readonly HgssPointerService addresses;
+        private readonly ILogger<HgssEasyChatInput> logger;
 
         // The buttons each (slot, word) took when it was built, without retries. Touched only by the event loop that
         // owns this instance; no lock.
         private readonly Dictionary<(int Slot, ushort Word), string[]> cache = new();
 
-        public HgssEasyChatInput(IMemoryClient memory, ICommandClient commands, HgssPointerService addresses)
+        public HgssEasyChatInput(IMemoryClient memory, ICommandClient commands, HgssPointerService addresses, ILogger<HgssEasyChatInput> logger)
         {
             this.memory = memory;
             this.commands = commands;
             this.addresses = addresses;
+            this.logger = logger;
         }
 
         public async Task EnterAsync(int slot, ushort word, CancellationToken ct)
@@ -59,8 +61,8 @@ namespace ShinyBotHunter.Games.Hgss
             if (held != word)
                 throw new InvalidOperationException($"[EasyChat] slot {slot} holds word {held}, not word {word}");
             cache[(slot, word)] = buttons;
-            Console.WriteLine($"[EasyChat] slot {slot}, word {word}: {string.Join(" ", buttons)} " +
-                $"({buttons.Length} presses, {clock.Elapsed.TotalSeconds:F1} s, {(cached ? "cached" : "built")})");
+            logger.LogInformation("[EasyChat] slot {Slot}, word {Word}: {Buttons} " +
+                "({Presses} presses, {Seconds:F1} s, {Source})", slot, word, string.Join(" ", buttons), buttons.Length, clock.Elapsed.TotalSeconds, cached ? "cached" : "built");
         }
 
         // Confirm, then Yes at "Is this your answer?" (the default), which closes the app.
@@ -73,7 +75,7 @@ namespace ShinyBotHunter.Games.Hgss
             await PressAsync("A", ct);
             double question = clock.Elapsed.TotalSeconds;
             await PressAsync("A", ct);
-            Console.WriteLine($"[EasyChat] confirmed (question open {question:F1} s after the Confirm A, app closed {clock.Elapsed.TotalSeconds:F1} s after it)");
+            logger.LogInformation("[EasyChat] confirmed (question open {Question:F1} s after the Confirm A, app closed {Closed:F1} s after it)", question, clock.Elapsed.TotalSeconds);
         }
 
         private async Task<(string[] Buttons, byte[] Block)> BuildAsync(int slot, ushort word, byte[] block, CancellationToken ct)
@@ -151,7 +153,7 @@ namespace ShinyBotHunter.Games.Hgss
             bool pressed = false;
             var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
             {
-                if (pressed) Console.WriteLine($"[EasyChat] {button} not confirmed ({what} stayed {seen}); pressing again");
+                if (pressed) logger.LogWarning("[EasyChat] {Button} not confirmed ({What} stayed {Seen}); pressing again", button, what, seen);
                 pressed = true;
                 commands.RunMacroString($"H.{button}.4");
                 await commands.WaitForMacroAsync(ct);

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -101,7 +102,7 @@ namespace ShinyBotHunter.Tests
                 Pressed = game.Press,
                 PartyBlocks = party ?? [Block(0x12345678, false), Block(EggPid, false)],
             };
-            return (new HgssEggHatch(bot, Table, new PokemonStateReader(), Stale), bot);
+            return (new HgssEggHatch(bot, Table, new PokemonStateReader(), Stale, NullLogger<HgssEggHatch>.Instance), bot);
         }
 
         private static Frame[] WaitingAtOh() => [Field(Hatch(Printing, 0)), Field(Hatch(Printing, 2)), Field(Hatch(Table.WaitABPressNative))];

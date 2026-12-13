@@ -44,6 +44,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly HgssEasyChatInput easyChat;
         private readonly HgssEggHatch hatch;
         private readonly NavigatorEvent navigator;
+        private readonly ILogger<HgssPrimoEggEvent> logger;
         // A plan's hook (FR-29): true when the plan picks another step on this weekday and hour. Null outside a plan; set once here.
         private readonly Func<DayOfWeek, int, bool>? endsAt;
 
@@ -60,8 +61,9 @@ namespace ShinyBotHunter.BotEvents
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
-            this.easyChat = new HgssEasyChatInput(bot, bot, addresses);
-            this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs));
+            this.logger = provider.GetRequiredService<ILogger<HgssPrimoEggEvent>>();
+            this.easyChat = new HgssEasyChatInput(bot, bot, addresses, provider.GetRequiredService<ILogger<HgssEasyChatInput>>());
+            this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs), provider.GetRequiredService<ILogger<HgssEggHatch>>());
             this.navigator = new NavigatorEvent(reader, shinyAlertService);
         }
 
@@ -77,27 +79,27 @@ namespace ShinyBotHunter.BotEvents
                 if (gameState.TargetPokemon is { } unsaved)
                 {
                     complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
-                        HgssStaticStart.Stale, HgssStaticStart.WriteStale) is null;
+                        HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is null;
                     await botService.RefreshDashboardState();
                     return complete ? unsaved.PokemonData : null;
                 }
                 await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
                 if (await StartAsync(gameState, bot, addresses, reader, location, endsAt is not null, async () =>
                 {
-                    Console.WriteLine($"[PrimoEgg] walking to the anchor at map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}) through the navigator");
+                    logger.LogInformation("[PrimoEgg] walking to the anchor at map {Map}, tile ({X}, {Y}) through the navigator", location.Anchor.Map, location.Anchor.X, location.Anchor.Y);
                     return $"the navigator in {await NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}";
-                }, cancellationToken) is not null)
+                }, logger, cancellationToken) is not null)
                 {
                     return null;
                 }
                 ushort trainerId = await ReadTrainerIdAsync(bot, addresses, cancellationToken);
                 ushort[] password = PrimoPassword.Encode(trainerId, config.Egg);
-                Console.WriteLine($"[PrimoEgg] trainer ID {trainerId}, password {password[0]} {password[1]} / {password[2]} {password[3]}");
+                logger.LogInformation("[PrimoEgg] trainer ID {TrainerId}, password {Word1} {Word2} / {Word3} {Word4}", trainerId, password[0], password[1], password[2], password[3]);
 
                 while (!cancellationToken.IsCancellationRequested)
                 {
                     uint eggPid = await GetEggAsync(password, cancellationToken);
-                    await WalkToLineAsync(bot, navigator, config, cancellationToken);
+                    await WalkToLineAsync(bot, navigator, config, logger, cancellationToken);
                     await hatch.PaceUntilHatchAsync(BuildPaceMacro(), cancellationToken);
                     PokemonData hatched = await hatch.HatchAsync(eggPid, cancellationToken);
 
@@ -110,7 +112,7 @@ namespace ShinyBotHunter.BotEvents
                         GameFileName = bot.GameFileName,
                     };
                     await persistenceService.AddEncounterAsync(persistPokemon);
-                    Console.WriteLine($"[PrimoEgg] Hatched {hatched.Name}, shinyValue={hatched.ShinyValue}, shiny={hatched.IsShiny}");
+                    logger.LogInformation("[PrimoEgg] Hatched {Name}, shinyValue={ShinyValue}, shiny={Shiny}", hatched.Name, hatched.ShinyValue, hatched.IsShiny);
 
                     if (hatched.IsShiny)
                     {
@@ -119,10 +121,10 @@ namespace ShinyBotHunter.BotEvents
                         // the slot gate, and ResumeAsync runs under the same gate, so the two never run at once and the gate
                         // orders the write before the read. No lock.
                         gameState.TargetPokemon = persistPokemon;
-                        Console.WriteLine($"[PrimoEgg] Shiny {hatched.Name}. Saving.");
+                        logger.LogInformation("[PrimoEgg] Shiny {Name}. Saving.", hatched.Name);
                         await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
                         if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
-                            HgssStaticStart.Stale, HgssStaticStart.WriteStale) is not null)
+                            HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is not null)
                         {
                             return null;
                         }
@@ -133,7 +135,7 @@ namespace ShinyBotHunter.BotEvents
 
                     await SoftResetAsync(cancellationToken);
                     // FR-29: the plan is asked only here, back on the anchor after the reset and before Primo is talked to.
-                    if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, cancellationToken))
+                    if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, logger, cancellationToken))
                     {
                         CompleteState(gameState);
                         return null;
@@ -170,7 +172,7 @@ namespace ShinyBotHunter.BotEvents
             string? refusal = Refusal(vars[ResultVar], config.Egg);
             if (refusal is not null)
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
-            Console.WriteLine($"[PrimoEgg] outcome {vars[ResultVar]} (party count)");
+            logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
             await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, ct);
 
@@ -179,7 +181,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 PokemonData mon = party.PartyPokemon[i]!;
                 if (!mon.IsEgg || mon.Species != config.EggSpecies) continue;
-                Console.WriteLine($"[PrimoEgg] egg in slot {i + 1}, pid={mon.PID:X8}");
+                logger.LogInformation("[PrimoEgg] egg in slot {Slot}, pid={Pid:X8}", i + 1, mon.PID);
                 return mon.PID;
             }
             string species = string.Join(", ", Enumerable.Range(0, party.PartySize).Select(i => party.PartyPokemon[i]!.Species));
@@ -199,7 +201,7 @@ namespace ShinyBotHunter.BotEvents
             await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
-            Console.WriteLine($"[PrimoEgg] after prompt {prompt}: 0x{0x8000 + first:X4}={vars[first]} 0x{0x8001 + first:X4}={vars[first + 1]}");
+            logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);
             return vars;
         }
 
@@ -350,13 +352,13 @@ namespace ShinyBotHunter.BotEvents
         // save it replaced was. A gate that fails parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
         // so Resume saves again. Null when saved, recorded and complete; otherwise the sentence.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
-            TimeSpan stale, TimeSpan writeStale)
+            TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
-            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, logger, CancellationToken.None);
             if (stop is not null)
             {
                 bot.ClearMacro();
-                Console.WriteLine($"[PrimoEgg] parked: {stop}");
+                logger.LogWarning("[PrimoEgg] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
                 return stop;
             }
@@ -382,7 +384,7 @@ namespace ShinyBotHunter.BotEvents
         // with no reset before the first cycle (FR-20). Nothing is pressed before the walk. Null when saved on the anchor,
         // otherwise the sentence a plan's step parked with; a failed read and the start's stop throw.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
-            Func<Task<string>> walk, CancellationToken ct)
+            Func<Task<string>> walk, ILogger logger, CancellationToken ct)
         {
             PokemonState party = await reader.GetPartyState(bot);
             if (AlreadyReceived(party, location.Species) is { } received)
@@ -391,16 +393,16 @@ namespace ShinyBotHunter.BotEvents
                 {
                     throw new InvalidOperationException(received);
                 }
-                Console.WriteLine($"[PrimoEgg] parked: {received}");
+                logger.LogWarning("[PrimoEgg] parked: {Received}", received);
                 state.SwapState(EventState.Waiting);
                 return received;
             }
             // FR-28: a plan's step reads the party when it begins; with no free slot it parks before anything is saved.
-            if (inPlan && ParkOnFullParty(state, party.PartySize))
+            if (inPlan && ParkOnFullParty(state, party.PartySize, logger))
             {
                 return BotService.PartyFull(party.PartySize);
             }
-            if (await HgssStaticStart.RunAsync(bot, a, location, walk, ct) is { } startStop)
+            if (await HgssStaticStart.RunAsync(bot, a, location, walk, logger, ct) is { } startStop)
             {
                 throw new InvalidOperationException(startStop);
             }
@@ -408,36 +410,36 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // FR-28: a full party parks the plan's step in Waiting with Start's sentence; nothing is pressed. True when parked.
-        internal static bool ParkOnFullParty(GameState state, int partySize)
+        internal static bool ParkOnFullParty(GameState state, int partySize, ILogger logger)
         {
             if (partySize < 6)
             {
                 return false;
             }
-            Console.WriteLine($"[PrimoEgg] parked: {BotService.PartyFull(partySize)}");
+            logger.LogWarning("[PrimoEgg] parked: {Stop}", BotService.PartyFull(partySize));
             state.SwapState(EventState.Waiting);
             return true;
         }
 
         // FR-29 and FR-30: the live clock read after the reset, asked of the plan; presses nothing. True when another step is picked.
-        internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, CancellationToken ct)
+        internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
         {
             var (weekday, hour, _) = await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
             if (!endsAt((DayOfWeek)weekday, hour))
             {
                 return false;
             }
-            Console.WriteLine($"[PrimoEgg] after the reset the clock reads {(DayOfWeek)weekday} {hour}h; the plan picks another step");
+            logger.LogInformation("[PrimoEgg] after the reset the clock reads {Weekday} {Hour}h; the plan picks another step", (DayOfWeek)weekday, hour);
             return true;
         }
 
         // From Primo's tile to the pacing line (FR-8): the heal flow's return walk, with the line's tile as its destination.
-        internal static async Task WalkToLineAsync(IBot bot, NavigatorEvent navigator, PrimoEggConfig config, CancellationToken ct)
+        internal static async Task WalkToLineAsync(IBot bot, NavigatorEvent navigator, PrimoEggConfig config, ILogger logger, CancellationToken ct)
         {
-            Console.WriteLine($"[PrimoEgg] walking to the line at map {config.LineMapId}, tile ({config.LineX}, {config.LineY}) through the navigator");
+            logger.LogInformation("[PrimoEgg] walking to the line at map {Map}, tile ({X}, {Y}) through the navigator", config.LineMapId, config.LineX, config.LineY);
             EventState navigatorState = await NavigateAsync(bot, navigator, config.LineMapId, config.LineX, config.LineY, ct);
             await CheckOnLineAsync(bot.Overworld, config, navigatorState, ct);
-            Console.WriteLine($"[PrimoEgg] on the line at map {config.LineMapId}, tile ({config.LineX}, {config.LineY})");
+            logger.LogInformation("[PrimoEgg] on the line at map {Map}, tile ({X}, {Y})", config.LineMapId, config.LineX, config.LineY);
         }
 
         // The heal flow's return walk to a tile, through the navigator; the state the navigator handed back. A walk to the
