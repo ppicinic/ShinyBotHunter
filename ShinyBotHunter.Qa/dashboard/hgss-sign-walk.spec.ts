@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU16, readU32, runDir,
   sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
@@ -20,12 +20,6 @@ const MAP_ID_OFFSET = -0x22da4
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const TEN_MINUTES = 10 * 60 * 1000
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 // Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
 async function readTile(): Promise<string> {

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir, runMacro,
   sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { CRASHED, Y_ADDR } from './headbutt'
@@ -21,12 +21,6 @@ const PHASE_TITLE = 'HGSS — Route 33'
 const MINUTE = 60 * 1000
 // The epic's stop rule: the visit after the 30th won battle.
 const BATTLES = 30
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 test('HGSS Pickup farm on Route 33: a visit after every won battle, every visit takes every item, cancel', async () => {
   test.setTimeout(45 * MINUTE)

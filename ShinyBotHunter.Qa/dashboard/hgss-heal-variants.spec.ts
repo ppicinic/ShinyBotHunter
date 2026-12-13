@@ -1,11 +1,9 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readParty, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle, type PartySlot
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, variant, type Frame } from './milestones'
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 
 // One run per save, each in its own process (driver.ts fixes the run folder at load, startBackend truncates
 // backend.log). Keyed by the hgss.qa-heal-* save, all on the Route 33 path tile. The precondition reads the party the
@@ -27,11 +25,6 @@ const TEN_MINUTES = 10 * 60 * 1000
 // GameSnapshot prints decimals: 0x020477C1 the menu native, 0x0224BB91 the heal animation task.
 const MENU_NATIVE = 'Native = 33847233'
 const HEAL_ANIMATION = 'TaskFunction = 35961745'
-
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 // Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
 async function readTile(): Promise<string> {

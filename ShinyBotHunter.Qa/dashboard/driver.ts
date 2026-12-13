@@ -82,6 +82,12 @@ export async function waitForLine(
   }
 }
 
+export type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
+export async function readParty(): Promise<PartySlot[]> {
+  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
+  return res.ok ? ((await res.json()) as PartySlot[]) : []
+}
+
 // --- dashboard -------------------------------------------------------------------------------------
 
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
