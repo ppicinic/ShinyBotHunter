@@ -151,7 +151,7 @@ Each message below appears in the backend's window.
 
 ### `/ping` is not registered
 
-- **You see:** `Failed to register interaction commands. <details>`
+- **You see:** `Failed to register interaction commands.`, with the details in that line's `Exception` field.
 - **It means:** the bot could not register its `/ping` command in your server. The details say why.
 - **Do:** check that the bot was invited with the `applications.commands` scope, then restart the backend.
 

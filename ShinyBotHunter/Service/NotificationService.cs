@@ -34,7 +34,7 @@ namespace ShinyBotHunter.Service
                 await hub.Clients.Group($"{message.game.ToString()}_{message.phase}").RecieveEncounters(response);
             }catch(Exception e)
             {
-                logger.LogError(e, "NotificationService");
+                logger.LogWarning(e, "NotificationService");
                 throw;
             }
         }

@@ -247,7 +247,7 @@ public sealed class DiscordBotService
         // and StopAsync would wait on the drain forever.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title);
+            _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title ?? "");
             return;
         }
         await messageQueue.Writer.WriteAsync(message);
@@ -368,7 +368,7 @@ public sealed class DiscordBotService
 
     private Task OnLogAsync(LogMessage msg)
     {
-        _logger.LogInformation("{Text}", msg.Message);
+        _logger.LogInformation("{Text}", msg.Message ?? "");
         return Task.CompletedTask;
     }
 

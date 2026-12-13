@@ -19,6 +19,8 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence.PostgreSQL;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Tools;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ShinyBotHunter
@@ -91,6 +93,7 @@ namespace ShinyBotHunter
             {
                 o.IncludeScopes = true;
                 o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffzzz";
+                o.JsonWriterOptions = new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             });
             switch (config["ApplicationSettings:LogMode"])
             {
