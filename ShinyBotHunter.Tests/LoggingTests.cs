@@ -113,10 +113,11 @@ namespace ShinyBotHunter.Tests
             {
                 await using var app = Build("Production", directory);
 
-                app.Services.GetRequiredService<ILogger<LoggingTests>>().LogError(new InvalidOperationException("boom"), "[Battle] crashed");
+                app.Services.GetRequiredService<ILogger<LoggingTests>>().LogError(new InvalidOperationException("boom"), "[Battle] crashed on 'Route <32>'");
 
                 JsonElement line = OnlyLine(directory);
-                Assert.Equal("[Battle] crashed", line.GetProperty("Message").GetString());
+                Assert.Equal("[Battle] crashed on 'Route <32>'", line.GetProperty("Message").GetString());
+                Assert.Contains("\"Message\":\"[Battle] crashed on 'Route <32>'\"", File.ReadAllText(Directory.GetFiles(directory).Single()));
                 Assert.StartsWith("System.InvalidOperationException: boom", line.GetProperty("Exception").GetString());
             }
             finally
