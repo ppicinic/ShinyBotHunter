@@ -17,8 +17,8 @@ namespace ShinyBotHunter.Emulators
     {
         private readonly CommandPreprocessor _preprocessor;
 
-        public BizHawkCommandClient(string host = "127.0.0.1", int port = 20000, ConsoleType console = ConsoleType.DS)
-            : base("BizHawkCommandClient", host, port, TimeSpan.FromSeconds(60))
+        public BizHawkCommandClient(ILogger<BizHawkCommandClient> logger, string host = "127.0.0.1", int port = 20000, ConsoleType console = ConsoleType.DS)
+            : base("BizHawkCommandClient", host, port, logger, TimeSpan.FromSeconds(60))
         {
             _preprocessor = new CommandPreprocessor(console);
         }

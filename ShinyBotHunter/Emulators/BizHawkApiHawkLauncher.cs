@@ -38,6 +38,7 @@ namespace ShinyBotHunter.Emulators
         private IntPtr  _hwId;
 
         private readonly BizHawkReaderWriterLock _locker;
+        private readonly ILogger<BizHawkApiHawkLauncher> _logger;
 
         /// <summary>TCP port for memory reads/writes.</summary>
         public int MemoryPort  { get; }
@@ -61,6 +62,7 @@ namespace ShinyBotHunter.Emulators
             _romDirectory     = appSettings.ROMBaseDirectory;
             _bizHawkDirectory = appSettings.BizHawkBaseDirectory;
             _locker           = provider.GetRequiredService<BizHawkReaderWriterLock>();
+            _logger           = provider.GetRequiredService<ILogger<BizHawkApiHawkLauncher>>();
 
             // Ports as derived by BotFactory.BuildGameContext
             MemoryPort  = context.MemoryPort;
@@ -168,12 +170,12 @@ namespace ShinyBotHunter.Emulators
             {
                 if (_process.MainWindowHandle == _hwId)
                 {
-                    Console.WriteLine("Emulator is main window. Closing via CloseMainWindow()");
+                    _logger.LogInformation("Emulator is main window. Closing via CloseMainWindow()");
                     _process.CloseMainWindow();
                 }
                 else
                 {
-                    Console.WriteLine("Emulator is not main window. Closing via SendMessage()");
+                    _logger.LogInformation("Emulator is not main window. Closing via SendMessage()");
                     SendMessage(_hwId, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 }
 

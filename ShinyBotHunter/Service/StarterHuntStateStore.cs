@@ -18,9 +18,11 @@ namespace ShinyBotHunter.Service
     public class StarterHuntStateStore
     {
         private readonly IMongoCollection<StarterHuntGameState> collection;
+        private readonly ILogger<StarterHuntStateStore> logger;
 
-        public StarterHuntStateStore(MongoDbConnection connection)
+        public StarterHuntStateStore(MongoDbConnection connection, ILogger<StarterHuntStateStore> logger)
         {
+            this.logger = logger;
             collection = connection.GetDatabase().GetCollection<StarterHuntGameState>("PhaseStates");
         }
 
@@ -131,9 +133,9 @@ namespace ShinyBotHunter.Service
                     MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("Name", CreatedSavesDocName),
                     MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("Game", (int)game));
                 long dropped = (await raw.DeleteManyAsync(filter)).DeletedCount;
-                Console.WriteLine(
-                    $"[StarterHuntStateStore] Dropped {dropped} malformed created-saves record(s) for {game}: " +
-                    "their ObjectId _id predates the Guid fix. Save-creation bookkeeping rebuilds itself.");
+                logger.LogInformation(
+                    "[StarterHuntStateStore] Dropped {Dropped} malformed created-saves record(s) for {Game}: " +
+                    "their ObjectId _id predates the Guid fix. Save-creation bookkeeping rebuilds itself.", dropped, game);
                 return null;
             }
         }

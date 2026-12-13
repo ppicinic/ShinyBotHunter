@@ -17,8 +17,10 @@ namespace ShinyBotHunter.Bot
         private readonly IOverworldReader? overworld;
         private readonly IGameStateReader? state;
         private GameContext? context;
-        public Bot(ILauncher launcher, ICommandClient commandClient, IMemoryClient memoryClient, GameProfile profile, IPointerService addresses, GameContext? context = null)
+        private readonly ILogger<Bot> logger;
+        public Bot(ILauncher launcher, ICommandClient commandClient, IMemoryClient memoryClient, GameProfile profile, IPointerService addresses, ILogger<Bot> logger, GameContext? context = null)
         {
+            this.logger = logger;
             this.launcher = launcher;
             this.commandClient = commandClient;
             this.memoryClient = memoryClient;
@@ -57,7 +59,7 @@ namespace ShinyBotHunter.Bot
             catch (Exception ex)
             {
                 // Logged, not rethrown: the launcher below must still close EmuHawk.
-                Console.WriteLine($"[Bot] Final save flush failed for {GameFileName}, disposing anyway: {ex}");
+                logger.LogWarning(ex, "[Bot] Final save flush failed for {Handle}, disposing anyway: ", GameFileName);
             }
             try
             {
@@ -119,16 +121,16 @@ namespace ShinyBotHunter.Bot
                 byte[] raw = await this.memoryClient.ReadBytesAsync(address, 4);
                 if (raw.Length != 4 || !raw.All(b => b >= 0x20 && b < 0x7F))
                 {
-                    Console.WriteLine(
-                        $"[{context.SourceGameName}] Runtime game-code check skipped: read at 0x{address:X8} " +
-                        $"returned non-ASCII bytes, so this core's header is not reachable via the default memory domain.");
+                    logger.LogInformation(
+                        "[{SourceGame}] Runtime game-code check skipped: read at 0x{Address:X8} " +
+                        "returned non-ASCII bytes, so this core's header is not reachable via the default memory domain.", context.SourceGameName, address);
                     return;
                 }
                 actual = Encoding.ASCII.GetString(raw);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
             {
-                Console.WriteLine($"[{context.SourceGameName}] Runtime game-code check skipped.{Environment.NewLine}{ex}");
+                logger.LogWarning(ex, "[{SourceGame}] Runtime game-code check skipped.", context.SourceGameName);
                 return;
             }
 

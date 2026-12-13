@@ -57,7 +57,7 @@ public sealed class DiscordBotService
         // "Do Not Learn" would; LevelUpFlow then walks the game through the decline.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            Console.WriteLine($"Discord is not logged in; {pokemon.Name} will not learn {newMove.Name}.");
+            _logger.LogInformation("Discord is not logged in; {Pokemon} will not learn {Move}.", pokemon.Name, newMove.Name);
             return -1;
         }
         // 1. Create a TaskCompletionSource to return the CustomId string
@@ -189,7 +189,7 @@ public sealed class DiscordBotService
                 }
                 catch(Exception e)
                 {
-                    Console.WriteLine(e.ToString());
+                    _logger.LogError(e, "DiscordBotService");
                     throw;
                 }
                 return;
@@ -233,7 +233,7 @@ public sealed class DiscordBotService
         var token = _options.Value.DiscordToken;
         if (string.IsNullOrWhiteSpace(token) || token == "YOUR_BOT_TOKEN")
         {
-            Console.WriteLine("Discord bot token is not configured. Skipping Discord bot startup.");
+            _logger.LogInformation("Discord bot token is not configured. Skipping Discord bot startup.");
             return;
         }
 
@@ -247,7 +247,7 @@ public sealed class DiscordBotService
         // and StopAsync would wait on the drain forever.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            Console.WriteLine($"Discord is not logged in; dropping message: {message.StringMessage ?? message.EmbedMessage?.Title}");
+            _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title);
             return;
         }
         await messageQueue.Writer.WriteAsync(message);
@@ -293,7 +293,7 @@ public sealed class DiscordBotService
                 }
                 else if(message.Files.Count() == 1)
                 {
-                    Console.WriteLine("Sending files");
+                    _logger.LogInformation("Sending files");
                     await channel.SendFileAsync(message.Files[0], message.StringMessage, embed: message.EmbedMessage);
                 }
                 else
@@ -344,7 +344,7 @@ public sealed class DiscordBotService
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex.ToString(), "Exception while executing interaction.");
+            _logger.LogError(ex, "DiscordBotService");
             throw;
         }
     }
@@ -368,13 +368,13 @@ public sealed class DiscordBotService
 
     private Task OnLogAsync(LogMessage msg)
     {
-        Console.WriteLine(msg.Message);
+        _logger.LogInformation("{Text}", msg.Message);
         return Task.CompletedTask;
     }
 
     private async Task OnReadyAsync()
     {
-        Console.WriteLine($"Discord client ready. Logged in as {_client.CurrentUser} ({_client.CurrentUser.Id})");
+        _logger.LogInformation("Discord client ready. Logged in as {CurrentUser} ({CurrentUserId})", _client.CurrentUser, _client.CurrentUser.Id);
 
         try
         {
@@ -383,28 +383,28 @@ public sealed class DiscordBotService
             var guildId = _options.Value.DiscordGuildId;
             if (guildId is null || guildId == 0)
             {
-                Console.WriteLine("Discord GuildId is not configured. Skipping interaction command registration.");
+                _logger.LogInformation("Discord GuildId is not configured. Skipping interaction command registration.");
                 return;
             }
 
             foreach (var g in _client.Guilds)
             {
-                Console.WriteLine($"Connected guild: {g.Name} ({g.Id})");
+                _logger.LogInformation("Connected guild: {GuildName} ({GuildId})", g.Name, g.Id);
             }
 
             var guild = _client.GetGuild(guildId.Value);
             if (guild is null)
             {
-                Console.WriteLine($"Missing access to guild {guildId}. Ensure the bot is invited to this server with scopes 'bot' and 'applications.commands'.");
+                _logger.LogInformation("Missing access to guild {GuildId}. Ensure the bot is invited to this server with scopes 'bot' and 'applications.commands'.", guildId);
                 return;
             }
 
             await _interactions.RegisterCommandsToGuildAsync(guildId.Value);
-            Console.WriteLine($"Registered interaction commands to guild {guildId}");
+            _logger.LogInformation("Registered interaction commands to guild {GuildId}", guildId);
         }
         catch (Exception e)
         {
-            Console.WriteLine($"Failed to register interaction commands. {e.ToString()}");
+            _logger.LogWarning(e, "Failed to register interaction commands. ");
         }
         if (!isReady)
         {

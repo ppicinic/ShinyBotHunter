@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
@@ -11,7 +12,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReadValidatedParty_PreCancelledToken_ThrowsWithoutRetrying()
         {
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
             using var cts = new CancellationTokenSource();
             cts.Cancel();
 
@@ -22,7 +23,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReadBytesViaPointer_PreCancelledToken_ThrowsWithoutRetrying()
         {
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
             using var cts = new CancellationTokenSource();
             cts.Cancel();
 
@@ -32,7 +33,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReadChainBlocks_PreCancelledToken_ThrowsWithoutRetrying()
         {
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
             using var cts = new CancellationTokenSource();
             cts.Cancel();
 

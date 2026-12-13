@@ -99,7 +99,7 @@ namespace ShinyBotHunter.Tests
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonStateReader())
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, settings))
+                .AddSingleton(new ShinyAlertService(null!, settings, NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(admin)
                 .BuildServiceProvider();
             var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);

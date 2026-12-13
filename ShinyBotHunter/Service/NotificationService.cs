@@ -6,8 +6,10 @@ namespace ShinyBotHunter.Service
     {
         IHubContext<ElectronHub, IElectronClient> hub;
         private PhaseInfoService phaseInfoService;
-        public NotificationService(PokemonPersistenceService service, IHubContext<ElectronHub, IElectronClient> hub, PhaseInfoService phaseInfoService)
+        private readonly ILogger<NotificationService> logger;
+        public NotificationService(PokemonPersistenceService service, IHubContext<ElectronHub, IElectronClient> hub, PhaseInfoService phaseInfoService, ILogger<NotificationService> logger)
         {
+            this.logger = logger;
             service.SubscribeToNotifications(this);
             this.hub = hub;
             this.phaseInfoService = phaseInfoService;
@@ -28,11 +30,11 @@ namespace ShinyBotHunter.Service
         {
             try
             {
-                Console.WriteLine($"we get here {message.game.ToString()}_{message.phase}");
+                logger.LogInformation("we get here {Game}_{Phase}", message.game.ToString(), message.phase);
                 await hub.Clients.Group($"{message.game.ToString()}_{message.phase}").RecieveEncounters(response);
             }catch(Exception e)
             {
-                Console.WriteLine(e.ToString());
+                logger.LogError(e, "NotificationService");
                 throw;
             }
         }

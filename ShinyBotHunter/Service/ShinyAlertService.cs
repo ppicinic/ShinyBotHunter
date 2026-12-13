@@ -16,9 +16,11 @@ namespace ShinyBotHunter.Service
     {
         private readonly DiscordBotService discordBotService;
         private readonly ApplicationSettings appSettings;
+        private readonly ILogger<ShinyAlertService> logger;
 
-        public ShinyAlertService(DiscordBotService discordBotService, IOptions<ApplicationSettings> appSettings)
+        public ShinyAlertService(DiscordBotService discordBotService, IOptions<ApplicationSettings> appSettings, ILogger<ShinyAlertService> logger)
         {
+            this.logger = logger;
             this.discordBotService = discordBotService;
             this.appSettings = appSettings.Value;
         }
@@ -34,7 +36,7 @@ namespace ShinyBotHunter.Service
             string spriteFolder = pokemon.IsShiny ? (isFemale ? "Female_Shiny" : "Shiny") : (isFemale ? "Female_Default" : "Default");
             string spritePath = $"{appSettings.SpriteBaseDirectory}{spriteFolder}/{formCode}.png";
             string attachment = $"attachment://{Path.GetFileName(spritePath)}";
-            Console.WriteLine(attachment);
+            logger.LogInformation("{Attachment}", attachment);
 
             int ivSum = pokemon.IVHp + pokemon.IVAtk + pokemon.IVDef + pokemon.IVSpAtk + pokemon.IVSpDef + pokemon.IVSpe;
 

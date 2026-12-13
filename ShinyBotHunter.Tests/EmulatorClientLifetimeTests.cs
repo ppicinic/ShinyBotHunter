@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Reflection;
 using ShinyBotHunter.Emulators;
 
@@ -47,7 +48,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task MemoryClient_ReconnectingAfterDisposeRebuildsTheClient()
         {
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
             client.Connect();
             HttpClient original = ClientOf(client);
 
@@ -65,7 +66,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task CommandClient_ReconnectingAfterDisposeRebuildsTheClient()
         {
-            var client = new BizHawkCommandClient(port: UnusedPort);
+            var client = new BizHawkCommandClient(NullLogger<BizHawkCommandClient>.Instance, port: UnusedPort);
             client.Connect();
             HttpClient original = ClientOf(client);
 
@@ -81,7 +82,7 @@ namespace ShinyBotHunter.Tests
         public async Task ConnectingWithoutDisposingKeepsTheSameClient()
         {
             // Connect is called on every launch, so it must not churn the client needlessly.
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
             client.Connect();
             HttpClient first = ClientOf(client);
 
@@ -94,7 +95,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task DisposingTwiceIsHarmless()
         {
-            var client = new BizHawkMemoryClient(port: UnusedPort);
+            var client = new BizHawkMemoryClient(NullLogger<BizHawkMemoryClient>.Instance, port: UnusedPort);
 
             await client.DisposeAsync();
             await client.DisposeAsync();
