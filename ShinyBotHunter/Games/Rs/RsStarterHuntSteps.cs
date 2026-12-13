@@ -20,6 +20,7 @@ namespace ShinyBotHunter.Games.Rs
         internal static readonly TimeSpan SaveDeadline = TimeSpan.FromSeconds(40);
         internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
         internal static readonly TimeSpan LaunchDeadline = TimeSpan.FromSeconds(35);
+        internal static readonly TimeSpan ResetDeadline = TimeSpan.FromSeconds(35);
         private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
         private const int FlashSize = 131072;
 
@@ -113,10 +114,19 @@ namespace ShinyBotHunter.Games.Rs
         private static string Describe((uint Callback2, bool Fading, int IntroFrames) intro) =>
             $"callback2 0x{intro.Callback2:X8}, fade {(intro.Fading ? 1 : 0)}, intro counter {intro.IntroFrames}";
 
-        public async Task SoftResetAsync(CancellationToken cancellationToken)
+        public Task SoftResetAsync(CancellationToken cancellationToken) => SoftResetAsync(ResetDeadline, cancellationToken);
+
+        internal async Task SoftResetAsync(TimeSpan deadline, CancellationToken cancellationToken)
         {
             RunMacro(config.SoftResetMacro);
-            await Task.Delay(config.SoftResetSettleMs, cancellationToken);
+            await bot.WaitForMacroAsync(cancellationToken);
+            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(cancellationToken), IntroTakesKeys,
+                stale: null, changed: null, cancellationToken, deadline);
+            if (!ready)
+            {
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: sent {config.SoftResetMacro}; the intro did not start taking keys within {deadline.TotalSeconds:0} s, so the reset was not taken; last seen {Describe(last)}. Nothing else was pressed.");
+            }
         }
 
         public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken) =>

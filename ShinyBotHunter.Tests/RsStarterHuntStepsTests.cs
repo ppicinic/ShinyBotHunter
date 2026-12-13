@@ -385,5 +385,50 @@ namespace ShinyBotHunter.Tests
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.AfterLaunchAsync(cts.Token)).WaitAsync(TimeSpan.FromSeconds(5));
         }
+
+        [Fact]
+        public async Task SoftReset_SendsTheResetOnceAndReadsOnlyAfterTheMacroEnds()
+        {
+            int reads = 0;
+            var pressed = new List<string>();
+            var macroDone = new TaskCompletionSource();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                MacroDone = () => macroDone.Task,
+                ChainBlocks = _ => ++reads switch
+                {
+                    1 => Intro(0x0800F809, 0, 251),
+                    2 => Intro(CopyrightCallback2, 0x80, 251),
+                    _ => Intro(IntroCallback2, 0, 22),
+                },
+            });
+
+            Task reset = steps.SoftResetAsync(CancellationToken.None);
+            Assert.False(reset.IsCompleted);
+            Assert.Equal(0, reads);
+            macroDone.SetResult();
+            await reset.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(3, reads);
+            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SoftReset")], pressed);
+        }
+
+        [Fact]
+        public async Task SoftReset_ResetNotTaken_ThrowsNamingTheBattleValueAndSendsNothingElse()
+        {
+            var pressed = new List<string>();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                ChainBlocks = _ => Intro(0x0800F809, 0, 251),
+            });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Contains("the reset was not taken; last seen callback2 0x0800F809, fade 0, intro counter 251", ex.Message);
+            Assert.EndsWith("Nothing else was pressed.", ex.Message);
+            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SoftReset")], pressed);
+        }
     }
 }

@@ -65,8 +65,6 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         public int SaveTrainerIdRetries { get; set; } = 10;
 
-        public int SoftResetSettleMs { get; set; } = 4000;
-
         /// <summary>
         /// How long to keep trying to read the starter after the battle begins. The battle flag turns
         /// on before the pokemon is out of its ball, so the first reads legitimately fail; this is the
@@ -132,7 +130,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 throw new InvalidOperationException($"{path}: SaveTrainerIdRetries cannot be negative.");
             }
-            Positive(SoftResetSettleMs, nameof(SoftResetSettleMs));
             Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
             Positive(StarterReadPollIntervalMs, nameof(StarterReadPollIntervalMs));
             if (StarterReadPollIntervalMs > StarterReadTimeoutMs)
