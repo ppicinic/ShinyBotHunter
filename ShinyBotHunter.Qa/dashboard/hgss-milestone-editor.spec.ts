@@ -5,12 +5,12 @@
 // the taken name, the game-file ticks and Archived read back from Mongo; the milestone's fixed card without its hidden row
 // and with each look's gender mark; then the launch list of two copies at the title screen. Run line: `npx playwright test hgss-milestone-editor`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { rest, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, cardWindow, claimMilestone, launchHgss, milestoneDoc, phaseInfo, picker, seed, shutdown, stageCopy,
   startFrame, subscribe, teardown, WILD, type Frame
 } from './milestones'
-import { API, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HG = 'HG-Edit'
 const SS = 'SS-Edit'
@@ -329,9 +329,9 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await shotAll('08-card', pages)
 
     // (f) The launch list at the title screen, on each file: the saved milestones offered there, and the form's select.
-    const metadata = (await (await fetch(`${API}/metadata`)).json()) as { games: Record<string, { phases: { name: string }[] }> }
+    const metadata = (await rest('GET', 'metadata')).json as { games: Record<string, { phases: { name: string }[] }> }
     const savedNames = metadata.games.HGSS.phases.map((p) => p.name)
-    const locationIds = ((await (await fetch(`${API}/milestones/HGSS/locations`)).json()) as { id: string }[]).map((l) => l.id)
+    const locationIds = ((await rest('GET', 'milestones/HGSS/locations')).json as { id: string }[]).map((l) => l.id)
     await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
     for (const [handle, listed, unlisted, ssComplete] of [[HG, [SAVED, ANY], [ARCHIVED], true], [SS, [ANY], [SAVED, ARCHIVED], false]] as const) {
       const bot = await launchHgss(admin, handle, { continue: false })

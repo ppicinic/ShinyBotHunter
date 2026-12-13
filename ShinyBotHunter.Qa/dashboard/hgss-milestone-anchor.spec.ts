@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, shotAll, step } from './driver'
-import { API, MINUTE, readTile } from './static'
+import { backendLog, rest, shotAll, step } from './driver'
+import { MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, clockConfig, HEAL_TRIP, HEALING, launchHgss, putMilestone, rowsFor,
   RUN_FROM, saveOf, seen, shutdown, stageCopy, startFrame, startWild, subscribe, teardown, WILD, type Frame
@@ -79,7 +79,7 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     const back = await seen(CLEARING, 2, 15 * MINUTE)
     expect(back.line, 'the walk back to the anchor').toMatch(/arrived back at start/)
     // Cancelled at once through the REST cancel, the quickest, before a training battle (Metapod evolves at 10).
-    expect((await fetch(`${API}/bot/cancelAction`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '0' })).status).toBe(200)
+    expect((await rest('POST', 'bot/cancelAction', 0)).status).toBe(200)
     await expect(card.getByRole('button', { name: WILD, exact: true })).toBeVisible({ timeout: MINUTE })
     step('event cancelled after the walk back')
     const backAt = backendLog().findIndex((l, i) => i > arrivalAt && CLEARING.test(l))

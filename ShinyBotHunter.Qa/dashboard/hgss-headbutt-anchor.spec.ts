@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, step } from './driver'
+import { backendLog, rest, runMacro, shotAll, step } from './driver'
 import { parseFr11, X_ADDR, Y_ADDR } from './headbutt'
-import { API, MINUTE, readTile } from './static'
+import { MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, launchHgss, milestoneDoc, phaseInfo, putMilestone, rowsFor, saveOf, seen,
   shutdown, stageCopy, startFrame, startWild, subscribe, teardown, teachMove, TRAINER_ID, WILD, writeLeadExtension, writeRepel, type Frame
@@ -75,7 +75,7 @@ function expectRare(s: Shares, what: string): void {
 async function teachHeadbutt(admin: Page): Promise<void> {
   await writeLeadExtension({ hp: 30 })
   await teachMove(1, 3, MOVE_HEADBUTT, 15)
-  expect((await fetch(`${API}/bot/getParty/0`)).ok, 'the party reload').toBe(true)
+  expect((await rest('GET', 'bot/getParty/0')).status, 'the party reload').toBe(200)
   await admin.reload()
   await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
 }

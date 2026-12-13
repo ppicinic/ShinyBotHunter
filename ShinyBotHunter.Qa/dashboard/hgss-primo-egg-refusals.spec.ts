@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
+import { backendLines, emuHawkRunning, readU32, rest, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import { ACTION, readTile } from './static'
 
@@ -51,7 +51,7 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: a full party
       const text = (await message.textContent())!.trim()
       step(`${name}: ${text}`)
       await expect(picker).toBeVisible()
-      const state = await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json()
+      const state = (await rest('GET', 'bot/getDashboardState')).json
       step(`${name}: dashboard state ${JSON.stringify(state)}`)
       expect(state['0']?.eventState, `${name}: an event is running`).toBe('None')
       expect(backendLines(/\[PrimoEgg\]/), `${name}: the Primo event logged`).toEqual([])

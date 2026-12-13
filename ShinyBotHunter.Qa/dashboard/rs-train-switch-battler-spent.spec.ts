@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { backendLog, sleep, step } from './driver'
+import { backendLog, dashboardState, sleep, step } from './driver'
 import {
   AFTER_SHIFT, ARRIVED, CLEARING, copyLeadToSlot2, discordMessages, expAt, failOnStops, HEAL_TRIP, indexOf, NAV_BATTLE, NURSE_DONE, NURSE_HP,
   NURSE_PRESS, PLAN, PRESS, pressCount, readSlot, STATE, SWITCH_CONFIRMED, SWITCH_TRY, trainingRun, variant, waitLine, writeLogged, writeSlot
 } from './rs-training'
-import { ADVANCE, CONFIRM, dashboardState, ENCOUNTER, OUTCOME, OVER, readBattleBit, readU16, readU8, TO_RUN, WINDOW } from './rs-wild'
+import { ADVANCE, CONFIRM, ENCOUNTER, OUTCOME, OVER, readBattleBit, readU16, readU8, TO_RUN, WINDOW } from './rs-wild'
 import { MINUTE } from './static'
 
 // rs-train-switch-battler-spent (docs/specs/rs-navigation-and-training.md, QA table; FR-17 to FR-19; #433's plan, part Q1d;

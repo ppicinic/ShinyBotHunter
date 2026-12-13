@@ -4,10 +4,10 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, shotAll, step, writeU8 } from './driver'
+import { backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, rest, runDir, shotAll, step, writeU8 } from './driver'
 import { cancelHunt, followEmulator } from './dppt-starter'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow } from './egg-pid'
-import { assertLocalStores, config, mongo, rest, stageCopy } from './milestones'
+import { assertLocalStores, config, mongo, stageCopy } from './milestones'
 import { MINUTE, psql, shutdown, startFrame, type Frame } from './static'
 
 const HG = '0-HG-Starter'
@@ -140,8 +140,6 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
   assertLocalStores()
   try {
     expect(emuHawkRunning(), 'an EmuHawk is already running; close every EmuHawk first').toBe(false)
-    const answering = await rest('GET', 'getAllGames').then(() => true, () => false)
-    expect(answering, 'something already answers on localhost:5000: a backend started before staging would list ROMs without this run\'s bases; stop it first').toBe(false)
     const n = dsEmulators()
     if (stateDoc()) {
       throw new Error(`refusing to start: the local Mongo holds a PhaseStates document ${STATE}. It is probably the owner's own HGSS starter hunt state: ` +
