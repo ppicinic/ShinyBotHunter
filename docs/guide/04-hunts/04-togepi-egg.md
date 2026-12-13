@@ -62,7 +62,7 @@ The walking path and the timings are in a file that comes with the bot. They are
 - **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes.
 - **It gives up with a message**, as listed below.
 
-These messages show in the backend's window, as `[BotService] Event '<name>' crashed` followed by the message; on the dashboard the emulator just goes idle. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The full-party refusal is the exception: it shows on the dashboard when you press **Run**.
+These messages show in the backend's window, as `[BotService] Event '<name>' crashed`, with the message in that line's `Exception` field; on the dashboard the emulator just goes idle. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The full-party refusal is the exception: it shows on the dashboard when you press **Run**.
 
 ## If it stops early
 
