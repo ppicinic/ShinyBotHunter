@@ -3,8 +3,9 @@
 // wrong address every gate goes stale. The spec sets QA_RS_ROM to RU-Wild for its own run, so the plan's run line (#490,
 // Q1b) needs no variable: `npx playwright test rs-pickup-ruby`.
 import { expect, test } from '@playwright/test'
+import { backendLog } from './driver'
 import { STATE, writeSlot } from './rs-training'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 import {
   checkBag, checkDecisions, checkEmptyHanded, MENU_ENTRIES, PICKUP_SLOTS, PICKUP_TRIP, pickupRun, takes, visit, waitPickup, WON
 } from './rs-pickup'

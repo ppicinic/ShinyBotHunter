@@ -1,7 +1,6 @@
 import * as fs from 'fs'
-import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, readU16, readU32, runDir, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
+import { backendLines, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import { ACTION } from './static'
 
@@ -18,9 +17,6 @@ const CHOICE = "Slugma (Primo's egg)"
 // BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
 // refuses a Slugma or a Slugma egg in the party first (#723), so the save's six must hold no Slugma.
 const FULL_SENTENCE = 'Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'
-
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 
 async function readTile(): Promise<{ map: number; x: number; y: number }> {
   const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)

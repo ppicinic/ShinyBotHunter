@@ -7,11 +7,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder,
+  backendLog, emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder,
   step, stopRecorder, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
-import { API, backendLog, hex8, MINUTE, psql, settings, sha256, shutdown, startFrame, type Frame } from './static'
+import { API, hex8, MINUTE, psql, settings, sha256, shutdown, startFrame, type Frame } from './static'
 
 // --- constants ---------------------------------------------------------------------------------------
 

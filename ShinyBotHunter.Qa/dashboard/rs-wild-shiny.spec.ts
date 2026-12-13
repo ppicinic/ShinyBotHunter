@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, step } from './driver'
 import {
   armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, dashboardState, disarmCheat,
   ENCOUNTER, FOUND, flashUnchanged, installCheat, installPristine, launchRs, LOCK, MENU_FN, parseEncounter, pollWhileWaiting,
   pressesAfterTarget, psqlRows, readBattleBit, readU16, readU32, readU8, removeCheats, SHINY_PV, startWild, TARGET, teardown,
   waitForLine, WINDOW
 } from './rs-wild'
-import { backendLog, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

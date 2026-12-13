@@ -4,10 +4,10 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle } from './headbutt'
+import { encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle } from './headbutt'
 
 // Typhlosion leads and follows, Slowpoke second knows Headbutt: the cut-in plays and the player never moves.
 const ROM = 'HG-Headbutt-CutIn'

@@ -1,8 +1,7 @@
 import * as fs from 'fs'
-import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, readU16, readU32, runDir, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
@@ -22,9 +21,6 @@ async function readParty(): Promise<PartySlot[]> {
   const res = await fetch('http://localhost:5000/api/bot/getParty/0')
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
-
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 
 // Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
 async function readTile(): Promise<string> {
@@ -118,7 +114,7 @@ test('HGSS Route 33 through the dashboard: fainted lead, walk to the Pokémon Ce
 
     // 10. What the navigator did, then the asserts.
     for (const line of backendLines(/\[Navigator\]|\[GameState\]|\[Spin\]|\[Orchestrator\]|crashed/)) step(`backend: ${line}`)
-    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    const log = backendLog()
     const crashAt = log.findIndex((l) => l.includes('crashed'))
     expect(crashAt, `event crashed: ${log[crashAt + 1]}`).toBe(-1)
     expect(backendLines(/GameStateTimeoutException/), 'a stale-timeout fired').toEqual([])

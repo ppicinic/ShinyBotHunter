@@ -1,10 +1,10 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step, writeU8 } from './driver'
+import { backendLines, shotAll, step, writeU8 } from './driver'
 import { decodeMon } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
 import {
-  ACTION, API, backendLines, cancelBot, countAddr, DIALGA, installPristine, keepAndRestore, launchBot, MAP_SENTENCE, PARTY_SENTENCE,
+  ACTION, API, cancelBot, countAddr, DIALGA, installPristine, keepAndRestore, launchBot, MAP_SENTENCE, PARTY_SENTENCE,
   PHASE, pristineSha, readPartyCount, readSlot, readTile, ROM, savedSha, saveOf, shutdown, slotAddr, START_TILE, startFrame, type Frame
 } from './static'
 

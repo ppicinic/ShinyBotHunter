@@ -215,6 +215,10 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
   It goes when Wishmaker and the HGSS starter hunt are unheld and gate their own continues, or when the gate moves into `LaunchAsync` (a separate task: it makes `RsStarterHuntSteps.AfterLaunchAsync` and `StarterHuntEvent`'s ready wait dead).
 
+## QA shared helpers (2.8)
+
+- **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
+
 ## Open
 
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
@@ -298,3 +302,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #979 PR A: the HGSS static and Primo soft resets wait for the intro to take keys (`HgssStaticStart.WaitForIntroAsync`, 35 s deadline); `softResetDelayMs` deleted from both hunts; R1 at 68 in 18 files; the gate's consts listed under "Deferred to Phase 4 by R19".
 
 - 2026-12-13: #979 PR B: `GameProfile.WaitForIntro` (HGSS, RS); Launch Bot + Continue's 4 s converted to it; `CreateSaveEvent`'s 10 s before the flush deleted and its 10 s after launch held with the HGSS starter hunt; `Bot.LaunchAsync`'s 5 s under "Sleeps kept" with its callers; R1 at 66 in 17 files.
+
+- 2026-12-13: #983 (2.8): one `backendLog` reader in `driver.ts` for plain and JSON console lines; "QA shared helpers (2.8)" added.

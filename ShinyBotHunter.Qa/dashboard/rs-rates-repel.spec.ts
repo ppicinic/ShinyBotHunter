@@ -5,7 +5,7 @@
 // three rows "blocked by Repel" and live, and the card draws none of them. A Run hunt from an anchor set on the start tile (y range 1) closes "REPEL's effect wore off" with
 // one A and carries on (PR #592); then a battle, and the card back at 45, 45 and 10. Run line: `npx playwright test rs-rates-repel`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, cardWindow, phaseInfo, putMilestone, REPEL_NOT_CLOSED, rowsFor, RS_REPEL_CLOSED, seen, setAnchorHere,
   subscribe, teardown, type Frame
@@ -14,7 +14,7 @@ import {
   battles, cancelEventAndBot, checkFlee, ENCOUNTER, flashUnchanged, installPristine, launchRs, offered, OVER, removeCheats, teardown as rsTeardown
 } from './rs-wild'
 import { repel, writeSlot } from './rs-training'
-import { backendLog, MINUTE, shutdown, startFrame } from './static'
+import { MINUTE, shutdown, startFrame } from './static'
 
 const ROM = 'SA-Wild'
 const ROUTE101 = 'QA Route 101'

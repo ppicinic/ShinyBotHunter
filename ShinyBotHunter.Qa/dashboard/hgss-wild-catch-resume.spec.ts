@@ -2,7 +2,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
+import { backendLog, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, config, launchHgss, mongo, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
@@ -10,7 +10,7 @@ import {
 } from './milestones'
 import { dashboardState, FOUND_POKEMON } from './rs-wild'
 import { DISCORD_READY, discordMessages } from './rs-training'
-import { backendLog, CRASHED, hex8, MINUTE, psql, readPartyCount, readSlot } from './static'
+import { CRASHED, hex8, MINUTE, psql, readPartyCount, readSlot } from './static'
 
 const which = variant(['hg', 'ss'] as const)
 const MENU = process.env.QA_START_MENU ?? 'closed'

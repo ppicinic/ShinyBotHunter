@@ -5,12 +5,12 @@
 // Cancels, at Complete) or Waiting, one awaited request at a time, each logged.
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { readMemory, shotAll, step } from './driver'
+import { backendLog, readMemory, shotAll, step } from './driver'
 import { BALL_SLOT, OVER, PHASE, POS, PRISTINE, snapshotField, startWild, type Save } from './rs-wild'
 import {
   failOnStops, MUDKIP, PP, readParty, refusal, STATE, trainingRun, writeLogged, writeSlot, type Mon, type Run, type TrainingResult
 } from './rs-training'
-import { API, backendLog, hex8 } from './static'
+import { API, hex8 } from './static'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 

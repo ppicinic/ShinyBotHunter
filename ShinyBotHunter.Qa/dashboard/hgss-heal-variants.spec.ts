@@ -1,8 +1,7 @@
 import * as fs from 'fs'
-import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, readU16, readU32, runDir, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, variant, type Frame } from './milestones'
 
@@ -33,9 +32,6 @@ async function readParty(): Promise<PartySlot[]> {
   const res = await fetch('http://localhost:5000/api/bot/getParty/0')
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
-
-const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
-const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 
 // Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
 async function readTile(): Promise<string> {

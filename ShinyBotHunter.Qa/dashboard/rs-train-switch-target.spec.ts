@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, step } from './driver'
 import {
   boxes, CLEARING, copyLeadToSlot2, expAt, failOnStops, PARTY_AFTER, switchLines, trainingRun, waitLine, writeSlot
 } from './rs-training'
 import { dashboardState, OVER, START } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 // rs-train-switch-target (#433, Q1c; spec QA table, FR-17 and FR-18). The battler as in rs-train-switch: the lead copied
 // to slot 2 at Lv 20; the benched Lv 7 trainee one short of Lv 8, the target. After the battle the orchestrator walks

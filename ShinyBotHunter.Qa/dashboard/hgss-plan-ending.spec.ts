@@ -8,14 +8,14 @@
 // Run: `npx playwright test hgss-plan-ending`; `$env:QA_HGSS_VARIANT = "runs-on"` for the second.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, CLEARING, clockConfig, launchHgss, milestoneMessages, PLAN_PICK, PLAN_STALE,
   putMilestone, putPlan, readClock, rowsFor, saveOf, anyFormRows, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan,
   subscribe, teardown, variant, WILD, writeLeadExtension, type Frame, type MilestoneRow, type Plan
 } from './milestones'
 import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const which = variant(['end', 'runs-on'] as const)
 const HANDLE = 'HG-Ending'

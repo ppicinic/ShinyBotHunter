@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readMemory, runMacro, shotAll, step } from './driver'
+import { backendLines, readMemory, runMacro, shotAll, step } from './driver'
 import {
   ACTION, cancelBot, dashboardState, FAINTED_SENTENCE, FIELD_SENTENCE, flashUnchanged, HEADBUTT_SENTENCE, installPristine,
   launchRs, LEAD_HP, LOCK, offered, PHASE, pollWhileWaiting, readU8, removeCheats, teardown, writeBytes
 } from './rs-wild'
-import { API, backendLines, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { API, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 

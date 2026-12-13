@@ -4,10 +4,10 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
   shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, CRASHED, Y_ADDR } from './headbutt'
+import { CRASHED, Y_ADDR } from './headbutt'
 import {
   ABILITY_PICKUP, checkDecisions, fillPickupForm, parseHeld, parseTrip, pickupHolders, PICKUP_HELD, PICKUP_STOP, PICKUP_TRIP,
   readPartyRam, type Held

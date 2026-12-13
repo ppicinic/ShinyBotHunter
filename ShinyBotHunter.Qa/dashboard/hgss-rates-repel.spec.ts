@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import { FOUND, SPIN_LINE } from './rs-wild'
-import { backendLog, CRASHED, MINUTE, readTile } from './static'
+import { CRASHED, MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelBot, cardWindow, clockConfig, launchHgss, phaseInfo, putMilestone, readClock, readRepel, REPEL_CLOSED,
   REPEL_NOT_CLOSED, rowsFor, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, startWild, subscribe, teardown, variant, WILD,

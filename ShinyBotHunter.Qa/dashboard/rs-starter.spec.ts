@@ -6,7 +6,7 @@
 // The bot-made copy, its saves and its Mongo bookkeeping are removed. Run line: `npx playwright test rs-starter` (about 10 minutes).
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, CREATING, encountersSince, failOnHuntStop, followEmulator, LEGALITY, parseLegality, SAVE_CREATED, starterCleanup,
   startStarterHunt, TRAINER_ID, waitHunt
@@ -14,7 +14,7 @@ import {
 import { sections } from './jirachi-seed'
 import { assertLocalStores, cardWindow, putMilestone, stageCopy, subscribe, teardown } from './milestones'
 import { saveOf } from './rs-wild'
-import { backendLog, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const HANDLE = 'SA-Starter'
 const COPY = `${HANDLE}1`

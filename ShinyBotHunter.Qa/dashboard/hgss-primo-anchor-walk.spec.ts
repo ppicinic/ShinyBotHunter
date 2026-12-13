@@ -9,9 +9,9 @@
 // Pokémon, the Slugma egg flag 0x15B clear, no Repel steps left (so no "Repel wore off" box on the walk), the field free. Its
 // pristine copy is ../shinybothunterqasaves/hgss/qa-primo-outside.SaveRAM; this scenario cannot run until it exists.
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import {
-  ACTION, backendLog, failOnStop, MINUTE, readPartyCount, readSaveCounter, readTile, runStatic, SAVED, sha256, waitForLine,
+  ACTION, failOnStop, MINUTE, readPartyCount, readSaveCounter, readTile, runStatic, SAVED, sha256, waitForLine,
   type Tile
 } from './static'
 import {

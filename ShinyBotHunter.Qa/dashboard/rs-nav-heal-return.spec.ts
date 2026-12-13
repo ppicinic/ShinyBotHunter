@@ -6,13 +6,13 @@
 // - house: Oldale House 1's landing (3, 8), reached by the scenario's own walk with encounters off. The walk back ends
 //   with the run cut at the landing that waits on x (FR-8 R3, the research's R3b), and the player ends free there.
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, step } from './driver'
 import {
   ARRIVED, checkHome, CHOSEN, CLEARING, HEAL_TRIP, indexOf, NAV_BATTLE, NURSE_DONE, NURSE_HP, NURSE_PRESS, PLAN, PRESS, readSlot, repel,
   rsRom, SEGMENT, SEGMENT_ON, tileOf, trainingRun, variant, waitLine, walkTo, writeSlot, type Segment
 } from './rs-training'
 import { checkFlee, ENCOUNTER, OVER, START, type Tile } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const VARIANT = variant(['route101', 'house'] as const)
 const HP = 5
