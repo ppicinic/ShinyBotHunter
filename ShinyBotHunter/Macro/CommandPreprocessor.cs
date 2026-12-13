@@ -7,11 +7,6 @@ namespace ShinyBotHunter.Macro
     {
         private readonly ConsoleType _console;
 
-        /// <summary>
-        /// Touch coordinates below are measured against the DS's 256x192 touch screen, so they are
-        /// meaningless on a console without one. Rather than silently tapping nothing, an <c>S.</c>
-        /// token in a GBA macro is rejected with a message naming the token.
-        /// </summary>
         public CommandPreprocessor(ConsoleType console = ConsoleType.DS)
         {
             _console = console;
@@ -45,37 +40,25 @@ namespace ShinyBotHunter.Macro
             { "EvoMoveTwo",    (60, 55) },
             { "EvoMoveThree",    (60, 85) },
             { "EvoMoveFour",    (60, 115) },
-            // Party screen slots, measured against a real party of six -- see EggHuntConfig, which
-            // carries its own copy for the egg hunt rather than reading these (its touch coordinates
-            // are operator-editable at runtime; these are compiled in).
+            // Measured with a party of six. EggHuntConfig keeps its own, operator-editable copy.
             { "PartySlotOne",   (60, 25) },
             { "PartySlotTwo",   (192, 35) },
             { "PartySlotThree", (60, 75) },
             { "PartySlotFour",  (192, 85) },
             { "PartySlotFive",  (60, 125) },
             { "PartySlotSix",   (192, 135) },
-            { "Summary",        (176, 42) },     // "Summary" on the party-member submenu
-            { "BattlePokemonMenu", (220, 170) },  // "Pokemon" button on the battle command menu
-            { "SwitchInButton", (126, 76) },     // "Switch In" entry on the party-member submenu
+            { "Summary",        (176, 42) },
+            { "BattlePokemonMenu", (220, 170) },
+            { "SwitchInButton", (126, 76) },
         };
 
-        /// <summary>
-        /// Shorthands whose coordinates are still unmeasured placeholders.
-        /// The macro recorder must not snap a recorded touch onto one of these, or it would bake a
-        /// known-wrong coordinate into a freshly recorded macro under a name that looks correct.
-        /// </summary>
+        // Unmeasured placeholders: the recorder must not snap a recorded touch onto a known-wrong coordinate.
         private static readonly HashSet<string> PlaceholderShorthands = new()
         {
             "BattlePokemonMenu", "SwitchInButton",
         };
 
-        /// <summary>
-        /// Reverse of <see cref="ConvertTouchShorthands"/>: finds the nearest named touch target to a
-        /// recorded pixel, used by the macro recorder to emit <c>S.Pokedex</c> instead of raw coords.
-        /// </summary>
-        /// <param name="alternates">Other shorthands sharing the winner's exact coordinates
-        /// (e.g. NewMove and DoNotLearnComplete are both 128,70), so callers can surface the ambiguity.</param>
-        /// <returns>false when nothing measured lies within <paramref name="radius"/>.</returns>
+        // alternates: other shorthands at the winner's exact coordinates (NewMove and DoNotLearnComplete share 128,70).
         public static bool TryFindShorthand(int x, int y, int radius, out string name, out string[] alternates)
         {
             name = "";

@@ -10,17 +10,11 @@ namespace ShinyBotHunter.Pokemon
             Name = "Missingno";
             FormCode = "missingono";
         }
-        /// <summary>
-        /// The block this was decoded from, kept so anything needing the original encoding -- legality
-        /// analysis reads bytes, not a parsed model -- does not have to re-encode and risk disagreeing
-        /// with the game. Not persisted.
-        /// </summary>
+        // The decoded block, kept for legality analysis, which reads bytes; re-encoding could disagree with the game.
         [BsonIgnore]
         public byte[]? RawBytes { get; set; }
 
-        // Int64: the driver stores a bare uint as a checked Int32, which overflows for half of all
-        // PIDs. This attribute was accidentally orphaned onto RawBytes when that property was
-        // inserted above it, and every high-bit PID started throwing mid-persist again.
+        // Int64: the driver stores a bare uint as a checked Int32, which overflows for half of all PIDs.
         [BsonRepresentation(BsonType.Int64)]
         public uint PID { get; set; }
         [BsonRepresentation(BsonType.Int32)]
@@ -85,15 +79,8 @@ namespace ShinyBotHunter.Pokemon
         [BsonRepresentation(BsonType.Boolean)]
         public bool IsShiny => ShinyValue < 8;
 
-        /// <summary>
-        /// Bit 30 of the IV word at 0x38. An egg stores the species, PID and IVs of the pokemon
-        /// inside it, so this flag is the only thing separating an egg sitting in the party from the
-        /// pokemon it hatches into. The game clears it the moment the hatch animation starts, which
-        /// is how a hatch is detected.
-        ///
-        /// Not persisted: an egg is a transient state of a party slot, not a property of the
-        /// encounter that gets written out once it hatches.
-        /// </summary>
+        // Bit 30 of the IV word at 0x38: the only thing that tells an egg from the pokemon it hatches into.
+        // The game clears it when the hatch animation starts, which is how a hatch is detected.
         [BsonIgnore]
         public bool IsEgg => ((IVs >> 30) & 1) == 1;
 
@@ -128,10 +115,7 @@ namespace ShinyBotHunter.Pokemon
         [BsonIgnore]
         public byte Beauty { get; set; }
 
-        /// <summary>
-        /// Status condition byte (0x88). Bits 0-2 are the remaining sleep rounds; bit 3 poisoned,
-        /// bit 4 burned, bit 5 frozen, bit 6 paralyzed, bit 7 toxic. Live state, so not persisted.
-        /// </summary>
+        // Status byte (0x88): bits 0-2 sleep rounds left; bit 3 poison, 4 burn, 5 freeze, 6 paralysis, 7 toxic.
         [BsonIgnore]
         public byte Status { get; set; }
 
