@@ -13,7 +13,6 @@ import { DISCORD_READY, discordMessages } from './rs-training'
 import { backendLog, CRASHED, hex8, MINUTE, psql, readPartyCount, readSlot } from './static'
 
 const which = variant(['hg', 'ss'] as const)
-// QA_START_MENU=open: Resume first with the start menu open, which parks; the scenario closes it and presses Resume again.
 const MENU = process.env.QA_START_MENU ?? 'closed'
 if (!['closed', 'open'].includes(MENU)) throw new Error(`QA_START_MENU must be closed or open, not ${MENU}`)
 const CASES = {
@@ -94,8 +93,6 @@ async function until(read: () => Promise<Read>, done: (r: Read) => boolean, ms: 
   return last
 }
 
-// A touch, or a press in the field (read with saveRead, which holds still until the press lands), is sent again only
-// while the whole read still equals the gate's.
 async function press(name: string, macro: string, gate: (r: Read) => boolean, done: (r: Read) => boolean, read = battleRead): Promise<void> {
   const g = await until(read, gate, 30_000, `the gate of ${name}`)
   const resendable = macro.includes('S.') || read === saveRead
@@ -158,10 +155,6 @@ async function traceSave(before: Read): Promise<Read> {
 
 const menuOpen = (r: Read): boolean => r.smFn === hex8(START_MENU_TASK) && r.smState === 3
 
-/**
- * QA_START_MENU=open: X opens the start menu, Resume parks with nothing pressed and nothing recorded, the stop is logged
- * and sent to Discord once; then B closes the menu as the operator would.
- */
 async function parkWithMenuOpen(card: Locator, before: Read, pid: number): Promise<void> {
   await press('X, the start menu', 'H.X.6', (r) => r.free, menuOpen, saveRead)
   const open = await saveRead()

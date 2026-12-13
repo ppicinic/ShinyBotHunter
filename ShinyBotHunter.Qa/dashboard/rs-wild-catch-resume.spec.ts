@@ -13,11 +13,8 @@ import { backendLog, CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type
 
 const ROM = 'SA-Wild'
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-// QA_START_MENU=open: Resume first with the start menu open, which parks; the scenario closes it and presses Resume again.
 const MENU = process.env.QA_START_MENU ?? 'closed'
 
-// The start menu takes input once its task (StartMenuInputTask, Sapphire) reads data[0] 1 in gTasks: 16 tasks of 0x28, the
-// function at + 0, isActive at + 4, data[0] at + 8 (docs/research/rs-pickup.md).
 const TASKS = 0x03004b20
 const START_MENU_TASK = 0x080712d9
 type MenuRead = { lock: number; menu: number }
@@ -40,7 +37,6 @@ async function untilMenu(done: (r: MenuRead) => boolean, ms: number, what: strin
   return last
 }
 
-/** A press in the field, gated and confirmed on menuRead; sent again only while the whole read still equals the gate's. */
 async function menuPress(name: string, macro: string, gate: (r: MenuRead) => boolean, done: (r: MenuRead) => boolean): Promise<void> {
   const g = await untilMenu(gate, 30_000, `the gate of ${name}`)
   for (let attempt = 1; ; attempt++) {
@@ -62,10 +58,6 @@ async function menuPress(name: string, macro: string, gate: (r: MenuRead) => boo
   }
 }
 
-/**
- * QA_START_MENU=open: Start opens the start menu, Resume parks with nothing pressed and nothing recorded, the stop is
- * logged and sent to Discord once; then B closes the menu as the operator would.
- */
 async function parkWithMenuOpen(card: Locator, mongoUri: string, caughtBefore: number, runStart: string): Promise<void> {
   await menuPress('Start, the start menu', 'H.Start.2', (r) => r.lock === 0 && r.menu === -1, menuOpen)
   const open = await menuRead()
