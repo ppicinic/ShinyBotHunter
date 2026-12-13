@@ -913,35 +913,41 @@ namespace ShinyBotHunter.BotEvents
         // window, so an unconfirmed candidate costs nothing but a log line.
         private async Task WaitForPoisonEventAsync(IBot bot, PartySnapshot partyAtStart, CancellationToken cancellationToken)
         {
+            bool waitedOneInterval = false;
             // Bounded by the segment's stall racer (R12), which ends or times out the race.
-            while (true)
+            // Cancels out of the loop once another racer wins, so a losing poll can never
+            // complete successfully and be mistaken for a poison event.
+            await GameStateWait.TryUntilAsync(async () =>
             {
-                // Cancels out of the loop once another racer wins, so a losing poll can never
-                // complete successfully and be mistaken for a poison event.
-                await Task.Delay(FaintPollIntervalMs, cancellationToken);
+                if (!waitedOneInterval)
+                {
+                    waitedOneInterval = true;
+                    return false;
+                }
                 var candidateParty = await ReadValidatedPartyAsync(bot);
                 if (candidateParty is null)
-                    continue;
+                    return false;
                 var candidate = FindPoisonEvent(candidateParty, partyAtStart);
                 if (candidate is null)
-                    continue;
+                    return false;
 
                 await Task.Delay(PoisonConfirmDelayMs, cancellationToken);
                 var confirmParty = await ReadValidatedPartyAsync(bot);
                 if (confirmParty is null)
                 {
                     Console.WriteLine($"[Navigator] Discarded unconfirmed poison event: saw {candidate}, re-read was implausible");
-                    continue;
+                    return false;
                 }
                 var confirm = FindPoisonEvent(confirmParty, partyAtStart);
                 if (confirm is not null && confirm.Pid == candidate.Pid && confirm.Reason == candidate.Reason)
                 {
                     Console.WriteLine($"[Navigator] Poison event confirmed: {confirm}");
-                    return;
+                    return true;
                 }
 
                 Console.WriteLine($"[Navigator] Discarded unconfirmed poison event: saw {candidate}, re-read gave {(confirm is null ? "nothing" : confirm.ToString())}");
-            }
+                return false;
+            }, confirmed => confirmed, null, null, cancellationToken, interval: TimeSpan.FromMilliseconds(FaintPollIntervalMs));
         }
 
         // Waits until the field is free on one of the destination map ids (and, when given, within a tile of
