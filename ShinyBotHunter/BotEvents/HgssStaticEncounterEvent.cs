@@ -251,8 +251,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // The presser presses nothing at the menu, since until is checked first, and A at a text arrow, confirmed
-        // by the printer leaving it. The Yes is not repeated: a dropped hold is the stale stop naming the menu.
+        // Nothing is pressed at the menu, since until is checked first; the presser's only press is A at a text arrow,
+        // confirmed by the printer leaving it. A dropped Yes hold is not repeated: the stale stop names the menu.
         internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {

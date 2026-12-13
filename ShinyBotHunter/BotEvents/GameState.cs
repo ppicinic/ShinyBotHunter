@@ -47,8 +47,8 @@ namespace ShinyBotHunter.BotEvents
         public BotService? BotService { get; set; }
         public List<NodePoint>? NavigationPath { get; set; } = null;
         public int NavigationPathIndex { get; set; } = 0;
-        // A step Up onto the tile below a sign opens it and locks movement; a cost on that tile routes around it
-        // and leaves it usable when there is no other way. Shared across the legs of a chain, gone on restart.
+        // A step Up onto the tile below a sign opens it and locks movement; the sign is not on the tile, so a cost, not
+        // an obstacle, routes around it and leaves it usable. Shared across a chain's legs, gone on restart.
         public Dictionary<int, Dictionary<(int X, int Y), int>> TilePenalties { get; } = new Dictionary<int, Dictionary<(int X, int Y), int>>();
         public TrainType TrainType { get; set; } = TrainType.None;
         public int? TargetLevel { get; set; } = null;

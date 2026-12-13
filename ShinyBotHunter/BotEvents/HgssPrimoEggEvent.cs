@@ -11,7 +11,6 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // Primo's egg hunt: docs/specs/primo-egg-hunt.md, docs/research/primo-slugma-egg.md.
     public class HgssPrimoEggEvent : AbstractBotEvent<PokemonData?>
     {
         // ScriptEnvironment's special variables from 0x8000; 0x800C, the script's result, is index 12.
@@ -241,7 +240,7 @@ namespace ShinyBotHunter.BotEvents
             return $"M.Left.{config.HatchLow}.{addresses.TrainerX};M.Right.{config.HatchHigh}.{addresses.TrainerX}";
         }
 
-        // The dashboard decides which actions a slot offers from the top of this stack.
+        // The dashboard decides a slot's actions from this stack's top; Running is neither Complete nor Waiting.
         private static void PushRunningState(GameState gameState)
         {
             if (gameState.State.Count == 0)

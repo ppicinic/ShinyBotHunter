@@ -26,7 +26,6 @@ namespace ShinyBotHunter.BotEvents
         // Randomized rather than plain ContinueGame, so each attempt starts from a different seed.
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
 
-        // How long the pacing counter or a hatch wait may see nothing change before it gives up.
         public int HatchStaleMs { get; set; } = 30000;
 
         public static PrimoEggConfig Load(string path)

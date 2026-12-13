@@ -79,7 +79,7 @@ HgssMilestoneDataTests.cs 11
 HgssMilestoneProcessor.cs 10
 HgssPointerService.cs 241
 HgssPokemonParserTests.cs 27
-HgssPrimoEggEvent.cs 25
+HgssPrimoEggEvent.cs 24
 HgssPrimoEggEventTests.cs 26
 HgssProfile.cs 3
 HgssRates.cs 12
@@ -87,7 +87,7 @@ HgssStaticEncounterEvent.cs 30
 HgssStaticEncounterEventTests.cs 58
 HgssStaticStart.cs 11
 HgssStaticStartTests.cs 13
-HgssTogepiEggEvent.cs 22
+HgssTogepiEggEvent.cs 18
 HuntPlan.cs 3
 HuntPlanRunTests.cs 45
 HuntPlanTests.cs 11
@@ -112,7 +112,7 @@ MultiShinyHunterEvent.cs 19
 MultiStarterHuntEvent.cs 74
 NavigatorEvent.cs 186
 NavigatorEventTests.cs 50
-OrchestratorEvent.cs 37
+OrchestratorEvent.cs 35
 OrchestratorEventTests.cs 61
 PartyReadOptions.cs 3
 PathfindingService.cs 11
@@ -132,7 +132,7 @@ PokemonPersistenceService.cs 28
 PokemonStateReader.cs 16
 PokemonStateReaderTests.cs 15
 PostgreSQLEncounterDao.cs 3
-PrimoEggConfig.cs 4
+PrimoEggConfig.cs 3
 PrimoEggConfigTests.cs 3
 PrimoPassword.cs 5
 PrimoPasswordTests.cs 8

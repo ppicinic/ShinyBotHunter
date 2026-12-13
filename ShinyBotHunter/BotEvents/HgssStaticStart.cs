@@ -14,8 +14,8 @@ namespace ShinyBotHunter.BotEvents
         internal const string SaveA = "W.5;H.A.6";
         internal const string SaveB = "W.5;H.B.6";
 
-        // Stale is the trio's menu value; the write took 7.1 to 17.5 s in reading 3.
         internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
+        // The write took 7.1 to 17.5 s (docs/research/static-encounter-milestones.md, reading 3c).
         internal static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(120);
 
         // The turn read facing 0 after 0.20 s with the tile unchanged (reading 5).

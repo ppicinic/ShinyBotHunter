@@ -168,7 +168,6 @@ namespace ShinyBotHunter.BotEvents
             _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 
-        // The anchor becomes the start tile, so the walk there, heal trips and the end-of-hunt return all go to it.
         // The walk flees, as a heal trip does; DecideOverworldAction restores the battle mode.
         internal static bool UseAnchor(GameState state, MilestoneAnchor? anchor)
         {
@@ -187,8 +186,8 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        // Goes on while walking, in a battle or parked for a trainer on the way. HGSS's navigator completes in
-        // place when it finds no path, but a hunt that never reached its anchor is not complete, so that walk parks.
+        // HGSS's navigator completes in place when it finds no path, but a hunt that never reached its anchor is not
+        // complete, so that walk parks.
         internal static bool AnchorWalkGoesOn(GameState state, Anchor anchor, string milestone, ILogger logger)
         {
             EventState top = state.State.Peek();
@@ -329,8 +328,7 @@ namespace ShinyBotHunter.BotEvents
             return told == true || complete;
         }
 
-        // A failed send is logged in full and the hunt goes on; SendMessageAsync throws ChannelClosedException once
-        // StopAsync has completed the queue.
+        // SendMessageAsync throws ChannelClosedException once StopAsync has completed the queue.
         internal static async Task TellAsync(Func<string, Task> send, string sentence, ILogger logger)
         {
             try

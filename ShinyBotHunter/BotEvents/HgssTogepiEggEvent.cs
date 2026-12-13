@@ -169,8 +169,6 @@ namespace ShinyBotHunter.BotEvents
                 await bot.WaitForMacroAsync(cancellationToken);
             }
 
-            // The walk macro reports done the frame the coordinate lands, a frame or two before input is
-            // accepted again.
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
             logger.LogInformation("[TogepiEgg] At the start position; saving so soft resets return here.");
@@ -202,8 +200,6 @@ namespace ShinyBotHunter.BotEvents
                         var mon = party[i]!;
                         if (mon.IsEgg && mon.Species == config.EggSpecies)
                         {
-                            // The IVs are logged: nonzero here shows the game fills that word, and the isEgg bit
-                            // polled on, before the hatch.
                             logger.LogInformation("[TogepiEgg] Egg in party slot {Slot}, pid={Pid:X8}, ivs=0x{Ivs:X8}.", i + 1, mon.PID, mon.IVs);
                             return mon.PID;
                         }
@@ -286,7 +282,7 @@ namespace ShinyBotHunter.BotEvents
             logger.LogInformation("[TogepiEgg] State: {State}", next);
         }
 
-        // The dashboard decides which actions a slot offers from the top of this stack.
+        // The dashboard decides a slot's actions from this stack's top; Running is neither Complete nor Waiting.
         private static void PushRunningState(GameState gameState)
         {
             if (gameState.State.Count == 0)
