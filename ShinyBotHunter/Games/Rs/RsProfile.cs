@@ -80,7 +80,7 @@ namespace ShinyBotHunter.Games.Rs
             createPickupVisit: (provider, bot) => new RsPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(), provider.GetRequiredService<PickupTally>()),
             rates: RsRates.Compute,
             milestones: milestones,
-            createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>()),
+            createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>(), provider.GetRequiredService<ILogger<RsStarterHuntSteps>>()),
             waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct));
 
         // The species with Pickup and the slot that holds it (docs/research/rs-pickup.md); Ability is the Gen 3 ability slot.

@@ -34,6 +34,7 @@ namespace ShinyBotHunter.Games.Dppt
             createStateReader: (memory, table) => new DpptStateReader(memory, (DpptPointerService)table),
             battleParser: null,
             milestones: milestones,
-            createStarterHuntSteps: (_, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config));
+            createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
+                provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), provider.GetRequiredService<ILogger<DpptNewGame>>()));
     }
 }

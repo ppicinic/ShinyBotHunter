@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -41,7 +42,7 @@ namespace ShinyBotHunter.Tests
             var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", trainerName, gender, rivalName);
-            return new DpptStarterHuntSteps(new FakeBot(Task.CompletedTask, profile), table, entry, new StarterHuntConfig());
+            return new DpptStarterHuntSteps(new FakeBot(Task.CompletedTask, profile), table, entry, new StarterHuntConfig(), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance);
         }
 
         private void WriteSpikeSave(GameFlavor flavor)
@@ -180,7 +181,7 @@ namespace ShinyBotHunter.Tests
             bot.State = reader;
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var entry = new StarterHuntEntry("copy", starter, "copy", false, "phase", "Spike", gender, "Barry");
-            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), bot, pressed, pressedAt, countReads);
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), bot, pressed, pressedAt, countReads);
         }
 
         [Theory]
@@ -372,7 +373,7 @@ namespace ShinyBotHunter.Tests
             };
             bot.State = reader;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt)), pressed);
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), pressed);
         }
 
         private static readonly TimeSpan ResetStale = TimeSpan.FromMilliseconds(600);
@@ -429,7 +430,7 @@ namespace ShinyBotHunter.Tests
             };
             bot.State = reader;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            var steps = new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt));
+            var steps = new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance);
 
             await steps.SoftResetAsync(ResetStale, CancellationToken.None);
 
@@ -488,7 +489,7 @@ namespace ShinyBotHunter.Tests
             bot.State = reader;
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.Pt));
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config), pressed, pressedAt);
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config, NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), pressed, pressedAt);
         }
 
         private (uint Save, uint Block) Counters() => DpptSaveFile.ReadFromFile(file, GameFlavor.Pt)!.Counters;
@@ -699,7 +700,7 @@ namespace ShinyBotHunter.Tests
             var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
             var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = game.Press, ChainBlocks = game.Read, State = game };
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), game, bot);
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), game, bot);
         }
 
         private static readonly GameSnapshot Bedroom = new(GameScreen.FieldFree, null, null, null, null, Tile: (415, 4, 6));
@@ -752,7 +753,7 @@ namespace ShinyBotHunter.Tests
                 new(Title), new(Title, Overlay: DpptPointerService.Pt.IntroOverlayId, IntroState: 2));
 
             // The intro's first macro leaves the model at state 2, so the intro stops waiting for the boy or girl choice.
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Pt, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Pt, DropWindow, Stale, NullLogger<DpptNewGame>.Instance), DropWindow, Stale, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("the boy or girl choice", stop.Message);
             Assert.Equal([Macro(GameFlavor.Pt, "NewGameTitle"), Macro(GameFlavor.Pt, "NewGameIntroToGender")], game.Pressed);
@@ -763,7 +764,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, game, bot) = MakeSave(GameFlavor.DP, new NewSaveStage(Title));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Dp, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Dp, DropWindow, Stale, NullLogger<DpptNewGame>.Instance), DropWindow, Stale, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("waited for Rowan's intro (overlay 3B); the top application stayed overlay FFFFFFFF, state 3", stop.Message);
             Assert.Equal([Macro(GameFlavor.DP, "NewGameTitle")], game.Pressed);

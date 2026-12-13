@@ -16,6 +16,7 @@ namespace ShinyBotHunter.Games.Rs
         private readonly StarterHuntConfig config;
         private readonly RsStartMenuService startMenu;
         private readonly RsPointerService pointers;
+        private readonly ILogger<RsStarterHuntSteps> logger;
 
         internal static readonly TimeSpan SaveDeadline = TimeSpan.FromSeconds(40);
         internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
@@ -24,12 +25,13 @@ namespace ShinyBotHunter.Games.Rs
         private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
         private const int FlashSize = 131072;
 
-        public RsStarterHuntSteps(IBot bot, StarterHuntEntry entry, StarterHuntConfig config, RsStartMenuService startMenu)
+        public RsStarterHuntSteps(IBot bot, StarterHuntEntry entry, StarterHuntConfig config, RsStartMenuService startMenu, ILogger<RsStarterHuntSteps> logger)
         {
             this.bot = bot;
             this.entry = entry;
             this.config = config;
             this.startMenu = startMenu;
+            this.logger = logger;
             pointers = (RsPointerService)bot.Addresses;
         }
 
@@ -249,9 +251,9 @@ namespace ShinyBotHunter.Games.Rs
                         if (config.LogBattleStateProbe)
                         {
                             byte cursor = await bot.ReadByteAsync(pointers.ActionSelectionCursor);
-                            Console.WriteLine(
-                                $"[StarterHunt] probe t+{(int)(DateTime.UtcNow - started).TotalMilliseconds}ms " +
-                                $"onField={seenOnField} comm=[{string.Join(",", comm)}] cursor={cursor}");
+                            logger.LogInformation(
+                                "[StarterHunt] probe t+{ElapsedMs}ms " +
+                                "onField={OnField} comm=[{Comm}] cursor={Cursor}", (int)(DateTime.UtcNow - started).TotalMilliseconds, seenOnField, string.Join(",", comm), cursor);
                         }
 
                         // Both, not either: the species appears mid-intro, and the menu value alone
@@ -260,7 +262,7 @@ namespace ShinyBotHunter.Games.Rs
                     }
                     catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                     {
-                        Console.WriteLine($"[StarterHunt] {entry.RecordingName}: battle state check failed.{Environment.NewLine}{ex}");
+                        logger.LogWarning(ex, "[StarterHunt] {Recording}: battle state check failed.", entry.RecordingName);
                         return false;
                     }
                 }, up => up, stale: null, changed: null, cancellationToken, TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs));
