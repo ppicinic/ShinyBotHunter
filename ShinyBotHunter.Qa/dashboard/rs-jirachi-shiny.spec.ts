@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32, repoDir, rest,
+  backendLines, backendLog, discordGet, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32, repoDir, rest,
   runDir, settings, sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
@@ -59,7 +59,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
-  const { pg, discordToken, channel } = settings()
+  const { pg, channel } = settings()
   try {
     // 1. Stale artefacts of an earlier run.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, CHEAT]) {
@@ -206,15 +206,10 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     let sentAt = ''
     const discordDeadline = Date.now() + 60_000
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=1`, { headers: { Authorization: `Bot ${discordToken}` } })
-      if (res.ok) {
-        const [latest] = await res.json()
-        title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
-        sentAt = latest?.timestamp ?? ''
-        if (title.includes('Shiny Jirachi') && Date.parse(sentAt) > Date.parse(runStart)) break
-      } else {
-        title = `HTTP ${res.status}`
-      }
+      const [latest] = await discordGet(`channels/${channel}/messages?limit=1`)
+      title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
+      sentAt = latest?.timestamp ?? ''
+      if (title.includes('Shiny Jirachi') && Date.parse(sentAt) > Date.parse(runStart)) break
       await sleep(5000)
     }
     step(`Discord latest: "${title}" at ${sentAt}`)

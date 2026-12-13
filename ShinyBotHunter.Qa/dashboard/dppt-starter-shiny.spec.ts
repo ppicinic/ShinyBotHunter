@@ -21,7 +21,7 @@
 // (about 9 minutes); `$env:QA_DPPT_VARIANT = "pt-male"` for the male variant (about 5 minutes).
 import { spawnSync } from 'child_process'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, emuHawkRunning, mongo, psql, shotAll, step } from './driver'
+import { backendLog, dashboardState, discordGet, emuHawkRunning, mongo, psql, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, dpptVariant, encountersSince, failOnHuntStop, followEmulator, forceShiny, HUNTING, LEGALITY, NOT_FEMALE,
   PARK_LINE, PARKED, parseLegality, parseTimes, partyPid, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
@@ -70,10 +70,7 @@ async function missedOnCard(page: Page): Promise<number> {
 
 /** The shiny log channel's embed titles (a message without one: its text) since `sinceIso` containing `text`. */
 async function discordTitles(sinceIso: string, text: string): Promise<string[]> {
-  const { discordToken, channel } = config()
-  const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=20`, { headers: { Authorization: `Bot ${discordToken}` } })
-  if (!res.ok) throw new Error(`Discord GET channel messages: HTTP ${res.status}`)
-  const messages = (await res.json()) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
+  const messages = (await discordGet(`channels/${config().channel}/messages?limit=20`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
   const found = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso))
     .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(text))
   step(`Discord: ${found.length} titles since ${sinceIso} containing "${text}": ${JSON.stringify(found)}`)

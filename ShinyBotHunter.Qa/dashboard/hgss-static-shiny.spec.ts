@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, backendLog, dashboardState, mongo, psql, settings, shotAll, sleep, step, writeU8 } from './driver'
+import { backendLines, backendLog, dashboardState, discordGet, mongo, psql, settings, shotAll, sleep, step, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import {
   ATTEMPT, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
@@ -29,7 +29,7 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
   expect(Number.isInteger(SHINY_ATTEMPT) && SHINY_ATTEMPT >= 1 && SHINY_ATTEMPT <= 6, 'QA_STATIC_SHINY_ATTEMPT must be 1 to 6').toBe(true)
   test.setTimeout((20 + 5 * SHINY_ATTEMPT) * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { pg, discordToken, channel } = settings()
+  const { pg, channel } = settings()
   installPristine()
   try {
     // 1. The catches already recorded for the ROM, since a CaughtPokemon document has no timestamp.
@@ -126,20 +126,15 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
 
     // 6. Discord: exactly one alert for it newer than the Run in the shiny channel.
     let alerts: string[] = []
-    let status = ''
     const discordDeadline = Date.now() + MINUTE
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=20`, { headers: { Authorization: `Bot ${discordToken}` } })
-      status = `HTTP ${res.status}`
-      if (res.ok) {
-        const messages = (await res.json()) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
-        alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
-          .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(`Shiny ${NAME}`))
-        if (alerts.length > 0) break
-      }
+      const messages = (await discordGet(`channels/${channel}/messages?limit=20`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
+      alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
+        .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(`Shiny ${NAME}`))
+      if (alerts.length > 0) break
       await sleep(5000)
     }
-    step(`Discord (${status}): ${alerts.length} ${NAME} alerts since the Run: ${JSON.stringify(alerts)}`)
+    step(`Discord: ${alerts.length} ${NAME} alerts since the Run: ${JSON.stringify(alerts)}`)
     expect(alerts.length, 'not exactly one alert for it since the Run').toBe(1)
 
     // 7. Mongo: one new CaughtPokemon, the shiny. The insert is queued, so poll.

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, dashboardDir, dashboardState, emuHawkRunning, launchDashboard, mongo, psql, readMemory, readU16, readU32, runDir, settings,
+  backendLines, dashboardDir, dashboardState, discordGet, emuHawkRunning, launchDashboard, mongo, psql, readMemory, readU16, readU32, runDir, settings,
   sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
@@ -44,7 +44,7 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
   // Before the try, so the finally block never closes an emulator or deletes a copy this run did not make.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   assertLocalStores()
-  const { pg, discordToken, channel } = settings()
+  const { pg, channel } = settings()
   try {
     // 1. The throwaway copy, before the backend scans the ROMs. The staged SaveRAM is the reference: the bot saves on it.
     stageCopy(ROM, { rom: 'HG-Route32.nds', save: 'hgss.qa-primo-outside' })
@@ -178,15 +178,10 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
     let sentAt = ''
     const discordDeadline = Date.now() + 60_000
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=1`, { headers: { Authorization: `Bot ${discordToken}` } })
-      if (res.ok) {
-        const [latest] = await res.json()
-        title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
-        sentAt = latest?.timestamp ?? ''
-        if (title.includes('Shiny Slugma') && Date.parse(sentAt) > Date.parse(runStart)) break
-      } else {
-        title = `HTTP ${res.status}`
-      }
+      const [latest] = await discordGet(`channels/${channel}/messages?limit=1`)
+      title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
+      sentAt = latest?.timestamp ?? ''
+      if (title.includes('Shiny Slugma') && Date.parse(sentAt) > Date.parse(runStart)) break
       await sleep(5000)
     }
     step(`Discord latest: "${title}" at ${sentAt}`)

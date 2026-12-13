@@ -161,6 +161,12 @@ export function mongo(script: string): any {
   return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
 }
 
+export async function discordGet(route: string): Promise<any> {
+  const res = await fetch(`https://discord.com/api/v10/${route}`, { headers: { Authorization: `Bot ${settings().discordToken}` } })
+  if (!res.ok) throw new Error(`Discord GET ${route.split('?')[0]}: HTTP ${res.status}`)
+  return res.json()
+}
+
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
   delete env.ELECTRON_RENDERER_URL
@@ -197,13 +203,17 @@ export async function shotAll(name: string, pages: Record<string, Page>): Promis
 
 // --- emulator over ApiHawk (position 0 listens on 20000 for commands and 20001 for memory) ---------
 
+export async function apiHawk(body: Buffer<ArrayBuffer>): Promise<Buffer> {
+  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
+  return Buffer.from(await res.arrayBuffer())
+}
+
 export async function readMemory(addr: number, length: number): Promise<Buffer> {
   const body = Buffer.alloc(9)
   body.writeUInt8(1, 0)
   body.writeUInt32LE(addr, 1)
   body.writeUInt32LE(length, 5)
-  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
-  return Buffer.from(await res.arrayBuffer())
+  return apiHawk(body)
 }
 
 /** One byte through ApiHawk cmd 0x02; ApiHawk acknowledges with 0x01 once the frame thread has written it. */
@@ -212,8 +222,7 @@ export async function writeU8(addr: number, value: number): Promise<void> {
   body.writeUInt8(2, 0)
   body.writeUInt32LE(addr, 1)
   body.writeUInt32LE(value & 0xff, 5)
-  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
-  const ack = Buffer.from(await res.arrayBuffer())
+  const ack = await apiHawk(body)
   if (ack.length !== 1 || ack[0] !== 1) throw new Error(`write of ${value} at ${addr.toString(16)} not acknowledged: ${ack.toString('hex')}`)
 }
 

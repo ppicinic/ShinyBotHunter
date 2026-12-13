@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, rest, runDir,
+  backendLines, backendLog, dashboardDir, discordGet, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, rest, runDir,
   sendCheatHotkey, settings, sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
@@ -26,7 +26,7 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  const { pg, discordToken, channel } = settings()
+  const { pg, channel } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
@@ -154,15 +154,10 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
     let sentAt = ''
     const discordDeadline = Date.now() + 60_000
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=1`, { headers: { Authorization: `Bot ${discordToken}` } })
-      if (res.ok) {
-        const [latest] = await res.json()
-        title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
-        sentAt = latest?.timestamp ?? ''
-        if (title.includes(`Shiny ${name} encountered`) && Date.parse(sentAt) > Date.parse(armAt)) break
-      } else {
-        title = `HTTP ${res.status}`
-      }
+      const [latest] = await discordGet(`channels/${channel}/messages?limit=1`)
+      title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
+      sentAt = latest?.timestamp ?? ''
+      if (title.includes(`Shiny ${name} encountered`) && Date.parse(sentAt) > Date.parse(armAt)) break
       await sleep(5000)
     }
     step(`Discord latest: "${title}" at ${sentAt}`)
