@@ -49,8 +49,8 @@ namespace ShinyBotHunter.BotEvents
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
 
             config.Validate();
+            // Resolved now, so a starter its macros or the metadata do not know fails at the start, not after a battle.
             config.MacroForStarter(entry.Starter);
-            // Resolved now, so a starter name the metadata does not know fails at the start, not after a battle.
             expectedSpecies = (ushort)provider.GetRequiredService<PokemonMetadataService>()
                 .GetPokemonMetadata(entry.Starter).Id;
             steps = bot.Profile.CreateStarterHuntSteps!(provider, bot, entry, config);

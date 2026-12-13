@@ -11,27 +11,24 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The static encounter hunt (docs/specs/sinjoh-static.md, docs/research/sinjoh-static.md): save once at Run, then each
-    // attempt replays the walk Run made to the circle. A step that goes wrong stops the hunt with its sentence.
+    // Saves once at Run, then each attempt replays Run's walk to the circle (docs/research/sinjoh-static.md).
     public class HgssStaticEncounterEvent : AbstractBotEvent<bool>
     {
         internal const string DidNotRespond = "The circle did not respond. This save has already received this Pokémon, or this Arceus has been used.";
 
-        // How long the snapshot may stay the same during the walk: it stays FieldFree throughout, which takes 5.4 to 6.9 s.
+        // How long the snapshot may stay the same on the walk: it stays FieldFree throughout, which takes 5.4 to 6.9 s.
         private static readonly TimeSpan WalkStale = TimeSpan.FromSeconds(15);
 
         // How long the snapshot may stay the same after a menu answer, and in a field script (the navigator's value).
         private static readonly TimeSpan MenuStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
 
-        // How many times X may meet a script that started after the field was free before the hunt stops.
         internal const int StartMenuRounds = 3;
 
-        // The field reads 6-frame holds; one-frame taps were missed in the spike (FR-14).
+        // The field reads 6-frame holds; one-frame taps were missed in the spike.
         private const string HoldA = "H.A.6;W.20";
         private const string HoldB = "H.B.6;W.20";
 
-        // How long the tile may stay the same during the walk to the anchor.
         private static readonly TimeSpan AnchorWalkStale = TimeSpan.FromSeconds(5);
 
         private readonly IBot bot;
@@ -83,7 +80,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 if (!complete)
                 {
-                    // Stopped, cancelled or thrown out of: nothing is driving the bot any more, so nothing stays held.
                     bot.ClearMacro();
                 }
             }
@@ -114,8 +110,8 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // Clears the macro, logs the sentence and leaves the slot idle, so Run is offered again and checks again. Not Waiting:
-        // Resume would run the save at Run again from wherever the stop left the game.
+        // Leaves the slot idle, so Run is offered again and checks again. Not Waiting: Resume would run the save at
+        // Run again from wherever the stop left the game.
         private static string Stop(GameState state, IBot bot, string sentence, ILogger logger)
         {
             bot.ClearMacro();
@@ -124,18 +120,13 @@ namespace ShinyBotHunter.BotEvents
             return sentence;
         }
 
-        // -- Steps, internal for the tests --------------------------------------------------------
-
-        // The run: the save at Run, then the attempts. Null when the hunt completed, otherwise the sentence it stopped with.
-        // The delegates are the boundaries a test cannot run (AGENTS rule 2): Run's live checks, the emulator's party read,
-        // the encounter log, the alert and the caught record.
         internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, StaticLocation location,
             StaticEncounterConfig.Entry encounter, string anchorWalk, string circleWalk, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
             ILogger logger, CancellationToken ct)
         {
             var addresses = (HgssPointerService)bot.Addresses;
-            // Resume after a parked shiny: the save alone, from the free field the operator left (FR-20a).
+            // Resume after a parked shiny: the save alone, from the free field the operator left.
             if (state.TargetPokemon is not null)
             {
                 return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
@@ -145,13 +136,12 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(macro);
                 await bot.WaitForMacroAsync(ct);
             };
-            // The one place the macro is printed (FR-12).
             logger.LogInformation("[Static] {Name}: species {Species}, circle ({SpotX}, {SpotY}) on map {Map}; " +
                 "walk to the anchor: {AnchorWalk}; from the anchor facing {Facing}: {CircleWalk}",
                 location.Name, encounter.Species, encounter.Spot[0], encounter.Spot[1], location.Anchor.Map, anchorWalk, location.Facing.ToString().ToLowerInvariant(), circleWalk);
             try
             {
-                // Once, after Run's checks, so every reset returns to the checked game at the anchor (FR-3, FR-16).
+                // Once, after Run's checks, so every reset returns to the checked game at the anchor.
                 if (await HgssStaticStart.RunAsync(bot, addresses, location, () => WalkToAnchorAsync(bot, location, anchorWalk, AnchorWalkStale, ct), logger, ct) is { } startStop)
                 {
                     return Stop(state, bot, startStop, logger);
@@ -199,10 +189,8 @@ namespace ShinyBotHunter.BotEvents
 
                     if (mon.IsShiny)
                     {
-                        // The unsaved shiny, read by Resume. Written by this hunt's task before it parks, read by the Resume
-                        // task. BotEventRunner starts that task only after this task's teardown has cleared EventTask under
-                        // the slot gate, and ResumeAsync runs under the same gate, so the two never run at once and the gate
-                        // orders the write before the read. No lock.
+                        // Written here and read by the Resume task, which starts only once this teardown has
+                        // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         state.TargetPokemon = persist;
                         await FinishAsync(bot, addresses, press, persist, alert, MenuStale, logger, ct);
                         return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
@@ -220,8 +208,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // Run's walk to the anchor (FR-16): an empty macro is nothing to walk. Otherwise the macro runs until the tile is the
-        // anchor's or stays the same for stale, then is cleared. Returns the phrase naming the walk; RunAsync checks the tile.
         internal static async Task<string> WalkToAnchorAsync(IBot bot, StaticLocation location, string macro, TimeSpan stale, CancellationToken ct)
         {
             if (macro.Length == 0)
@@ -234,8 +220,8 @@ namespace ShinyBotHunter.BotEvents
             return $"the walk {macro}";
         }
 
-        // Replays Run's walk, raced against the circle's script starting, which is the arrival (FR-5). The gate is the free
-        // field, seen after the save or the reset. The event never searches: the macro is the parameter (FR-4).
+        // Raced against the circle's script starting, which is the arrival. The gate is the free field, seen after
+        // the save or the reset.
         internal static async Task<string?> WalkAsync(IBot bot, StaticLocation location, StaticEncounterConfig.Entry encounter, string walkMacro, TimeSpan stale,
             ILogger logger, CancellationToken ct)
         {
@@ -265,9 +251,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // The circle's Yes/No (FR-6). The presser presses nothing at the menu, because until is checked first; its only presses
-        // are A at a text arrow, for the refusal's text, each confirmed by the printer leaving the arrow. The Yes is one press,
-        // not repeated: a dropped hold is the stale stop naming the menu.
+        // Nothing is pressed at the menu, since until is checked first; the presser's only press is A at a text arrow,
+        // confirmed by the printer leaving it. A dropped Yes hold is not repeated: the stale stop names the menu.
         internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
@@ -283,7 +268,7 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // The party count, [FieldSystem] - 0x23F44: the count only, never a slot, so nothing of the Pokémon is read here.
+        // The party count, [FieldSystem] - 0x23F44: the count only, so nothing of the Pokémon is read here.
         internal static async Task<int> ReadPartyCountAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
         {
             ChainBlockResult read = (await memory.ReadChainBlocksAsync(
@@ -293,9 +278,8 @@ namespace ShinyBotHunter.BotEvents
             return read.Bytes[0];
         }
 
-        // From the Yes to the nickname question, then its No (FR-7, FR-8). The presser's only press here is A at the printer's
-        // arrow, confirmed by the printer leaving it. About 127 s of the cutscene shows no native; that is pressed through by
-        // nothing and is a stall only if the whole snapshot stays the same for cutsceneStale. The No is one press, not repeated.
+        // About 127 s of the cutscene shows no native and gets no press; it is a stall only if the whole snapshot
+        // stays the same for cutsceneStale. The presser presses only A at the printer's arrow; the No is not repeated.
         internal static async Task<string?> CutsceneAsync(IGameStateReader game, IMemoryClient memory, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
@@ -314,10 +298,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // Presses through the scene's scripts to a free field, then X, confirmed by the start menu itself: its task function
-        // with no script, in its idle state (3), the only state that takes input. A free field also occurs between two scripts of one scene, so a script running after the X means
-        // the scene was not over: X opened nothing, the script is pressed through and X is gated again on the next free field.
-        // X is sent once per free field and never while a script runs. Null with the start menu open.
+        // X is confirmed by the start menu's idle state (3), the only one that takes input. A free field also
+        // occurs between a scene's scripts: a script after X means X opened nothing, and X is gated again.
         internal static async Task<string?> StartMenuAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, string scene,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
@@ -336,10 +318,8 @@ namespace ShinyBotHunter.BotEvents
             return $"{StartMenuRounds} times in a row a script started after the field was free, instead of the start menu after X ({scene}).";
         }
 
-        // POKéMON, slot 2, SUMMARY, from the start menu StartMenuAsync confirmed (FR-9). Each press is
-        // gated on the state the one before it confirmed and is sent once; the party menu and the summary are told apart by
-        // the app's init function (FR-13), the summary by its init function with state 2, drawn. Slot 2 is read only once the
-        // summary is on screen, as a player would see it.
+        // Each press is sent once, gated on the state the one before confirmed; the summary is told apart by its init
+        // function, drawn at state 2. Slot 2 is read only once the summary is on screen, as a player would see it.
         internal static async Task<(PokemonData? Mon, string? Stop)> SummaryAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             StaticLocation location, StaticEncounterConfig.Entry encounter, Func<Task<PokemonState>> readParty, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -365,12 +345,10 @@ namespace ShinyBotHunter.BotEvents
             return (mon, null);
         }
 
-        // After the menu input-ready gap; a 3-frame touch (FR-14).
         private static string Touch(int[] xy) => $"{GameStateWait.MenuWait}S.{xy[0]}.{xy[1]}.3";
 
-        // Back to the save from any screen, the summary included, then Run's checks and the tile and facing the walk was made
-        // from, so the next attempt replays the walk from where it fits (FR-11). The reset is confirmed by the summary leaving
-        // before the continue is pressed. Null when the game is back where it was saved.
+        // The reset is confirmed by the summary leaving before the continue is pressed; the tile and facing are
+        // checked so the next attempt replays the walk from where it fits.
         internal static async Task<string?> ResetAsync(IBot bot, HgssPointerService addresses, StaticEncounterConfig config,
             (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -402,9 +380,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // The shiny (FR-11): the alert first, then B at the summary to the party list, B at the party list to the start menu
-        // it was opened from (not the field) in its idle state (3), the only state that takes input, and B at the start menu to the free field, each confirmed before the next,
-        // because the save starts from the field.
+        // Three Bs to the free field the save starts from, each confirmed before the next; B at the party list
+        // returns to the start menu it was opened from, not the field.
         internal static async Task FinishAsync(IBot bot, HgssPointerService addresses, Func<string, Task> press, PersistPokemonData persist,
             Func<PersistPokemonData, Task> alert, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -420,9 +397,8 @@ namespace ShinyBotHunter.BotEvents
             await GameStateWait.UntilAsync(bot.State, "the field free after B from the start menu", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
         }
 
-        // The shiny's gated save (FR-20, FR-20a), from the free field FinishAsync left or, on Resume, the one the operator
-        // left; uncancellable, as the save it replaced was. A gate that fails parks the hunt in Waiting with the shiny kept and
-        // nothing recorded or reset, so Resume saves again. Null when saved, recorded and complete; otherwise the sentence.
+        // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
+        // so Resume saves again.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, StaticLocation location,
             Func<PersistPokemonData, Task> addCaught,
             TimeSpan stale, TimeSpan writeStale, ILogger logger)
