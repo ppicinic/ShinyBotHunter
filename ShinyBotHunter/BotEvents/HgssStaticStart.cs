@@ -61,7 +61,7 @@ namespace ShinyBotHunter.BotEvents
         // The shared start (FR-16, FR-17, FR-19): the caller's walk, the tile check, the turn, the save, the flush. walk
         // returns a phrase naming the walker for the stop sentence. Null at the anchor, saved; otherwise the stop.
         internal static async Task<string?> RunAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,
-            CancellationToken ct)
+            ILogger logger, CancellationToken ct)
         {
             Anchor anchor = location.Anchor;
             string walker = await walk();
@@ -76,13 +76,13 @@ namespace ShinyBotHunter.BotEvents
             {
                 return turnStop;
             }
-            var (counter, saveStop) = await SaveAsync(bot, a, Stale, WriteStale, ct);
+            var (counter, saveStop) = await SaveAsync(bot, a, Stale, WriteStale, logger, ct);
             if (saveStop is not null)
             {
                 return saveStop;
             }
             await bot.FlushSave(ct);
-            Console.WriteLine($"[Static] saved at the anchor map {anchor.Map} ({anchor.X}, {anchor.Y}), save {counter}");
+            logger.LogInformation("[Static] saved at the anchor map {Map} ({X}, {Y}), save {Counter}", anchor.Map, anchor.X, anchor.Y, counter);
             return null;
         }
 
@@ -142,10 +142,10 @@ namespace ShinyBotHunter.BotEvents
         // The gated save from a free field (FR-19, FR-20a): the Save touch, A at "Would you like to save the game?", A at
         // the overwrite question when there is one, nothing during the write, B at the idle start menu. Returns the new
         // save counter, or the stop. stale is how long a wait may read the same; writeStale is the write's (7.1 to 17.5 s).
-        internal static async Task<(uint Counter, string? Stop)> SaveAsync(IBot bot, HgssPointerService a, TimeSpan stale, TimeSpan writeStale, CancellationToken ct)
+        internal static async Task<(uint Counter, string? Stop)> SaveAsync(IBot bot, HgssPointerService a, TimeSpan stale, TimeSpan writeStale, ILogger logger, CancellationToken ct)
         {
             var (_, free, stop) = await WaitAsync(bot, a, "a free field to save from",
-                (s, r) => s.Screen == GameScreen.FieldFree && r.Counter is not null && r.Sector is not null, stale, ct);
+                (s, r) => s.Screen == GameScreen.FieldFree && r.Counter is not null && r.Sector is not null, stale, logger, ct);
             if (stop is not null) return (0, stop);
             uint before = free.Counter!.Value;
             uint after = before + 1;
@@ -153,42 +153,42 @@ namespace ShinyBotHunter.BotEvents
 
             await PressAsync(bot, SaveTouch, ct);
             if ((await WaitAsync(bot, a, "the start menu to open the save after the Save touch",
-                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuSaving, stale, ct)).Stop is { } touchStop)
+                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuSaving, stale, logger, ct)).Stop is { } touchStop)
                 return (0, touchStop);
 
             // The save app's task, found through a chain seen in one session; no A until it reads the app at 4.
             if ((await WaitAsync(bot, a, "the save app to ask \"Would you like to save the game?\"",
-                (_, r) => r.AppAt(a, a.SaveAppAskSave), stale, ct)).Stop is { } askStop)
+                (_, r) => r.AppAt(a, a.SaveAppAskSave), stale, logger, ct)).Stop is { } askStop)
                 return (0, askStop);
 
             await PressAsync(bot, SaveA, ct);
             if ((await WaitAsync(bot, a, "the save app to take the first A",
-                (_, r) => r.AppFunction == a.SaveAppTaskFunction && r.AppState is not null && r.AppState != a.SaveAppAskSave, stale, ct)).Stop is { } firstStop)
+                (_, r) => r.AppFunction == a.SaveAppTaskFunction && r.AppState is not null && r.AppState != a.SaveAppAskSave, stale, logger, ct)).Stop is { } firstStop)
                 return (0, firstStop);
 
             // A file with a save asks to overwrite it; a file with none starts the write on the first A.
             var (_, asked, askedStop) = await WaitAsync(bot, a, "the overwrite question or the save counter to rise",
-                (_, r) => r.AppAt(a, a.SaveAppAskOverwrite) || r.Counter == after, stale, ct);
+                (_, r) => r.AppAt(a, a.SaveAppAskOverwrite) || r.Counter == after, stale, logger, ct);
             if (askedStop is not null) return (0, askedStop);
             if (asked.Counter != after)
             {
                 await PressAsync(bot, SaveA, ct);
                 if ((await WaitAsync(bot, a, $"the save counter to rise to {after} after the second A",
-                    (_, r) => r.Counter == after, stale, ct)).Stop is { } secondStop)
+                    (_, r) => r.Counter == after, stale, logger, ct)).Stop is { } secondStop)
                     return (0, secondStop);
             }
 
             // Nothing is pressed while the game writes.
             if ((await WaitAsync(bot, a, $"the write to end (the last good sector to leave {sector})",
-                (_, r) => r.Sector is not null && r.Sector != sector, writeStale, ct)).Stop is { } writeStop)
+                (_, r) => r.Sector is not null && r.Sector != sector, writeStale, logger, ct)).Stop is { } writeStop)
                 return (0, writeStop);
             if ((await WaitAsync(bot, a, "the start menu to be idle after the write",
-                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuIdle, stale, ct)).Stop is { } idleStop)
+                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuIdle, stale, logger, ct)).Stop is { } idleStop)
                 return (0, idleStop);
 
             await PressAsync(bot, SaveB, ct);
             if ((await WaitAsync(bot, a, "the field free after B from the start menu",
-                (s, _) => s.Screen == GameScreen.FieldFree, stale, ct)).Stop is { } bStop)
+                (s, _) => s.Screen == GameScreen.FieldFree, stale, logger, ct)).Stop is { } bStop)
                 return (0, bStop);
             return (after, null);
         }
@@ -202,12 +202,12 @@ namespace ShinyBotHunter.BotEvents
         // Polls the snapshot and the direct read until until holds, cancellation, or both stay the same for stale; the stop
         // names the wait and everything read.
         private static async Task<(GameSnapshot Game, SaveRead Save, string? Stop)> WaitAsync(IBot bot, HgssPointerService a, string waitingFor,
-            Func<GameSnapshot, SaveRead, bool> until, TimeSpan stale, CancellationToken ct)
+            Func<GameSnapshot, SaveRead, bool> until, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             var (matched, last) = await GameStateWait.TryUntilAsync(
                 async () => (Game: await bot.State.ReadAsync(ct), Save: await ReadSaveAsync(bot, a, ct)),
                 v => until(v.Game, v.Save), stale,
-                next => Console.WriteLine($"[Static] {waitingFor}: {next.Game}, {next.Save.Seen}"), ct);
+                next => logger.LogInformation("[Static] {WaitingFor}: {Game}, {Seen}", waitingFor, next.Game, next.Save.Seen), ct);
             return (last.Game, last.Save, matched ? null : $"Waited for {waitingFor}; the game state stayed {last.Game}, {last.Save.Seen}.");
         }
 

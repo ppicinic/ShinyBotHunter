@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -229,7 +230,7 @@ namespace ShinyBotHunter.Tests
             Stand(memory, 73, 469, 258, Direction.Up);
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(FieldFree), Overworld = new HgssOverworldReader(memory, Table) };
 
-            await HgssPrimoEggEvent.WalkToLineAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath),
+            await HgssPrimoEggEvent.WalkToLineAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), NullLogger.Instance,
                 CancellationToken.None);
 
             Assert.Empty(bot.Macros);
@@ -311,7 +312,7 @@ namespace ShinyBotHunter.Tests
             List<(PersistPokemonData Caught, int PressesBefore)> caught = [];
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; },
-                Stale, Stale);
+                Stale, Stale, NullLogger.Instance);
 
             Assert.Null(stop);
             Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
@@ -331,7 +332,7 @@ namespace ShinyBotHunter.Tests
             int caught = 0;
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
-                Stale, Stale);
+                Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("Waited for the save counter to rise to 23 after the second A;", stop);
             Assert.Equal([SaveTouch, SaveA, SaveA], game.Presses);
@@ -354,7 +355,7 @@ namespace ShinyBotHunter.Tests
             int caught = 0;
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
-                Stale, Stale);
+                Stale, Stale, NullLogger.Instance);
 
             Assert.Null(stop);
             Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
@@ -408,7 +409,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new HgssFieldSystemStateReader(bot, Table);
             List<(DayOfWeek, int)> asked = [];
 
-            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(bot, (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, CancellationToken.None);
+            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(bot, (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(picksAnother, leaves);
             Assert.Equal([(DayOfWeek.Thursday, hour)], asked);
@@ -423,7 +424,7 @@ namespace ShinyBotHunter.Tests
             GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
 
-            Assert.True(HgssPrimoEggEvent.ParkOnFullParty(state, 6));
+            Assert.True(HgssPrimoEggEvent.ParkOnFullParty(state, 6, NullLogger.Instance));
             Assert.Equal([EventState.Waiting], state.State);
         }
 
@@ -433,7 +434,7 @@ namespace ShinyBotHunter.Tests
             GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
 
-            Assert.False(HgssPrimoEggEvent.ParkOnFullParty(state, 5));
+            Assert.False(HgssPrimoEggEvent.ParkOnFullParty(state, 5, NullLogger.Instance));
             Assert.Equal([EventState.Running], state.State);
         }
 
@@ -476,7 +477,7 @@ namespace ShinyBotHunter.Tests
             {
                 walked();
                 throw new WalkReached();
-            }, CancellationToken.None);
+            }, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task Start_SlugmaEggInParty_StopsWithTheSentence_AndNothingIsPressed()

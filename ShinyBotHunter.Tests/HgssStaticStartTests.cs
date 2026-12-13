@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -133,7 +134,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, AfterSecondA, AfterB);
 
-            var (counter, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, CancellationToken.None);
+            var (counter, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(23u, counter);
@@ -148,7 +149,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, AfterSecondA, AfterB);
 
-            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
+            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().AddLogging().BuildServiceProvider(), game.Bot);
 
             Assert.Null(stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
@@ -159,7 +160,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new([At(Menu(3))]);
 
-            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
+            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().AddLogging().BuildServiceProvider(), game.Bot);
 
             Assert.StartsWith("Waited for a free field to save from;", stop);
             Assert.Empty(game.Macros);
@@ -174,7 +175,7 @@ namespace ShinyBotHunter.Tests
                 At(Menu(3)) with { Counter = 1, Sector = 0 }];
             Game game = new(field, afterTouch, afterA, [At(Free) with { Counter = 1, Sector = 0 }]);
 
-            var (counter, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, CancellationToken.None);
+            var (counter, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(1u, counter);
@@ -190,7 +191,7 @@ namespace ShinyBotHunter.Tests
             Frame[] afterSecondA = [writing, writing, writing, writing, writing, At(Menu(3)) with { Counter = 23, Sector = 0 }];
             Game game = new(Field, AfterTouch, AfterFirstA, afterSecondA, AfterB);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
@@ -204,7 +205,7 @@ namespace ShinyBotHunter.Tests
             Frame[] afterSecondA = [App(Menu(7), 12, 23), written, written, written, written, At(Menu(3)) with { Counter = 23, Sector = 0 }];
             Game game = new(Field, AfterTouch, AfterFirstA, afterSecondA, AfterB);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
@@ -216,7 +217,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new([At(Menu(3))]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for a free field to save from; the game state stayed {Menu(3)}, save counter 22, last good sector 1, save app NullPointer at hop 1.", stop);
             Assert.Empty(game.Macros);
@@ -227,7 +228,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, Field);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the start menu to open the save after the Save touch; the game state stayed {Free}, save counter 22, last good sector 1, save app NullPointer at hop 1.", stop);
             Assert.Equal([Touch], game.Macros);
@@ -238,7 +239,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, [At(Menu(7))]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the save app to ask \"Would you like to save the game?\"; the game state stayed {Menu(7)}, save counter 22, last good sector 1, save app NullPointer at hop 1.", stop);
             Assert.Equal([Touch], game.Macros);
@@ -249,7 +250,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, [App(Menu(7), 4) with { AppFunction = 0x0225D801 }]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.EndsWith("save app function 0x0225D801.", stop);
             Assert.Equal([Touch], game.Macros);
@@ -260,7 +261,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, [App(Menu(7), 4)]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the save app to take the first A; the game state stayed {Menu(7)}, save counter 22, last good sector 1, save app state 4.", stop);
             Assert.Equal([Touch, A], game.Macros);
@@ -271,7 +272,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, [App(Menu(7), 7)]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the save counter to rise to 23 after the second A; the game state stayed {Menu(7)}, save counter 22, last good sector 1, save app state 7.", stop);
             Assert.Equal([Touch, A, A], game.Macros);
@@ -282,7 +283,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, [App(Menu(7), 12, 23)]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Stale, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Long, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the write to end (the last good sector to leave 1); the game state stayed {Menu(7)}, save counter 23, last good sector 1, save app state 12.", stop);
             Assert.Equal([Touch, A, A], game.Macros);
@@ -293,7 +294,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, AfterSecondA, [At(Menu(3)) with { Counter = 23, Sector = 0 }]);
 
-            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Long, CancellationToken.None);
+            var (_, stop) = await HgssStaticStart.SaveAsync(game.Bot, Table, Stale, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"Waited for the field free after B from the start menu; the game state stayed {Menu(3)}, save counter 23, last good sector 0, save app NullPointer at hop 1.", stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
@@ -378,7 +379,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new([At(Free) with { X = 15 }]);
 
-            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () => Task.FromResult("the walk M.Right.16"), CancellationToken.None);
+            string? stop = await HgssStaticStart.RunAsync(game.Bot, Table, Stage, () => Task.FromResult("the walk M.Right.16"), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("The walk to Sinjoh Ruins - Dialga's anchor ended on map 522, tile (15, 14), the walk M.Right.16; the anchor is map 522, tile (16, 14).", stop);
             Assert.Empty(game.Macros);
@@ -394,7 +395,7 @@ namespace ShinyBotHunter.Tests
             {
                 pressedBeforeTheWalk = game.Presses.Count;
                 return Task.FromResult("the walk M.Right.16;M.Down.14");
-            }, CancellationToken.None);
+            }, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(0, pressedBeforeTheWalk);

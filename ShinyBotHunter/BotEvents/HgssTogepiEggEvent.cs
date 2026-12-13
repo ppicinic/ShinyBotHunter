@@ -54,6 +54,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly EggHuntConfig config;
         private readonly HgssPointerService addresses;
         private readonly HgssEggHatch hatch;
+        private readonly ILogger<HgssTogepiEggEvent> logger;
 
         private EggHuntState state = EggHuntState.NotStarted;
 
@@ -68,11 +69,12 @@ namespace ShinyBotHunter.BotEvents
             this.pathfindingService = bot.Profile.Pathfinding!;
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
+            this.logger = provider.GetRequiredService<ILogger<HgssTogepiEggEvent>>();
             // Loaded here rather than at boot so the corridor can be corrected
             // between runs without restarting the server. Throws on anything unmeasured, which is
             // why it happens at construction -- before the dashboard reports the event as started.
             this.config = EggHuntConfig.Load(EggHuntConfig.DefaultPath);
-            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale);
+            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
@@ -103,7 +105,7 @@ namespace ShinyBotHunter.BotEvents
                         GameFileName = bot.GameFileName,
                     };
                     await persistenceService.AddEncounterAsync(persistPokemon);
-                    Console.WriteLine($"[TogepiEgg] Hatched {hatched.Name}, shinyValue={hatched.ShinyValue}, shiny={hatched.IsShiny}");
+                    logger.LogInformation("[TogepiEgg] Hatched {Name}, shinyValue={ShinyValue}, shiny={Shiny}", hatched.Name, hatched.ShinyValue, hatched.IsShiny);
 
                     if (hatched.IsShiny)
                     {
@@ -159,7 +161,7 @@ namespace ShinyBotHunter.BotEvents
 
             if (mapId == config.StartMapId && x == config.StartX && y == config.StartY && facing == config.StartFacingDirection)
             {
-                Console.WriteLine($"[TogepiEgg] Already at the start position (map={mapId} ({x},{y}) facing={config.StartFacingDirection}).");
+                logger.LogInformation("[TogepiEgg] Already at the start position (map={Map} ({X},{Y}) facing={Facing}).", mapId, x, y, config.StartFacingDirection);
                 return;
             }
 
@@ -174,7 +176,7 @@ namespace ShinyBotHunter.BotEvents
 
             if (x != config.StartX || y != config.StartY)
             {
-                Console.WriteLine($"[TogepiEgg] At map={mapId} ({x},{y}); walking to the start tile ({config.StartX},{config.StartY}).");
+                logger.LogInformation("[TogepiEgg] At map={Map} ({X},{Y}); walking to the start tile ({StartX},{StartY}).", mapId, x, y, config.StartX, config.StartY);
                 string? walk = pathfindingService.Pathfind(mapId, x, y, config.StartX, config.StartY, new Capability(), (byte)facing);
                 if (walk is null)
                 {
@@ -207,7 +209,7 @@ namespace ShinyBotHunter.BotEvents
             // accepted again.
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
-            Console.WriteLine($"[TogepiEgg] At the start position; saving so soft resets return here.");
+            logger.LogInformation("[TogepiEgg] At the start position; saving so soft resets return here.");
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
             await bot.WaitForMacroAsync(cancellationToken);
             await bot.FlushSave();
@@ -242,7 +244,7 @@ namespace ShinyBotHunter.BotEvents
                             // 0x00000000 here is the direct answer to whether the game has already
                             // populated IVs (and therefore the isEgg bit this event polls on) before
                             // the egg ever hatches, as opposed to leaving that word zeroed until hatch.
-                            Console.WriteLine($"[TogepiEgg] Egg in party slot {i + 1}, pid={mon.PID:X8}, ivs=0x{mon.IVs:X8}.");
+                            logger.LogInformation("[TogepiEgg] Egg in party slot {Slot}, pid={Pid:X8}, ivs=0x{Ivs:X8}.", i + 1, mon.PID, mon.IVs);
                             return mon.PID;
                         }
                     }
@@ -260,7 +262,7 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task SaveAndFinishAsync(PersistPokemonData persistPokemon)
         {
-            Console.WriteLine($"[TogepiEgg] Shiny {persistPokemon.PokemonData.Name}. Saving.");
+            logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", persistPokemon.PokemonData.Name);
             await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
@@ -333,7 +335,7 @@ namespace ShinyBotHunter.BotEvents
                 // battle stats; if that turns out to be the case the reason text names the failing
                 // check, and the fix is an egg-aware branch in PokemonValidator rather than going back
                 // to reading the bytes here.
-                Console.WriteLine($"[TogepiEgg] Party not readable yet: {ex}");
+                logger.LogWarning(ex, "[TogepiEgg] Party not readable yet: ");
                 return null;
             }
         }
@@ -341,7 +343,7 @@ namespace ShinyBotHunter.BotEvents
         private void SetState(EggHuntState next)
         {
             state = next;
-            Console.WriteLine($"[TogepiEgg] State: {next}");
+            logger.LogInformation("[TogepiEgg] State: {State}", next);
         }
 
         /// <summary>

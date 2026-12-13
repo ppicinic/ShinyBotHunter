@@ -22,13 +22,15 @@ namespace ShinyBotHunter.BotEvents
         private readonly HgssPointerService addresses;
         private readonly PokemonStateReader party;
         private readonly TimeSpan stale;
+        private readonly ILogger<HgssEggHatch> logger;
 
-        public HgssEggHatch(IBot bot, HgssPointerService addresses, PokemonStateReader party, TimeSpan stale)
+        public HgssEggHatch(IBot bot, HgssPointerService addresses, PokemonStateReader party, TimeSpan stale, ILogger<HgssEggHatch> logger)
         {
             this.bot = bot;
             this.addresses = addresses;
             this.party = party;
             this.stale = stale;
+            this.logger = logger;
         }
 
         // Runs the pacing macro until field script 2021 starts, logging the day care step counter every 30 s. Throws
@@ -47,7 +49,7 @@ namespace ShinyBotHunter.BotEvents
                 }, c => c is null, stale, c =>
                 {
                     if (c is null || sinceLog.Elapsed < CounterLogInterval) return;
-                    Console.WriteLine($"[EggHatch] day care step counter {c}");
+                    logger.LogInformation("[EggHatch] day care step counter {Counter}", c);
                     sinceLog.Restart();
                 }, ct);
                 if (!hatching)
@@ -92,7 +94,7 @@ namespace ShinyBotHunter.BotEvents
                 if (mon.PID != eggPid) continue;
                 if (mon.IsEgg)
                     throw new InvalidOperationException($"Party slot {i + 1} (pid {eggPid:X8}) is still an egg after the hatch script ended");
-                Console.WriteLine($"[EggHatch] slot {i + 1}: {mon.Name} (species {mon.Species}), pid {mon.PID:X8}");
+                logger.LogInformation("[EggHatch] slot {Slot}: {Name} (species {Species}), pid {Pid:X8}", i + 1, mon.Name, mon.Species, mon.PID);
                 return mon;
             }
             throw new InvalidOperationException($"No party slot holds pid {eggPid:X8} after the hatch script ended");
@@ -142,7 +144,7 @@ namespace ShinyBotHunter.BotEvents
             }, taken, PressConfirm, PressAttempts, ct);
             if (!matched)
                 throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
-            Console.WriteLine($"[EggHatch] {macro}: {Describe(last)}, {last.Snapshot}");
+            logger.LogInformation("[EggHatch] {Macro}: {View}, {Snapshot}", macro, Describe(last), last.Snapshot);
         }
 
         private static string Describe((GameSnapshot Snapshot, uint? Overlay, byte? Cursor) view) =>

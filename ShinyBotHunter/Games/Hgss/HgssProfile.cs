@@ -55,7 +55,7 @@ namespace ShinyBotHunter.Games.Hgss
             createStateReader: (memory, table) => new HgssFieldSystemStateReader(memory, (HgssPointerService)table),
             createBattleEvent: provider => provider.GetRequiredService<BattleOrchestratorEvent>(),
             saveGame: async (provider, bot) =>
-                (await HgssStaticStart.SaveAsync(bot, Table, HgssStaticStart.Stale, HgssStaticStart.WriteStale, CancellationToken.None)).Stop,
+                (await HgssStaticStart.SaveAsync(bot, Table, HgssStaticStart.Stale, HgssStaticStart.WriteStale, provider.GetRequiredService<ILogger<OrchestratorEvent>>(), CancellationToken.None)).Stop,
             createNavigatorEvent: provider => provider.GetRequiredService<NavigatorEvent>(),
             isPickupMember: member => member.Ability == AbilityPickup,
             // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
