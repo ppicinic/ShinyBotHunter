@@ -16,7 +16,7 @@ namespace ShinyBotHunter.Controllers
             else
             {
                 logger.LogError(context.Exception, "{Method} {Path} failed", request.Method, request.Path);
-                // Not StatusCodeResult: [ApiController] would give that a ProblemDetails body, which the dashboard prints.
+                // Not StatusCodeResult: [ApiController] gives that a ProblemDetails body, which the dashboard prints.
                 context.Result = new ContentResult { StatusCode = StatusCodes.Status500InternalServerError };
             }
             context.ExceptionHandled = true;

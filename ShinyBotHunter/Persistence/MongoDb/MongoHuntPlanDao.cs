@@ -4,8 +4,6 @@ using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Persistence.MongoDb
 {
-    // The Plans collection: one document per game and plan name (FR-37a, NFR-3). It replaced HuntPlans, whose old-shape plans
-    // are not read. No index and no seed, so a database without the collection reads as no plans.
     public class MongoHuntPlanDao
     {
         // Set once in the constructor; IMongoCollection is thread-safe.

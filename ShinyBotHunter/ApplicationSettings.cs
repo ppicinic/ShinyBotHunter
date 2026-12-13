@@ -7,7 +7,6 @@ namespace ShinyBotHunter
         public Dictionary<string, int> MaxEmulators { get; set; } = null!;
 
 
-        /// <summary>Emulator budget for one console. Keys are <see cref="ConsoleType"/> names.</summary>
         public int MaxEmulatorsFor(ConsoleType console)
         {
             if (!MaxEmulators.TryGetValue(console.ToString(), out int value))
@@ -16,27 +15,18 @@ namespace ShinyBotHunter
             return value;
         }
 
-        /// <summary>
-        /// Total emulators allowed across every console. Display slots and ports are a single pool
-        /// shared by all consoles, so the global limits are sized against the sum, not one console.
-        /// </summary>
+        // Display slots and ports are one pool shared by all consoles, so the global limits are sized against the sum.
         public int TotalMaxEmulators => MaxEmulators.Values.Sum();
         public string ROMBaseDirectory { get; set; } = null!;
         public string BizHawkBaseDirectory { get; set; } = null!;
-        // Folder holding Dolphin.exe.
         public string DolphinBaseDirectory { get; set; } = null!;
-        // The GBA BIOS file Dolphin's integrated GBA boots from.
         public string GbaBiosPath { get; set; } = null!;
-        // The Pokemon Colosseum Bonus Disc ISO.
         public string ColosseumBonusDiscPath { get; set; } = null!;
         public Dictionary<string, int> DisplayWidth { get; set; } = null!;
         public Dictionary<string, int> DisplayHeight { get; set; } = null!;
         public Dictionary<string, int> WidthOffset { get; set; } = null!;
 
-        /// <summary>
-        /// How many rows deep the emulator windows tile, per console. A GBA window is roughly half
-        /// the height of a DS one, so the two fit very different grids on the same screen.
-        /// </summary>
+        // How many rows deep the emulator windows tile, per console: a GBA window is roughly half a DS one's height.
         public Dictionary<string, int> DisplayRows { get; set; } = null!;
         public string SpriteBaseDirectory { get; set; } = null!;
         public string MongoDbUrl { get; set; } = null!;
@@ -46,11 +36,9 @@ namespace ShinyBotHunter
         public ulong? ShinyLogChannel { get; set; } = null!;
         public ulong? ShinyLogMention { get; set; } = null!;
 
-        // Dev-only macro recorder. Off by default: when false the /api/dev/* routes 404 and the
-        // dashboard hides the tab.
+        // When false the /api/dev/* routes 404 and the dashboard hides the macro recorder tab.
         public bool EnableMacroRecording { get; set; } = false;
-        // A recorded press this long or shorter becomes T.<Btn> (which replays as 3 frames);
-        // anything longer keeps its exact count as H.<Btn>.<n>.
+        // At most this many frames records as T.<Btn> (3 frames on replay); longer keeps its count as H.<Btn>.<n>.
         public int MacroRecordTapMaxFrames { get; set; } = 5;
         // Pixel radius within which a recorded touch snaps to a CommandPreprocessor shorthand.
         public int MacroRecordTouchSnapRadius { get; set; } = 6;

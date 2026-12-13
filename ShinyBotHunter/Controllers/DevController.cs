@@ -5,10 +5,7 @@ namespace ShinyBotHunter.Controllers
 {
     public record MacroRecordStopRequest(string? name);
 
-    /// <summary>
-    /// Dev-mode endpoints. Every action 404s unless ApplicationSettings.EnableMacroRecording is on —
-    /// hiding the dashboard tab is cosmetic, this is the actual guard.
-    /// </summary>
+    // Every action 404s unless EnableMacroRecording is on: hiding the dashboard tab is cosmetic, this is the guard.
     [ApiController]
     [Route("api")]
     public class DevController : ControllerBase
@@ -21,10 +18,6 @@ namespace ShinyBotHunter.Controllers
             this.macroRecordingService = macroRecordingService;
             this.locationService = locationService;
         }
-
-        // -- Location readout ------------------------------------------------------
-        // Independent of macro recording: this reads over the memory server, so it keeps working
-        // during a recording or while a bot event is running.
 
         [HttpGet("dev/location/{pos}")]
         public async Task<ActionResult<LocationInfo>> GetLocation(int pos)
