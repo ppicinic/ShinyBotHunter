@@ -6,7 +6,7 @@ import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { headbuttMilestone, readTile, Y_ADDR } from './headbutt'
+import { builtFromTile, headbuttMilestone, Y_ADDR } from './headbutt'
 
 // Slowpoke's Headbutt replaced by Tackle: no party member knows Headbutt.
 const ROM = 'HG-Headbutt-NoMove'
@@ -56,7 +56,7 @@ test('HGSS Headbutt with no party member knowing it: the option is greyed with i
 
     // 6. In the field (the position reads -1 until the overworld has faded in).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`tile ${await readTile()}`)
+    step(`tile ${await builtFromTile()}`)
 
     // 7. The Wild Encounter form: Headbutt disabled with the FR-3 sentence in its label, Spin and Run enabled.
     // The party is read with no workaround; the read-failed sentence instead is a product finding, not a pass.

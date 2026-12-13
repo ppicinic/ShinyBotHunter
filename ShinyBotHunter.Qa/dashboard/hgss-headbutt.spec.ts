@@ -7,7 +7,7 @@ import {
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  encounterRows, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle
+  builtFromTile, encounterRows, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, watchCycles, Y_ADDR, type Cycle
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -59,7 +59,7 @@ test('HGSS Headbutt through the dashboard: ten cycles on the Azalea tree, one re
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile ${startTile}`)
     expect(startTile, `${SAVE} does not stand at the tree`).toBe(START)
 

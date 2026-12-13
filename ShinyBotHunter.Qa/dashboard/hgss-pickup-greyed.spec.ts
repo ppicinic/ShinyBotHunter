@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
 import { backendLines, backendLog, emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle } from './driver'
-import { readTile, Y_ADDR } from './headbutt'
+import { builtFromTile, Y_ADDR } from './headbutt'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import { ABILITY_PICKUP, fillPickupForm, readPartyRam } from './pickup'
 
@@ -50,7 +50,7 @@ test('HGSS Pickup with no Pickup member: the checkbox is greyed with its reason,
     // 6. In the field (the position reads -1 until the overworld has faded in), and no Pickup member in RAM:
     // otherwise the save is wrong, not the bot.
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`tile ${await readTile()}`)
+    step(`tile ${await builtFromTile()}`)
     const party = await readPartyRam()
     step(`party RAM: ${JSON.stringify(party)}`)
     expect(party.filter((m) => m.ability === ABILITY_PICKUP).map((m) => m.slot), `${SAVE} has a Pickup member`).toEqual([])

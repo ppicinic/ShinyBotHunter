@@ -61,6 +61,33 @@ export const backendLog = (): string[] =>
   backendRead().flatMap((e) => (typeof e === 'string' ? [e] : (e.Exception === undefined ? e.Message : `${e.Message}\n${e.Exception}`).split(/\r?\n/)))
 export const backendLines = (pattern: RegExp, from = 0): string[] => backendLog().slice(from).filter((l) => pattern.test(l))
 
+export async function waitForLine(
+  pattern: RegExp, count: number, timeoutMs: number,
+  { criterion, failOn, quote }: { criterion?: string; failOn: (log: string[]) => void | Promise<void>; quote?: RegExp }
+): Promise<string> {
+  const deadline = Date.now() + timeoutMs
+  while (true) {
+    const log = backendLog()
+    const found = log.filter((l) => pattern.test(l))
+    if (found.length >= count) {
+      step(`logged: ${found[count - 1].trim()}`)
+      return found[count - 1]
+    }
+    await failOn(log)
+    if (Date.now() > deadline) {
+      const last = (quote ? log.filter((l) => quote.test(l)) : log).slice(-10).join('\n')
+      throw new Error(`${criterion ? `${criterion}: ` : ''}${found.length} of ${count} lines matching ${pattern} within ${timeoutMs / 1000} s; last lines:\n${last}`)
+    }
+    await sleep(250)
+  }
+}
+
+export type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
+export async function readParty(): Promise<PartySlot[]> {
+  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
+  return res.ok ? ((await res.json()) as PartySlot[]) : []
+}
+
 // --- dashboard -------------------------------------------------------------------------------------
 
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {

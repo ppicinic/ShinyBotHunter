@@ -3,9 +3,10 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir,
   sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
+import { readTile } from './static'
 
 // hgss.qa-route32: Route 32 grass, lead Metapod at 1/30 HP, so the first decision is the heal trip to Violet City;
 // the walk back steps Up under the town sign at (488, 263) on map 73.
@@ -15,23 +16,8 @@ const LEAD_NAME = 'Metapod'
 // Only a label here: any encounter on the walk is filed under it in the QA database.
 const PHASE = 'Route 33'
 const START_TILE = 'map=36 (474,294)'
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const TEN_MINUTES = 10 * 60 * 1000
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
-
-// Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
-async function readTile(): Promise<string> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return `map=${map} (${toS16(await readU32(X_ADDR))},${toS16(await readU32(Y_ADDR))})`
-}
 
 test('HGSS Route 32 through the dashboard: heal trip to Violet City, close the town sign on the walk back, cancel', async () => {
   let backend: ChildProcess | null = null
@@ -76,7 +62,7 @@ test('HGSS Route 32 through the dashboard: heal trip to Violet City, close the t
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`start tile ${startTile}`)
     expect(startTile, `${SAVE} is not on the Route 32 start tile`).toBe(START_TILE)
 
@@ -124,7 +110,7 @@ test('HGSS Route 32 through the dashboard: heal trip to Violet City, close the t
       }
     }
     await shotAll('03-returned', pages)
-    step(`end tile ${await readTile()} (not asserted)`)
+    step(`end tile ${await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)} (not asserted)`)
 
     // 10. What the navigator did, then the asserts.
     for (const line of backendLines(/\[Navigator\]|\[GameState\]|\[Spin\]|\[Orchestrator\]|crashed/)) step(`backend: ${line}`)

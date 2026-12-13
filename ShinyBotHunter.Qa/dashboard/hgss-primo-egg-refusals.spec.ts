@@ -1,15 +1,12 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLines, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
+import { backendLines, emuHawkRunning, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
-import { ACTION } from './static'
+import { ACTION, readTile } from './static'
 
 // hgss.qa-route33: six Pokémon, on Route 33. Start no longer checks where the player stands (FR-15),
 // so only the party check can refuse (plan approval on #705, answer 2).
 const HANDLE = 'HG-PrimoRefuse'
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
@@ -17,11 +14,6 @@ const CHOICE = "Slugma (Primo's egg)"
 // BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
 // refuses a Slugma or a Slugma egg in the party first (#723), so the save's six must hold no Slugma.
 const FULL_SENTENCE = 'Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'
-
-async function readTile(): Promise<{ map: number; x: number; y: number }> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return { map, x: toS16(await readU32(X_ADDR)), y: toS16(await readU32(Y_ADDR)) }
-}
 
 test('Static Encounter Slugma (Primo\'s egg) through the dashboard: a full party is refused at Run', async () => {
   const frame: Frame = { backend: null, app: null }
