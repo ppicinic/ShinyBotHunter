@@ -49,6 +49,7 @@ namespace ShinyBotHunter.BotEvents
         private RomInfoService romInfoService;
         private HgssShinyStarterEventFactory shinyStarterEventFactory;
         private IMongoCollection<BaseGameState> _collection;
+        private readonly ILogger<MultiShinyHunterEvent> logger;
 
 
         public int[] BotPositions 
@@ -64,13 +65,14 @@ namespace ShinyBotHunter.BotEvents
             } 
         }
 
-        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider serviceProvider, HgssShinyStarterEventFactory shinyStarterEventFactory, MongoDbConnection dbConnection, RomInfoService romInfoService)
+        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider serviceProvider, HgssShinyStarterEventFactory shinyStarterEventFactory, MongoDbConnection dbConnection, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
         {
             this.maxEmulators = appSettings.Value.MaxEmulatorsFor(ConsoleType.DS);
             this.romInfoService = romInfoService;
             this.serviceProvider = serviceProvider;
             this.botFactory = botFactory;
             this.shinyStarterEventFactory = shinyStarterEventFactory;
+            this.logger = logger;
             _collection = dbConnection.GetDatabase().GetCollection<BaseGameState>("PhaseStates");
         }
 
@@ -92,7 +94,7 @@ namespace ShinyBotHunter.BotEvents
 
         public async override Task<List<StarterPokemonData>> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            Console.WriteLine("Load state");
+            logger.LogInformation("Load state");
             gameState = await CreateOrLoadGameState();
 
             while (gameState.State != ShinyStarterStates.Finished && !cancellationToken.IsCancellationRequested)
@@ -120,6 +122,7 @@ namespace ShinyBotHunter.BotEvents
             for(int i = 0; i < maxEmulators; i++)
             {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot bot = botFactory.CreateBot(context);
                 CreateSaveEvent createSave = new CreateSaveEvent(bot, context, serviceProvider);
                 tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
@@ -139,6 +142,7 @@ namespace ShinyBotHunter.BotEvents
             for (int i = 0; i < maxEmulators; i++)
             {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot bot = botFactory.CreateBot(context);
                 bots.Add(bot);
                 HgssShinyStarterEvent hgssShinyStarter = shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS);
@@ -291,6 +295,7 @@ namespace ShinyBotHunter.BotEvents
             var _ = Task.Run(async () =>
             {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot bot = botFactory.CreateBot(context);
                 var e = shinyStarterEventFactory.CreateEvent(bot, context.GameFlavor);
                 var pokemonData = await e.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
@@ -305,6 +310,7 @@ namespace ShinyBotHunter.BotEvents
         {
             var _ = Task.Run(async () => {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot createBot = botFactory.CreateBot(context);
                 CreateSaveEvent saveEvent = new CreateSaveEvent(createBot, context, serviceProvider);
                 await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });

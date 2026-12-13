@@ -79,7 +79,7 @@ namespace ShinyBotHunter.Tests
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
             await admin.SubscribeGamePhaseAsync("HGSS", "none yet", "fake.nds", followsHunt: true);
             pushes.Clear();
-            return (new ServiceCollection().AddSingleton(admin).BuildServiceProvider(), pushes);
+            return (new ServiceCollection().AddLogging().AddSingleton(admin).BuildServiceProvider(), pushes);
         }
 
         private static string[] Follows(List<DashboardConfig> pushes) => [.. pushes.Select(c => c.GamePhases.Single(p => p.followsHunt).phase)];

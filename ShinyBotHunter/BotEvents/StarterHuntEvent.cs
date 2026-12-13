@@ -39,6 +39,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly IStarterHuntSteps steps;
         private readonly StarterSaveFiles saveFiles;
         private readonly ushort expectedSpecies;
+        private readonly ILogger<StarterHuntEvent> logger;
 
         /// <summary>The shiny that ended the hunt, once one has been found and kept.</summary>
         public PokemonData? Result { get; private set; }
@@ -57,6 +58,7 @@ namespace ShinyBotHunter.BotEvents
             this.persistence = provider.GetRequiredService<PokemonPersistenceService>();
             this.legality = provider.GetRequiredService<LegalityService>();
             this.alerts = provider.GetRequiredService<ShinyAlertService>();
+            this.logger = provider.GetRequiredService<ILogger<StarterHuntEvent>>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
 
             // Fails here rather than mid-hunt: both are name lookups that either resolve now or never.
@@ -67,7 +69,7 @@ namespace ShinyBotHunter.BotEvents
             expectedSpecies = (ushort)provider.GetRequiredService<PokemonMetadataService>()
                 .GetPokemonMetadata(entry.Starter).Id;
             steps = bot.Profile.CreateStarterHuntSteps!(provider, bot, entry, config);
-            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), steps, settings.ROMBaseDirectory, settings.BizHawkBaseDirectory);
+            this.saveFiles = new StarterSaveFiles(bot, context, entry, config, provider.GetRequiredService<StarterHuntStateStore>(), steps, settings.ROMBaseDirectory, settings.BizHawkBaseDirectory, provider.GetRequiredService<ILogger<StarterSaveFiles>>());
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -87,7 +89,7 @@ namespace ShinyBotHunter.BotEvents
                 // Throws rather than returning nothing, so reaching here means the pokemon is known.
                 PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
 
-                if (await ReportResetAsync(starter, entry, lastVerdict, alerts.NotifyStopAsync))
+                if (await ReportResetAsync(starter, entry, lastVerdict, alerts.NotifyStopAsync, logger))
                 {
                     await steps.SoftResetAsync(cancellationToken);
                     continue;
@@ -105,9 +107,7 @@ namespace ShinyBotHunter.BotEvents
 
                 // Hand the emulator back rather than finishing. Parking on Waiting is what keeps this
                 // instance alive so Resume re-enters it with the battle already won.
-                Console.WriteLine(
-                    $"[StarterHunt] Shiny {starter.Name} on {entry.RecordingName}. " +
-                    steps.ParkInstruction);
+                logger.LogInformation("[StarterHunt] Shiny {Name} on {Recording}. {ParkInstruction}", starter.Name, entry.RecordingName, steps.ParkInstruction);
                 state.State.Push(EventState.Waiting);
                 return Result;
             }
@@ -150,7 +150,7 @@ namespace ShinyBotHunter.BotEvents
         /// Logs the reset line and, for a legal shiny reset past under RequireFemale, sends it to Discord through
         /// <paramref name="tell"/>. True when the starter is reset, false when it is kept.
         /// </summary>
-        internal static async Task<bool> ReportResetAsync(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict, Func<string, Task> tell)
+        internal static async Task<bool> ReportResetAsync(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict, Func<string, Task> tell, ILogger logger)
         {
             if (ResetLine(starter, entry, verdict) is not { } line)
             {
@@ -158,7 +158,7 @@ namespace ShinyBotHunter.BotEvents
             }
             if (line.Length > 0)
             {
-                Console.WriteLine(line);
+                logger.LogInformation("{Line}", line);
             }
 
             // An illegal shiny never reaches Discord, whichever line it was logged under.
@@ -170,7 +170,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (ChannelClosedException ex)
                 {
-                    Console.WriteLine($"[StarterHunt] The not-female message was not sent; resetting anyway.{Environment.NewLine}{ex}");
+                    logger.LogWarning(ex, "[StarterHunt] The not-female message was not sent; resetting anyway.");
                 }
             }
             return true;
@@ -197,9 +197,9 @@ namespace ShinyBotHunter.BotEvents
                 // Not a reason to reset on its own. The pokemon is created when the ball is chosen,
                 // so one exists whether or not it made it onto the screen -- and it could be the
                 // shiny. The read below decides; this only says the battle did not look right.
-                Console.WriteLine(
-                    $"[StarterHunt] {entry.RecordingName}: the starter never appeared on the field; " +
-                    "reading the party anyway before deciding.");
+                logger.LogInformation(
+                    "[StarterHunt] {Recording}: the starter never appeared on the field; " +
+                    "reading the party anyway before deciding.", entry.RecordingName);
             }
 
             PokemonData starter = await ReadStarterAsync(cancellationToken);
@@ -213,11 +213,11 @@ namespace ShinyBotHunter.BotEvents
                 string label = $"{entry.RecordingName} {starter.Name} ({gender}) PID {starter.PID:X8}{(starter.IsShiny ? " SHINY" : "")}";
                 if (lastVerdict.IsLegal)
                 {
-                    Console.WriteLine($"[StarterHunt] legality OK   {label}");
+                    logger.LogInformation("[StarterHunt] legality OK   {Label}", label);
                 }
                 else
                 {
-                    Console.WriteLine($"[StarterHunt] legality FAIL {label}{Environment.NewLine}{lastVerdict.Report}");
+                    logger.LogInformation("[StarterHunt] legality FAIL {Label}{NewLine}{Report}", label, Environment.NewLine, lastVerdict.Report);
                 }
             }
             else
@@ -398,7 +398,7 @@ namespace ShinyBotHunter.BotEvents
             }
 
             state.SwapState(EventState.Complete);
-            Console.WriteLine($"[StarterHunt] {entry.RecordingName}: saved and recorded.");
+            logger.LogInformation("[StarterHunt] {Recording}: saved and recorded.", entry.RecordingName);
         }
 
         /// <summary>

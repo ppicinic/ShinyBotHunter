@@ -80,6 +80,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly ApplicationSettings settings;
         private readonly (string HuntSave, string ResultSave, string HuntRom, string ResultRom) paths;
+        private readonly ILogger<WishmakerJirachiEvent> logger;
 
         public WishmakerJirachiEvent(string gameName, string phaseName, string extension, int position,
             WishmakerJirachiConfig config, IServiceProvider provider)
@@ -94,6 +95,7 @@ namespace ShinyBotHunter.BotEvents
             startMenu = provider.GetRequiredService<RsStartMenuService>();
             reader = provider.GetRequiredService<PokemonStateReader>();
             settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
+            logger = provider.GetRequiredService<ILogger<WishmakerJirachiEvent>>();
 
             paths = PathsFor(settings.ROMBaseDirectory, settings.BizHawkBaseDirectory, gameName, extension);
             // Runs in BotService's Start, so each refusal comes back as a 400 before anything launches.
@@ -109,7 +111,7 @@ namespace ShinyBotHunter.BotEvents
             if (!File.Exists(backup))
             {
                 File.Copy(paths.HuntSave, backup);
-                Console.WriteLine($"[Wishmaker] Backed up the hunt save to {backup}.");
+                logger.LogInformation("[Wishmaker] Backed up the hunt save to {Backup}.", backup);
             }
             if (!File.Exists(paths.ResultRom))
             {
@@ -138,7 +140,7 @@ namespace ShinyBotHunter.BotEvents
             byte[] preDisc = File.ReadAllBytes(paths.HuntSave);
             ushort seed = Gen3SaveFile.ReadWishmakerSeed(preDisc);
             uint predicted = Gen3SaveFile.PredictWishmakerPid(seed);
-            Console.WriteLine($"[Wishmaker] Seed {seed:X4} predicts PID {predicted:X8}.");
+            logger.LogInformation("[Wishmaker] Seed {Seed:X4} predicts PID {Predicted:X8}.", seed, predicted);
 
             await RunDiscAsync(ct);
             ct.ThrowIfCancellationRequested();
@@ -148,7 +150,7 @@ namespace ShinyBotHunter.BotEvents
             double elapsedMs = (DateTime.UtcNow - started).TotalMilliseconds;
             if (elapsedMs > CycleWarnMs)
             {
-                Console.WriteLine($"[Wishmaker] Cycle took {elapsedMs / 1000:0} s, over the {CycleWarnMs / 1000} s budget.");
+                logger.LogInformation("[Wishmaker] Cycle took {Seconds:0} s, over the {Budget} s budget.", elapsedMs / 1000, CycleWarnMs / 1000);
             }
             return jirachi;
         }
@@ -177,7 +179,7 @@ namespace ShinyBotHunter.BotEvents
                 byte[] after = await SaveAsync(bot, pointers, previousMax);
                 if (!FirstBlockAdvanced(before, after))
                 {
-                    Console.WriteLine("[Wishmaker] The save landed in the second block; saving again.");
+                    logger.LogWarning("[Wishmaker] The save landed in the second block; saving again.");
                     await SaveAsync(bot, pointers, MaxLiveCounter(after));
                 }
             }
@@ -228,7 +230,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     bot.RunMacroString("T.B");
                     await bot.WaitForMacroAsync(ct);
-                    Console.WriteLine($"[Wishmaker] in the field after {attempt} check(s).");
+                    logger.LogInformation("[Wishmaker] in the field after {Attempt} check(s).", attempt);
                     return;
                 }
                 bot.RunMacroString("T.A");
@@ -272,13 +274,13 @@ namespace ShinyBotHunter.BotEvents
                 catch (IOException ex)
                 {
                     lastSeen = ex.Message;
-                    Console.WriteLine($"[Wishmaker] Save poll: read failed mid-write.{Environment.NewLine}{ex}");
+                    logger.LogWarning(ex, "[Wishmaker] Save poll: read failed mid-write.");
                 }
 
                 if (save is not null && save.Length < FlashSize)
                 {
                     lastSeen = $"a {save.Length}-byte file";
-                    Console.WriteLine($"[Wishmaker] Save poll: skipped {lastSeen}, mid-write.");
+                    logger.LogInformation("[Wishmaker] Save poll: skipped {LastSeen}, mid-write.", lastSeen);
                 }
                 else if (save is not null)
                 {
@@ -411,6 +413,7 @@ namespace ShinyBotHunter.BotEvents
                 config.DiscMenuTimeoutMs / BonusDisc.PlayIntervalMs,
                 config.DiscPromptTimeoutMs / BonusDisc.PromptIntervalMs,
                 TimeSpan.FromMilliseconds(config.TransferTimeoutMs),
+                logger,
                 ct);
 
             File.Copy(launcher.GbaSavePath, paths.ResultSave, overwrite: true);
@@ -447,7 +450,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 await PressAsync(bot, OpenSlotMenuMacro, OpenSlotMenuMs, ct);
                 await PressAsync(bot, OpenSummaryMacro, OpenSummaryMs, ct);
-                Console.WriteLine("[Wishmaker] summary on view");
+                logger.LogInformation("[Wishmaker] summary on view");
                 await Task.Delay(SummaryDisplayMs, ct);
 
                 PokemonState party = await reader.GetPartyState(bot);
@@ -464,7 +467,7 @@ namespace ShinyBotHunter.BotEvents
                         $"Jirachi PID {jirachi.PID:X8} is not the {predicted:X8} that seed {seed:X4} predicts: " +
                         "the disc read a different save than the hunt wrote. Stopping.");
                 }
-                Console.WriteLine($"[Wishmaker] predicted {predicted:X8} got {jirachi.PID:X8}{(jirachi.IsShiny ? " SHINY" : "")}");
+                logger.LogInformation("[Wishmaker] predicted {Predicted:X8} got {Pid:X8}{Shiny}", predicted, jirachi.PID, jirachi.IsShiny ? " SHINY" : "");
 
                 await persistence.AddEncounterAsync(new PersistPokemonData
                 {
@@ -515,8 +518,8 @@ namespace ShinyBotHunter.BotEvents
 
             state.TargetPokemon = caught;
             state.State.Push(EventState.Waiting);
-            Console.WriteLine(
-                $"[Wishmaker] SHINY Jirachi PID {jirachi.PID:X8} in {paths.ResultSave}, open in EmuHawk at its summary. Cancel to close it.");
+            logger.LogInformation(
+                "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", jirachi.PID, paths.ResultSave);
             await Task.Delay(Timeout.Infinite, ct);
         }
 

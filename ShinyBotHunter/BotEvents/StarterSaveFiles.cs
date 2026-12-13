@@ -15,8 +15,9 @@ namespace ShinyBotHunter.BotEvents
         private readonly IStarterHuntSteps steps;
         private readonly string romDirectory;
         private readonly string bizHawkDirectory;
+        private readonly ILogger<StarterSaveFiles> logger;
 
-        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, IStarterHuntSteps steps, string romDirectory, string bizHawkDirectory)
+        public StarterSaveFiles(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, StarterHuntStateStore stateStore, IStarterHuntSteps steps, string romDirectory, string bizHawkDirectory, ILogger<StarterSaveFiles> logger)
         {
             this.bot = bot;
             this.context = context;
@@ -26,6 +27,7 @@ namespace ShinyBotHunter.BotEvents
             this.steps = steps;
             this.romDirectory = romDirectory;
             this.bizHawkDirectory = bizHawkDirectory;
+            this.logger = logger;
         }
 
         /// <summary>
@@ -54,9 +56,9 @@ namespace ShinyBotHunter.BotEvents
                 {
                     return;
                 }
-                Console.WriteLine(
-                    $"[StarterHunt] {entry.RecordingName}: the save on {context.GameName} differs from the entry ({difference}); " +
-                    "wiping it and making it again.");
+                logger.LogInformation(
+                    "[StarterHunt] {Recording}: the save on {GameName} differs from the entry ({Difference}); " +
+                    "wiping it and making it again.", entry.RecordingName, context.GameName, difference);
             }
 
             if (!File.Exists(target))
@@ -77,7 +79,7 @@ namespace ShinyBotHunter.BotEvents
                 // press from there lands one row off.
                 WipeSaveSlot();
 
-                Console.WriteLine($"[StarterHunt] {entry.RecordingName}: creating a new save on {context.GameName}.");
+                logger.LogInformation("[StarterHunt] {Recording}: creating a new save on {GameName}.", entry.RecordingName, context.GameName);
 
                 await launchAndWaitReady(cancellationToken);
                 await steps.MakeSaveAsync(SaveRamFile, cancellationToken);
@@ -93,9 +95,10 @@ namespace ShinyBotHunter.BotEvents
                         throw new InvalidOperationException(
                             $"{entry.RecordingName}: the new save on {context.GameName} still differs from the entry after {attempt} attempts: {difference}.");
                     }
-                    Console.WriteLine(
-                        $"[StarterHunt] {entry.RecordingName}: the new save on {context.GameName} differs from the entry ({difference}). " +
-                        $"Wiping and creating the save again (attempt {attempt + 1} of {config.SaveTrainerIdRetries}).");
+                    logger.LogWarning(
+                        "[StarterHunt] {Recording}: the new save on {GameName} differs from the entry ({Difference}). " +
+                        "Wiping and creating the save again (attempt {Attempt} of {Attempts}).",
+                        entry.RecordingName, context.GameName, difference, attempt + 1, config.SaveTrainerIdRetries);
                     continue;
                 }
 
@@ -104,37 +107,38 @@ namespace ShinyBotHunter.BotEvents
                 {
                     // The save is verified separately by the hunt itself; an unreadable trainer id
                     // is not grounds to sit here remaking it.
-                    Console.WriteLine(
-                        $"[StarterHunt] {entry.RecordingName}: could not read a trainer id from the new save " +
-                        $"on {context.GameName}; keeping it and continuing.");
+                    logger.LogInformation(
+                        "[StarterHunt] {Recording}: could not read a trainer id from the new save " +
+                        "on {GameName}; keeping it and continuing.", entry.RecordingName, context.GameName);
                     break;
                 }
 
                 string? clash = SaveSharingTrainerId(trainerId.Value);
                 if (clash is null)
                 {
-                    Console.WriteLine($"[StarterHunt] {entry.RecordingName}: trainer id {trainerId} on {context.GameName}.");
+                    logger.LogInformation("[StarterHunt] {Recording}: trainer id {TrainerId} on {GameName}.", entry.RecordingName, trainerId, context.GameName);
                     break;
                 }
 
                 if (attempt >= config.SaveTrainerIdRetries)
                 {
-                    Console.WriteLine(
-                        $"[StarterHunt] {entry.RecordingName}: trainer id {trainerId} still clashes with {clash} after " +
-                        $"{attempt} attempts. Keeping it -- the save-creation macro may not reach enough RNG frames " +
-                        "to produce a distinct trainer.");
+                    logger.LogInformation(
+                        "[StarterHunt] {Recording}: trainer id {TrainerId} still clashes with {Clash} after " +
+                        "{Attempt} attempts. Keeping it -- the save-creation macro may not reach enough RNG frames " +
+                        "to produce a distinct trainer.", entry.RecordingName, trainerId, clash, attempt);
                     break;
                 }
 
-                Console.WriteLine(
-                    $"[StarterHunt] {entry.RecordingName}: trainer id {trainerId} already belongs to {clash}. " +
-                    $"Wiping and creating the save again (attempt {attempt + 1} of {config.SaveTrainerIdRetries}).");
+                logger.LogWarning(
+                    "[StarterHunt] {Recording}: trainer id {TrainerId} already belongs to {Clash}. " +
+                    "Wiping and creating the save again (attempt {Attempt} of {Attempts}).",
+                    entry.RecordingName, trainerId, clash, attempt + 1, config.SaveTrainerIdRetries);
             }
 
             // Only now, once the save is actually on disk. Recording it earlier would make an
             // interrupted creation look complete.
             await stateStore.MarkSaveCreatedAsync(bot.GameFlavor, context.GameName);
-            Console.WriteLine($"[StarterHunt] {entry.RecordingName}: save created on {context.GameName}.");
+            logger.LogInformation("[StarterHunt] {Recording}: save created on {GameName}.", entry.RecordingName, context.GameName);
         }
 
         private string SaveRamDirectory
@@ -203,7 +207,7 @@ namespace ShinyBotHunter.BotEvents
                 return;
             }
 
-            Console.WriteLine($"[StarterHunt] {entry.RecordingName}: wiping {stale.Length} stale save file(s) for {context.GameName}.");
+            logger.LogInformation("[StarterHunt] {Recording}: wiping {Stale} stale save file(s) for {GameName}.", entry.RecordingName, stale.Length, context.GameName);
             foreach (string file in stale)
             {
                 File.Delete(file);

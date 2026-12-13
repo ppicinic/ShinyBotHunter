@@ -36,6 +36,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly IReadOnlyList<StarterHuntEntry> queue;
         private readonly int emulatorBudget;
         private readonly GameFlavor flavor;
+        private readonly ILogger<MultiStarterHuntEvent> logger;
 
         private sealed record ParkedShiny(
             string Starter, string Milestone, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
@@ -81,6 +82,7 @@ namespace ShinyBotHunter.BotEvents
             this.botFactory = provider.GetRequiredService<BotFactory>();
             this.stateStore = provider.GetRequiredService<StarterHuntStateStore>();
             this.alerts = provider.GetRequiredService<ShinyAlertService>();
+            this.logger = provider.GetRequiredService<ILogger<MultiStarterHuntEvent>>();
 
             config.Validate();
             launchGate = new SemaphoreSlim(config.ConcurrentLaunches, config.ConcurrentLaunches);
@@ -112,7 +114,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 if (StarterHuntStateStore.IsDone(progressByMilestone[entry.PhaseName], entry.Starter))
                 {
-                    Console.WriteLine($"[StarterHunt] {entry.Starter} is already caught for '{entry.PhaseName}'; skipping.");
+                    logger.LogInformation("[StarterHunt] {Starter} is already caught for '{Phase}'; skipping.", entry.Starter, entry.PhaseName);
                     continue;
                 }
 
@@ -131,12 +133,12 @@ namespace ShinyBotHunter.BotEvents
                     if (parked.Count == 0) break;
                     waiter = resumeHappened.Task;
                 }
-                Console.WriteLine($"[StarterHunt] {CountParked()} shiny battle(s) waiting to be played out and resumed.");
+                logger.LogInformation("[StarterHunt] {Parked} shiny battle(s) waiting to be played out and resumed.", CountParked());
                 await waiter.WaitAsync(cancellationToken);
             }
 
             SetDashboardState(EventState.Complete);
-            Console.WriteLine("[StarterHunt] Queue finished.");
+            logger.LogInformation("[StarterHunt] Queue finished.");
             return Result;
         }
 
@@ -149,7 +151,7 @@ namespace ShinyBotHunter.BotEvents
             while ((waveSize = Math.Min(emulatorsPerWave, emulatorBudget - CountParked())) < 1
                    && !cancellationToken.IsCancellationRequested)
             {
-                Console.WriteLine("[StarterHunt] All emulator slots are held by parked shinies; resume one to continue.");
+                logger.LogInformation("[StarterHunt] All emulator slots are held by parked shinies; resume one to continue.");
                 await WaitForAResumeAsync(cancellationToken);
             }
             if (cancellationToken.IsCancellationRequested) return;
@@ -161,9 +163,9 @@ namespace ShinyBotHunter.BotEvents
             lock (gate) { unavailable = retired.Concat(parked.Select(p => p.CopyHandle)).ToList(); }
             List<int> copyIds = StarterHuntStateStore.AllocateCopyIds(entry.RomHandle, waveSize, unavailable);
 
-            Console.WriteLine(
-                $"[StarterHunt] Hunting {entry.Starter} on {waveSize} emulator(s) of {entry.RomHandle}, copies " +
-                $"[{string.Join(", ", copyIds.Select(id => entry.RomHandle + id))}].");
+            logger.LogInformation(
+                "[StarterHunt] Hunting {Starter} on {WaveSize} emulator(s) of {RomHandle}, copies [{Copies}].",
+                entry.Starter, waveSize, entry.RomHandle, string.Join(", ", copyIds.Select(id => entry.RomHandle + id)));
 
             using var wave = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             // Runs queue on the launch gate, which lets only ConcurrentLaunches emulators boot at a
@@ -198,7 +200,7 @@ namespace ShinyBotHunter.BotEvents
                 catch (OperationCanceledException) { continue; }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[StarterHunt] An emulator stopped with an error: {ex}");
+                    logger.LogWarning(ex, "[StarterHunt] An emulator stopped with an error: ");
                     continue;
                 }
                 if (winner is null) continue;
@@ -206,24 +208,24 @@ namespace ShinyBotHunter.BotEvents
                 lock (gate) { parked.Add(winner); }
                 Result = winner.HuntState.TargetPokemon?.PokemonData;
                 SetDashboardState(EventState.Waiting);
-                Console.WriteLine(
-                    $"[StarterHunt] Shiny {entry.Starter} parked on {winner.CopyHandle} (position {winner.Position}). " +
-                    $"{CountParked()} waiting.");
+                logger.LogInformation(
+                    "[StarterHunt] Shiny {Starter} parked on {CopyHandle} (position {Position}). {Parked} waiting.",
+                    entry.Starter, winner.CopyHandle, winner.Position, CountParked());
 
                 if (!waveCancelled)
                 {
                     waveCancelled = true;
-                    Console.WriteLine($"[StarterHunt] Stopping the {entry.Starter} wave and moving on.");
+                    logger.LogInformation("[StarterHunt] Stopping the {Starter} wave and moving on.", entry.Starter);
                     await wave.CancelAsync();
                 }
 
                 // After the park and the wave's stop, so a Discord failure or a slow send touches neither.
-                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alerts.NotifyTargetFoundAsync);
+                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alerts.NotifyTargetFoundAsync, logger);
             }
         }
 
         /// <summary>The Discord alert for one parked shiny, naming its copy; a failed alert is logged and the shiny stays parked.</summary>
-        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, string, Task> alert)
+        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, string, Task> alert, ILogger logger)
         {
             try
             {
@@ -231,9 +233,9 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (ChannelClosedException ex)
             {
-                Console.WriteLine(
-                    $"[StarterHunt] The Discord alert for the shiny {shiny.PokemonData.Name} on {copyHandle} was not sent; it stays parked." +
-                    $"{Environment.NewLine}{ex}");
+                logger.LogWarning(ex,
+                    "[StarterHunt] The Discord alert for the shiny {Name} on {CopyHandle} was not sent; it stays parked.",
+                    shiny.PokemonData.Name, copyHandle);
             }
         }
 
@@ -246,6 +248,7 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 bot = botFactory.CreateBot(context);
 
                 var hunt = new StarterHuntEvent(bot, context, entry, config, launchGate, provider);
@@ -287,10 +290,10 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine(
-                        $"[StarterHunt] Could not record the pending shiny on {context.GameName}. " +
-                        "The emulator stays parked; a restart before Resume will not know about this one." +
-                        $"{Environment.NewLine}{ex}");
+                    logger.LogWarning(ex,
+                        "[StarterHunt] Could not record the pending shiny on {GameName}. " +
+                        "The emulator stays parked; a restart before Resume will not know about this one.",
+                        context.GameName);
                 }
 
                 return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, context.GameName, position);
@@ -318,11 +321,11 @@ namespace ShinyBotHunter.BotEvents
             lock (gate) { oldest = parked.FirstOrDefault(); }
             if (oldest is null)
             {
-                Console.WriteLine("[StarterHunt] Nothing is parked; nothing to resume.");
+                logger.LogInformation("[StarterHunt] Nothing is parked; nothing to resume.");
                 return;
             }
 
-            Console.WriteLine($"[StarterHunt] Resuming {oldest.Starter} on {oldest.CopyHandle}: saving.");
+            logger.LogInformation("[StarterHunt] Resuming {Starter} on {CopyHandle}: saving.", oldest.Starter, oldest.CopyHandle);
             oldest.HuntState.State.Push(EventState.Resume);
             await oldest.Hunt.ExecuteWithResultAsync(oldest.HuntState, CancellationToken.None);
 
@@ -353,7 +356,7 @@ namespace ShinyBotHunter.BotEvents
                 resumeHappened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
 
-            Console.WriteLine($"[StarterHunt] {oldest.Starter} saved on {oldest.CopyHandle}. {remaining} still parked.");
+            logger.LogInformation("[StarterHunt] {Starter} saved on {CopyHandle}. {Remaining} still parked.", oldest.Starter, oldest.CopyHandle, remaining);
             SetDashboardState(remaining > 0 ? EventState.Waiting : EventState.Running);
         }
 
@@ -361,9 +364,10 @@ namespace ShinyBotHunter.BotEvents
         {
             foreach (PendingShiny lost in progress.PendingShinies)
             {
-                Console.WriteLine(
-                    $"[StarterHunt] Discarding a shiny {lost.Starter} (PID {lost.PID:X8}) on {lost.RomHandle} " +
-                    "left unsaved by an earlier run; its emulator is gone.");
+                logger.LogInformation(
+                    "[StarterHunt] Discarding a shiny {Starter} (PID {Pid:X8}) on {RomHandle} " +
+                    "left unsaved by an earlier run; its emulator is gone.",
+                    lost.Starter, lost.PID, lost.RomHandle);
             }
             progress.PendingShinies.Clear();
         }

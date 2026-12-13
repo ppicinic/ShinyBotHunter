@@ -36,11 +36,13 @@ namespace ShinyBotHunter.BotEvents
         private readonly List<EventLeg> legs;
         private int currentLegIndex = 0;
         private OrchestratorEvent? currentLegEvent = null;
+        private readonly ILogger<ChainedOrchestratorEvent> logger;
 
         public ChainedOrchestratorEvent(IServiceProvider provider, IEnumerable<EventLeg> legs)
         {
             this.provider = provider;
             this.legs = legs.ToList();
+            this.logger = provider.GetRequiredService<ILogger<ChainedOrchestratorEvent>>();
             if (this.legs.Count == 0)
             {
                 throw new ArgumentException("A chained event needs at least one leg.", nameof(legs));
@@ -67,7 +69,8 @@ namespace ShinyBotHunter.BotEvents
 
                 if (currentLegEvent is null)
                 {
-                    Console.WriteLine($"[Chain] Starting leg {CurrentLegNumber}/{LegCount}: phase={leg.PhaseName} train={leg.TrainType} targetLevel={leg.TargetLevel} switchSlot={leg.SwitchSlot}");
+                    logger.LogInformation("[Chain] Starting leg {Leg}/{LegCount}: phase={Phase} train={Train} targetLevel={TargetLevel} switchSlot={SwitchSlot}",
+                        CurrentLegNumber, LegCount, leg.PhaseName, leg.TrainType, leg.TargetLevel?.ToString() ?? "", leg.SwitchSlot?.ToString() ?? "");
                     ApplyLeg(state, leg);
                     await provider.GetRequiredService<AdminService>().FollowHuntAsync(state.Bot.GameFlavor, state.Bot.GameFileName, leg.PhaseName);
                     currentLegEvent = new OrchestratorEvent(provider, leg.EncounterParams);
@@ -84,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
 
                 currentLegEvent = null;
                 currentLegIndex++;
-                Console.WriteLine($"[Chain] Leg {currentLegIndex}/{LegCount} complete.");
+                logger.LogInformation("[Chain] Leg {Leg}/{LegCount} complete.", currentLegIndex, LegCount);
                 if (TryGetLeg(currentLegIndex) is not null)
                 {
                     // Complete -> Init hands the next orchestrator a stack it recognises.

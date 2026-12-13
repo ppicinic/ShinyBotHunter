@@ -66,12 +66,12 @@ namespace ShinyBotHunter.BotEvents
                                 shinyPokemon = persistPokemonData;
                                 shinyFound = true;
                             }
-                            Console.WriteLine($"SPID: {starter.Species}, PID: {starter.PID}");
+                            logger.LogInformation("SPID: {Species}, PID: {Pid}", starter.Species, starter.PID);
                         }
                         else
                         {
                             // probably don't need this. will be expected on a cancellation.
-                            Console.WriteLine($"ERROR: Cannot read pokemon data on starter data.");
+                            logger.LogInformation("ERROR: Cannot read pokemon data on starter data.");
                         }
                     }
                     await this.encounterService.AddEncounterAsync(pokemonData);

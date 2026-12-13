@@ -53,6 +53,7 @@ namespace ShinyBotHunter.Emulators.Dolphin
             int maxPlayPresses,
             int maxPromptPresses,
             TimeSpan transferTimeout,
+            ILogger logger,
             CancellationToken ct)
         {
             string Bytes() =>
@@ -60,19 +61,19 @@ namespace ShinyBotHunter.Emulators.Dolphin
 
             await PressUntilAsync("the Jirachi menu entry", DolphinPad.PadE, RightIntervalMs, maxRightPresses,
                 () => readByte(MenuCursor) == 2 && readByte(GiftActive) == 0, Bytes, press, ct);
-            Console.WriteLine($"Bonus Disc: on the Jirachi entry ({Bytes()})");
+            logger.LogInformation("Bonus Disc: on the Jirachi entry ({Bytes})", Bytes());
 
             await PressUntilAsync("the gift flow", DolphinPad.Cross, PlayIntervalMs, maxPlayPresses,
                 () => readByte(GiftActive) == 1, Bytes, press, ct);
-            Console.WriteLine($"Bonus Disc: gift flow started ({Bytes()})");
+            logger.LogInformation("Bonus Disc: gift flow started ({Bytes})", Bytes());
 
             await PressUntilAsync("the power prompt", DolphinPad.Cross, PromptIntervalMs, maxPromptPresses,
                 () => readByte(WaitingForPower) == 1, Bytes, press, ct);
-            Console.WriteLine($"Bonus Disc: power prompt ({Bytes()})");
+            logger.LogInformation("Bonus Disc: power prompt ({Bytes})", Bytes());
 
             DateTime before = File.GetLastWriteTimeUtc(gbaSavePath);
             await resetGba(ct);
-            Console.WriteLine("Bonus Disc: GBA reset posted, waiting for the transfer");
+            logger.LogInformation("Bonus Disc: GBA reset posted, waiting for the transfer");
 
             DateTime deadline = DateTime.UtcNow + transferTimeout;
             while (true)
@@ -85,7 +86,7 @@ namespace ShinyBotHunter.Emulators.Dolphin
                         + $".sav mtime {before:O} before the reset, {now:O} last; {Bytes()}.");
                 await Task.Delay(TransferPollMs, ct);
             }
-            Console.WriteLine($"Bonus Disc: transfer done ({Bytes()})");
+            logger.LogInformation("Bonus Disc: transfer done ({Bytes})", Bytes());
 
             await Task.Delay(SettleMs, ct);
         }

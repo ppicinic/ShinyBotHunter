@@ -266,7 +266,7 @@ namespace ShinyBotHunter.Service
             huntState.State.Push(EventState.Running);
             var huntEvent = new BotAndOrEvent { GameState = huntState };
             slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Wishmaker Jirachi: {args.GameName}", huntEvent.Bot?.GameFileName, removeWhenDone: true);
+            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Wishmaker Jirachi: {args.GameName}", args.GameName, removeWhenDone: true);
             return Task.FromResult(GetBotDashboardState());
         }
 
