@@ -12,7 +12,6 @@ namespace ShinyBotHunter.BotEvents
         private static readonly TimeSpan PressConfirm = TimeSpan.FromSeconds(1);
         private const int StartAttempts = 3;
         private const int CloseAttempts = 20;
-        // As the heal's press loop.
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
         // The return macro is one step and a turn, well under a second. A blocked step holds the direction forever, so
         // the macro is cleared once nothing has changed for this long.

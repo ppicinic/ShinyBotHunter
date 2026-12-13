@@ -24,10 +24,9 @@ namespace ShinyBotHunter.BotEvents
         // Gap between a candidate poison event and the read that confirms it; the walk macro keeps running through it.
         private const int PoisonConfirmDelayMs = 250;
 
-        // How long a party read is retried before giving up on getting a plausible one.
         private static readonly TimeSpan PartyReadWindow = TimeSpan.FromMilliseconds(750);
 
-        // Gen 4's highest HP is 714 (Blissey at level 100); a read above this landed mid-rewrite.
+        // Gen 4's highest HP is 714 (Blissey at level 100), so a max HP above 999 means the read landed mid-rewrite.
         private const int MaxPossibleHp = 999;
 
         // The tile below the nurse's counter. Every HGSS center reuses one interior layout (*PC0101), so this tile
@@ -43,7 +42,6 @@ namespace ShinyBotHunter.BotEvents
 
         private const int MaxBlockedRetries = 3;
 
-        // A field script whose snapshot has not changed for this long parks the bot.
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
 
         // A warp wait whose screen and map id have not changed for this long parks the bot.
@@ -69,7 +67,6 @@ namespace ShinyBotHunter.BotEvents
             Sign,
             // "Repel's effect wore off..." stopped the walk mid-segment.
             RepelMessage,
-            // The macro finished with that message up.
             CompletedUnderRepelMessage,
             Trainer,
         }
@@ -430,7 +427,7 @@ namespace ShinyBotHunter.BotEvents
                     if (outcome == SegmentOutcome.PoisonEvent)
                     {
                         await ClearPoisonScriptAsync(state, logger, cancellationToken);
-                        // The member that resolved is fainted or cured now, so a new snapshot stops it tripping again.
+                        // The member that resolved is cured now, so a new snapshot stops it tripping the poll again.
                         partyAtStart = await ReadPartySnapshotAsync(state.Bot, cancellationToken);
                         continue;
                     }
@@ -754,8 +751,6 @@ namespace ShinyBotHunter.BotEvents
             var second = await ReadValidatedPartyWithRetriesAsync(bot, cancellationToken);
             if (first is null || second is null)
             {
-                // No poison event can fire this leg; a real faint still stops the walk when the battle check or the
-                // next segment's snapshot catches up.
                 logger.LogInformation("[Navigator] Party snapshot unavailable (reads kept coming back implausible); poison watch disabled for this leg");
                 return new PartySnapshot([], []);
             }
@@ -793,8 +788,8 @@ namespace ShinyBotHunter.BotEvents
             return new PartySnapshot(alive, poisoned);
         }
 
-        // A poison tick resolved: a member alive is at 0 HP, or a poisoned one is not (the game clears it when the tick
-        // is survived). Both put dialogue up; only poisoned members are watched, as nothing else clears it mid-walk.
+        // A poison tick resolved: a poisoned member is cured (the game cures it at 1 HP), which puts dialogue up. Only
+        // poisoned members are watched, as nothing else clears poison mid-walk.
         private static PoisonEvent? FindPoisonEvent(PokemonState party, PartySnapshot partyAtStart)
         {
             for (int i = 0; i < party.PartySize; i++)
@@ -849,7 +844,6 @@ namespace ShinyBotHunter.BotEvents
             }, confirmed => confirmed, null, null, cancellationToken, interval: TimeSpan.FromMilliseconds(FaintPollIntervalMs));
         }
 
-        // Throws after the stale time with neither the screen nor the map id changing.
         internal static async Task WaitForWarpAsync(IGameStateReader game, IOverworldReader overworld, Func<string, Task> press,
             IReadOnlyList<int> destMapIds, int? destX, int? destY, TimeSpan stale, ILogger logger, CancellationToken cancellationToken)
         {

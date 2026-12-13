@@ -13,7 +13,7 @@ namespace ShinyBotHunter.BotEvents
         private const int PromptPressAttempts = 3;
 
         // 1500 ms is twice the 0.7 s observed from Forget to the getter leaving 23, so a landed pair is not repeated;
-        // 8 attempts (about 15 s with the macro) cover a screen load of over 4x 165 frames.
+        // 8 attempts (about 15 s with the macro) cover a screen load of over 4x the old macro's 165-frame wait.
         private static readonly TimeSpan ForgetScreenPressConfirm = TimeSpan.FromMilliseconds(1500);
         private const int ForgetScreenPressAttempts = 8;
 
@@ -26,11 +26,12 @@ namespace ShinyBotHunter.BotEvents
         private static readonly TimeSpan EvolutionPressConfirm = TimeSpan.FromMilliseconds(1500);
         private const int EvolutionPressAttempts = 6;
 
-        // The getter state turns about 0.16 s before the question's printer exists (probe run 20261024-042051). Past
+        // The getter state turns about 0.16 s before the question's printer exists (hgss-state-reader.md). Past
         // this the wait falls through, so a question that printed between two polls does not hold the flow.
         private static readonly TimeSpan QuestionPrintStart = TimeSpan.FromSeconds(1);
 
-        // The getter's prompt states; the evolution scene's share 11, 13 and 21, so each wait names the battle screens.
+        // The getter's prompt states (hgss-state-reader.md, state table); the evolution scene's share 11, 13 and 21, so
+        // each wait names the battle screens.
         private const int StatBoxesPrompt = 11;
         private const int StatBoxesTotalsPrompt = 13;
         private const int ForgetAMovePrompt = 21;
@@ -87,8 +88,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 await EvolveAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
 
-                // Evolution keeps the level and moves, so evo.Pokemon is still right for the first move check. No fresh
-                // read: the "trying to learn a move" menu may already be up, and reads during that menu crash.
+                // Evolution keeps the level and moves, so evo.Pokemon is still right for the first move check.
                 var metadata = metadataService.GetPokemonMetadata(evo.EvolutionDetails.EvolveToId);
                 var newMoves = metadata.LevelUpMoves[state.GameFlavor]
                     .Where(x => x.Level == evo.Pokemon.Level || x.Level == 0).ToList();

@@ -63,7 +63,7 @@ Goal.cs 3
 GoalPresets.cs 3
 GoalPresetsTests.cs 3
 HeadbuttAvailabilityTests.cs 12
-HeadbuttEncounterEvent.cs 11
+HeadbuttEncounterEvent.cs 10
 HeadbuttEncounterEventTests.cs 7
 HeadbuttTrees.cs 7
 HeadbuttTreesTests.cs 8
@@ -110,7 +110,7 @@ MilestoneRows.cs 6
 MilestoneRowsTests.cs 23
 MultiShinyHunterEvent.cs 19
 MultiStarterHuntEvent.cs 74
-NavigatorEvent.cs 69
+NavigatorEvent.cs 63
 NavigatorEventTests.cs 50
 NoTarget.cs 4
 OrchestratorEvent.cs 86
