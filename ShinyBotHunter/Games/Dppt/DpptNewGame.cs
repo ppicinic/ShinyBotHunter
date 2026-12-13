@@ -89,12 +89,14 @@ namespace ShinyBotHunter.Games.Dppt
         private readonly string afterA;
         private readonly TimeSpan dropWindow;
         private readonly TimeSpan stale;
+        private readonly ILogger<DpptNewGame> logger;
 
-        public DpptNewGame(IBot bot, DpptPointerService addresses) : this(bot, addresses, DropWindow, Stale) { }
+        public DpptNewGame(IBot bot, DpptPointerService addresses, ILogger<DpptNewGame> logger) : this(bot, addresses, DropWindow, Stale, logger) { }
 
-        internal DpptNewGame(IBot bot, DpptPointerService addresses, TimeSpan dropWindow, TimeSpan stale)
+        internal DpptNewGame(IBot bot, DpptPointerService addresses, TimeSpan dropWindow, TimeSpan stale, ILogger<DpptNewGame> logger)
         {
             this.bot = bot;
+            this.logger = logger;
             this.dropWindow = dropWindow;
             this.stale = stale;
             afterA = addresses.NameScreenIgnoresAfterA == 0 ? "" : $"W.{addresses.NameScreenIgnoresAfterA + 5};";
@@ -142,7 +144,7 @@ namespace ShinyBotHunter.Games.Dppt
                     $"{bot.GameFileName}: {RivalToBedroom} ran; waited for free to move in the bedroom (map {Bedroom}); " +
                     $"the game stayed {timeout.Last}.", timeout);
             }
-            Console.WriteLine($"[NewGame] {bot.GameFileName}: free to move in the bedroom {since.Elapsed.TotalSeconds:F1} s after Rowan's first box.");
+            logger.LogInformation("[NewGame] {Handle}: free to move in the bedroom {Seconds:F1} s after Rowan's first box.", bot.GameFileName, since.Elapsed.TotalSeconds);
         }
 
         // The question before a yes/no is a macro (the page waits for a press, and B on the yes/no answers No, so the macro
@@ -234,7 +236,7 @@ namespace ShinyBotHunter.Games.Dppt
             bool pressed = false;
             var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
             {
-                if (pressed) Console.WriteLine($"[NewGame] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({at}); dropped, sent again.");
+                if (pressed) logger.LogWarning("[NewGame] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({At}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, at);
                 pressed = true;
                 bot.RunMacroString(press);
                 await bot.WaitForMacroAsync(ct);

@@ -22,6 +22,13 @@ namespace ShinyBotHunter.Service
         /// <summary>The actions array is fixed-size regardless of how many entries are in use.</summary>
         private const int ActionsLength = 10;
 
+        private readonly ILogger<RsStartMenuService> logger;
+
+        public RsStartMenuService(ILogger<RsStartMenuService> logger)
+        {
+            this.logger = logger;
+        }
+
         public record MenuState(int CursorPos, int Count, byte[] Actions)
         {
             /// <summary>Position of an action in display order, or -1 when the menu does not offer it.</summary>
@@ -106,7 +113,7 @@ namespace ShinyBotHunter.Service
             // StepsTo carries the validation and its diagnostic message; the movement itself is done
             // one verified step at a time below.
             RsStartMenuService.StepsTo(menu, saveMenuActionId);
-            Console.WriteLine($"[StartMenu] Start menu: {menu.Describe()}; SAVE is at position {target}.");
+            logger.LogInformation("[StartMenu] Start menu: {Menu}; SAVE is at position {Target}.", menu.Describe(), target);
 
             await MoveCursorToAsync(bot, pointers, target, cancellationToken);
 

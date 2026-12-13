@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 
@@ -105,7 +106,7 @@ namespace ShinyBotHunter.Tests
             // so the cursor and count bytes are not observed here.
             var memory = new FakeMemoryClient();
 
-            await new RsStartMenuService().ReadAsync(memory, new RsPointerService());
+            await new RsStartMenuService(NullLogger<RsStartMenuService>.Instance).ReadAsync(memory, new RsPointerService());
 
             Assert.Equal((0x0202E8FEu, 10), Assert.Single(memory.ByteReads));
         }

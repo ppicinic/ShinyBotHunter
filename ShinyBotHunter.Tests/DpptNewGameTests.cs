@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
@@ -134,7 +135,7 @@ namespace ShinyBotHunter.Tests
                 Pressed = game.Press,
                 State = game,
             };
-            return (new DpptNewGame(bot, table ?? DpptPointerService.Pt, Window, Stale), game);
+            return (new DpptNewGame(bot, table ?? DpptPointerService.Pt, Window, Stale, NullLogger<DpptNewGame>.Instance), game);
         }
 
         private static Task Play(DpptNewGame newGame, string trainer = "A", bool girl = false, string rival = "K")
@@ -330,7 +331,7 @@ namespace ShinyBotHunter.Tests
                 State = game,
             };
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => Play(new DpptNewGame(bot, DpptPointerService.Pt, Window, Stale)));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => Play(new DpptNewGame(bot, DpptPointerService.Pt, Window, Stale, NullLogger<DpptNewGame>.Instance)));
 
             Assert.Contains("the yes/no at intro state 73 is not on YES; nothing was pressed", stop.Message);
             Assert.Equal(73u, game.State);

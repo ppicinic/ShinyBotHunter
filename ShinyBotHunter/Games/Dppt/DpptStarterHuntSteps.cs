@@ -80,19 +80,24 @@ namespace ShinyBotHunter.Games.Dppt
         private readonly DpptPointerService addresses;
         private readonly StarterHuntEntry entry;
         private readonly StarterHuntConfig config;
+        private readonly ILogger<DpptStarterHuntSteps> logger;
+        private readonly ILogger<DpptNewGame> newGameLogger;
 
-        public DpptStarterHuntSteps(IBot bot, DpptPointerService addresses, StarterHuntEntry entry, StarterHuntConfig config)
+        public DpptStarterHuntSteps(IBot bot, DpptPointerService addresses, StarterHuntEntry entry, StarterHuntConfig config,
+            ILogger<DpptStarterHuntSteps> logger, ILogger<DpptNewGame> newGameLogger)
         {
             this.bot = bot;
             this.addresses = addresses;
             this.entry = entry;
             this.config = config;
+            this.logger = logger;
+            this.newGameLogger = newGameLogger;
         }
 
         public string ParkInstruction => "Play the battle and the scene after it until the game can be saved, then press Resume.";
 
         public Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken)
-            => MakeSaveAsync(new DpptNewGame(bot, addresses), DropWindow, NewGameStale, WalkStale, FirstSaveStale, cancellationToken);
+            => MakeSaveAsync(new DpptNewGame(bot, addresses, newGameLogger), DropWindow, NewGameStale, WalkStale, FirstSaveStale, cancellationToken);
 
         /// <summary>
         /// FR-8 and FR-9, from the read that answers after power-on with no save: the title, the intro to the bedroom (with
@@ -109,7 +114,7 @@ namespace ShinyBotHunter.Games.Dppt
             await IntroOnTopAsync(stale, cancellationToken);
             await intro.PlayToBedroomAsync(entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!, cancellationToken);
             await SaveFromBedroomAsync(dropWindow, stale, walkStale, saveStale, cancellationToken);
-            Console.WriteLine($"[StarterHunt] {bot.GameFileName}: new save made {since.Elapsed.TotalSeconds:F1} s after the title.");
+            logger.LogInformation("[StarterHunt] {Handle}: new save made {Seconds:F1} s after the title.", bot.GameFileName, since.Elapsed.TotalSeconds);
         }
 
         /// <summary>From free to move in the bedroom: fast text, the walk to the anchor tile, the first save.</summary>
@@ -256,7 +261,7 @@ namespace ShinyBotHunter.Games.Dppt
             (uint State, int Cursor, byte TextSpeed)? seen = null;
             var (matched, last) = await GameStateWait.TryPressUntilAsync(() => OptionsAsync(cancellationToken), async () =>
             {
-                if (pressed) Console.WriteLine($"[StarterHunt] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({ShowOptions(seen)}); dropped, sent again.");
+                if (pressed) logger.LogWarning("[StarterHunt] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({Options}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, ShowOptions(seen));
                 pressed = true;
                 bot.RunMacroString(press);
                 await bot.WaitForMacroAsync(cancellationToken);
@@ -330,9 +335,9 @@ namespace ShinyBotHunter.Games.Dppt
                             $"{copy}: the continue missed the anchor tile {anchorTile} {MissedContinues} times in a row; " +
                             $"the game stayed {timeout.Last}.", timeout);
                     }
-                    Console.WriteLine(
-                        $"[StarterHunt] {copy}: the continue missed the anchor tile {anchorTile}; the game stayed {timeout.Last}. " +
-                        $"Soft reset {miss} of {MissedContinues - 1}.");
+                    logger.LogWarning(
+                        "[StarterHunt] {Handle}: the continue missed the anchor tile {AnchorTile}; the game stayed {Last}. " +
+                        "Soft reset {Miss} of {Resets}.", copy, anchorTile, timeout.Last, miss, MissedContinues - 1);
                     await SoftResetAsync(cancellationToken);
                 }
             }
@@ -376,9 +381,9 @@ namespace ShinyBotHunter.Games.Dppt
             }
             TimeSpan atOut = sinceContinue.Elapsed;
 
-            Console.WriteLine(
-                $"[StarterHunt] {copy}: {entry.Starter} anchor {atAnchor.TotalSeconds:F1} s, given {atGiven.TotalSeconds:F1} s, " +
-                $"out {atOut.TotalSeconds:F1} s after the continue.");
+            logger.LogInformation(
+                "[StarterHunt] {Handle}: {Starter} anchor {Anchor:F1} s, given {Given:F1} s, " +
+                "out {Out:F1} s after the continue.", copy, entry.Starter, atAnchor.TotalSeconds, atGiven.TotalSeconds, atOut.TotalSeconds);
             return true;
         }
 
@@ -428,7 +433,7 @@ namespace ShinyBotHunter.Games.Dppt
             GameSnapshot s = await bot.State.ReadAsync(cancellationToken);
             if (s.Screen != GameScreen.FieldFree)
             {
-                Console.WriteLine($"[StarterHunt] {copy}: Resume refused; the game is {s}.");
+                logger.LogWarning("[StarterHunt] {Handle}: Resume refused; the game is {Snapshot}.", copy, s);
                 throw new InvalidOperationException("Finish the battle and the scene after it, then press Resume.");
             }
 
@@ -474,7 +479,7 @@ namespace ShinyBotHunter.Games.Dppt
                     $"{copy}: the save counters did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
                     "The shiny is still on the emulator; save it by hand before closing anything.");
             }
-            Console.WriteLine($"[StarterHunt] {copy}: saved, save counters {before} -> {after}.");
+            logger.LogInformation("[StarterHunt] {Handle}: saved, save counters {Before} -> {After}.", copy, before, after);
         }
 
         /// <summary>

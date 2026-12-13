@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -32,7 +33,7 @@ namespace ShinyBotHunter.Tests
             var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
             var bot = makeBot?.Invoke(profile) ?? new FakeBot(Task.CompletedTask, profile);
             var entry = new StarterHuntEntry("copy", "Treecko", "copy", false, "phase");
-            return (new RsStarterHuntSteps(bot, entry, config, new RsStartMenuService()), bot);
+            return (new RsStarterHuntSteps(bot, entry, config, new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), NullLogger<RsStarterHuntSteps>.Instance), bot);
         }
 
         [Fact]
@@ -206,7 +207,7 @@ namespace ShinyBotHunter.Tests
             string? stop;
             try
             {
-                stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
+                stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService(NullLogger<RsStartMenuService>.Instance)).BuildServiceProvider(), bot);
             }
             finally
             {
@@ -219,7 +220,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task<string?> SaveAsync(FakeBot bot, StarterHuntConfig config, string saveRamFile) => RsStarterHuntSteps.SaveAsync(bot,
-            new RsStartMenuService(), (RsPointerService)bot.Profile.Addresses(null, 1), config, saveRamFile,
+            new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), (RsPointerService)bot.Profile.Addresses(null, 1), config, saveRamFile,
             TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100), CancellationToken.None);
 
         [Fact]
@@ -393,7 +394,7 @@ namespace ShinyBotHunter.Tests
             var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), bizHawkDirectory: dir);
             var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free };
 
-            string? stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService()).BuildServiceProvider(), bot);
+            string? stop = await profile.SaveGame!(new ServiceCollection().AddSingleton(new RsStartMenuService(NullLogger<RsStartMenuService>.Instance)).BuildServiceProvider(), bot);
 
             Assert.Equal($"No save file at {Path.Combine(dir, "GBA", "SaveRAM", "fake.nds.SaveRAM")}, so nothing was pressed.", stop);
             Assert.Empty(pressed);
