@@ -25,7 +25,6 @@
     "backend R1 ShinyBotHunter/Emulators/Dolphin/DolphinLauncher.cs": 2,
     "backend R1 ShinyBotHunter/Emulators/Dolphin/DolphinPad.cs": 1,
     "backend R1 ShinyBotHunter/Games/GameStateWait.cs": 2,
-    "backend R1 ShinyBotHunter/Service/BotService.cs": 1,
     "backend R1 ShinyBotHunter/Service/PokemonStateReader.cs": 2,
     "backend R1 ShinyBotHunter/Service/RsStartMenuService.cs": 1,
     "backend R2 ShinyBotHunter/Bot/Bot.cs": 4,
