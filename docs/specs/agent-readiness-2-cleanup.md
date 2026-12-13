@@ -245,6 +245,25 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
   The line on the console and in the file (values illustrative; the shape is the one `LoggingTests` reads):
   `{"Timestamp":"2026-12-13T14:02:11.402-05:00","EventId":0,"LogLevel":"Information","Category":"ShinyBotHunter.BotEvents.HeadbuttEncounterEvent","Message":"[Headbutt] start=script 963 presses=4 end=battle return=True","State":{"Script":963,"Presses":4,"End":"battle","Return":true,"{OriginalFormat}":"[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}"},"Scopes":[{"Message":"Headbutt: Route 32 on HeartGold 2 (HGSS)","event":"Headbutt: Route 32","emulator":"HeartGold 2","flavor":"HGSS","{OriginalFormat}":"{event} on {emulator} ({flavor})"}]}`
 
+### 2.7b done (#986)
+
+- **Counts.** RS0030 reported 373 R5 sites on the feature tip before the task (372 `Console.Write*` lines and `Startup.cs`'s `Console.ReadLine`). 306 converted to `ILogger` in PRs 987 to 994; no line was reworded, and a line that printed only an exception got its class's `[Tag]` (or the class name) as its message (ruling 8). 67 stay on `Console`, in 11 files:
+  - the generators under `Scripts/`, 60 sites: `PokeApiParser.cs` 23, `Maps/RsMapProcessor.cs` 11, `Milestones/RsMilestoneProcessor.cs` 11, `Milestones/HgssMilestoneProcessor.cs` 8, `Maps/MatrixProcessor.cs` 3, `Maps/GraphProcessor.cs` 2, `Maps/MapProcessor.cs` 1, `Maps/GraphService.cs` 1. `SetupCommands` runs them before the host and logging exist, and their progress output is the result.
+  - `Tools/SetupCommands.cs`, 4: usage lines on stderr for a command-line tool.
+  - `Pathfinding/MapService.cs`, 2 ("Load maps", "Loaded N into memory"): it runs inside the generators, which have no logger to give it, and a constructor logger would change 17 constructions in 6 test files.
+  - `Startup.cs`, 1: `Console.ReadLine`, the operator's `end`; input, not a log line.
+- **The level rule, as settled** (plan; rulings 7 and 8; PRs 987, 988, 991 and 992). The first that matches decides:
+  1. **Error:** the line carries an exception and the event ends or the request fails: a crash, a fault that ends the event, a log-and-rethrow whose rethrow ends the event or fails the request.
+  2. **Warning:** the bot parks or stops because something went wrong; a stale-timeout; a resend or retry (`; dropped, sent again`, "retrying"); an exception after which the code carries on (a tolerated read, a retry, a park, a log-and-rethrow a caller catches). A park keeps its exception attached (`LogWarning(ex, ...)`).
+  3. **Information:** everything else, including a park because the hunt found what it was looking for (a shiny found and parked for the operator, a wave stopped because its shiny was found).
+- **"R5 is an error" means per-file keys.** The ratchet keys R5 per file (`backend R5 <file>`), as R1 and R2; the baseline names only the 11 kept files, so a `Console` use in any other file fails `ci-local`. RS0030 as `error` in `.editorconfig` waits for R2 in Phase 3 (see "How a rule becomes an error"). The `BannedSymbols.txt` message says what is true now: a `Console` line carries no level, event, emulator or flavor and does not reach the log files.
+- **Deviations from the plan row, for the plan session's review.**
+  - The plan's R5 allowed list reads `Generators/`, `Program.cs`; the kept files are the 11 above (ruling 5).
+  - The PRs merged strictly in order, in pairs (ruling 3): P1; P2+P3; P4+P5; P6+P7; P8+P9; P10+P11; P12+P13; P14; P15.
+  - `BotEventRunner.StartEvent` takes the emulator name as a `string?` parameter, so the runner takes no reference to `ILauncher` (R19; PR 987).
+  - The JSON formatter writes with the relaxed encoder, so `'`, `<`, `>`, `&` and non-ASCII characters show as logged (PR 988 review; see 2.7a).
+  - QA reads a converted line's level and exception through helpers: `backendEntries` (`driver.ts`, from 2.7a) yields JSON entries with `LogLevel` and `Exception`; `crashLine` (`static.ts`) finds a crash or an unhandled `GameStateTimeoutException`, not counting a Warning park's exception; `expectResumeStayed` (`rs-training.ts`) matches the n-th Resume park's `Exception` (PRs 993 and 994).
+
 ## QA shared helpers (2.8)
 
 - **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
@@ -265,6 +284,12 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - `hgss-wild-catch-resume` resent one touch in nine runs (the Poké Balls pocket, HeartGold): the whole read was unchanged 1 s after the touch, so the press was dropped, not doubled. The pocket's gate (bag input state 1) reads ready slightly before the pocket takes touches. QA code only; the gate is tightened if a resend shows again.
 
 - A backend built in a new worktree path raises a Windows Firewall prompt that holds the foreground and blocks the hotkey scenarios; coders do not run the emulator from worktrees, and the orchestrator runs scenarios from the main checkout. No run is owed behind it: the start-menu-open variants (PR 975) and `hgss-route33` for PR 966 passed on `e7b2cff`.
+
+- The six log-and-rethrow catches log the exception and rethrow it, so it shows again in the runner's crash line; rule 10 would delete the log line, a behaviour change left out of 2.7b: `BotEvents/BattleOrchestratorEvent.cs:451`, `Service/DiscordBotService.cs:192` and `:347`, `Service/ElectronHub.cs:33`, `Service/NotificationService.cs:37`, `Service/SmogonDamageService.cs:129`.
+- `Service/DiscordBotService.cs:280`, the existing shutdown-drop line (`dropping message: {Message}`), names a placeholder `Message`, which the JSON formatter also writes as the entry's `Message` key.
+- The starter hunt's Resume path (`BotService.ResumeAsync` pushing `Resume` into the running hunt) runs with no logging scope: its lines carry no `event`, `emulator` or `flavor`.
+- A starter wave's losing emulators log their close lines outside the `emulator` scope: `MultiStarterHuntEvent.RunOneAsync` opens the scope inside its `try`, after `BuildGameContext`, which can throw there, so the `catch` and `finally` lines have only the event's scope.
+- The headbutt scenarios have had no emulator run since the #983 reader change.
 
 ## Carried to Phase 3
 
@@ -337,3 +362,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #982 (task 2.7a): JSON console logging in both modes and dated files in Production (`LogMode`, `LogDirectory`); "Logging ledger" added with the flush, the 2.7b convention and its example; Production keeping the console recorded as a deviation from the plan row; a failed file append reports once and does not throw (PR 984 review).
 
 - 2026-12-13: #983 (2.8): one `backendLog` reader in `driver.ts` for plain and JSON console lines; "QA shared helpers (2.8)" added.
+
+- 2026-12-13: #986 (task 2.7b) done: 306 `Console` lines to `ILogger` in PRs 987 to 994, 67 kept in 11 files; R5 keyed per file in the ratchet; the level rule settled in one place; the deviations and five follow-ups added under "Open".

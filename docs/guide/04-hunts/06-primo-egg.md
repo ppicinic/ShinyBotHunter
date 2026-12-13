@@ -101,7 +101,7 @@ A Static Encounter with `Slugma (Primo's egg)` can be a step of a [plan](01-wild
 - **It waits for you** when the shiny's save does not go through, as below.
 - **It gives up with a message**, as listed below.
 
-These messages show in the backend's window, as `[BotService] Event '<name>' crashed` followed by the message; on the dashboard the emulator goes idle with **Run** offered again. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The refusals at **Run** are the exception: they show on the dashboard when you press **Run**.
+These messages show in the backend's window, as `[BotService] Event '<name>' crashed`, with the message in that line's `Exception` field; on the dashboard the emulator goes idle with **Run** offered again. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The refusals at **Run** are the exception: they show on the dashboard when you press **Run**.
 
 ### When the shiny's save fails
 

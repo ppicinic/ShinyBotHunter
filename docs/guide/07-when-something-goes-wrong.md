@@ -180,7 +180,7 @@ This is the case where Dolphin is not connected to the bot's virtual controller.
 
 If another program holds the port:
 
-- **You see:** in the backend's window, `[BotService] Event '<name>' crashed` followed by a `System.Net.Sockets.SocketException`, when the Jirachi hunt reaches the disc.
+- **You see:** in the backend's window, `[BotService] Event '<name>' crashed`, with a `System.Net.Sockets.SocketException` in that line's `Exception` field, when the Jirachi hunt reaches the disc.
 - **It means:** another program holds UDP port 26760.
 - **Do:**
   1. In a terminal, run `netstat -ano -p udp | findstr :26760`. The last number on the line it prints is the program's process id.
