@@ -136,6 +136,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 950 | #947 part B | `rs-starter` | pass, 8.1 min; creating to created 279 s (303 s before #947) | `SaveAfterShinyAsync` by unit tests only (#948) |
 | 954 | #952 part A | `rs-wild-catch-resume`, `rs-wild-catch-box` | pass, 2.2 and 2.3 min on `7ee0b95` (baseline 2.3) | |
 | 956 | #955 | `hgss-wild-catch-resume` `hg` ×3, `ss` ×3 (new) | all pass, 2.8 to 3.3 min | |
+| 958 | #952 part B | `hgss-wild-catch-resume` (hg, ss), `hgss-milestone-complete`, `hgss-static-shiny`, `hgss-primo-egg-shiny`, `rs-wild-catch-resume`, `rs-wild-catch-box` | all pass on `21694f0`; the gated save's waits are in the backend log on both versions | |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -231,3 +232,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: PR 956 merged (#955 closed): `hgss-wild-catch-resume` passes on HeartGold and SoulSilver; #952 part B's hold lifted.
 - 2026-12-12: the HGSS write time and a B during the write read on the emulator; ledger line added.
 - 2026-12-12: #952 PR B gates the HGSS catch save (`HgssStaticStart.SaveAsync` from `HgssProfile`) and deletes the shared `Task.Delay(1000)` in `CheckForCatchAsync`; R1 at 82 in 23 files; the R2 site in `HgssProfile.cs` gone.
+- 2026-12-12: PR 958 merged (#952 closed) and its runs recorded; R1 at 82 in 23 files; `ci-local` passes on `e0d9995`.
