@@ -3,7 +3,7 @@ import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, type ElectronApplication, type Page } from '@playwright/test'
-import { localStoreHosts } from './local-stores'
+import { localStoreHosts, localStores } from './local-stores'
 
 export const repoDir = path.resolve(__dirname, '..', '..')
 export const dashboardDir = path.join(repoDir, 'PokemonDashboard')
@@ -119,27 +119,16 @@ export const dashboardState = async (): Promise<any> => (await (await fetch(`${A
 let settingsRead: ReturnType<typeof settings> | null = null
 export function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
   if (settingsRead) return settingsRead
-  localStoreHosts()
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const value = (key: string): string => {
-    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-    if (secret) return secret.slice(key.length + 3).trim()
-    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
-    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-    return json[1].trim()
-  }
-  const conn = value('ConnectionStrings:DefaultConnection')
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
+  const stores = localStores()
+  const { host, port, database, user, password } = stores.pg
   settingsRead = {
     pg: {
-      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key))),
+      PGTZ: 'UTC', PGHOST: host, PGPORT: port ?? '5432', PGDATABASE: database, PGUSER: user, PGPASSWORD: password
     },
-    discordToken: value('ApplicationSettings:DiscordToken'),
-    channel: value('ApplicationSettings:ShinyLogChannel'),
-    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
+    discordToken: stores.value('ApplicationSettings', 'DiscordToken'),
+    channel: stores.value('ApplicationSettings', 'ShinyLogChannel'),
+    mongoUri: stores.mongoUri
   }
   return settingsRead
 }
@@ -148,7 +137,7 @@ const PSQL_PATHS = ['C:\\Tools\\pgsql\\bin\\psql.exe', 'C:\\Program Files\\Postg
 export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
   const exe = PSQL_PATHS.find((p) => fs.existsSync(p))
   if (!exe) throw new Error(`no psql at ${PSQL_PATHS.join(' or ')}`)
-  const res = spawnSync(exe, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
+  const res = spawnSync(exe, ['-X', '-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
   if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
   return res.stdout.split(/\r?\n/).filter((l) => l !== '')
 }
@@ -156,7 +145,8 @@ export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 export function mongo(script: string): any {
   const { mongoUri } = settings()
-  const res = spawnSync(MONGOSH, [mongoUri, '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8' })
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^MONGO/i.test(key)))
+  const res = spawnSync(MONGOSH, [mongoUri, '--norc', '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8', env })
   if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
   return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
 }
