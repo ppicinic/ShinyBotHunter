@@ -14,12 +14,8 @@ namespace ShinyBotHunter.Service
         public PokemonData?[][] BoxPokemon { get; set; } = [];
         public int PartySize { get; set; }
 
-        /// <summary>
-        /// Whether the box arrays were actually filled. GetPartyState leaves them empty, so a
-        /// box-inclusive query against a party-only state would scan no boxes and quietly answer "not present". For the catch check that reads as "the pokemon got away":
-        /// nothing is persisted, the milestone never completes, and the only repair is by hand. The
-        /// box-reading queries below therefore refuse to run rather than trusting the caller.
-        /// </summary>
+        // GetPartyState leaves the boxes empty, and a box query there would answer "not present", which the catch check
+        // reads as "got away", so box queries refuse instead.
         public bool BoxesLoaded { get; set; } = false;
 
         private void RequireBoxes(string caller)
@@ -114,13 +110,9 @@ namespace ShinyBotHunter.Service
             return frames < 1 ? 1 : frames;
         }
 
-        /// <summary>
-        /// Reads only the field party, leaving the box data empty. Use this when the boxes are not
-        /// needed -- the box read in GetPokemonState pulls 72KB and is far too slow for interactive use.
-        /// </summary>
+        // Party only: the box read in GetPokemonState pulls 72KB and is too slow for interactive use.
         public Task<PokemonState> GetPartyState(IBot bot) => GetPartyState(bot, bot.Profile, bot.Addresses);
 
-        /// <inheritdoc cref="GetPartyState(IBot)"/>
         public async Task<PokemonState> GetPartyState(IMemoryClient bot, GameProfile profile, IPointerService addresses)
         {
             PokemonState state = new PokemonState();
@@ -142,12 +134,8 @@ namespace ShinyBotHunter.Service
             return state;
         }
 
-        /// <summary>
-        /// Parses a block the emulator already validated. The emulator checked the same things the
-        /// parser reports as IsCorrupt, so a failure here means the two disagree -- worth surfacing
-        /// rather than silently retrying, since the likely cause is the validator's copy of the
-        /// crypto having drifted from the parser's.
-        /// </summary>
+        // The emulator checked what the parser reports as IsCorrupt, so a failure means the two disagree, likely the
+        // validator's crypto copy drifting from the parser's; surfaced, not retried.
         private PokemonData ParseValidated(byte[] block, string what, GameProfile profile)
         {
             var pokemon = profile.Parser.Parse(block);
@@ -162,7 +150,6 @@ namespace ShinyBotHunter.Service
 
         public Task<PokemonState> GetPokemonState(IBot bot) => GetPokemonState(bot, bot.Profile, bot.Addresses);
 
-        /// <inheritdoc cref="GetPokemonState(IBot)"/>
         public async Task<PokemonState> GetPokemonState(IMemoryClient bot, GameProfile profile, IPointerService addresses)
         {
             if (!profile.Capabilities.CanReadBoxes) throw new InvalidOperationException($"{profile.Flavor} does not declare CanReadBoxes; read the party with GetPartyState instead.");
@@ -180,11 +167,11 @@ namespace ShinyBotHunter.Service
             {
                 state.BoxPokemon[i] = new PokemonData?[boxCapacity];
             }
-            // Storage is an offset from the base the party read uses: the anchor itself when the party is Absolute (RS),
-            // otherwise the pointer the anchor holds (HGSS).
+            // Storage is an offset from the base the party read uses: the anchor itself when the party is Absolute
+            // (RS), otherwise the pointer the anchor holds (HGSS).
             async Task<uint> BoxBaseAsync() =>
                 (uint)((addresses.PartyAddressing == PartyAddressing.Absolute ? addresses.Anchor : await bot.ReadUIntAsync(addresses.Anchor)) + boxes.Storage);
-            //constantly polling is too slow. load the whole party data into memory
+            // Reading slot by slot is too slow, so the whole box data is read at once.
 
             bool[][] checkMap = new bool[boxCount][];
             for (int i = 0; i < boxCount; i++)
@@ -243,7 +230,6 @@ namespace ShinyBotHunter.Service
         public Task<PokemonBattleState?> GetPokemonBattleState(IBot bot, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
             => GetPokemonBattleState(bot, bot.Profile, bot.Addresses, logger, timeoutMs, ct);
 
-        /// <inheritdoc cref="GetPokemonBattleState(IBot, ILogger, int, CancellationToken)"/>
         public async Task<PokemonBattleState?> GetPokemonBattleState(IMemoryClient bot, GameProfile profile, IPointerService addresses, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
         {
             IPokemonParser parser = profile.Parser;
@@ -260,15 +246,12 @@ namespace ShinyBotHunter.Service
                     slotSize: PokemonBlockSize,
                     slotStride: PokemonBlockSize,
                     maxSlots: MaxPartySize,
-                    // Keeps this method's timeout contract: the emulator gives up after roughly the
-                    // same wall clock the old polling loop allowed.
                     maxRetryFrames: MillisecondsToFrames(timeoutMs),
                     ct: ct);
             }
             catch (PartyReadUnavailableException ex)
             {
-                // The battle party is only populated during a battle, so an unreadable one is an
-                // expected outcome here rather than a fault -- the caller polls.
+                // Populated only in battle, so an unreadable battle party is expected, not a fault: the caller polls.
                 logger.LogWarning(ex, "[PokemonStateReader] Battle party unavailable.");
                 return null;
             }
@@ -277,9 +260,8 @@ namespace ShinyBotHunter.Service
                 partyPokemon.Add(ParseValidated(block, $"battle party slot {partyPokemon.Count + 1}", profile));
             }
 
-            // The foe count and the foe block from app.setup (BattleSetup), anchor -> sub0 -> app ->
-            // setup, in one request. An enemy block that is not Ok (the app is gone or mid-write) is
-            // treated as a corrupt read.
+            // The foe count and foe block from app.setup (BattleSetup), anchor -> sub0 -> app -> setup, in one request.
+            // An enemy block that is not Ok (the app gone or mid-write) is a corrupt read.
             var hgss = (HgssPointerService)addresses;
             ChainBlockRequest[] foeBlocks =
             [

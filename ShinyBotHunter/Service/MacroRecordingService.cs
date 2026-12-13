@@ -8,13 +8,6 @@ namespace ShinyBotHunter.Service
 
     public record MacroRecordStatus(bool Recording, int RunCount, int FrameCount);
 
-    /// <summary>
-    /// Dev-only macro recorder. Puts an emulator into a mode where ApiHawk stops driving the joypad
-    /// and instead captures the human's per-frame input, then encodes the trace as macro YAML.
-    ///
-    /// Gated by <see cref="ApplicationSettings.EnableMacroRecording"/>; the controller enforces the
-    /// flag as well, so a stale dashboard cannot reach these calls.
-    /// </summary>
     public class MacroRecordingService
     {
         private readonly BotService botService;
@@ -32,8 +25,7 @@ namespace ShinyBotHunter.Service
         {
             IBot bot = ResolveBot(pos);
 
-            // Recording and a running event would fight over the joypad, and the recording would
-            // capture the bot's own macro input rather than the human's.
+            // A running event would fight over the joypad, and the recording would capture its input, not the human's.
             if (botService.HasRunningEvent(pos))
                 throw new InvalidOperationException($"Emulator {pos} is running an event. Cancel it before recording.");
 
@@ -48,8 +40,6 @@ namespace ShinyBotHunter.Service
             List<RecordedInputRun> runs = RecordedMacroEncoder.ParseRuns(raw);
 
             RecordedMacroEncoder encoder = new(settings.MacroRecordTapMaxFrames, settings.MacroRecordTouchSnapRadius);
-            // The flavor comes from the emulator being recorded, so recording on a GBA emulator emits
-            // `flavor: RS` rather than silently tagging every macro as HGSS.
             string yaml = encoder.Encode(runs, macroName, bot.GameFlavor);
 
             int frameCount = runs.Sum(r => r.Frames);
