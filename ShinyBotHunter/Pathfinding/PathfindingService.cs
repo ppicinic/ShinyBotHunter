@@ -863,7 +863,7 @@ namespace ShinyBotHunter.Pathfinding
             int val2 = direction == Direction.Up || direction == Direction.Down ? curY : curX;
             if (overshoot is not null && overshoot != direction)
             {
-                // The final step runs sideways to the overshoot: finish it, then step through in the overshoot's direction.
+                // The final step runs sideways to the overshoot: finish it, then step in the overshoot's direction.
                 if (!first)
                 {
                     sb.Append(";");

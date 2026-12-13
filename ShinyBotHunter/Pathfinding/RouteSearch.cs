@@ -24,7 +24,7 @@ namespace ShinyBotHunter.Pathfinding
         private readonly IPointerService addresses;
         private readonly GameFlavor flavor;
 
-        // Boulders: empty while the boulders stand where the data puts them, else two chars (x, y) per boulder in data order.
+        // Boulders: empty while they stand where the data puts them, else two chars (x, y) per boulder in data order.
         private readonly record struct State(int Map, int X, int Y, int Elevation, bool Surfing, string Boulders);
 
         private sealed record Node(State State, int Cost, Direction Direction, MoveAction Action, bool LiveTrigger, Node? Parent);
