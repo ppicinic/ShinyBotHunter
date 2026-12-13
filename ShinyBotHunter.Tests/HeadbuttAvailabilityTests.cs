@@ -19,10 +19,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Headbutt is offered only when a party member knows it (FR-3). The party blocks are four
-    /// little-endian move ids, which the stub parser reads back as Move1 to Move4.
-    /// </summary>
+    // The party blocks are four little-endian move ids, which the stub parser reads back as Move1 to Move4.
     public class HeadbuttAvailabilityTests
     {
         private sealed class MovesParser : IPokemonParser
@@ -71,7 +68,7 @@ namespace ShinyBotHunter.Tests
             // A start moves the follows-the-hunt card, so the provider needs an AdminService; nothing here watches it.
             var admin = new AdminService(_ => Task.CompletedTask, () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
-            // A start releases held phase counts, so the provider needs a PokemonPersistenceService; with no cache loaded it does nothing.
+            // A start releases held phase counts: the provider needs a PokemonPersistenceService, idle with no cache.
             var persistence = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
             var provider = new ServiceCollection().AddLogging().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
@@ -350,8 +347,8 @@ namespace ShinyBotHunter.Tests
 
             var result = await new BotController(service).StartAction(0, args);
 
-            // Chained reads no game file, so Start passes the guards (one party read) and returns; the chain then fails at once in
-            // OrchestratorEvent's constructor, since the stub provider has no PokemonMetadataService.
+            // Chained reads no game file, so Start passes the guards (one party read) and returns; the chain then fails
+            // at once in OrchestratorEvent's constructor, since the stub provider has no PokemonMetadataService.
             Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(1, bot.PartyReads);
             await service.CancelBotOrEventAsync(0);
