@@ -146,7 +146,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 List<WarpData> warpsToKeep = new List<WarpData>();
                 foreach(var warp in result[id])
                 {
-                    if (true)//result.ContainsKey(warp.header) && result[warp.header].Length > warp.anchor && result[warp.header][warp.anchor].anchor == warp.pos)
+                    if (true)
                     {
                         warpsToKeep.Add(warp);
                     }
@@ -301,10 +301,6 @@ namespace ShinyBotHunter.Scripts.Maps
                     }
                 }
             }
-            // total:      183
-            // cut:        48
-            // rock_smash: 106
-            // strength:   29
             if (objectData.ContainsKey(id))
             {
                 var objects = objectData[id];
@@ -387,18 +383,14 @@ namespace ShinyBotHunter.Scripts.Maps
             int rowCount = map.GetLength(0);
             int colCount = map.GetLength(1);
 
-            // 1. Process each row
             var rows = Enumerable.Range(0, rowCount).Select(i =>
             {
-                // 2. Format each byte as 0x followed by 2-digit hex (e.g., 0x0A)
                 var formattedCells = Enumerable.Range(0, colCount)
                     .Select(j => $"0x{map[i, j]:X2}");
 
-                // 3. Join cells with commas and wrap in brackets
                 return "  [" + string.Join(", ", formattedCells) + "]";
             });
 
-            // 4. Join rows with a comma and newline to form the JSON array
             string json = "[\n" + string.Join(",\n", rows) + "\n]";
             File.WriteAllText(Path.Combine(outputDir, "MapFiles", $"{id:D4}.json"), json);
 
@@ -408,8 +400,6 @@ namespace ShinyBotHunter.Scripts.Maps
         {
             using (FileStream fileStream = new FileStream(Path.Combine(outputDir, "maps.bin"), FileMode.Create))
             {
-                // Use GZipStream for compression. 
-                // CompressionLevel.Optimal gives the best balance of speed vs size.
                 using (GZipStream compressionStream = new GZipStream(fileStream, CompressionLevel.SmallestSize))
                 {
                     using (BinaryWriter writer = new BinaryWriter(compressionStream))
@@ -439,13 +429,4 @@ namespace ShinyBotHunter.Scripts.Maps
             }
         }
     }
-
-    /**
-     * 0x00 - free
-     * 0x01 - portal1 0x69 and 0x6E this is like doors and some gatehouses
-     * 0x02 - portal2
-     * 0x03 - grass
-     * 0x80 - blocked
-     * 
-     **/
 }
