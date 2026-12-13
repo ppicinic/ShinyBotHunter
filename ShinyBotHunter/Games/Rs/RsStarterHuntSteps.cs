@@ -1,5 +1,6 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
@@ -18,6 +19,7 @@ namespace ShinyBotHunter.Games.Rs
 
         internal static readonly TimeSpan SaveDeadline = TimeSpan.FromSeconds(40);
         internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan LaunchDeadline = TimeSpan.FromSeconds(35);
         private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
         private const int FlashSize = 131072;
 
@@ -83,12 +85,33 @@ namespace ShinyBotHunter.Games.Rs
             return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), cancellationToken);
         }
 
-        public async Task AfterLaunchAsync(CancellationToken cancellationToken)
+        public Task AfterLaunchAsync(CancellationToken cancellationToken) => AfterLaunchAsync(LaunchDeadline, cancellationToken);
+
+        internal async Task AfterLaunchAsync(TimeSpan deadline, CancellationToken cancellationToken)
         {
-            // Running, but mid-boot. The settle covers the rest of the intro before the first
-            // macro press, which is what the recorded timings assume.
-            await Task.Delay(config.LaunchSettleMs, cancellationToken);
+            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(cancellationToken), IntroTakesKeys,
+                stale: null, changed: null, cancellationToken, deadline);
+            if (!ready)
+            {
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: launched, but the intro did not start taking keys within {deadline.TotalSeconds:0} s; last seen {Describe(last)}. Nothing was pressed.");
+            }
         }
+
+        private async Task<(uint Callback2, bool Fading, int IntroFrames)> ReadIntroAsync(CancellationToken cancellationToken)
+        {
+            ChainBlockResult[] read = await bot.ReadChainBlocksAsync(
+                [new(pointers.Callback2, [], 4), new(pointers.PaletteFadeActive, [], 1), new(pointers.IntroFrameCounter, [], 4)],
+                ct: cancellationToken);
+            return (BitConverter.ToUInt32(read[0].Bytes), (read[1].Bytes[0] & 0x80) != 0, BitConverter.ToInt32(read[2].Bytes));
+        }
+
+        // Counter 0 and 1 are the one key read between the save load and the fade-in, before the screen the macros start on.
+        private bool IntroTakesKeys((uint Callback2, bool Fading, int IntroFrames) intro) =>
+            intro.Callback2 == pointers.IntroCallback2 && !intro.Fading && intro.IntroFrames >= 2;
+
+        private static string Describe((uint Callback2, bool Fading, int IntroFrames) intro) =>
+            $"callback2 0x{intro.Callback2:X8}, fade {(intro.Fading ? 1 : 0)}, intro counter {intro.IntroFrames}";
 
         public async Task SoftResetAsync(CancellationToken cancellationToken)
         {

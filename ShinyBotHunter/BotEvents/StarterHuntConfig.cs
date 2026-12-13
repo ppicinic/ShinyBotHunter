@@ -65,8 +65,6 @@ namespace ShinyBotHunter.BotEvents
         /// </summary>
         public int SaveTrainerIdRetries { get; set; } = 10;
 
-        /// <summary>Settle after the emulator responds, covering the rest of the boot.</summary>
-        public int LaunchSettleMs { get; set; } = 5000;
         public int SoftResetSettleMs { get; set; } = 4000;
 
         /// <summary>
@@ -127,7 +125,6 @@ namespace ShinyBotHunter.BotEvents
             Positive(PartyRetryFrames, nameof(PartyRetryFrames));
             Positive(BattleWaitTimeoutMs, nameof(BattleWaitTimeoutMs));
             Positive(BattlePollIntervalMs, nameof(BattlePollIntervalMs));
-            Positive(LaunchSettleMs, nameof(LaunchSettleMs));
             Positive(LaunchReadyTimeoutMs, nameof(LaunchReadyTimeoutMs));
             Positive(ConcurrentLaunches, nameof(ConcurrentLaunches));
             Positive(LaunchOrderDelayMs, nameof(LaunchOrderDelayMs));

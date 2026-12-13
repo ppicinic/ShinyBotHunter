@@ -47,9 +47,6 @@
   // second one adds no coverage the first did not already have.
   "SaveTrainerIdRetries": 10,
 
-  // Settle after it responds, covering the rest of the boot before the first press.
-  "LaunchSettleMs": 5000,
-
   // Settling time after a soft reset before the continue macro is sent.
   "SoftResetSettleMs": 4000,
 
