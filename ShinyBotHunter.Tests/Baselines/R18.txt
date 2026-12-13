@@ -1,5 +1,4 @@
 AdminService.cs 6
-Backfill.cs 1
 BattleOrchestratorEvent.cs 5
 BizHawkApiHawkLauncher.cs 4
 BizHawkCommandClient.cs 5
@@ -25,11 +24,8 @@ GameState.cs 4
 Gen3PokemonParserTests.cs 2
 Gen3SaveFile.cs 1
 Gen3SaveFileTests.cs 6
-Goal.cs 7
-GoalPresets.cs 1
 HeadbuttAvailabilityTests.cs 1
 HeadbuttEncounterEvent.cs 2
-HeadbuttTrees.cs 5
 HeadbuttTreesTests.cs 1
 HgssAnchorFinder.cs 3
 HgssEasyChatInput.cs 3
@@ -50,12 +46,9 @@ HuntPlanTests.cs 4
 ICommandClient.cs 2
 IElectronClient.cs 3
 LocationService.cs 1
-Milestone.cs 1
 MilestoneAnchorTests.cs 23
 MilestoneLocationTests.cs 3
-MilestonePicker.cs 4
 MilestonePickerTests.cs 6
-MilestoneRows.cs 5
 MilestoneRowsTests.cs 6
 MultiShinyHunterEvent.cs 1
 MultiStarterHuntEvent.cs 5
@@ -75,7 +68,6 @@ PokemonStateReader.cs 1
 PokemonStateReaderTests.cs 1
 RateInputs.cs 2
 RomInfoService.cs 2
-RouteSearch.cs 16
 RouteSearchTests.cs 10
 RsBattleEvent.cs 18
 RsBattleEventTests.cs 3
@@ -88,7 +80,6 @@ RsPickupTakeEventTests.cs 2
 RsPointerService.cs 2
 RsPointerServiceTests.cs 1
 RsProfile.cs 1
-RsRates.cs 1
 RsStartMenuService.cs 3
 RsStarterHuntSteps.cs 2
 RsStateReader.cs 2
