@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -110,7 +111,7 @@ namespace ShinyBotHunter.Tests
                 (state.StartMapId, state.StartX, state.StartY) = s;
             }
             state.State.Push(top);
-            walk = new Walk { Bot = bot, State = state, Event = new RsNavigatorEvent(new PokemonStateReader()) { SegmentStale = stale ?? TimeSpan.FromSeconds(20) } };
+            walk = new Walk { Bot = bot, State = state, Event = new RsNavigatorEvent(new PokemonStateReader(), NullLogger<RsNavigatorEvent>.Instance) { SegmentStale = stale ?? TimeSpan.FromSeconds(20) } };
             return walk;
         }
 
@@ -463,7 +464,7 @@ namespace ShinyBotHunter.Tests
             };
             GameState state = new() { Bot = bot, Profile = bot.Profile };
             state.State.Push(EventState.HealAtPokemonCenter);
-            visit = new NurseVisit { Bot = bot, State = state, Event = new RsNavigatorEvent(new PokemonStateReader()) { NurseStale = stale ?? TimeSpan.FromSeconds(10) } };
+            visit = new NurseVisit { Bot = bot, State = state, Event = new RsNavigatorEvent(new PokemonStateReader(), NullLogger<RsNavigatorEvent>.Instance) { NurseStale = stale ?? TimeSpan.FromSeconds(10) } };
             return visit;
         }
 

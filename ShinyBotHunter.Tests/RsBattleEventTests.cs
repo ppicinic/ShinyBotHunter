@@ -250,6 +250,7 @@ namespace ShinyBotHunter.Tests
             public Func<PokemonBattleState, int> PickMove { get; set; } = _ => throw new InvalidOperationException("pickMove called");
             public Func<int, PokemonMoveMetadata> MoveMetadata { get; set; } = _ => throw new InvalidOperationException("moveMetadata called");
             public Func<PokemonData, PokemonLevelUpMoveMetadata, Task<int>> DecideMove { get; set; } = (_, _) => throw new InvalidOperationException("decideMove called");
+            public RecordingLogger<RsBattleEvent> Logger { get; } = new();
 
             // afterHandOff defaults to battleStart.
             public Task<string?> RunAsync(TimeSpan? battleStart = null, TimeSpan? stale = null, TimeSpan? checksum = null, TimeSpan? cursorWait = null,
@@ -260,7 +261,7 @@ namespace ShinyBotHunter.Tests
                     s => { StopMessages.Add(s); return Task.CompletedTask; },
                     raw => { Analysed.Add(raw); return Verdict; },
                     PickMove, MoveMetadata, DecideMove,
-                    battleStart ?? Long, battleStart ?? Long, stale ?? Long, checksum ?? Long, cursorWait ?? Long, ct);
+                    battleStart ?? Long, battleStart ?? Long, stale ?? Long, checksum ?? Long, cursorWait ?? Long, Logger, ct);
         }
 
         // The records come from the queue, the last repeating; the lead's HP by the reader's stage; the counter from its queue;
@@ -657,7 +658,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Start(new PressedReader([Locked]), trainer: read);
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync(battleStart: Short));
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync(battleStart: Short));
 
             Assert.Equal(RsBattleEvent.NotWild, stop);
             Assert.Contains($"[RsBattle] lock handed over: not a trainer (lock {read.Lock}, battle bit {read.InBattle >> 1}, "
@@ -786,18 +787,8 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Start(Fled(), target: new ShinyTarget(), enemies: [Shiny]);
             battle.Verdict = new(false, "PID-IV mismatch");
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            string? stop;
-            try
-            {
-                stop = await battle.RunAsync();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            string? stop = null;
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Null(stop);
             Assert.Equal(Shiny, Assert.Single(battle.Analysed));
@@ -809,9 +800,9 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.BattleComplete], battle.State.State);
             // Five presses: BattleCursorToRun is Right and Down.
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
-            Assert.Contains("[RsBattle] legality FAIL", log.ToString());
-            Assert.Contains("logged as not shiny", log.ToString());
-            Assert.Contains("PID-IV mismatch", log.ToString());
+            Assert.Contains("[RsBattle] legality FAIL", log);
+            Assert.Contains("logged as not shiny", log);
+            Assert.Contains("PID-IV mismatch", log);
         }
 
         [Fact]
@@ -847,21 +838,11 @@ namespace ShinyBotHunter.Tests
         public async Task BattleFramesAreTheCounterDifference()
         {
             Battle battle = Start(Fled(), counter: [1000, 1692]);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await battle.RunAsync();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            string log = await CaptureAsync(battle, () => battle.RunAsync());
 
-            Assert.Contains("[RsBattle] battle over: 692 frames from the battle bit", log.ToString());
+            Assert.Contains("[RsBattle] battle over: 692 frames from the battle bit", log);
             // A, Right, Down, A on RUN, A: BattleCursorToRun is two presses.
-            Assert.Contains("5 presses, 1 on RUN", log.ToString());
+            Assert.Contains("5 presses, 1 on RUN", log);
         }
 
         [Fact]
@@ -872,6 +853,7 @@ namespace ShinyBotHunter.Tests
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
                 .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
+                .AddLogging()
                 .BuildServiceProvider();
 
             Assert.IsType<RsBattleEvent>(RsProfile.Create(new PokemonMetadataService(null!), new Pathfinding.MapService(new Dictionary<int, Pathfinding.Map>())).CreateBattleEvent!(provider));
@@ -885,6 +867,7 @@ namespace ShinyBotHunter.Tests
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
                 .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
+                .AddLogging()
                 .AddSingleton<SmogonDamageService>(_ => { built++; throw new InvalidOperationException("the calculator was built"); })
                 .AddSingleton<DiscordBotService>(_ => { built++; throw new InvalidOperationException("Discord was built"); })
                 .BuildServiceProvider();
@@ -976,20 +959,10 @@ namespace ShinyBotHunter.Tests
             return battle;
         }
 
-        private static async Task<string> CaptureAsync(Func<Task> run)
+        private static async Task<string> CaptureAsync(Battle battle, Func<Task> run)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await run();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
-            return log.ToString();
+            await run();
+            return string.Concat(battle.Logger.Entries.Select(e => e.Message + Environment.NewLine));
         }
 
         [Fact]
@@ -999,7 +972,7 @@ namespace ShinyBotHunter.Tests
             List<PokemonBattleState> picked = [];
             battle.PickMove = p => { picked.Add(p); return 3; };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             // A only at the menu cursor 0 (Fight) and at the list cursor 3 (Move3).
             Assert.Equal(["Advance", "Fight", "Right", "Down", "Move3", "Advance"], battle.Presses);
@@ -1124,7 +1097,7 @@ namespace ShinyBotHunter.Tests
             // Page 1 is read twice after its A before page 2: the second A waits for page 2.
             Battle battle = Train(Won([Message(), Turn, Box(1)], [Box(1), Box(1), Box(2)], [Box(2), Turn, Free]));
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Box1", "Box2"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1158,7 +1131,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Box1", "Box2", "Box1", "Box2", "Advance", "No", "StopYes"], battle.Presses);
             IReadOnlyList<ChainBlockRequest> prompt = Assert.Single(battle.Requests, r => r.Any(b => b.Anchor == MoveToLearn));
@@ -1206,7 +1179,7 @@ namespace ShinyBotHunter.Tests
             List<PokemonLevelUpMoveMetadata> offered = [];
             battle.DecideMove = (_, m) => { offered.Add(m); return Task.FromResult(slot); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Yes", .. Enumerable.Repeat("ForgetDown", slot), $"Forget{slot}", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1226,7 +1199,7 @@ namespace ShinyBotHunter.Tests
                 [Prompt(10), Turn, Message()], [Message(), Turn, Free]));
             battle.DecideMove = Answer(-1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "No", "StopYes", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] B at Delete a move?", log);
@@ -1258,7 +1231,7 @@ namespace ShinyBotHunter.Tests
             using CancellationTokenSource cancel = new();
             battle.DecideMove = (_, _) => { cancel.CancelAfter(TimeSpan.FromMilliseconds(300)); return never.Task; };
 
-            string log = await CaptureAsync(() => Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cancel.Token)));
+            string log = await CaptureAsync(battle, () => Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cancel.Token)));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] asking Discord: slot 0  learning move117 (117); nothing is pressed until the answer", log);
@@ -1270,7 +1243,7 @@ namespace ShinyBotHunter.Tests
             Battle train = Train(FightStages(0), party: [Fighter(), Fighter(pid: 0x78)]);
             Battle flee = Start(Fled());
 
-            string log = await CaptureAsync(async () =>
+            string log = await CaptureAsync(train, async () =>
             {
                 Assert.Null(await train.RunAsync());
                 Assert.Null(await flee.RunAsync());
@@ -1370,7 +1343,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Train(TrainFleeStages(), party: [Fighter(hp: 6)]);
             battle.PickMove = _ => throw new InvalidOperationException("pickMove called");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: lead HP 6/25 is too low", log);
@@ -1384,7 +1357,7 @@ namespace ShinyBotHunter.Tests
             battle.MoveMetadata = id => id == 45 ? new PokemonMoveMetadata { Id = 45, Name = "Growl", DamageClass = "status" } : Damaging(id);
             battle.PickMove = _ => throw new InvalidOperationException("pickMove called");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: no damaging PP", log);
@@ -1395,7 +1368,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Train(TrainFleeStages(), slot: -1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: the picker found no move", log);
@@ -1419,7 +1392,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Train(FightStages(0), target: new ShinyTarget(), enemies: [Shiny]);
             battle.Verdict = new(false, "PID-IV mismatch");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             PersistPokemonData logged = Assert.Single(battle.Logged);
             Assert.True(logged.LegalityFailed);
@@ -1482,7 +1455,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. WonPresses, "SceneText14", "SceneText21", "SceneText21", "SceneNo", "SceneStopYes", "SceneText14"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1515,7 +1488,7 @@ namespace ShinyBotHunter.Tests
                 party: [marshtomp]);
             battle.DecideMove = Answer(2);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. WonPresses, "SceneText14", "SceneText21", "SceneText21", "SceneYes", "ForgetDown", "ForgetDown", "Forget2",
                 "SceneText21", "SceneText21", "SceneText19", "SceneText20"], battle.Presses);
@@ -1604,7 +1577,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Switch(SwitchFight(1), 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             // Nothing between SHIFT and the next action menu.
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance"], battle.Presses);
@@ -1648,7 +1621,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Switch(SwitchFight(slot), slot);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Down", "ToPokemon", .. Enumerable.Repeat("PartyDown", slot), $"Slot{slot}", "Shift", "Fight", "Move0", "Advance"],
                 battle.Presses);
@@ -1687,7 +1660,7 @@ namespace ShinyBotHunter.Tests
                 [Message(BattleOutcome.Fled), Turn, Free],
             ], 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             string[] attempt = ["Down", "ToPokemon", "PartyDown", "Slot1", "Shift"];
             Assert.Equal(["Advance", .. attempt, .. attempt, .. attempt, "ToRun", "Confirm", "Advance"], battle.Presses);
@@ -1735,7 +1708,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Start(new PressedReader(TrainFleeStages()), mode: BattleMode.Battle, party: [Fighter(), Fighter(hp: 0, pid: 0x78)],
                 trainType: TrainType.Switch, switchSlot: 2);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1767,7 +1740,7 @@ namespace ShinyBotHunter.Tests
                 [Box(2, 1), Turn, Free],
             ]), 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance", "Box1", "Box2", "Box1", "Box2"], battle.Presses);
             int trainee = log.IndexOf("level-up box page 1 for slot 0", StringComparison.Ordinal);
@@ -1786,7 +1759,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance", "No", "StopYes"], battle.Presses);
             Assert.Contains($"[RsBattle] move prompt at {Prompt(5, 0)}", log);
@@ -1809,7 +1782,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Train(Won([Message(), Turn, UseNext(0)], [UseNext(0), Turn, Message(BattleOutcome.Fled)], [Message(BattleOutcome.Fled), Turn, Free]));
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "FleeNo", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1852,7 +1825,7 @@ namespace ShinyBotHunter.Tests
             battle.PartyFrom = (8, [Fighter(speed: 12), Fighter(pid: 0x78, speed: 2), Fighter(hp: 0, pid: 0x90, speed: 3), Fighter(hp: 0, pid: 0xA8, speed: 50)]);
             battle.Order = stage => stage < 7 ? [0x01, 0x23, 0x45, 0x00] : [0x21, 0x03, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Down", "ToPokemon", "PartyDown", "PartyDown", "Slot2", "Shift", "Fight", "Move0", "Advance", "FleeNo", "Advance",
                 "PartyDown", "PartyDown", "Slot2", "Shift", "ToRun", "Confirm", "Advance"], battle.Presses);
@@ -1882,7 +1855,7 @@ namespace ShinyBotHunter.Tests
             battle.PartyFrom = (3, [Fighter(hp: 0, speed: 12), Fighter(hp: 0, pid: 0x78, speed: 2)]);
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync());
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Equal(RsBattleEvent.NoneAlive, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
@@ -1907,7 +1880,7 @@ namespace ShinyBotHunter.Tests
             battle.PartyFrom = (3, party);
             battle.Order = _ => [first, second, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "FleeNo", "Advance", .. Enumerable.Repeat("PartyDown", row), $"Slot{row}", "Shift", "ToRun", "Confirm", "Advance"],
                 battle.Presses);
@@ -1928,7 +1901,7 @@ namespace ShinyBotHunter.Tests
             battle.RunTries = stage => stage < stages.Length - 1 ? (byte)1 : after;
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync());
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Equal(RsBattleEvent.RunFailed, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
@@ -1962,7 +1935,7 @@ namespace ShinyBotHunter.Tests
             // The identity at the switch, then slot 1 on row 0 in the forced menu.
             battle.Order = stage => stage < 6 ? [0x01, 0x23, 0x45, 0x00] : [0x10, 0x23, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Advance", "FleeNo", "Advance", "PartyDown", "Slot1", "Shift", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);

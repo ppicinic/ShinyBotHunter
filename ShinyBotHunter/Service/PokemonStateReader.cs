@@ -240,11 +240,11 @@ namespace ShinyBotHunter.Service
             return state;
         }
 
-        public Task<PokemonBattleState?> GetPokemonBattleState(IBot bot, int timeoutMs = 1000, CancellationToken ct = default)
-            => GetPokemonBattleState(bot, bot.Profile, bot.Addresses, timeoutMs, ct);
+        public Task<PokemonBattleState?> GetPokemonBattleState(IBot bot, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
+            => GetPokemonBattleState(bot, bot.Profile, bot.Addresses, logger, timeoutMs, ct);
 
-        /// <inheritdoc cref="GetPokemonBattleState(IBot, int, CancellationToken)"/>
-        public async Task<PokemonBattleState?> GetPokemonBattleState(IMemoryClient bot, GameProfile profile, IPointerService addresses, int timeoutMs = 1000, CancellationToken ct = default)
+        /// <inheritdoc cref="GetPokemonBattleState(IBot, ILogger, int, CancellationToken)"/>
+        public async Task<PokemonBattleState?> GetPokemonBattleState(IMemoryClient bot, GameProfile profile, IPointerService addresses, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
         {
             IPokemonParser parser = profile.Parser;
             IBattlePokemonParser battleParser = profile.BattleParser ?? throw new InvalidOperationException($"{profile.Flavor} has no battle parser.");
@@ -269,7 +269,7 @@ namespace ShinyBotHunter.Service
             {
                 // The battle party is only populated during a battle, so an unreadable one is an
                 // expected outcome here rather than a fault -- the caller polls.
-                Console.WriteLine($"[PokemonStateReader] Battle party unavailable.{Environment.NewLine}{ex}");
+                logger.LogWarning(ex, "[PokemonStateReader] Battle party unavailable.");
                 return null;
             }
             foreach (var block in battleBlocks)

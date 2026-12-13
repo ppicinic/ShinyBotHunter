@@ -500,7 +500,7 @@ namespace ShinyBotHunter.Games.Dppt
 
         private Task<(GameSnapshot Confirmed, int Presses)> PressAsync(string macro, string what, string by, GameSnapshot at,
             Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
-            => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, cancellationToken, "StarterHunt");
+            => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, "StarterHunt");
 
         /// <summary>
         /// X on the field, then the start cursor walked to the entry with the given id; returns the start menu taking input

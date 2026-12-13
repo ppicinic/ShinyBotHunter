@@ -41,12 +41,14 @@ namespace ShinyBotHunter.BotEvents
         private readonly IBot bot;
         private readonly PokemonStateReader reader;
         private readonly PickupTally tally;
+        private readonly ILogger<RsPickupTakeEvent> logger;
 
-        public RsPickupTakeEvent(IBot bot, PokemonStateReader reader, PickupTally tally)
+        public RsPickupTakeEvent(IBot bot, PokemonStateReader reader, PickupTally tally, ILogger<RsPickupTakeEvent> logger)
         {
             this.bot = bot;
             this.reader = reader;
             this.tally = tally;
+            this.logger = logger;
         }
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -57,7 +59,7 @@ namespace ShinyBotHunter.BotEvents
             Func<Task<uint>> readFrame = async () =>
                 BitConverter.ToUInt32((await bot.ReadChainBlocksAsync([new(addresses.VBlankCounter, [], 4)], ct: cancellationToken))[0].Bytes, 0);
             string? park = await TakeAsync(state, bot, game, addresses, bot.ClearMacro, () => reader.GetPartyState(bot), readFrame,
-                bot.Profile.IsPickupMember!, tally, bot.GameFileName, RetryAfter, Stale, FieldFreeStale, cancellationToken);
+                bot.Profile.IsPickupMember!, tally, bot.GameFileName, RetryAfter, Stale, FieldFreeStale, logger, cancellationToken);
             return park is null;
         }
 
@@ -68,7 +70,7 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task<string?> TakeAsync(
             GameState state, IBot bot, IGameStateReader game, RsPointerService addresses, Action clear, Func<Task<PokemonState>> readParty,
             Func<Task<uint>> readFrame, Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName,
-            TimeSpan retryAfter, TimeSpan stale, TimeSpan fieldFreeStale, CancellationToken ct)
+            TimeSpan retryAfter, TimeSpan stale, TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
         {
             // The start menu takes keys only once its input task's data[0] is 1, which the reader alone reports (round 1).
             bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuInputTask && x.AppState == 0;
@@ -79,7 +81,7 @@ namespace ShinyBotHunter.BotEvents
             bool ItemMenu(GameSnapshot x, int prompt) => x.Screen == GameScreen.OtherApp && x.TaskFunction == addresses.PokemonItemMenuTask
                 && x.Prompt == prompt;
             Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
-                => RsBattleEvent.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, ct, "Pickup");
+                => RsBattleEvent.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, logger, ct, "Pickup");
 
             try
             {
@@ -120,7 +122,7 @@ namespace ShinyBotHunter.BotEvents
                         slots.Add(i);
                     }
                 }
-                Console.WriteLine($"[Pickup] held {slots.Count} of {members} pickup members; {(slots.Count > 0 ? "take" : "nothing to take")}");
+                logger.LogInformation("[Pickup] held {Held} of {Members} pickup members; {Action}", slots.Count, members, slots.Count > 0 ? "take" : "nothing to take");
 
                 int cursor = 0;
                 foreach (int i in slots)
@@ -130,7 +132,7 @@ namespace ShinyBotHunter.BotEvents
                     // Mail is not visited (the spec's non-goal); left held, it is the still-holds stop below.
                     if (ItemIdIsMail(member.HeldItem))
                     {
-                        Console.WriteLine($"[Pickup] slot {n} ({member.Name}) holds mail; not visited");
+                        logger.LogInformation("[Pickup] slot {Slot} ({Name}) holds mail; not visited", n, member.Name);
                         continue;
                     }
 
@@ -150,11 +152,11 @@ namespace ShinyBotHunter.BotEvents
                     int item = Array.IndexOf(entries.Split(','), ItemAction);
                     if (item < 0)
                     {
-                        Console.WriteLine($"[Pickup] slot {n} ({member.Name}) menu [{entries}]: no ITEM; left");
+                        logger.LogInformation("[Pickup] slot {Slot} ({Name}) menu [{Entries}]: no ITEM; left", n, member.Name, entries);
                         (s, _) = await Press(B, $"B on slot {n}'s menu", $"the party list taking keys on cursor {i}", s, x => List(x, i));
                         continue;
                     }
-                    Console.WriteLine($"[Pickup] slot {n} ({member.Name}) menu [{entries}]: ITEM at position {item}");
+                    logger.LogInformation("[Pickup] slot {Slot} ({Name}) menu [{Entries}]: ITEM at position {Position}", n, member.Name, entries, item);
                     while (s.Prompt < item)
                     {
                         int from = s.Prompt!.Value;
@@ -173,22 +175,22 @@ namespace ShinyBotHunter.BotEvents
                     PokemonData now = (await readParty()).PartyPokemon[i]!;
                     if (now.HeldItem == 0)
                     {
-                        Console.WriteLine($"[Pickup] took {ItemName(member.HeldItem)} (Gen 3 item {member.HeldItem}) from slot {n} ({member.Name})");
+                        logger.LogInformation("[Pickup] took {Item} (Gen 3 item {ItemId}) from slot {Slot} ({Name})", ItemName(member.HeldItem), member.HeldItem, n, member.Name);
                         await tally.RecordAsync(gameFileName, state.Milestone, PickupTally.FromGen3(member.HeldItem));
                     }
                     else
                     {
-                        Console.WriteLine($"[Pickup] slot {n} ({member.Name}) still holds {ItemName(now.HeldItem)} (Gen 3 item {now.HeldItem}) after TAKE; left for the stop");
+                        logger.LogInformation("[Pickup] slot {Slot} ({Name}) still holds {Item} (Gen 3 item {ItemId}) after TAKE; left for the stop", n, member.Name, ItemName(now.HeldItem), now.HeldItem);
                     }
                 }
 
                 (s, _) = await Press(B, "B on the party list", "the start menu taking keys", s, StartMenu);
                 await Press(B, "B on the start menu", "the field free", s, x => x.Screen == GameScreen.FieldFree);
-                Console.WriteLine($"[Pickup] trip took {await readFrame() - firstFrame} frames, {trip.ElapsedMilliseconds} ms");
+                logger.LogInformation("[Pickup] trip took {Frames} frames, {Ms} ms", await readFrame() - firstFrame, trip.ElapsedMilliseconds);
             }
             catch (GameStateTimeoutException ex)
             {
-                return Park(state, clear, $"Pickup: {ex.Message}");
+                return Park(state, clear, $"Pickup: {ex.Message}", logger);
             }
 
             PokemonState after = await readParty();
@@ -197,7 +199,7 @@ namespace ShinyBotHunter.BotEvents
                 PokemonData member = after.PartyPokemon[i]!;
                 if (isPickupMember(member) && member.HeldItem != 0)
                 {
-                    return Park(state, clear, $"Pickup: {member.Name} still holds {ItemName(member.HeldItem)} after the take; check the bag and the Pokémon menu.");
+                    return Park(state, clear, $"Pickup: {member.Name} still holds {ItemName(member.HeldItem)} after the take; check the bag and the Pokémon menu.", logger);
                 }
             }
             return null;
@@ -208,10 +210,10 @@ namespace ShinyBotHunter.BotEvents
 
         private static string ItemName(ushort gen3Item) => PickupTally.ItemName(PickupTally.FromGen3(gen3Item));
 
-        private static string Park(GameState state, Action clear, string reason)
+        private static string Park(GameState state, Action clear, string reason, ILogger logger)
         {
             clear();
-            Console.WriteLine($"[Pickup] {reason}");
+            logger.LogWarning("[Pickup] {Reason}", reason);
             state.SwapState(EventState.Waiting);
             return reason;
         }

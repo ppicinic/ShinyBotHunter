@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
@@ -97,7 +98,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddLogging().BuildServiceProvider();
             Assert.IsType<RsNavigatorEvent>(profile.CreateNavigatorEvent!(provider));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXPE")));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXVE")));
@@ -413,7 +414,8 @@ namespace ShinyBotHunter.Tests
         public void HgssBattleEventIsBattleOrchestratorEvent()
         {
             // The battle event's constructor only stores what it is given, so the services it never reaches here are null.
-            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!, null!);
+            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
+                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<BattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 

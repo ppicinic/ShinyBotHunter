@@ -23,10 +23,12 @@ namespace ShinyBotHunter.BotEvents
     public class RsNavigatorEvent : AbstractBotEvent<GameState>
     {
         private readonly PokemonStateReader pokemonStateReader;
+        private readonly ILogger<RsNavigatorEvent> logger;
 
-        public RsNavigatorEvent(PokemonStateReader pokemonStateReader)
+        public RsNavigatorEvent(PokemonStateReader pokemonStateReader, ILogger<RsNavigatorEvent> logger)
         {
             this.pokemonStateReader = pokemonStateReader;
+            this.logger = logger;
         }
 
         // FR-9: a segment not ended this long after its macro was sent stops the walk; init so a test can shorten it.
@@ -138,7 +140,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (GameStateTimeoutException ex)
             {
-                return Stop(state, ex.Message, null);
+                return Stop(state, ex.Message, null, logger);
             }
 
             // FR-9: the flags and variables once per plan; nothing about a route is kept between entries.
@@ -159,14 +161,16 @@ namespace ShinyBotHunter.BotEvents
             {
                 return Stop(state, toCenter
                     ? $"No route to a Pokémon Center on foot from {Tile(maps, at.Map, at.X, at.Y)}."
-                    : $"No route back to the start tile {Tile(maps, state.StartMapId, state.StartX, state.StartY)} from {Tile(maps, at.Map, at.X, at.Y)}.", at);
+                    : $"No route back to the start tile {Tile(maps, state.StartMapId, state.StartX, state.StartY)} from {Tile(maps, at.Map, at.X, at.Y)}.", at, logger);
             }
 
             (int Map, int X, int Y) goal = route.Steps.Count == 0 ? (at.Map, at.X, at.Y) : (route.Steps[^1].Map, route.Steps[^1].X, route.Steps[^1].Y);
             string crossed = route.LiveTriggers.Count == 0 ? "none" : string.Join(", ", route.LiveTriggers.Select(t => Tile(maps, t.Map, t.X, t.Y)));
-            Console.WriteLine($"[Navigator] plan to {Tile(maps, goal.Map, goal.X, goal.Y)} from {Tile(maps, at.Map, at.X, at.Y)} elevation {elevation}: "
-                + $"cost {route.Cost}, {route.Steps.Count} steps, {route.Segments.Count} segments, {flags.Sum(b => BitOperations.PopCount(b))} flags set, "
-                + $"live triggers crossed: {crossed}; script state {scriptMs} ms, search {searchMs} ms");
+            logger.LogInformation("[Navigator] plan to {Goal} from {From} elevation {Elevation}: "
+                + "cost {Cost}, {Steps} steps, {Segments} segments, {Flags} flags set, "
+                + "live triggers crossed: {Crossed}; script state {ScriptMs} ms, search {SearchMs} ms",
+                Tile(maps, goal.Map, goal.X, goal.Y), Tile(maps, at.Map, at.X, at.Y), elevation, route.Cost, route.Steps.Count, route.Segments.Count,
+                flags.Sum(b => BitOperations.PopCount(b)), crossed, scriptMs, searchMs);
 
             (bool arrived, string? stopped) = route.Segments.Count == 0 ? (true, null) : await WalkAsync(state, maps, addresses, route, at, ct);
             if (!arrived)
@@ -205,7 +209,7 @@ namespace ShinyBotHunter.BotEvents
                 (string macro, int map, int x, int y) = route.Segments[i];
                 bool last = i == count - 1;
                 string segment = $"[Navigator] segment {i + 1}/{count}:";
-                Console.WriteLine($"{segment} {macro} to {Tile(maps, map, x, y)}");
+                logger.LogInformation("{Segment} {Macro} to {Tile}", segment, macro, Tile(maps, map, x, y));
                 bot.RunMacroString(macro);
                 macroEnded = bot.WaitForMacroAsync(ct);
                 uint sent = at.Frame;
@@ -237,14 +241,14 @@ namespace ShinyBotHunter.BotEvents
                 }, null, null, ct, deadline: SegmentStale);
                 if (at.Battle)
                 {
-                    Console.WriteLine($"{segment} battle bit on {Tile(maps, at.Map, at.X, at.Y)} after {at.Frame - sent} frames; planning again after the battle");
+                    logger.LogInformation("{Segment} battle bit on {Tile} after {Frames} frames; planning again after the battle", segment, Tile(maps, at.Map, at.X, at.Y), at.Frame - sent);
                     await ClearAsync(bot, macroEnded);
                     state.State.Push(EventState.BattleStart);
                     return (false, null);
                 }
                 if (handedOff)
                 {
-                    Console.WriteLine($"{segment} field locked {at.Frame - lockedFrom!.Value.Frame} frames on {Tile(maps, at.Map, at.X, at.Y)} with no battle; handing the lock to the battle event");
+                    logger.LogInformation("{Segment} field locked {Frames} frames on {Tile} with no battle; handing the lock to the battle event", segment, at.Frame - lockedFrom!.Value.Frame, Tile(maps, at.Map, at.X, at.Y));
                     await ClearAsync(bot, macroEnded);
                     state.State.Push(EventState.BattleStart);
                     return (false, null);
@@ -254,13 +258,13 @@ namespace ShinyBotHunter.BotEvents
                     await ClearAsync(bot, macroEnded);
                     return (false, Stop(state, onTile
                         ? $"The last step to {Tile(maps, map, x, y)} did not end (running state {at.Running}, tile transition {at.TileTransition})."
-                        : $"Stuck walking to {Tile(maps, map, x, y)}.", at));
+                        : $"Stuck walking to {Tile(maps, map, x, y)}.", at, logger));
                 }
-                Console.WriteLine($"{segment} on {Tile(maps, map, x, y)} after {at.Frame - sent} frames");
+                logger.LogInformation("{Segment} on {Tile} after {Frames} frames", segment, Tile(maps, map, x, y), at.Frame - sent);
             }
             // The last segment's hold keeps B down until the macro is cleared.
             await ClearAsync(bot, macroEnded);
-            Console.WriteLine($"[Navigator] arrived on {Tile(maps, at.Map, at.X, at.Y)}: {count} segments, {at.Frame - walkStart} frames");
+            logger.LogInformation("[Navigator] arrived on {Tile}: {Count} segments, {Frames} frames", Tile(maps, at.Map, at.X, at.Y), count, at.Frame - walkStart);
             return (true, null);
         }
 
@@ -317,7 +321,7 @@ namespace ShinyBotHunter.BotEvents
                     (bool open, at) = await GameStateWait.TryUntilAsync(Read, r => (press = Choose(r)) is not null, NurseStale, null, ct);
                     if (!open)
                     {
-                        return Stop(state, $"Waited for {waitingFor}; the game state stayed {at}.", null);
+                        return Stop(state, $"Waited for {waitingFor}; the game state stayed {at}.", null, logger);
                     }
                 }
                 var p = press!.Value;
@@ -328,9 +332,9 @@ namespace ShinyBotHunter.BotEvents
                 (bool taken, at) = await GameStateWait.TryUntilAsync(Read, p.Confirmed, NurseStale, null, ct);
                 if (!taken)
                 {
-                    return Stop(state, $"Waited for {p.Confirming}; the game state stayed {at}.", null);
+                    return Stop(state, $"Waited for {p.Confirming}; the game state stayed {at}.", null, logger);
                 }
-                Console.WriteLine($"[Navigator] nurse: {p.Macro} at {pressedOn}, confirmed by {at} after {at.Frame - pressedOn.Frame} frames");
+                logger.LogInformation("[Navigator] nurse: {Macro} at {PressedOn}, confirmed by {At} after {Frames} frames", p.Macro, pressedOn, at, at.Frame - pressedOn.Frame);
                 if (last)
                 {
                     break;
@@ -339,16 +343,16 @@ namespace ShinyBotHunter.BotEvents
                     : talked ? "a page break or the Yes/No with its counter at 5"
                     : "the player at rest on the counter tile facing up";
             }
-            Console.WriteLine($"[Navigator] nurse: {presses} presses, {at.Frame - start} frames");
+            logger.LogInformation("[Navigator] nurse: {Presses} presses, {Frames} frames", presses, at.Frame - start);
 
             PokemonState party = await pokemonStateReader.GetPartyState(bot);
             PokemonData[] members = party.PartyPokemon.Take(party.PartySize).Select(p => p!).ToArray();
             PokemonData[] hurt = members.Where(p => p.HP != p.MaxHP).ToArray();
             if (hurt.Length > 0)
             {
-                return Stop(state, $"The party's HP was not full after the nurse: {string.Join(", ", hurt.Select(Hp))}.", null);
+                return Stop(state, $"The party's HP was not full after the nurse: {string.Join(", ", hurt.Select(Hp))}.", null, logger);
             }
-            Console.WriteLine($"[Navigator] nurse: party HP {string.Join(", ", members.Select(Hp))} (full)");
+            logger.LogInformation("[Navigator] nurse: party HP {Party} (full)", string.Join(", ", members.Select(Hp)));
             state.SwapState(EventState.ReturnToStart);
             return null;
         }
@@ -413,9 +417,9 @@ namespace ShinyBotHunter.BotEvents
 
         private static string Tile(MapService maps, int map, int x, int y) => $"{maps.GetMapLookup(map).InternalName} ({x}, {y})";
 
-        private static string Stop(GameState state, string sentence, WalkRead? last)
+        private static string Stop(GameState state, string sentence, WalkRead? last, ILogger logger)
         {
-            Console.WriteLine(last is null ? $"[Navigator] stopped: {sentence}" : $"[Navigator] stopped: {sentence} {last}");
+            logger.LogWarning("[Navigator] stopped: {Sentence}{Last}", sentence, last is null ? "" : $" {last}");
             state.SwapState(EventState.Waiting);
             return sentence;
         }
