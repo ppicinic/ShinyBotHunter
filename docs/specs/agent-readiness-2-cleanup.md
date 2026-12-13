@@ -139,6 +139,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 958 | #952 part B | `hgss-wild-catch-resume` (hg, ss), `hgss-milestone-complete`, `hgss-static-shiny`, `hgss-primo-egg-shiny`, `rs-wild-catch-resume`, `rs-wild-catch-box` | all pass on `21694f0`; the gated save's waits are in the backend log on both versions | |
 | 962 | #959 part 1 | `hgss-wild-catch-resume` (hg, ss), `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-milestone-complete`; `rs-starter` on the earlier tip | all pass on `6d3ecb8`, no stopped-save warning on the normal path | the park by unit tests until the menu-open variants (PR 1b) |
 | 964 | #963 | `dppt-starter-shiny` `pt-cancel` on the spec-only commit `a36a509` and on the tip; `dppt-starter-shiny` (pt, dp), `dppt-starter-queue` on the tip | all pass (`pt-cancel` 1.7 min both times) | the second wait, `WaitForAResumeAsync`, has no scenario |
+| 966 | #965 | `hgss-poison-walk`, `hgss-navigate-heal-return`, `hgss-heal-variants` (lead, slot2, pokerus) | all pass | `hgss-route33` owed: hotkey scenarios are blocked by an open Windows Firewall prompt |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -195,6 +196,8 @@ None yet.
 
 - `hgss-wild-catch-resume` resent one touch in nine runs (the Poké Balls pocket, HeartGold): the whole read was unchanged 1 s after the touch, so the press was dropped, not doubled. The pocket's gate (bag input state 1) reads ready slightly before the pocket takes touches. QA code only; the gate is tightened if a resend shows again.
 
+- Owed emulator runs, blocked since 2026-12-12 by a Windows Firewall prompt holding the foreground (a backend built in a new worktree path raises it; the owner is remote): the Resume-with-the-start-menu-open variants of `hgss-wild-catch-resume` (hg, ss) and `rs-wild-catch-resume` (#959 part 1b, branch `task/959b-qa-resume-menu-open`, never run), and `hgss-route33` for PR 966. Coders no longer run the emulator from worktrees; the orchestrator runs scenarios from the main checkout.
+
 ## Carried to Phase 3
 
 - `GameState.Bot`, `Target` and `Milestone` keep `= null!` (task 2.10, #866). The starter, Wishmaker, plan and Primo-walk states have no honest value for them, so a dummy would hide that. Plan task 3.5, the `GameState` split, removes them. `Profile` is `required` and `BotService` is nullable.
@@ -246,3 +249,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: #963: the two waits for cancellation in `MultiStarterHuntEvent` end on the cancel (`WaitAsync`); a cancel at the park ends as a cancel, without `Queue finished.`; judged by `pt-starter-shiny-cancel`; the second wait added to the gaps; R1 at 80 in 23 files.
 - 2026-12-12: PR 964 merged (#963 closed) and its runs recorded; R1 at 80 in 23 files.
 - 2026-12-12: #965: the navigator's 1 s poison poll moved onto `TryUntilAsync` with `interval`, the party reads unchanged; the two confirm gaps and `PressThroughScriptAsync`'s pause stay; R1 at 79 in 23 files.
+- 2026-12-12: PR 966 merged (#965 closed) and its runs recorded; R1 at 79 in 23 files; the runs owed behind the firewall prompt listed under "Open".
