@@ -137,10 +137,11 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 954 | #952 part A | `rs-wild-catch-resume`, `rs-wild-catch-box` | pass, 2.2 and 2.3 min on `7ee0b95` (baseline 2.3) | |
 | 956 | #955 | `hgss-wild-catch-resume` `hg` ×3, `ss` ×3 (new) | all pass, 2.8 to 3.3 min | |
 | 958 | #952 part B | `hgss-wild-catch-resume` (hg, ss), `hgss-milestone-complete`, `hgss-static-shiny`, `hgss-primo-egg-shiny`, `rs-wild-catch-resume`, `rs-wild-catch-box` | all pass on `21694f0`; the gated save's waits are in the backend log on both versions | |
-| 962 | #959 part 1 | `hgss-wild-catch-resume` (hg, ss), `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-milestone-complete`; `rs-starter` on the earlier tip | all pass on `6d3ecb8`, no stopped-save warning on the normal path | the park by unit tests until the menu-open variants (PR 1b) |
+| 962 | #959 part 1 | `hgss-wild-catch-resume` (hg, ss), `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-milestone-complete`; `rs-starter` on the earlier tip | all pass on `6d3ecb8`, no stopped-save warning on the normal path | the park on the emulator by the menu-open variants (PR 975) |
 | 964 | #963 | `dppt-starter-shiny` `pt-cancel` on the spec-only commit `a36a509` and on the tip; `dppt-starter-shiny` (pt, dp), `dppt-starter-queue` on the tip | all pass (`pt-cancel` 1.7 min both times) | the second wait, `WaitForAResumeAsync`, has no scenario |
-| 966 | #965 | `hgss-poison-walk`, `hgss-navigate-heal-return`, `hgss-heal-variants` (lead, slot2, pokerus) | all pass | `hgss-route33` owed: hotkey scenarios are blocked by an open Windows Firewall prompt |
+| 966 | #965 | `hgss-poison-walk`, `hgss-navigate-heal-return`, `hgss-heal-variants` (lead, slot2, pokerus) | all pass | `hgss-route33` passed later, 2.2 min on `e7b2cff` |
 | 969 | #968 | `dppt-starter-shiny` (pt-male, pt, dp), `dppt-starter-newsave` (p), `dppt-starter-cycle` (pt) | all pass on `66754d4`; 31 resets through the gate | |
+| 975 | #959 part 1b | `hgss-wild-catch-resume` with `QA_START_MENU=open` hg x2, ss x2 and `rs-wild-catch-resume` with it x2 (new); the three base runs once | all pass on `e7b2cff` (hg 3.2 min, ss 3.0 and 3.1, RS 2.4 and 2.4; base hg 2.9, ss 3.0, RS 2.2); the park pressed nothing, recorded nothing and sent one Discord message, and the second Resume saved and recorded once | |
 | 970 | #967 | `rs-starter` three times | all pass (9.5, 9.1, 8.2 min); four distinct PIDs each; trainer IDs 46272, 45213, 20034 | RS starter on Ruby has no scenario; the 35 s deadline rests on an assumed one-third speed |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
@@ -202,7 +203,7 @@ None yet.
 
 - `hgss-wild-catch-resume` resent one touch in nine runs (the Poké Balls pocket, HeartGold): the whole read was unchanged 1 s after the touch, so the press was dropped, not doubled. The pocket's gate (bag input state 1) reads ready slightly before the pocket takes touches. QA code only; the gate is tightened if a resend shows again.
 
-- Owed emulator runs, blocked since 2026-12-12 by a Windows Firewall prompt holding the foreground (a backend built in a new worktree path raises it; the owner is remote): the Resume-with-the-start-menu-open variants of `hgss-wild-catch-resume` (hg, ss) and `rs-wild-catch-resume` (#959 part 1b, branch `task/959b-qa-resume-menu-open`, never run), and `hgss-route33` for PR 966. Coders no longer run the emulator from worktrees; the orchestrator runs scenarios from the main checkout.
+- A backend built in a new worktree path raises a Windows Firewall prompt that holds the foreground and blocks the hotkey scenarios; coders do not run the emulator from worktrees, and the orchestrator runs scenarios from the main checkout. No run is owed behind it: the start-menu-open variants (PR 975) and `hgss-route33` for PR 966 passed on `e7b2cff`.
 
 ## Carried to Phase 3
 
@@ -260,3 +261,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: #968 (task 2.3): the DPPt starter's soft-reset poll moved onto `TryUntilAsync` with `interval` and `deadline`; it was a poll, not a fixed sleep; R1 at 78 in 22 files.
 - 2026-12-13: #967: the RS starter's launch and soft reset wait for the intro to take keys (35 s deadline); `LaunchSettleMs` and `SoftResetSettleMs` deleted; R1 at 76 in 21 files; the readings in `rs-wild-encounter.md`; `Bot.LaunchAsync`'s 5 s on the ledger as a launch wait still to be ruled; "RS starter on Ruby" added to the gaps.
 - 2026-12-13: PRs 969 and 970 merged (#968, #967 closed) and their runs recorded; R1 at 76 in 21 files; `ci-local` passes on the merge commit of PR 970.
+- 2026-12-13: #959 PR 1b (PR 975): the start-menu-open variants of `hgss-wild-catch-resume` (hg, ss) and `rs-wild-catch-resume` pass; the park is judged on the emulator; `hgss-route33` for PR 966 passed; the owed-runs item under "Open" replaced by the worktree firewall note.
