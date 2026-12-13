@@ -390,21 +390,20 @@ namespace ShinyBotHunter.Games.Dppt
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
             await bot.WaitForMacroAsync(cancellationToken);
-            Stopwatch sinceMacro = Stopwatch.StartNew();
             bool failedBefore = false;
-            while (true)
+            var (matched, last) = await GameStateWait.TryUntilAsync<(bool FailedTwice, ChainBlockStatus Status)>(async () =>
             {
                 ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
                 bool failed = read.Status != ChainBlockStatus.Ok;
-                if (failed && failedBefore) return;
-                if (sinceMacro.Elapsed >= stale)
-                {
-                    throw new InvalidOperationException(
-                        $"{bot.GameFileName}: sent SoftReset; [Anchor] still read {read.Status} {stale.TotalSeconds:F0} s later, " +
-                        $"so the reset was not taken. The game is {await bot.State.ReadAsync(cancellationToken)}.");
-                }
+                bool failedTwice = failed && failedBefore;
                 failedBefore = failed;
-                await Task.Delay(ResetPoll, cancellationToken);
+                return (failedTwice, read.Status);
+            }, r => r.FailedTwice, null, null, cancellationToken, deadline: stale, interval: ResetPoll);
+            if (!matched)
+            {
+                throw new InvalidOperationException(
+                    $"{bot.GameFileName}: sent SoftReset; [Anchor] still read {last.Status} {stale.TotalSeconds:F0} s later, " +
+                    $"so the reset was not taken. The game is {await bot.State.ReadAsync(cancellationToken)}.");
             }
         }
 
