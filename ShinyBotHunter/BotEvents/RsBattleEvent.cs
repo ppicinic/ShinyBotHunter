@@ -33,7 +33,7 @@ namespace ShinyBotHunter.BotEvents
         // Presses on RUN in one battle before it counts as a trap: the escape chance rises with each try.
         internal const int MaxRunPresses = 12;
 
-        // As HGSS's MaxSwitchAttempts; a try is one pass from action menu to action menu with 0x02024A6A off the slot.
+        // As HGSS's MaxSwitchAttempts; a try is action menu to action menu with 0x02024A6A off the battler's slot.
         private const int MaxSwitchTries = 3;
 
         // The two halves of BattleCursorToRun, each sent alone to a cursor the other already moved; a test pins them.
@@ -448,8 +448,8 @@ namespace ShinyBotHunter.BotEvents
             Move1PP = p.Move1PP, Move2PP = p.Move2PP, Move3PP = p.Move3PP, Move4PP = p.Move4PP,
         };
 
-        // The cursor clears bits (Left, Up) before setting them (Right, Down), each confirmed by gMoveSelectionCursor:
-        // the game refuses Right or Down onto a slot past the move count, and moves fill from slot 0.
+        // The cursor clears bits (Left, Up) before setting them (Right, Down), so it never crosses an empty slot: the
+        // game refuses Right or Down onto a slot past the move count. Each step is confirmed by gMoveSelectionCursor.
         private static async Task<int> FightAsync(IBot bot, IGameStateReader reader, int slot, string chosen, TimeSpan cursorWait,
             TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -634,8 +634,8 @@ namespace ShinyBotHunter.BotEvents
             : (from & 1) < (to & 1) ? (Right, "Right", from | 1)
             : (Down, "Down", from | 2);
 
-        // Each confirming byte changes on the frame the game reads the key, so a snapshot still equal to at cursorWait
-        // after the press proves it dropped: sent once more, never a third time. A changed, unconfirmed one gets none.
+        // A snapshot still equal to at (screen and cursor) cursorWait after the press proves the key dropped, as each
+        // confirming byte changes on the frame the key is read: sent once more, never a third; a changed one gets none.
         internal static async Task<(GameSnapshot Confirmed, int Presses)> PressConfirmedAsync(IBot bot, IGameStateReader reader,
             string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed, TimeSpan cursorWait,
             TimeSpan stale, ILogger logger, CancellationToken ct, string log = "RsBattle")

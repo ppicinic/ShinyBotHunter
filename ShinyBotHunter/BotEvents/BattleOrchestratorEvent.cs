@@ -45,8 +45,8 @@ namespace ShinyBotHunter.BotEvents
 
         private const int MaxSwitchAttempts = 3;
 
-        // "What will X do?" clears before ctx.sel turns 1 (0.9 s before the first menu snapshot, probe 2026-11-06), so
-        // the window is zero: only a printer still up is waited out. 15 s stale, as the prompt waits.
+        // "What will X do?" clears before ctx.sel turns 1 (0.9 s before the first menu snapshot, hgss-state-reader.md),
+        // so the window is zero: only a printer still up is waited out. 15 s stale, as the prompt waits.
         private static readonly TimeSpan MenuMessageSeenWithin = TimeSpan.Zero;
         private static readonly TimeSpan MenuMessageStale = TimeSpan.FromSeconds(15);
 
