@@ -6,7 +6,7 @@ import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle } from './headbutt'
+import { builtFromTile, encounterRows, headbuttMilestone, pgEnv, watchCycles, Y_ADDR, type Cycle } from './headbutt'
 
 // Typhlosion leads and follows, Slowpoke second knows Headbutt: the cut-in plays and the player never moves.
 const ROM = 'HG-Headbutt-CutIn'
@@ -58,7 +58,7 @@ test('HGSS Headbutt by a non-following member: five cycles, no swap and no retur
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile ${startTile}`)
     expect(startTile, `${SAVE} does not stand at the tree`).toBe(START)
 

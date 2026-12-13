@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, killEmuHawk, killTree, readU32, runMacro, sha256, shotAll, step, toS16 } from './driver'
+import { backendLog, emuHawkRunning, killEmuHawk, killTree, readParty, readU32, runMacro, sha256, shotAll, step, toS16 } from './driver'
 import { failOnStop, SEEK } from './rs-wild'
-import { API, launchBot, MINUTE, psql, saveOf, settings, shutdown, startFrame, type Frame } from './static'
+import { launchBot, MINUTE, psql, saveOf, settings, shutdown, startFrame, type Frame } from './static'
 
 // hgss.qa-route29: Route 29 grass at (656, 403), dry (Route 33 always rains, which slows every battle); the shiny Typhlosion leads.
 const ROM = process.env.QA_HGSS_SPEED_ROM ?? 'HG-Route29'
@@ -22,7 +22,6 @@ const TARGET = 189
 const FLOOR = 180
 
 type Mode = { mode: 'Run'; xRange: number } | { mode: 'Spin' }
-type PartySlot = { slot: number; name: string; level: number; isShiny: boolean }
 
 async function cancelOnce(card: Locator): Promise<void> {
   // The operator may have switched the Admin window to another tab during the run; the card is only on Bot Control.
@@ -46,7 +45,7 @@ async function hunt(admin: Page, mode: Mode, pages: Record<string, Page>): Promi
   }
   step(`player at y=${y + STEP_DOWN} (stepped down ${STEP_DOWN})`)
   if (mode.mode === 'Run') {
-    const party = (await (await fetch(`${API}/bot/getParty/0`)).json()) as PartySlot[]
+    const party = await readParty()
     step(`lead ${party[0].name} Lv ${party[0].level}, shiny ${party[0].isShiny} (the owner's ${TARGET} an hour is for a shiny lead)`)
   }
 

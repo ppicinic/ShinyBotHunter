@@ -3,18 +3,15 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, sha256, shotAll,
-  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, repoDir, runDir, sha256, shotAll,
+  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine, windowByTitle
 } from './driver'
-import { psql } from './static'
+import { psql, readTile } from './static'
 
 // hgss.qa-togepi: on the Togepi hunt's start tile in the Violet Mart (map 157, (6, 9), facing up) with Elm's aide
 // there and the egg not yet received; the save the hunt itself made there, so it does not save again.
 const ROM = 'SS-Togepi'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const ACTION = 'HGSS Togepi Egg'
 const PHASE = 'Togepi Egg'
@@ -23,22 +20,7 @@ const MINUTE = 60 * 1000
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
-async function readTile(): Promise<{ map: number; x: number; y: number }> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return { map, x: toS16(await readU32(X_ADDR)), y: toS16(await readU32(Y_ADDR)) }
-}
-
-/** Waits up to timeoutMs for the first line matching pattern, failing at once on a crash line. */
-async function waitForLine(pattern: RegExp, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    expect(crashed(), 'the event crashed; see backend.log').toEqual([])
-    const line = backendLines(pattern)[0]
-    if (line) return line.trim()
-    if (Date.now() > deadline) throw new Error(`no ${pattern} line within ${timeoutMs / 1000} s`)
-    await sleep(2000)
-  }
-}
+const noCrash = { failOn: (): void => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) }
 
 // --- Postgres: the connection from the backend's user secrets, then appsettings.json; never logged ---
 function pgEnv(): NodeJS.ProcessEnv {
@@ -103,19 +85,16 @@ test('HGSS Togepi Egg through the dashboard: one full cycle on the shared hatch 
     step(`HGSS Togepi Egg started at ${runStart}`)
 
     // 5. The start tile with no save, then the egg from the existing receive macro.
-    const atStart = await waitForLine(/\[TogepiEgg\] (Already at|At map=|At the start position; saving)/, 2 * MINUTE)
-    step(`logged: ${atStart}`)
+    const atStart = await waitForLine(/\[TogepiEgg\] (Already at|At map=|At the start position; saving)/, 1, 2 * MINUTE, noCrash)
     expect(atStart, 'the save is not on the start tile, so the hunt walks and saves').toContain('[TogepiEgg] Already at the start position')
-    const eggLine = await waitForLine(/\[TogepiEgg\] Egg in party slot/, 3 * MINUTE)
-    step(`logged: ${eggLine}`)
+    const eggLine = await waitForLine(/\[TogepiEgg\] Egg in party slot/, 1, 3 * MINUTE, noCrash)
     const [, slot, pid] = eggLine.match(/Egg in party slot (\d), pid=([0-9A-F]{8})/)!
     await shotAll('02-egg', pages)
 
     // 6. Pacing to the hatch, then the hatch on the game's own signals (FR-17).
-    const hatchLine = await waitForLine(/\[EggHatch\] slot \d+: /, 25 * MINUTE)
-    step(`logged: ${hatchLine}`)
+    const hatchLine = await waitForLine(/\[EggHatch\] slot \d+: /, 1, 25 * MINUTE, noCrash)
     expect(hatchLine, 'not the Togepi from the egg').toContain(`[EggHatch] slot ${slot}: Togepi (species 175), pid ${pid}`)
-    step(`logged: ${await waitForLine(/\[TogepiEgg\] Hatched Togepi/, MINUTE)}`)
+    await waitForLine(/\[TogepiEgg\] Hatched Togepi/, 1, MINUTE, noCrash)
     await shotAll('03-hatched', pages)
 
     // 7. The soft reset puts the player back on the start tile.

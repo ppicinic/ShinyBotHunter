@@ -10,7 +10,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, sha256, sleep, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, sha256, sleep, startEmulatorRecorder, step, stopRecorder, toS16,
+  waitForLine, windowByTitle
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
@@ -737,24 +738,17 @@ export const NOT_SENT = /\[Orchestrator\] The milestone message was not sent: (.
  * stale-timeout that is not a park, or position 0 Waiting with the line not logged, unless `waiting` says the park is expected.
  */
 export async function seen(pattern: RegExp, n: number, ms: number, { waiting = false }: { waiting?: boolean } = {}): Promise<{ line: string; at: number }> {
-  const deadline = Date.now() + ms
-  const found = (): string[] => backendLog().filter((l) => pattern.test(l))
-  while (true) {
-    const log = backendLog()
-    const lines = log.filter((l) => pattern.test(l))
-    if (lines.length >= n) {
-      step(`logged: ${lines[n - 1].trim()}`)
-      return { line: lines[n - 1], at: Date.now() }
+  const line = await waitForLine(pattern, n, ms, {
+    failOn: async (log) => {
+      const crashed = crashLine(log)
+      if (crashed) throw new Error(`the event crashed: ${crashed}`)
+      // The log is read again after the state, since a line is written before the park it explains.
+      if (!waiting && (await dashboardState())?.eventState === 'Waiting' && backendLines(pattern).length < n) {
+        throw new Error(`the bot is Waiting with ${backendLines(pattern).length} of ${n} lines matching ${pattern}; last lines:\n${log.slice(-10).join('\n')}`)
+      }
     }
-    const crashed = crashLine(log)
-    if (crashed) throw new Error(`the event crashed: ${crashed}`)
-    // The log is read again after the state, since a line is written before the park it explains.
-    if (!waiting && (await dashboardState())?.eventState === 'Waiting' && found().length < n) {
-      throw new Error(`the bot is Waiting with ${found().length} of ${n} lines matching ${pattern}; last lines:\n${log.slice(-10).join('\n')}`)
-    }
-    if (Date.now() > deadline) throw new Error(`${lines.length} of ${n} lines matching ${pattern} within ${ms / 1000} s; last lines:\n${log.slice(-10).join('\n')}`)
-    await sleep(250)
-  }
+  })
+  return { line, at: Date.now() }
 }
 
 // --- windows, from Electron's main ----------------------------------------------------------------------------

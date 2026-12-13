@@ -1,32 +1,18 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readParty, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
+import { readTile } from './static'
 
 // hgss.qa-heal-lead-fainted: on the Route 33 path tile, lead Slowpoke at 0 HP.
 const HANDLE = 'HG-HealReturn'
 const SAVE = saveOf(HANDLE)
 const LEAD_NAME = 'Slowpoke'
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
-
-// Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
-async function readTile(): Promise<string> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return `map=${map} (${toS16(await readU32(X_ADDR))},${toS16(await readU32(Y_ADDR))})`
-}
 
 test('HGSS Route 33 through the dashboard: fainted lead, walk to the Pokémon Center, heal, walk back, cancel', async () => {
   const frame: Frame = { backend: null, app: null }
@@ -73,7 +59,7 @@ test('HGSS Route 33 through the dashboard: fainted lead, walk to the Pokémon Ce
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`start tile ${startTile}`)
 
     // 7. The lead this save was made for: fainted, so the first decision is the heal leg.
@@ -107,7 +93,7 @@ test('HGSS Route 33 through the dashboard: fainted lead, walk to the Pokémon Ce
       throw e
     }
     await shotAll('03-returned', pages)
-    const endTile = await readTile()
+    const endTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`end tile ${endTile}`)
     const after = await readParty()
     step(`party after: ${JSON.stringify(after)}`)

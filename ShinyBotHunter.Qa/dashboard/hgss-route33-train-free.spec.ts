@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, readU32, runMacro, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readParty, readU32, runMacro, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
@@ -16,12 +16,6 @@ const LEAD_LEVEL = 14
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 test('HGSS Route 33 through the dashboard: train the lead one level, learn the new move into the free slot, cancel', async () => {
   const frame: Frame = { backend: null, app: null }

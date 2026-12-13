@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Emulators
         // The pointer read at ChainBlockResult.Hop was outside addressable RAM; no bytes.
         OutOfRange = 2,
 
-        // The core returned fewer bytes than asked for; the bytes are what it returned.
+        // The core returned fewer bytes than asked for: at a hop, no bytes; at the final read, the bytes it returned.
         ShortRead = 3,
     }
 

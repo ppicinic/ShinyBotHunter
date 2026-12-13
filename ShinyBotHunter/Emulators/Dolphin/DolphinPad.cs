@@ -140,8 +140,6 @@ namespace ShinyBotHunter.Emulators.Dolphin
             return Seal(packet);
         }
 
-        // Slot 0 is the one pad: connected (2), full gyro model (2), USB (1), MAC 00:..:01,
-        // battery full (5). Other slots are reported not connected.
         internal static byte[] BuildPortInfoReply(byte slot)
         {
             byte[] packet = NewPacket(12, PortInfoType);

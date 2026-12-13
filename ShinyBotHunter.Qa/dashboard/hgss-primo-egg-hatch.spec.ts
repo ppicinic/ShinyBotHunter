@@ -3,11 +3,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU32, repoDir, runDir, sha256, shotAll,
   sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
-import { ACTION, psql, SAVED } from './static'
+import { ACTION, psql, readTile, SAVED } from './static'
 
 // A throwaway HeartGold copy under its own handle (plan approval on #705, answer 3), staged here and removed by the teardown,
 // with hgss.qa-primo-outside: made by the orchestrator from hgss.qa-route32, Violet City (game map 73) at (469, 258), five
@@ -15,9 +15,6 @@ import { ACTION, psql, SAVED } from './static'
 // (FR-17, FR-19); then two not-shiny cycles, each ending in a soft reset back to that save, facing Primo.
 const ROM = 'HG-PrimoHatch'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
@@ -29,11 +26,6 @@ const CYCLE_BUDGET = 20 * MINUTE
 // A crash, or a stale-timeout or the walk's stop (both end in the crash line, with the reason on the lines after it).
 const failures = (): string[] => backendLines(/\[BotService\] Event '.*' crashed|stalled|stopped at/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-
-async function readTile(): Promise<{ map: number; x: number; y: number }> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return { map, x: toS16(await readU32(X_ADDR)), y: toS16(await readU32(Y_ADDR)) }
-}
 
 // --- Postgres: the connection from the backend's user secrets, then appsettings.json; never logged ---
 function pgEnv(): NodeJS.ProcessEnv {

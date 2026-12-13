@@ -33,8 +33,8 @@
             PokemonScheme scheme = PokemonScheme.Gen4,
             CancellationToken ct = default);
 
-        // All on one frame; each block has its own status: NullPointer is "nothing here", OutOfRange a pointer caught
-        // mid-write, and while any block is OutOfRange every chain is re-followed for up to retryFrames more frames.
+        // All on one frame; one status per block, in request order: NullPointer is "nothing here", OutOfRange a pointer
+        // caught mid-write; while any block is OutOfRange every chain is re-followed for up to retryFrames more frames.
         public Task<ChainBlockResult[]> ReadChainBlocksAsync(IReadOnlyList<ChainBlockRequest> blocks, int retryFrames = 0, CancellationToken ct = default);
     }
 }

@@ -28,7 +28,7 @@ DiscordBotService.cs 22
 DolphinGbaWindow.cs 7
 DolphinLauncher.cs 9
 DolphinMemory.cs 3
-DolphinPad.cs 28
+DolphinPad.cs 26
 DpptNewGame.cs 42
 DpptNewGameTests.cs 18
 DpptPointerService.cs 53
