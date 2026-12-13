@@ -32,7 +32,6 @@ namespace ShinyBotHunter.BotEvents
 
         public PokemonData? Result { get; private set; }
 
-        // The most recent attempt's verdict, so the keep decision does not re-analyse.
         private LegalityResult? lastVerdict;
 
         public StarterHuntEvent(IBot bot, GameContext context, StarterHuntEntry entry, StarterHuntConfig config, SemaphoreSlim launchGate, IServiceProvider provider)
@@ -49,7 +48,6 @@ namespace ShinyBotHunter.BotEvents
             this.logger = provider.GetRequiredService<ILogger<StarterHuntEvent>>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
 
-            // Fails here rather than mid-hunt: both are name lookups that resolve now or never.
             config.Validate();
             config.MacroForStarter(entry.Starter);
             // Resolved now, so a starter name the metadata does not know fails at the start, not after a battle.
@@ -108,8 +106,8 @@ namespace ShinyBotHunter.BotEvents
                 return "";
             }
 
-            // Gender comes from the same PID as shininess, so a hunt that needs a female (RS has no Ditto, and only a
-            // female passes the species on at the daycare) folds it into the keep condition.
+            // Gender comes from the same PID as shininess, so a hunt that needs a female (only a female passes the
+            // species on without a Ditto, and RS has none) folds it into the keep condition.
             if (IsNotFemaleDiscard(starter, entry))
             {
                 // A deliberate discard of a real shiny, said as loudly as possible; the encounter row already has it.
@@ -159,7 +157,7 @@ namespace ShinyBotHunter.BotEvents
             $"!!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
             "not female and RequireFemale is set. Resetting past it, as configured.";
 
-        // Returns the Pokemon or throws, never a third outcome: a reset without knowing it could be over a shiny.
+        // Returns the Pokemon or throws: a reset that never learned what it was could be over a shiny.
         private async Task<PokemonData> AttemptAsync(string milestone, CancellationToken cancellationToken)
         {
             if (!await steps.TakeStarterAsync(expectedSpecies, cancellationToken))

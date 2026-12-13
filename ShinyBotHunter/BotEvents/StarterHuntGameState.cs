@@ -19,11 +19,10 @@ namespace ShinyBotHunter.BotEvents
         // written, and continuing a game never started desyncs every macro after it.
         public List<string> SavesCreated { get; set; } = new();
 
-        // A retired copy's save is a caught shiny, so it is never allocated to a hunt again.
         public List<string> RetiredCopies { get; set; } = new();
 
-        // Not carried across a restart: a parked shiny exists only as a live emulator, which dies with the process.
-        // A hunt clears these when it starts and reports what it dropped.
+        // Saved so the next start can report what it drops, then cleared: a parked shiny exists only as a live
+        // emulator, which dies with the process.
         public List<PendingShiny> PendingShinies { get; set; } = new();
 
         public DateTime StartedUtc { get; set; }

@@ -35,24 +35,19 @@ namespace ShinyBotHunter.BotEvents
         private const int OpenStartMenuAttempts = 12;
         // A cursor press shows in the cursor byte within a few frames; 1 s is the margin.
         private const int CursorProbeMs = 1000;
-        // The SaveRAM is flushed and read once a second.
         private const int SavePollMs = 1000;
-        // A cycle should complete in under 300 s; a longer one is logged.
         private const int CycleWarnMs = 300000;
         // pokeruby's MENU_ACTION order: POKéMON is 1, as SAVE is 5.
         private const int PokemonMenuActionId = 1;
         // How long the summary stays on view before the RAM read.
         private const int SummaryDisplayMs = 3000;
-        // Observed live on rs.qa-jirachi: held presses and the waits after each, as the save's.
+        // Observed live on rs.qa-jirachi, with the three pairs below: held presses and their waits, as the save's.
         private const string OpenPartyMacro = "H.A.4;W.10";
         private const int OpenPartyMs = 2000;
-        // Observed live on rs.qa-jirachi.
         private const string PartyDownMacro = "H.Down.4;W.8";
         private const int PartyDownMs = 500;
-        // Observed live on rs.qa-jirachi.
         private const string OpenSlotMenuMacro = "H.A.4;W.10";
         private const int OpenSlotMenuMs = 1000;
-        // Observed live on rs.qa-jirachi.
         private const string OpenSummaryMacro = "H.A.4;W.10";
         private const int OpenSummaryMs = 2000;
         // Observed live on rs.qa-jirachi: four B, from the summary to the slot menu, the party list, the start menu

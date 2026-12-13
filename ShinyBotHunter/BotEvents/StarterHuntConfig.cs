@@ -36,8 +36,6 @@ namespace ShinyBotHunter.BotEvents
         // machine and left emulators that never finished appearing.
         public int ConcurrentLaunches { get; set; } = 1;
 
-        // For order, not pacing (ConcurrentLaunches paces): runs started at once reach the launch gate, and the screen,
-        // in any order. It only has to outlast a database round trip.
         public int LaunchOrderDelayMs { get; set; } = 2000;
 
         // Times a new save is remade when its trainer ID already belongs to another save.

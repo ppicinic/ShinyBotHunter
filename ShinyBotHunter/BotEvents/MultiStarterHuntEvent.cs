@@ -131,7 +131,6 @@ namespace ShinyBotHunter.BotEvents
             }
             if (cancellationToken.IsCancellationRequested) return;
 
-            // Never a copy that is retired (its save is a caught shiny) or parked (its save will be).
             IReadOnlyList<string> retired = await stateStore.GetRetiredCopiesAsync(flavor);
             List<string> unavailable;
             lock (gate) { unavailable = retired.Concat(parked.Select(p => p.CopyHandle)).ToList(); }
@@ -142,8 +141,8 @@ namespace ShinyBotHunter.BotEvents
                 entry.Starter, waveSize, entry.RomHandle, string.Join(", ", copyIds.Select(id => entry.RomHandle + id)));
 
             using var wave = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            // The launch gate lets ConcurrentLaunches emulators boot at a time. This delay only orders the runs: each
-            // does async work before the gate, and started at once they reach it, and tile the screen, in any order.
+            // ConcurrentLaunches paces the boots; this delay only orders the runs, which do async work before the gate:
+            // started at once they reach it, and tile the screen, in any order. It need only outlast a database trip.
             var runs = new List<Task<ParkedShiny?>>();
             foreach (int id in copyIds)
             {

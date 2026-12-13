@@ -30,7 +30,6 @@ namespace ShinyBotHunter.BotEvents
             this.logger = logger;
         }
 
-        // Each emulator gets its own ROM copy, so each gets its own save file.
         public async Task EnsureSaveExistsAsync(Func<CancellationToken, Task> launchAndWaitReady, CancellationToken cancellationToken)
         {
             bool recordedSaveExists = await stateStore.IsSaveCreatedAsync(bot.GameFlavor, context.GameName);
@@ -138,8 +137,8 @@ namespace ShinyBotHunter.BotEvents
         // The fork names SaveRAM after the ROM file, so the path is derived, not discovered.
         public string SaveRamFile => Path.Combine(SaveRamDirectory, $"{context.GameName}.SaveRAM");
 
-        // Every save on this console the flavor's reader can read is compared, not just this game's copies: Diamond,
-        // Pearl and Platinum read each other's saves; an HGSS save in the same folder reads as none and is skipped.
+        // Saves sharing a trainer agree on which PIDs are shiny whatever the game, so every save on this console the
+        // reader can read is compared (DPPt read each other's); an HGSS save in the same folder reads as none.
         private string? SaveSharingTrainerId(ushort trainerId)
         {
             if (!Directory.Exists(SaveRamDirectory))
