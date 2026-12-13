@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -983,7 +984,7 @@ namespace ShinyBotHunter.Tests
             walk.Beaten = true;
             state.SwapState(EventState.Resume);
 
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([EventState.ReturnToStart], state.State);
             Assert.Null(state.NavigationPath);
@@ -1002,7 +1003,7 @@ namespace ShinyBotHunter.Tests
             await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }).ExecuteWithResultAsync(state, CancellationToken.None);
             state.SwapState(EventState.Resume);
 
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
             Assert.True(state.StoppedForTrainer);
@@ -1025,7 +1026,7 @@ namespace ShinyBotHunter.Tests
             await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
             walk.Beaten = true;
             state.SwapState(EventState.Resume);
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
             state.NavigationPath = [new NodePoint { Node = new Node { MapId = Route32, X = 474, Y = 292 } }, new NodePoint { Node = new Node { MapId = Route32, X = 471, Y = 292 } }];
 
             await navigator.ExecuteWithResultAsync(state, CancellationToken.None);

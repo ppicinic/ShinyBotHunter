@@ -1,4 +1,5 @@
-﻿using ShinyBotHunter.BotEvents;
+﻿using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -82,7 +83,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = HgssBot(10, 20, facing);
             GameState state = Encountering(10, 20);
 
-            bool found = await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(["RP:" + expected, "clear"], bot.Macros);
@@ -100,7 +101,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = RsBot(14, 4, facing);
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(["RP:" + expected, "clear"], bot.Macros);
@@ -113,7 +114,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = RsBot(14, 5, 0x22);
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.False(found);
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -138,7 +139,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, At(screen));
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }.ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }.ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.False(found);
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -155,7 +156,7 @@ namespace ShinyBotHunter.Tests
                 At(GameScreen.Transitioning), At(GameScreen.BattleStarting));
             GameState state = Encountering(10, 20);
 
-            bool found = await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -170,7 +171,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Free, At(GameScreen.FieldTask), Battle);
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot) { LockedHandOff = TimeSpan.FromSeconds(4) }.ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance) { LockedHandOff = TimeSpan.FromSeconds(4) }.ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -224,7 +225,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Free, At(GameScreen.FieldTask));
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot) { LockedHandOff = TimeSpan.FromMilliseconds(50) }.ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance) { LockedHandOff = TimeSpan.FromMilliseconds(50) }.ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -237,9 +238,9 @@ namespace ShinyBotHunter.Tests
         public void BuildEncounter_HandOffIsTheProfiles()
         {
             Assert.Equal(TimeSpan.FromSeconds(4), RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).SeekLockHandOff);
-            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin));
-            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin));
-            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2));
+            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
+            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
+            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance);
 
             Assert.Equal(TimeSpan.FromSeconds(4), rsSpin.LockedHandOff);
             Assert.Null(hgssSpin.LockedHandOff);
@@ -252,19 +253,11 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = RsBot(14, 4, 0x22);
             bot.State = new ScriptedReader(Free, Free, At(GameScreen.FieldTask), Battle);
             GameState state = Encountering(14, 4);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<SpinEncounterEvent> log = new();
 
-            string text = log.ToString();
+            await new SpinEncounterEvent(bot, log).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string text = string.Join(Environment.NewLine, log.Entries.Select(e => e.Message));
             Assert.Matches(@"\[Spin\] seek: (\d+) ms from the macro to the field leaving free, (\d+) ms to the battle screen", text);
             Assert.Contains("[Spin] facing=", text);
             Assert.Contains("[Spin] Found battle after ", text);
@@ -279,7 +272,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader([Free, Free, .. Enumerable.Repeat<GameSnapshot[]>([At(GameScreen.FieldTask), Free], 20).SelectMany(r => r), Battle]);
             GameState state = Encountering(14, 4);
 
-            bool found = await new SpinEncounterEvent(bot) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }.ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }.ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
@@ -295,7 +288,7 @@ namespace ShinyBotHunter.Tests
             using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(300));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                new SpinEncounterEvent(bot) { NoBattleWithin = TimeSpan.FromMilliseconds(50) }.ExecuteWithResultAsync(state, cts.Token));
+                new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(50) }.ExecuteWithResultAsync(state, cts.Token));
 
             Assert.Equal(EventState.Encountering, state.State.Peek());
             Assert.Equal(["RP:" + RsUpSpin, "clear"], bot.Macros);
@@ -308,7 +301,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = HgssBot(11, 20, Direction.Up);
             GameState state = Encountering(10, 20);
 
-            bool found = await new SpinEncounterEvent(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.False(found);
             Assert.Equal(EventState.Waiting, state.State.Peek());

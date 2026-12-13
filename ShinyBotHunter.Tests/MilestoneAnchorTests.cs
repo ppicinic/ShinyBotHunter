@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
@@ -267,7 +268,7 @@ namespace ShinyBotHunter.Tests
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(top);
 
-            Assert.Equal(goesOn, OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass"));
+            Assert.Equal(goesOn, OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass", NullLogger.Instance));
             Assert.Equal([top], state.State);
         }
 
@@ -277,20 +278,14 @@ namespace ShinyBotHunter.Tests
         {
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Complete);
-            var output = new StringWriter();
-            var console = Console.Out;
-            Console.SetOut(output);
-            try
-            {
-                Assert.False(OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass"));
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            var logger = new RecordingLogger<OrchestratorEvent>();
+
+            Assert.False(OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass", logger));
 
             Assert.Equal([EventState.Waiting], state.State);
-            Assert.Contains("Route 30 - Grass: no path to the anchor (547, 304).", output.ToString());
+            (LogLevel level, string message, _) = Assert.Single(logger.Entries);
+            Assert.Equal(LogLevel.Warning, level);
+            Assert.Contains("Route 30 - Grass: no path to the anchor (547, 304).", message);
         }
 
         // FR-21 (#567). Two regular trees: for a trainer ID ending in 0, tree 0 gives the common table and tree 1 the rare one
