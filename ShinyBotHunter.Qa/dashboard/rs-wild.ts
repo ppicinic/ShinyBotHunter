@@ -98,7 +98,7 @@ export const TARGET = /\[RsBattle\] a target: waiting at the action menu, nothin
 export const OVER = /\[RsBattle\] battle over: (\d+) frames from the battle bit, (\d+) ms, (\d+) presses, (\d+) on RUN\s*$/
 // backend.log is written in the console's code page, so the é is matched by any one or two characters.
 export const SPEED_SHINY = new RegExp(`\\[BotService\\] ${SHINY_LEAD_LINE.replace(/\./g, '\\.').replace('é', '.{1,2}')}\\s*$`)
-export const STOPPED = /\[(RsBattle|Spin|Run)\] (stopped: |The player moved while turning|The player is off the run line|Something other than a wild battle)/
+export const STOPPED = /\[(RsBattle|Spin|Run)\] (stopped: |The player moved while turning|The player is off the run line|Something other than a wild battle|The Repel message did not close)|^\[Spin\] $/
 export const MOVED = /\[Spin\] The player moved while turning/
 const CRASHED = /\[BotService\] Event '.*' crashed/
 // Every line the bot logs for a press in battle.

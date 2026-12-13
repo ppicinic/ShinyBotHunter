@@ -293,7 +293,7 @@ The refusals training and Pickup can meet when you press **Run**, `Training need
 
 This is a stale timeout.
 
-- **You see:** in the backend's window, a line whose message starts with `[Battle]`, `[Navigator]`, `[Spin]`, `[Run]`, `[RsBattle]` or `[Orchestrator]` and that contains `Waited for <what>; the game state stayed <state>`, in the message or in that line's `Exception` field. On the dashboard, the bot shows as waiting, with **Resume**.
+- **You see:** in the backend's window, a line whose message starts with `[Battle]`, `[Navigator]`, `[Spin]`, `[Run]`, `[RsBattle]` or `[Orchestrator]` and that contains `Waited for <what>; the game state stayed <state>`, in the message or, after the exception type, in that line's `Exception` field. On the dashboard, the bot shows as waiting, with **Resume**.
 - **It means:** the game did not reach the screen the bot expected, and nothing in the game changed for the time limit. The bot stops and waits for you rather than pressing on. This happens in wild and chained encounters in HeartGold and SoulSilver, and in wild encounters in Ruby and Sapphire, training and walking included. The Ruby and Sapphire training and walk stops are listed one by one under [A Ruby or Sapphire hunt stops while training or walking](#a-ruby-or-sapphire-hunt-stops-while-training-or-walking).
 
 The time limits are:

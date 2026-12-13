@@ -735,7 +735,7 @@ export const NOT_SENT = /\[Orchestrator\] The milestone message was not sent: (.
 /**
  * Polls backend.log every 250 ms until `pattern` has matched `n` lines; returns the n-th and the wall time it was first
  * seen (backend.log has no timestamps; a row's Timestamp is compared with it). Fails at once on a crash, a
- * GameStateTimeoutException, or position 0 Waiting with the line not logged, unless `waiting` says the park is expected.
+ * stale-timeout that is not a park, or position 0 Waiting with the line not logged, unless `waiting` says the park is expected.
  */
 export async function seen(pattern: RegExp, n: number, ms: number, { waiting = false }: { waiting?: boolean } = {}): Promise<{ line: string; at: number }> {
   const deadline = Date.now() + ms

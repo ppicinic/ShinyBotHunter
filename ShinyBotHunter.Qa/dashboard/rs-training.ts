@@ -344,7 +344,7 @@ export function checkHome(log: string[], healed: number, start: string, criterio
 // --- waits ------------------------------------------------------------------------------------------------------
 
 /**
- * Fails at once on a stop of the hunt, the battle or the navigator, a crash or a stale-timeout in the log. A stop line
+ * Fails at once on a stop of the hunt, the battle or the navigator, a crash or a stale-timeout that is not a park. A stop line
  * `expectedStop` matches is not a failure, before or after it is waited for.
  */
 export function failOnStops(log: string[], expectedStop?: RegExp): void {
@@ -376,7 +376,7 @@ export async function waitLine(pattern: RegExp, count: number, ms: number, crite
   }
 }
 
-/** getDashboardState's eventState Complete, failing at once on a stop (other than `expectedStop`), a crash or a stale-timeout. */
+/** getDashboardState's eventState Complete, failing at once on a stop (other than `expectedStop`), a crash or a stale-timeout that is not a park. */
 export async function waitComplete(expectedStop: RegExp | undefined, ms: number): Promise<void> {
   const deadline = Date.now() + ms
   while ((await dashboardState())?.eventState !== 'Complete') {
