@@ -6,24 +6,22 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The start both static hunts share (docs/specs/static-encounter-milestones.md FR-16 to FR-20a): the walk to the
-    // anchor, the turn and the gated save, which both shiny endings also call. Each press is sent once and confirmed by the byte it writes (AGENTS rule 16; the bytes
-    // are docs/research/static-encounter-milestones.md reading 3). A stop is the sentence the hunt stops with.
+    // Each press is sent once and confirmed by the byte it writes; the bytes are reading 3 in
+    // docs/research/static-encounter-milestones.md.
     public static class HgssStaticStart
     {
         internal const string SaveTouch = "S.125.75.3";
         internal const string SaveA = "W.5;H.A.6";
         internal const string SaveB = "W.5;H.B.6";
 
-        // How long a gate may read the same at the anchor (the trio's menu value), and the write's (7.1 to 17.5 s in
-        // reading 3).
         internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
+        // The write took 7.1 to 17.5 s (docs/research/static-encounter-milestones.md, reading 3c).
         internal static readonly TimeSpan WriteStale = TimeSpan.FromSeconds(120);
 
         // The turn read facing 0 after 0.20 s with the tile unchanged (reading 5).
         private static readonly TimeSpan TurnConfirm = TimeSpan.FromSeconds(1);
 
-        // The turn's presses in all, the first included, each sent only after the one before is read as dropped (FR-18).
+        // The turn's presses in all, the first included, each sent only after the one before is read as dropped.
         internal const int TurnPresses = 3;
 
         private const uint MainOverlayManager = 0x0211186C;
@@ -58,8 +56,6 @@ namespace ShinyBotHunter.BotEvents
                 : $"{bot.GameFileName}: the intro did not start taking keys within {deadline.TotalSeconds:0.#} s; last seen {last.Seen}. Nothing was pressed.";
         }
 
-        // The shared start (FR-16, FR-17, FR-19): the caller's walk, the tile check, the turn, the save, the flush. walk
-        // returns a phrase naming the walker for the stop sentence. Null at the anchor, saved; otherwise the stop.
         internal static async Task<string?> RunAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,
             ILogger logger, CancellationToken ct)
         {
@@ -86,9 +82,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // The turn to the anchor's facing (FR-18): nothing when the player already faces it, otherwise H.<facing>.3 from a
-        // free field, confirmed by the facing read being the anchor's with the tile unchanged. Pressed again only while
-        // the facing is still the old one on the same tile; a step, another facing or TurnPresses dropped presses stop.
+        // Confirmed by the facing read being the anchor's with the tile unchanged; pressed again only while the
+        // facing is still the old one on the same tile. A step, another facing or TurnPresses dropped presses stop.
         internal static async Task<string?> TurnAsync(IBot bot, StaticLocation location, TimeSpan confirm, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Direction before = await bot.Overworld.GetFacingAsync(ct);
@@ -131,17 +126,11 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // The direct read outside the snapshot (16 blocks), one request per poll: the save counter, the last good sector,
-        // and the save app's task function and state. A value is null when its chain did not resolve; Seen is what the
-        // stop sentence prints.
         private readonly record struct SaveRead(uint? Counter, uint? Sector, uint? AppFunction, uint? AppState, string Seen)
         {
             public bool AppAt(HgssPointerService a, uint state) => AppFunction == a.SaveAppTaskFunction && AppState == state;
         }
 
-        // The gated save from a free field (FR-19, FR-20a): the Save touch, A at "Would you like to save the game?", A at
-        // the overwrite question when there is one, nothing during the write, B at the idle start menu. Returns the new
-        // save counter, or the stop. stale is how long a wait may read the same; writeStale is the write's (7.1 to 17.5 s).
         internal static async Task<(uint Counter, string? Stop)> SaveAsync(IBot bot, HgssPointerService a, TimeSpan stale, TimeSpan writeStale, ILogger logger, CancellationToken ct)
         {
             var (_, free, stop) = await WaitAsync(bot, a, "a free field to save from",
@@ -199,8 +188,6 @@ namespace ShinyBotHunter.BotEvents
             await bot.WaitForMacroAsync(ct);
         }
 
-        // Polls the snapshot and the direct read until until holds, cancellation, or both stay the same for stale; the stop
-        // names the wait and everything read.
         private static async Task<(GameSnapshot Game, SaveRead Save, string? Stop)> WaitAsync(IBot bot, HgssPointerService a, string waitingFor,
             Func<GameSnapshot, SaveRead, bool> until, TimeSpan stale, ILogger logger, CancellationToken ct)
         {

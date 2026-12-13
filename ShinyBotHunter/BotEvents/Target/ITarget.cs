@@ -6,11 +6,7 @@ namespace ShinyBotHunter.BotEvents.Target
     {
         Task<bool> IsTargetAsync(PokemonData pokemon);
 
-        /// <summary>
-        /// Whether this target's completion is governed by the milestone checklist. Targets that
-        /// answer false have no milestone to finish, so the event has to stop on something else
-        /// (today: the training requirement).
-        /// </summary>
+        // False: no milestone to finish, so the event stops on the training requirement.
         bool UsesMilestone { get; }
     }
 }
