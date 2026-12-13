@@ -26,6 +26,38 @@ namespace ShinyBotHunter.BotEvents
         // The turn's presses in all, the first included, each sent only after the one before is read as dropped (FR-18).
         internal const int TurnPresses = 3;
 
+        private const uint MainOverlayManager = 0x0211186C;
+        private const int OverlayExecOffset = 0x04;
+        private const uint IntroMovieMain = 0x021E6C09;
+        private const int IntroSkipAllowedOffset = 0x628;
+
+        internal static readonly TimeSpan IntroDeadline = TimeSpan.FromSeconds(35);
+
+        internal static async Task<string?> WaitForIntroAsync(IBot bot, HgssPointerService a, TimeSpan deadline, CancellationToken ct)
+        {
+            var (matched, last) = await GameStateWait.TryUntilAsync<(bool Gate, string Seen)>(async () =>
+            {
+                ChainBlockResult[] read = await bot.ReadChainBlocksAsync(new[]
+                {
+                    new ChainBlockRequest(MainOverlayManager, new[] { OverlayExecOffset }, 4),
+                    new ChainBlockRequest(MainOverlayManager, new[] { a.AppDataOffset, IntroSkipAllowedOffset }, 1),
+                }, ct: ct);
+                if (read[0].Status != ChainBlockStatus.Ok)
+                {
+                    return (false, $"overlay manager {Fault(read[0])}");
+                }
+                uint exec = BitConverter.ToUInt32(read[0].Bytes, 0);
+                if (read[1].Status != ChainBlockStatus.Ok)
+                {
+                    return (false, $"exec 0x{exec:X8}, skipAllowed {Fault(read[1])}");
+                }
+                byte skipAllowed = read[1].Bytes[0];
+                return (exec == IntroMovieMain && skipAllowed == 1, $"exec 0x{exec:X8}, skipAllowed {skipAllowed}");
+            }, v => v.Gate, stale: null, changed: null, ct, deadline);
+            return matched ? null
+                : $"{bot.GameFileName}: the intro did not start taking keys within {deadline.TotalSeconds:0.#} s; last seen {last.Seen}. Nothing was pressed.";
+        }
+
         // The shared start (FR-16, FR-17, FR-19): the caller's walk, the tile check, the turn, the save, the flush. walk
         // returns a phrase naming the walker for the stop sentence. Null at the anchor, saved; otherwise the stop.
         internal static async Task<string?> RunAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,

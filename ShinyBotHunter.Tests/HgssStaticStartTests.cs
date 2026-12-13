@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
@@ -398,6 +399,79 @@ namespace ShinyBotHunter.Tests
             Assert.Null(stop);
             Assert.Equal(0, pressedBeforeTheWalk);
             Assert.Equal([Up, Touch, A, A, B], game.Macros);
+        }
+
+        private static ChainBlockResult[] Intro(uint exec, byte skipAllowed)
+            => [new(ChainBlockStatus.Ok, 1, BitConverter.GetBytes(exec)), new(ChainBlockStatus.Ok, 2, [skipAllowed])];
+
+        private static FakeBot IntroBot(List<IReadOnlyList<ChainBlockRequest>> requests, List<string> presses, params ChainBlockResult[][] reads)
+        {
+            Queue<ChainBlockResult[]> queue = new(reads);
+            return new FakeBot(Task.CompletedTask)
+            {
+                ChainBlocks = blocks =>
+                {
+                    requests.Add(blocks);
+                    return queue.Count > 1 ? queue.Dequeue() : queue.Peek();
+                },
+                Pressed = presses.Add,
+            };
+        }
+
+        [Fact]
+        public async Task IntroGate_TrueOnTheThirdRead_ReturnsNullAndPressesNothing()
+        {
+            List<IReadOnlyList<ChainBlockRequest>> requests = [];
+            List<string> presses = [];
+            FakeBot bot = IntroBot(requests, presses,
+                [new(ChainBlockStatus.NullPointer, 0, []), new(ChainBlockStatus.NullPointer, 0, [])], Intro(0x021E6C09, 0), Intro(0x021E6C09, 1));
+
+            string? stop = await HgssStaticStart.WaitForIntroAsync(bot, Table, Long, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal(3, requests.Count);
+            Assert.Equal(2, requests[0].Count);
+            Assert.Equal(0x0211186Cu, requests[0][0].Anchor);
+            Assert.Equal([0x04], requests[0][0].Hops);
+            Assert.Equal(4, requests[0][0].Length);
+            Assert.Equal(0x0211186Cu, requests[0][1].Anchor);
+            Assert.Equal([0x1C, 0x628], requests[0][1].Hops);
+            Assert.Equal(1, requests[0][1].Length);
+            Assert.Empty(presses);
+        }
+
+        [Fact]
+        public async Task IntroGate_SkipAllowedUnderAnotherApp_IsNotTheGate()
+        {
+            FakeBot bot = IntroBot([], [], Intro(0x021E59C9, 1));
+
+            string? stop = await HgssStaticStart.WaitForIntroAsync(bot, Table, TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
+            Assert.NotNull(stop);
+            Assert.Contains("exec 0x021E59C9, skipAllowed 1", stop);
+        }
+
+        [Fact]
+        public async Task IntroGate_NeverTrue_StopNamesTheLastReadAndPressesNothing()
+        {
+            List<string> presses = [];
+            FakeBot bot = IntroBot([], presses, Intro(0x021E6C09, 0));
+
+            string? stop = await HgssStaticStart.WaitForIntroAsync(bot, Table, TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
+            Assert.NotNull(stop);
+            Assert.StartsWith("fake.nds: the intro did not start taking keys within 0.1 s; last seen exec 0x021E6C09, skipAllowed 0.", stop);
+            Assert.EndsWith("Nothing was pressed.", stop);
+            Assert.Empty(presses);
+        }
+
+        [Fact]
+        public async Task IntroGate_Cancelled_Throws()
+        {
+            FakeBot bot = IntroBot([], [], Intro(0x021E6C09, 0));
+            using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(100));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => HgssStaticStart.WaitForIntroAsync(bot, Table, TimeSpan.FromSeconds(30), cts.Token));
         }
     }
 }
