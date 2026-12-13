@@ -54,7 +54,8 @@ namespace ShinyBotHunter.Bot
         {
             try
             {
-                await FlushSave(); // we force save cause we can't trust Window Server to close properly.
+                // Forced: EmuHawk is not trusted to save when its window closes.
+                await FlushSave();
             }
             catch (Exception ex)
             {
@@ -100,15 +101,8 @@ namespace ShinyBotHunter.Bot
             await VerifyLoadedGameAsync();
         }
 
-        /// <summary>
-        /// Confirms the core is running the ROM we launched, by reading the game code back out of
-        /// emulator memory. The file header says what is on disk; only this says what actually loaded.
-        ///
-        /// A mismatch throws, because the alternative is a bot reading a wrong game's memory map and
-        /// persisting believable garbage. A read that comes back as non-ASCII is treated as "this
-        /// console's runtime header is not reachable through the default memory domain" and only
-        /// warns — that is a capability gap, not evidence of a wrong game.
-        /// </summary>
+        // A game-code mismatch throws: a wrong game's memory map would persist believable garbage. A non-ASCII
+        // read only means this core's runtime header is not in the default memory domain, so it does not throw.
         private async Task VerifyLoadedGameAsync()
         {
             if (context?.Rom is null) return;

@@ -25,7 +25,6 @@ namespace ShinyBotHunter.Pokemon
             ushort tid = (ushort)(otId & 0xFFFF);
             ushort sid = (ushort)(otId >> 16);
 
-            // Block A (0x08)
             ushort species = BitConverter.ToUInt16(data, 0x08);
             if(species <= 0 || species > 493)
             {
@@ -42,7 +41,6 @@ namespace ShinyBotHunter.Pokemon
             byte evSpDef = data[0x1D];
             byte beauty = data[0x1F];
 
-            // Block B (0x28)
             ushort move1 = BitConverter.ToUInt16(data, 0x28);
             ushort move2 = BitConverter.ToUInt16(data, 0x2A);
             ushort move3 = BitConverter.ToUInt16(data, 0x2C);
@@ -55,14 +53,11 @@ namespace ShinyBotHunter.Pokemon
             int formIndex = data[0x40] >> 3;
 
 
-            // Block C (0x48)
             string nickname = ReadString(data, 0x48);
 
-            // Block D (0x68)
             string otName = ReadString(data, 0x68);
 
             byte gender = _metadataService.GetGender(pid, species);
-            // Battle stats (0x88)
             byte status = data.Length > 136 ? data[0x88] : (byte)0;
             byte level = data.Length > 136 ? data[0x8C] : (byte)0;
             ushort hp = data.Length > 136 ? BitConverter.ToUInt16(data, 0x8E) : (ushort)0;
@@ -135,18 +130,15 @@ namespace ShinyBotHunter.Pokemon
 
             var result = new List<byte>();
 
-            // Unencrypted header: PID + unused + checksum
             result.AddRange(raw[0..4]);
             result.Add(0x0);
             result.Add(0x0);
             result.Add(raw[6]);
             result.Add(raw[7]);
 
-            // Block order: (pid & 0x3E000) >> 13 % 24
             int shift = (int)(((pid & 0x3E000) >> 13) % 24);
             int[] blockOrder = Substruct[shift];
 
-            // Decrypt all 4 blocks in sequence (seed carries forward)
             uint seed = checksum;
             var blocks = new List<byte>[4];
 
@@ -157,15 +149,12 @@ namespace ShinyBotHunter.Pokemon
                 blocks[index] = DecryptBlock(raw, start, end, ref seed);
             }
 
-            // Rearrange blocks according to block order (1-indexed)
             foreach (int index in blockOrder)
                 result.AddRange(blocks[index - 1]);
 
-            // Verify checksum before continuing
             if (!VerifyChecksum(result.ToArray(), checksum))
                 return null;
 
-            // Battle stats (0x88–0xDB) encrypted with PID as seed
             seed = pid;
             if (raw.Length > 140)
             {
@@ -206,20 +195,16 @@ namespace ShinyBotHunter.Pokemon
 
         private string ReadString(byte[] data, int offset)
         {
-            // Define the table exactly as it appears in your Lua code
             string[] charTable = {
         " ", "ぁ", "あ", "ぃ", "い", "ぅ", "う", "ぇ", "え", "ぉ", "お", "か", "が", "き", "ぎ", "く", "ぐ", "け", "げ", "こ", "ご", "さ", "ざ", "し", "じ", "す", "ず", "せ", "ぜ", "そ", "ぞ", "た", "だ", "ち", "ぢ", "っ", "つ", "づ", "て", "で", "と", "ど", "な", "に", "ぬ", "ね", "の", "は", "ば", "ぱ", "ひ", "び", "ぴ", "ふ", "ぶ", "ぷ", "へ", "べ", "ぺ", "ほ", "ぼ", "ぽ", "ま", "み", "む", "め", "も", "ゃ", "や", "ゅ", "ゆ", "ょ", "よ", "ら", "り", "る", "れ", "ろ", "わ", "を", "ん", "ァ", "ア", "ィ", "イ", "ゥ", "ウ", "ェ", "エ", "ォ", "オ", "カ", "ガ", "キ", "ギ", "ク", "グ", "ケ", "ゲ", "コ", "ゴ", "サ", "ザ", "シ", "ジ", "ス", "ズ", "セ", "ぜ", "ソ", "ゾ", "タ", "ダ", "チ", "ヂ", "ッ", "ツ", "ヅ", "テ", "デ", "ト", "ド", "ナ", "ニ", "ヌ", "ネ", "ノ", "ハ", "バ", "パ", "ヒ", "ビ", "ピ", "フ", "ブ", "プ", "ヘ", "ベ", "ぺ", "ホ", "ボ", "ポ", "ま", "ミ", "ム", "メ", "モ", "ャ", "ヤ", "ゅ", "ゆ", "ょ", "よ", "ら", "り", "る", "れ", "ろ", "わ", "を", "ん", "０", "１", "２", "３", "４", "５", "６", "７", "８", "９", "Ａ", "Ｂ", "Ｃ", "Ｄ", "Ｅ", "Ｆ", "Ｇ", "Ｈ", "Ｉ", "Ｊ", "Ｋ", "Ｌ", "Ｍ", "Ｎ", "Ｏ", "Ｐ", "Ｑ", "Ｒ", "Ｓ", "Ｔ", "Ｕ", "Ｖ", "Ｗ", "Ｘ", "Ｙ", "Ｚ", "ａ", "ｂ", "ｃ", "ｄ", "ｅ", "ｆ", "ｇ", "ｈ", "ｉ", "ｊ", "ｋ", "ｌ", "ｍ", "ｎ", "ｏ", "ｐ", "ｑ", "ｒ", "ｓ", "ｔ", "ｕ", "ｖ", "ｗ", "ｘ", "ｙ", "ｚ", "", "！", "？", "、", "。", "…", "・", "／", "「", "」", "『", "』", "（", "）", "♂", "♀", "＋", "ー", "×", "÷", "＝", "～", "：", "；", "．", "，", "♠", "♣", "♥", "♦", "★", "◎", "○", "□", "△", "◇", "＠", "♪", "％", "☀", "☁", "☂", "☃", "😑", "☺", "☹", "😠", "⤴", "⤵", "💤", "円", "💰", "🗝", "💿", "✉", "💊", "🍓", "◓", "💥", "←", "↑", "↓", "→", "►", "＆", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "À", "Á", "Â", "Ã", "Ä", "Å", "Æ", "Ç", "È", "É", "Ê", "Ë", "Ì", "Í", "Î", "Ï", "Ð", "Ñ", "Ò", "Ó", "Ô", "Õ", "Ö", "×", "Ø", "Ù", "Ú", "Û", "Ü", "Ý", "Þ", "ß", "à", "á", "â", "ã", "ä", "å", "æ", "ç", "è", "é", "ê", "ë", "ì", "í", "î", "ï", "ð", "ñ", "ò", "ó", "ô", "õ", "ö", "÷", "ø", "ù", "ú", "û", "ü", "ý", "þ", "ÿ", "Œ", "œ", "Ş", "ş", "ª", "º", "er", "re", "r", "₽", "¡", "¿", "!", "?", ",", ".", "…", "･", "/", "‘", "’", "“", "”", "„", "«", "»", "(", ")", "♂", "♀", "+", "-", "*", "#", "=", "&", "~", ":", ";", "♠", "♣", "♥", "♦", "★", "◎", "○", "□", "△", "◇", "@", "♪", "%", "☀", "☁", "☂", "☃", "😑", "☺", "☹", "😠", "⤴", "⤵", "💤", " ", "e", "PK", "MN", " ", " ", " ", "", " ", " ", "°", "_", "＿", "․", "‥"
     };
 
             var sb = new System.Text.StringBuilder();
 
-            // Loop until end of array or null terminator
             for (int i = offset; i + 1 < data.Length; i += 2)
             {
-                // Equivalent to Lua: input[i] + bit.lshift(input[i+1], 8)
                 ushort val = (ushort)(data[i] | (data[i + 1] << 8));
 
-                // Null termination check
                 if (val == 0x0000 || val == 0xFFFF)
                     break;
 

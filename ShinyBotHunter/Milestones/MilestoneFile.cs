@@ -4,9 +4,6 @@ using System.IO.Compression;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Reads a flavor's generated milestones.json.gz and names each milestone from map-names.json, then adds the hand-written
-    // static-encounters.json's entries, when the folder has one, to every version after them. A flavor with no generated file
-    // (DP, Pt) loads its static-encounters.json alone, for the versions its profile names.
     public static class MilestoneFile
     {
         private record MapNames(Dictionary<int, string> Maps, Dictionary<string, string> Groups);
@@ -28,7 +25,6 @@ namespace ShinyBotHunter.Milestones
                     .ToList());
         }
 
-        // A flavor with no wild tables (DP, Pt): its static-encounters.json alone, the same entries for every version the profile names.
         public static IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> LoadStatic(string directory, IReadOnlyList<RomVersion> versions)
         {
             var statics = JsonConvert.DeserializeObject<StaticLocation[]>(File.ReadAllText(Path.Combine(directory, "static-encounters.json")))!;
@@ -44,9 +40,7 @@ namespace ShinyBotHunter.Milestones
 
         private static readonly SlotCondition[] Sounds = [SlotCondition.HoennSound, SlotCondition.SinnohSound];
 
-        // Each table with a sound's slots gains an entry with that sound playing: its time slots, each index the sound has
-        // replaced by the sound's slot. The plain entries lose the sound slots and come first, then the Hoenn Sound entries,
-        // then the Sinnoh Sound ones.
+        // A table with sound slots gains an entry per sound: its time slots, with the sound's slot at its indexes.
         private static IReadOnlyList<Milestone> WithSounds(List<Milestone> named) =>
             named.Select(m => m with { Slots = m.Slots.Where(s => !Sounds.Contains(s.Condition)).ToArray() })
                 .Concat(Sounds.SelectMany(sound => named
@@ -63,7 +57,7 @@ namespace ShinyBotHunter.Milestones
                     })))
                 .ToList();
 
-        // A merged milestone is named only from Groups, so a missing group entry is an error, not its first floor's name.
+        // A merged milestone is named only from Groups: a missing group entry is an error, not its first floor's name.
         private static string Place(Milestone milestone, MapNames names)
         {
             if (names.Groups.TryGetValue(milestone.Id, out var group))
