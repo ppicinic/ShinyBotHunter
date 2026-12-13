@@ -6,11 +6,8 @@ using System.Net.Sockets;
 
 namespace ShinyBotHunter.Emulators.Dolphin
 {
-    // A cemuhook (DSU) server: Dolphin's DSU client subscribes to it as GCPad1 (DSUClient.ini and
-    // GCPadNew.ini in the bot's user folder), so presses reach the disc with no window focus.
-    // Dolphin asks for pad data from a fresh ephemeral port about once a second; every port seen in
-    // the last 5 s gets the current frame every 4 ms. The byte layout matches the spike's server,
-    // which Dolphin 2609a was proven on.
+    // A cemuhook (DSU) server Dolphin subscribes to as GCPad1, so presses need no window focus. Dolphin asks for
+    // pad data from a fresh port about once a second; every port seen in the last 5 s gets a frame every 4 ms.
     public sealed class DolphinPad : IAsyncDisposable
     {
         // Low byte is the frame's buttons1, high byte its buttons2 (cemuhook bit order).
@@ -103,7 +100,6 @@ namespace ShinyBotHunter.Emulators.Dolphin
 
         private async Task SendLoopAsync(CancellationToken ct)
         {
-            // Only this loop touches the packet counter.
             uint packet = 0;
             using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(SendIntervalMs));
             while (await timer.WaitForNextTickAsync(ct))
@@ -136,8 +132,6 @@ namespace ShinyBotHunter.Emulators.Dolphin
             _socket.Dispose();
             _stop.Dispose();
         }
-
-        // ── Packets ───────────────────────────────────────────────────────────────
 
         internal static byte[] BuildVersionReply()
         {

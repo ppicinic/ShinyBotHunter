@@ -2,12 +2,8 @@
 
 namespace ShinyBotHunter.Emulators
 {
-    /// <summary>
-    /// HTTP memory client. Each read/write POSTs the same 9-byte binary header the server
-    /// understands and reads the raw response body. <see cref="HttpClient"/> is thread-safe,
-    /// so multiple threads may poll memory concurrently; the server queues and orders the
-    /// work on the emulator frame thread.
-    /// </summary>
+    // Each read/write POSTs a 9-byte binary header and reads the raw body. HttpClient is thread-safe, so
+    // threads may poll memory concurrently; the server queues and orders the work on the emulator frame thread.
     public class BizHawkMemoryClient : BizHawkClientBase, IMemoryClient
     {
         // Sentinel count the server sends when a validated party read exhausted its frame budget.
@@ -20,7 +16,6 @@ namespace ShinyBotHunter.Emulators
 
         protected override void Disconnect()
         {
-            // Connectionless — nothing to tear down.
         }
 
         public async Task<byte> ReadByteAsync(uint address) => (await ReadBytesAsync(address, 1))[0];
@@ -87,9 +82,8 @@ namespace ShinyBotHunter.Emulators
             PokemonScheme scheme = PokemonScheme.Gen4,
             CancellationToken ct = default)
         {
-            // [cmd][anchor:4][unused:4][countOffset:4][slotsOffset:4][slotSize:4][slotStride:4][maxSlots:1][maxRetryFrames:2][addressing:1][scheme:1]
-            // The last two bytes are a later addition; an emulator-side tool built before them treats
-            // their absence as anchor addressing and Gen 4 validation, which is what it always did.
+            // Header (aux 0), [countOffset:4][slotsOffset:4][slotSize:4][slotStride:4][maxSlots:1][maxRetryFrames:2]
+            // [addressing:1][scheme:1]; a tool built before those two bytes uses anchor addressing and Gen 4 checks.
             var body = new byte[9 + 21];
             WriteHeader(body, 0x04, anchorAddress, 0);
             BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(9), countOffset);
@@ -209,10 +203,8 @@ namespace ShinyBotHunter.Emulators
             }, ct);
         }
 
-        /// <summary>
-        /// The server answers opcodes it doesn't know with 200 and an empty body, so an out-of-date
-        /// BotServer.dll would otherwise surface as an index or length error far from the cause.
-        /// </summary>
+        // The server answers opcodes it doesn't know with 200 and an empty body, so an out-of-date
+        // BotServer.dll would otherwise surface as an index or length error far from the cause.
         private static void EnsureOpcodeSupported(byte[] result, byte cmd)
         {
             if (result.Length == 0)

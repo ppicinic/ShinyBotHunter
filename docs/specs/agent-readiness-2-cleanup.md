@@ -277,7 +277,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 ## Wave D ledger (2.9)
 
-- **Running count, the sum of `R17.txt`.** 7,262 before wave D; 7,042 after #997 P2 (`Pokemon/`, `Macro/`, `Bot/`, `Context/`: 388 comment lines to 177, 11 R18 entries cleared); 6,871 after #997 P3 (`Milestones/`, `Pathfinding/`: 276 comment lines to 111, the 20 load-zone labels in `CustomLoadZoneMappings.cs` kept, 41 R18 entries cleared). Done is 3,600 or below. The 135 species-name labels on `Gen3PokemonParser.HoennNationalDex` stay until the owner answers whether species and dex labels on lookup tables go.
+- **Running count, the sum of `R17.txt`.** 7,262 before wave D; 7,042 after #997 P2 (`Pokemon/`, `Macro/`, `Bot/`, `Context/`: 388 comment lines to 177, 11 R18 entries cleared); 6,871 after #997 P3 (`Milestones/`, `Pathfinding/`: 276 comment lines to 111, the 20 load-zone labels in `CustomLoadZoneMappings.cs` kept, 41 R18 entries cleared); 6,727 after #997 P5 (`Emulators/` with `Dolphin/`: 262 comment lines to 121, 118 of them in `R17.txt`, the 11 packet-offset labels in `DolphinPad.cs` kept, 14 R18 entries cleared). Done is 3,600 or below. The 135 species-name labels on `Gen3PokemonParser.HoennNationalDex` stay until the owner answers whether species and dex labels on lookup tables go.
 - **Owner ruling on address comments and data labels (relayed by the plan session, 2026-12-13).** Asked whether pointer tables keep one comment line per address or only where the name does not explain itself, and whether the species and dex labels on the lookup tables (1,308 lines) are kept or deleted, his words: "keep both, one line per address and the labels". So each pointer-service member keeps one comment line and FR-9 of `game-profile.md` stands; the labels stay in `PokeApiParser.cs`, `Gen3PokemonParser.cs` and the tests, and data labels on lookup-table rows stay in every wave D PR. He was not asked about, and did not approve, a change to how R17 counts: those lines stay counted, and the planner's estimate with every label kept is about 2,903 against the limit of 3,682.
 
 ## Open
@@ -386,3 +386,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #1002: a timed-out party read at a Start reaches `ReadPartyAsync` as a `TaskCanceledException`, already caught; no product change, two tests for the Headbutt and Pickup Starts.
 
 - 2026-12-13: #997 P3 (2.9): comments in `Milestones/` and `Pathfinding/` cut to the keep-list, 276 lines to 111 (20 data labels kept); `RouteSearch`'s segment rule moved to `rs-navigation-and-training.md`; R17 sum from 7,042 to 6,871.
+
+- 2026-12-13: #997 P5 (2.9): comments in `Emulators/` and `Emulators/Dolphin/` cut to the keep-list, 262 lines to 121 (11 data labels kept); R17 sum from 6,871 to 6,727.
