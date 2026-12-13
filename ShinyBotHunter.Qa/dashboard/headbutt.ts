@@ -4,15 +4,11 @@
 import { spawnSync } from 'child_process'
 import * as path from 'path'
 import type { Locator } from '@playwright/test'
-import { backendLines, backendLog, readU16, readU32, repoDir, sleep, step, toS16 } from './driver'
-import { psql } from './static'
+import { backendLines, backendLog, repoDir, sleep, step } from './driver'
+import { psql, readTile } from './static'
 
 export const X_ADDR = 0x21da6f4
 export const Y_ADDR = 0x21da6fc
-// HgssOverworldReader.GetFacingAsync: the byte at [Anchor] + FacingOffset, a Direction (Up 0, Down 1, Left 2, Right 3).
-const ANCHOR_ADDR = 0x21d4158
-const FACING_OFFSET = 0x1dc4
-const FACINGS = ['Up', 'Down', 'Left', 'Right']
 // Azalea's headbutt trees give Spearow, Heracross and Aipom.
 export const HEADBUTT_SPECIES = ['21', '214', '190']
 export const HEADBUTT_NAMES = ['Spearow', 'Heracross', 'Aipom']
@@ -36,11 +32,9 @@ export async function headbuttMilestone(card: Locator): Promise<string> {
 export const CRASHED = /\[BotService\] Event '.*' crashed/
 
 /** The player's tile and facing as "(x,y,Facing)", the format of FR-11's built-from tile. */
-export async function readTile(): Promise<string> {
-  const x = toS16(await readU32(X_ADDR))
-  const y = toS16(await readU32(Y_ADDR))
-  const facing = (await readU16((await readU32(ANCHOR_ADDR)) + FACING_OFFSET)) & 0xff
-  return `(${x},${y},${FACINGS[facing] ?? facing})`
+export async function builtFromTile(): Promise<string> {
+  const t = await readTile()
+  return `(${t.x},${t.y},${t.facing.charAt(0).toUpperCase()}${t.facing.slice(1)})`
 }
 
 // FR-11, one line per cycle once its script has ended. The return is the one made before this cycle's A, so a
@@ -88,7 +82,7 @@ export async function watchCycles(from: number, lines: number, resume: Locator):
         step(`cycle ${cycles.length}: A at ${cycle.aTile}, start=script ${fr11.script} presses=${fr11.presses} end=${fr11.end} return=${fr11.ret}`)
       }
     }
-    if (readNow) cycles.at(-1)!.aTile = await readTile()
+    if (readNow) cycles.at(-1)!.aTile = await builtFromTile()
     if (cycles.filter((c) => c.fr11).length >= lines) return cycles
     if (await resume.isVisible()) throw new Error(`the event parked: ${backendLines(/\[Headbutt\]/, from).at(-1) ?? 'no [Headbutt] line'}`)
     if (Date.now() > deadline) throw new Error(`${cycles.filter((c) => c.fr11).length} of ${lines} FR-11 lines within ${lines} min`)

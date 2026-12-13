@@ -271,6 +271,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 - **The backend log reader (#983).** `driver.ts` exports `backendLog` and `backendLines(pattern, from = 0)`; the copies in `static.ts`, `headbutt.ts` and 18 specs are deleted, and every spec and helper reads `backend.log` through them. A line that starts with `{"` is a JSON console line and yields its `Message`, then its `Exception`, split into lines; any other line is kept as written; the partial last line is dropped. Not readers, so unchanged: the capture in `startBackend` and in `dashboard-alive.spec.ts` (append), and `hgss-rates-clock.spec.ts`'s copy to `backend-1.log`.
 - **`sleep` and `sha256` (#996 P1).** `driver.ts` exports `sleep(ms)` and `sha256(file)`; the 37 `sleep` copies and the 21 file-hash `sha256` copies are deleted and every user imports both from `driver`; `rs-jirachi-saves.spec.ts`, which hashed a `Buffer`, inlines its two hashes; `rs-jirachi-soak.spec.ts`'s 30 s poll pause is a `sleep`. R15 at 116.
+- **`waitForLine`, `readParty` and `readTile` (#996 P2 to P4).** `driver.ts` exports `waitForLine(pattern, count, timeoutMs, { criterion, failOn, quote })`, which polls `backend.log` every 250 ms, calls `failOn` with each read and on a timeout quotes the last ten lines matching `quote` (any line when unset); the waits in `static.ts`, `rs-wild.ts`, `rs-training.ts` (`waitLine`), `rs-pickup.ts` (`waitPickup`) and `milestones.ts` (`seen`) keep their names and pass their own fail rule, and the two local loops in `hgss-primo-egg-password` and `hgss-togepi-egg-hatch` are deleted; `dppt-starter.ts`'s `waitHunt` stays. `driver.ts` also exports `readParty()` and `PartySlot` (the backend's `bot/getParty/0`), replacing 14 copies and two inline reads. The seven local HGSS tile copies use `static.ts`'s `readTile`, and `headbutt.ts`'s FR-11 text is `builtFromTile()`, built from it. The five game memory readers stay in their modules as kept sites: `readTile` in `static.ts`, `dppt-starter.ts` and `rs-wild.ts`, `readParty` in `dppt-starter.ts` and `rs-training.ts`. R15 at 78.
 
 ## Open
 
@@ -370,3 +371,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #986 (task 2.7b) done: 306 `Console` lines to `ILogger` in PRs 987 to 994, 67 kept in 11 files; R5 keyed per file in the ratchet; the level rule settled in one place; the deviations and five follow-ups added under "Open".
 
 - 2026-12-13: #996 P1 (2.8): one `sleep` and one `sha256` in `driver.ts`, every copy deleted; R15 from 176 to 116.
+
+- 2026-12-13: #996 P2 to P4 (2.8): one `waitForLine`, `readParty` and HGSS `readTile` for the QA scenarios, the copies deleted; R15 from 116 to 78.

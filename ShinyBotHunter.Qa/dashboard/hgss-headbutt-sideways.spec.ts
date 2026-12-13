@@ -7,7 +7,7 @@ import {
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, X_ADDR, Y_ADDR, type Cycle
+  builtFromTile, encounterRows, headbuttMilestone, pgEnv, watchCycles, X_ADDR, Y_ADDR, type Cycle
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -61,9 +61,9 @@ test('HGSS Headbutt with the follower beside: five cycles, one return built from
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`save's tile ${await readTile()}`)
+    step(`save's tile ${await builtFromTile()}`)
     await runMacro(BESIDE)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile after ${BESIDE}: ${startTile}`)
     expect(startTile, 'the setup macro did not leave the player at the tree').toBe(START)
     await shotAll('01-follower-beside', pages)

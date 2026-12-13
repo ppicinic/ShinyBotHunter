@@ -1,9 +1,10 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, readParty, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle, type PartySlot
+  backendLines, backendLog, emuHawkRunning, readParty, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle, type PartySlot
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, variant, type Frame } from './milestones'
+import { readTile } from './static'
 
 // One run per save, each in its own process (driver.ts fixes the run folder at load, startBackend truncates
 // backend.log). Keyed by the hgss.qa-heal-* save, all on the Route 33 path tile. The precondition reads the party the
@@ -16,21 +17,12 @@ const VARIANTS: Record<string, { precondition: (p: PartySlot[]) => string; expec
 const VARIANT = variant(Object.keys(VARIANTS))
 const HANDLE = 'HG-Heal'
 const SAVE = saveOf(HANDLE)
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
 // GameSnapshot prints decimals: 0x020477C1 the menu native, 0x0224BB91 the heal animation task.
 const MENU_NATIVE = 'Native = 33847233'
 const HEAL_ANIMATION = 'TaskFunction = 35961745'
-
-// Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
-async function readTile(): Promise<string> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return `map=${map} (${toS16(await readU32(X_ADDR))},${toS16(await readU32(Y_ADDR))})`
-}
 
 test('HGSS heal variants through the dashboard: walk to the Pokémon Center, one nurse conversation, walk back, cancel', async () => {
   const expected = VARIANTS[VARIANT]
@@ -79,7 +71,7 @@ test('HGSS heal variants through the dashboard: walk to the Pokémon Center, one
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`start tile ${startTile}`)
 
     // 7. The party this save was made for: a lead at or under a quarter HP, so the first decision is the heal leg.
@@ -113,7 +105,7 @@ test('HGSS heal variants through the dashboard: walk to the Pokémon Center, one
       throw e
     }
     await shotAll('03-returned', pages)
-    const endTile = await readTile()
+    const endTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`end tile ${endTile}`)
     const after = await readParty()
     step(`party after: ${JSON.stringify(after)}`)

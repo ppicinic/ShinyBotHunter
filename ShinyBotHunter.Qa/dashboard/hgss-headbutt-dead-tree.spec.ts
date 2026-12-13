@@ -7,7 +7,7 @@ import {
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  CRASHED, encounterRows, headbuttMilestone, parseFr11, pgEnv, readTile, X_ADDR, Y_ADDR
+  builtFromTile, CRASHED, encounterRows, headbuttMilestone, parseFr11, pgEnv, X_ADDR, Y_ADDR
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -63,9 +63,9 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
 
     // 6. Face the dead tree, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`save's tile ${await readTile()}`)
+    step(`save's tile ${await builtFromTile()}`)
     await runMacro(DEAD_TREE)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile after ${DEAD_TREE}: ${startTile}`)
     expect(startTile, 'the setup macro did not leave the player facing the dead tree').toBe(START)
     await shotAll('01-dead-tree', pages)
@@ -109,7 +109,7 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     const captured = backendLines(/\[Orchestrator\] Start tile captured:/, from)
     expect(captured.length, 'no start tile captured').toBeGreaterThan(0)
     expect(captured[0], 'the captured start is not the dead tree tile').toContain('(425,464)')
-    const parkedTile = await readTile()
+    const parkedTile = await builtFromTile()
     step(`tile at the park ${parkedTile}`)
     expect(parkedTile, 'the player was not put back before the park').toBe(START)
     expect(await resume.isVisible(), 'no Resume on the card').toBe(true)

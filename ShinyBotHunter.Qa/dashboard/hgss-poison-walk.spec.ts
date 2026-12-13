@@ -1,9 +1,10 @@
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, emuHawkRunning, readParty, readU16, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, emuHawkRunning, readParty, readU32, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
+import { readTile } from './static'
 
 // A PKHeX copy of the Route 33 save (hgss.qa-poison): on the path tile, lead Slowpoke poisoned at 6 HP.
 // 6 is under a quarter of its max HP, so the first decision is the walk to the Azalea Pokémon Center, and
@@ -11,18 +12,9 @@ import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, t
 const HANDLE = 'HG-Poison'
 const SAVE = saveOf(HANDLE)
 const LEAD_NAME = 'Slowpoke'
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
-
-// Map id and tile, read the way the backend's overworld reader does, in its "Start tile captured" format.
-async function readTile(): Promise<string> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return `map=${map} (${toS16(await readU32(X_ADDR))},${toS16(await readU32(Y_ADDR))})`
-}
 
 test('HGSS poison walk through the dashboard: survive-poisoning script cleared mid-walk, heal, walk back, cancel', async () => {
   const frame: Frame = { backend: null, app: null }
@@ -69,7 +61,7 @@ test('HGSS poison walk through the dashboard: survive-poisoning script cleared m
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`start tile ${startTile}`)
 
     // 7. The lead this save was made for. Poison is not in the API; the first party snapshot line is its evidence.
@@ -103,7 +95,7 @@ test('HGSS poison walk through the dashboard: survive-poisoning script cleared m
       throw e
     }
     await shotAll('03-returned', pages)
-    const endTile = await readTile()
+    const endTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
     step(`end tile ${endTile}`)
     const after = await readParty()
     step(`party after: ${JSON.stringify(after)}`)

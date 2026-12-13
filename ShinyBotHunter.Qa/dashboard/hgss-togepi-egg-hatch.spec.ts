@@ -3,18 +3,15 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, repoDir, runDir, sha256, shotAll,
   sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine, windowByTitle
 } from './driver'
-import { psql } from './static'
+import { psql, readTile } from './static'
 
 // hgss.qa-togepi: on the Togepi hunt's start tile in the Violet Mart (map 157, (6, 9), facing up) with Elm's aide
 // there and the egg not yet received; the save the hunt itself made there, so it does not save again.
 const ROM = 'SS-Togepi'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
-const ANCHOR_ADDR = 0x21d4158
-const MAP_ID_OFFSET = -0x22da4
-const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const ACTION = 'HGSS Togepi Egg'
 const PHASE = 'Togepi Egg'
@@ -22,11 +19,6 @@ const MINUTE = 60 * 1000
 
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-
-async function readTile(): Promise<{ map: number; x: number; y: number }> {
-  const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)
-  return { map, x: toS16(await readU32(X_ADDR)), y: toS16(await readU32(Y_ADDR)) }
-}
 
 const noCrash = { failOn: (): void => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) }
 
