@@ -108,7 +108,7 @@ namespace ShinyBotHunter.Service
             RsStartMenuService.StepsTo(menu, saveMenuActionId);
             Console.WriteLine($"[StartMenu] Start menu: {menu.Describe()}; SAVE is at position {target}.");
 
-            await MoveCursorToAsync(bot, pointers, target, pollIntervalMs, cancellationToken);
+            await MoveCursorToAsync(bot, pointers, target, cancellationToken);
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, saveConfirmMacro));
             await bot.WaitForMacroAsync(cancellationToken);
@@ -122,7 +122,7 @@ namespace ShinyBotHunter.Service
         /// down. The cursor is readable, so each press is checked before the next -- a swallowed
         /// input costs a retry instead of selecting the wrong entry.
         /// </summary>
-        private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target, int pollIntervalMs, CancellationToken cancellationToken)
+        private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target, CancellationToken cancellationToken)
         {
             const int MaxPresses = 24;
             for (int presses = 0; presses < MaxPresses; presses++)
@@ -135,7 +135,6 @@ namespace ShinyBotHunter.Service
 
                 bot.RunMacroString(menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15");
                 await bot.WaitForMacroAsync(cancellationToken);
-                await Task.Delay(pollIntervalMs, cancellationToken);
             }
 
             MenuState final = await ReadAsync(bot, pointers);
