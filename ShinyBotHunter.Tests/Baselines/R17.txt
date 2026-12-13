@@ -96,7 +96,7 @@ HgssPrimoEggEvent.cs 54
 HgssPrimoEggEventTests.cs 26
 HgssProfile.cs 3
 HgssRates.cs 20
-HgssStaticEncounterEvent.cs 54
+HgssStaticEncounterEvent.cs 53
 HgssStaticEncounterEventTests.cs 58
 HgssStaticStart.cs 24
 HgssStaticStartTests.cs 13

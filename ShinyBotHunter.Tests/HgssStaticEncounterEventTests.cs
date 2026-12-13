@@ -595,7 +595,7 @@ namespace ShinyBotHunter.Tests
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
             return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find(483), anchorWalk, WalkMacro,
                 boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"),
-                TimeSpan.Zero, CancellationToken.None);
+                CancellationToken.None);
         }
 
         private static string Macro(string name) => MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, name);
@@ -938,7 +938,7 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
                 Stale, Stale);
 
             Assert.Equal($"Waited for the save counter to rise to 23 after the second A; the game state stayed {StartMenuAt(7)}, " +
@@ -977,7 +977,7 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
                 Stale, Stale);
 
             Assert.StartsWith("Waited for a free field to save from; the game state stayed", stop);
