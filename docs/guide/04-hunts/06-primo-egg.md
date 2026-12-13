@@ -13,13 +13,13 @@ It is one of the four choices of the **Static Encounter** action, `Slugma (Primo
 
 It runs in HeartGold and SoulSilver. The password, the egg, the walk to the street and the hatch were tested before the hunt became a Static Encounter choice. The walk in to Primo, the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator.
 
-**On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the bot's own save has not yet run there. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+**On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the same save has run on SoulSilver after a wild catch, and this hunt's has not yet. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
 
 - a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
 - a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
 - a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
 
-None of this has been tried; it is what the code does, until SoulSilver is read.
+None of this has been tried; it is what the code does, until this hunt runs on SoulSilver.
 
 ## What does your save need?
 
