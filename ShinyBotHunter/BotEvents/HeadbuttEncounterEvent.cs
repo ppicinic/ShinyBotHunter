@@ -145,7 +145,7 @@ namespace ShinyBotHunter.BotEvents
                 return (result, null);
             }
 
-            logger.LogWarning("[Headbutt] Cache miss at ({X}, {Y}, {Facing}); rebuilt", x, y, facing);
+            logger.LogInformation("[Headbutt] Cache miss at ({X}, {Y}, {Facing}); rebuilt", x, y, facing);
             macro = BuildReturn(state, addresses, x, y);
             state.EncounterMacros[Key(x, y, facing)] = macro;
             string rebuilt = $"rebuilt from ({x},{y},{facing})";

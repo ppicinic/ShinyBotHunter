@@ -7,7 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
+  backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
@@ -102,6 +102,10 @@ export const NAV_PRESS = /\[Navigator\] (.+?): (T\.A|T\.B) at native 0x([0-9A-F]
 // PressThroughScriptAsync: its own Yes at a menu native.
 export const NAV_YES = /\[Navigator\] (.+?): Yes at the menu native\s*$/
 export const CRASHED = /\[BotService\] Event '.*' crashed/
+export function crashLine(log: string[]): string | undefined {
+  const parks = backendEntries().filter((e) => e.LogLevel === 'Warning').flatMap((e) => `${e.Message}\n${e.Exception ?? ''}`.split(/\r?\n/))
+  return log.find((l) => CRASHED.test(l) || (l.includes('GameStateTimeoutException') && !parks.includes(l)))
+}
 
 export type RunLine = { name: string; species: number; circle: number[]; map: number; toAnchor: string; facing: string; macro: string }
 export function parseRunLine(line: string): RunLine {

@@ -6,13 +6,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, step } from './driver'
+import { backendEntries, backendLog, clearMacro, readMemory, repoDir, runMacro, shotAll, step } from './driver'
 import {
   ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, dashboardState, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
   OVER, PARTY, PARTY_COUNT, parseEncounter, psqlRows, readBattleBit, readTile, readU32, readU8, removeCheats, ROMS, ROUTE101, type Save,
   SLOT_SIZE, startWild, STOPPED, teardown, TO_RUN, type Tile, writeBytes
 } from './rs-wild'
-import { CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { crashLine, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -211,6 +211,10 @@ export const CLEARING = /\[Navigator\] Clearing navigation path \((arrived back 
 // OrchestratorEvent: each state on top, and Resume after a trainer stop that found the field not free (N5, #439).
 export const STATE = /\[Orchestrator\] State: (\w+)\s*$/
 export const RESUME = /\[Orchestrator\] Resume: (.*)$/
+const STAYED = /^ShinyBotHunter\.Games\.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed /
+export function expectResumeStayed(n: number, criterion: string): void {
+  expect(backendEntries().filter((e) => RESUME.test(e.Message))[n - 1].Exception, `${criterion}: the Resume line's exception`).toMatch(STAYED)
+}
 // OrchestratorEvent.SlowTransitionLine (N5, #439); the é as above.
 export const SLOW_TRANSITION = /\[Orchestrator\] A first Pok.{1,2}mon at or below the wild level gets the long battle transition\.\s*$/
 // T3b (#451): the QA plan's L7, why a heal trip was taken.
@@ -346,7 +350,7 @@ export function checkHome(log: string[], healed: number, start: string, criterio
 export function failOnStops(log: string[], expectedStop?: RegExp): void {
   const stopped = log.find((l) => (STOPPED.test(l) || NAV_STOPPED.test(l)) && !expectedStop?.test(l))
   if (stopped) throw new Error(`the bot stopped: ${stopped.trim()}`)
-  const crashed = log.find((l) => CRASHED.test(l) || l.includes('GameStateTimeoutException'))
+  const crashed = crashLine(log)
   if (crashed) throw new Error(`the event crashed: ${crashed}`)
 }
 
