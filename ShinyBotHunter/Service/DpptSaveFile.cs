@@ -3,25 +3,15 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Service
 {
-    /// <summary>
-    /// Reads the trainer out of a Diamond, Pearl or Platinum SaveRAM file.
-    ///
-    /// The 512KB flash holds two copies of the save, at 0 and 0x40000; each starts with the general
-    /// block, which ends in a 20-byte footer: save counter, block counter, size, a fixed magic, block
-    /// index, CRC16. The game alternates copies on each save, so the live one is whichever copy's
-    /// footer carries the magic and the higher pair (save counter, block counter): an ordinary save
-    /// raises only the block counter. A first save writes only the copy at 0x40000 and leaves the copy
-    /// at 0 all 0xFF, whose counters read 0xFFFFFFFF, so the magic is checked before the counters.
-    /// Offsets are in docs/research/dppt-starter.md.
-    ///
-    /// Only the trainer ID is read, never the secret ID beside it, for the reason Gen3SaveFile gives.
-    /// </summary>
     public static class DpptSaveFile
     {
-        /// <summary>The text speed FAST, the low 4 bits of the options byte.</summary>
+        // The text speed FAST, the low 4 bits of the options byte.
         public const int FastTextSpeed = 2;
 
+        // Two copies, at 0 and 0x40000 (docs/research/dppt-starter.md); the live one's footer has the magic and the
+        // higher (save, block) counter pair. A first save leaves the copy at 0 all 0xFF, so the magic is checked first.
         private const int SecondCopyOffset = 0x40000;
+        // The general block ends in this footer: save counter, block counter, size, magic, block index, CRC16.
         private const int FooterSize = 20;
         private const int FooterMagicOffset = 12;
         private const uint FooterMagic = 0x20060623;
@@ -32,15 +22,14 @@ namespace ShinyBotHunter.Service
 
         private sealed record Layout(int BlockSize, int Options, int TrainerName, int TrainerId, int Gender, int RivalName);
 
+        // Only the trainer ID is read, never the secret ID beside it, for the reason Gen3SaveFile gives.
         private static readonly Layout DpLayout = new(0xC100, 0x60, 0x64, 0x74, 0x7C, 0x25A8);
         private static readonly Layout PtLayout = new(0xCF2C, 0x64, 0x68, 0x78, 0x80, 0x27E8);
 
         public sealed record Save((uint Save, uint Block) Counters, string TrainerName, bool Girl, string RivalName, int TextSpeed, ushort TrainerId);
 
-        /// <summary>
-        /// The live save, or null when no copy carries the magic or the file is too short to hold the
-        /// second copy: a fresh or empty SaveRAM, which EmuHawk writes on close.
-        /// </summary>
+        // Null when no copy carries the magic or the file is too short for the second copy: a fresh or empty SaveRAM,
+        // which EmuHawk writes on close.
         public static Save? Read(ReadOnlySpan<byte> save, GameFlavor flavor)
         {
             Layout layout = flavor == GameFlavor.Pt ? PtLayout : DpLayout;
@@ -80,10 +69,7 @@ namespace ShinyBotHunter.Service
                 BitConverter.ToUInt16(block[layout.TrainerId..]));
         }
 
-        /// <summary>
-        /// The live save in a SaveRAM file, or null when it holds none. Unreadable is not an error here:
-        /// the other copies' files are read while they may be written, as in Gen3SaveFile.
-        /// </summary>
+        // Unreadable is not an error: the other copies' files are read while they may be written, as in Gen3SaveFile.
         public static Save? ReadFromFile(string path, GameFlavor flavor)
         {
             try
@@ -97,10 +83,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        /// <summary>
-        /// Null when the save has the entry's trainer name, gender and rival name and text speed FAST;
-        /// otherwise one sentence naming every field that differs, with the file's value and the entry's.
-        /// </summary>
         public static string? Difference(Save save, string trainerName, bool girl, string rivalName)
         {
             var differences = new List<string>();
@@ -125,10 +107,8 @@ namespace ShinyBotHunter.Service
 
         private static string GenderName(bool girl) => girl ? "girl" : "boy";
 
-        /// <summary>
-        /// A name of up to 8 u16 characters ending at 0xFFFF. Only 0-9, A-Z and a-z decode, the
-        /// characters a name may hold; any other code reads as U+FFFD, so the name differs from the entry.
-        /// </summary>
+        // Up to 8 u16 characters ending at 0xFFFF. Only 0-9, A-Z and a-z decode, the characters a name may hold; any
+        // other code reads as U+FFFD, so the name differs from the entry.
         private static string ReadName(ReadOnlySpan<byte> name)
         {
             var text = new StringBuilder();

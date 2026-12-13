@@ -8,15 +8,12 @@ namespace ShinyBotHunter.Service
     public class DamageResult : IComparable<DamageResult>
     {
         public string description { get; set; } = null!;
-        // Always a flat array of per-roll totals -- the JS wrapper collapses multi-hit and
-        // fixed-damage results before serialising, so this shape never varies by move.
+        // Always a flat array of per-roll totals: the JS wrapper collapses multi-hit and fixed-damage results.
         public int[] damageRolls { get; set; } = null!;
         public int minDamage { get; set; }
         public int maxDamage { get; set; }
-        // Number of hits the calculation covered; 1 for everything except multi-hit moves.
         public int hits { get; set; } = 1;
 
-        /// <summary>Mean roll, or 0 when the calculator produced nothing to average.</summary>
         public double AverageDamage => damageRolls is null || damageRolls.Length == 0 ? 0 : damageRolls.Average();
 
         public int CompareTo(DamageResult? other)
@@ -52,18 +49,14 @@ namespace ShinyBotHunter.Service
         }
     ");
 
-            // 2. Load the DATA layer first
             string dataJs = File.ReadAllText(".\\Data\\smogon-data.min.js");
             engine.Execute(dataJs);
 
-            // 3. Load the CALC engine second
             string calcJs = File.ReadAllText(".\\Data\\smogon-calc.min.js");
             engine.Execute(calcJs);
 
-            // 4. Ensure the 'calc' object maps cleanly to our environment context
             engine.Execute("var calc = module.exports.calc || exports.calc || window.calc || this.calc;");
 
-            // 5. Inject your wrapper function
             engine.Execute(@"
                 // result.damage comes back in three different shapes and only one of them used to
                 // survive the trip into C#:
@@ -121,7 +114,6 @@ namespace ShinyBotHunter.Service
             try
             {
                 string result = engine.Script.calculateDamage(generation, attacker, defender, move, options);
-                //var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
                 var toReturn = JsonConvert.DeserializeObject<DamageResult>(result)!;
                 return toReturn;
             }catch(Exception e)
@@ -183,9 +175,8 @@ namespace ShinyBotHunter.Service
                     }
                     catch (Exception ex) when (ex is ScriptEngineException or JsonException)
                     {
-                        // A move the calculator can't handle must not take down the run. Leaving this
-                        // slot null drops that move from consideration; if every move fails the caller
-                        // gets -1 and flees, which is recoverable.
+                        // A move the calculator cannot handle must not end the run: its slot stays null and drops out;
+                        // if every move fails the caller gets -1 and flees.
                         logger.LogWarning(ex, "[Damage] Skipping {Move}.", moveMetadata.Name);
                         continue;
                     }

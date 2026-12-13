@@ -21,24 +21,12 @@ namespace ShinyBotHunter.Service
         private List<INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>> notifies;
         private Channel<List<PersistPokemonData>> EncounterChannel { get; set; }
         private ConcurrentBag<PokemonData> CaughtPokemon { get; set; }
-        // Catches and ends of waits, run in queue order by the one consumer, so an end of the wait never overtakes
-        // the catch queued before it (MC-4).
+        // Catches and wait ends, run in order by one consumer: a wait's end never overtakes the catch queued before it.
         private Channel<Func<Task>> CaughtChannel { get; set; }
-        /**
-         * Game
-         *   |
-         *   -> Phase
-         *          |
-         *          -> Pokemon
-         *          -> All Pokemon
-         *   -> All Phases
-         *          |
-         *          -> Pokemon
-         *          -> All Pokemon
-        **/
-        // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd; counts change through Interlocked, the phase count under its PhaseEncounterCache lock.
+        // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd; counts
+        // change through Interlocked, the phase count under its PhaseEncounterCache lock.
         private ConcurrentDictionary<GameFlavor, GameEncounterCache> gameCache = new();
-        // Written only by the persistence consumer loop (ProcessEncounterAsync, through RecordInCache); read nowhere else, so no lock. Starts at zero at bot start, as the recent lists do.
+        // Written only by ProcessEncounterAsync (via RecordInCache), read nowhere else, so no lock; zero at bot start.
         private long encounterNumber;
 
         public PokemonPersistenceService(IEncounterDao encounterDao, MongoCaughtPokemonDao mongoCaughtPokemonDao, ILogger<PokemonPersistenceService> logger)
@@ -67,7 +55,7 @@ namespace ShinyBotHunter.Service
             await CaughtChannel.Writer.WriteAsync(() => RecordCatchAsync(pokemonData));
         }
 
-        // MC-3b: the catch check on Resume finished on this game file. Queued behind any catch the check recorded.
+        // The catch check on Resume finished on this game file. Queued behind any catch the check recorded.
         public async Task EndWaitAsync(GameFlavor game, string gameFileName, string milestone)
         {
             await CaughtChannel.Writer.WriteAsync(() => EndWaitNowAsync(game, gameFileName, milestone));
@@ -110,8 +98,8 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // PC-2: a Run or Resume on this game file ends its finished phases. A game whose cache is not loaded is skipped:
-        // no card shows it, and its load marks the counts held, so the next encounter starts them at 1 (PC-3).
+        // A Run or Resume on this game file ends its finished phases. A game whose cache is not loaded is skipped: no
+        // card shows it, and its load marks the counts held, so the next encounter starts them at 1.
         public async Task ReleaseHeldPhasesAsync(GameFlavor game, string gameFileName)
         {
             if (!gameCache.TryGetValue(game, out var cache)) return;
@@ -150,7 +138,7 @@ namespace ShinyBotHunter.Service
             await NotifyEncountersAsync(caughtPokemon.Game, caughtPokemon.Phase, caughtPokemon.GameFileName);
         }
 
-        // this method clones all instances of pokemon counts so it's not mutable by outside sources.
+        // Every count is cloned, so nothing outside can change the cache through the response.
         public async Task<GameEncounterResponse> DashboardLoadRequestAsync(CacheLoadRequest request)
         {
             var cache = await GetOrLoadCacheAsync(request);
@@ -255,8 +243,8 @@ namespace ShinyBotHunter.Service
             return cache;
         }
 
-        // Builds a game's whole tree from the grouped rows. Every row counts under its form code and its "#species"
-        // key, at game and phase level, on the game node and on its ROM copy's node. Single writer on an unpublished tree.
+        // Every row counts under its form code and its "#species" key, at game and phase level, on the game node and
+        // its ROM copy's node. Single writer on an unpublished tree.
         internal static GameEncounterCache BuildGameCache(List<CountRow> counts, List<ProgressRow> progress, List<CaughtPokemon> caught)
         {
             var cache = new GameEncounterCache()
@@ -271,7 +259,7 @@ namespace ShinyBotHunter.Service
             foreach (var caughtPokemon in caught)
             {
                 AddCounts(cache, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, 0, 0, 1);
-                // Documents written before GameFileName existed (2026-05-01) load with it null: they count for the game only.
+                // A document without GameFileName (before 2026-05-01) loads it as null and counts for the game only.
                 if (string.IsNullOrEmpty(caughtPokemon.GameFileName))
                 {
                     continue;
@@ -376,12 +364,8 @@ namespace ShinyBotHunter.Service
             GameFileNames = gameNames.ToList();
         }
 
-        /// <summary>
-        /// Counts are cached per "pokemon key". A milestone row that pins a form is counted by form
-        /// code; one that accepts any form is counted across the whole species, keyed as "#id". Two
-        /// namespaces in one dictionary rather than two parallel caches, since a key is only ever
-        /// one or the other.
-        /// </summary>
+        // A row that pins a form is counted by form code, one that takes any form by species as "#id": one dictionary,
+        // as a key is only ever one or the other.
         public static string SpeciesKey(int speciesId) => "#" + speciesId;
 
         public GameFlavor Game { get; private set; }
@@ -400,8 +384,7 @@ namespace ShinyBotHunter.Service
     public class GameEncounterResponseBase
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
-        // Keyed by form code, not species id: a milestone can list several forms of one species
-        // (male/female, or Unown's 28), and each row needs its own counts.
+        // Keyed by form code, not species: a milestone can list several forms of one species (male/female, Unown's 28).
         public Dictionary<string, PokemonCounts> PokemonEncounters { get; set; } = new();
         public Dictionary<string, PhaseEncounterResponse> PhaseEncounters { get; set; } = new();
         public CaughtPokemon[] CaughtPokemons { get; set; } = [];
@@ -409,11 +392,10 @@ namespace ShinyBotHunter.Service
     public class PhaseEncounterResponse
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
-        // Keyed by form code, not species id: a milestone can list several forms of one species
-        // (male/female, or Unown's 28), and each row needs its own counts.
+        // Keyed by form code, not species: a milestone can list several forms of one species (male/female, Unown's 28).
         public Dictionary<string, PokemonCounts> PokemonEncounters { get; set; } = new();
         public int PhaseCount { get; set; } = 0;
-        // MC-2: the form code and "#species" key of the shiny whose catch is not yet checked, or empty.
+        // The form code and "#species" key of the shiny whose catch is not yet checked, or empty.
         public string[] WaitingKeys { get; set; } = [];
     }
 
@@ -425,7 +407,7 @@ namespace ShinyBotHunter.Service
 
         internal void Increment(PersistPokemonData encounter, long number)
         {
-            // The only place LatestEncounters is filled: it starts empty at load and keeps the last 20 recorded here.
+            // The only place LatestEncounters is filled: empty at load, it keeps the last 20 recorded here.
             RecentEncounter? remove;
             if (LatestEncounters.Count() > 19)
             {
@@ -442,8 +424,8 @@ namespace ShinyBotHunter.Service
             GameLevelCache[encounter.GameFileName].Increment(caughtPokemon, encounter);
         }
 
-        // PC-2: releases every held count of the game file and, for each, the milestone's all-files count if it is held.
-        // Returns the milestones released. A game file with no logged encounter and no card has no node, so nothing.
+        // Releases every held count of the game file and, for each, the milestone's all-files count if held. A game
+        // file with no logged encounter and no card has no node.
         internal List<string> ReleaseHeld(string gameFileName)
         {
             var released = new List<string>();
@@ -462,9 +444,8 @@ namespace ShinyBotHunter.Service
             return released;
         }
 
-        // MC-3b: the catch check on this game file ended, so its shiny on the milestone has had its check. The all-files
-        // count's wait ends only when the file's own did (MC-5): a check on a file with nothing waiting ends no other file's shiny.
-        // A game file with no node has nothing waiting.
+        // The all-files count's wait ends only when the file's own did: a check on a file with nothing waiting ends no
+        // other file's shiny.
         internal bool EndWait(string gameFileName, string milestone)
         {
             if (!GameLevelCache.TryGetValue(gameFileName, out var fileNode)
@@ -506,13 +487,13 @@ namespace ShinyBotHunter.Service
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
         public ConcurrentDictionary<string, PokemonCounts> PokemonEncounterCache { get; set; } = new();
-        // phaseCount, held and waiting: written by the persistence consumer loop (Increment) and by a Run or Resume request
-        // (Release), read by dashboard loads; read and written only under phaseLock, and nothing awaits inside it.
+        // phaseCount, held and waiting: written by the two consumer loops and by Run or Resume (Release), read by
+        // dashboard loads; read and written only under phaseLock, and nothing awaits inside it.
         private readonly object phaseLock = new();
         private int phaseCount = 0;
-        // The last encounter counted here was a shiny: the count is a finished phase, kept until Release or the next Increment.
+        // The last encounter counted here was a shiny: a finished phase, kept until Release or the next Increment.
         private bool held = false;
-        // The shiny last counted here whose catch is not yet checked: its form code and species key, or empty (MC-1).
+        // The shiny last counted here whose catch is not yet checked: its form code and species key, or empty.
         // Replaced, never changed in place, so Waiting can hand out the array.
         private string[] waiting = [];
         public int PhaseCount { get { lock (phaseLock) return phaseCount; } }
@@ -544,7 +525,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Ends a finished phase: a held count goes to 0. Returns whether it was held.
         internal bool Release()
         {
             lock (phaseLock)
@@ -559,7 +539,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // MC-3b: ends the wait. Returns whether a shiny was waiting.
         internal bool EndWait()
         {
             lock (phaseLock)
@@ -573,7 +552,8 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // MC-3a: this milestone's counts go first, then the wait ends. The row counts the card's missed number reads go up after this returns, so a load in between reads one miss too many until the catch's push replaces it.
+        // Counts first, then the wait ends. The row counts the card's missed number reads go up after this returns, so
+        // a load in between reads one miss too many until the catch's push replaces it.
         internal void Increment(CaughtPokemon caughtPokemon, PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(caughtPokemon, encounter);
