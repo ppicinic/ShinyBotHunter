@@ -3,10 +3,9 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games
 {
-    // The bounded waits of docs/specs/hgss-state-reader.md ("Stale-timeouts").
     public static class GameStateWait
     {
-        // Reads until until holds, the read has not changed for stale, or deadline has passed; unbounded, until cancelled.
+        // Reads until until holds, the read is unchanged for stale, or deadline passes; unbounded, until cancelled.
         public static async Task<(bool Matched, T Last)> TryUntilAsync<T>(
             Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null,
             TimeSpan? interval = null)
@@ -36,7 +35,6 @@ namespace ShinyBotHunter.Games
             return (true, last);
         }
 
-        // The snapshot wait: logs each change, and throws where TryUntilAsync returns false.
         public static async Task<GameSnapshot> UntilAsync(
             IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> until, TimeSpan? stale, ILogger logger, CancellationToken ct)
         {
@@ -45,12 +43,8 @@ namespace ShinyBotHunter.Games
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
         }
 
-        // For a menu the game builds only once the message above it has printed (the battle menu's "What will X do?", the
-        // getter's Yes/No questions): waits until the printer is seen at the screen, or seenWithin has passed there (a
-        // message that printed between two polls), then until the screen shows no printer. Returns that snapshot. A caller
-        // that saw the screen first passes its stopwatch as atScreenSince. A zero seenWithin skips the first wait: the
-        // screen alone is enough, and only a printer that is up at it is waited out (the battle menu, whose message prints
-        // before the screen exists).
+        // For a menu built only after its message prints: waits for a printer at the screen, or seenWithin there
+        // (it printed between polls), then for none. Zero seenWithin skips the first wait (message before the screen).
         public static async Task<GameSnapshot> WaitForPrinterSeenThenClearedAsync(
             IGameStateReader reader, string waitingFor, Func<GameSnapshot, bool> atScreen, TimeSpan seenWithin, TimeSpan stale, ILogger logger, CancellationToken ct,
             Stopwatch? atScreenSince = null)
@@ -64,20 +58,13 @@ namespace ShinyBotHunter.Games
             return await UntilAsync(reader, $"{waitingFor}'s message to print", s => atScreen(s) && s.TextPrinter is null, stale, logger, ct);
         }
 
-        // Macro prefixes that wait before a press, in frames, so frame drops do not shift them as a wait in milliseconds
-        // would. The battle UI clears isTouchDisabled 5 frames after it builds a menu, so a press at the first snapshot that
-        // shows the menu can land before input is accepted (pointer-discovery.md, "Battle menu input-ready gap").
-        //
-        // BattleMenuWait: Run, Fight, the move slot, and the getter's Yes/No (21, 34) once its question's printer has
-        // cleared. ctx.sel turns 1 before the player's controller builds the menu, and the Yes/No menu is built only after
-        // its question prints, so 10 frames, double the gap, also covers the build.
+        // Frames, so frame drops do not shift it. The battle UI clears isTouchDisabled 5 frames after building a menu
+        // (pointer-discovery.md, "Battle menu input-ready gap"); 10 frames also cover the build after ctx.sel turns 1.
         public const string BattleMenuWait = "W.10;";
 
-        // MenuWait: the gap alone, for the stat boxes, the forget-move screen, the evolution scene's touches and 35, the
-        // summary app's touches and the field Yes.
+        // The 5-frame gap alone.
         public const string MenuWait = "W.5;";
 
-        // Presses, then polls up to confirm for the expected read; repeats up to attempts times.
         public static async Task<(bool Matched, T Last)> TryPressUntilAsync<T>(
             Func<Task<T>> read, Func<Task> press, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct)
         {
