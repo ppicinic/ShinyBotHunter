@@ -4,7 +4,6 @@
   "continueMacro": "ContinueGameWithRandom",
 
   "softResetDelayMs": 15000,
-  "postContinueDelayMs": 4000,
 
   // How long the cutscene may show no change before the hunt stops. The spike measured 131 to 133 s from Yes to the
   // hand-over, about 127 s of it with no script native (docs/research/sinjoh-static.md).

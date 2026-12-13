@@ -560,7 +560,6 @@ namespace ShinyBotHunter.Tests
         {
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
             config.SoftResetDelayMs = 0;
-            config.PostContinueDelayMs = 0;
             config.CutsceneStaleMs = cutsceneStaleMs;
             return config;
         }

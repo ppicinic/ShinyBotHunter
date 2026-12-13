@@ -379,7 +379,6 @@ namespace ShinyBotHunter.BotEvents
             await Task.Delay(config.SoftResetDelayMs, ct);
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
-            await Task.Delay(config.PostContinueDelayMs, ct);
             await Overworld.WaitForReadyAsync(bot.State, ct);
             Console.WriteLine($"[Static] reset {reset.ElapsedMilliseconds} ms to the free field");
 
