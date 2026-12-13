@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
 
@@ -9,7 +10,7 @@ namespace ShinyBotHunter.Tests
         private static string SaveRamFileFor(ConsoleType console, string sourceGameName)
         {
             var context = new GameContext { SourceGameName = sourceGameName, GameId = 3, ConsoleType = console };
-            return new StarterSaveFiles(null!, context, null!, null!, null!, null!, @"X:\ROMs\", @"X:\BizHawk").SaveRamFile;
+            return new StarterSaveFiles(null!, context, null!, null!, null!, null!, @"X:\ROMs\", @"X:\BizHawk", NullLogger<StarterSaveFiles>.Instance).SaveRamFile;
         }
 
         [Fact]
