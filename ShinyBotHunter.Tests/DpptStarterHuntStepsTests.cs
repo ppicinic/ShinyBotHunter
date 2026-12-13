@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -407,6 +408,42 @@ namespace ShinyBotHunter.Tests
             var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(ResetStale, CancellationToken.None));
 
             Assert.Contains("BattleMenu", stop.Message);
+            Assert.Contains("[Anchor] still read Ok", stop.Message);
+            Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
+        }
+
+        [Fact]
+        public async Task SoftReset_FirstTwoReadsUnread_ReturnsAfterOnePause()
+        {
+            var readsAt = new List<TimeSpan>();
+            Stopwatch clock = Stopwatch.StartNew();
+            var reader = new StagedReader([Stage(0, Menu)]);
+            reader.Advance();
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            {
+                ChainBlocks = _ =>
+                {
+                    readsAt.Add(clock.Elapsed);
+                    return [new ChainBlockResult(ChainBlockStatus.NullPointer, 0, [])];
+                },
+            };
+            bot.State = reader;
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            var steps = new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt));
+
+            await steps.SoftResetAsync(ResetStale, CancellationToken.None);
+
+            Assert.Equal(2, readsAt.Count);
+            Assert.True(readsAt[1] - readsAt[0] >= TimeSpan.FromMilliseconds(240));
+        }
+
+        [Fact]
+        public async Task SoftReset_Cancelled_ThrowsAndStopsNothing()
+        {
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.SoftResetAsync(ResetStale, new CancellationToken(true)));
+
             Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
         }
 
