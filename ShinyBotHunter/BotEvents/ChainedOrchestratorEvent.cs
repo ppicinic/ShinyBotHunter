@@ -4,11 +4,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// One leg of a chained run -- everything a single Wild Encounter needs, already validated by
-    /// BotService. New per-leg options belong here rather than on GameState, which is shared by
-    /// every leg in the chain.
-    /// </summary>
+    // New per-leg options belong here rather than on GameState, which every leg in the chain shares.
     public record EventLeg(
         ITarget Target,
         string PhaseName,
@@ -18,18 +14,8 @@ namespace ShinyBotHunter.BotEvents
         int? SwitchSlot,
         bool Pickup = false);
 
-    /// <summary>
-    /// Runs a sequence of orchestrator legs back to back over one shared GameState, so a run like
-    /// "switch train to level 20, then lead train to level 30" needs no operator between the legs.
-    ///
-    /// Every leg ends by walking back to the start tile (see OrchestratorEvent's completion path), so
-    /// the next leg starts from the same position -- which matters because RunEncounterEvent anchors
-    /// its run corridor wherever the trainer is standing when the leg begins.
-    ///
-    /// A leg that parks in Waiting (target found, or a wipe) returns that state up to BotService,
-    /// which keeps this instance as the bot's active event. Resume re-enters here and picks the same
-    /// leg back up, then carries on through the rest of the chain.
-    /// </summary>
+    // Every leg ends by walking back to the start tile, so the next leg starts from the same position:
+    // RunEncounterEvent anchors its run corridor wherever the trainer stands when the leg begins.
     public class ChainedOrchestratorEvent : AbstractBotEvent<EventState>
     {
         private readonly IServiceProvider provider;
@@ -80,8 +66,7 @@ namespace ShinyBotHunter.BotEvents
 
                 if (last != EventState.Complete)
                 {
-                    // Waiting (the operator has to resume) or an empty stack. Either way the chain
-                    // stays parked on this leg -- currentLegEvent is kept so Resume continues it.
+                    // Waiting or an empty stack: the chain stays parked on this leg, its event kept for Resume.
                     return last;
                 }
 
@@ -106,11 +91,8 @@ namespace ShinyBotHunter.BotEvents
             return index < legs.Count ? legs[index] : null;
         }
 
-        /// <summary>
-        /// Points the shared GameState at a leg. Resets everything a previous leg could have left
-        /// dirty and deliberately preserves the start tile, bot, and pending evolutions, which belong
-        /// to the chain as a whole rather than to one leg.
-        /// </summary>
+        // Resets everything a previous leg could have left dirty, and keeps the start tile, bot and pending evolutions,
+        // which belong to the chain as a whole.
         internal static void ApplyLeg(GameState state, EventLeg leg)
         {
             state.Target = leg.Target;
