@@ -8,43 +8,31 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    /// <summary>Diamond, Pearl and Platinum's starter hunt steps.</summary>
     public sealed class DpptStarterHuntSteps : IStarterHuntSteps
     {
-        // How long the snapshot may stay unchanged before the continue counts as missed. The continue macro's last wait ends
-        // as the player stands (research doc, "Frame sweep of the reset cycle"), so 10 s of nothing new means it missed.
+        // The continue macro's last wait ends as the player stands (research doc, "Frame sweep of the reset cycle"), so
+        // 10 s of nothing new means the continue missed.
         private static readonly TimeSpan AnchorStale = TimeSpan.FromSeconds(10);
 
-        // The continue is run again after a missed one up to this many times in a row; the next miss stops (FR-15).
         private const int MissedContinues = 3;
 
-        // The reset's gate (research doc, "Gates in place of the settles (#807)"): from any start state, [Anchor] does not
-        // read from 44 to 46 frames after the hold begins, for 140 (Diamond) to 161 (Platinum) frames. The title screen
-        // restarting by itself also leaves it unread, for 3 frames only. So the gate is two failed reads in a row,
-        // ResetPoll apart: at least 3 frames apart down to 12 frames a second, too far apart for both to fall in a
-        // restart, and many times inside a reset. No failed pair within ResetStale of the macro's end means the reset
-        // was not taken.
+        // [Anchor] does not read for 140 to 161 frames of a reset, for 3 only on a title restart ("Gates in place of
+        // the settles"): two failed reads ResetPoll apart (3+ frames apart down to 12 frames a second) prove a reset.
         private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
 
-        // The save after a shiny (FR-18). A press whose snapshot has not changed within DropWindow was dropped and is sent
-        // once more (rule 16); every wait there runs out after SaveStale of nothing new. On the emulator X, Down and Up change
-        // the snapshot on their last held frame, and the longest unchanged stretch is the write, 5.8 s (research doc, "The
-        // save after a shiny").
+        // X, Down and Up change the snapshot on their last held frame; the longest unchanged stretch is the write,
+        // 5.8 s (research doc, "The save after a shiny").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
 
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
 
-        // Diamond and Pearl's macro from the anchor tile to the last lake box, with the entry's TrainerGender added.
         private const string SceneToStarterPick = "SceneToStarterPick";
 
-        // Making the save (FR-8, FR-9; research doc, "Making the save: title, fast text, walk, first save (T7c)"). Every
-        // wait there runs out after NewGameStale of nothing new, the walk's after WalkStale and the first save's after
-        // FirstSaveStale: the longest unchanged snapshot seen in the walk was 6.4 s, and in the first save's write 21.2 s
-        // (Platinum). NewGameStale is the 10 s DpptNewGame and the save after a shiny use; the longest unchanged read seen in
-        // its waits (the title to Rowan's intro on top, the options) was 118 frames (2 s, Diamond's title after its A).
+        // Longest unchanged snapshots seen ("Making the save: title, fast text, walk, first save (T7c)"): walk 6.4 s,
+        // first save write 21.2 s (Platinum), the title and options waits 118 frames (Diamond's title after its A).
         private static readonly TimeSpan NewGameStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan WalkStale = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan FirstSaveStale = TimeSpan.FromSeconds(30);
@@ -56,9 +44,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const int TopOverlayAt = 0x0C;
         private const int TopStateAt = 0x14;
 
-        // OPTIONS in the start menu, id 5 on both games. The options app's work [[[FS] + 4] + 0x1C], the same on both
-        // games: +0x04 its state (2 taking input; on Platinum 5 while "Switch to the selected settings?" takes YES or NO,
-        // YES first), +0x10 the cursor in bits 2 to 4 (6 is CONFIRM on Diamond and Pearl), +0x5E TEXT SPEED's choice.
+        // OPTIONS: start menu id 5. Work [[[FS] + 4] + 0x1C]: +0x04 state (2 taking input; Platinum 5 at its YES/NO,
+        // YES first), +0x10 cursor in bits 2 to 4 (6 CONFIRM on DP), +0x5E TEXT SPEED's choice.
         private const int OptionsMenuActionId = 5;
         private const int OptionsStateAt = 0x04;
         private const int OptionsCursorAt = 0x10;
@@ -99,12 +86,7 @@ namespace ShinyBotHunter.Games.Dppt
         public Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken)
             => MakeSaveAsync(new DpptNewGame(bot, addresses, newGameLogger), DropWindow, NewGameStale, WalkStale, FirstSaveStale, cancellationToken);
 
-        /// <summary>
-        /// FR-8 and FR-9, from the read that answers after power-on with no save: the title, the intro to the bedroom (with
-        /// the intro's own drop window and stale), then <see cref="SaveFromBedroomAsync"/>. Every stop is an
-        /// InvalidOperationException naming what it saw. The save itself is proven by the file after the emulator closes
-        /// (StarterSaveFiles' SaveDifference).
-        /// </summary>
+        // The save itself is proven by the file after the emulator closes (StarterSaveFiles' SaveDifference).
         internal async Task MakeSaveAsync(DpptNewGame intro, TimeSpan dropWindow, TimeSpan stale, TimeSpan walkStale, TimeSpan saveStale,
             CancellationToken cancellationToken)
         {
@@ -117,7 +99,6 @@ namespace ShinyBotHunter.Games.Dppt
             logger.LogInformation("[StarterHunt] {Handle}: new save made {Seconds:F1} s after the title.", bot.GameFileName, since.Elapsed.TotalSeconds);
         }
 
-        /// <summary>From free to move in the bedroom: fast text, the walk to the anchor tile, the first save.</summary>
         internal async Task SaveFromBedroomAsync(TimeSpan dropWindow, TimeSpan stale, TimeSpan walkStale, TimeSpan saveStale, CancellationToken cancellationToken)
         {
             await FastTextAsync(dropWindow, stale, cancellationToken);
@@ -125,8 +106,8 @@ namespace ShinyBotHunter.Games.Dppt
             await FirstSaveAsync(dropWindow, stale, saveStale, cancellationToken);
         }
 
-        // The title's end, I0: Rowan's intro on top. The title presses are a macro with no byte of their own, so a press that
-        // missed leaves the title (overlay 0xFFFFFFFF) on top, and the stop names it.
+        // The title's end, I0: Rowan's intro on top. The title presses are a macro with no byte of their own, so a
+        // press that missed leaves the title (overlay 0xFFFFFFFF) on top, and the stop names it.
         private async Task IntroOnTopAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
             var (matched, last) = await GameStateWait.TryUntilAsync<(bool OnTop, string Seen)>(async () =>
@@ -142,9 +123,6 @@ namespace ShinyBotHunter.Games.Dppt
                     $"{bot.GameFileName}: {NewGameTitle} ran; waited for Rowan's intro (overlay {addresses.IntroOverlayId:X}); the top application stayed {last.Seen}.");
         }
 
-        // FR-9: TEXT SPEED to FAST in the options, from the start menu. Every press is gated on the byte it writes. A snapshot
-        // wait that runs out stops naming what it waited for (the start menu, the options app, the start menu after the
-        // options, free to move) and the snapshot it saw.
         private async Task FastTextAsync(TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
@@ -186,9 +164,6 @@ namespace ShinyBotHunter.Games.Dppt
             }
         }
 
-        // The walk is one macro (M moves, holds into the warps, the text); it is not awaited blind. The snapshot is polled
-        // until the macro has ended with the player free to move on the anchor tile; a snapshot standing still for stale
-        // (an M that cannot arrive, a script in the way) clears the macro and stops.
         private async Task WalkAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
@@ -212,8 +187,7 @@ namespace ShinyBotHunter.Games.Dppt
             await walked;
         }
 
-        // The first save on the anchor tile: SAVE, then the macro (A on SAVE, A on YES; a first save asks nothing about
-        // overwriting), then free to move once the write is done, and the file flushed.
+        // A first save asks nothing about overwriting, so its macro is A on SAVE, A on YES.
         private async Task FirstSaveAsync(TimeSpan dropWindow, TimeSpan stale, TimeSpan saveStale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
@@ -239,7 +213,6 @@ namespace ShinyBotHunter.Games.Dppt
             await bot.FlushSave(cancellationToken);
         }
 
-        // The options app's state, cursor row and TEXT SPEED's choice; null while the app is not open.
         private async Task<(uint State, int Cursor, byte TextSpeed)?> OptionsAsync(CancellationToken cancellationToken)
         {
             ChainBlockResult work = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [0x00, 0x04, 0x1C, 0x00], OptionsTextSpeedAt + 1)], ct: cancellationToken))[0];
@@ -252,8 +225,6 @@ namespace ShinyBotHunter.Games.Dppt
             ? "not open"
             : $"state {x.State}, cursor {x.Cursor}, text speed {x.TextSpeed}";
 
-        // One press in the options, gated on its byte: unchanged after the drop window it was dropped and is sent once more;
-        // unchanged after that, it is a stop.
         private async Task OptionsPressAsync(string press, string what, Func<(uint State, int Cursor, byte TextSpeed)?, bool> taken, TimeSpan dropWindow,
             CancellationToken cancellationToken)
         {
@@ -269,7 +240,6 @@ namespace ShinyBotHunter.Games.Dppt
             if (!matched) throw new InvalidOperationException($"{bot.GameFileName}: {what} was sent twice and its byte did not change; the options read {ShowOptions(last)}.");
         }
 
-        // Polls the options until done; a stop once they have stood still for stale.
         private async Task OptionsUntilAsync(string what, Func<(uint State, int Cursor, byte TextSpeed)?, bool> done, TimeSpan stale, CancellationToken cancellationToken)
         {
             var (matched, last) = await GameStateWait.TryUntilAsync(() => OptionsAsync(cancellationToken), done, stale, null, cancellationToken);
@@ -279,12 +249,8 @@ namespace ShinyBotHunter.Games.Dppt
         public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
             => TakeStarterAsync(species, AnchorStale, cancellationToken);
 
-        /// <summary>
-        /// FR-13's steps 1 to 4: the continue, free to move on the anchor tile, the entry's macro and its
-        /// check (the battle open with one Pokémon in the party), the battle menu with the starter out. Nothing
-        /// is pressed after the macro. Never returns false: every wait that runs out with a Pokémon in the party throws,
-        /// naming the screen, and only a missed continue (an empty party at the anchor wait) resets.
-        /// </summary>
+        // Never returns false: every wait that runs out with a Pokémon in the party throws, and only a missed continue
+        // (an empty party at the anchor wait) resets. Nothing is pressed after the entry's macro.
         internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan anchorStale, CancellationToken cancellationToken)
         {
             Anchor anchor = bot.Profile.Milestones!.Values.SelectMany(m => m).First(m => m.Static?.Species == species).Static!.Anchor;
@@ -295,9 +261,8 @@ namespace ShinyBotHunter.Games.Dppt
             string starterPresses = MacroRegistry.Instance.GetMacro(bot.GameFlavor, starterMacro);
             if (bot.GameFlavor == GameFlavor.DP)
             {
-                // Diamond and Pearl's scene before the pick is one box longer for a boy (Dawn's line takes two boxes), so it
-                // is a macro per gender, run in front of the starter's in one press list: a second macro sent would replace
-                // the first (research doc, "Diamond and Pearl: one list per gender (T5c)").
+                // The scene is one box longer for a boy: a macro per gender, in one press list with the starter's,
+                // since a second macro sent would replace the first ("Diamond and Pearl: one list per gender (T5c)").
                 string scene = SceneToStarterPick + entry.TrainerGender;
                 starterPresses = MacroRegistry.Instance.GetMacro(GameFlavor.DP, scene) + ";" + starterPresses;
                 starterMacro = $"{scene} + {starterMacro}";
@@ -318,10 +283,8 @@ namespace ShinyBotHunter.Games.Dppt
                 }
                 catch (GameStateTimeoutException timeout)
                 {
-                    // Transitioning is not "no save loaded": DpptStateReader also gives it with a save loaded (a paused map, an
-                    // unreadable block). It is safe to count as empty here only because this wait follows nothing but the
-                    // continue, whose presses cannot take a starter, and the save holds an empty party, so no unread Pokémon
-                    // can exist before the SelectStarter macro runs. Never read Transitioning as an empty party after the pick.
+                    // Transitioning comes with a save loaded too; it is empty here only as this wait follows just the
+                    // continue, which cannot take a starter, on an empty party. Never read it as empty after the pick.
                     int count = timeout.Last.Screen == GameScreen.Transitioning ? 0 : await PartyCountAsync(timeout.Last, cancellationToken);
                     if (count != 0)
                     {
@@ -343,7 +306,7 @@ namespace ShinyBotHunter.Games.Dppt
             }
             TimeSpan atAnchor = sinceContinue.Elapsed;
 
-            // FR-14: the macro presses through to the last press before the battle; no state is read while it runs.
+            // The macro presses through to the last press before the battle; no state is read while it runs.
             bot.RunMacroString(starterPresses);
             await bot.WaitForMacroAsync(cancellationToken);
 
@@ -390,7 +353,6 @@ namespace ShinyBotHunter.Games.Dppt
         public Task SoftResetAsync(CancellationToken cancellationToken)
             => SoftResetAsync(ResetStale, cancellationToken);
 
-        /// <summary>SoftReset, then the gate above. A reset that is not taken stops, naming the screen; there is no retry.</summary>
         internal async Task SoftResetAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
@@ -412,21 +374,13 @@ namespace ShinyBotHunter.Games.Dppt
             }
         }
 
-        /// <summary>
-        /// No wait: from power-on the copyright screen takes A from frame 522 (Platinum) or 500 (Diamond), under the
-        /// continue's first wait of 564 or 544 frames counted from the read that answers (research doc, "Gates in place of
-        /// the settles (#807)").
-        /// </summary>
+        // No wait: from power-on the copyright screen takes A from frame 522 (Platinum) or 500 (Diamond), under the
+        // continue's first wait of 564 or 544 frames from the read that answers ("Gates in place of the settles").
         public Task AfterLaunchAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
             => SaveAfterShinyAsync(saveRamFile, DropWindow, SaveStale, cancellationToken);
 
-        /// <summary>
-        /// FR-18: refused unless the player is free to move; then X, the cursor walked to SAVE one row at a time, the save
-        /// macro, free to move again, and the flushed file's save counters above the ones before. Every refusal and stop is an
-        /// InvalidOperationException naming what it saw, so the Resume answers with its sentence and the shiny stays parked.
-        /// </summary>
         internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
@@ -437,8 +391,8 @@ namespace ShinyBotHunter.Games.Dppt
                 throw new InvalidOperationException("Finish the battle and the scene after it, then press Resume.");
             }
 
-            // The file holds the save the copy launched from until a flush. Flushing first makes "before" the emulator's own
-            // save now, one made by hand while parked included, so the flush after the save cannot pass a hand save off as it.
+            // Until a flush the file holds the launch save. Flushing first makes "before" the emulator's save now, a
+            // hand save made while parked included, so the flush after the save cannot pass a hand save off as it.
             await bot.FlushSave(cancellationToken);
             (uint Save, uint Block) before = DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)?.Counters
                 ?? throw new InvalidOperationException(
@@ -482,10 +436,8 @@ namespace ShinyBotHunter.Games.Dppt
             logger.LogInformation("[StarterHunt] {Handle}: saved, save counters {Before} -> {After}.", copy, before, after);
         }
 
-        /// <summary>
-        /// Read in this flavor's layout, then the other's: Diamond, Pearl and Platinum share the NDS SaveRAM folder,
-        /// so a copy's trainer is compared with the other flavor's saves too. An HGSS save there reads as no save.
-        /// </summary>
+        // This flavor's layout, then the other's: DP and Pt share the NDS SaveRAM folder, so a copy's trainer is
+        // compared with the other flavor's saves too. An HGSS save there reads as no save.
         public ushort? ReadTrainerId(string saveRamFile)
             => (DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor)
                 ?? DpptSaveFile.ReadFromFile(saveRamFile, bot.GameFlavor == GameFlavor.Pt ? GameFlavor.DP : GameFlavor.Pt))?.TrainerId;
@@ -502,17 +454,13 @@ namespace ShinyBotHunter.Games.Dppt
             Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
             => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, "StarterHunt");
 
-        /// <summary>
-        /// X on the field, then the start cursor walked to the entry with the given id; returns the start menu taking input
-        /// on it. A menu without the entry stops with <paramref name="name"/> and <paramref name="stop"/> in the sentence.
-        /// </summary>
         private async Task<GameSnapshot> StartMenuToAsync(int id, string name, string stop, GameSnapshot s, TimeSpan dropWindow, TimeSpan stale,
             CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
             (s, _) = await PressAsync(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu, dropWindow, stale, cancellationToken);
 
-            // The game remembers the start cursor; it is walked to the entry one press at a time, never through the wrap.
+            // The game remembers the start cursor; it is walked to the entry one press at a time, never through a wrap.
             int row = Array.IndexOf(s.MenuEntries!.Split(','), id.ToString());
             if (row < 0)
             {
@@ -528,8 +476,7 @@ namespace ShinyBotHunter.Games.Dppt
             return s;
         }
 
-        // The party count, [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot. seen is the snapshot
-        // the caller last saw, for the stop when the read fails.
+        // [Anchor] + PartySize (research doc, "Memory"): the count only, never a slot.
         private async Task<int> PartyCountAsync(GameSnapshot seen, CancellationToken cancellationToken)
         {
             ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
