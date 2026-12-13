@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step, toS16 } from './driver'
+import { backendLog, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
 import { CRASHED, MINUTE, settings } from './static'
 import {
@@ -36,7 +36,6 @@ const FOE = /(\S+), isShiny: (True|False)\s*$/
 const ALERT = /^attachment:\/\//
 const FOUND_FALSE = /^Found pokemon: False\s*$/
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 const state = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.eventState
 const entryName = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.name

@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, type ElectronApplication, type Page } from '@playwright/test'
@@ -17,7 +18,8 @@ export function step(message: string): void {
   fs.appendFileSync(path.join(runDir, 'steps.log'), line + '\n')
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 // --- backend ---------------------------------------------------------------------------------------
 

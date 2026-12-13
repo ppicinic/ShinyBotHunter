@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { CRASHED, Y_ADDR } from './headbutt'
 import {
@@ -18,9 +17,6 @@ const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const LEAD_NAME = 'Typhlosion'
 const PICKUP_SLOTS = [2, 3, 4, 5, 6]
 const MINUTE = 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 async function readParty(): Promise<PartySlot[]> {

@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, runDir,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
 // hgss.qa-route32: Route 32 grass, lead Metapod at 1/30 HP, so the first decision is the heal trip to Violet City;
@@ -21,8 +20,6 @@ const MAP_ID_OFFSET = -0x22da4
 const X_ADDR = 0x21da6f4
 const Y_ADDR = 0x21da6fc
 const TEN_MINUTES = 10 * 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 async function readParty(): Promise<PartySlot[]> {

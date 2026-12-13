@@ -1,10 +1,9 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { headbuttMilestone, readTile, Y_ADDR } from './headbutt'
@@ -14,8 +13,6 @@ const ROM = 'HG-Headbutt-NoMove'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const API = 'http://localhost:5000/api'
 const NO_HEADBUTT = 'No Pokémon in your party knows Headbutt.'
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('HGSS Headbutt with no party member knowing it: the option is greyed with its reason, an API Start is a 400, cancel', async () => {
   let backend: ChildProcess | null = null

@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, shotAll, step } from './driver'
+import { backendLog, shotAll, sleep, step } from './driver'
 import { FOUND, SPIN_LINE } from './rs-wild'
 import { CRASHED, MINUTE, readTile } from './static'
 import {
@@ -25,7 +25,6 @@ const FOE = /(\S+), isShiny: (True|False)\s*$/
 // The card re-reads its rows on the rate poll's interval (60 s unless the dashboard config says less).
 const CARD_POLL = 150_000
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 const indexOf = (pattern: RegExp, from = 0): number => backendLog().findIndex((l, i) => i >= from && pattern.test(l))
 

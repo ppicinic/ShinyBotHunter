@@ -1,10 +1,9 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle } from './headbutt'
@@ -14,8 +13,6 @@ const ROM = 'HG-Headbutt-CutIn'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const START = '(426,464,Down)'
 const CYCLES = 5
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('HGSS Headbutt by a non-following member: five cycles, no swap and no return macro, cancel', async () => {
   let backend: ChildProcess | null = null

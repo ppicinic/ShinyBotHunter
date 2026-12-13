@@ -15,14 +15,13 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { launchDashboard, runDir, shotAll, step, stopBackend, windowByTitle } from './driver'
+import { launchDashboard, runDir, shotAll, sleep, step, stopBackend, windowByTitle } from './driver'
 import {
   assertLocalStores, cardWindow, clockConfig, launchHgss, stageCopy, startWild as startHgss, subscribe, teardown, WILD, windowInfo
 } from './milestones'
 import { cancelEventAndBot, installPristine, keepAndRestore, launchRs, startWild as startRs } from './rs-wild'
 import { API, MINUTE, startFrame, type Frame } from './static'
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const HGSS = { game: 'HGSS', phase: 'Route 29', handle: 'HG-RW', window: 'QA RW HGSS' } as const
 const RS = { game: 'RS', phase: 'Route 101', handle: 'SA-Wild', window: 'QA RW RS' } as const
 type GameSet = typeof HGSS | typeof RS

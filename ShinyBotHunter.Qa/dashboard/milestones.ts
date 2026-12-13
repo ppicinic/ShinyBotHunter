@@ -10,19 +10,18 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLog, emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, sha256, sleep, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
 import { localStoreHosts } from './local-stores'
 import { dashboardState, RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
-import { API, crashLine, MINUTE, readTile, saveOf, settings, sha256, slotAddr, type Frame } from './static'
+import { API, crashLine, MINUTE, readTile, saveOf, settings, slotAddr, type Frame } from './static'
 
 export { CLEARING, HEAL_TRIP, RUN_FROM, saveOf }
 export { shutdown, startFrame, type Frame } from './static'
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 export const WILD = 'Wild Encounter'
 const ADMIN_TITLE = 'Pokemon Dashboard — Admin'
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())

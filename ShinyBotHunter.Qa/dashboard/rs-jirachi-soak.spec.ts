@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
   backendLines, dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, repoDir, runDir,
-  shotAll, startBackend, step, stopBackend, windowByTitle
+  sha256, shotAll, sleep, startBackend, step, stopBackend, windowByTitle
 } from './driver'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
@@ -23,7 +22,6 @@ const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const CYCLE_LIMIT_MS = 300 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
 // --- Gen 3 sections: 14 of 0x1000 per block; footer id 0xFF4, checksum 0xFF6, signature 0xFF8, counter 0xFFC ---
@@ -123,7 +121,7 @@ test('RS Wishmaker Jirachi through the dashboard: one hour of cycles, cancel dur
     // 4. The hour: fail at once on a crashed event; report progress every 30 s and a screenshot every 15 min.
     let shot = 1
     while (Date.now() < startedAt + HOUR) {
-      await admin.waitForTimeout(30_000)
+      await sleep(30_000)
       expect(backendLines(/\[BotService\] Event '.*' crashed/), 'the event crashed; see backend.log').toEqual([])
       const last = backendLines(/\[Wishmaker\] predicted/).at(-1) ?? 'none yet'
       step(`${psql(pg, jirachiQuery(runStart)).length} Jirachi rows; last: ${last.trim()}`)

@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, shotAll,
-  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
+  backendLines, dashboardDir, emuHawkRunning, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, writeU8
 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
@@ -34,11 +33,9 @@ const PHASE = 'Primo Slugma'
 const CHOICE = "Slugma (Primo's egg)"
 const MINUTE = 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const show = (m: Mon): string => JSON.stringify({ ...m, pid: hex8(m.pid), ivWord: hex8(m.ivWord) })
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // --- settings: user secrets first, then appsettings.json; values are never logged ---
 function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {

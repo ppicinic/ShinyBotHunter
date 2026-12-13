@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, sleep, step } from './driver'
 import {
   armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, dashboardState, disarmCheat,
   ENCOUNTER, FOUND, flashUnchanged, installCheat, installPristine, launchRs, LOCK, MENU_FN, parseEncounter, pollWhileWaiting,
@@ -9,7 +9,6 @@ import {
 import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // When the cheat is armed. `menu` (the spec's moment): once encounter 2's action menu is logged, so encounter 3 is the
 // shiny. `found` (the approved fallback, for a hotkey that lands after the battle): at encounter 3's battle line, so

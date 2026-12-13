@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { backendLog, step } from './driver'
+import { backendLog, sleep, step } from './driver'
 import {
   AFTER_SHIFT, ARRIVED, CLEARING, copyLeadToSlot2, discordMessages, expAt, failOnStops, HEAL_TRIP, indexOf, NAV_BATTLE, NURSE_DONE, NURSE_HP,
   NURSE_PRESS, PLAN, PRESS, pressCount, readSlot, STATE, SWITCH_CONFIRMED, SWITCH_TRY, trainingRun, variant, waitLine, writeLogged, writeSlot
@@ -39,7 +39,6 @@ const ORDER = /\[RsBattle\] party menu order ([0-9A-F]{2}) ([0-9A-F]{2}) ([0-9A-
 
 const CENTER = 'OldaleTown_PokemonCenter_1F (7, 4)'
 const START = 'Route101 (14, 4)'
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * The trip, the nurse, the walk back and the next battle's switch, in that order, from backend.log, from line `from` (the

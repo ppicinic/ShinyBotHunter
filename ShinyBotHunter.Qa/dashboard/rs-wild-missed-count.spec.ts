@@ -6,7 +6,7 @@
 // - `flee`: the shiny fled by the scenario, then Resume; the miss appears with `Found pokemon: False`, before the next encounter.
 // Run lines: `npx playwright test rs-wild-missed-count`; `$env:QA_RS_VARIANT = "flee"; npx playwright test rs-wild-missed-count`.
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, runMacro, shotAll, step } from './driver'
+import { backendLog, runMacro, shotAll, sleep, step } from './driver'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, BUTTON_WAITS, cancelBot, cancelEventAndBot, caughtCount, CURSOR, dashboardState, ENCOUNTER,
@@ -20,7 +20,6 @@ import { hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from '
 const ROM = 'SA-Wild'
 const VARIANT = variant(['catch', 'flee'] as const)
 const TITLE = `RS — ${PHASE} (${ROM})`
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const encounters = (): number => backendLog().filter((l) => ENCOUNTER.test(l)).length
 
 // The Wurmple row's caught and missed, and the footer's Phase, as PhaseCard draws them (it has no test ids for these).

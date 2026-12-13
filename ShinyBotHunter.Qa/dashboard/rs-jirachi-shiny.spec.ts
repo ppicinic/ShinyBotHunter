@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, shotAll,
-  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  backendLines, backendLog, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
 
@@ -30,10 +29,8 @@ const SHINY_PID = '987ED636'
 const OT_TID = 20043
 const MINUTE = 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // --- settings: user secrets first, then appsettings.json; values are never logged ---
 function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {

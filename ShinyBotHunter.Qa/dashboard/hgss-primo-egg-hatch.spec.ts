@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU16, readU32, repoDir, runDir, shotAll,
-  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU16, readU32, repoDir, runDir, sha256, shotAll,
+  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
 import { ACTION, psql, SAVED } from './static'
@@ -27,11 +26,9 @@ const CYCLES = 2
 const MINUTE = 60 * 1000
 const CYCLE_BUDGET = 20 * MINUTE
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 // A crash, or a stale-timeout or the walk's stop (both end in the crash line, with the reason on the lines after it).
 const failures = (): string[] => backendLines(/\[BotService\] Event '.*' crashed|stalled|stopped at/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function readTile(): Promise<{ map: number; x: number; y: number }> {
   const map = await readU16((await readU32(ANCHOR_ADDR)) + MAP_ID_OFFSET)

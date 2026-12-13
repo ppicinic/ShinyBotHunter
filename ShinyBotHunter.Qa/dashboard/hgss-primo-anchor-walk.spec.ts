@@ -9,9 +9,9 @@
 // Pokémon, the Slugma egg flag 0x15B clear, no Repel steps left (so no "Repel wore off" box on the walk), the field free. Its
 // pristine copy is ../shinybothunterqasaves/hgss/qa-primo-outside.SaveRAM; this scenario cannot run until it exists.
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, shotAll, step } from './driver'
+import { backendLog, sha256, shotAll, sleep, step } from './driver'
 import {
-  ACTION, failOnStop, MINUTE, readPartyCount, readSaveCounter, readTile, runStatic, SAVED, sha256, waitForLine,
+  ACTION, failOnStop, MINUTE, readPartyCount, readSaveCounter, readTile, runStatic, SAVED, waitForLine,
   type Tile
 } from './static'
 import {
@@ -50,7 +50,6 @@ const EGG = /\[PrimoEgg\] egg in slot (\d), pid=([0-9A-F]{8})\s*$/
 // (HgssStaticStart.RunAsync) naming the walker "the navigator in BattleStart" (HgssPrimoEggEvent, NavigatorEvent.ReturnToStartAsync).
 const BATTLE = /isShiny: |the navigator in BattleStart/
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 test('Static Encounter Slugma (Primo\'s egg) from outside the Center: the navigator\'s walk through the door, one save facing Primo, outcome 5; the save holds the anchor', async () => {

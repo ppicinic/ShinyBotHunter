@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { CRASHED, Y_ADDR } from './headbutt'
 import {
@@ -33,9 +32,6 @@ const FIRST_TALLY = [
 // With five empty Aipom about 41 % of won battles give an item, so ten with none is about 0.5 %.
 const MAX_BATTLES = 10
 const MINUTE = 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
 async function readParty(): Promise<PartySlot[]> {

@@ -12,7 +12,7 @@
 // logged under it" was not exercised (answer 8).
 // Run: `npx playwright test hgss-plan-primo`; `$env:QA_HGSS_VARIANT = "dawn"` for the second.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, readMemory, shotAll, step } from './driver'
+import { backendLog, readMemory, shotAll, sleep, step } from './driver'
 import { decodeMon } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor, seen,
@@ -87,7 +87,6 @@ const later = (a: Clock, b: Clock): boolean => {
 }
 
 type Seen = { line: string; at: number }
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)
 const heading = (page: Page): Locator => page.locator('.card-header-title')
 const fields = (pattern: RegExp, line: string): string[] => pattern.exec(line)!.slice(1)

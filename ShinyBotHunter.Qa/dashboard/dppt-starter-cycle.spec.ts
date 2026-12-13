@@ -9,14 +9,14 @@
 // Run lines: `npx playwright test dppt-starter-cycle` (about 36 minutes); `$env:QA_DPPT_VARIANT = "dp"` first for Diamond
 // (about 52 minutes); `$env:QA_DPPT_RECORD = "off"` for a rerun without the window recorder if NFR-1 misses its margin.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, sha256, shotAll, sleep, step } from './driver'
 import {
   ANCHORS, assertNoLeftovers, cancelHunt, CREATING, DIFFERS, dpptVariant, encountersSince, failOnHuntStop, followEmulator, HUNTING,
   LEGALITY, MISSED, parseLegality, parseTimes, qaMilestone, readScreen, readTile, SPECIES, stageDppt, starterCleanup, STARTERS,
   startStarterHunt, TIMES, waitHunt, type Flavor, type Legality, type Screen, type Starter, type Times
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, rest, subscribe, teardown } from './milestones'
-import { MINUTE, saveOf, sha256, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = dpptVariant(['pt', 'dp'] as const)
 // The research doc's measured cycles (about 64 s on Platinum, 86 to 100 s on Diamond) set each Start's limit: 10 attempts
@@ -30,7 +30,6 @@ const G = GAMES[VARIANT]
 const COPY = `${G.handle}1`
 const ANCHOR = ANCHORS[G.flavor]
 const PER_STARTER = 10
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const label = (s: Screen): string => `${s.screen}${s.tile ? ` (${s.tile.map}, ${s.tile.x}, ${s.tile.y})` : ''}`
 const median = (v: number[]): number => {
   const s = [...v].sort((a, b) => a - b)

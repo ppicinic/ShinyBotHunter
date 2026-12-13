@@ -1,10 +1,9 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
@@ -19,8 +18,6 @@ const DEAD_TREE = `M.Left.425.${X_ADDR};W.8;H.Down.3;W.10`
 // The FR-8 park line. "Pok.{1,2}mon": backend.log is the redirected console, whose code page can split the é.
 const NO_POKEMON = /\[Headbutt\] The tree in front of you gave no Pok.{1,2}mon\. It may give none for your trainer ID, or a Repel is active\./
 const TEN_MINUTES = 10 * 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, the event parks in Waiting, cancel', async () => {
   let backend: ChildProcess | null = null

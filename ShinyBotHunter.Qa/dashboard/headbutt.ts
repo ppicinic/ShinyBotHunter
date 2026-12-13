@@ -4,7 +4,7 @@
 import { spawnSync } from 'child_process'
 import * as path from 'path'
 import type { Locator } from '@playwright/test'
-import { backendLines, backendLog, readU16, readU32, repoDir, step, toS16 } from './driver'
+import { backendLines, backendLog, readU16, readU32, repoDir, sleep, step, toS16 } from './driver'
 import { psql } from './static'
 
 export const X_ADDR = 0x21da6f4
@@ -33,7 +33,6 @@ export async function headbuttMilestone(card: Locator): Promise<string> {
   throw new Error(`no HGSS milestone with ${HEADBUTT_NAMES.join(', ')} among ${names.join(', ')}; make one in the Milestone Editor`)
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 export const CRASHED = /\[BotService\] Event '.*' crashed/
 
 /** The player's tile and facing as "(x,y,Facing)", the format of FR-11's built-from tile. */
