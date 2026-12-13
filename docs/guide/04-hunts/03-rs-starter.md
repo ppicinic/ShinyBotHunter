@@ -109,11 +109,13 @@ See [Your data](../06-your-data.md) for where these are stored.
 
 See also [When something goes wrong](../07-when-something-goes-wrong.md).
 
-The log shows the first three messages after "An emulator stopped with an error:" and the exception type, followed by the stack trace. For those three, only that one emulator stops; the rest of the wave carries on.
+The log shows the first five messages after "An emulator stopped with an error:" and the exception type, followed by the stack trace. For those five, only that one emulator stops; the rest of the wave carries on.
 
 | You see | It means | Do |
 |---|---|---|
 | "Emulator for ... was not responding ... after launch, so no macro was sent" | An emulator did not start in time. The bot closed it. | If it keeps happening, hunt with fewer Emulators. |
+| "...: launched, but the intro did not start taking keys within 35 s; last seen callback2 ..., fade ..., intro counter .... Nothing was pressed." | A new emulator answered, but its game did not reach the intro, the screen the recorded presses start on, within 35 seconds. The bot closed that emulator without pressing anything. | If it keeps happening, hunt with fewer Emulators, and report it with the message. |
+| "...: sent SoftReset; the intro did not start taking keys within 35 s, so the reset was not taken; last seen callback2 ..., fade ..., intro counter .... Nothing else was pressed." | After a starter that was not wanted, the bot sent the soft reset, but the game did not come back to the intro within 35 seconds. The starter was already recorded. The bot closed that emulator without pressing anything else. | Nothing: the other emulators keep hunting. If it keeps happening, report it with the message. |
 | "Could not read the starter on ... Refusing to reset, because the pokemon on screen may be a shiny and resetting would lose it." | The bot could not read the starter, so it closed that emulator without resetting it. | Nothing: that emulator is already closed, and the other emulators keep hunting. |
 | "...: the new save did not reach ...: no block with 14 valid sections above counter 0 within 40 s; last seen ..." | The bot made a new save for a copy, but no complete save reached the copy's save file within 40 seconds. The end of the message shows the save counters the bot last read, or why the file could not be read. | Nothing: that emulator is closed and its save is not marked as made, so the next start makes it again. If it keeps happening, report it with the message. |
 | "No save appeared at ... after saving. The shiny is still on the paused emulator; save manually before closing anything." | Resume did not produce a save. | Save the game by hand in that emulator before you close anything. |

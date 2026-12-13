@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
@@ -322,6 +323,112 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal($"No save file at {Path.Combine(dir, "GBA", "SaveRAM", "fake.nds.SaveRAM")}, so nothing was pressed.", stop);
             Assert.Empty(pressed);
+        }
+
+        private const uint IntroCallback2 = 0x0813B7B9;
+        private const uint CopyrightCallback2 = 0x0813BA65;
+
+        private static ChainBlockResult[] Intro(uint callback2, byte fade, int counter) =>
+            [new(ChainBlockStatus.Ok, 0, BitConverter.GetBytes(callback2)), new(ChainBlockStatus.Ok, 0, [fade]), new(ChainBlockStatus.Ok, 0, BitConverter.GetBytes(counter))];
+
+        [Fact]
+        public async Task AfterLaunch_GateValueOnTheThirdRead_ReturnsAndPressesNothing()
+        {
+            int reads = 0;
+            var anchors = new List<uint>();
+            var pressed = new List<string>();
+            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                ChainBlocks = blocks =>
+                {
+                    anchors = blocks.Select(b => b.Anchor).ToList();
+                    return ++reads switch
+                    {
+                        1 => Intro(IntroCallback2, 0, 1),
+                        2 => Intro(IntroCallback2, 0x80, 5),
+                        _ => Intro(IntroCallback2, 0, 22),
+                    };
+                },
+            });
+
+            await steps.AfterLaunchAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(3, reads);
+            Assert.Equal([0x03001774u, 0x0202F38Fu, 0x03005ED0u], anchors);
+            Assert.Empty(pressed);
+            Assert.Empty(bot.Macros);
+        }
+
+        [Fact]
+        public async Task AfterLaunch_GateNeverReached_ThrowsNamingTheLastReadAndPressesNothing()
+        {
+            var pressed = new List<string>();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                ChainBlocks = _ => Intro(CopyrightCallback2, 0x80, 0),
+            });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.AfterLaunchAsync(TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Contains("callback2 0x0813BA65, fade 1, intro counter 0", ex.Message);
+            Assert.EndsWith("Nothing was pressed.", ex.Message);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task AfterLaunch_Cancelled_ThrowsInsteadOfWaitingOutTheDeadline()
+        {
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = _ => Intro(CopyrightCallback2, 0, 0) });
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.AfterLaunchAsync(cts.Token)).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        [Fact]
+        public async Task SoftReset_SendsTheResetOnceAndReadsOnlyAfterTheMacroEnds()
+        {
+            int reads = 0;
+            var pressed = new List<string>();
+            var macroDone = new TaskCompletionSource();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                MacroDone = () => macroDone.Task,
+                ChainBlocks = _ => ++reads switch
+                {
+                    1 => Intro(0x0800F809, 0, 251),
+                    2 => Intro(CopyrightCallback2, 0x80, 251),
+                    _ => Intro(IntroCallback2, 0, 22),
+                },
+            });
+
+            Task reset = steps.SoftResetAsync(CancellationToken.None);
+            Assert.False(reset.IsCompleted);
+            Assert.Equal(0, reads);
+            macroDone.SetResult();
+            await reset.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(3, reads);
+            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SoftReset")], pressed);
+        }
+
+        [Fact]
+        public async Task SoftReset_ResetNotTaken_ThrowsNamingTheBattleValueAndSendsNothingElse()
+        {
+            var pressed = new List<string>();
+            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                Pressed = pressed.Add,
+                ChainBlocks = _ => Intro(0x0800F809, 0, 251),
+            });
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+            Assert.Contains("the reset was not taken; last seen callback2 0x0800F809, fade 0, intro counter 251", ex.Message);
+            Assert.EndsWith("Nothing else was pressed.", ex.Message);
+            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SoftReset")], pressed);
         }
     }
 }

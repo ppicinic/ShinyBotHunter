@@ -1,9 +1,9 @@
 // rs-starter (docs/specs/dppt-starter-hunt.md FR-5, QA; #783): the Ruby and Sapphire starter hunt still runs after its three
 // classes stopped naming RS. On SA-Starter, a throwaway copy of SA-Wild.gba with no save, with the QA milestone
 // `QA RS Starter` (Mudkip) and the fixed card `RS — QA RS Starter (SA-Starter)`: one box, Mudkip, Emulators 1. The bot copies
-// SA-Starter1, makes its new save and resets three times. Asserts the save lines in order, three legality OK lines with three
-// different PIDs, three encounters rows, and no stop. The bot-made copy, its saves and its Mongo bookkeeping are removed.
-// Run line: `npx playwright test rs-starter` (about 10 minutes).
+// SA-Starter1, makes its new save and resets three times. Asserts the save lines in order, four legality OK lines with four
+// different PIDs, four encounters rows, and no stop, and logs each attempt's seconds and the trainer id for comparing runs.
+// The bot-made copy, its saves and its Mongo bookkeeping are removed. Run line: `npx playwright test rs-starter` (about 10 minutes).
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import { emuHawkRunning, shotAll, step } from './driver'
@@ -20,9 +20,9 @@ const HANDLE = 'SA-Starter'
 const COPY = `${HANDLE}1`
 const MILESTONE = 'QA RS Starter'
 const MUDKIP = 258
-const ATTEMPTS = 3
+const ATTEMPTS = 4
 
-test('rs-starter: a new save on the bot\'s copy, then three Mudkip attempts with three PIDs, recorded, no stop', async () => {
+test('rs-starter: a new save on the bot\'s copy, then four Mudkip attempts with four PIDs, recorded, no stop', async () => {
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   let stopFollowing = async (): Promise<void> => undefined
@@ -56,7 +56,12 @@ test('rs-starter: a new save on the bot\'s copy, then three Mudkip attempts with
     step(`new save on ${COPY}: trainer id ${trainer[2]}, ${Math.round((created.at - creating.at) / 1000)} s from creating to created`)
     await shotAll('01-save-created', pages)
 
-    await waitHunt(LEGALITY, ATTEMPTS, 10 * MINUTE, from)
+    let previous = created.at
+    for (let n = 1; n <= ATTEMPTS; n++) {
+      const attempt = await waitHunt(LEGALITY, n, 10 * MINUTE, from)
+      step(`attempt ${n}: ${((attempt.at - previous) / 1000).toFixed(1)} s after the ${n === 1 ? 'save' : 'attempt before'}`)
+      previous = attempt.at
+    }
     await shotAll('02-attempts', pages)
     await cancelHunt(card)
     await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the Cancel', timeout: MINUTE }).toBe(false)

@@ -184,14 +184,14 @@ RsOverworldReader.cs 6
 RsOverworldReaderTests.cs 11
 RsPickupTakeEvent.cs 29
 RsPickupTakeEventTests.cs 31
-RsPointerService.cs 233
+RsPointerService.cs 235
 RsPointerServiceTests.cs 31
 RsProfile.cs 12
 RsRates.cs 11
 RsRatesTests.cs 4
 RsStartMenuService.cs 48
 RsStartMenuServiceTests.cs 14
-RsStarterHuntSteps.cs 31
+RsStarterHuntSteps.cs 30
 RsStateReader.cs 65
 RsStateReaderTests.cs 80
 RsWildEncounterStartTests.cs 18
@@ -204,7 +204,7 @@ SmogonDamageService.cs 13
 SmogonDamageServiceTests.cs 5
 SpinEncounterEvent.cs 20
 SpinEncounterEventTests.cs 17
-StarterHuntConfig.cs 39
+StarterHuntConfig.cs 38
 StarterHuntConfigTests.cs 8
 StarterHuntEntry.cs 11
 StarterHuntEntryTests.cs 3
