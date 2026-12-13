@@ -2,22 +2,18 @@ using PKHeX.Core;
 
 namespace ShinyBotHunter.Milestones
 {
-    // The expected species shares of an HGSS milestone and the share of slot rolls that become a battle, as
-    // FieldSystem_GenerateRegularEncounter in pokeheartgold's src/field/encounter_check.c picks and cancels a wild Pokémon.
+    // As FieldSystem_GenerateRegularEncounter (pokeheartgold src/field/encounter_check.c) picks and cancels.
     public static class HgssRates
     {
-        // condition: the time of day (Morning, Day or Night, evening counted as day) for land, surf, the rods and rock smash;
-        // the tree kind for headbutt. repelLevel: null when the Repel counter is 0, otherwise the level of the first party
-        // member that is neither fainted nor an egg. leadAbility, leadLevel, leadIsEgg: party slot 0, fainted or not.
-        // The radio is not read: a land table with a sound playing is its own milestone, whose slots 2 to 5 MilestoneFile.Load has
-        // already set to the sound's species, so no slot here carries a sound condition.
+        // condition: time of day (evening counts as day), or the headbutt tree kind. repelLevel: null with no Repel.
+        // Lead: party slot 0, fainted or not. The radio is not read: MilestoneFile.Load makes each sound a milestone.
         public static (IReadOnlyDictionary<int, double> Shares, double Survive) Compute(
             Milestone milestone, SlotCondition condition, int? repelLevel, byte leadAbility, int leadLevel, bool leadIsEgg)
         {
             Slot[] slots = Applicable(milestone, condition);
             // An egg lead reads as NUM_ABILITIES, which no ability rule matches (encounter_check.c:1380-1381).
             Ability ability = leadIsEgg ? Ability.None : (Ability)leadAbility;
-            // Only the land and surf check sets the Repel flag (encounter_check.c:239-242); the others clear it (:1384).
+            // Only the land and surf check sets the Repel flag (encounter_check.c:239-242); others clear it (:1384).
             int? repel = milestone.Modality is Modality.Land or Modality.Surf ? repelLevel : null;
 
             double[] picks = Picks(slots, ability);
@@ -34,7 +30,6 @@ namespace ShinyBotHunter.Milestones
             return (masses.ToDictionary(m => m.Key, m => survive == 0 ? 0 : m.Value / survive), survive);
         }
 
-        // One slot per index, in index order.
         private static Slot[] Applicable(Milestone milestone, SlotCondition condition) => (milestone.Modality switch
         {
             Modality.Land or Modality.Headbutt => milestone.Slots.Where(s => s.Condition == condition),
@@ -48,9 +43,8 @@ namespace ShinyBotHunter.Milestones
             _ => throw new ArgumentOutOfRangeException(nameof(milestone), milestone.Modality, null)
         }).OrderBy(s => s.Index).ToArray();
 
-        // The chance each slot is taken. Magnet Pull (Steel) or Static (Electric): half the time, a uniform pick among the slots
-        // whose species has the type, unless none or all of them do (encounter_check.c:884-909, :1089-1110). The game reads
-        // the base form's types, so the species alone indexes the table.
+        // Magnet Pull or Static: half the time a uniform pick among the typed slots, unless none or all are typed
+        // (encounter_check.c:884-909, :1089-1110). The game reads base form types, so the species indexes the table.
         private static double[] Picks(Slot[] slots, Ability ability)
         {
             double[] picks = slots.Select(s => s.Weight / 100.0).ToArray();
@@ -69,9 +63,8 @@ namespace ShinyBotHunter.Milestones
             return picks.Select((p, i) => 0.5 * p + (typed[i] ? 0.5 / count : 0)).ToArray();
         }
 
-        // The levels slot i gives and their chances. A land slot has one level; with Hustle, Vital Spirit or Pressure, half the
-        // time the roll moves to the same species' highest-level slot (encounter_check.c:1359-1373). Any other slot rolls
-        // uniformly within its range, and with those abilities half the time takes the top of it (:742-764).
+        // Land: one level, or with Hustle, Vital Spirit or Pressure half the time the species' top level (:1359-1373).
+        // Others: uniform in range, and with those abilities half the time the top of it (encounter_check.c:742-764).
         private static IEnumerable<(int Level, double Chance)> Levels(Slot[] slots, int i, Modality modality, Ability ability)
         {
             Slot slot = slots[i];
@@ -87,8 +80,7 @@ namespace ShinyBotHunter.Milestones
                 .Select(level => (level, level == slot.MaxLevel && hustle ? share + 0.5 : share));
         }
 
-        // Keen Eye or Intimidate, then Repel (encounter_check.c:921-926). The lead-level-5 guard (:1153) cannot change the
-        // result, since every wild level is at least 1.
+        // Keen Eye or Intimidate, then Repel (encounter_check.c:921-926); the lead-level-5 guard (:1153) never matters.
         private static double Kept(int level, Ability ability, int leadLevel, int? repel)
         {
             if (repel > level)
