@@ -2,7 +2,7 @@ namespace ShinyBotHunter.Milestones
 {
     public static class Backfill
     {
-        // Production's wild phases mapped to generated milestones (the owner's answers for Ruins of Alph, Dark Cave, Slowpoke Well).
+        // Production's wild phases to generated milestones (owner's answers: Ruins of Alph, Dark Cave, Slowpoke Well).
         // A literal table, because the names are a closed set and a name rule gets three of nine places wrong.
         private static readonly Dictionary<string, string> Suggestions = new()
         {
@@ -23,7 +23,6 @@ namespace ShinyBotHunter.Milestones
             ["2-3c Azalea Town Headbutt"] = "74-headbutt",
         };
 
-        // The suggested milestone id for an existing phase, or null for a phase with none (training, starters, gifts).
         public static string? Suggestion(string phase) => Suggestions.GetValueOrDefault(phase);
     }
 }

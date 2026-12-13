@@ -281,8 +281,8 @@ namespace ShinyBotHunter.Pathfinding
             var extraEdges = await endNodeTask;
             var botMapId = mapService.GetMapLookups(destMapId, endInternalId)[0].BotMapId;
 
-            // The start node has edges only to graph nodes, so a same-map trip would detour through a load zone; the direct walk
-            // is one more edge, so Dijkstra picks it on cost and falls back to the graph when it is blocked.
+            // The start node has edges only to graph nodes, so a same-map trip would detour through a load zone;
+            // the direct walk is one more edge, so Dijkstra picks it on cost and falls back to the graph when blocked.
             if (startNode.MapId == botMapId && !extraEdges.ContainsKey(startNode.Id))
             {
                 var direct = ASearch(startMapId, startX, startY, destX, destY, capability, facing, startInternalId);
@@ -501,11 +501,11 @@ namespace ShinyBotHunter.Pathfinding
                 return null;
             }
             var path = ReconstructPath(point);
-            // Through a warp, every game map id the destination may resolve to, so the emulator stops the move when one goes live.
+            // Through a warp, every game map id the destination may resolve to; the emulator stops when one goes live.
             IReadOnlyList<int>? destGameMapIds = destBotMapId.HasValue
                 ? mapService.GetGameMapIds(destBotMapId.Value)
                 : null;
-            // A building exit warps on a step into the wall beyond its mat, which need not be the way the route arrived.
+            // A building exit warps on a step into the wall beyond its mat, not necessarily the way the route arrived.
             // A kind-2 door tile warps on a press into its wall while standing on it, never on the step onto it.
             Map map = mapService.GetMap(mapId);
             Direction? overshoot = overshootFinalStep ? ExitDirection(map, destX, destY) ?? point.Direction
@@ -515,7 +515,7 @@ namespace ShinyBotHunter.Pathfinding
         }
 
         // The direction from an exit tile into its one blocked or off-map neighbour; null when that is not exactly one.
-        // A tile in a run of kind-2 tiles counts only the two neighbours across the run, so the wall closing the run's end does not count.
+        // In a run of kind-2 tiles only the two neighbours across the run count, not the wall closing the run's end.
         internal static Direction? ExitDirection(Map map, int x, int y)
         {
             bool OffMap(int nx, int ny) => ny < 0 || ny >= map.Height || nx < 0 || nx >= map.Width;
@@ -863,7 +863,7 @@ namespace ShinyBotHunter.Pathfinding
             int val2 = direction == Direction.Up || direction == Direction.Down ? curY : curX;
             if (overshoot is not null && overshoot != direction)
             {
-                // The final step runs sideways to the overshoot: finish it, then step through in the overshoot's direction.
+                // The final step runs sideways to the overshoot: finish it, then step through in its direction.
                 if (!first)
                 {
                     sb.Append(";");
@@ -969,8 +969,8 @@ namespace ShinyBotHunter.Pathfinding
                 X = x,
                 Y = y,
                 CameFrom = top,
-                // A tile the bot got stuck on (pressing into a sign) becomes expensive, not forbidden: A* routes around it when there
-                // is an alternative and still uses it when there is not.
+                // A tile the bot got stuck on (pressing into a sign) becomes expensive, not forbidden:
+                // A* routes around it when there is an alternative and still uses it when there is not.
                 Cost = top.Cost + Penalty(tilePenalties, x, y),
                 BoulderState = top.BoulderState,
                 InitialStrength = top.InitialStrength,

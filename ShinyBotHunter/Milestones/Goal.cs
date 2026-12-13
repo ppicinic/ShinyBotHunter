@@ -4,14 +4,14 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {
-    // A wanted species in any form (FormCode null) or in one form, at Amount; an amount of 0 is a row that is never a target.
+    // A species in any form (FormCode null) or in one form, at Amount; an amount of 0 is never a target.
     public record GoalEntry(int Species, string? FormCode, int Amount)
     {
         [BsonIgnore]
         public string Key => FormCode ?? CacheLoadRequest.SpeciesKey(Species);
     }
 
-    // A list entry on the PhaseInfo, not a dictionary key, because a game file name can hold a "." and a key would be a Mongo field name.
+    // A list entry, not a dictionary key: a game file name can hold a "." and a key would be a Mongo field name.
     public record TreeChoice(string GameFile, int Tree);
 
     // Facing is the one the player had when it was set; None keeps the facing the bot has at Start.

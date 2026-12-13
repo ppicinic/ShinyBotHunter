@@ -301,6 +301,8 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - The starter hunt's Resume path (`BotService.ResumeAsync` pushing `Resume` into the running hunt) runs with no logging scope: its lines carry no `event`, `emulator` or `flavor`.
 - A starter wave's losing emulators log their close lines outside the `emulator` scope: `MultiStarterHuntEvent.RunOneAsync` opens the scope inside its `try`, after `BuildGameContext`, which can throw there, so the `catch` and `finally` lines have only the event's scope.
 - The headbutt scenarios have had no emulator run since the #983 reader change.
+- `PathfindingService.GetNeighboringMapPoint`'s whirlpool step takes the one tile beyond the whirlpool, not the first water tile; a code comment, deleted in #997 P3, said it should search until water or confirm whether `0x22` is a surf tile (Tohjo Falls).
+- `MapService`'s `mapLookup`, `botMapLookup`, `botMapGameIds` and `Maps` are mutable fields with no rule 9 comment; they are written only by the public `LoadMaps`, called from the constructor.
 
 ## Carried to Phase 3
 

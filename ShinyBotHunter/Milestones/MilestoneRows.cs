@@ -7,7 +7,7 @@ namespace ShinyBotHunter.Milestones
 {
     public static class MilestoneRows
     {
-        // A row whose species only another version has there is left out; with no location, an unscanned file or no data, every row counts.
+        // A row whose species only another version has there is left out; with no location, version or data, all count.
         public static List<PhasePokemonInfo> Counted(PhaseInfo phase, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version)
         {
             if (PhaseTarget.FindMilestone(milestones, version, phase.Location) is not { } here)
@@ -24,8 +24,8 @@ namespace ShinyBotHunter.Milestones
         public static HashSet<int> Wanted(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught)
             => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
 
-        // Live, the inputs the decision last read; otherwise the last-seen time of day with no Repel and no lead. On headbutt the
-        // condition is the kind of the tree last hunted at this location; null with none, and when never seen on a timed milestone.
+        // On headbutt the condition is the kind of the tree last hunted at this location;
+        // null with none, and when never seen on a timed milestone.
         internal static (IReadOnlyDictionary<int, (double Share, string? Reason)> Species, double Survive)? Shares(Milestone m,
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates,
             (RateInputs Inputs, bool Live)? seen)
@@ -51,7 +51,7 @@ namespace ShinyBotHunter.Milestones
             }), survive);
         }
 
-        // GetGender makes a Pokémon female when its PID's low byte is below the species' threshold, so female is threshold / 256.
+        // GetGender makes a Pokémon female when its PID's low byte is below the threshold: female is threshold / 256.
         // The lead's Cute Charm, which changes the gender odds in the game, is not modelled.
         internal static double GenderFraction(PhasePokemonInfo row, PokemonMetadataService metadata)
         {
@@ -65,7 +65,7 @@ namespace ShinyBotHunter.Milestones
             return row.FormCode == female ? femaleFraction : row.FormCode == male ? 1 - femaleFraction : 1;
         }
 
-        // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates takes the rods' slots.
+        // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates takes rod slots.
         private static string? Reason(List<Slot> slots, SlotCondition cond, int[] nightFishing)
         {
             bool present = slots.Any(s => s.Condition == cond

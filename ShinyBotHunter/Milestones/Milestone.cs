@@ -39,15 +39,15 @@ namespace ShinyBotHunter.Milestones
     // Species is the national dex number; Index is the slot's position in the game's table.
     public record Slot(int Index, int Species, int MinLevel, int MaxLevel, int Weight, SlotCondition Condition);
 
-    // Each tile is [x, y]; Cost is the stand's route cost to a Pokémon Center; Anchor is null when no tile beside the tree reaches one.
+    // Each tile is [x, y]; Cost is the stand's route cost to a Pokémon Center.
+    // Anchor is null when no tile beside the tree reaches one.
     public record HeadbuttTree(bool Secret, int[][] Tiles, Anchor? Anchor = null, Direction Facing = Direction.None, int Cost = 0);
 
-    // Run left and right XRange tiles each way, or up and down YRange tiles each way, or with both 0 a spin.
+    // Map is a game map id; run left and right XRange tiles each way, or up and down YRange; with both 0 a spin.
     public record Anchor(int Map, int X, int Y, int XRange, int YRange);
 
     public record StaticLocation(string Name, string Choice, StaticKind Kind, int Species, Anchor Anchor, Direction Facing, bool Walkable);
 
-    // One map, or several of one location that share a table, and one way of hunting it.
     public record Milestone(int[] Maps, Modality Modality, bool HasGrass, Slot[] Slots, HeadbuttTree[] Trees, Anchor? Anchor = null)
     {
         // Stable across name corrections and regenerations; never stored in the file.
@@ -58,7 +58,7 @@ namespace ShinyBotHunter.Milestones
                 ? $"{Maps[0]}-static-{s.Species}"
                 : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
 
-        // HoennSound or SinnohSound on an entry MilestoneFile.Load makes with that sound playing; null on every entry in the file.
+        // Set by MilestoneFile.Load on an entry with that sound playing; null on every entry in the file.
         [JsonIgnore]
         public SlotCondition? Sound { get; init; }
 

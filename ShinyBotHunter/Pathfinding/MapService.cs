@@ -46,11 +46,11 @@ namespace ShinyBotHunter.Pathfinding
     // A null Flag did not resolve and the object is always there.
     public record MapObject(int X, int Y, int? Flag);
 
-    // A null Var did not resolve (or is "0") and the trigger is always live. The game compares VarGet(var) == (u8)value.
+    // A null Var did not resolve (or is "0"): always live. The game compares VarGet(var) == (u8)value.
     public record MapTrigger(int X, int Y, int? Var, int Value);
 
-    // ToX, ToY: the destination warp's tile moved by the game's arrival step (one Down off a door or stairs, East off an escalator).
-    // Arrow None is a step-on warp (an animated door: Up from the tile below); otherwise the direction to press on the tile.
+    // ToX, ToY: the landing after the game's arrival step (one Down off a door or stairs, East off an escalator).
+    // Arrow None: a step-on warp, entered by stepping onto it, or an animated door by Up from below; else the press.
     public record MapWarp(int X, int Y, int Map, int ToX, int ToY, Direction Arrow);
 
     public record MapConnection(Direction Direction, int Offset, int Map);

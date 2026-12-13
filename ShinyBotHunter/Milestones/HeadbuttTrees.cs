@@ -2,8 +2,8 @@ using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Milestones
 {
-    // The game's rule (src/field/headbutt.c at 8946577, from the source, not observed): a regular tree's kind is a lookup on
-    // trainerId % 10 of the full 32-bit ID (profile->id) and the tree's position in its map's list.
+    // The game's rule (src/field/headbutt.c at 8946577, from the source, not observed): a regular tree's kind is
+    // a lookup on trainerId % 10 of the full 32-bit ID (profile->id) and the tree's position in its map's list.
     public record TreeOption(int Tree, SlotCondition? Kind, int[] Species, Anchor Stand, Direction Facing, bool Useful);
 
     public static class HeadbuttTrees
@@ -21,7 +21,7 @@ namespace ShinyBotHunter.Milestones
             [[N, C, C, R, R], [R, N, C, C, R], [R, R, N, C, C], [C, R, R, N, C], [C, C, R, R, N], [N, C, R, C, R], [R, N, C, R, C], [C, R, N, C, R], [R, C, R, N, C], [C, R, C, R, N]],
         ];
 
-        // The first tree in list order with the tile ahead in its Tiles, stand or no stand. Tiles are the player's own global X and Y.
+        // Tiles are the player's own global X and Y.
         internal static int? Faced(Milestone milestone, int map, int x, int y, Direction facing)
         {
             if (!milestone.Maps.Contains(map))

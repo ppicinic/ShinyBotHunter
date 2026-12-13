@@ -28,7 +28,6 @@ namespace ShinyBotHunter.Milestones
                 RomVersion.Sapphire => (EvolutionTree.GetEvolutionTree(EntityContext.Gen3), PersonalTable.RS.MaxSpeciesID, RomVersion.Ruby),
                 RomVersion.Diamond => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.DP.MaxSpeciesID, RomVersion.Pearl),
                 RomVersion.Pearl => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.DP.MaxSpeciesID, RomVersion.Diamond),
-                // Platinum has no paired version; its version exclusives preset is refused below.
                 RomVersion.Platinum => (EvolutionTree.GetEvolutionTree(EntityContext.Gen4), PersonalTable.Pt.MaxSpeciesID, RomVersion.Platinum),
                 _ => throw new ArgumentOutOfRangeException(nameof(version), version, null)
             };
@@ -38,7 +37,8 @@ namespace ShinyBotHunter.Milestones
             {
                 GoalPreset.None => [],
 
-                // A species with two looks also has its male form at the number of its family with two looks; its female form is at 0, so no entry.
+                // A species with two looks also has its male form at the number of its family with two looks;
+                // its female form is at 0, so it has no entry.
                 GoalPreset.LivingDex => species.SelectMany(s => s == Unown
                     ? Enumerable.Range(0, UnownLetters).Select(i => new GoalEntry(Unown, metadata.GetFormCode(Unown, 0, i), 1))
                     : TwoLooks(version, s, metadata)
@@ -82,7 +82,7 @@ namespace ShinyBotHunter.Milestones
                 })).ToList();
         }
 
-        // A male and a female look: the Gen 4 games; Ruby and Sapphire have none, and the metadata's HasFemaleForm does not depend on the game.
+        // Ruby and Sapphire show no female look, and the metadata's HasFemaleForm does not depend on the game.
         private static bool TwoLooks(RomVersion version, int species, PokemonMetadataService metadata)
             => version is not (RomVersion.Ruby or RomVersion.Sapphire) && metadata.GetPokemonMetadata(species).HasFemaleForm;
 

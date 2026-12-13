@@ -40,7 +40,7 @@ namespace ShinyBotHunter.Milestones
 
         private static readonly SlotCondition[] Sounds = [SlotCondition.HoennSound, SlotCondition.SinnohSound];
 
-        // Each table with a sound's slots gains an entry with that sound playing: its time slots, each index the sound has replaced by the sound's slot.
+        // A table with sound slots gains an entry per sound: its time slots, with the sound's slot at its indexes.
         private static IReadOnlyList<Milestone> WithSounds(List<Milestone> named) =>
             named.Select(m => m with { Slots = m.Slots.Where(s => !Sounds.Contains(s.Condition)).ToArray() })
                 .Concat(Sounds.SelectMany(sound => named
@@ -57,7 +57,7 @@ namespace ShinyBotHunter.Milestones
                     })))
                 .ToList();
 
-        // A merged milestone is named only from Groups, so a missing group entry is an error, not its first floor's name.
+        // A merged milestone is named only from Groups: a missing group entry is an error, not its first floor's name.
         private static string Place(Milestone milestone, MapNames names)
         {
             if (names.Groups.TryGetValue(milestone.Id, out var group))

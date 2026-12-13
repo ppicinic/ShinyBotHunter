@@ -5,8 +5,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Anchor is null when hunted where the bot stands. A chosen tree with no stand is listed with no anchor, its Tree and AnchorSet
-    // set, so one stale choice fails only its Start.
+    // Anchor is null when hunted where the bot stands. A chosen tree with no stand is listed with no anchor,
+    // its Tree and AnchorSet set, so one stale choice fails only its Start.
     public record PickerMilestone(string Name, Modality? Modality, bool Huntable, bool Complete, Anchor? Anchor, bool AnchorSet, int? Tree, string? Choice);
 
     public static class MilestonePicker

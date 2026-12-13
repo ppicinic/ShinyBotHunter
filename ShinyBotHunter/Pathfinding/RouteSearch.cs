@@ -14,8 +14,8 @@ namespace ShinyBotHunter.Pathfinding
         IReadOnlyList<(string Macro, int Map, int X, int Y)> Segments,
         IReadOnlyList<(int Map, int X, int Y)> LiveTriggers);
 
-    // Separate from HGSS's search because the cross-map state and edges fit neither its per-map A* nor its graph. Rules and costs:
-    // docs/research/rs-navigation-and-training.md, "The generated data", "HMs in the data and the search", "Search and macros".
+    // Separate from HGSS's search: cross-map state and edges fit neither its per-map A* nor its graph. Rules and costs:
+    // rs-navigation-and-training.md, "The generated data", "HMs in the data and the search", "Search and macros".
     public sealed class RouteSearch
     {
         private static readonly Direction[] Directions = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
@@ -24,7 +24,7 @@ namespace ShinyBotHunter.Pathfinding
         private readonly IPointerService addresses;
         private readonly GameFlavor flavor;
 
-        // Boulders: empty while the map's boulders stand where the data puts them, else two chars (x, y) per boulder in data order.
+        // Boulders: empty while the boulders stand where the data puts them, else two chars (x, y) per boulder.
         private readonly record struct State(int Map, int X, int Y, int Elevation, bool Surfing, string Boulders);
 
         private sealed record Node(State State, int Cost, Direction Direction, MoveAction Action, bool LiveTrigger, Node? Parent);
@@ -36,13 +36,13 @@ namespace ShinyBotHunter.Pathfinding
             this.flavor = flavor;
         }
 
-        // flags and vars: the save's flag and variable blocks exactly as read. isGoal is checked as a tile leaves the queue, so the first goal is the cheapest.
+        // isGoal is checked as a tile leaves the queue, so the first goal reached is the cheapest.
         public Route? Find(int map, int x, int y, int elevation, Func<int, int, int, bool> isGoal, byte[] flags, byte[] vars, Capability capability)
         {
             // No facing input, so the first step never turns (the spike's prototype, as walked on the emulator).
             Node start = new(new State(map, x, y, elevation, maps.GetMap(map, true)[y, x] == Constant.MAP_Surf, ""), 0, Direction.None, MoveAction.None, false, null);
             Dictionary<State, int> best = new() { [start.State] = 0 };
-            // Ties break on (cost, map, x, y, elevation), the prototype's order, so the search finds the route it walked.
+            // Ties break on (cost, map, x, y, elevation), the prototype's order, so the search finds the walked route.
             PriorityQueue<Node, (int, int, int, int, int)> queue = new();
             queue.Enqueue(start, (0, map, x, y, elevation));
             while (queue.TryDequeue(out Node? node, out _))
@@ -129,8 +129,8 @@ namespace ShinyBotHunter.Pathfinding
             return null;
         }
 
-        // The game spawns the player at 0, then takes the tile's elevation unless it is 15. A landing is not always passable
-        // (two Safari Zone mats land on the gate guard's 0x80 tile).
+        // The game spawns the player at 0, then takes the tile's elevation unless it is 15.
+        // A landing is not always passable (two Safari Zone mats land on the gate guard's 0x80 tile).
         private Node? Land(Node node, Direction direction, MoveAction action, int mapId, int x, int y, byte[] flags, Capability capability)
         {
             Map map = maps.GetMap(mapId, true);
@@ -146,7 +146,7 @@ namespace ShinyBotHunter.Pathfinding
         // Every 0x01 tile is a warp's: the generator writes the kind only where a warp fires.
         private static MapWarp WarpAt(Map map, int x, int y) => map.Events.Warps.First(w => w.X == x && w.Y == y);
 
-        // jumped: carried by a ledge or a waterfall, which skips the elevation check (pokeruby ShouldJumpLedge, field_player_avatar.c).
+        // jumped: carried by a ledge or a waterfall, which skips the elevation check (pokeruby ShouldJumpLedge).
         private Node? Enter(Node node, Direction direction, int factor, int mapId, int x, int y, bool jumped, byte[] flags, byte[] vars, Capability capability)
         {
             State state = node.State;
@@ -159,7 +159,7 @@ namespace ShinyBotHunter.Pathfinding
             }
 
             byte kind = map[y, x];
-            // The game's IsZCoordMismatchAt; water is entered and left at any elevation (research, "HMs in the data and the search").
+            // The game's IsZCoordMismatchAt; water is entered and left at any elevation (see the research doc).
             byte elevation = map.ElevationAt(y, x);
             bool water = IsWater(kind) || IsWater(maps.GetMap(state.Map, true)[state.Y, state.X]);
             bool mismatch = !jumped && !water && elevation != 0 && elevation != 15 && state.Elevation != 0 && state.Elevation != elevation;
@@ -173,7 +173,7 @@ namespace ShinyBotHunter.Pathfinding
                     cost = 1;
                     break;
                 case Constant.MAP_Portal1:
-                    // Entered under the elevation rule (a Pokémon Center's stairs are at 4 between tiles at 3); the warp fires at any elevation.
+                    // Elevation rule applies (Center stairs: 4 between tiles at 3); the warp fires at any elevation.
                     MapWarp warp = WarpAt(map, x, y);
                     if (warp.Arrow == Direction.None)
                     {
@@ -327,8 +327,8 @@ namespace ShinyBotHunter.Pathfinding
                 steps.Where(n => n.LiveTrigger).Select(n => (n.State.Map, n.State.X, n.State.Y)).ToList());
         }
 
-        // One M macro per straight run, each carrying its own RunHold. ApiHawk's M stops on equality from its first frame, so a
-        // crossing run is cut at its landing tile: research, "R3: the search's cut segments".
+        // One M macro per straight run, each with its own RunHold. ApiHawk's M stops on equality from its first frame,
+        // so a crossing run is cut at its landing tile: research, "R3: the search's cut segments".
         private List<(string, int, int, int)> Segments(List<Node> nodes)
         {
             string hold = MacroRegistry.Instance.TryGetMacro(flavor, "RunHold", out string? runHold) ? ":" + runHold : "";
