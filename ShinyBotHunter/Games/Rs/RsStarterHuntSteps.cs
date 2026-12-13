@@ -90,16 +90,23 @@ namespace ShinyBotHunter.Games.Rs
 
         internal async Task AfterLaunchAsync(TimeSpan deadline, CancellationToken cancellationToken)
         {
-            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(cancellationToken), IntroTakesKeys,
-                stale: null, changed: null, cancellationToken, deadline);
-            if (!ready)
+            if (await WaitForIntroAsync(bot, deadline, cancellationToken) is { } stop)
             {
-                throw new InvalidOperationException(
-                    $"{bot.GameFileName}: launched, but the intro did not start taking keys within {deadline.TotalSeconds:0} s; last seen {Describe(last)}. Nothing was pressed.");
+                throw new InvalidOperationException(stop);
             }
         }
 
-        private async Task<(uint Callback2, bool Fading, int IntroFrames)> ReadIntroAsync(CancellationToken cancellationToken)
+        internal static async Task<string?> WaitForIntroAsync(IBot bot, TimeSpan deadline, CancellationToken cancellationToken)
+        {
+            var pointers = (RsPointerService)bot.Addresses;
+            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(bot, pointers, cancellationToken),
+                intro => IntroTakesKeys(pointers, intro), stale: null, changed: null, cancellationToken, deadline);
+            return ready ? null
+                : $"{bot.GameFileName}: launched, but the intro did not start taking keys within {deadline.TotalSeconds:0} s; last seen {Describe(last)}. Nothing was pressed.";
+        }
+
+        private static async Task<(uint Callback2, bool Fading, int IntroFrames)> ReadIntroAsync(IBot bot, RsPointerService pointers,
+            CancellationToken cancellationToken)
         {
             ChainBlockResult[] read = await bot.ReadChainBlocksAsync(
                 [new(pointers.Callback2, [], 4), new(pointers.PaletteFadeActive, [], 1), new(pointers.IntroFrameCounter, [], 4)],
@@ -108,7 +115,7 @@ namespace ShinyBotHunter.Games.Rs
         }
 
         // Counter 0 and 1 are the one key read between the save load and the fade-in, before the screen the macros start on.
-        private bool IntroTakesKeys((uint Callback2, bool Fading, int IntroFrames) intro) =>
+        private static bool IntroTakesKeys(RsPointerService pointers, (uint Callback2, bool Fading, int IntroFrames) intro) =>
             intro.Callback2 == pointers.IntroCallback2 && !intro.Fading && intro.IntroFrames >= 2;
 
         private static string Describe((uint Callback2, bool Fading, int IntroFrames) intro) =>
@@ -120,8 +127,8 @@ namespace ShinyBotHunter.Games.Rs
         {
             RunMacro(config.SoftResetMacro);
             await bot.WaitForMacroAsync(cancellationToken);
-            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(cancellationToken), IntroTakesKeys,
-                stale: null, changed: null, cancellationToken, deadline);
+            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(bot, pointers, cancellationToken),
+                intro => IntroTakesKeys(pointers, intro), stale: null, changed: null, cancellationToken, deadline);
             if (!ready)
             {
                 throw new InvalidOperationException(

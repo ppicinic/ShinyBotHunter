@@ -36,7 +36,7 @@ A sixth tab, **Dev Mode**, appears only when macro recording is switched on in t
 
 You see a green message `Started "Launch Bot"` beside the box, and a new entry under **Active Emulators**: a number such as `#1`, then its name (once a hunt is started, the hunt's milestone, such as `Route 30 - Grass`, or its plan, such as `Plan Johto`, which reads `Plan Johto: Route 30 - Grass` once the plan has picked a step, or `Plan Johto: Wait`). When nothing is running, **Active Emulators** reads "No active emulators."
 
-**Launch Bot + Continue** works the same way. After the emulator opens, it waits about four seconds, then presses Continue on the game's menu for you, so the game loads your save. Its entry under **Active Emulators** only appears once the game has loaded and you are standing in the field, so nothing reads the game before then.
+**Launch Bot + Continue** works the same way. After the emulator opens, it presses Continue on the game's menu for you, so the game loads your save. On Ruby, Sapphire, HeartGold and SoulSilver it first waits until the game's opening takes buttons; if that does not happen within 35 s, nothing is pressed and you see a red message ending "Nothing was pressed." Its entry under **Active Emulators** only appears once the game has loaded and you are standing in the field, so nothing reads the game before then.
 
 **Start** stays greyed out until every field the box needs is filled in.
 

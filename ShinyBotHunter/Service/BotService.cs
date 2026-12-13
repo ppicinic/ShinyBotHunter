@@ -90,7 +90,10 @@ namespace ShinyBotHunter.Service
                 await bot.LaunchAsync();
                 try
                 {
-                    await Task.Delay(4000);
+                    if (bot.Profile.WaitForIntro is { } waitForIntro && await waitForIntro(bot, CancellationToken.None) is { } stop)
+                    {
+                        throw new InvalidOperationException(stop);
+                    }
                     bot.RunMacroString(MacroRegistry.Instance.GetMacro(gameContext.GameFlavor, "ContinueGame"));
                     await bot.WaitForMacroAsync();
                     // The bot is offered no actions until the save has loaded, so nothing reads the party
