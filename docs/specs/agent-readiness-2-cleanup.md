@@ -274,7 +274,7 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 ## Wave D ledger (2.9)
 
-- **Running count, the sum of `R17.txt`.** 7,262 before wave D; 6,908 after #997 P2 (`Pokemon/`, `Macro/`, `Bot/`, `Context/`: 388 comment lines to 43, 11 R18 entries cleared). Done is 3,600 or below.
+- **Running count, the sum of `R17.txt`.** 7,262 before wave D; 7,043 after #997 P2 (`Pokemon/`, `Macro/`, `Bot/`, `Context/`: 388 comment lines to 178, 11 R18 entries cleared). Done is 3,600 or below. The 135 species-name labels on `Gen3PokemonParser.HoennNationalDex` stay until the owner answers whether species and dex labels on lookup tables go.
 
 ## Open
 
@@ -375,4 +375,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 
 - 2026-12-13: #996 P1 (2.8): one `sleep` and one `sha256` in `driver.ts`, every copy deleted; R15 from 176 to 116.
 
-- 2026-12-13: #997 P2 (2.9): comments in `Pokemon/`, `Macro/`, `Bot/` and `Context/` cut to the keep-list, 388 lines to 43; "Wave D ledger (2.9)" added; R17 sum from 7,262 to 6,908.
+- 2026-12-13: #997 P2 (2.9): comments in `Pokemon/`, `Macro/`, `Bot/` and `Context/` cut to the keep-list, 388 lines to 178 (the 135 species labels wait on the owner); "Wave D ledger (2.9)" added; R17 sum from 7,262 to 7,043.
