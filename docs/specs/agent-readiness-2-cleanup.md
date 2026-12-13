@@ -137,6 +137,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 954 | #952 part A | `rs-wild-catch-resume`, `rs-wild-catch-box` | pass, 2.2 and 2.3 min on `7ee0b95` (baseline 2.3) | |
 | 956 | #955 | `hgss-wild-catch-resume` `hg` ×3, `ss` ×3 (new) | all pass, 2.8 to 3.3 min | |
 | 958 | #952 part B | `hgss-wild-catch-resume` (hg, ss), `hgss-milestone-complete`, `hgss-static-shiny`, `hgss-primo-egg-shiny`, `rs-wild-catch-resume`, `rs-wild-catch-box` | all pass on `21694f0`; the gated save's waits are in the backend log on both versions | |
+| 962 | #959 part 1 | `hgss-wild-catch-resume` (hg, ss), `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-milestone-complete`; `rs-starter` on the earlier tip | all pass on `6d3ecb8`, no stopped-save warning on the normal path | the park by unit tests until the menu-open variants (PR 1b) |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -240,3 +241,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: PR 958 merged (#952 closed) and its runs recorded; R1 at 82 in 23 files; `ci-local` passes on `e0d9995`.
 - 2026-12-12: #957: `HgssStaticStart.WriteStale` 30 s to 120 s for all three callers; the write's length added to the research doc as open reading 3c; the guide's SoulSilver save notes corrected to readings 3a and 3b.
 - 2026-12-12: #959 PR 1a: a catch save that stops parks the hunt in Waiting with the catch kept, logs the stop and sends it to Discord; the RS save waits for a free field before `T.Start`; Togepi's unchecked save added to the ledger and the gaps; the dashboard park-reason field added to "Open".
+- 2026-12-12: PR 962 merged and its runs recorded; `ci-local` passes on `1abdb8f`; closing menus before the save filed as backlog #961.
