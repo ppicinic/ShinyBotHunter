@@ -131,7 +131,7 @@ PickupTally.cs 7
 PlanEvent.cs 45
 PokeApiParser.cs 1029
 PokemonData.cs 5
-PokemonMetadataService.cs 7
+PokemonMetadataService.cs 6
 PokemonPersistenceService.cs 32
 PokemonStateReader.cs 16
 PokemonStateReaderTests.cs 15
