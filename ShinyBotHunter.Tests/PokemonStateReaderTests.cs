@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
@@ -83,7 +84,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(0x02110004, BitConverter.GetBytes(0x02120000u));
             memory.Place(0x02120018, BitConverter.GetBytes(0x02130000u));
 
-            await BuildReader().GetPokemonBattleState(memory, Profile, Addresses);
+            await BuildReader().GetPokemonBattleState(memory, Profile, Addresses, NullLogger.Instance);
 
             var read = Assert.Single(memory.ChainReads);
             Assert.Equal(0, read.RetryFrames);

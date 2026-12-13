@@ -63,17 +63,19 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly PokemonMetadataService metadataService;
         private readonly DiscordBotService discordBotService;
+        private readonly ILogger<LevelUpFlow> logger;
 
-        public LevelUpFlow(PokemonStateReader reader, PokemonMetadataService metadataService, DiscordBotService discordBotService)
+        public LevelUpFlow(PokemonStateReader reader, PokemonMetadataService metadataService, DiscordBotService discordBotService, ILogger<LevelUpFlow> logger)
         {
             this.reader = reader;
             this.metadataService = metadataService;
             this.discordBotService = discordBotService;
+            this.logger = logger;
         }
 
         public async Task EvolutionInit(GameState state, CancellationToken ct)
         {
-            Console.WriteLine("start evolution");
+            logger.LogInformation("start evolution");
             List<WrappedEvolutionMetadata> evolutions = new List<WrappedEvolutionMetadata>();
             // Order the evolutions and wrap the necessary data. also validate dead pokemon (not currently needed, but maybe needed in the future.
             foreach(var pokemon in state.BattleState!.PartyPokemon)
@@ -89,7 +91,7 @@ namespace ShinyBotHunter.BotEvents
             }
             foreach(var evo in evolutions)
             {
-                await EvolveAsync(state.Bot.State, Tap(state.Bot, ct), ct);
+                await EvolveAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
 
                 // Evolution changes species/stats but not level or known moves, so evo.Pokemon
                 // (captured before the evolution animation ran) still accurately reflects the
@@ -121,32 +123,32 @@ namespace ShinyBotHunter.BotEvents
             foreach (var evo in evolutions)
             {
                 PokemonData evolved = closedParty.PartyPokemon.Take(closedParty.PartySize).Select(x => x!).First(x => x.PID == evo.Pokemon.PID);
-                Console.WriteLine($"[LevelUp] {evolved.Name} moves after the evolution: {string.Join(", ", evolved.Moves.Select(m => m.Id))}");
+                logger.LogInformation("[LevelUp] {Name} moves after the evolution: {Moves}", evolved.Name, string.Join(", ", evolved.Moves.Select(m => m.Id)));
             }
-            Console.WriteLine("end evolution");
+            logger.LogInformation("end evolution");
             state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
             state.SwapState(EventState.EnemyFainted);
         }
 
         public async Task ProcessLevelUp(GameState state, CancellationToken ct)
         {
-            var newState = await reader.GetPokemonBattleState(state.Bot, ct: ct);
-            Console.WriteLine($"[LevelUp] fresh read: {(newState is null ? "null" : $"party={newState.PartyPokemon.Count}")}, prev party={state.BattleState!.PartyPokemon.Count}");
+            var newState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            logger.LogInformation("[LevelUp] fresh read: {Fresh}, prev party={PrevParty}", newState is null ? "null" : $"party={newState.PartyPokemon.Count}", state.BattleState!.PartyPokemon.Count);
             var levelUp = GetLevelUp(state.BattleState!, newState);
             state.BattleState = newState;
-            await PassStatBoxesAsync(state.Bot.State, Tap(state.Bot, ct), ct);
+            await PassStatBoxesAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
             if (levelUp is not null)
             {
-                Console.WriteLine($"[LevelUp] {levelUp.Name} reached level {levelUp.Level}");
+                logger.LogInformation("[LevelUp] {Name} reached level {Level}", levelUp.Name, levelUp.Level);
                 var metadata = metadataService.GetPokemonMetadata(levelUp.Species);
                 var newMoves = metadata.LevelUpMoves[state.GameFlavor].Where(x => x.Level == levelUp.Level).ToList();
                 // A move the mon already knows produces no prompt at all in game, so it must never
                 // reach the learn flow -- the macros there would run against dialogue that isn't up.
                 newMoves.RemoveAll(m => levelUp.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
-                Console.WriteLine($"[LevelUp] moves to learn: {(newMoves.Count == 0 ? "none" : string.Join(", ", newMoves.Select(m => m.Name)))}");
+                logger.LogInformation("[LevelUp] moves to learn: {Moves}", newMoves.Count == 0 ? "none" : string.Join(", ", newMoves.Select(m => m.Name)));
                 levelUp = await ProcessMoveLearning(state, levelUp, newMoves, ct);
-                Console.WriteLine("[LevelUp] move learning done, checking evolutions");
+                logger.LogInformation("[LevelUp] move learning done, checking evolutions");
                 ProcessEvolutions(levelUp, metadata, state, state.BattleState!);
             }
             state.SwapState(EventState.EnemyFainted);
@@ -164,7 +166,7 @@ namespace ShinyBotHunter.BotEvents
                 // Fresh read via the battle-state reader -- during battle the game works on the
                 // battle copy of the party; the field party (GetPokemonState) is not synced
                 // until the battle fully ends, so reading it here returns pre-battle data.
-                var freshState = await reader.GetPokemonBattleState(state.Bot, ct: ct);
+                var freshState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
                 if (freshState is not null)
                 {
                     state.BattleState = freshState;
@@ -176,7 +178,7 @@ namespace ShinyBotHunter.BotEvents
                 // fix: an already-known move shows no prompt, so the macros below would desync us.
                 if (pokemon.Moves.Any(m => m.Id == newMove.Id))
                 {
-                    Console.WriteLine($"{pokemon.Name} already knows {newMove.Name}, skipping learn flow");
+                    logger.LogInformation("{Name} already knows {Move}, skipping learn flow", pokemon.Name, newMove.Name);
                     continue;
                 }
                 bool hasFourMoves = true;
@@ -191,17 +193,17 @@ namespace ShinyBotHunter.BotEvents
                 {
                     // replace move.
                     await GameStateWait.UntilAsync(state.Bot.State, "the forget-a-move prompt", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ForgetAMovePrompt, PromptStale, ct);
-                    Console.WriteLine($"[LevelUp] asking Discord whether {pokemon.Name} learns {newMove.Name}");
+                    logger.LogInformation("[LevelUp] asking Discord whether {Name} learns {Move}", pokemon.Name, newMove.Name);
                     int moveId = await discordBotService.SendNewMoveDecisionAndWaitAsync(pokemon, newMove);
                     if(moveId == -1)
                     {
-                        await DeclineMoveAsync(state.Bot.State, Tap(state.Bot, ct), ct);
-                        Console.WriteLine($"[LevelUp] {pokemon.Name} will not learn {newMove.Name}");
+                        await DeclineMoveAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
+                        logger.LogInformation("[LevelUp] {Name} will not learn {Move}", pokemon.Name, newMove.Name);
                     }
                     else
                     {
-                        await ReplaceMoveAsync(state.Bot.State, Tap(state.Bot, ct), moveId, ct);
-                        Console.WriteLine($"[LevelUp] {pokemon.Name} forgot {metadataService.GetPokemonMoveMetadata(pokemon.Moves[moveId].Id).Name} and learned {newMove.Name}");
+                        await ReplaceMoveAsync(state.Bot.State, Tap(state.Bot, ct), moveId, logger, ct);
+                        logger.LogInformation("[LevelUp] {Name} forgot {Forgotten} and learned {Move}", pokemon.Name, metadataService.GetPokemonMoveMetadata(pokemon.Moves[moveId].Id).Name, newMove.Name);
                         ApplyLearnedMove(pokemon, moveId, newMove);
                     }
                 }
@@ -209,17 +211,17 @@ namespace ShinyBotHunter.BotEvents
                 {
                     // The game learns the move at getter 15 and prints it at 36, and neither waits for input in battle, so
                     // nothing is pressed; WaitForLevelUpOrField is the next wait.
-                    Console.WriteLine($"{pokemon.Name} learned {newMove.Name} in an open move slot");
+                    logger.LogInformation("{Name} learned {Move} in an open move slot", pokemon.Name, newMove.Name);
                     ApplyLearnedMove(pokemon, FirstOpenMoveSlot(pokemon), newMove);
                 }
             }
             // The moves from memory once the learns are done: the replace path has waited out its messages, and a free slot
             // is written at getter 15, before the loop's next read. Ids, not names: an empty slot has no move metadata.
-            var learned = await reader.GetPokemonBattleState(state.Bot, ct: ct);
+            var learned = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
             if (learned is not null)
             {
                 PokemonData read = learned.PartyPokemon.First(x => x.PID == pokemon.PID);
-                Console.WriteLine($"[LevelUp] {read.Name} moves now: {string.Join(", ", read.Moves.Select(m => m.Id))}");
+                logger.LogInformation("[LevelUp] {Name} moves now: {Moves}", read.Name, string.Join(", ", read.Moves.Select(m => m.Id)));
             }
             return pokemon;
         }
@@ -236,7 +238,7 @@ namespace ShinyBotHunter.BotEvents
                 // running the learn macros against dialogue that isn't up would desync us.
                 if (pokemon.Moves.Any(m => m.Id == newMove.Id))
                 {
-                    Console.WriteLine($"{pokemon.Name} already knows {newMove.Name}, skipping learn flow");
+                    logger.LogInformation("{Name} already knows {Move}, skipping learn flow", pokemon.Name, newMove.Name);
                     continue;
                 }
                 bool hasFourMoves = true;
@@ -254,23 +256,23 @@ namespace ShinyBotHunter.BotEvents
                     // replace presses below would then run against dialogue that isn't on screen. It
                     // also crashed outright: the prompt builds a button per move slot, and an empty
                     // slot has no move metadata to name it.
-                    Console.WriteLine($"{pokemon.Name} learned {newMove.Name} in an open move slot");
-                    await PressAtEvolutionStateAsync(state.Bot.State, Tap(state.Bot, ct), "T.A", EvolutionLearnedPrompt, ct);
+                    logger.LogInformation("{Name} learned {Move} in an open move slot", pokemon.Name, newMove.Name);
+                    await PressAtEvolutionStateAsync(state.Bot.State, Tap(state.Bot, ct), "T.A", EvolutionLearnedPrompt, logger, ct);
                     ApplyLearnedMove(pokemon, FirstOpenMoveSlot(pokemon), newMove);
                     continue;
                 }
-                await ReachEvolutionForgetPromptAsync(state.Bot.State, Tap(state.Bot, ct), ct);
-                Console.WriteLine($"[LevelUp] asking Discord whether {pokemon.Name} learns {newMove.Name}");
+                await ReachEvolutionForgetPromptAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
+                logger.LogInformation("[LevelUp] asking Discord whether {Name} learns {Move}", pokemon.Name, newMove.Name);
                 int moveId = await discordBotService.SendNewMoveDecisionAndWaitAsync(pokemon, newMove);
                 if(moveId == -1)
                 {
-                    await DeclineEvolutionMoveAsync(state.Bot.State, Tap(state.Bot, ct), ct);
-                    Console.WriteLine($"[LevelUp] {pokemon.Name} will not learn {newMove.Name}");
+                    await DeclineEvolutionMoveAsync(state.Bot.State, Tap(state.Bot, ct), logger, ct);
+                    logger.LogInformation("[LevelUp] {Name} will not learn {Move}", pokemon.Name, newMove.Name);
                 }
                 else
                 {
-                    await ReplaceEvolutionMoveAsync(state.Bot.State, Tap(state.Bot, ct), moveId, ct);
-                    Console.WriteLine($"[LevelUp] {pokemon.Name} forgot {metadataService.GetPokemonMoveMetadata(pokemon.Moves[moveId].Id).Name} and learned {newMove.Name}");
+                    await ReplaceEvolutionMoveAsync(state.Bot.State, Tap(state.Bot, ct), moveId, logger, ct);
+                    logger.LogInformation("[LevelUp] {Name} forgot {Forgotten} and learned {Move}", pokemon.Name, metadataService.GetPokemonMoveMetadata(pokemon.Moves[moveId].Id).Name, newMove.Name);
                     ApplyLearnedMove(pokemon, moveId, newMove);
                 }
             }
@@ -278,65 +280,65 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // A at the stat gains, then A at the totals.
-        internal static async Task PassStatBoxesAsync(IGameStateReader game, Func<string, Task> tap, CancellationToken ct)
+        internal static async Task PassStatBoxesAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
-            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesPrompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesPrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"prompt {StatBoxesTotalsPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == StatBoxesTotalsPrompt, PromptStale, ct);
-            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesTotalsPrompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StatBoxesTotalsPrompt, logger, ct);
         }
 
         // No at "forget a move?", then yes at "give up learning it?".
-        internal static async Task DeclineMoveAsync(IGameStateReader game, Func<string, Task> tap, CancellationToken ct)
+        internal static async Task DeclineMoveAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
-            await PressAtYesNoAsync(game, tap, "S.DoNotLearn", ForgetAMovePrompt, ct);
-            await PressAtYesNoAsync(game, tap, "S.DoNotLearnComplete", GiveUpLearningPrompt, ct);
+            await PressAtYesNoAsync(game, tap, "S.DoNotLearn", ForgetAMovePrompt, logger, ct);
+            await PressAtYesNoAsync(game, tap, "S.DoNotLearnComplete", GiveUpLearningPrompt, logger, ct);
         }
 
         // The top button (Yes) at "forget a move?", then the slot and Forget as one press on the forget-move screen, then the
         // learned messages, which need no press. The screen's state cannot be read, so the pair must be safe to repeat:
         // Forget at (32,172) is inside the confirm page's Forget rect (y 152-191, x 0-207) and outside every list-page
         // hitbox, where (104,172) would hit the new move's row (pointer-discovery.md, "The forget-move screen").
-        internal static async Task ReplaceMoveAsync(IGameStateReader game, Func<string, Task> tap, int slot, CancellationToken ct)
+        internal static async Task ReplaceMoveAsync(IGameStateReader game, Func<string, Task> tap, int slot, ILogger logger, CancellationToken ct)
         {
-            await PressAtYesNoAsync(game, tap, "S.NewMove", ForgetAMovePrompt, ct);
+            await PressAtYesNoAsync(game, tap, "S.NewMove", ForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"prompt {ChooseMoveToForgetPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ChooseMoveToForgetPrompt, PromptStale, ct);
             await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{BattleOrchestratorEvent.MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
-                ForgetScreenPressConfirm, ForgetScreenPressAttempts, ct);
+                ForgetScreenPressConfirm, ForgetScreenPressAttempts, logger, ct);
             await GameStateWait.UntilAsync(game, "the learned messages", s => s is not { Screen: GameScreen.BattleScript, Script: 276 }, LearnedMessagesStale, ct);
         }
 
         // A at "What?", then A at "evolved into".
-        internal static async Task EvolveAsync(IGameStateReader game, Func<string, Task> tap, CancellationToken ct)
+        internal static async Task EvolveAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
-            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolutionWhatPrompt, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolvedPrompt, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolutionWhatPrompt, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolvedPrompt, logger, ct);
         }
 
         // A at "wants to learn", A at "already knows four moves", then hold at "should a move be deleted?".
-        internal static async Task ReachEvolutionForgetPromptAsync(IGameStateReader game, Func<string, Task> tap, CancellationToken ct)
+        internal static async Task ReachEvolutionForgetPromptAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
-            await PressAtEvolutionStateAsync(game, tap, "T.A", WantsToLearnPrompt, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", KnowsFourMovesPrompt, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", WantsToLearnPrompt, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", KnowsFourMovesPrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"evolution state {EvolutionForgetAMovePrompt}",
                 s => s.Screen == GameScreen.Evolution && s.Prompt == EvolutionForgetAMovePrompt, PromptStale, ct);
         }
 
         // The bottom button (keep old moves) at "should a move be deleted?", A (Yes) at "stop trying to teach?",
         // then A at "did not learn".
-        internal static async Task DeclineEvolutionMoveAsync(IGameStateReader game, Func<string, Task> tap, CancellationToken ct)
+        internal static async Task DeclineEvolutionMoveAsync(IGameStateReader game, Func<string, Task> tap, ILogger logger, CancellationToken ct)
         {
-            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.125.5", EvolutionForgetAMovePrompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.125.5", EvolutionForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"evolution state {StopTeachingPrompt}",
                 s => s.Screen == GameScreen.Evolution && s.Prompt == StopTeachingPrompt, PromptStale, ct);
-            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StopTeachingPrompt, EvolutionPressConfirm, EvolutionPressAttempts, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", DidNotLearnPrompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "T.A", StopTeachingPrompt, EvolutionPressConfirm, EvolutionPressAttempts, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", DidNotLearnPrompt, logger, ct);
         }
 
         // The top button (forget a move) at "should a move be deleted?", the slot's row and Forget in the summary app,
         // then A at "Poof!", "forgot", "And..." and "learned".
-        internal static async Task ReplaceEvolutionMoveAsync(IGameStateReader game, Func<string, Task> tap, int slot, CancellationToken ct)
+        internal static async Task ReplaceEvolutionMoveAsync(IGameStateReader game, Func<string, Task> tap, int slot, ILogger logger, CancellationToken ct)
         {
-            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.75.5", EvolutionForgetAMovePrompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + "S.125.75.5", EvolutionForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, "the forget-move list",
                 s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList }, PromptStale, ct);
 
@@ -346,7 +348,7 @@ namespace ShinyBotHunter.BotEvents
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(row); },
                 $"summary state {SummaryConfirm}", s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryConfirm },
                 PromptPressConfirm, PromptPressAttempts, ct);
-            Console.WriteLine($"[LevelUp] {row} at summary state {SummaryMoveList} after {presses} press(es): {left}");
+            logger.LogInformation("[LevelUp] {Macro} at summary state {SummaryState} after {Presses} press(es): {Left}", row, SummaryMoveList, presses, left);
 
             // The app fades out and frees itself (about 0.55 s) before evo.state leaves 23, so a retry lands only on the
             // button or the fade.
@@ -355,12 +357,12 @@ namespace ShinyBotHunter.BotEvents
             left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(forget); },
                 $"evolution state {EvolutionForgetMoveList} to close", s => s is { Screen: GameScreen.Evolution, Prompt: not EvolutionForgetMoveList },
                 EvolutionPressConfirm, EvolutionPressAttempts, ct);
-            Console.WriteLine($"[LevelUp] {forget} at summary state {SummaryConfirm} after {presses} press(es): {left}");
+            logger.LogInformation("[LevelUp] {Macro} at summary state {SummaryState} after {Presses} press(es): {Left}", forget, SummaryConfirm, presses, left);
 
-            await PressAtEvolutionStateAsync(game, tap, "T.A", PoofPrompt, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", ForgotPrompt, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", AndPrompt, ct);
-            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolutionLearnedPrompt, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", PoofPrompt, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", ForgotPrompt, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", AndPrompt, logger, ct);
+            await PressAtEvolutionStateAsync(game, tap, "T.A", EvolutionLearnedPrompt, logger, ct);
         }
 
         // Only the named states are pressed at; the evolving animation (state 8) never is, since B there cancels it. A message
@@ -368,45 +370,45 @@ namespace ShinyBotHunter.BotEvents
         // leaving; a press while the text draws would be lost. With no printer readable (evo.printer is not slot 0) it falls
         // back to the retried press. Returns once the state has left, after the 30 or 40 frames' countdown that follows the
         // slot going NULL (pointer-discovery.md, "Text printer state (2026-10-24)").
-        private static async Task PressAtEvolutionStateAsync(IGameStateReader game, Func<string, Task> tap, string macro, int state, CancellationToken ct)
+        private static async Task PressAtEvolutionStateAsync(IGameStateReader game, Func<string, Task> tap, string macro, int state, ILogger logger, CancellationToken ct)
         {
             GameSnapshot ready = await GameStateWait.UntilAsync(game, $"evolution state {state} at the arrow",
                 s => s.Screen == GameScreen.Evolution && s.Prompt == state && (s.TextPrinter is null || s.AtTextArrow()), PromptStale, ct);
             if (ready.TextPrinter is null)
             {
-                await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + macro, state, EvolutionPressConfirm, EvolutionPressAttempts, ct);
+                await PressAtPromptAsync(game, tap, GameStateWait.MenuWait + macro, state, EvolutionPressConfirm, EvolutionPressAttempts, logger, ct);
                 return;
             }
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(macro); },
                 $"evolution state {state}'s printer to close", s => s.Prompt != state || s.TextPrinter is null,
                 PromptPressConfirm, PromptPressAttempts, ct);
-            Console.WriteLine($"[LevelUp] {macro} at prompt {state} (printer {ready.TextPrinter}) after {presses} press(es): {left}");
+            logger.LogInformation("[LevelUp] {Macro} at prompt {Prompt} (printer {Printer}) after {Presses} press(es): {Left}", macro, state, ready.TextPrinter, presses, left);
             await GameStateWait.UntilAsync(game, $"evolution state {state} to end", s => s.Prompt != state, PromptStale, ct);
         }
 
-        private static Task PressAtPromptAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, CancellationToken ct)
-            => PressAtPromptAsync(game, tap, macro, prompt, PromptPressConfirm, PromptPressAttempts, ct);
+        private static Task PressAtPromptAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, ILogger logger, CancellationToken ct)
+            => PressAtPromptAsync(game, tap, macro, prompt, PromptPressConfirm, PromptPressAttempts, logger, ct);
 
         // The battle's Yes/No menus (21, 34) are built only once the question above them has printed: the player
         // controller's Yes/No task (ov12_0225FA44) prints it, waits on TextPrinterCheckActive, then changes the menu. A touch
         // while it draws only speeds the text (lost at both prompts in the probe run 20261024-042051), so the press waits
         // for the printer to be seen and then to clear, then the macro waits out the built menu's input-ready gap; the retry
         // stays as the safety net.
-        private static async Task PressAtYesNoAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, CancellationToken ct)
+        private static async Task PressAtYesNoAsync(IGameStateReader game, Func<string, Task> tap, string macro, int prompt, ILogger logger, CancellationToken ct)
         {
             await GameStateWait.WaitForPrinterSeenThenClearedAsync(game, $"prompt {prompt}",
                 s => s.Screen == GameScreen.BattleMoveLearnPrompt && s.Prompt == prompt, QuestionPrintStart, PromptStale, ct);
-            await PressAtPromptAsync(game, tap, GameStateWait.BattleMenuWait + macro, prompt, ct);
+            await PressAtPromptAsync(game, tap, GameStateWait.BattleMenuWait + macro, prompt, logger, ct);
         }
 
         private static async Task PressAtPromptAsync(
-            IGameStateReader game, Func<string, Task> tap, string macro, int prompt, TimeSpan confirm, int attempts, CancellationToken ct)
+            IGameStateReader game, Func<string, Task> tap, string macro, int prompt, TimeSpan confirm, int attempts, ILogger logger, CancellationToken ct)
         {
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(macro); },
                 $"prompt {prompt} to close", s => s.Prompt != prompt, confirm, attempts, ct);
-            Console.WriteLine($"[LevelUp] {macro} at prompt {prompt} after {presses} press(es): {left}");
+            logger.LogInformation("[LevelUp] {Macro} at prompt {Prompt} after {Presses} press(es): {Left}", macro, prompt, presses, left);
         }
 
         private static Func<string, Task> Tap(IBot bot, CancellationToken ct) => async macro =>
@@ -550,7 +552,7 @@ namespace ShinyBotHunter.BotEvents
             {
                 state.SwapState(EventState.BattleComplete);
             }
-            Console.WriteLine(state.State.Peek().ToString());
+            logger.LogInformation("{State}", state.State.Peek().ToString());
         }
 
         internal static PokemonData? GetLevelUp(PokemonBattleState oldState, PokemonBattleState? newState)
