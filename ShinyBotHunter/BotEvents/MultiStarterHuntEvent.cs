@@ -132,7 +132,7 @@ namespace ShinyBotHunter.BotEvents
                     waiter = resumeHappened.Task;
                 }
                 Console.WriteLine($"[StarterHunt] {CountParked()} shiny battle(s) waiting to be played out and resumed.");
-                await Task.WhenAny(waiter, Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => { }));
+                await waiter.WaitAsync(cancellationToken);
             }
 
             SetDashboardState(EventState.Complete);
