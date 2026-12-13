@@ -160,6 +160,15 @@ namespace ShinyBotHunter.Tests
             Assert.IsType<HgssPointerService>(hgss.Addresses(null, 0));
         }
 
+        [Fact]
+        public void HgssAndRsWaitForTheIntro_DpptDoesNot()
+        {
+            Assert.NotNull(HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService()).WaitForIntro);
+            Assert.NotNull(RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>())).WaitForIntro);
+            Assert.Null(DpptProfile.CreateDp(Metadata()).WaitForIntro);
+            Assert.Null(DpptProfile.CreatePt(Metadata()).WaitForIntro);
+        }
+
         [Theory]
         [InlineData(true, false)]
         [InlineData(false, true)]

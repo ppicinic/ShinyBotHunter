@@ -64,6 +64,7 @@ namespace ShinyBotHunter.Games.Hgss
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,
-            milestones: milestones);
+            milestones: milestones,
+            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct));
     }
 }

@@ -83,6 +83,8 @@ namespace ShinyBotHunter.Games
         /// <summary>The starter hunt's per-game steps, made per StarterHuntEvent. Null when the flavor has no soft-reset starter hunt.</summary>
         public Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? CreateStarterHuntSteps { get; }
 
+        public Func<IBot, CancellationToken, Task<string?>>? WaitForIntro { get; }
+
         /// <param name="revisions">The revisions <paramref name="addresses"/> has a table for. Only the box check reads it.</param>
         public GameProfile(
             GameFlavor flavor,
@@ -106,7 +108,8 @@ namespace ShinyBotHunter.Games
             Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? rates = null,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null,
             Func<Milestone, byte>? landTileKind = null,
-            Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? createStarterHuntSteps = null)
+            Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? createStarterHuntSteps = null,
+            Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -195,6 +198,7 @@ namespace ShinyBotHunter.Games
             Milestones = milestones;
             LandTileKind = landTileKind;
             CreateStarterHuntSteps = createStarterHuntSteps;
+            WaitForIntro = waitForIntro;
         }
     }
 }
