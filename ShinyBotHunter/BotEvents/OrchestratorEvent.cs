@@ -14,8 +14,6 @@ namespace ShinyBotHunter.BotEvents
 {
     public class OrchestratorEvent : AbstractBotEvent<EventState>
     {
-        // The catch check is the one read worth waiting a long time for -- see
-        // ReadStateForCatchCheckAsync.
         private static readonly TimeSpan CatchReadStale = TimeSpan.FromSeconds(12);
 
         // As Overworld.WaitForReadyAsync: the snapshot may stay unchanged this long before Resume parks again.
@@ -27,20 +25,18 @@ namespace ShinyBotHunter.BotEvents
         private IServiceProvider provider;
         // Made at the first BattleStart from the bot profile; one orchestrator runs one bot loop in sequence, no lock.
         private IBotEvent<GameState>? battleEvent;
-        // Made at the first navigation state from the bot profile; one orchestrator runs one bot loop in sequence, no lock.
+        // Made at the first navigation state from the profile; one orchestrator runs one bot loop in sequence, no lock.
         private IBotEvent<GameState>? navigatorEvent;
         private PokemonStateReader reader;
         private PokemonMetadataService metadataService;
         private PokemonPersistenceService persistenceService;
         private PhaseInfoService phaseInfoService;
         private readonly ILogger<OrchestratorEvent> logger;
-        // The hunt's anchor, or null to hunt where the bot stands (FR-23).
         private readonly MilestoneAnchor? anchor;
-        // True from the Init that walks to the anchor until that walk ends; one orchestrator runs one bot loop in sequence, no lock.
+        // True from the Init that walks to the anchor until that walk ends; one bot loop in sequence, no lock.
         private bool walkingToAnchor;
-        // A plan's question at the decision: true ends this step's hunt there. Null outside a plan.
         private readonly Func<GameState, bool>? endsHere;
-        // FR-34a: null until Init's read, true once the milestone was complete at Start or has been told; written and read
+        // Null until Init's read, true once the milestone was complete at Start or has been told; written and read
         // only by the orchestrator's one loop, no lock.
         private bool? milestoneTold;
 
@@ -59,16 +55,15 @@ namespace ShinyBotHunter.BotEvents
 
         public override async Task<EventState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            // Resume can sit on top of an unfinished state, not just on an idle stack: an encounter
-            // during a heal trip or the walk home leaves the navigation state underneath. Popping
-            // back to it lets that leg carry on instead of spinning on a state nothing handles.
+            // Resume can sit on an unfinished state: an encounter during a heal trip or the walk home leaves the
+            // navigation state underneath, and popping back to it lets that leg carry on.
             if(state.State.Count > 0 && state.State.Peek() == EventState.Resume)
             {
                 await ResumeAsync(state, async () =>
                 {
                     if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState,
                         s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), logger, cancellationToken)) return false;
-                    // MC-3b, MC-4: queued after the check, so it runs behind any catch the check queued.
+                    // Queued after the check, so it runs behind any catch the check queued.
                     await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
                     return true;
                 }, TrainerResumeStale, logger, cancellationToken);
@@ -80,8 +75,7 @@ namespace ShinyBotHunter.BotEvents
                     await CaptureStartAsync(state, state.Bot.Overworld, logger, cancellationToken);
                     walkingToAnchor = UseAnchor(state, anchor);
                 }
-                // Every Init, not just the first: a chained leg re-enters here with the start tile
-                // already captured and still needs its milestone state read fresh.
+                // Every Init: a chained leg re-enters with the start tile set and needs its milestone state read fresh.
                 await UpdateMilestoneState(state);
                 state.SwapState(walkingToAnchor ? EventState.ReturnToStart : EventState.DecideOverworldAction);
             }
@@ -109,8 +103,6 @@ namespace ShinyBotHunter.BotEvents
                     }
                     else if(topState == EventState.BattleComplete)
                     {
-                        // Pop BattleComplete and let the previous state resume.
-                        // If the stack empties (normal encounter path), restart at DecideOverworldAction.
                         state.State.Pop();
                         if (state.State.Count == 0)
                         {
@@ -136,13 +128,11 @@ namespace ShinyBotHunter.BotEvents
             return state.State.Count == 0 ? EventState.NotStarted : state.State.Peek();
         }
 
-        // Resume: after a trainer stop, the free field first; then the catch check, then on to the state underneath. A
-        // separate method so a test can drive it, with fieldFreeStale short.
         internal static async Task ResumeAsync(GameState state, Func<Task<bool>> checkForCatch, TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
         {
             if (state.StoppedForTrainer)
             {
-                // The speech or the battle may still be on: nothing is pressed or started until the field is free (FR-10).
+                // The speech or the battle may still be on: nothing is pressed or started until the field is free.
                 try
                 {
                     await GameStateWait.UntilAsync(state.Bot.State, "the free field after the trainer stop",
@@ -166,14 +156,11 @@ namespace ShinyBotHunter.BotEvents
             }
             else
             {
-                // Back to Waiting rather than onwards: the event stays alive on the dashboard and
-                // another Resume can record the catch.
+                // Back to Waiting, not onwards: the event stays alive and another Resume can record the catch.
                 state.SwapState(EventState.Waiting);
             }
         }
 
-        // Dispatch on the configured type. The events report different result types, so they only
-        // meet at the non-generic IBotEvent -- which is fine, the result is discarded.
         internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers) => encounterParams.type switch
         {
             EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
@@ -181,8 +168,8 @@ namespace ShinyBotHunter.BotEvents
             _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 
-        // FR-23: the anchor becomes the start tile, so the walk there, the heal trips and the end-of-hunt return all go to it
-        // with the navigators' existing walk. The walk flees, as a heal trip does; DecideOverworldAction restores the battle mode.
+        // The anchor becomes the start tile, so the walk there, heal trips and the end-of-hunt return all go to it.
+        // The walk flees, as a heal trip does; DecideOverworldAction restores the battle mode.
         internal static bool UseAnchor(GameState state, MilestoneAnchor? anchor)
         {
             if (anchor is null)
@@ -200,10 +187,8 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        // Whether the walk to the anchor goes on after the navigator ran: still walking, in a battle on the way, or parked for a
-        // trainer's challenge on the way (the leg is under Waiting, #604). HGSS's
-        // navigator completes in place when it finds no path, but a hunt that never reached its anchor is not complete (FR-23),
-        // so that walk parks with the sentence after the navigator's own line with where the player stood.
+        // Goes on while walking, in a battle or parked for a trainer on the way. HGSS's navigator completes in
+        // place when it finds no path, but a hunt that never reached its anchor is not complete, so that walk parks.
         internal static bool AnchorWalkGoesOn(GameState state, Anchor anchor, string milestone, ILogger logger)
         {
             EventState top = state.State.Peek();
@@ -227,8 +212,7 @@ namespace ShinyBotHunter.BotEvents
             logger.LogInformation("[Orchestrator] Start tile captured: map={MapId} ({X},{Y}) facing={Facing}", state.StartMapId, state.StartX, state.StartY, state.StartFacing);
         }
 
-        // BotService is absent when the orchestrator is driven from the Test harness rather than the
-        // dashboard, so nothing to notify.
+        // BotService is absent when the Test harness, not the dashboard, drives the orchestrator.
         private static async Task RefreshDashboardAsync(GameState state)
         {
             if (state.BotService is not null)
@@ -237,18 +221,15 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>
-        /// Returns false when the check could not be carried out at all, or the save after a catch stopped, so the caller can leave the
-        /// run parked rather than moving on and losing the catch.
-        /// </summary>
+        // False when the check could not be carried out or the save after a catch stopped, so the caller leaves the run
+        // parked rather than moving on and losing the catch.
         internal static async Task<bool> CheckForCatchAsync(GameState state, PokemonStateReader reader, IServiceProvider provider,
             Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState, Func<string, Task> notifyStop,
             ILogger logger, CancellationToken ct)
         {
             if (state.TargetPokemon is null)
             {
-                // Waiting wasn't a target sighting -- a wipe parks here too, and there is nothing
-                // to look for in the party.
+                // Waiting wasn't a target sighting: a wipe parks here too, with nothing to look for in the party.
                 await updateMilestoneState(state);
                 return true;
             }
@@ -290,15 +271,8 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        /// <summary>
-        /// Reads the party and the boxes for the catch check, retrying when
-        /// the emulator can't produce a validated party.
-        ///
-        /// This read failing must never fault the event. The pokemon is already caught in game at this
-        /// point, so a dropped run means it is never written to persistence and the milestone never
-        /// completes -- state that has to be repaired by hand. Returning null instead parks the run so
-        /// the check can be retried.
-        /// </summary>
+        // Must never fault the event: the pokemon is already caught in game, so a dropped run never records it and the
+        // milestone never completes. Null parks the run so the check can be retried.
         private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader, ILogger logger, CancellationToken ct)
         {
             var (matched, pokemonState) = await GameStateWait.TryUntilAsync<PokemonState?>(async () =>
@@ -322,8 +296,6 @@ namespace ShinyBotHunter.BotEvents
         {
             if (!state.Target.UsesMilestone)
             {
-                // No milestone gates this run, so skip the caught-pokemon query entirely.
-                // MilestoneComplete is not read for these targets.
                 return;
             }
             bool milestoneComplete = await IsCompleteAsync(state, state.Milestone);
@@ -338,7 +310,6 @@ namespace ShinyBotHunter.BotEvents
             var phaseInfo = phaseInfoService.GetPhaseInfo(state.GameFlavor, milestone);
             if (phaseInfo is null)
             {
-                // A name that is no saved milestone is complete, as on main.
                 return true;
             }
             var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.GameFlavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
@@ -346,12 +317,9 @@ namespace ShinyBotHunter.BotEvents
                 provider.GetRequiredService<RomInfoService>().GetByHandle(state.Bot.GameFileName)?.Version), caughtPokemon);
         }
 
-        // Today's phase rule (FR-42) over the rows that count on the file; caughtPokemon is the file's catches.
         internal static bool IsPhaseComplete(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon)
             => rows.All(r => !MilestoneRows.Short(r, caughtPokemon));
 
-        // FR-34a: told once when the milestone becomes complete mid-hunt; null is before Init's read, where a
-        // milestone already complete counts as told. Static with its inputs passed in, so a test can drive it.
         internal static async Task<bool> TellIfCompleteAsync(bool? told, bool complete, Func<string> sentence, Func<string, Task> tell)
         {
             if (told == false && complete)
@@ -361,8 +329,8 @@ namespace ShinyBotHunter.BotEvents
             return told == true || complete;
         }
 
-        // FR-34a: a failed send is logged in full and the hunt goes on (AGENTS rule 10); SendMessageAsync throws
-        // ChannelClosedException once StopAsync has completed the queue.
+        // A failed send is logged in full and the hunt goes on; SendMessageAsync throws ChannelClosedException once
+        // StopAsync has completed the queue.
         internal static async Task TellAsync(Func<string, Task> send, string sentence, ILogger logger)
         {
             try
@@ -379,22 +347,18 @@ namespace ShinyBotHunter.BotEvents
         {
             if (state.Bot.Profile.Capabilities.HasOverworldNavigation)
             {
-                // Walk home before finishing so whatever runs next starts from a known tile instead
-                // of wherever the last encounter happened to leave us.
+                // Walk home first, so whatever runs next starts from a known tile.
                 state.CompleteAfterReturn = true;
                 state.BattleMode = BattleMode.Flee;
                 state.SwapState(EventState.ReturnToStart);
                 await RefreshDashboardAsync(state);
                 return;
             }
-            // No navigation to walk home with, so the hunt completes in place.
             state.BattleMode = BattleMode.Flee;
             state.SwapState(EventState.Complete);
             await RefreshDashboardAsync(state);
         }
 
-        /// <summary>Logs the wild Pokemon and asks the target. A target is kept for the catch check, alerted, and parks the
-        /// stack in Waiting; on false the caller moves on.</summary>
         internal static async Task<bool> LogEncounterAndAskTargetAsync(GameState state, PokemonData pokemon,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, ILogger logger, bool legal = true)
         {
@@ -408,7 +372,6 @@ namespace ShinyBotHunter.BotEvents
                 LegalityFailed = !legal,
             };
             await addEncounter(persistPokemon);
-            // The first wild Pokémon at or above the lead's level is the first time the lead is not above every wild level seen.
             if (state.SpeedLines is { } lines && pokemon.Level >= state.LeadLevel && !lines.Contains(SlowTransitionLine))
             {
                 state.SpeedLines = [.. lines, SlowTransitionLine];
@@ -426,17 +389,13 @@ namespace ShinyBotHunter.BotEvents
             return false;
         }
 
-        // Static with its services passed in, so a test can drive the decisions without the services that open a database.
         internal static async Task DecideOverworldAction(GameState state, PokemonStateReader reader, Func<int, PokemonMoveMetadata> moveMetadata,
             IServiceProvider provider, ILogger logger, CancellationToken cancellationToken, Func<GameState, bool>? endsHere = null)
         {
-            // Party only. This runs before every encounter and reads nothing but the lead and the
-            // battler, so the box dump GetPokemonState performs -- 72KB and ~540 decrypts -- would be
-            // thrown away every time.
+            // Party only: this runs before every encounter and reads only the lead and the battler, so the box dump
+            // GetPokemonState performs (72KB, ~540 decrypts) would be thrown away every time.
             var pokeState = await reader.GetPartyState(state.Bot);
             var lead = pokeState.PartyPokemon[0]!;
-            // FR-26, in one request beside the party read: HGSS's clock and Repel counter; RS's Repel counter alone, one block
-            // (FR-26a; RS has no clock).
             if (state.Bot.Addresses is HgssPointerService)
             {
                 (int weekday, int hour, int? repelSteps) = await ((HgssFieldSystemStateReader)state.Bot.State).ReadClockAndRepelAsync(cancellationToken);
@@ -462,16 +421,15 @@ namespace ShinyBotHunter.BotEvents
                 }
             }
 
-            // A target without a milestone (NoTarget) has nothing to complete, so the training
-            // requirement alone ends the event -- BotService rejects that combination without one.
+            // NoTarget has no milestone, so training alone ends the event; BotService rejects it without training.
             bool milestoneSatisfied = !state.Target.UsesMilestone || state.MilestoneComplete;
             if (milestoneSatisfied && (!training || state.TrainingComplete))
             {
                 await FinishAsync(state);
                 return;
             }
-            // A plan ends this step's hunt here, on the clock just read, before a heal trip or a Pickup visit: nothing is in
-            // flight at the decision, and nothing is pressed or walked, since the next step walks to its own anchor.
+            // A plan ends this step's hunt here, before a heal trip or a Pickup visit: nothing is in flight at the
+            // decision, and nothing is pressed or walked, since the next step walks to its own anchor.
             if (endsHere is not null && endsHere(state))
             {
                 state.SwapState(EventState.Complete);
@@ -498,11 +456,8 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>
-        /// In switch training the lead only has to survive long enough to be sent out -- the battler in
-        /// the configured slot is the one that needs HP and PP. A fainted lead is still fatal though:
-        /// the game would send out someone else and the trainee would stop banking EXP entirely.
-        /// </summary>
+        // In switch training the battler needs HP and PP, the lead only to be sent out; a fainted lead is fatal,
+        // since the game would send out someone else and the trainee would bank no EXP.
         internal static bool CanFightNextEncounter(GameState state, PokemonState pokeState, PokemonData lead, Func<int, PokemonMoveMetadata> moveMetadata)
         {
             if (state.TrainType != TrainType.Switch)
@@ -512,14 +467,11 @@ namespace ShinyBotHunter.BotEvents
             var battler = Battler(state, pokeState);
             if (battler is null)
             {
-                // The configured slot is empty -- nothing to switch to, so treat it like a spent party.
                 return false;
             }
             return lead.HP > 0 && CanBattle(battler, moveMetadata);
         }
 
-        // Why the heal trip was taken: the member the check above read (the lead, or a living lead's battler) with its HP and
-        // damaging PP, or the empty slot.
         internal static string HealTripLine(GameState state, PokemonState pokeState, PokemonData lead, Func<int, PokemonMoveMetadata> moveMetadata)
         {
             PokemonData? member = state.TrainType == TrainType.Switch && lead.HP > 0 ? Battler(state, pokeState) : lead;
@@ -536,7 +488,6 @@ namespace ShinyBotHunter.BotEvents
 
         private static bool CanBattle(PokemonData pokemon, Func<int, PokemonMoveMetadata> moveMetadata)
         {
-            // Same boundary the battle loop flees on -- see BattleReadiness.
             if(BattleReadiness.IsTooHurtToFight(pokemon.HP, pokemon.MaxHP))
             {
                 return false;

@@ -39,14 +39,12 @@ namespace ShinyBotHunter.BotEvents.Target
             return IsPhaseTarget(rows, caughtPokemon, pokemon);
         }
 
-        // The generated milestone of the file's version with this id, or null when there is no id, the file is not scanned or the
-        // flavor has no milestones.
         internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
             => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
                 ? versionMilestones.SingleOrDefault(m => m.Id == id)
                 : null;
 
-        // Today's phase rule, unchanged (FR-42): rows matched by name, and caught counted without an IsShiny filter.
+        // Rows matched by name, and caught counted without an IsShiny filter.
         internal static bool IsPhaseTarget(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon, PokemonData pokemon)
         {
             foreach (var targetPokemon in rows.Where(x => x.Name == pokemon.Name))
@@ -58,7 +56,7 @@ namespace ShinyBotHunter.BotEvents.Target
                         return caughtPokemon.Count(x => x.Pokemon.FormCode == targetPokemon.FormCode) < targetPokemon.Amount; 
                     }
                 }
-                else // not form specific
+                else
                 {
                     if (targetPokemon.Name == pokemon.Name)
                     {

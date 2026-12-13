@@ -11,24 +11,19 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// Soft-reset hunt for a shiny from Primo's egg in HGSS (docs/specs/primo-egg-hunt.md,
-    /// docs/research/primo-slugma-egg.md): the password from the trainer ID, Primo's two easy-chat prompts, the walk
-    /// to the pacing line through the navigator, the shared hatch step, then save on a shiny or soft reset and go again.
-    /// </summary>
+    // Primo's egg hunt: docs/specs/primo-egg-hunt.md, docs/research/primo-slugma-egg.md.
     public class HgssPrimoEggEvent : AbstractBotEvent<PokemonData?>
     {
         // ScriptEnvironment's special variables from 0x8000; 0x800C, the script's result, is index 12.
         private const int SpecialVarCount = 14;
         private const int ResultVar = 12;
 
-        // The navigator's values for a field script: how long its snapshot may stay the same, and the start press's confirm.
+        // The navigator's values for a field script: its snapshot's stale period and the start press's confirm.
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
         private static readonly TimeSpan ScriptPressConfirm = TimeSpan.FromSeconds(1);
         private const int ScriptPressAttempts = 3;
         private const string StartScriptMacro = "T.A;W.20";
 
-        // How long the sub-app's overlay may stay the same while the easy-chat app opens (R36).
         private static readonly TimeSpan EasyChatOpenStale = TimeSpan.FromSeconds(10);
 
         private readonly IBot bot;
@@ -40,12 +35,11 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonPersistenceService persistenceService;
         private readonly ShinyAlertService shinyAlertService;
         private readonly BotService botService;
-        // One per run, so its press cache lasts across cycles (FR-7); touched only by this event's own task.
+        // One per run, so its press cache lasts across cycles; touched only by this event's own task.
         private readonly HgssEasyChatInput easyChat;
         private readonly HgssEggHatch hatch;
         private readonly NavigatorEvent navigator;
         private readonly ILogger<HgssPrimoEggEvent> logger;
-        // A plan's hook (FR-29): true when the plan picks another step on this weekday and hour. Null outside a plan; set once here.
         private readonly Func<DayOfWeek, int, bool>? endsAt;
 
         public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, BotService botService,
@@ -75,7 +69,7 @@ namespace ShinyBotHunter.BotEvents
             bool complete = false;
             try
             {
-                // Resume after a parked shiny: the save alone, from the free field the operator left (FR-20a).
+                // Resume after a parked shiny: the save alone, from the free field the operator left.
                 if (gameState.TargetPokemon is { } unsaved)
                 {
                     complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
@@ -116,10 +110,8 @@ namespace ShinyBotHunter.BotEvents
 
                     if (hatched.IsShiny)
                     {
-                        // The unsaved shiny, read by Resume. Written by this hunt's task before it parks, read by the Resume
-                        // task. BotEventRunner starts that task only after this task's teardown has cleared EventTask under
-                        // the slot gate, and ResumeAsync runs under the same gate, so the two never run at once and the gate
-                        // orders the write before the read. No lock.
+                        // Written here and read by the Resume task, which starts only once this teardown has
+                        // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         gameState.TargetPokemon = persistPokemon;
                         logger.LogInformation("[PrimoEgg] Shiny {Name}. Saving.", hatched.Name);
                         await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
@@ -134,7 +126,7 @@ namespace ShinyBotHunter.BotEvents
                     }
 
                     await SoftResetAsync(cancellationToken);
-                    // FR-29: the plan is asked only here, back on the anchor after the reset and before Primo is talked to.
+                    // The plan is asked only here, back on the anchor after the reset and before Primo is talked to.
                     if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, logger, cancellationToken))
                     {
                         CompleteState(gameState);
@@ -146,7 +138,6 @@ namespace ShinyBotHunter.BotEvents
             {
                 if (!complete)
                 {
-                    // Cancelled or thrown out of: nothing is driving the bot any more, so nothing stays held.
                     bot.ClearMacro();
                 }
             }
@@ -154,9 +145,6 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // -- The cycle ------------------------------------------------------------------------------
-
-        // Primo's conversation, from the first A to the egg in the party (FR-5). Returns the egg's PID.
         private async Task<uint> GetEggAsync(ushort[] password, CancellationToken ct)
         {
             Func<string, Task> press = async macro =>
@@ -188,8 +176,6 @@ namespace ShinyBotHunter.BotEvents
             throw new InvalidOperationException($"No species {config.EggSpecies} egg in the party after Primo's script; the party holds species {species}.");
         }
 
-        // Presses through Primo's text to the easy-chat app, enters the prompt's two words, confirms, and stops at the next
-        // message. Returns the special variables, once the prompt's two words are checked.
         private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, Func<string, Task> press, CancellationToken ct)
         {
             await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
@@ -205,7 +191,6 @@ namespace ShinyBotHunter.BotEvents
             return vars;
         }
 
-        // Polls the sub-app's overlay id until it is the easy-chat app's; throws naming what it saw when that stays the same (R36).
         private async Task WaitForEasyChatAsync(CancellationToken ct)
         {
             var (matched, last) = await GameStateWait.TryUntilAsync<(uint? Overlay, string Seen)>(async () =>
@@ -225,7 +210,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // Back to the save facing Primo; anywhere else stops the hunt with where the player is (FR-11).
         private async Task SoftResetAsync(CancellationToken ct)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
@@ -247,7 +231,7 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // The Togepi hunt's pacing macro over this config's line: the M command holds a direction until the coordinate lands.
+        // The M command holds a direction until the coordinate lands.
         private string BuildPaceMacro()
         {
             if (config.IsVerticalCorridor)
@@ -281,8 +265,6 @@ namespace ShinyBotHunter.BotEvents
                 gameState.SwapState(EventState.Complete);
             }
         }
-
-        // -- Steps, internal for the tests --------------------------------------------------------
 
         // The visible trainer ID, [[FieldSystem + 0x0C] + 0x84] (read table R31).
         internal static async Task<ushort> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
@@ -319,8 +301,8 @@ namespace ShinyBotHunter.BotEvents
                 $"entered {password[first]}, {password[first + 1]}");
         }
 
-        // 0x800C after the password check (scr_seq_0860_T22PC0101.s): 1 to 5 is the party count after the egg; anything
-        // else is why there is no egg. The already-received branch leaves the egg type in 0x800C, so it is the config's egg.
+        // 0x800C after the password check (scr_seq_0860_T22PC0101.s): 1 to 5 is the party count after the egg;
+        // anything else is why there is no egg; the already-received branch leaves the config's egg type there.
         internal static string? Refusal(ushort result, int egg)
         {
             if (result is >= 1 and <= 5) return null;
@@ -333,12 +315,10 @@ namespace ShinyBotHunter.BotEvents
         // Where Primo's text ends: the easy-chat app has replaced the field.
         internal static bool EasyChatOpened(GameSnapshot snapshot) => snapshot.Screen == GameScreen.OtherApp;
 
-        // Where the text after a prompt is stopped: the next message, before any press. The variables are only certain to
-        // be written once the script has moved on, and on the egg-given path 0x800C holds the party count only until
-        // CloseMsg after message 18, the first message after prompt 2.
+        // Stops at the next message, before any press: the variables are certain only once the script moved on,
+        // and on the egg path 0x800C is the party count only until CloseMsg after message 18, the first after prompt 2.
         internal static Func<GameSnapshot, bool> AtMessage(HgssPointerService addresses) => s => s.Native == addresses.PrintingNative;
 
-        // Null on the location's anchor and facing, otherwise where the player is.
         internal static async Task<string?> WrongPlaceAsync(IOverworldReader overworld, StaticLocation location, CancellationToken ct)
         {
             ushort map = await overworld.GetMapIdAsync(ct);
@@ -348,9 +328,8 @@ namespace ShinyBotHunter.BotEvents
             return $"map {map}, tile ({x}, {y}), facing {facing.ToString().ToLowerInvariant()}";
         }
 
-        // The shiny's gated save (FR-20, FR-20a) from a free field, on the shiny branch and on Resume; uncancellable, as the
-        // save it replaced was. A gate that fails parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
-        // so Resume saves again. Null when saved, recorded and complete; otherwise the sentence.
+        // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
+        // so Resume saves again.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
             TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
@@ -369,20 +348,15 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // #723: a party that already holds Primo's egg, or what hatched from it, means this game has had it, and saving it keeps
-        // that. Start's refusal, the event's stop and a plan step's park.
+        // A party holding Primo's egg, or what hatched from it, means this game has had it, and saving it keeps that.
         internal const string Received = "The party holds a Slugma or a Slugma egg, so this game has already had Primo's egg and the bot will not save it. " +
             "Close the emulator (Cancel on its entry until it closes), start it again with Launch Bot + Continue to load the last save, and press Run. " +
             "A Slugma that is not Primo's goes in the PC first.";
 
-        // The sentence when any party member is the species, egg or hatched; otherwise null.
         internal static string? AlreadyReceived(PokemonState party, int species)
             => Enumerable.Range(0, party.PartySize).Any(i => party.PartyPokemon[i]!.Species == species) ? Received : null;
 
-        // Everything before the first cycle, from one party read: a game that already had the egg stops at Run and parks a
-        // plan's step in Waiting; then FR-28's full party, plan only; then the walk in, the turn and the save (FR-17, FR-19),
-        // with no reset before the first cycle (FR-20). Nothing is pressed before the walk. Null when saved on the anchor,
-        // otherwise the sentence a plan's step parked with; a failed read and the start's stop throw.
+        // Nothing is pressed before the walk, and there is no reset before the first cycle.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
             Func<Task<string>> walk, ILogger logger, CancellationToken ct)
         {
@@ -397,7 +371,7 @@ namespace ShinyBotHunter.BotEvents
                 state.SwapState(EventState.Waiting);
                 return received;
             }
-            // FR-28: a plan's step reads the party when it begins; with no free slot it parks before anything is saved.
+            // A plan's step reads the party when it begins; with no free slot it parks before anything is saved.
             if (inPlan && ParkOnFullParty(state, party.PartySize, logger))
             {
                 return BotService.PartyFull(party.PartySize);
@@ -409,7 +383,6 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // FR-28: a full party parks the plan's step in Waiting with Start's sentence; nothing is pressed. True when parked.
         internal static bool ParkOnFullParty(GameState state, int partySize, ILogger logger)
         {
             if (partySize < 6)
@@ -421,7 +394,6 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        // FR-29 and FR-30: the live clock read after the reset, asked of the plan; presses nothing. True when another step is picked.
         internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
         {
             var (weekday, hour, _) = await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
@@ -433,7 +405,6 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        // From Primo's tile to the pacing line (FR-8): the heal flow's return walk, with the line's tile as its destination.
         internal static async Task WalkToLineAsync(IBot bot, NavigatorEvent navigator, PrimoEggConfig config, ILogger logger, CancellationToken ct)
         {
             logger.LogInformation("[PrimoEgg] walking to the line at map {Map}, tile ({X}, {Y}) through the navigator", config.LineMapId, config.LineX, config.LineY);
@@ -442,8 +413,7 @@ namespace ShinyBotHunter.BotEvents
             logger.LogInformation("[PrimoEgg] on the line at map {Map}, tile ({X}, {Y})", config.LineMapId, config.LineX, config.LineY);
         }
 
-        // The heal flow's return walk to a tile, through the navigator; the state the navigator handed back. A walk to the
-        // player's own tile presses nothing.
+        // A walk to the player's own tile presses nothing.
         internal static async Task<EventState> NavigateAsync(IBot bot, NavigatorEvent navigator, int map, int x, int y, CancellationToken ct)
         {
             GameState walk = new() { Bot = bot, Profile = bot.Profile, StartMapId = map, StartX = x, StartY = y };
@@ -452,7 +422,7 @@ namespace ShinyBotHunter.BotEvents
             return walk.State.Peek();
         }
 
-        // The navigator hands back DecideOverworldAction for an abandoned route too, so the walk is confirmed by position.
+        // The navigator hands back DecideOverworldAction for an abandoned route too, so position confirms the walk.
         internal static async Task CheckOnLineAsync(IOverworldReader overworld, PrimoEggConfig config, EventState navigatorState, CancellationToken ct)
         {
             ushort map = await overworld.GetMapIdAsync(ct);
