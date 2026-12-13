@@ -158,7 +158,7 @@ PrimoEggConfigTests.cs 3
 PrimoPassword.cs 12
 PrimoPasswordTests.cs 8
 RateInputs.cs 6
-RecordedMacroEncoder.cs 7
+RecordedMacroEncoder.cs 6
 RepoPaths.cs 7
 RepoRulesTests.cs 6
 RomInfo.cs 18

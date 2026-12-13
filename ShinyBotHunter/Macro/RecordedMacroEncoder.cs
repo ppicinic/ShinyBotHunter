@@ -99,7 +99,6 @@ namespace ShinyBotHunter.Macro
             {
                 if (CommandPreprocessor.TryFindShorthand(run.X, run.Y, touchSnapRadius, out string name, out string[] alternates))
                 {
-                    // The bare form takes CommandPreprocessor's default tap length.
                     actions.Add(frames <= tapMaxFrames ? $"S.{name}" : $"S.{name}.{frames}");
 
                     // The raw pixel makes a wrong snap visible on review.
