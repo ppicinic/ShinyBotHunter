@@ -178,6 +178,8 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 
 - **Togepi records after an unchecked save (#959's audit).** `HgssTogepiEggEvent` sends the blind `SaveGame` macro and then records the catch, with nothing reading that the save happened: the opposite fault of the catch save's. Not in #959; its own task in the gating wave.
 
+- **Where wave C ends (agreed with the plan session, 2026-12-12).** Wave C ends when every R1 site in a file with a runnable judge is converted or ruled a kept site; judges that send the hotkey count as runnable and wait for the foreground. The rest stay as pinned per-file counts in the ratchet, each on the gap list with what would unblock it: the HGSS starter hunt (`MultiShinyHunterEvent.cs` 13, `ShinyStarterEvent.cs` 6) behind #916; Wishmaker (`WishmakerJirachiEvent.cs` 13) and the Dolphin files (9) behind the Jirachi saves, the Sapphire ROM and Dolphin having no QA; the Togepi egg hunt (8) behind a Togepi save and scenario. They become a named follow-up after the plan, not a Phase 2 blocker. Then logging (2.7), the QA helpers (2.8) and the comments, and the branch goes to the plan session for review. The owed runs under "Open" must pass before that review.
+
 ## Sleeps kept
 
 None yet.
@@ -250,3 +252,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-12: PR 964 merged (#963 closed) and its runs recorded; R1 at 80 in 23 files.
 - 2026-12-12: #965: the navigator's 1 s poison poll moved onto `TryUntilAsync` with `interval`, the party reads unchanged; the two confirm gaps and `PressThroughScriptAsync`'s pause stay; R1 at 79 in 23 files.
 - 2026-12-12: PR 966 merged (#965 closed) and its runs recorded; R1 at 79 in 23 files; the runs owed behind the firewall prompt listed under "Open".
+- 2026-12-12: where wave C ends agreed with the plan session; #967 cut for the RS starter's launch and soft-reset settles.
