@@ -135,7 +135,7 @@ rs-wild-speed.spec.ts 20
 rs-wild.ts 129
 signalRClient.ts 5
 sprites.ts 16
-static.ts 86
+static.ts 85
 theme.test.ts 4
 theme.ts 28
 windowContracts.ts 10
