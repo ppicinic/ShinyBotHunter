@@ -61,6 +61,7 @@ namespace ShinyBotHunter.Games.Rs
                 await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
                     Path.Combine(bizHawkDirectory, "GBA", "SaveRAM", $"{bot.GameFileName}.SaveRAM"), RsStarterHuntSteps.SaveDeadline,
                     CatchUnsaved, CancellationToken.None);
+                return null;
             },
             // Above both wild transitions from the lock to the battle bit: the short one, about 1.4 s
             // (docs/research/rs-wild-encounter.md, "What memory shows through one cycle"; 1.6 to 2.1 s in the QA logs), and

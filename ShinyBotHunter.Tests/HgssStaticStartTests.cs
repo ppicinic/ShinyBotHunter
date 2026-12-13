@@ -147,9 +147,21 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(Field, AfterTouch, AfterFirstA, AfterSecondA, AfterB);
 
-            await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
+            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
 
+            Assert.Null(stop);
             Assert.Equal([Touch, A, A, B], game.Macros);
+        }
+
+        [Fact]
+        public async Task ProfileSaveGame_StartMenuOpen_ReturnsTheStopAndPressesNothing()
+        {
+            Game game = new([At(Menu(3))]);
+
+            string? stop = await game.Bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), game.Bot);
+
+            Assert.StartsWith("Waited for a free field to save from;", stop);
+            Assert.Empty(game.Macros);
         }
 
         [Fact]

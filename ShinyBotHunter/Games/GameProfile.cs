@@ -48,8 +48,8 @@ namespace ShinyBotHunter.Games
         /// <summary>The battle a wild encounter hands to, made once per orchestrator. Null when the flavor has no wild encounters.</summary>
         public Func<IServiceProvider, IBotEvent<GameState>>? CreateBattleEvent { get; }
 
-        /// <summary>Saves the game after a catch; done when the save is. Null when the flavor has no wild encounters.</summary>
-        public Func<IServiceProvider, IBot, Task>? SaveGame { get; }
+        /// <summary>Saves the game after a catch: null when the save is confirmed, otherwise the stop with its reads. Null when the flavor has no wild encounters.</summary>
+        public Func<IServiceProvider, IBot, Task<string?>>? SaveGame { get; }
 
         /// <summary>How long a seek lets the field stay locked before it hands the lock to the battle event, which reads
         /// what locked it. Null when the seek waits for the battle screen alone.</summary>
@@ -97,7 +97,7 @@ namespace ShinyBotHunter.Games
             PathfindingService? pathfinding = null,
             Func<IMemoryClient, IPointerService, IGameStateReader>? createStateReader = null,
             Func<IServiceProvider, IBotEvent<GameState>>? createBattleEvent = null,
-            Func<IServiceProvider, IBot, Task>? saveGame = null,
+            Func<IServiceProvider, IBot, Task<string?>>? saveGame = null,
             TimeSpan? seekLockHandOff = null,
             Func<IServiceProvider, IBotEvent<GameState>>? createNavigatorEvent = null,
             Func<IPointerService, string?>? trainingRefusal = null,
