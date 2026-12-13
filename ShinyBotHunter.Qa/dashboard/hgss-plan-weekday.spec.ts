@@ -28,7 +28,7 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
+import { backendEntries, backendLog, emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
@@ -84,7 +84,7 @@ const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) fr
 const STOP_TILES = ['552,332', '552,333']
 const JOEY_TILE = { map: 34, x: 552, y: 332 }
 // OrchestratorEvent.ResumeAsync's park when the field is not free within 10 s.
-const STAYED = /^Waited for the free field after the trainer stop; the game state stayed /
+const STAYED = /^ShinyBotHunter\.Games\.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed /
 // Every line the HGSS bot logs for a press or a macro it sends: a navigator segment, a script press, a sign, the Repel
 // message, a Run or Spin seek, a battle or level-up press, and a battle the orchestrator takes on.
 const ACTS = [
@@ -418,8 +418,9 @@ async function meetJoey(card: Locator, pages: Record<string, Page>, runStart: st
   const resumes = backendLog().filter((l) => RESUME.test(l)).length
   await card.getByRole('button', { name: 'Run', exact: true }).click()
   step('Resume during the speech')
-  const parked = await seen(RESUME, resumes + 1, 20_000, { waiting: true })
-  expect(RESUME.exec(parked.line)![1], `${resumeCriterion}: the Resume line`).toMatch(STAYED)
+  await seen(RESUME, resumes + 1, 20_000, { waiting: true })
+  const parked = backendEntries().filter((e) => RESUME.test(e.Message))[resumes]
+  expect(parked.Exception, `${resumeCriterion}: the Resume line's exception`).toMatch(STAYED)
   await waitingWithResume(card, resumeCriterion)
   nothingSince(at, `${resumeCriterion}: after the Resume during the speech`)
   await oneMessage(runStart, `${resumeCriterion}: no second message`)

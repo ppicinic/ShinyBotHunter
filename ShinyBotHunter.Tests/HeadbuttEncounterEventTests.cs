@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
@@ -36,7 +37,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
             GameState state = new() { Profile = FakeBot.DefaultProfile() };
 
-            await OrchestratorEvent.CaptureStartAsync(state, new HgssOverworldReader(memory, Table), CancellationToken.None);
+            await OrchestratorEvent.CaptureStartAsync(state, new HgssOverworldReader(memory, Table), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Direction.Down, state.StartFacing);
             Assert.Equal((74, 426, 464), (state.StartMapId, state.StartX, state.StartY));

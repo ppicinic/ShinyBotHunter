@@ -71,13 +71,13 @@ namespace ShinyBotHunter.BotEvents
                     // MC-3b, MC-4: queued after the check, so it runs behind any catch the check queued.
                     await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
                     return true;
-                }, TrainerResumeStale, cancellationToken);
+                }, TrainerResumeStale, logger, cancellationToken);
             }
             if(state.State.Count > 0 && state.State.Peek() == EventState.Init)
             {
                 if(state.StartX == -1 && state.StartY == -1 && state.StartMapId == -1)
                 {
-                    await CaptureStartAsync(state, state.Bot.Overworld, cancellationToken);
+                    await CaptureStartAsync(state, state.Bot.Overworld, logger, cancellationToken);
                     walkingToAnchor = UseAnchor(state, anchor);
                 }
                 // Every Init, not just the first: a chained leg re-enters here with the start tile
@@ -90,10 +90,10 @@ namespace ShinyBotHunter.BotEvents
                 while(state.State.Count != 0 && state.State.Peek() != EventState.Complete && state.State.Peek() != EventState.Waiting && !cancellationToken.IsCancellationRequested)
                 {
                     EventState topState = state.State.Peek();
-                    Console.WriteLine($"[Orchestrator] State: {topState}");
+                    logger.LogInformation("[Orchestrator] State: {TopState}", topState);
                     if(topState == EventState.DecideOverworldAction)
                     {
-                        await DecideOverworldAction(state, reader, metadataService.GetPokemonMoveMetadata, provider, cancellationToken, endsHere);
+                        await DecideOverworldAction(state, reader, metadataService.GetPokemonMoveMetadata, provider, logger, cancellationToken, endsHere);
                         if (state.RatesSeen is { } seen)
                         {
                             phaseInfoService.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
@@ -124,7 +124,7 @@ namespace ShinyBotHunter.BotEvents
                         await (navigatorEvent ??= state.Bot.Profile.CreateNavigatorEvent!(provider)).ExecuteWithResultAsync(state, cancellationToken);
                         if (walkingToAnchor)
                         {
-                            walkingToAnchor = AnchorWalkGoesOn(state, anchor!.Anchor, state.Milestone);
+                            walkingToAnchor = AnchorWalkGoesOn(state, anchor!.Anchor, state.Milestone, logger);
                         }
                     }
                 }
@@ -138,7 +138,7 @@ namespace ShinyBotHunter.BotEvents
 
         // Resume: after a trainer stop, the free field first; then the catch check, then on to the state underneath. A
         // separate method so a test can drive it, with fieldFreeStale short.
-        internal static async Task ResumeAsync(GameState state, Func<Task<bool>> checkForCatch, TimeSpan fieldFreeStale, CancellationToken ct)
+        internal static async Task ResumeAsync(GameState state, Func<Task<bool>> checkForCatch, TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
         {
             if (state.StoppedForTrainer)
             {
@@ -150,7 +150,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (GameStateTimeoutException ex)
                 {
-                    Console.WriteLine($"[Orchestrator] Resume: {ex}");
+                    logger.LogWarning(ex, "[Orchestrator] Resume: ");
                     state.SwapState(EventState.Waiting);
                     return;
                 }
@@ -204,7 +204,7 @@ namespace ShinyBotHunter.BotEvents
         // trainer's challenge on the way (the leg is under Waiting, #604). HGSS's
         // navigator completes in place when it finds no path, but a hunt that never reached its anchor is not complete (FR-23),
         // so that walk parks with the sentence after the navigator's own line with where the player stood.
-        internal static bool AnchorWalkGoesOn(GameState state, Anchor anchor, string milestone)
+        internal static bool AnchorWalkGoesOn(GameState state, Anchor anchor, string milestone, ILogger logger)
         {
             EventState top = state.State.Peek();
             if (top is EventState.ReturnToStart or EventState.BattleStart || (top == EventState.Waiting && state.StoppedForTrainer))
@@ -213,18 +213,18 @@ namespace ShinyBotHunter.BotEvents
             }
             if (top == EventState.Complete)
             {
-                Console.WriteLine($"[Orchestrator] {milestone}: no path to the anchor ({anchor.X}, {anchor.Y}).");
+                logger.LogWarning("[Orchestrator] {Milestone}: no path to the anchor ({X}, {Y}).", milestone, anchor.X, anchor.Y);
                 state.SwapState(EventState.Waiting);
             }
             return false;
         }
 
-        internal static async Task CaptureStartAsync(GameState state, IOverworldReader overworld, CancellationToken cancellationToken)
+        internal static async Task CaptureStartAsync(GameState state, IOverworldReader overworld, ILogger logger, CancellationToken cancellationToken)
         {
             state.StartMapId = await overworld.GetMapIdAsync(cancellationToken);
             (state.StartX, state.StartY) = await overworld.GetPositionAsync(cancellationToken);
             state.StartFacing = await overworld.GetFacingAsync(cancellationToken);
-            Console.WriteLine($"[Orchestrator] Start tile captured: map={state.StartMapId} ({state.StartX},{state.StartY}) facing={state.StartFacing}");
+            logger.LogInformation("[Orchestrator] Start tile captured: map={MapId} ({X},{Y}) facing={Facing}", state.StartMapId, state.StartX, state.StartY, state.StartFacing);
         }
 
         // BotService is absent when the orchestrator is driven from the Test harness rather than the
@@ -253,7 +253,7 @@ namespace ShinyBotHunter.BotEvents
                 return true;
             }
             // The boxes are read too: a caught pokemon may have gone straight to the PC.
-            PokemonState? pokemonState = await ReadStateForCatchCheckAsync(state, reader, ct);
+            PokemonState? pokemonState = await ReadStateForCatchCheckAsync(state, reader, logger, ct);
             if (pokemonState is null)
             {
                 // TargetPokemon is deliberately left set so a later resume can still record it.
@@ -261,7 +261,7 @@ namespace ShinyBotHunter.BotEvents
             }
             bool found = pokemonState.Search(state.TargetPokemon!.PokemonData);
 
-            Console.WriteLine($"Found pokemon: {found}");
+            logger.LogInformation("Found pokemon: {Found}", found);
             if (found)
             {
                 string? stop;
@@ -279,7 +279,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     string sentence = $"{state.Bot.GameFileName}: the save after the catch stopped. {stop} The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.";
                     logger.LogWarning(transport, "{Sentence}", sentence);
-                    await TellAsync(notifyStop, sentence);
+                    await TellAsync(notifyStop, sentence, logger);
                     return false;
                 }
                 await addCaughtPokemon(state.TargetPokemon!);
@@ -299,7 +299,7 @@ namespace ShinyBotHunter.BotEvents
         /// completes -- state that has to be repaired by hand. Returning null instead parks the run so
         /// the check can be retried.
         /// </summary>
-        private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader, CancellationToken ct)
+        private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader, ILogger logger, CancellationToken ct)
         {
             var (matched, pokemonState) = await GameStateWait.TryUntilAsync<PokemonState?>(async () =>
             {
@@ -309,12 +309,12 @@ namespace ShinyBotHunter.BotEvents
                 }
                 catch (PartyReadUnavailableException ex)
                 {
-                    Console.WriteLine($"[Orchestrator] Catch check read failed: {ex}");
+                    logger.LogWarning(ex, "[Orchestrator] Catch check read failed: ");
                     return null;
                 }
             }, s => s is not null, CatchReadStale, null, ct);
             if (matched) return pokemonState;
-            Console.WriteLine("[Orchestrator] Could not read party and boxes to confirm the catch. The pokemon is caught in game but not yet recorded -- staying in Waiting so Resume can try again.");
+            logger.LogWarning("[Orchestrator] Could not read party and boxes to confirm the catch. The pokemon is caught in game but not yet recorded -- staying in Waiting so Resume can try again.");
             return null;
         }
 
@@ -329,7 +329,7 @@ namespace ShinyBotHunter.BotEvents
             bool milestoneComplete = await IsCompleteAsync(state, state.Milestone);
             milestoneTold = await TellIfCompleteAsync(milestoneTold, milestoneComplete,
                 () => $"{state.Milestone} is complete on {state.Bot.GameFileName}.",
-                s => TellAsync(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, s));
+                s => TellAsync(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, s, logger));
             state.MilestoneComplete = milestoneComplete;
         }
 
@@ -363,7 +363,7 @@ namespace ShinyBotHunter.BotEvents
 
         // FR-34a: a failed send is logged in full and the hunt goes on (AGENTS rule 10); SendMessageAsync throws
         // ChannelClosedException once StopAsync has completed the queue.
-        internal static async Task TellAsync(Func<string, Task> send, string sentence)
+        internal static async Task TellAsync(Func<string, Task> send, string sentence, ILogger logger)
         {
             try
             {
@@ -371,7 +371,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (ChannelClosedException ex)
             {
-                Console.WriteLine($"[Orchestrator] The milestone message was not sent: {sentence}{Environment.NewLine}{ex}");
+                logger.LogWarning(ex, "[Orchestrator] The milestone message was not sent: {Sentence}", sentence);
             }
         }
 
@@ -396,7 +396,7 @@ namespace ShinyBotHunter.BotEvents
         /// <summary>Logs the wild Pokemon and asks the target. A target is kept for the catch check, alerted, and parks the
         /// stack in Waiting; on false the caller moves on.</summary>
         internal static async Task<bool> LogEncounterAndAskTargetAsync(GameState state, PokemonData pokemon,
-            Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, bool legal = true)
+            Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, ILogger logger, bool legal = true)
         {
             var persistPokemon = new PersistPokemonData()
             {
@@ -412,7 +412,7 @@ namespace ShinyBotHunter.BotEvents
             if (state.SpeedLines is { } lines && pokemon.Level >= state.LeadLevel && !lines.Contains(SlowTransitionLine))
             {
                 state.SpeedLines = [.. lines, SlowTransitionLine];
-                Console.WriteLine($"[Orchestrator] {SlowTransitionLine}");
+                logger.LogInformation("[Orchestrator] {SlowTransitionLine}", SlowTransitionLine);
                 await RefreshDashboardAsync(state);
             }
             if (legal && await state.Target.IsTargetAsync(pokemon))
@@ -428,7 +428,7 @@ namespace ShinyBotHunter.BotEvents
 
         // Static with its services passed in, so a test can drive the decisions without the services that open a database.
         internal static async Task DecideOverworldAction(GameState state, PokemonStateReader reader, Func<int, PokemonMoveMetadata> moveMetadata,
-            IServiceProvider provider, CancellationToken cancellationToken, Func<GameState, bool>? endsHere = null)
+            IServiceProvider provider, ILogger logger, CancellationToken cancellationToken, Func<GameState, bool>? endsHere = null)
         {
             // Party only. This runs before every encounter and reads nothing but the lead and the
             // battler, so the box dump GetPokemonState performs -- 72KB and ~540 decrypts -- would be
@@ -492,7 +492,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else
             {
-                Console.WriteLine($"[Orchestrator] {HealTripLine(state, pokeState, lead, moveMetadata)}");
+                logger.LogInformation("[Orchestrator] {HealTripLine}", HealTripLine(state, pokeState, lead, moveMetadata));
                 state.BattleMode = BattleMode.Flee;
                 state.SwapState(EventState.GoToPokemonCenter);
             }

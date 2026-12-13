@@ -439,7 +439,7 @@ namespace ShinyBotHunter.BotEvents
                 else
                 {
                     logger.LogInformation("{Name}, isShiny: {IsShiny}", pokemon.Name, pokemon.IsShiny);
-                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p)))
+                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p), logger))
                     {
                         state.State.Pop();
                         state.State.Push(EventState.DecideAction);

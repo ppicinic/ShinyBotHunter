@@ -347,7 +347,7 @@ namespace ShinyBotHunter.BotEvents
                                     wild.Name, wild.PID, fleeing ? "running" : "fighting", Environment.NewLine, verdict.Report);
                             }
                         }
-                        if (await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, wild, addEncounter, notifyTargetFound, legal))
+                        if (await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, wild, addEncounter, notifyTargetFound, logger, legal))
                         {
                             logger.LogInformation("[RsBattle] a target: waiting at the action menu, nothing pressed");
                             return null;

@@ -96,7 +96,7 @@ namespace ShinyBotHunter.Tests
 
             bool target = await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon,
                 p => { calls.Add(("add", p)); return Task.CompletedTask; },
-                p => { calls.Add(("notify", p)); return Task.CompletedTask; });
+                p => { calls.Add(("notify", p)); return Task.CompletedTask; }, NullLogger.Instance);
 
             Assert.True(target);
             Assert.Equal(["add", "notify"], calls.Select(c => c.Call));
@@ -119,7 +119,7 @@ namespace ShinyBotHunter.Tests
 
             bool target = await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, new PokemonData(),
                 _ => { calls.Add("add"); return Task.CompletedTask; },
-                _ => { calls.Add("notify"); return Task.CompletedTask; });
+                _ => { calls.Add("notify"); return Task.CompletedTask; }, NullLogger.Instance);
 
             Assert.False(target);
             Assert.Equal(["add"], calls);
@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Tests
             // PID, TID and SID all zero: shiny.
             bool target = await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, new PokemonData(),
                 p => { calls.Add(("add", p)); return Task.CompletedTask; },
-                p => { calls.Add(("notify", p)); return Task.CompletedTask; },
+                p => { calls.Add(("notify", p)); return Task.CompletedTask; }, NullLogger.Instance,
                 legal: false);
 
             Assert.False(target);
@@ -239,7 +239,7 @@ namespace ShinyBotHunter.Tests
             Assert.False(checkedCatch);
             Assert.Equal(["save"], calls);
             Assert.NotNull(state.TargetPokemon);
-            (LogLevel level, string message, _) = Assert.Single(logger.Entries);
+            (LogLevel level, string message, _) = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
             Assert.Equal(LogLevel.Warning, level);
             Assert.Contains("fake.nds: the save after the catch stopped. " + Stop, message);
             Assert.Contains("press Resume again once the game stands in the field", message);
@@ -271,7 +271,7 @@ namespace ShinyBotHunter.Tests
             Assert.False(checkedCatch);
             Assert.Empty(calls);
             Assert.NotNull(state.TargetPokemon);
-            (LogLevel level, string message, Exception? logged) = Assert.Single(logger.Entries);
+            (LogLevel level, string message, Exception? logged) = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
             Assert.Equal(LogLevel.Warning, level);
             Assert.Same(failure, logged);
             Assert.Contains($"fake.nds: the save after the catch stopped. The emulator did not answer during the save ({failure.GetType().Name}: {failure.Message}).", message);
@@ -329,7 +329,7 @@ namespace ShinyBotHunter.Tests
                     _ => { calls.Add("caught"); return Task.CompletedTask; },
                     _ => { calls.Add("milestone"); return Task.CompletedTask; },
                     s => { sent.Add(s); return Task.CompletedTask; }, logger, CancellationToken.None),
-                TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                TimeSpan.FromMilliseconds(50), logger, CancellationToken.None);
 
             await Resume();
 
@@ -345,7 +345,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.TargetPokemon);
             Assert.Equal([EventState.DecideOverworldAction], state.State);
             Assert.Single(sent);
-            Assert.Single(logger.Entries);
+            Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
 
             state.State.Push(EventState.Resume);
             await Resume();
@@ -405,11 +405,11 @@ namespace ShinyBotHunter.Tests
         }
 
         // The Resume block with the real catch check; calls records the catch, the milestone, the save and every press.
-        private static Task ResumeAsync(GameState state, List<string> calls) => OrchestratorEvent.ResumeAsync(state,
+        private static Task ResumeAsync(GameState state, List<string> calls, ILogger logger) => OrchestratorEvent.ResumeAsync(state,
             () => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
                 _ => { calls.Add("milestone"); return Task.CompletedTask; }, _ => Task.CompletedTask, NullLogger.Instance, CancellationToken.None),
-            TimeSpan.FromMilliseconds(50), CancellationToken.None);
+            TimeSpan.FromMilliseconds(50), logger, CancellationToken.None);
 
         private static FakeBot RsBot(List<string> calls, IGameStateReader game) =>
             new(Task.CompletedTask, NoNavigationProfile(calls)) { State = game, Pressed = m => calls.Add("press " + m) };
@@ -426,7 +426,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StateFor(bot, new ShinyTarget(), [.. under, EventState.Resume]);
             state.StoppedForTrainer = true;
 
-            await ResumeAsync(state, calls);
+            await ResumeAsync(state, calls, NullLogger.Instance);
 
             Assert.Equal(0, bot.PartyReads);
             Assert.Equal(["milestone"], calls);
@@ -447,24 +447,19 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = RsBot(calls, new ScriptedReader(seen));
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.StoppedForTrainer = true;
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await ResumeAsync(state, calls);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<OrchestratorEvent> log = new();
+
+            await ResumeAsync(state, calls, log);
 
             Assert.Equal([EventState.Waiting], state.State);
             Assert.True(state.StoppedForTrainer);
             Assert.Empty(calls);
             Assert.Empty(bot.Macros);
             Assert.Equal(0, bot.PartyReads);
-            Assert.Contains($"[Orchestrator] Resume: ShinyBotHunter.Games.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed {seen}", log.ToString());
+            (LogLevel level, string message, Exception? logged) = Assert.Single(log.Entries);
+            Assert.Equal(LogLevel.Warning, level);
+            Assert.Equal("[Orchestrator] Resume: ", message);
+            Assert.Equal($"Waited for the free field after the trainer stop; the game state stayed {seen}", Assert.IsType<GameStateTimeoutException>(logged).Message);
         }
 
         // The operator fights on after pressing Resume: each change restarts the stale clock, and the free field carries on.
@@ -476,7 +471,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.StoppedForTrainer = true;
 
-            await ResumeAsync(state, calls);
+            await ResumeAsync(state, calls, NullLogger.Instance);
 
             Assert.Equal(["milestone"], calls);
             Assert.Equal([EventState.DecideOverworldAction], state.State);
@@ -493,7 +488,7 @@ namespace ShinyBotHunter.Tests
             state.State.Push(EventState.ReturnToStart);
             state.State.Push(EventState.Waiting);
 
-            bool goesOn = OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass");
+            bool goesOn = OrchestratorEvent.AnchorWalkGoesOn(state, new Anchor(34, 547, 304, 0, 6), "Route 30 - Grass", NullLogger.Instance);
 
             Assert.Equal(stoppedForTrainer, goesOn);
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
@@ -508,7 +503,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = RsBot(calls, game);
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
 
-            await ResumeAsync(state, calls);
+            await ResumeAsync(state, calls, NullLogger.Instance);
 
             Assert.Equal(0, game.Reads);
             Assert.Equal(["milestone"], calls);
@@ -546,7 +541,7 @@ namespace ShinyBotHunter.Tests
         private const string SlowTransition = "A first Pokémon at or below the wild level gets the long battle transition.";
 
         private static Task LogWildAsync(GameState state, byte level) => OrchestratorEvent.LogEncounterAndAskTargetAsync(state,
-            new PokemonData { Level = level, PID = 0x12345678 }, _ => Task.CompletedTask, _ => Task.CompletedTask);
+            new PokemonData { Level = level, PID = 0x12345678 }, _ => Task.CompletedTask, _ => Task.CompletedTask, NullLogger.Instance);
 
         [Fact]
         public async Task LevelLine_AddedOnceWhenAWildIsAtOrAboveTheLead()
@@ -698,7 +693,7 @@ namespace ShinyBotHunter.Tests
 
         // No PickupTally: a Pickup visit would throw.
         private static Task DecideAsync(GameState state, Func<GameState, bool>? endsHere = null) =>
-            OrchestratorEvent.DecideOverworldAction(state, new PokemonStateReader(), Moves().GetPokemonMoveMetadata, null!, CancellationToken.None, endsHere);
+            OrchestratorEvent.DecideOverworldAction(state, new PokemonStateReader(), Moves().GetPokemonMoveMetadata, null!, NullLogger.Instance, CancellationToken.None, endsHere);
 
         // FR-18 on Gen 3 data: a lead with HP and damaging PP fights the next encounter, back in Battle.
         [Fact]
@@ -1073,7 +1068,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Tell_SendThrows_TheHuntGoesOn()
         {
-            await OrchestratorEvent.TellAsync(_ => throw new System.Threading.Channels.ChannelClosedException(), "Route 30 - Grass is complete on fake.nds.");
+            await OrchestratorEvent.TellAsync(_ => throw new System.Threading.Channels.ChannelClosedException(), "Route 30 - Grass is complete on fake.nds.", NullLogger.Instance);
         }
     }
 }
