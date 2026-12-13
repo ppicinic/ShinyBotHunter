@@ -232,7 +232,6 @@ namespace ShinyBotHunter.BotEvents
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
-            await Task.Delay(config.PostContinueDelayMs, ct);
             await Overworld.WaitForReadyAsync(bot.State, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
