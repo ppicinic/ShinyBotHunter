@@ -71,7 +71,7 @@ namespace ShinyBotHunter.Tests
             var persistence = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
+            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             FakeBot bot = factory.Bots[0];
             bot.PartyBlocks = party;
@@ -147,13 +147,13 @@ namespace ShinyBotHunter.Tests
         public async Task EventStartAndEnd_ClearTheAnswer()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state, PartyRead = Task.FromResult<PokemonState?>(new PokemonState()) };
             slots.Entries[0] = entry;
 
             await slots.Gate.WaitAsync();
-            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", removeWhenDone: false);
+            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
             Assert.Null(entry.PartyRead);
             entry.PartyRead = Task.FromResult<PokemonState?>(new PokemonState());
             Task running = entry.EventTask!;

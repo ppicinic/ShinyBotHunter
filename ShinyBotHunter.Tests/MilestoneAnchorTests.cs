@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using ShinyBotHunter.BotEvents;
@@ -504,7 +505,7 @@ namespace ShinyBotHunter.Tests
         {
             int[] reads = [0];
 
-            var kind = await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false);
+            var kind = await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance);
 
             Assert.Equal(SlotCondition.CommonTree, kind);
             Assert.Equal(1, reads[0]);
@@ -523,7 +524,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
             bot.Overworld = new HgssOverworldReader(memory, Table);
 
-            var kind = await BotService.HuntedTreeKindAsync(bot, AzaleaTown, null, Party(OwnersId), planStep: false);
+            var kind = await BotService.HuntedTreeKindAsync(bot, AzaleaTown, null, Party(OwnersId), planStep: false, NullLogger.Instance);
 
             Assert.Equal(SlotCondition.CommonTree, kind);
             Assert.Equal(1, reads[0]);
@@ -535,7 +536,7 @@ namespace ShinyBotHunter.Tests
         {
             int[] reads = [0];
 
-            Assert.Null(await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 2), Party(OwnersId), planStep: false));
+            Assert.Null(await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 2), Party(OwnersId), planStep: false, NullLogger.Instance));
             Assert.Equal(1, reads[0]);
         }
 
@@ -545,7 +546,7 @@ namespace ShinyBotHunter.Tests
             int[] reads = [0];
 
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => BotService.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false));
+                () => BotService.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance));
 
             Assert.Equal(BotService.TrainerIdUnreadable, refused.Message);
         }
@@ -556,7 +557,7 @@ namespace ShinyBotHunter.Tests
             int[] reads = [0];
 
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true));
+                () => BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true, NullLogger.Instance));
 
             Assert.Equal(BotService.PlanStepNeedsTree(AzaleaTown.Name, "fake.nds"), refused.Message);
             Assert.Equal(0, reads[0]);

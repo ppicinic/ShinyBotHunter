@@ -102,7 +102,7 @@ namespace ShinyBotHunter.Tests
                 .AddSingleton(new ShinyAlertService(null!, settings))
                 .AddSingleton(admin)
                 .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
+            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
             FakeBot bot = factory.Bots[0];
             FakeMemoryClient memory = new();

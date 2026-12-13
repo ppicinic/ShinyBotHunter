@@ -2,7 +2,7 @@ using ShinyBotHunter.BotEvents;
 
 namespace ShinyBotHunter.Service
 {
-    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard)
+    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, ILogger<BotEventRunner> logger)
     {
         /// <summary>
         /// Cancels the running event at <paramref name="pos"/>, drops a parked one, or closes an idle
@@ -52,14 +52,17 @@ namespace ShinyBotHunter.Service
         /// <see cref="RunEventAsync"/> always reaches its gate wait asynchronously and cannot clear
         /// EventTask before this assigns it.
         /// </summary>
-        public void StartEvent(int key, BotAndOrEvent entry, IBotEvent ev, GameState state, string name, bool removeWhenDone)
+        public void StartEvent(int key, BotAndOrEvent entry, IBotEvent ev, GameState state, string name, string? emulator, bool removeWhenDone)
         {
             var cts = new CancellationTokenSource();
             entry.Event = ev;
             entry.EventName = name;
             entry.CancellationTokenSource = cts;
             entry.PartyRead = null;
-            entry.EventTask = RunEventAsync(key, entry, ev.ExecuteAsync(state, cts.Token), cts, state, name, removeWhenDone);
+            using (logger.BeginScope("{event} on {emulator} ({flavor})", name, emulator, state.GameFlavor))
+            {
+                entry.EventTask = RunEventAsync(key, entry, ev.ExecuteAsync(state, cts.Token), cts, state, name, removeWhenDone);
+            }
         }
 
         /// <summary>
@@ -82,8 +85,7 @@ namespace ShinyBotHunter.Service
                 faulted = true;
                 // Without this, an unhandled exception in the event loop is indistinguishable from a
                 // clean finish: the bot silently goes idle, or a hunt vanishes, with no trace of why.
-                Console.WriteLine($"[BotService] Event '{name}' crashed. State: {(state.State.TryPeek(out var crashedAt) ? crashedAt : EventState.None)}");
-                Console.WriteLine(ex.ToString());
+                logger.LogError(ex, "[BotService] Event '{Name}' crashed. State: {State}", name, state.State.TryPeek(out var crashedAt) ? crashedAt : EventState.None);
             }
 
             bool cancelled = cts.IsCancellationRequested;
@@ -126,7 +128,7 @@ namespace ShinyBotHunter.Service
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[BotService] Dashboard refresh after event '{name}' failed: {ex}");
+                logger.LogError(ex, "[BotService] Dashboard refresh after event '{Name}' failed: ", name);
             }
         }
     }
