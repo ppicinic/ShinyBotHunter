@@ -422,8 +422,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(question, snapshot.Question);
         }
 
-        // R1 and R4: the tracker is 2 as the battle fades out, 3 from the frame callback 2 changes, and 3 with the
-        // script on "Delete a move?" for 17 frames after callback 2 is the battle's again; a stale 3 is elsewhere.
+        // R1, R4: the tracker is 2 as the battle fades out, 3 from the frame callback 2 changes, and 3 with the script
+        // on "Delete a move?" for 17 frames after callback 2 is the battle's again; a stale 3 has the script elsewhere.
         [Theory]
         [InlineData(3, SapphireDelete, SummaryCallback, GameScreen.OtherApp)]
         [InlineData(2, SapphireDelete, BattleMain, GameScreen.BattleTurn)]
