@@ -62,7 +62,7 @@ GameSnapshot.cs 37
 GameState.cs 23
 GameStateWait.cs 19
 GameStateWaitTests.cs 9
-Gen3PokemonParser.cs 144
+Gen3PokemonParser.cs 9
 Gen3PokemonParserTests.cs 174
 Gen3SaveFile.cs 56
 Gen3SaveFileTests.cs 34
