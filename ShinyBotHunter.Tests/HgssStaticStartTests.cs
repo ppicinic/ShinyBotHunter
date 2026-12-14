@@ -10,7 +10,7 @@ using ShinyBotHunter.Service.Pointers;
 namespace ShinyBotHunter.Tests
 {
     // The shared start's gated steps over scripted snapshots and a fake memory; values from
-    // docs/research/static-encounter-milestones.md readings 3 and 5 (saves 20 to 22; the stage's anchor (16, 14) on map 522).
+    // static-encounter-milestones.md readings 3 and 5 (saves 20 to 22; the stage's anchor (16, 14) on map 522).
     public class HgssStaticStartTests
     {
         private static readonly HgssPointerService Table = new();
@@ -54,9 +54,8 @@ namespace ShinyBotHunter.Tests
         private static Frame App(GameSnapshot snapshot, uint state, uint counter = 22, ushort sector = 1)
             => new(snapshot) { AppFunction = SaveApp, AppState = state, Counter = counter, Sector = sector };
 
-        // Serves each stage's frames in turn, one per snapshot read, the last repeating, and writes each frame's bytes into
-        // the memory the direct read and the overworld reads see; every press moves to the next stage and records the frame
-        // it was sent at. A test does not depend on how many polls a step makes.
+        // Serves each stage's frames in turn, one per snapshot read, the last repeating, and writes each frame's bytes
+        // where the reads see them; every press moves to the next stage and records the frame it was sent at.
         private sealed class Game : IGameStateReader
         {
             private readonly Frame[][] stages;
@@ -119,8 +118,8 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Reading 3, stage by stage: the free field; the touch (menu 6, 7, then the app at 4); the first A (5, 2, then 7);
-        // the second A (10, 2, 11, 12 and the counter up, the write, the sector flip, the app freed, menu 3); the B.
+        // Reading 3 by stage: the free field; the touch (menu 6, 7, then the app at 4); the first A (5, 2, then 7); the
+        // second A (10, 2, 11, 12 and the counter up, the write, the sector flip, the app freed, menu 3); the B.
         private static readonly Frame[] Field = [At(Free)];
         private static readonly Frame[] AfterTouch = [At(Menu(6)), At(Menu(7)), App(Menu(7), 4)];
         private static readonly Frame[] AfterFirstA = [App(Menu(7), 5), App(Menu(7), 2), App(Menu(7), 7)];

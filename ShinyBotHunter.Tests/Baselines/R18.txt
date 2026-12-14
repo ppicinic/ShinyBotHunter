@@ -1,15 +1,8 @@
-DpptSaveFileTests.cs 1
-EmulatorGridTests.cs 1
 EventRegistryTests.cs 1
 GameEncounterCacheBuilderTests.cs 1
 GameProfileTests.cs 1
-Gen3PokemonParserTests.cs 2
-Gen3SaveFileTests.cs 6
-HgssEasyChatInputTests.cs 1
-HgssFieldSystemStateReaderTests.cs 2
 HgssMilestoneDataTests.cs 9
 HgssPointerService.cs 4
-HgssPokemonParserTests.cs 1
 HgssPrimoEggEventTests.cs 5
 HgssStaticEncounterEventTests.cs 4
 HuntPlanRunTests.cs 10
@@ -20,11 +13,8 @@ MilestonePickerTests.cs 6
 MilestoneRowsTests.cs 6
 OrchestratorEventTests.cs 11
 PhaseTargetTests.cs 1
-PokemonStateReaderTests.cs 1
 RsMilestoneDataTests.cs 1
 RsPointerService.cs 2
-RsPointerServiceTests.cs 1
-RsStateReaderTests.cs 1
 ServiceRegistrationTests.cs 1
 StaticEncounterConfigTests.cs 1
 StaticEncounterRunTests.cs 3

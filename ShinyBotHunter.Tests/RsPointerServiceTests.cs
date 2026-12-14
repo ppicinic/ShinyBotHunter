@@ -7,11 +7,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins the Ruby/Sapphire party memory map by placing a party at the pret addresses and reading
-    /// it back. A wrong offset in RsPointerService does not throw on its own; it reads zeros or
-    /// garbage, so the addresses here are literals and never come from the service under test.
-    /// </summary>
+    // A wrong offset in RsPointerService does not throw, it reads zeros or garbage, so the addresses here are literals
+    // and never come from the service under test.
     public class RsPointerServiceTests
     {
         private const uint PartyCountAddress = 0x03004350; // gPlayerPartyCount
@@ -24,11 +21,8 @@ namespace ShinyBotHunter.Tests
 
         private static PokemonStateReader BuildReader() => new();
 
-        /// <summary>
-        /// A party block with otId equal to pid and pid % 24 == 0: the XOR key is 0 and the
-        /// substructures are in identity order, so the growth block's species is the only data and
-        /// the checksum is the species itself.
-        /// </summary>
+        // otId equal to pid and pid % 24 == 0: the XOR key is 0 and the substructures are in identity order, so the
+        // growth block's species is the only data and the checksum is the species itself.
         private static byte[] Encode(uint pid, ushort internalSpecies, byte level)
         {
             byte[] block = new byte[PartySlotSize];

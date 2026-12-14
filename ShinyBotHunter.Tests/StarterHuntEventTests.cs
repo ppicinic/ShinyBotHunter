@@ -9,8 +9,7 @@ using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
-    // The keep decision, the encounter row, the party dump a failed read logs, and what is told on Discord. Shininess comes from PID, TID and SID:
-    // with TID and SID 0, PID 0 is shiny and PID 0x12345678 is not.
+    // Shininess comes from PID, TID and SID: with TID and SID 0, PID 0 is shiny and PID 0x12345678 is not.
     public class StarterHuntEventTests
     {
         private const uint ShinyPid = 0;
