@@ -14,12 +14,8 @@ using Route = ShinyBotHunter.Pathfinding.Route;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The Ruby and Sapphire navigator (docs/specs/rs-navigation-and-training.md FR-9, FR-11, FR-19's [Navigator] lines, the
-    // navigator side of FR-10): GoToPokemonCenter and ReturnToStart plan with RouteSearch from where the player stands and
-    // walk the route segment by segment; HealAtPokemonCenter talks to the nurse by rule and checks the party's HP. Every step
-    // of NavigatorEvent's states is HGSS's, so RS has its own event beside it, as RsBattleEvent sits beside
-    // BattleOrchestratorEvent. The walk sends the segments' d-pad and B holds only, never a press of A or B. Readings:
-    // docs/research/rs-navigation-and-training.md, "The navigator: the walk and the nurse, read frame by frame".
+    // Readings: rs-navigation-and-training.md, "The navigator: the walk and the nurse, read frame by frame". The walk
+    // sends the segments' d-pad and B holds only, never a press of A or B.
     public class RsNavigatorEvent : AbstractBotEvent<GameState>
     {
         private readonly PokemonStateReader pokemonStateReader;
@@ -31,14 +27,14 @@ namespace ShinyBotHunter.BotEvents
             this.logger = logger;
         }
 
-        // FR-9: a segment not ended this long after its macro was sent stops the walk; init so a test can shorten it.
+        // A segment not ended this long after its macro was sent stops the walk.
         internal TimeSpan SegmentStale { get; init; } = TimeSpan.FromSeconds(20);
 
-        // FR-11: a nurse read unchanged but for its frame this long stops; the heal holds it for 161 frames with one
-        // Pokémon, longer with more. Init so a test can shorten it.
+        // A nurse read unchanged but for its frame this long stops; the heal holds it for 161 frames with one Pokémon,
+        // longer with more.
         internal TimeSpan NurseStale { get; init; } = TimeSpan.FromSeconds(10);
 
-        // FR-11: the tile two below the nurse, the same in every Pokémon Center 1F by the data (read in Oldale's only).
+        // The tile two below the nurse, the same in every Pokémon Center 1F by the data (read in Oldale's only).
         private const int CounterX = 7;
         private const int CounterY = 4;
         private const string CenterSuffix = "_PokemonCenter_1F";
@@ -46,13 +42,11 @@ namespace ShinyBotHunter.BotEvents
         // gMain.inBattle is bit 1 of its byte (RsStateReader).
         private const byte InBattleBit = 0x02;
 
-        // A tile at elevation 15 takes any elevation; the search starts a player on one at 0 (N2 review on #429).
+        // A tile at elevation 15 takes any elevation; the search starts a player on one at 0.
         private const byte AnyElevation = 15;
 
-        // The nurse's gates (research "The nurse", N1 to N6). The facing is the low nibble of PlayerFacing, 2 up. The field
-        // message window waits for a button at 8 (5 and 9 decomp only at the nurse). The Yes/No task takes A once its
-        // data[2] has counted up to 5; an A at 1 was dropped on both games. The script's own button wait is status 0
-        // (running) with mode 2 (a native polled); status 2 is no script.
+        // The nurse's gates: the facing is PlayerFacing's low nibble; the window waits for a button at 8 (5, 9 decomp
+        // only); Yes/No takes A once data[2] is 5 (an A at 1 was dropped); the script's wait is status 0, mode 2.
         private const int FacingUp = 2;
         private static readonly int[] FieldButtonWaits = [5, 8, 9];
         private const int YesNoReady = 5;
@@ -61,16 +55,14 @@ namespace ShinyBotHunter.BotEvents
         private const byte NativeMode = 2;
 
         // struct Task (include/task.h): func u32 at + 0, isActive u8 at + 4, s16 data[16] at + 8, so data[2] at + 0x0C;
-        // 16 tasks of 0x28. Struct offsets, not addresses; decomp only.
+        // 16 tasks of 0x28. Decomp only.
         private const int TaskSize = 0x28;
         private const int TaskCount = 16;
         private const int TaskIsActive = 4;
         private const int TaskYesNoCounter = 0x0C;
 
-        // One walk read: seven blocks on one frame, classified in RsStateReader's order. Callback 1 at 0 is a transition and
-        // never free: after every warp it reads 0 with the lock 0 for 4 to 7 frames. Then the battle bit, then the lock.
-        // The running state and the tile transition, gPlayerAvatar + 2 and + 3 in one block: at rest both read 0; through a
-        // step 2 and 1, on its last frame 0 and 2; on the first frame of a step from rest 2 and 0 (W9).
+        // Callback 1 at 0 is a transition, never free: after every warp it reads 0 with the lock 0 for 4 to 7 frames.
+        // Running state and tile transition (gPlayerAvatar + 2, + 3): 0 and 0 at rest, 2 and 1 through a step.
         private readonly record struct WalkRead(byte Lock, uint Callback1, bool InBattle, uint Frame, int Map, int X, int Y, byte Running, byte TileTransition)
         {
             public bool Battle => Callback1 != 0 && InBattle;
@@ -85,12 +77,11 @@ namespace ShinyBotHunter.BotEvents
                 $"(f {Frame}: map {Map >> 8}.{Map & 0xFF} ({X}, {Y}), lock {Lock}, callback 1 0x{Callback1:X8}, battle bit {(InBattle ? 1 : 0)}, running state {Running}, tile transition {TileTransition})";
         }
 
-        // One nurse read: ten blocks on one frame. YesNo is the Yes/No task's data[2], null when that task is not active.
+        // YesNo is the Yes/No task's data[2], null when that task is not active.
         private readonly record struct NurseRead(byte Lock, uint Callback1, ushort Window, byte Status, byte Mode, uint Native,
             short? YesNo, uint Frame, byte Facing, byte TileTransition)
         {
-            // Free and at rest: tile transition 0 is also read through a turn in place, which is why the talk's gate adds
-            // the facing (W8, W9).
+            // Tile transition 0 is also read through a turn in place, which is why the talk's gate adds the facing.
             public bool AtRest => Callback1 != 0 && Lock == 0 && TileTransition == 0;
 
             public bool FacesUp => (Facing & 0x0F) == FacingUp;
@@ -116,7 +107,6 @@ namespace ShinyBotHunter.BotEvents
             return state;
         }
 
-        // The state on top. Returns the sentence it stopped with (Waiting), otherwise null.
         internal Task<string?> RunAsync(GameState state, CancellationToken ct) => state.State.Peek() switch
         {
             EventState.GoToPokemonCenter => WalkToAsync(state, true, ct),
@@ -125,9 +115,7 @@ namespace ShinyBotHunter.BotEvents
             EventState other => throw new InvalidOperationException($"RsNavigatorEvent does not serve {other}."),
         };
 
-        // GoToPokemonCenter or ReturnToStart, from where the player stands. Null when arrived (HealAtPokemonCenter, or
-        // NavigatorEvent.FinishReturn), or when a battle or a lock was handed to the battle event with BattleStart pushed over
-        // the state, which plans afresh when it is on top again.
+        // A battle or a lock pushes BattleStart over the state, which plans afresh when it is on top again.
         private async Task<string?> WalkToAsync(GameState state, bool toCenter, CancellationToken ct)
         {
             IBot bot = state.Bot;
@@ -143,7 +131,7 @@ namespace ShinyBotHunter.BotEvents
                 return Stop(state, ex.Message, null, logger);
             }
 
-            // FR-9: the flags and variables once per plan; nothing about a route is kept between entries.
+            // The flags and variables once per plan; nothing about a route is kept between entries.
             WalkRead at = await ReadAsync(bot, addresses, ct);
             Stopwatch watch = Stopwatch.StartNew();
             (byte[] flags, byte[] vars) = await ((RsOverworldReader)bot.Overworld).ReadScriptStateAsync(ct);
@@ -188,15 +176,8 @@ namespace ShinyBotHunter.BotEvents
             return null;
         }
 
-        // FR-9 per segment: send its macro with no clear before it, then poll the walk read until the macro has ended and the
-        // field is free on the segment's map and tile, which for a segment cut at a door's coordinate is the landing (R3).
-        // The tile is read 8 or 16 frames before its step ends (W9): the next segment's macro takes that step over cleanly,
-        // but after the last one the field goes to the seek or the nurse, and a direction held as a step ends is a walk, so
-        // the last segment ends only once the running state and the tile transition both read 0 (#467). The
-        // battle bit, or a lock with the map and tile unchanged for the profile's SeekLockHandOff, clears the macro and pushes
-        // BattleStart: a lock's longest unchanged run was 70 frames at a door and 93 before a wild battle's bit, while a
-        // trainer's never ends, and the battle event reads the trainer (N5). Arrived, or not with the stop sentence, or with
-        // null when BattleStart was pushed.
+        // The tile reads 8 or 16 frames before its step ends: the next macro takes the step over, but after the last
+        // one a direction held as a step ends is a walk, so it ends only once running state and tile transition read 0.
         private async Task<(bool Arrived, string? Stopped)> WalkAsync(GameState state, MapService maps, RsPointerService addresses, Route route, WalkRead at, CancellationToken ct)
         {
             IBot bot = state.Bot;
@@ -213,7 +194,6 @@ namespace ShinyBotHunter.BotEvents
                 bot.RunMacroString(macro);
                 macroEnded = bot.WaitForMacroAsync(ct);
                 uint sent = at.Frame;
-                // The first read of the current locked run with the map and tile unchanged, and how long it has lasted.
                 WalkRead? lockedFrom = null;
                 Stopwatch locked = new();
                 bool handedOff = false, onTile = false;
@@ -268,11 +248,8 @@ namespace ShinyBotHunter.BotEvents
             return (true, null);
         }
 
-        // FR-11, the nurse, from the counter tile with nothing held (the walk cleared its macro): each FieldAdvance (and
-        // SpinUp, when the player does not face up) sent once on its gate and confirmed by the value it changes, with no
-        // trainer check and no retry: every gate is the value on which the game takes the press, and the one dropped A seen
-        // (at the Yes/No with data[2] 1) is the one its gate excludes. Then the party's HP must read full, or the bot stops;
-        // full, the state becomes ReturnToStart.
+        // Each press is sent once on its gate and confirmed by the value it changes, with no retry: every gate is the
+        // value on which the game takes the press, and the one dropped A seen (Yes/No at data[2] 1) is one it excludes.
         private async Task<string?> HealAsync(GameState state, CancellationToken ct)
         {
             IBot bot = state.Bot;
@@ -304,7 +281,7 @@ namespace ShinyBotHunter.BotEvents
                     yes = true;
                     return ("FieldAdvance", "the Yes/No task gone after Yes", n => n.YesNo is null);
                 }
-                // The native alone is stale after any script ends: only after the Yes, and only with status 0 and mode 2.
+                // The native alone is stale after any script ends: only after the Yes, and with status 0 and mode 2.
                 if (yes && r.Status == ScriptRunning && r.Mode == NativeMode && r.Native == addresses.WaitForAorBPress)
                 {
                     last = true;
