@@ -1,13 +1,11 @@
-﻿using ShinyBotHunter.Context;
-
-namespace ShinyBotHunter
+﻿namespace ShinyBotHunter
 {
     public class ApplicationSettings
     {
         public Dictionary<string, int> MaxEmulators { get; set; } = null!;
 
 
-        public int MaxEmulatorsFor(ConsoleType console)
+        public int MaxEmulatorsFor(string console)
         {
             if (!MaxEmulators.TryGetValue(console.ToString(), out int value))
                 throw new InvalidOperationException(
