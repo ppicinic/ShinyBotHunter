@@ -329,7 +329,7 @@ namespace ShinyBotHunter.Tests
 
             var cache = PokemonPersistenceService.BuildGameCache(counts, new List<ProgressRow>(), new List<CaughtPokemon>());
 
-            // #201 = 5+7 encounters, 1+0 shinies
+            // Species 201's key: 5+7 encounters, 1+0 shinies
             AssertCounts(cache.PokemonEncounterCache["#201"], 12, 1, 0);
             AssertCounts(cache.PokemonEncounterCache["201-a"], 5, 1, 0);
             AssertCounts(cache.PokemonEncounterCache["201-b"], 7, 0, 0);
