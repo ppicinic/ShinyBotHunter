@@ -110,6 +110,8 @@ namespace ShinyBotHunter.Service
             return frames < 1 ? 1 : frames;
         }
 
+        internal static bool IsPartyReadFailure(Exception ex) => ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException;
+
         // Party only: the box read in GetPokemonState pulls 72KB and is too slow for interactive use.
         public Task<PokemonState> GetPartyState(IBot bot) => GetPartyState(bot, bot.Profile, bot.Addresses);
 

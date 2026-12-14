@@ -47,28 +47,28 @@ namespace ShinyBotHunter.Games.Dppt
             OptionsOffset = 0x78,
         };
 
-        // The "save base" B: the top application, the save data a fixed distance from it; moves between boots; root
+        // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
         public uint Anchor { get; private init; }
 
-        // The party count, from B; no symbol; offset
+        // The party count, from B; no symbol; offset; observed Diamond and Platinum
         public int PartySize { get; private init; }
 
-        // The first party slot, from B; no symbol; offset
+        // The first party slot, from B; no symbol; offset; observed Diamond and Platinum
         public int PartySlots { get; private init; }
 
         // Bytes in a party Pokemon, 0xEC on both, the HGSS format; no symbol
         public int PartyPokemonSize => 0xEC;
 
-        // Position x as 16.16, for the M action; no symbol; root
+        // Position x as 16.16, for the M action; no symbol; root; observed Diamond and Platinum
         public uint RunWatchX { get; private init; }
 
-        // Position y as 16.16, for the M action; no symbol; root
+        // Position y as 16.16, for the M action; no symbol; root; observed Diamond and Platinum
         public uint RunWatchY { get; private init; }
 
-        // The field system FS: + 0x00 the app slots, + 0x10 the field task; no symbol; static pointer
+        // The field system FS: + 0x00 app slots, + 0x10 field task; no symbol; static pointer; Pearl read the same
         public uint FieldSystem { get; private init; }
 
-        // 1 while the field map runs, from FS; no symbol; offset
+        // 1 while the field map runs, from FS; no symbol; offset; observed Diamond and Platinum
         public int MapRunningOffset { get; private init; }
 
         // The battle app's overlay id, at app + 0x0C; no symbol; value
@@ -83,19 +83,19 @@ namespace ShinyBotHunter.Games.Dppt
         // The field script's task function, at task + 0x04; no symbol; value
         public uint ScriptTask { get; private init; }
 
-        // Map (u32), 4 bytes skipped, x (i32), y (i32), in tiles, from Anchor; no symbol; offset
+        // Map (u32), 4 skipped, x and y (i32) in tiles, from Anchor; no symbol; offset; observed Diamond and Platinum
         public int MapAndTileOffset { get; private init; }
 
-        // The name screen's work: cursor column and row, the page's keys, the name, its length; static pointer
+        // Name screen: cursor col/row, page keys, name, length; static pointer; observed Diamond, Pearl and Platinum
         public uint NameScreen { get; private init; }
 
-        // Frames after an A's release in which the name screen drops a press of another key; no symbol; value
+        // Frames after an A's release the name screen drops other keys; no symbol; value; observed Diamond and Platinum
         public int NameScreenIgnoresAfterA { get; private init; }
 
-        // Rowan's intro, the top application's overlay id at Anchor + 0x0C (0xFFFFFFFF on the title); value
+        // Rowan's intro's overlay id at Anchor + 0x0C (title 0xFFFFFFFF); value; observed Diamond, Pearl and Platinum
         public uint IntroOverlayId { get; private init; }
 
-        // The options byte (text speed in the low 4 bits) in the save data SD = [FS + 0x0C]; offset
+        // The options byte (text speed, low 4 bits) in SD = [FS + 0x0C]; offset; observed Diamond and Platinum
         public int OptionsOffset { get; private init; }
 
         // Layout flag, not an address.

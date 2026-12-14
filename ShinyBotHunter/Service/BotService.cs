@@ -813,7 +813,7 @@ namespace ShinyBotHunter.Service
             {
                 party = await GetPartyAsync(pos);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException)
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
             {
                 // A transient bad read does not refuse the start: the event polls the party and reports a real failure.
                 logger.LogWarning(ex, "[BotService] Could not read the party to check for a free egg slot.");
@@ -963,7 +963,7 @@ namespace ShinyBotHunter.Service
             {
                 party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException or ObjectDisposedException)
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex) || ex is ObjectDisposedException)
             {
                 logger.LogWarning(ex, "[BotService] Could not read the party for the Run checks: ");
                 return null;
