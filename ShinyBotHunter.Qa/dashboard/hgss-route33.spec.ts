@@ -2,7 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  emuHawkRunning, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, shownSubscriptions, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
@@ -30,9 +30,7 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
     const admin = await startFrame(frame)
     const recent = await windowByTitle(frame.app!, 'Pokemon Dashboard — Recent Encounters', 60_000)
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-    const subscriptions = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
-    await admin.waitForTimeout(2000) // the subscription list arrives over SignalR after load
-    if (!(await subscriptions.allTextContents()).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
+    if (!(await shownSubscriptions(admin)).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
       const add = admin.getByRole('heading', { name: 'Add Subscription' }).locator('..')
       await add.locator('select').nth(0).selectOption('HGSS')
       await add.locator('select').nth(1).selectOption('Route 33')

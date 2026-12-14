@@ -4,7 +4,7 @@ import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
   backendLines, backendLog, discordGet, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32, repoDir, rest,
-  runDir, settings, sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
 
@@ -112,7 +112,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     }
     step(`gSaveBlock2 at ${GSAVEBLOCK2.toString(16)} verified: name Phil, TID 39541`)
     const first = await readFields()
-    await sleep(1500)
+    await settle(1500, 'measurement: the interval between two reads')
     const second = await readFields()
     step(`frozen fields read ${show(first)} then ${show(second)}`)
     expect(first, 'the cheat is not active at load').toEqual(crafted.fields)
@@ -173,7 +173,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
 
     // 10. Evidence of the park at the summary.
     startEmulatorRecorder()
-    await sleep(3000)
+    await settle(3000, 'the recorder starting; kept: this spec runs the owner\'s ROM, so no judge can run a poll')
     await shotAll('01-parked', {})
     await stopRecorder()
 

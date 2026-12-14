@@ -4,7 +4,7 @@ import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, rest, runDir, runMacro,
-  sha256, shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  sha256, shotAll, shownSubscriptions, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
 // A PKHeX copy of the Route 33 save: lead Bulbasaur Lv 14, one experience point short of Lv 15, which offers Take Down,
@@ -45,9 +45,7 @@ test('HGSS Route 33 through the dashboard: train the lead one level, replace Tac
     const admin = await windowByTitle(app, 'Pokemon Dashboard — Admin', 60_000)
     const recent = await windowByTitle(app, 'Pokemon Dashboard — Recent Encounters', 60_000)
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-    const subscriptions = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
-    await admin.waitForTimeout(2000) // the subscription list arrives over SignalR after load
-    if (!(await subscriptions.allTextContents()).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
+    if (!(await shownSubscriptions(admin)).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
       const add = admin.getByRole('heading', { name: 'Add Subscription' }).locator('..')
       await add.locator('select').nth(0).selectOption('HGSS')
       await add.locator('select').nth(1).selectOption('Route 33')

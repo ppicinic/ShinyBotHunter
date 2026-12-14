@@ -28,7 +28,7 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { apiHawk, backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, sleep, step } from './driver'
+import { apiHawk, backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, settle, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
@@ -237,7 +237,7 @@ async function beatEveryTrainerButJoey(): Promise<void> {
     if (flag !== JOEY_FLAG) want[at(flag)] |= 1 << (flag & 7)
   }
   await writeLogged(`trainer flags 0x${FIRST_TRAINER_FLAG.toString(16)} to 0x${LAST_TRAINER_FLAG.toString(16)} set but Joey's`, addr, want)
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   const after = await readMemory(addr, want.length)
   expect(after.toString('hex'), 'the trainer flag bytes 3 s after the write').toBe(want.toString('hex'))
   expect(after[at(JOEY_FLAG)] & joeyBit, 'Youngster Joey\'s flag after the write').toBe(0)
@@ -250,7 +250,7 @@ async function markJoey(beaten: boolean): Promise<void> {
   const bit = 1 << (JOEY_FLAG & 7)
   const old = (await readMemory(addr, 1))[0]
   await writeLogged(`Youngster Joey's flag ${beaten ? 'set' : 'cleared'}`, addr, Buffer.from([beaten ? old | bit : old & ~bit]))
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   expect((await readMemory(addr, 1))[0] & bit, 'Youngster Joey\'s flag 3 s after the write').toBe(beaten ? bit : 0)
 }
 

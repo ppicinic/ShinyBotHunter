@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, discordGet, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, sleep, step, toS16 } from './driver'
+import { backendLog, dashboardState, discordGet, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, settle, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
 import { CRASHED, MINUTE } from './static'
 import {
@@ -148,7 +148,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
 
     // 4. The scenario ends the battle while the bot waits; the milestone emptied; Resume.
     await fleeWhileParked()
-    await sleep(3000)
+    await settle(3000, 'after the flee; the awaited state is not known')
     expect((await milestone(0)).status, `${ROUTE32} emptied`).toBe(200)
     const resumeStart = new Date().toISOString()
     await card.getByRole('button', { name: 'Run', exact: true }).click()
