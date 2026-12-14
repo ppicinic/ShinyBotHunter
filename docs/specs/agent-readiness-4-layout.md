@@ -73,13 +73,13 @@ In merge order. "Par" marks a task that may run beside the one above it.
 |---|---|---|---|---|
 | T0 | Measuring script, baseline numbers into the plan | L0 | none | Extends `Measures_ArePrinted` or a script beside it; no product code |
 | T1 | U1: `MaxEmulatorsFor` to its caller | L1 | none | |
-| T2 | U3: delete the duplicate `MapLookup` | L1 | none | Par with T1 (disjoint files) |
+| T2 | U3: delete the duplicate `MapLookup` | L1 | in T8 | Folded into T8 at planning (issue 1046 closed). Alone it removes no line and adds four `R19 legacy ... -> MapLookup` pairs, because the four generator files in `Scripts/Maps/` would then use `Pathfinding.MapLookup` across a legacy folder |
 | T3 | U2: `RouteSearch` takes its two addresses and the hold macro | L1 | none | Behaviour-neutral, but on the navigation path: in the tip QA |
 | T4 | U4: three pure functions onto `MilestoneRows` | L1 | none | 9 files |
 | T5 | U5: the three starter state classes to `Persistence/MongoDb/` | L1 | none | Stored documents: class names unchanged, checked in review |
 | T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | T10 | On the RS battle and HGSS return paths: in the tip QA. After T10, not before: `PressConfirmedAsync` takes its private `PressAsync` along, which uses `IBot`, and until `IBot` is in `Games/` that would be a new `R19 legacy GameStateWait -> IBot` line. It closes no line today; it prevents two R10 lines when the flavors move |
-| T7 | 4.2: the bottom of the order | L2 | T1 to T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member |
-| T8 | 4.8: `Generators/` | L8 | T7 | After T7 because `GraphService` and `BoulderData` leave `Scripts/Maps/` there |
+| T7 | 4.2: the bottom of the order, without `GraphService` and `BoulderData` | L2 | T1, T3, T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member |
+| T8 | 4.8: `Generators/`, with `GraphService` and `BoulderData` to `Pathfinding/` and U3 | L8, L2, L1 | T7 | Once `Scripts/` is `Generators/` (rank 16), the generator files use `Pathfinding.MapLookup` forward, so deleting the duplicate adds no line. U3 is its own commit |
 | T9a to T9f | 4.3: one PR per target folder: `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/`, `Dashboard/` | L3 | T7, T5 | The splits of `BotDtos.cs`, `IElectronClient.cs`, `PhaseInfoService.cs` and `PokemonStateReader.cs` are in the PR of the folder that receives the split-off types |
 | T10 | 4.4: `Games/` becomes the running game, with U6 first as its own PR | L4 | T9 | Parser rename as its own commit |
 | T11a to T11c | 4.5: one PR per flavor: HGSS, RS, DPPt | L5 | T10, T6 | HGSS event rename as its own commit; docs and guide pages that name the six classes |
@@ -139,3 +139,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: first draft, after Phase 2 merged to `main` in PR 1042.
 - 2026-12-14: the plan session's review of `eb979aad`: yes to the shape and order; its conditions on the R19 relabel, the reviewer checks for renamed keys and stored documents, the T16 and T17 plan contents, the EF fallback, three added scenarios and the gap list written in. T19 held for the owner.
 - 2026-12-14: T6 (U8) moved behind T10, found at planning: before `IBot` sits in `Games/` the move would add a legacy line. A comment that moves with its method moves its R17 count by a named hand edit, sum unchanged.
+- 2026-12-14: U3 folded into T8, with the `GraphService` and `BoulderData` move, found at planning: alone it adds four legacy lines.
