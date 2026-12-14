@@ -70,7 +70,6 @@ namespace ShinyBotHunter.BotEvents
                         }
                         else
                         {
-                            // probably don't need this. will be expected on a cancellation.
                             logger.LogInformation("ERROR: Cannot read pokemon data on starter data.");
                         }
                     }
@@ -96,11 +95,9 @@ namespace ShinyBotHunter.BotEvents
                     bot.Tap("Right");
                     await Task.Delay(2000);
                 }
-                // run save game macro
                 bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, "SaveStarter"));
                 await bot.WaitForMacroAsync();
                 await bot.FlushSave();
-                // Pass successful shiny to producer-consumer queue
                 await this.encounterService.AddCaughtPokemonAsync(shinyPokemon);
                 await Task.Delay(10000);//10second safety margin to save game before closing emulator.
 

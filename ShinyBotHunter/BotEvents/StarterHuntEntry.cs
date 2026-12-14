@@ -6,20 +6,12 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// One hunt: which ROM to play, which starter to take, what to file encounters under, and
-    /// whether only a female counts -- per entry, since breeding plans differ per starter.
-    /// PhaseName is the milestone the entry's encounters and done record go under: the hunt's on
-    /// Ruby and Sapphire, the entry's own on Diamond, Pearl and Platinum. The three names are null
-    /// on Ruby and Sapphire; on Diamond, Pearl and Platinum TrainerGender is "Boy" or "Girl".
-    /// </summary>
+    // PhaseName is the hunt's milestone on Ruby and Sapphire, the entry's own on Diamond, Pearl and Platinum. The three
+    // names are null on Ruby and Sapphire; on Diamond, Pearl and Platinum TrainerGender is "Boy" or "Girl".
     public record StarterHuntEntry(string RomHandle, string Starter, string RecordingName, bool RequireFemale, string PhaseName,
         string? TrainerName = null, string? TrainerGender = null, string? RivalName = null)
     {
-        /// <summary>
-        /// The entry a starter box asks for, or an ArgumentException with the one sentence Start
-        /// refuses it with. The box's game and starter are already checked present and its ROM found.
-        /// </summary>
+        // Throws an ArgumentException with Start's refusal; the box's game and starter are already checked present.
         internal static StarterHuntEntry From(NewEventLegArguments box, RomInfo rom, string? huntMilestone, StarterHuntConfig config,
             Func<string, string?> locationOf, GameProfile profile, PokemonMetadataService metadata)
         {
