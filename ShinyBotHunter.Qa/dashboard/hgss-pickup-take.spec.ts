@@ -1,13 +1,12 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir, runMacro,
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle, type PartySlot
 } from './driver'
-import { backendLines, backendLog, CRASHED, Y_ADDR } from './headbutt'
+import { CRASHED, Y_ADDR } from './headbutt'
 import {
   ABILITY_PICKUP, fillPickupForm, parseHeld, parseTook, parseTrip, pickupHolders, PICKUP_STOP, PICKUP_TRIP, readPartyRam
 } from './pickup'
@@ -19,14 +18,6 @@ const LEAD_NAME = 'Typhlosion'
 const PICKUP_SLOTS = [2, 3, 4, 5, 6]
 const MINUTE = 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 const namesAndLevels = (party: PartySlot[]): string[] => party.map((p) => `${p.slot} ${p.name} Lv ${p.level}`)
 
 test('HGSS Pickup with five items in hand: the first visit, before any encounter, takes all five in slot order, cancel', async () => {

@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, repoDir, runDir,
-  shotAll, startBackend, step, stopBackend, windowByTitle
+  backendLines, dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, psql, repoDir, runDir,
+  settings, sha256, shotAll, sleep, startBackend, step, stopBackend, windowByTitle
 } from './driver'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
@@ -16,16 +15,12 @@ const RESULT_SAVE = path.join(SAVERAM, `${ROM}-WISHMKR.SaveRAM`)
 // Beside the main checkout, found through git so a worktree resolves it too.
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())
 const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'rs', 'qa-jirachi.SaveRAM')
-const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
 const ACTION = 'Wishmaker Jirachi Hunt'
 const PHASE = 'Jirachi'
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const CYCLE_LIMIT_MS = 300 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
 // --- Gen 3 sections: 14 of 0x1000 per block; footer id 0xFF4, checksum 0xFF6, signature 0xFF8, counter 0xFFC ---
@@ -52,24 +47,6 @@ function liveBlockComplete(save: Buffer): boolean {
   return sections(save, live).every((s) => s.valid)
 }
 
-// --- Postgres through psql, with the backend's own connection string; its values are never logged ---
-function pgEnv(): NodeJS.ProcessEnv {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const prefix = 'ConnectionStrings:DefaultConnection = '
-  const line = secrets.split(/\r?\n/).find((l) => l.startsWith(prefix))
-  if (!line) throw new Error('no ConnectionStrings:DefaultConnection in the backend user secrets')
-  const parts = Object.fromEntries(line.slice(prefix.length).split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-    PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-  }
-}
-function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const res = spawnSync(PSQL, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
-}
 const jirachiQuery = (since: string): string =>
   `SELECT "PID","Timestamp","IsShiny" FROM encounters WHERE "Species"=385 AND "Milestone"='${PHASE}' AND "Timestamp" >= '${since}' ORDER BY "Timestamp"`
 // psql prints timestamptz under PGTZ=UTC as "2026-10-25 13:34:29.123+00".
@@ -83,7 +60,7 @@ test('RS Wishmaker Jirachi through the dashboard: one hour of cycles, cancel dur
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Install the pristine hunt save; the backup, the result save and BizHawk's .bak of it left by an earlier run are QA artefacts.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE + '.bak']) {
@@ -125,7 +102,7 @@ test('RS Wishmaker Jirachi through the dashboard: one hour of cycles, cancel dur
     // 4. The hour: fail at once on a crashed event; report progress every 30 s and a screenshot every 15 min.
     let shot = 1
     while (Date.now() < startedAt + HOUR) {
-      await admin.waitForTimeout(30_000)
+      await sleep(30_000)
       expect(backendLines(/\[BotService\] Event '.*' crashed/), 'the event crashed; see backend.log').toEqual([])
       const last = backendLines(/\[Wishmaker\] predicted/).at(-1) ?? 'none yet'
       step(`${psql(pg, jirachiQuery(runStart)).length} Jirachi rows; last: ${last.trim()}`)

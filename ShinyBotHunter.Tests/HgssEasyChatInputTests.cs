@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Service.Pointers;
@@ -18,7 +20,7 @@ namespace ShinyBotHunter.Tests
         public async Task KlutzInStatusFromTheFirstSlot()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -30,7 +32,7 @@ namespace ShinyBotHunter.Tests
         public async Task TeacherInLifestyleMovesRightToTheSecondSlot()
         {
             FakeEasyChatApp app = new(grid: Status);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(1, Teacher, CancellationToken.None);
 
@@ -42,7 +44,7 @@ namespace ShinyBotHunter.Tests
         public async Task SteadfastWithTheGridAlreadyOnStatus()
         {
             FakeEasyChatApp app = new(grid: Status);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(1, Steadfast, CancellationToken.None);
 
@@ -54,7 +56,7 @@ namespace ShinyBotHunter.Tests
         public async Task MissingWordStopsWithTheWord()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, 999, CancellationToken.None));
@@ -68,7 +70,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["Down"] = 1;
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
             Assert.Equal("A Down Down Right A R R R R R Down Down Right A".Split(' '), app.Presses);
@@ -85,7 +87,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["A"] = int.MaxValue;
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, Klutz, CancellationToken.None));
@@ -99,7 +101,7 @@ namespace ShinyBotHunter.Tests
         public async Task PressWaitsUntilTheAppIsIdle()
         {
             FakeEasyChatApp app = new(grid: 0) { TransitionReads = 10 };
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -108,27 +110,39 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Klutz, app.Words[0]);
         }
 
-        // #262's failed run: the grid A landed and the list took longer than the old 1.5 s gate, which pressed A again.
-        // 50 reads outlast that gate (at most about 45 polls of 33 ms) and stay inside the 3 s transition timeout even
-        // with each poll stretched to Windows' 15.6 ms timer ticks (50 x 47 ms = 2.35 s).
+        // The list opens 2 s after the A by the fake's clock: past the 1 s gate, which the step byte passes on its
+        // first read, inside the 3 s transition, which reads before checking its clock, so no scheduler stall matters.
         [Fact]
         public async Task LateScreenChangeIsNotPressedAgain()
         {
-            FakeEasyChatApp app = new(grid: 0) { ListOpenReads = 50 };
-            HgssEasyChatInput input = new(app, app, Table);
+            FakeEasyChatApp app = new(grid: 0) { ListOpensAfter = TimeSpan.FromSeconds(2) };
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
             Assert.Equal("A Down Right A R R R R R Down Down Right A".Split(' '), app.Presses);
             Assert.Equal(0, app.Ignored);
             Assert.Equal(Klutz, app.Words[0]);
+        }
+
+        [Fact]
+        public async Task TransitionThatNeverEndsStopsAfterThreeSeconds()
+        {
+            FakeEasyChatApp app = new(grid: 0) { TransitionReads = int.MaxValue };
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => input.EnterAsync(0, Klutz, CancellationToken.None));
+
+            Assert.Contains("A: the app did not take input within 3 s", ex.Message);
+            Assert.Equal(new[] { "A" }, app.Presses);
         }
 
         [Fact]
         public async Task DroppedGridAIsPressedAgainOnce()
         {
             FakeEasyChatApp app = new(grid: 0) { GridADrops = 1 };
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -140,7 +154,7 @@ namespace ShinyBotHunter.Tests
         public async Task WrongWordInTheSlotStops()
         {
             FakeEasyChatApp app = new(grid: 0) { WrongWord = 1234 };
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, Klutz, CancellationToken.None));
@@ -152,7 +166,7 @@ namespace ShinyBotHunter.Tests
         public async Task ConfirmPressesDownThenYesAndTheAppCloses()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.ConfirmAsync(CancellationToken.None);
 
@@ -165,7 +179,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["A"] = 1;
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.ConfirmAsync(CancellationToken.None);
 
@@ -177,7 +191,7 @@ namespace ShinyBotHunter.Tests
         public async Task FirstPressWaitsForTheOpeningHandler()
         {
             FakeEasyChatApp app = new(grid: 0, opening: true);
-            HgssEasyChatInput input = new(app, app, Table);
+            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
             using CancellationTokenSource cts = new(300);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => input.EnterAsync(0, Klutz, cts.Token));
@@ -185,10 +199,8 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(app.Presses);
         }
 
-        // The easy-chat app as the research doc describes it, over placed memory, with the read count as its clock.
-        // An A writes its step (slots 4, grid 1, list 3; Confirm 1, then the question at + 0x2C) when pressed, and the
-        // screen changes a number of reads later, as the game's graphics tasks end. While the step is not 0, or a
-        // handler other than the question reading input is at + 0x2C, the game ignores every press (counted).
+        // The easy-chat app over placed memory; its clock is the read count, a late list's wall time. An A writes its
+        // step (slots 4, grid 1, list 3; Confirm 1); a press is taken at step 0, + 0x2C empty, or at question step 1.
         private sealed class FakeEasyChatApp : ICommandClient, IMemoryClient
         {
             private const uint Fs = 0x02100000;
@@ -203,7 +215,7 @@ namespace ShinyBotHunter.Tests
             public ushort[] Words { get; } = { 0xFFFF, 0xFFFF };
             public ushort? WrongWord { get; init; }
             public int TransitionReads { get; init; } = 2;
-            public int? ListOpenReads { get; init; }
+            public TimeSpan? ListOpensAfter { get; init; }
             public int GridADrops { get; set; }
             public int Ignored { get; private set; }
             public bool Open { get; private set; }
@@ -211,6 +223,7 @@ namespace ShinyBotHunter.Tests
             private readonly FakeMemoryClient memory = new();
             private readonly Queue<(int Reads, Action Apply)> pending = new();
             private int readsLeft;
+            private Stopwatch? listClock;
             private readonly int startGrid;
             private readonly bool startOpening;
             private readonly int[] counts = new int[12];
@@ -268,7 +281,7 @@ namespace ShinyBotHunter.Tests
             // One read is one tick of the app: the pending change at the head of the queue comes one read closer.
             public Task<ChainBlockResult[]> ReadChainBlocksAsync(IReadOnlyList<ChainBlockRequest> blocks, int retryFrames = 0, CancellationToken ct = default)
             {
-                if (pending.Count > 0 && --readsLeft <= 0)
+                if (pending.Count > 0 && (listClock == null || listClock.Elapsed >= ListOpensAfter) && --readsLeft <= 0)
                 {
                     pending.Dequeue().Apply();
                     if (pending.Count > 0) readsLeft = pending.Peek().Reads;
@@ -338,8 +351,10 @@ namespace ShinyBotHunter.Tests
                 else if (button == "A")
                 {
                     step = 1;
-                    Then(ListOpenReads ?? TransitionReads, () =>
+                    if (ListOpensAfter != null) listClock = Stopwatch.StartNew();
+                    Then(ListOpensAfter == null ? TransitionReads : 1, () =>
                     {
+                        listClock = null;
                         screen = Table.EasyChatListScreen;
                         step = 0;
                         scroll = listRow = listColumn = 0;

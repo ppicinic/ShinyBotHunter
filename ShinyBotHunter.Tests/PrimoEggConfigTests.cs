@@ -1,12 +1,9 @@
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The shipped Primo egg config is coherent, and validation rejects what would fail a cycle later.
-    /// </summary>
+    // The shipped Primo egg config is coherent, and validation rejects what would fail a cycle later.
     [Collection("macro-registry")]
     public class PrimoEggConfigTests
     {

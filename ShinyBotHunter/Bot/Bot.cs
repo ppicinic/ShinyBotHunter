@@ -17,8 +17,10 @@ namespace ShinyBotHunter.Bot
         private readonly IOverworldReader? overworld;
         private readonly IGameStateReader? state;
         private GameContext? context;
-        public Bot(ILauncher launcher, ICommandClient commandClient, IMemoryClient memoryClient, GameProfile profile, IPointerService addresses, GameContext? context = null)
+        private readonly ILogger<Bot> logger;
+        public Bot(ILauncher launcher, ICommandClient commandClient, IMemoryClient memoryClient, GameProfile profile, IPointerService addresses, ILogger<Bot> logger, GameContext? context = null)
         {
+            this.logger = logger;
             this.launcher = launcher;
             this.commandClient = commandClient;
             this.memoryClient = memoryClient;
@@ -52,12 +54,13 @@ namespace ShinyBotHunter.Bot
         {
             try
             {
-                await FlushSave(); // we force save cause we can't trust Window Server to close properly.
+                // Forced: EmuHawk is not trusted to save when its window closes.
+                await FlushSave();
             }
             catch (Exception ex)
             {
                 // Logged, not rethrown: the launcher below must still close EmuHawk.
-                Console.WriteLine($"[Bot] Final save flush failed for {GameFileName}, disposing anyway: {ex}");
+                logger.LogWarning(ex, "[Bot] Final save flush failed for {Handle}, disposing anyway: ", GameFileName);
             }
             try
             {
@@ -98,15 +101,8 @@ namespace ShinyBotHunter.Bot
             await VerifyLoadedGameAsync();
         }
 
-        /// <summary>
-        /// Confirms the core is running the ROM we launched, by reading the game code back out of
-        /// emulator memory. The file header says what is on disk; only this says what actually loaded.
-        ///
-        /// A mismatch throws, because the alternative is a bot reading a wrong game's memory map and
-        /// persisting believable garbage. A read that comes back as non-ASCII is treated as "this
-        /// console's runtime header is not reachable through the default memory domain" and only
-        /// warns — that is a capability gap, not evidence of a wrong game.
-        /// </summary>
+        // A game-code mismatch throws: a wrong game's memory map would persist believable garbage. A non-ASCII
+        // read only means this core's runtime header is not in the default memory domain, so it does not throw.
         private async Task VerifyLoadedGameAsync()
         {
             if (context?.Rom is null) return;
@@ -119,16 +115,16 @@ namespace ShinyBotHunter.Bot
                 byte[] raw = await this.memoryClient.ReadBytesAsync(address, 4);
                 if (raw.Length != 4 || !raw.All(b => b >= 0x20 && b < 0x7F))
                 {
-                    Console.WriteLine(
-                        $"[{context.SourceGameName}] Runtime game-code check skipped: read at 0x{address:X8} " +
-                        $"returned non-ASCII bytes, so this core's header is not reachable via the default memory domain.");
+                    logger.LogInformation(
+                        "[{SourceGame}] Runtime game-code check skipped: read at 0x{Address:X8} " +
+                        "returned non-ASCII bytes, so this core's header is not reachable via the default memory domain.", context.SourceGameName, address);
                     return;
                 }
                 actual = Encoding.ASCII.GetString(raw);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
             {
-                Console.WriteLine($"[{context.SourceGameName}] Runtime game-code check skipped: {ex.Message}");
+                logger.LogWarning(ex, "[{SourceGame}] Runtime game-code check skipped.", context.SourceGameName);
                 return;
             }
 

@@ -1,17 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, dashboardState, sleep, step } from './driver'
 import {
   boxes, CLEARING, copyLeadToSlot2, expAt, failOnStops, PARTY_AFTER, switchLines, trainingRun, waitLine, writeSlot
 } from './rs-training'
-import { dashboardState, OVER, START } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { OVER, START } from './rs-wild'
+import { MINUTE } from './static'
 
 // rs-train-switch-target (#433, Q1c; spec QA table, FR-17 and FR-18). The battler as in rs-train-switch: the lead copied
 // to slot 2 at Lv 20; the benched Lv 7 trainee one short of Lv 8, the target. After the battle the orchestrator walks
 // home (Spin never left the start tile, so `already at start`) and the event is Complete.
 // T3b (#451): Train Type Switch, its SwitchSlot option 2 and No Target are chosen by rs-training.ts's startTraining.
 // Complete with No Target is approval answer 9.
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('rs-train-switch-target: Switch training ends at the target level, Lv 8, with Complete after the walk home', async () => {
   test.setTimeout(25 * MINUTE)

@@ -15,14 +15,13 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { launchDashboard, runDir, shotAll, step, stopBackend, windowByTitle } from './driver'
+import { launchDashboard, rest, runDir, shotAll, sleep, step, stopBackend, windowByTitle } from './driver'
 import {
   assertLocalStores, cardWindow, clockConfig, launchHgss, stageCopy, startWild as startHgss, subscribe, teardown, WILD, windowInfo
 } from './milestones'
 import { cancelEventAndBot, installPristine, keepAndRestore, launchRs, startWild as startRs } from './rs-wild'
-import { API, MINUTE, startFrame, type Frame } from './static'
+import { MINUTE, startFrame, type Frame } from './static'
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const HGSS = { game: 'HGSS', phase: 'Route 29', handle: 'HG-RW', window: 'QA RW HGSS' } as const
 const RS = { game: 'RS', phase: 'Route 101', handle: 'SA-Wild', window: 'QA RW RS' } as const
 type GameSet = typeof HGSS | typeof RS
@@ -48,12 +47,12 @@ type Subscriptions = {
 const readSubscriptions = (): Subscriptions | null => (fs.existsSync(SUBSCRIPTIONS) ? JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) : null)
 
 type Entry = { number: number; pokemon: Record<string, any> }
-/** The game set's REST list (the card's GET phaseinfo), newest first. Not milestones.ts phaseInfo, which logs every poll. */
+/** The game set's REST list (the card's GET phaseinfo), newest first. */
 async function latest(set: GameSet): Promise<Entry[]> {
   const route = `phaseinfo/${set.game}/${encodeURIComponent(set.phase)}/${encodeURIComponent(set.handle)}`
-  const res = await fetch(`${API}/${route}`)
-  if (!res.ok) throw new Error(`GET ${route} -> ${res.status}`)
-  return ((await res.json()) as { data: { latestEncounters: Entry[] } }).data.latestEncounters
+  const res = await rest('GET', route)
+  if (res.status !== 200) throw new Error(`GET ${route} -> ${res.status}`)
+  return (res.json as { data: { latestEncounters: Entry[] } }).data.latestEncounters
 }
 
 // A row as the card draws it: name, level, nature, shiny value and the six IVs (the running number is not shown).
@@ -343,7 +342,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     await adminVideo!.saveAs(path.join(runDir, 'admin.webm'))
     await Promise.all(firstVideos)
     step(`dashboard closed; admin.webm, recent-hgss-1.webm and recent-rs-1.webm saved; highest running number ${beforeClose}`)
-    const state = (await (await fetch(`${API}/bot/getDashboardState`)).json()) as Record<string, { eventState: string }>
+    const state = (await rest('GET', 'bot/getDashboardState')).json as Record<string, { eventState: string }>
     for (const pos of ['0', hgssPos]) {
       expect(['None', 'Waiting', 'no bot'], `the bot at position ${pos} while the dashboard is closed: ${JSON.stringify(state)}`)
         .not.toContain(state[pos]?.eventState ?? 'no bot')
@@ -407,8 +406,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
         const saved = readSubscriptions()
         if ((saved?.recentWindows ?? []).length > 0) {
           try {
-            const res = await fetch(`${API}/updateRecentEncounterWindows`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })
-            if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+            const res = await rest('POST', 'updateRecentEncounterWindows', [])
+            if (res.status !== 200) throw new Error(`${res.status} ${res.text}`)
             step('teardown: the named windows removed through the bot')
           } catch (e) {
             fs.writeFileSync(SUBSCRIPTIONS, JSON.stringify({ ...saved, recentWindows: [] }, null, 2))

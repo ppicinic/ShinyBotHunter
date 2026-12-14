@@ -6,10 +6,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Identity is read from ROM headers rather than filenames, so these build headers by hand and
-    /// give the files deliberately misleading names -- the point is that the name is not consulted.
-    /// </summary>
+    // Identity comes from ROM headers, not filenames, so the files get deliberately misleading names.
     public class RomInfoServiceTests : IDisposable
     {
         private readonly string dir;
@@ -165,7 +162,7 @@ namespace ShinyBotHunter.Tests
             WriteGba("game.gba", "AXVE", revision: 2);
             File.WriteAllText(Path.Combine(dir, "game.sav"), "save data");
 
-            // The old filename-based listing emitted a duplicate entry for each .sav beside a ROM.
+            // A .sav beside a ROM is not listed as a second entry.
             Assert.Single(Build().GetAll());
         }
     }

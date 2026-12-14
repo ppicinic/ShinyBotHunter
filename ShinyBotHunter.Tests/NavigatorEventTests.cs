@@ -1,15 +1,20 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
+using System.Diagnostics;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
-    // The press loop over scripted snapshots; values from pointer-discovery.md, "Field scripts". In the collection because
-    // the walk tests' MapService opens maps.bin without read sharing.
+    // Values from pointer-discovery.md, "Field scripts". In the collection because the walk tests' MapService opens
+    // maps.bin without read sharing.
     [Collection("macro-registry")]
     public class NavigatorEventTests
     {
@@ -30,7 +35,6 @@ namespace ShinyBotHunter.Tests
         private const string B = "T.B;W.20";
         private const string Yes = "W.5;T.A;W.20";
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -48,16 +52,14 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
-        // The press completes at once and is recorded.
         private static Task PressThrough(ScriptedReader reader, List<string> presses)
             => NavigatorEvent.PressThroughScriptAsync(reader, Table, macro =>
             {
                 presses.Add(macro);
                 return Task.CompletedTask;
-            }, "the script", Stale, CancellationToken.None);
+            }, "the script", Stale, NullLogger.Instance, CancellationToken.None);
 
-        // The Pokérus trace: greeting, touch menu hide, Yes/No, the nurse moves, message, the fade and the heal
-        // animation, the nurse moves, the closing and Pokérus boxes, touch menu show.
+        // The Pokerus heal trace (pointer-discovery.md): the last three boxes are the closing and Pokerus boxes.
         [Fact]
         public async Task HealPressesAUntilTheMenuThenOneYesThenB()
         {
@@ -77,7 +79,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task PoisonScriptPressesOnceAtTheArrow()
         {
-            ScriptedReader reader = new(Script(Printing, 2003, 0), Script(Printing, 2003, 0), Script(Printing, 2003, 2), Script(Printing, 2003), Free);
+            ScriptedReader reader = new(Script(Printing, 2003, 0), Script(Printing, 2003, 2), Script(Printing, 2003), Free);
 
             List<string> presses = [];
             await PressThrough(reader, presses);
@@ -109,7 +111,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([A, A], presses);
         }
 
-        // The #374 watcher: the scroll arrow pressed, and the next box already at its own arrow at the first read after.
         [Fact]
         public async Task NextBoxAtItsArrowConfirmsThePressAtOnce()
         {
@@ -164,7 +165,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task MenuAfterTheYesGetsB()
         {
-            ScriptedReader reader = new(Script(MenuChoice), Script(Movement), Script(MenuChoice), Free);
+            ScriptedReader reader = new(Script(MenuChoice), Script(Movement), Script(Movement), Script(MenuChoice), Free);
 
             List<string> presses = [];
             await PressThrough(reader, presses);
@@ -172,7 +173,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Yes, B], presses);
         }
 
-        // An A pressed at the greeting lands on the menu between reads: the heal animation says Yes was given.
         [Fact]
         public async Task HealAnimationMarksTheYesWhenTheMenuWasMissed()
         {
@@ -196,8 +196,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Script(Movement), e.Last);
         }
 
-        // The headbutt trace (research/headbutt.md): the question, touch menu hide, Yes/No, "used Headbutt.", the swap's
-        // natives and tasks, then the encounter task and the screen leaving the field.
+        // The headbutt trace (research/headbutt.md): the question, touch menu hide, Yes/No, "used Headbutt.", the
+        // swap's natives and tasks, then the encounter task and the screen leaving the field.
         private static GameSnapshot[] HeadbuttScript(GameSnapshot end) =>
         [
             .. Box(10014), Script(TouchMenuHide, 10014), Script(MenuChoice, 10014), .. Box(10014),
@@ -210,7 +210,7 @@ namespace ShinyBotHunter.Tests
             {
                 presses.Add(macro);
                 return Task.CompletedTask;
-            }, "the headbutt script", Stale, CancellationToken.None, HeadbuttEncounterEvent.LeftTheScript);
+            }, "the headbutt script", Stale, NullLogger.Instance, CancellationToken.None, HeadbuttEncounterEvent.LeftTheScript);
 
         [Fact]
         public async Task HeadbuttLoopEndsOnTheBattleScreen()
@@ -283,13 +283,13 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(Script(null, 9), Script(SlideIn, 9), Script(SlideIn, 9), Script(null, 9), Script(SignWait, 9));
 
-            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, CancellationToken.None);
+            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Script(SignWait, 9), end);
         }
 
-        // Youngster Joey's challenge on Route 30 (docs/research/milestone-builder.md, "HeartGold and SoulSilver: a trainer's
-        // challenge during a navigator walk", R2): the approach script with its first native, with none, printing, at the arrow.
+        // Youngster Joey's challenge on Route 30 (milestone-builder.md, "HeartGold and SoulSilver: a trainer's
+        // challenge during a navigator walk"): the approach script: its first native, no native, printing, the arrow.
         private const int TrainerApproach = 3739;
         private static readonly GameSnapshot ChallengeStep = Script(0x02046D41, TrainerApproach);
         private static readonly GameSnapshot ChallengeQuiet = Script(null, TrainerApproach);
@@ -321,19 +321,18 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(ChallengeStep, ChallengeQuiet, ChallengeArrow);
 
-            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, CancellationToken.None);
+            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(ChallengeStep, end);
         }
 
-        // The door trace: no script, never the script task.
         [Fact]
         public async Task HeldWatchEndsOnTheFreeFieldThroughAWarp()
         {
             ScriptedReader reader = new(
                 ChildTask(FadeTask), new GameSnapshot(GameScreen.Transitioning, null, null, null, null), ChildTask(FadeTask), Free);
 
-            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, CancellationToken.None);
+            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Free, end);
         }
@@ -343,13 +342,13 @@ namespace ShinyBotHunter.Tests
             {
                 presses.Add(macro);
                 return Task.CompletedTask;
-            }, Stale, CancellationToken.None);
+            }, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task BoardIsClosedWithOneBAtTheWaitNative()
         {
             ScriptedReader reader = new(
-                Script(null), Script(SlideIn), Script(SlideIn), Script(null), Script(SignWait), Script(null), Script(WaitStd), Script(null), Free);
+                Script(null), Script(SlideIn), Script(null), Script(SignWait), Script(null), Script(WaitStd), Script(null), Free);
 
             List<string> presses = [];
             await CloseSign(reader, presses);
@@ -361,7 +360,7 @@ namespace ShinyBotHunter.Tests
         public async Task TextSignGetsOneBAtItsArrowThenOneAtTheWait()
         {
             ScriptedReader reader = new(
-                Script(SlideIn), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 2, 0x022A7966),
+                Script(SlideIn), Script(SignPrinting, 10, 0), Script(SignPrinting, 10, 2, 0x022A7966),
                 Script(SignPrinting, 10), Script(SignWait, 10), Script(null, 10), Free);
 
             List<string> presses = [];
@@ -407,7 +406,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void StuckTilePenaltyAddsToTheTileItIsGiven()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
 
             int first = NavigatorEvent.AddStuckTilePenalty(state, 73, 488, 264);
             int second = NavigatorEvent.AddStuckTilePenalty(state, 73, 488, 264);
@@ -418,7 +417,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([(488, 264)], state.TilePenalties[73].Keys);
         }
 
-        // The player on a live map at a tile, as the HGSS overworld reader reads it; the anchor's target is any value.
         private static HgssOverworldReader StandingOn(int mapId, int x, int y)
         {
             const uint anchorTarget = 0x02300000;
@@ -435,7 +433,7 @@ namespace ShinyBotHunter.Tests
             {
                 presses.Add(macro);
                 return Task.CompletedTask;
-            }, [97], 1, 7, Stale, CancellationToken.None);
+            }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task DoorWaitNamesTheNextNodesMap()
@@ -458,13 +456,24 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["W.60"], presses);
         }
 
-        // "Repel's effect wore off..." (docs/research/milestone-builder.md, "HeartGold: the message during a navigator walk").
+        [Fact]
+        public async Task StallOnAFreeFieldReturnsNullAfterTheStallTimeout()
+        {
+            FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
+            Stopwatch elapsed = Stopwatch.StartNew();
+
+            GameSnapshot? end = await NavigatorEvent.WaitForStallAsync(bot, NullLogger.Instance, CancellationToken.None);
+
+            Assert.Null(end);
+            Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");
+        }
+
+        // "Repel's effect wore off..." (milestone-builder.md, "HeartGold: the message during a navigator walk").
         private static readonly GameSnapshot RepelPrinting = Script(Printing, 2022, 0);
         private static readonly GameSnapshot RepelWaiting = Script(0x02041001, 2022);
         private static readonly GameSnapshot RepelTaken = new(GameScreen.Transitioning, null, null, null, null);
         private static readonly GameSnapshot Battle = new(GameScreen.BattleTurn, null, null, null, null);
 
-        // Each read asks the function; for a state that answers a press.
         private sealed class FuncReader(Func<GameSnapshot> read) : IGameStateReader
         {
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(read());
@@ -475,21 +484,21 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(ChildTask(FadeTask), RepelPrinting, RepelWaiting);
 
-            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, CancellationToken.None);
+            GameSnapshot end = await NavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(RepelPrinting, end);
         }
 
         private static Task CloseRepel(IGameStateReader reader, List<string> presses, TimeSpan confirm)
             => RunEncounterEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
-                CancellationToken.None);
+                NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task RepelMessageGetsOneAAtItsWaitAndNoneWhilePrinting()
         {
             List<string> presses = [];
 
-            await CloseRepel(new ScriptedReader(RepelPrinting, RepelPrinting, RepelWaiting, RepelTaken, Free), presses, TimeSpan.FromSeconds(1));
+            await CloseRepel(new ScriptedReader(RepelPrinting, RepelWaiting, RepelTaken, Free), presses, TimeSpan.FromSeconds(1));
 
             Assert.Equal([A], presses);
         }
@@ -588,15 +597,14 @@ namespace ShinyBotHunter.Tests
         private static string Segment(FakeBot bot, int fromX, int fromY, int toX, int toY)
             => bot.Profile.Pathfinding!.Pathfind(Route32, fromX, fromY, toX, toY, new Capability(), 0)!;
 
-        // Each segment macro moves the trainer to the next of tiles. The box comes up with the segment numbered boxWith: printing
-        // twice, then waiting until an A, then the freed environment, then the free field (or a battle once the next segment
-        // is sent, when BattleNext).
+        // Each segment macro moves the trainer to the next of tiles. On segment boxWith the box prints twice, waits
+        // for an A, then the freed environment, then the free field (with BattleNext, a battle after the next send).
         private sealed class RepelWalk((int X, int Y)[] tiles, FakeMemoryClient memory, int boxWith)
         {
             private enum Phase { Free, Box, Taken, After }
 
-            // No lock. The segment's racers read concurrently while a macro runs, and there they only advance boxReads, where a
-            // lost increment changes nothing; every other change is made by a press, which comes after the racers are cancelled.
+            // No lock: the racers read concurrently while a macro runs and only advance boxReads, where a lost
+            // increment changes nothing; every other change is made by a press, after the racers are cancelled.
             private Phase phase = Phase.Free;
             private int boxReads;
             private int segments;
@@ -643,7 +651,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = Route32Bot(memory, walk);
             GameState state = Returning(bot, (474, 294), (471, 292));
 
-            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([Segment(bot, 474, 294, 471, 292), A], walk.Presses);
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
@@ -659,15 +667,13 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = Route32Bot(memory, walk);
             GameState state = Returning(bot, (474, 294), (474, 292), (471, 292));
 
-            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([Segment(bot, 474, 294, 474, 292), A, Segment(bot, 474, 292, 471, 292)], walk.Presses);
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
             Assert.Empty(state.TilePenalties);
         }
 
-        // Nothing is pressed between the free field and the next segment, and a battle on its first step, while its macro is
-        // held, is that segment's battle.
         [Fact]
         public async Task BattleOnTheFirstStepAfterTheCloseIsTheWalksBattle()
         {
@@ -677,7 +683,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = Route32Bot(memory, walk, b => walk.Segments == 2 && b.Macros.Count == 0 ? new TaskCompletionSource().Task : Task.CompletedTask);
             GameState state = Returning(bot, (474, 294), (474, 292), (471, 292));
 
-            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([Segment(bot, 474, 294, 474, 292), A, Segment(bot, 474, 292, 471, 292)], walk.Presses);
             Assert.Equal(["clear"], bot.Macros);
@@ -685,8 +691,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, state.NavigationPathIndex);
         }
 
-        // A segment that ends on another map: the warp wait runs first and sees the transition, as the door QA scenarios
-        // assert, and the segment's end is read only after it, here with the Repel message up after the warp's W.60.
         [Fact]
         public async Task WarpWaitRunsBeforeTheSegmentEndCheck()
         {
@@ -694,14 +698,12 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             string? last = null;
             int fadeReads = 0, afterA = 0;
-            // Before the walk the free field; after the segment the door fade, then the free field; after the warp's W.60 the
-            // Repel message waiting; after the A the freed environment, then the free field.
             GameSnapshot Read() => last switch
             {
                 null => Free,
                 "W.60" => RepelWaiting,
                 A => afterA++ == 0 ? RepelTaken : Free,
-                _ => fadeReads++ < 3 ? ChildTask(FadeTask) : Free,
+                _ => fadeReads++ < 5 ? ChildTask(FadeTask) : Free,
             };
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
             FakeBot bot = new(Task.CompletedTask, hgss)
@@ -720,19 +722,10 @@ namespace ShinyBotHunter.Tests
                 },
             };
             GameState state = Returning(bot, (474, 294), (471, 292));
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<NavigatorEvent> log = new();
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
 
-            string[] lines = log.ToString().Split(Environment.NewLine);
+            string[] lines = log.Entries.Select(e => e.Message).ToArray();
             int warpSawTheFade = Array.FindIndex(lines, l => l.Contains("[Navigator] Warp to map 37: on map 37, ") && l.Contains("Screen = FieldTask"));
             int lastWarpLine = Array.FindLastIndex(lines, l => l.Contains("[Navigator] Warp to map 37: "));
             int firstEndLine = Array.FindIndex(lines, l => l.Contains("the field after the segment") || l.Contains("Repel message seen"));
@@ -742,8 +735,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
 
-        // The box comes up one tile into the segment while its macro is held: the macro is cleared, one A closes the box, and the
-        // segment is walked again from the tile the box came up on, with no tile penalty.
         [Fact]
         public async Task WalkRetriesTheSegmentFromTheTileAfterTheRepelMessage()
         {
@@ -753,7 +744,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = Route32Bot(memory, walk, b => b.Macros.Count > 0 ? Task.CompletedTask : new TaskCompletionSource().Task);
             GameState state = Returning(bot, (474, 294), (471, 292));
 
-            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([Segment(bot, 474, 294, 471, 292), A, Segment(bot, 474, 293, 471, 292)], walk.Presses);
             Assert.Equal(["clear"], bot.Macros);
@@ -761,14 +752,87 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
 
+        private sealed class HpStatusPidParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => new PokemonData
+            {
+                HP = BitConverter.ToUInt16(raw, 0),
+                MaxHP = BitConverter.ToUInt16(raw, 2),
+                Level = raw[4],
+                Status = raw[5],
+                PID = BitConverter.ToUInt32(raw, 6),
+            };
+        }
+
+        private static byte[] Member(ushort hp, byte status) => [.. BitConverter.GetBytes(hp), .. BitConverter.GetBytes((ushort)30), 10, status, .. BitConverter.GetBytes(1u)];
+
+        private sealed class PoisonWalk
+        {
+            private readonly FakeMemoryClient memory;
+            private int segments;
+            private int scriptReads;
+
+            public PoisonWalk(FakeMemoryClient memory)
+            {
+                this.memory = memory;
+                GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+                GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new HpStatusPidParser(), hgss.BattleParser,
+                    hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
+                    createNavigatorEvent: hgss.CreateNavigatorEvent);
+                Bot = new FakeBot(Task.CompletedTask, profile)
+                {
+                    State = new FuncReader(Read),
+                    Overworld = new HgssOverworldReader(memory, Table),
+                    Pressed = Pressed,
+                    MacroDone = HeldUntilTheClear,
+                    PartyBlocks = [Member(6, 0x08)],
+                };
+            }
+
+            public FakeBot Bot { get; }
+            public List<string> Presses { get; } = [];
+
+            private void Pressed(string macro)
+            {
+                Presses.Add(macro);
+                segments++;
+                if (segments == 1)
+                    Bot.PartyBlocks = [Member(1, 0)];
+                else
+                    MoveTo(memory, 474, 292);
+            }
+
+            private Task HeldUntilTheClear() => Bot.Macros.Count > 0 ? Task.CompletedTask : new TaskCompletionSource().Task;
+
+            private GameSnapshot Read()
+                => Bot.Macros.Count == 0 || segments > 1 || scriptReads++ > 0 ? Free : Script(null, Table.SurvivePoisoningScript);
+        }
+
+        [Fact]
+        public async Task WalkClearsAConfirmedPoisonEventThenWalksTheSegmentAgain()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            PoisonWalk walk = new(memory);
+            FakeBot bot = walk.Bot;
+            GameState state = Returning(bot, (474, 294), (474, 292));
+
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([Segment(bot, 474, 294, 474, 292), Segment(bot, 474, 294, 474, 292)], walk.Presses);
+            Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal(6, bot.PartyReads);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Equal(((short)474, (short)292), await bot.Overworld.GetPositionAsync(CancellationToken.None));
+        }
+
         private const string TrainerSentence = "A trainer battle started on R32.";
 
-        // Each segment macro moves the player to the next of tiles. From a segment numbered in challengeOn the approach script is
-        // up, one read with no native then the speech at its arrow, until the test says the trainer was beaten.
+        // Each segment macro moves the player to the next of tiles. From a segment in challengeOn the approach script
+        // is up: one read with no native, then the speech at its arrow, until the test sets Beaten.
         private sealed class TrainerWalk((int X, int Y)[] tiles, FakeMemoryClient memory, params int[] challengeOn)
         {
-            // No lock. The segment's racers read concurrently while a macro runs, and there they only advance challengeReads, where
-            // a lost increment changes nothing; segments and Beaten change on a press or in the test, after the racers are cancelled.
+            // No lock: the racers read concurrently while a macro runs and only advance challengeReads, where a lost
+            // increment changes nothing; segments and Beaten change on a press or in the test, after the racers cancel.
             private int segments;
             private int challengeReads;
 
@@ -805,25 +869,13 @@ namespace ShinyBotHunter.Tests
             return bot;
         }
 
-        // Runs the navigator with the console captured, and returns the log.
-        private static async Task<string> NavigateLogged(NavigatorEvent navigator, GameState state)
+        private static async Task<RecordingLogger<NavigatorEvent>> NavigateLogged(Func<string, Task> notifyStop, GameState state)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
-            return log.ToString();
+            RecordingLogger<NavigatorEvent> log = new();
+            await new NavigatorEvent(new PokemonStateReader(), notifyStop, log).ExecuteWithResultAsync(state, CancellationToken.None);
+            return log;
         }
 
-        // The challenge one tile into the segment while its macro is held: the clear is the only thing sent, the route is dropped,
-        // and Waiting goes over the leg with one message.
         [Fact]
         public async Task WalkStopsForATrainerMidSegmentPressingNothing()
         {
@@ -833,7 +885,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Returning(bot, (474, 294), (471, 292));
             List<string> sent = [];
 
-            string log = await NavigateLogged(new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }), state);
+            RecordingLogger<NavigatorEvent> log = await NavigateLogged(s => { sent.Add(s); return Task.CompletedTask; }, state);
 
             Assert.Equal([Segment(bot, 474, 294, 471, 292)], walk.Presses);
             Assert.Equal(["clear"], bot.Macros);
@@ -842,10 +894,9 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.NavigationPath);
             Assert.Empty(state.TilePenalties);
             Assert.Equal([TrainerSentence], sent);
-            Assert.Contains($"[Navigator] stopped: {TrainerSentence} (474, 293), {ChallengeArrow}", log);
+            Assert.Contains((LogLevel.Warning, $"[Navigator] stopped: {TrainerSentence} (474, 293), {ChallengeArrow}"), log.Entries.Select(e => (e.Level, e.Message)));
         }
 
-        // The macro answers done with the approach script already up (R4): the segment end reads it, and nothing is sent at all.
         [Fact]
         public async Task WalkStopsForATrainerOnTheSegmentsLastStep()
         {
@@ -855,7 +906,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Returning(bot, (474, 294), (471, 292));
             List<string> sent = [];
 
-            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([Segment(bot, 474, 294, 471, 292)], walk.Presses);
             Assert.Empty(bot.Macros);
@@ -876,14 +927,13 @@ namespace ShinyBotHunter.Tests
             state.SwapState(EventState.GoToPokemonCenter);
             List<string> sent = [];
 
-            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal([EventState.Waiting, EventState.GoToPokemonCenter], state.State);
             Assert.Null(state.NavigationPath);
             Assert.Equal([TrainerSentence], sent);
         }
 
-        // The operator won and pressed Resume: the field is free, so the leg comes back with no route, to be planned from the tile.
         [Fact]
         public async Task ResumeAfterAWalkTrainerStopHandsBackTheLegUnplanned()
         {
@@ -891,18 +941,17 @@ namespace ShinyBotHunter.Tests
             TrainerWalk walk = new([(474, 294), (471, 292)], memory, 1);
             FakeBot bot = TrainerBot(memory, walk);
             GameState state = Returning(bot, (474, 294), (471, 292));
-            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
             walk.Beaten = true;
             state.SwapState(EventState.Resume);
 
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([EventState.ReturnToStart], state.State);
             Assert.Null(state.NavigationPath);
             Assert.False(state.StoppedForTrainer);
         }
 
-        // Resume pressed with the speech still at its arrow parks again, and sends nothing more.
         [Fact]
         public async Task ResumeDuringTheSpeechParksAgainWithNoSecondMessage()
         {
@@ -911,10 +960,10 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = TrainerBot(memory, walk);
             GameState state = Returning(bot, (474, 294), (471, 292));
             List<string> sent = [];
-            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new NavigatorEvent(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }, NullLogger<NavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
             state.SwapState(EventState.Resume);
 
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
             Assert.True(state.StoppedForTrainer);
@@ -923,8 +972,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([TrainerSentence], sent);
         }
 
-        // After a win and Resume, a second trainer on the same walk is a stop of its own with its own message. The test's graph is
-        // empty, so the route the leg plans at Resume is set as the planner would give it.
+        // The test's graph is empty, so the route the leg plans at Resume is set as the planner would give it.
         [Fact]
         public async Task SecondTrainerAfterResumeIsANewStopWithItsOwnMessage()
         {
@@ -933,11 +981,11 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = TrainerBot(memory, walk);
             GameState state = Returning(bot, (474, 294), (474, 292), (471, 292));
             List<string> sent = [];
-            NavigatorEvent navigator = new(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; });
+            NavigatorEvent navigator = new(new PokemonStateReader(), s => { sent.Add(s); return Task.CompletedTask; }, NullLogger<NavigatorEvent>.Instance);
             await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
             walk.Beaten = true;
             state.SwapState(EventState.Resume);
-            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, CancellationToken.None);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
             state.NavigationPath = [new NodePoint { Node = new Node { MapId = Route32, X = 474, Y = 292 } }, new NodePoint { Node = new Node { MapId = Route32, X = 471, Y = 292 } }];
 
             await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -956,11 +1004,13 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = TrainerBot(memory, walk);
             GameState state = Returning(bot, (474, 294), (471, 292));
 
-            string log = await NavigateLogged(new NavigatorEvent(new PokemonStateReader(), _ => throw new InvalidOperationException("the queue is closed")), state);
+            RecordingLogger<NavigatorEvent> log = await NavigateLogged(_ => throw new ChannelClosedException("the queue is closed"), state);
 
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
             Assert.True(state.StoppedForTrainer);
-            Assert.Contains($"[Navigator] The trainer stop's message was not sent: {TrainerSentence}{Environment.NewLine}System.InvalidOperationException: the queue is closed", log);
+            var notSent = Assert.Single(log.Entries, e => e.Message == $"[Navigator] The trainer stop's message was not sent: {TrainerSentence}");
+            Assert.Equal(LogLevel.Warning, notSent.Level);
+            Assert.Equal("the queue is closed", Assert.IsType<ChannelClosedException>(notSent.Exception).Message);
         }
     }
 }

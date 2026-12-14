@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -32,7 +33,6 @@ namespace ShinyBotHunter.Tests
         private static GameSnapshot Hatch(uint? native, int? printer = null) =>
             new(GameScreen.FieldTask, null, Table.HatchEggScript, null, RunScripts, native, TextPrinter: printer);
 
-        // One read of the game: the snapshot, the overlay and cursor chains, and the day care step counter.
         private sealed record Frame(GameSnapshot Snapshot, ChainBlockResult Overlay, ChainBlockResult Cursor, byte Counter = 0);
 
         private static Frame Field(GameSnapshot snapshot, byte counter = 0) => new(snapshot, NullPointer, NullPointer, counter);
@@ -101,13 +101,13 @@ namespace ShinyBotHunter.Tests
                 Pressed = game.Press,
                 PartyBlocks = party ?? [Block(0x12345678, false), Block(EggPid, false)],
             };
-            return (new HgssEggHatch(bot, Table, new PokemonStateReader(), Stale), bot);
+            return (new HgssEggHatch(bot, Table, new PokemonStateReader(), Stale, NullLogger<HgssEggHatch>.Instance), bot);
         }
 
         private static Frame[] WaitingAtOh() => [Field(Hatch(Printing, 0)), Field(Hatch(Printing, 2)), Field(Hatch(Table.WaitABPressNative))];
 
         private static Frame[] AppUntilCursor(byte cursor) =>
-            [Field(Fading), Field(Fading), App(NullPointer), App(NullPointer), App(NullPointer), App(Ok(cursor))];
+            [Field(Fading), Field(Fading), App(NullPointer), App(NullPointer), App(Ok(cursor))];
 
         private static Frame[] Closing() => [App(NullPointer), Field(Fading), Field(Fading), Field(Hatch(null)), Field(Free)];
 
@@ -154,7 +154,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task DownWaitsForAValidMenuPointerAndCursor()
         {
-            Frame[] opening = [App(NullPointer), App(OutOfRange), App(Ok(0)), App(Ok(0)), App(Ok(1))];
+            Frame[] opening = [App(NullPointer), App(OutOfRange), App(Ok(0)), App(Ok(1))];
             FakeHatchGame game = new(WaitingAtOh(), opening, [App(Ok(2))], Closing());
             (HgssEggHatch hatch, _) = Build(game);
 

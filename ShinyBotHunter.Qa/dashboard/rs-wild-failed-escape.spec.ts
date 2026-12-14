@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readMemory, shotAll, step } from './driver'
+import { backendLog, readMemory, shotAll, step } from './driver'
 import {
   ADVANCE, cancelEventAndBot, CONFIRM, ESCAPE_FAILED, flashUnchanged, installPristine, launchRs, LEAD_SPEED, OVER, PRESS_LINE,
   removeCheats, startWild, teardown, TO_RUN, waitForLine, writeBytes
 } from './rs-wild'
-import { backendLog, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const CRITERION = '"a failed escape followed by another A on RUN with the cursor still 3"'

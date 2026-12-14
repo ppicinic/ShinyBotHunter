@@ -14,7 +14,7 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // The RS battle event over scripted snapshots and scripted chain reads; values from docs/research/rs-wild-encounter.md.
+    // Scripted snapshots and chain reads; their values are from docs/research/rs-wild-encounter.md.
     [Collection("macro-registry")]
     public class RsBattleEventTests
     {
@@ -36,18 +36,15 @@ namespace ShinyBotHunter.Tests
 
         private const ushort Wild = 0x0004;
 
-        // The trainer read's bytes, from docs/research/rs-navigation-and-training.md "A trainer's intro speech": the lock,
-        // the in-battle byte, the script status, the opponent and the event flags that are set. The player is on Route 102,
-        // map (0, 17).
+        // The trainer read's bytes (lock, in-battle byte, script status, opponent, event flags set), from
+        // rs-navigation-and-training.md "A trainer's intro speech". The player is on Route 102, map (0, 17).
         public sealed record TrainerBytes(byte Lock, byte InBattle, byte Status, ushort Opponent, params int[] FlagsSet);
 
         private static readonly TrainerBytes NoScriptRunning = new(1, 0, 2, 0);
         private const string Route102 = "A trainer battle started on Route102.";
 
-        // The committed RS maps, for the trainer sentence's map name.
         private static readonly Pathfinding.MapService Rs = new(Path.Combine(RepoPaths.AppProject, "Data", "RS"), withElevationAndEvents: true);
 
-        // Short for the tests that time out; Long for those whose snapshots repeat over a few polls on the way.
         private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(50);
         private static readonly TimeSpan Long = TimeSpan.FromSeconds(5);
 
@@ -67,8 +64,7 @@ namespace ShinyBotHunter.Tests
 
         private static string Confirm => Macro("BattleConfirm");
 
-        // BattleAdvance and BattleConfirm are the same text, so a press is named by its macro and the screen it was sent at.
-        // A on FIGHT is "Fight", A on RUN "Confirm", A on the move list "Move" and the slot.
+        // BattleAdvance and BattleConfirm are the same macro text, so a press is named by its macro and its screen.
         private static string Name(string macro, GameSnapshot at) => (macro, at.Screen) switch
         {
             ("H.A.2", GameScreen.BattleMessage) => "Advance",
@@ -77,7 +73,6 @@ namespace ShinyBotHunter.Tests
             ("H.Right.2", GameScreen.BattleMenu) => "Right",
             ("H.Down.2", GameScreen.BattleMenu) => "Down",
             ("H.Left.2", GameScreen.BattleMenu) => "Left",
-            // On the battle party list and its popup only with the fade off (the list taking keys).
             ("H.Down.2", GameScreen.OtherApp) when at.TaskFunction == PartyListTask && at.AppState == 0 => "PartyDown",
             ("H.A.2", GameScreen.OtherApp) when at.TaskFunction == PartyListTask && at.AppState == 0 => $"Slot{at.PartyMonIndex}",
             ("H.A.2", GameScreen.OtherApp) when at.TaskFunction == PartyPopupTask && at.AppState == 0 => "Shift",
@@ -90,16 +85,14 @@ namespace ShinyBotHunter.Tests
             ("H.A.2", GameScreen.BattleMoveLearnPrompt) when at.Question == 5 => "Yes",
             ("H.B.2", GameScreen.BattleMoveLearnPrompt) when at.Question == 5 => "No",
             ("H.A.2", GameScreen.BattleMoveLearnPrompt) when at.Question == 10 => "StopYes",
-            // On the forget-a-move screen only with its input task running and the fade off.
             ("H.Down.2", GameScreen.OtherApp) when at.TaskFunction == InputTask && at.AppState == 0 => "ForgetDown",
             ("H.A.2", GameScreen.OtherApp) when at.TaskFunction == InputTask && at.AppState == 0 => $"Forget{at.Prompt}",
-            // In the evolution scene: A at a text wait (named by data[0]), and the scene's own yes/no. B anywhere else in
-            // the scene falls through to the default name, which no expected press list holds.
+            // In the evolution scene: A at a text wait (named by data[0]) and the scene's own yes/no. Any other B there
+            // falls through to the default name, which no expected press list holds.
             ("H.A.2", GameScreen.Evolution) when at.Question is null && at.TextPrinter == 8 => $"SceneText{at.Prompt}",
             ("H.A.2", GameScreen.Evolution) when at.Question == 5 => "SceneYes",
             ("H.B.2", GameScreen.Evolution) when at.Question == 5 => "SceneNo",
             ("H.A.2", GameScreen.Evolution) when at.Question == 10 => "SceneStopYes",
-            // B at "Use next POKéMON?", the No.
             ("H.B.2", GameScreen.BattleScript) => "FleeNo",
             _ => $"{macro} at {at}",
         };
@@ -113,22 +106,18 @@ namespace ShinyBotHunter.Tests
         private const uint PartyListTask = 0x08095139;
         private const uint PartyPopupTask = 0x08095429;
 
-        // The party list as the reader gives it: under CB2_InitPartyMenu the task alone (switch research point 1); under
-        // CB2_PartyMenuMain the cursor and the fade. The popup the same with its function.
         private static GameSnapshot PartyInit() => new(GameScreen.OtherApp, null, null, null, PartyListTask);
 
         private static GameSnapshot Party(int cursor, int fade = 0) => new(GameScreen.OtherApp, null, null, null, PartyListTask, AppState: fade, PartyMonIndex: cursor);
 
         private static GameSnapshot Popup(int cursor, int fade = 0) => new(GameScreen.OtherApp, null, null, null, PartyPopupTask, AppState: fade, PartyMonIndex: cursor);
 
-        // "Use next POKéMON?" after the slot fainted, as the training reader gives it.
         private static GameSnapshot UseNext(int slot) => new(GameScreen.BattleScript, null, null, null, null, PartyMonIndex: slot);
 
         // The move prompt for the getter's slot: question 5 "Delete a move?", 10 "Stop learning?".
         private static GameSnapshot Prompt(int question, int getter = 0)
             => new(GameScreen.BattleMoveLearnPrompt, null, null, 1, null, PartyMonIndex: getter, Question: question);
 
-        // The forget-a-move screen: its cursor, the summary task running, the palette fade.
         private static GameSnapshot Forget(int cursor, uint? task = InputTask, int fade = 0)
             => new(GameScreen.OtherApp, null, null, cursor, task, AppState: fade);
 
@@ -143,23 +132,20 @@ namespace ShinyBotHunter.Tests
 
         private static GameSnapshot Menu(int cursor) => new(GameScreen.BattleMenu, null, null, cursor, null);
 
-        // The training reader's menu carries the battler's slot; its move list the move cursor.
         private static GameSnapshot TMenu(int cursor, int battler = 0) => new(GameScreen.BattleMenu, null, null, cursor, null, PartyMonIndex: battler);
 
         private static GameSnapshot MoveList(int cursor) => new(GameScreen.BattleMoveList, null, null, cursor, null);
 
-        // The level-up box's page for the getter's slot.
         private static GameSnapshot Box(int page, int getter = 0) => new(GameScreen.BattleExpPrompt, null, null, page, null, PartyMonIndex: getter);
 
-        // Serves each stage's snapshots in turn, the last repeating; every press moves to the next stage, so a test does not
-        // depend on how many polls a step makes. A press past the last stage throws, so a doubled press fails the test.
+        // Serves each stage's snapshots in turn, the last repeating; every press moves to the next stage, so a test
+        // does not depend on poll counts. A press past the last stage throws, so a doubled press fails the test.
         private sealed class PressedReader(params GameSnapshot[][] stages) : IGameStateReader
         {
             private Queue<GameSnapshot> queue = new(stages[0]);
 
             public int Stage { get; private set; }
 
-            // The snapshot last served.
             public GameSnapshot Last { get; private set; }
 
             public void Advance() => queue = new(stages[++Stage]);
@@ -171,8 +157,8 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // A party-sized Gen 3 record with the species, level, moves, PP, HP and Speed set. pid % 24 == 0 keeps the substructures in
-        // order; the key pid ^ otId is XORed over the twelve words. otId == pid is shiny (key 0, shiny value 0); otId 0 is not.
+        // A party-sized Gen 3 record. pid % 24 == 0 keeps the substructures in order; the key pid ^ otId is XORed over
+        // the twelve words. otId == pid is shiny (key 0, shiny value 0); otId 0 is not.
         private static byte[] Encode(uint pid, uint otId, ushort species, byte level, bool corrupt = false, ushort[]? moves = null,
             byte[]? pp = null, ushort hp = 0, ushort maxHp = 0, ushort speed = 0)
         {
@@ -213,10 +199,8 @@ namespace ShinyBotHunter.Tests
         private static byte[] Fighter(ushort hp = 25, byte[]? pp = null, uint pid = 0x60, ushort speed = 0)
             => Encode(pid, 0, Mudkip, 10, moves: MudkipMoves, pp: pp ?? [35, 40, 10, 15], hp: hp, maxHp: 25, speed: speed);
 
-        // Every move in these tests is a damaging one named by its id.
         private static PokemonMoveMetadata Damaging(int id) => new() { Id = id, Name = $"move{id}", DamageClass = "physical" };
 
-        // One battle: the bot, its state at BattleStart, and what it pressed, logged, alerted and read.
         private sealed class Battle
         {
             public required FakeBot Bot { get; init; }
@@ -225,33 +209,24 @@ namespace ShinyBotHunter.Tests
             public List<string> Presses { get; } = [];
             public List<PersistPokemonData> Logged { get; } = [];
             public List<PersistPokemonData> Alerted { get; } = [];
-            // The snapshot last served at each read of the wild Pokémon's record.
             public List<GameSnapshot> EnemyReads { get; } = [];
-            // PKHeX's verdict for every record analysed, and the records it was asked about.
             public LegalityResult Verdict { get; set; } = new(true, "legal");
             public List<byte[]> Analysed { get; } = [];
-            // The stop messages sent (trainer and run-failed), and every chain request made, in order, with the snapshot last
-            // served at each.
             public List<string> StopMessages { get; } = [];
             public List<IReadOnlyList<ChainBlockRequest>> Requests { get; } = [];
             public List<GameSnapshot> RequestsAt { get; } = [];
-            // From the reader's stage Stage on, the party records read as Records (a member fainting in the battle).
             public (int Stage, byte[][] Records)? PartyFrom { get; set; }
             // gBattleStruct->runTries by the reader's stage.
             public Func<int, byte> RunTries { get; set; } = _ => 0;
-            // The snapshot last served at each request that reads a party record.
             public List<GameSnapshot> RecordReadsAt { get; } = [];
-            // gBattlePartyCurrentOrder and the party menu's case byte by the reader's stage, by default the identity in the
-            // voluntary menu.
+            // gBattlePartyCurrentOrder and the party menu's case byte by stage; by default the identity, voluntary.
             public Func<int, byte[]> Order { get; set; } = _ => [0x01, 0x23, 0x45, 0x00];
-            // The training reader, null in Flee mode; the damage picker, the move collection and the new-move question, which
-            // throw unless a test sets them.
             public IGameStateReader? TrainingReader { get; set; }
             public Func<PokemonBattleState, int> PickMove { get; set; } = _ => throw new InvalidOperationException("pickMove called");
             public Func<int, PokemonMoveMetadata> MoveMetadata { get; set; } = _ => throw new InvalidOperationException("moveMetadata called");
             public Func<PokemonData, PokemonLevelUpMoveMetadata, Task<int>> DecideMove { get; set; } = (_, _) => throw new InvalidOperationException("decideMove called");
+            public RecordingLogger<RsBattleEvent> Logger { get; } = new();
 
-            // afterHandOff defaults to battleStart.
             public Task<string?> RunAsync(TimeSpan? battleStart = null, TimeSpan? stale = null, TimeSpan? checksum = null, TimeSpan? cursorWait = null,
                 CancellationToken ct = default)
                 => RsBattleEvent.RunAsync(State, new RsPointerService(), TrainingReader,
@@ -260,12 +235,9 @@ namespace ShinyBotHunter.Tests
                     s => { StopMessages.Add(s); return Task.CompletedTask; },
                     raw => { Analysed.Add(raw); return Verdict; },
                     PickMove, MoveMetadata, DecideMove,
-                    battleStart ?? Long, battleStart ?? Long, stale ?? Long, checksum ?? Long, cursorWait ?? Long, ct);
+                    battleStart ?? Long, battleStart ?? Long, stale ?? Long, checksum ?? Long, cursorWait ?? Long, Logger, ct);
         }
 
-        // The records come from the queue, the last repeating; the lead's HP by the reader's stage; the counter from its queue;
-        // the trainer read from trainer, by default a locked field with no script. In Battle mode reader is the training reader
-        // and fleeReader the bot's own, by default one past the entry at once.
         private static Battle Start(PressedReader reader, ITarget? target = null, ushort flags = Wild, byte[][]? enemies = null,
             Func<int, ushort>? leadHp = null, uint[]? counter = null, TrainerBytes? trainer = null,
             BattleMode mode = BattleMode.Flee, IGameStateReader? fleeReader = null, byte[][]? party = null,
@@ -276,9 +248,8 @@ namespace ShinyBotHunter.Tests
             Queue<uint> frames = new(counter ?? [1000]);
             TrainerBytes read = trainer ?? NoScriptRunning;
             Battle? battle = null;
-            // The records in party order; while a party task is up, in the menu's row order, record r being the Pokémon on row
-            // r (party slot nibble r of the order), as the game keeps them (research "A battler faints: the readings", round
-            // six, B).
+            // While a party task is up the game keeps the records in row order (research "A battler faints: the
+            // readings", round six, B).
             byte[][] Party()
             {
                 byte[][] slots = battle!.PartyFrom is { } from && reader.Stage >= from.Stage ? from.Records : partyRecords;
@@ -371,8 +342,6 @@ namespace ShinyBotHunter.Tests
                 },
                 Pressed = macro =>
                 {
-                    // A at the action menu only ever with the cursor on RUN, in Battle mode on FIGHT, and when switching on
-                    // POKéMON, in every test.
                     if (macro == Confirm && reader.Last.Screen == GameScreen.BattleMenu)
                     {
                         Assert.Contains(reader.Last.Prompt, mode != BattleMode.Battle ? [3]
@@ -393,10 +362,9 @@ namespace ShinyBotHunter.Tests
             return battle;
         }
 
-        // Every stage after a press opens with the snapshot the press was sent at, so only that press's confirm wait gets the
-        // event past it: a missing confirm shows as a doubled press in the exact press list.
+        // Every stage after a press opens with the snapshot the press was sent at, so only that press's confirm wait
+        // gets past it: a missing confirm shows as a doubled press in the exact press list.
 
-        // The spike's cycle: "Wild ... appeared!", the menu at FIGHT, the cursor on RUN, "Got away safely!", the free field.
         private static PressedReader Fled() => new(
             [Locked, Turn, Message()],
             [Message(), Turn, Menu(0)],
@@ -404,7 +372,6 @@ namespace ShinyBotHunter.Tests
             [Menu(3), Turn, Message(BattleOutcome.Fled)],
             [Message(BattleOutcome.Fled), Turn, Locked, Free]);
 
-        // One "Can't escape!" before getting away; the menu comes back with the cursor still on RUN.
         private static PressedReader FailedEscape() => new(
             [Locked, Turn, Message()],
             [Message(), Turn, Menu(0)],
@@ -420,7 +387,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("H.A.2", Macro("BattleAdvance"));
             Assert.Equal("H.Right.2;H.Down.2", Macro("BattleCursorToRun"));
             Assert.Equal("H.A.2", Macro("BattleConfirm"));
-            // FR-16: no one-frame tap.
+            // "T." is a one-frame tap.
             Assert.DoesNotContain("T.", Macro("BattleAdvance") + Macro("BattleCursorToRun") + Macro("BattleConfirm"));
         }
 
@@ -438,7 +405,6 @@ namespace ShinyBotHunter.Tests
             string? stop = await battle.RunAsync();
 
             Assert.Null(stop);
-            // Five presses: BattleCursorToRun is Right and Down.
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
             Assert.Equal(0x30u, Assert.Single(battle.Logged).PokemonData.PID);
@@ -485,7 +451,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task CursorReadAFrameEarly_GetsNoRepairPress()
         {
-            // The cursor reads 1 on the first poll after the macro and 3 on the next.
             Battle battle = Start(new PressedReader(
                 [Locked, Turn, Message()],
                 [Message(), Turn, Menu(0)],
@@ -493,7 +458,7 @@ namespace ShinyBotHunter.Tests
                 [Menu(3), Turn, Message(BattleOutcome.Fled)],
                 [Message(BattleOutcome.Fled), Turn, Free]));
 
-            string? stop = await battle.RunAsync(cursorWait: TimeSpan.FromSeconds(1));
+            string? stop = await battle.RunAsync(cursorWait: Long);
 
             Assert.Null(stop);
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
@@ -537,7 +502,6 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(RsBattleEvent.Fainted, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
-            // No A at the lost battle's message.
             Assert.Equal(["Advance", "ToRun", "Confirm"], battle.Presses);
         }
 
@@ -573,7 +537,6 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(RsBattleEvent.Trapped, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
-            // Twelve A on RUN, each after "Can't escape!" was answered; then the thirteenth menu stops.
             List<string> expected = ["Advance", "ToRun", "Confirm"];
             for (int i = 1; i < RsBattleEvent.MaxRunPresses; i++)
             {
@@ -583,7 +546,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, battle.Presses);
         }
 
-        // Safari (0x0084) and a battle with no wild bit keep today's stop.
+        // Safari (0x0084) and a battle with no wild bit stop.
         [Theory]
         [InlineData((ushort)(0x0080 | 0x0004))]
         [InlineData((ushort)0x0000)]
@@ -632,7 +595,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Route102], battle.StopMessages);
             Assert.Empty(battle.Alerted);
             Assert.Empty(battle.EnemyReads);
-            // One read on one frame: the one request with the script status holds every block the rule needs.
             IReadOnlyList<ChainBlockRequest> read = Assert.Single(battle.Requests, r => r.Any(b => b.Anchor == ScriptContextStatus));
             Assert.Equal([FieldControlsLock, InBattle, ScriptContextStatus, TrainerBattleOpponent, EventFlags, PlayerLocation], read.Select(b => b.Anchor));
             Assert.Equal(0x120, read.Single(b => b.Anchor == EventFlags).Length);
@@ -657,7 +619,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Start(new PressedReader([Locked]), trainer: read);
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync(battleStart: Short));
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync(battleStart: Short));
 
             Assert.Equal(RsBattleEvent.NotWild, stop);
             Assert.Contains($"[RsBattle] lock handed over: not a trainer (lock {read.Lock}, battle bit {read.InBattle >> 1}, "
@@ -681,7 +643,6 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(battle.StopMessages);
         }
 
-        // The battle type is the backstop: an operator's press at the speech before the hand-off.
         [Fact]
         public async Task TrainerBattleType_Backstop_SameSentenceOneMessage()
         {
@@ -697,7 +658,6 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(battle.EnemyReads);
         }
 
-        // FR-10: the sentence names the map by its internal name.
         [Theory]
         [InlineData((byte)0, (byte)17, "A trainer battle started on Route102.")]
         [InlineData((byte)0, (byte)16, "A trainer battle started on Route101.")]
@@ -706,7 +666,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(sentence, RsBattleEvent.TrainerSentence(Rs, group, number));
         }
 
-        // A wild battle that reaches the seek's battle screen makes no trainer read: the entry request is today's two blocks.
         [Fact]
         public async Task NormalWildBattle_MakesNoTrainerRead()
         {
@@ -786,18 +745,8 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Start(Fled(), target: new ShinyTarget(), enemies: [Shiny]);
             battle.Verdict = new(false, "PID-IV mismatch");
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            string? stop;
-            try
-            {
-                stop = await battle.RunAsync();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            string? stop = null;
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Null(stop);
             Assert.Equal(Shiny, Assert.Single(battle.Analysed));
@@ -807,17 +756,15 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(battle.Alerted);
             Assert.Null(battle.State.TargetPokemon);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
-            // Five presses: BattleCursorToRun is Right and Down.
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
-            Assert.Contains("[RsBattle] legality FAIL", log.ToString());
-            Assert.Contains("logged as not shiny", log.ToString());
-            Assert.Contains("PID-IV mismatch", log.ToString());
+            Assert.Contains("[RsBattle] legality FAIL", log);
+            Assert.Contains("logged as not shiny", log);
+            Assert.Contains("PID-IV mismatch", log);
         }
 
         [Fact]
         public async Task NotShiny_IsNeverAnalysed()
         {
-            // In the failed escape the menu comes twice.
             foreach (PressedReader reader in new[] { Fled(), FailedEscape() })
             {
                 Battle battle = Start(reader, enemies: [Plain]);
@@ -847,21 +794,11 @@ namespace ShinyBotHunter.Tests
         public async Task BattleFramesAreTheCounterDifference()
         {
             Battle battle = Start(Fled(), counter: [1000, 1692]);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await battle.RunAsync();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            string log = await CaptureAsync(battle, () => battle.RunAsync());
 
-            Assert.Contains("[RsBattle] battle over: 692 frames from the battle bit", log.ToString());
+            Assert.Contains("[RsBattle] battle over: 692 frames from the battle bit", log);
             // A, Right, Down, A on RUN, A: BattleCursorToRun is two presses.
-            Assert.Contains("5 presses, 1 on RUN", log.ToString());
+            Assert.Contains("5 presses, 1 on RUN", log);
         }
 
         [Fact]
@@ -870,8 +807,9 @@ namespace ShinyBotHunter.Tests
             // The event's constructor only stores what it is given, so the services it never reaches here are null.
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings())))
+                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
+                .AddLogging()
                 .BuildServiceProvider();
 
             Assert.IsType<RsBattleEvent>(RsProfile.Create(new PokemonMetadataService(null!), new Pathfinding.MapService(new Dictionary<int, Pathfinding.Map>())).CreateBattleEvent!(provider));
@@ -883,19 +821,17 @@ namespace ShinyBotHunter.Tests
             int built = 0;
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings())))
+                .AddSingleton(new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(new LegalityService(NullLogger<LegalityService>.Instance))
+                .AddLogging()
                 .AddSingleton<SmogonDamageService>(_ => { built++; throw new InvalidOperationException("the calculator was built"); })
                 .AddSingleton<DiscordBotService>(_ => { built++; throw new InvalidOperationException("Discord was built"); })
                 .BuildServiceProvider();
 
             Assert.IsType<RsBattleEvent>(RsProfile.Create(new PokemonMetadataService(null!), new Pathfinding.MapService(new Dictionary<int, Pathfinding.Map>())).CreateBattleEvent!(provider));
-            // A flee battle never calls the two delegates (FleeMode_ReadsAndPressesAreTodays), so neither is built.
             Assert.Equal(0, built);
         }
 
-        // The flee path's reads, exactly: the trainer read at the locked field the scripts start on, the entry and type read,
-        // one menu read per action menu, the counter at the end.
         [Fact]
         public async Task FleeMode_ReadsAndPressesAreTodays()
         {
@@ -921,12 +857,9 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Battle mode: the entry, the trainer read, the hand-off and the type read go through the flee reader, whose field
-        // snapshot changes here as the training reader's would not; the training reader is read only after the type read.
         [Fact]
         public async Task BattleMode_EntryHandOffAndTypeReadUseTheFleeReader()
         {
-            // Each read notes whether the battle type had been read by then.
             Battle? battle = null;
             bool TypeRead() => battle!.Requests.Any(r => r.Any(b => b.Anchor == BattleTypeFlags));
             List<bool> fleeReads = [];
@@ -945,15 +878,12 @@ namespace ShinyBotHunter.Tests
             string? stop = await battle.RunAsync();
 
             Assert.Null(stop);
-            // The entry, the trainer read and the hand-off wait over the changing field.
             Assert.True(fleeReads.Count >= 4);
             Assert.All(fleeReads, Assert.False);
             Assert.NotEmpty(trainingReads);
             Assert.All(trainingReads, Assert.True);
         }
 
-        // Train Standard: "Wild ... appeared!", the menu at FIGHT, the move list through the cursors given, the move, "...
-        // fainted!" and the won battle's free field.
         private static GameSnapshot[][] FightStages(params int[] cursors)
         {
             List<GameSnapshot[]> stages = [[Turn, Message()], [Message(), Turn, TMenu(0)], [TMenu(0), Turn, MoveList(cursors[0])]];
@@ -966,7 +896,6 @@ namespace ShinyBotHunter.Tests
             return [.. stages];
         }
 
-        // A Battle-mode battle whose picker answers slot and whose moves are all damaging.
         private static Battle Train(GameSnapshot[][] stages, int slot = 0, byte[][]? party = null, byte[][]? enemies = null,
             ITarget? target = null)
         {
@@ -976,20 +905,10 @@ namespace ShinyBotHunter.Tests
             return battle;
         }
 
-        private static async Task<string> CaptureAsync(Func<Task> run)
+        private static async Task<string> CaptureAsync(Battle battle, Func<Task> run)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await run();
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
-            return log.ToString();
+            await run();
+            return string.Concat(battle.Logger.Entries.Select(e => e.Message + Environment.NewLine));
         }
 
         [Fact]
@@ -999,9 +918,8 @@ namespace ShinyBotHunter.Tests
             List<PokemonBattleState> picked = [];
             battle.PickMove = p => { picked.Add(p); return 3; };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
-            // A only at the menu cursor 0 (Fight) and at the list cursor 3 (Move3).
             Assert.Equal(["Advance", "Fight", "Right", "Down", "Move3", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
             IReadOnlyList<ChainBlockRequest> menu = Assert.Single(battle.Requests, r => r.Any(b => b.Anchor == EnemyParty));
@@ -1032,8 +950,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Advance", "Fight", .. directions, $"Move{cursors[^1]}", "Advance"], battle.Presses);
         }
 
-        // Each training press with its happy script, the stage its press leads to (which opens with the snapshot it was sent
-        // at), and a snapshot that differs from that one without confirming the press.
         public static TheoryData<string> RepairCases => new()
         {
             "FIGHT", "move A", "direction", "box page 1", "box page 2", "Yes", "B", "Stop learning", "Down", "forget A",
@@ -1052,13 +968,11 @@ namespace ShinyBotHunter.Tests
             "forget A" => (ReplaceSlotOne(), 7, Forget(1, fade: 1), b => b.DecideMove = Answer(1)),
             "B" => (Refuse(), 5, Prompt(5) with { Outcome = BattleOutcome.Won }, b => b.DecideMove = Answer(-1)),
             "Stop learning" => (Refuse(), 6, Prompt(10) with { Outcome = BattleOutcome.Won }, b => b.DecideMove = Answer(-1)),
-            // The switch to slot 1: Down to POKéMON leads to stage 2, then A, the party Down, A on the slot and SHIFT.
             "to POKéMON" => (SwitchToFree(), 2, Turn, SwitchToSlot1),
             "POKéMON A" => (SwitchToFree(), 3, TMenu(2) with { Outcome = BattleOutcome.Won }, SwitchToSlot1),
             "party Down" => (SwitchToFree(), 4, Party(0, fade: 1), SwitchToSlot1),
             "slot A" => (SwitchToFree(), 5, Party(1, fade: 1), SwitchToSlot1),
             "SHIFT" => (SwitchToFree(), 6, Popup(1, fade: 1), SwitchToSlot1),
-            // The faint: B at the question leads to stage 5, then "Can't escape!", the send-out to slot 1 (row 1) and RUN.
             "No at Use next" => (FaintFlee(1, 1, Escaped(1)), 5, UseNext(0) with { Outcome = BattleOutcome.Won }, LeadFaints),
             "send-out Down" => (FaintFlee(1, 1, Escaped(1)), 7, Party(0, fade: 1), LeadFaints),
             "send-out slot A" => (FaintFlee(1, 1, Escaped(1)), 8, Party(1, fade: 1), LeadFaints),
@@ -1066,12 +980,8 @@ namespace ShinyBotHunter.Tests
             _ => throw new ArgumentException(name),
         };
 
-        // The repair cases' two Pokémon, the lead fainting in its move's turn.
         private static void LeadFaints(Battle battle) => battle.PartyFrom = (3, [Fighter(hp: 0), Fighter(pid: 0x78)]);
 
-        // Train Standard with move 0, then "… fainted!" (stage 4), "Use next POKéMON?" for slot 0 answered No (stage 5),
-        // "Can't escape!" (stage 6) and the menu the faint forces, opening under CB2_InitPartyMenu; the cursor walked to row,
-        // A, SEND OUT, the action menu with the sent-out slot, RUN; then the stages after the A on RUN.
         private static GameSnapshot[][] FaintFlee(int row, int sent, params GameSnapshot[][] afterRun)
         {
             List<GameSnapshot[]> stages = [.. Won([Message(), Turn, UseNext(0)], [UseNext(0), Turn, Message()],
@@ -1086,11 +996,8 @@ namespace ShinyBotHunter.Tests
             return [.. stages, .. afterRun];
         }
 
-        // After the A on RUN with the cursor on RUN: "Got away safely!", then the free field.
         private static GameSnapshot[][] Escaped(int sent) => [[TMenu(3, battler: sent), Turn, Message(BattleOutcome.Fled)], [Message(BattleOutcome.Fled), Turn, Free]];
 
-        // One switch try to slot 1, ended by the free field after SHIFT so the theory runs short: the presses after the one
-        // under test do not matter to it.
         private static GameSnapshot[][] SwitchToFree() => [[Turn, Message()], [Message(), Turn, TMenu(0)], .. SwitchTry(1, Free)];
 
         private static void SwitchToSlot1(Battle battle)
@@ -1101,14 +1008,12 @@ namespace ShinyBotHunter.Tests
 
         private static Func<PokemonData, PokemonLevelUpMoveMetadata, Task<int>> Answer(int slot) => (_, _) => Task.FromResult(slot);
 
-        // "Delete a move?" answered Yes over slot 1; and answered No, then "Stop learning?".
         private static GameSnapshot[][] ReplaceSlotOne() => Won(
             [Message(), Turn, Prompt(5)], [Prompt(5), Turn, Forget(0)], [Forget(0), Forget(1)], [Forget(1), Forget(1, DestroyTask), Turn, Message()],
             [Message(), Turn, Free]);
 
         private static GameSnapshot[][] Refuse() => Won([Message(), Turn, Prompt(5)], [Prompt(5), Turn, Prompt(10)], [Prompt(10), Turn, Free]);
 
-        // Train Standard with move 0, then "... fainted!" and the stages given after it, the first opening with that message.
         private static GameSnapshot[][] Won(params GameSnapshot[][] after) =>
         [
             [Turn, Message()],
@@ -1124,7 +1029,7 @@ namespace ShinyBotHunter.Tests
             // Page 1 is read twice after its A before page 2: the second A waits for page 2.
             Battle battle = Train(Won([Message(), Turn, Box(1)], [Box(1), Box(1), Box(2)], [Box(2), Turn, Free]));
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Box1", "Box2"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1136,7 +1041,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task TwoLevelsInOneBattle_OnePairPerBox()
         {
-            // Boxes 1, 2, 3, 0, 1, 2, 3, then "... learned ...!" into a free slot.
             Battle battle = Train(Won(
                 [Message(), Turn, Box(1)], [Box(1), Box(2)], [Box(2), Turn, Turn, Box(1)], [Box(1), Box(2)], [Box(2), Turn, Message()],
                 [Message(), Turn, Free]));
@@ -1150,7 +1054,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task TwoPokemonLevel_EachBoxAndPromptIsForItsGetter()
         {
-            // Slot 0's box, then slot 1's straight from 3 to 1, then slot 1's prompt.
             Battle battle = Train(Won(
                 [Message(), Turn, Box(1, 0)], [Box(1, 0), Box(2, 0)], [Box(2, 0), Turn, Box(1, 1)], [Box(1, 1), Box(2, 1)],
                 [Box(2, 1), Turn, Message()], [Message(), Turn, Prompt(5, 1)], [Prompt(5, 1), Turn, Prompt(10, 1)], [Prompt(10, 1), Turn, Free]),
@@ -1158,7 +1061,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Box1", "Box2", "Box1", "Box2", "Advance", "No", "StopYes"], battle.Presses);
             IReadOnlyList<ChainBlockRequest> prompt = Assert.Single(battle.Requests, r => r.Any(b => b.Anchor == MoveToLearn));
@@ -1194,8 +1097,6 @@ namespace ShinyBotHunter.Tests
         [InlineData(3)]
         public async Task MovePrompt_Yes_ReplacesTheSlot(int slot)
         {
-            // The screen opens with the cursor at 0 and no task while it fades in, then the input task during the fade,
-            // then the input task with the fade off; only then is anything pressed.
             List<GameSnapshot[]> forget = [[Prompt(5), Turn, Forget(0, null, 1), Forget(0, InputTask, 1), Forget(0)]];
             for (int cursor = 0; cursor < slot; cursor++)
             {
@@ -1206,7 +1107,7 @@ namespace ShinyBotHunter.Tests
             List<PokemonLevelUpMoveMetadata> offered = [];
             battle.DecideMove = (_, m) => { offered.Add(m); return Task.FromResult(slot); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "Yes", .. Enumerable.Repeat("ForgetDown", slot), $"Forget{slot}", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1220,13 +1121,12 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task MovePrompt_No_BThenStopLearning()
         {
-            // -1 is also what the question answers when Discord is not logged in. After B the tracker reads 4, then 0, then
-            // 1 with the script on "Stop learning?".
+            // -1 is also what the question answers when Discord is not logged in.
             Battle battle = Train(Won([Message(), Turn, Prompt(5)], [Prompt(5), Turn, Turn with { Outcome = BattleOutcome.Won }, Prompt(10)],
                 [Prompt(10), Turn, Message()], [Message(), Turn, Free]));
             battle.DecideMove = Answer(-1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "No", "StopYes", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] B at Delete a move?", log);
@@ -1255,10 +1155,10 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Train(Won([Message(), Turn, Prompt(5)], [Prompt(5)]));
             TaskCompletionSource<int> never = new();
-            battle.DecideMove = (_, _) => never.Task;
-            using CancellationTokenSource cancel = new(TimeSpan.FromMilliseconds(300));
+            using CancellationTokenSource cancel = new();
+            battle.DecideMove = (_, _) => { cancel.CancelAfter(TimeSpan.FromMilliseconds(300)); return never.Task; };
 
-            string log = await CaptureAsync(() => Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cancel.Token)));
+            string log = await CaptureAsync(battle, () => Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cancel.Token)));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] asking Discord: slot 0  learning move117 (117); nothing is pressed until the answer", log);
@@ -1270,7 +1170,7 @@ namespace ShinyBotHunter.Tests
             Battle train = Train(FightStages(0), party: [Fighter(), Fighter(pid: 0x78)]);
             Battle flee = Start(Fled());
 
-            string log = await CaptureAsync(async () =>
+            string log = await CaptureAsync(train, async () =>
             {
                 Assert.Null(await train.RunAsync());
                 Assert.Null(await flee.RunAsync());
@@ -1304,35 +1204,29 @@ namespace ShinyBotHunter.Tests
         {
             (GameSnapshot[][] stages, int after, GameSnapshot changed, Action<Battle> setup) = RepairCase(name);
             GameSnapshot at = stages[after][0];
-            // Two Pokémon, so a switch case has its battler's record; the other cases read slot 0 only.
             byte[][] party = [Fighter(), Fighter(pid: 0x78)];
 
-            // The happy path, for its press list.
             Battle happy = Train(stages, party: party);
             setup(happy);
             Assert.Null(await happy.RunAsync(cursorWait: RepairWait));
             List<string> presses = happy.Presses;
             string press = presses[after - 1];
 
-            // Unchanged for cursorWait: exactly one press more, right after the first.
             Battle dropped = Train([.. stages[..after], [at], .. stages[after..]], party: party);
             setup(dropped);
             Assert.Null(await dropped.RunAsync(cursorWait: RepairWait));
             Assert.Equal([.. presses[..after], press, .. presses[after..]], dropped.Presses);
 
-            // Changed but not yet confirmed, for longer than cursorWait: no second press.
             Battle moving = Train([.. stages[..after], [at, .. Enumerable.Repeat(changed, 7), .. stages[after][1..]], .. stages[(after + 1)..]], party: party);
             setup(moving);
             Assert.Null(await moving.RunAsync(cursorWait: RepairWait));
             Assert.Equal(presses, moving.Presses);
 
-            // Changed, then back to the pressed snapshot past cursorWait: the key was read, so still no second press.
             Battle back = Train([.. stages[..after], [at, changed, .. Enumerable.Repeat(at, 12), .. stages[after][1..]], .. stages[(after + 1)..]], party: party);
             setup(back);
             Assert.Null(await back.RunAsync(cursorWait: RepairWait));
             Assert.Equal(presses, back.Presses);
 
-            // Unchanged after the second press too: no third, and the stale stop names the snapshot.
             Battle stuck = Train([.. stages[..after], [at], [at]], party: party);
             setup(stuck);
             string? stop = await stuck.RunAsync(cursorWait: RepairWait, stale: TimeSpan.FromMilliseconds(300));
@@ -1344,17 +1238,15 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Train_ReadAFrameEarly_NoRepair()
         {
-            // The cursor reads 0 for two polls after Right, then 1.
             GameSnapshot[][] stages = FightStages(0, 1);
             stages[3] = [MoveList(0), MoveList(0), MoveList(1)];
             Battle battle = Train(stages, slot: 1);
 
-            Assert.Null(await battle.RunAsync(cursorWait: TimeSpan.FromSeconds(1)));
+            Assert.Null(await battle.RunAsync(cursorWait: Long));
 
             Assert.Equal(["Advance", "Fight", "Right", "Move1", "Advance"], battle.Presses);
         }
 
-        // The menu, then today's RUN: ToRun, Confirm on RUN, "Got away safely!".
         private static GameSnapshot[][] TrainFleeStages() =>
         [
             [Turn, Message()],
@@ -1370,7 +1262,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Train(TrainFleeStages(), party: [Fighter(hp: 6)]);
             battle.PickMove = _ => throw new InvalidOperationException("pickMove called");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: lead HP 6/25 is too low", log);
@@ -1384,7 +1276,7 @@ namespace ShinyBotHunter.Tests
             battle.MoveMetadata = id => id == 45 ? new PokemonMoveMetadata { Id = 45, Name = "Growl", DamageClass = "status" } : Damaging(id);
             battle.PickMove = _ => throw new InvalidOperationException("pickMove called");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: no damaging PP", log);
@@ -1395,7 +1287,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Train(TrainFleeStages(), slot: -1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Contains("[RsBattle] fleeing: the picker found no move", log);
@@ -1419,7 +1311,7 @@ namespace ShinyBotHunter.Tests
             Battle battle = Train(FightStages(0), target: new ShinyTarget(), enemies: [Shiny]);
             battle.Verdict = new(false, "PID-IV mismatch");
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             PersistPokemonData logged = Assert.Single(battle.Logged);
             Assert.True(logged.LegalityFailed);
@@ -1445,9 +1337,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Waiting], battle.State.State);
         }
 
-        // The evolution scene after the won battle's last message, from the research's R5 table: data[0] 1, then 2 ("What? …
-        // is evolving!", which prints and goes on by itself), the animation, the window's fanfare hold at 10, then
-        // "Congratulations!" waiting at 8. Then the stages given, the first opening with that wait.
+        // The evolution scene after the won battle's last message (research R5 table): data[0] 1, then 2 (prints and
+        // goes on by itself), the animation, the fanfare hold at window 10, then "Congratulations!" waiting at 8.
         private static GameSnapshot[][] Evolves(int slot, params GameSnapshot[][] after) => Won(
         [
             [Message(), Turn, Scene(1, 0, slot), Scene(2, 1, slot), Scene(2, 2, slot), Scene(2, 3, slot), Scene(2, 6, slot), Scene(3, 0, slot),
@@ -1455,8 +1346,6 @@ namespace ShinyBotHunter.Tests
             .. after,
         ]);
 
-        // "… is trying to learn …" and "… can't learn more than four moves" waiting at 21, then "Delete a move?" printing
-        // (the window at 4) and the yes/no.
         private static GameSnapshot[][] SceneAsks(int slot) =>
         [
             [Scene(14, 8, slot), Scene(14, 0, slot), Scene(21, 1, slot), Scene(21, 8, slot)],
@@ -1466,8 +1355,6 @@ namespace ShinyBotHunter.Tests
 
         private static readonly string[] WonPresses = ["Advance", "Fight", "Move0", "Advance"];
 
-        // The lead (0) and the Exp. Share holder (1) evolving: the prompt reads the evolving slot's record, and No is B at
-        // "Delete a move?", A at "Stop learning?", then "… did not learn …" at data[0] 14.
         [Theory]
         [InlineData(0, 0x03004360u, 0x60u)]
         [InlineData(1, 0x030043C4u, 0x78u)]
@@ -1482,7 +1369,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. WonPresses, "SceneText14", "SceneText21", "SceneText21", "SceneNo", "SceneStopYes", "SceneText14"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1494,9 +1381,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[RsBattle] B at Delete a move?", log);
         }
 
-        // Yes over slot 2: A at the yes/no, nothing while the scene fades out (21 with data[8] 5) and the forget screen opens,
-        // Down twice and A on the screen, then "1, 2 and… Poof!" (the window held at 4), "… forgot …", "… learned …!" and
-        // the last text at 20. The party read after the scene shows the evolved species.
+        // "1, 2 and... Poof!" holds the window at 4; "... learned ...!" waits at data[0] 19 and the last text at 20.
         [Fact]
         public async Task Evolution_Prompt_Yes_ForgetScreenThenTheTexts_ThenTheEvolvedSpecies()
         {
@@ -1515,7 +1400,7 @@ namespace ShinyBotHunter.Tests
                 party: [marshtomp]);
             battle.DecideMove = Answer(2);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. WonPresses, "SceneText14", "SceneText21", "SceneText21", "SceneYes", "ForgetDown", "ForgetDown", "Forget2",
                 "SceneText21", "SceneText21", "SceneText19", "SceneText20"], battle.Presses);
@@ -1525,7 +1410,6 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[RsBattle] party after the battle: slot 0  (259) Lv 16", log);
         }
 
-        // A free move slot: the move is learned with text presses only, "… learned …!" at 19 and the text at 20.
         [Fact]
         public async Task Evolution_FreeSlot_TextOnly()
         {
@@ -1540,8 +1424,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.BattleComplete], battle.State.State);
         }
 
-        // Nothing is pressed while the scene animates, at its first text (data[0] 2) or while the window holds at 4 or 10:
-        // the wait ends in the stale stop that names the scene.
         [Fact]
         public async Task Evolution_NoPressAtTheFirstTextTheAnimationOrTheHolds()
         {
@@ -1554,9 +1436,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(WonPresses, battle.Presses);
         }
 
-        // One switch try from the action menu, from the switch research (S0 to S5): the action cursor along path, A on
-        // POKéMON, the party list opening (opening: by default the task under CB2_InitPartyMenu, then the fade-in), Down to the
-        // slot, A, then SHIFT's stage: the battle's own turns and then next.
         private static List<GameSnapshot[]> SwitchTry(int slot, GameSnapshot next, int[]? path = null, GameSnapshot[]? opening = null)
         {
             int[] cursors = path ?? [0, 2];
@@ -1575,8 +1454,6 @@ namespace ShinyBotHunter.Tests
             return stages;
         }
 
-        // "Wild ... appeared!", the menu, one switch try that lands, then the battler fights with move 0 and wins; then the
-        // stages given after "... fainted!", by default the free field.
         private static GameSnapshot[][] SwitchFight(int slot, int[]? path = null, GameSnapshot[]? opening = null, params GameSnapshot[][] after) =>
         [
             [Turn, Message()],
@@ -1587,7 +1464,6 @@ namespace ShinyBotHunter.Tests
             .. (after.Length == 0 ? [[Message(BattleOutcome.Won), Turn, Free]] : after),
         ];
 
-        // Train Switch to the 0-based slot, with the party up to it: slot 0 pid 0x60, the next ones 0x78, 0x90, …
         private static Battle Switch(GameSnapshot[][] stages, int slot)
         {
             byte[][] party = [.. Enumerable.Range(0, Math.Max(slot + 1, 2)).Select(i => Fighter(pid: (uint)(0x60 + 0x18 * i)))];
@@ -1604,12 +1480,10 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Switch(SwitchFight(1), 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
-            // Nothing between SHIFT and the next action menu.
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
-            // The menu read before the switch and the one after it both take the battler's record.
             IReadOnlyList<ChainBlockRequest>[] menus = [.. battle.Requests.Where(r => r.Any(b => b.Anchor == EnemyParty))];
             Assert.Equal(2, menus.Length);
             Assert.All(menus, menu => Assert.Equal([(EnemyParty, 100), (PlayerParty + 100, 100)], menu.Select(b => (b.Anchor, b.Length))));
@@ -1629,7 +1503,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[RsBattle] switch confirmed: 0x02024A6A reads 1 at the action menu, try 1", log);
         }
 
-        // The task first reads under CB2_InitPartyMenu with the fade off, then the fade-in: no Down until the list takes keys.
+        // The task reads under CB2_InitPartyMenu, fade off, then the fade-in: no Down until the list takes keys.
         [Fact]
         public async Task Switch_NoDownBeforeTheListTakesKeys()
         {
@@ -1648,7 +1522,7 @@ namespace ShinyBotHunter.Tests
         {
             Battle battle = Switch(SwitchFight(slot), slot);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Down", "ToPokemon", .. Enumerable.Repeat("PartyDown", slot), $"Slot{slot}", "Shift", "Fight", "Move0", "Advance"],
                 battle.Presses);
@@ -1671,7 +1545,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Advance", .. directions, "ToPokemon", "PartyDown", "Slot1", "Shift", "Fight", "Move0", "Advance"], battle.Presses);
         }
 
-        // Each try comes back to the menu with the trainee still out; the fourth menu runs.
         [Fact]
         public async Task Switch_ThreeFailedTries_Flees()
         {
@@ -1687,7 +1560,7 @@ namespace ShinyBotHunter.Tests
                 [Message(BattleOutcome.Fled), Turn, Free],
             ], 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             string[] attempt = ["Down", "ToPokemon", "PartyDown", "Slot1", "Shift"];
             Assert.Equal(["Advance", .. attempt, .. attempt, .. attempt, "ToRun", "Confirm", "Advance"], battle.Presses);
@@ -1697,8 +1570,8 @@ namespace ShinyBotHunter.Tests
             Assert.DoesNotContain("switch try 4", log);
         }
 
-        // For about 22 frames after SHIFT the records are swapped (switch research point 2): from SHIFT to the next menu the
-        // reader gives BattleTurn, and no record is read there.
+        // For about 22 frames after SHIFT the records are swapped (switch research point 2): from SHIFT to the next
+        // menu the reader gives BattleTurn, and no record is read there.
         [Fact]
         public async Task Switch_NoPartyRecordReadBetweenShiftAndTheNextMenu()
         {
@@ -1713,7 +1586,6 @@ namespace ShinyBotHunter.Tests
             Assert.All(battle.RecordReadsAt, at => Assert.Contains(at.Screen, new[] { GameScreen.BattleMenu, GameScreen.FieldFree }));
         }
 
-        // A refused SHIFT: the refusal's message reads as BattleTurn, unchanged, so the wait after SHIFT stops naming the switch.
         [Fact]
         public async Task Switch_RefusedShift_StaleStopNamesTheSwitch()
         {
@@ -1728,21 +1600,20 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Waiting], battle.State.State);
         }
 
-        // The battler's record at HP 0: the battle is fled with no try, and no Fainted stop.
         [Fact]
         public async Task Switch_BattlerFainted_FleesWithoutTrying()
         {
             Battle battle = Start(new PressedReader(TrainFleeStages()), mode: BattleMode.Battle, party: [Fighter(), Fighter(hp: 0, pid: 0x78)],
                 trainType: TrainType.Switch, switchSlot: 2);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
             Assert.Contains("[RsBattle] fleeing: the battler in slot 1 has fainted", log);
         }
 
-        // The orchestrator's heal trip: Switch with Flee mode runs today's flee, with today's reads.
+        // The orchestrator's heal trip: Switch with Flee mode runs the plain flee, with its reads.
         [Fact]
         public async Task Switch_FleeMode_DoesNotSwitch()
         {
@@ -1767,7 +1638,7 @@ namespace ShinyBotHunter.Tests
                 [Box(2, 1), Turn, Free],
             ]), 1);
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance", "Box1", "Box2", "Box1", "Box2"], battle.Presses);
             int trainee = log.IndexOf("level-up box page 1 for slot 0", StringComparison.Ordinal);
@@ -1775,7 +1646,6 @@ namespace ShinyBotHunter.Tests
             Assert.InRange(trainee, 0, battler - 1);
         }
 
-        // The benched trainee's move prompt after a switch battle asks about slot 0, read beside gMoveToLearn.
         [Fact]
         public async Task Switch_BenchedTraineesPrompt_AsksAboutSlot0()
         {
@@ -1786,7 +1656,7 @@ namespace ShinyBotHunter.Tests
             List<uint> asked = [];
             battle.DecideMove = (p, _) => { asked.Add(p.PID); return Task.FromResult(-1); };
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Fight", "Move0", "Advance", "No", "StopYes"], battle.Presses);
             Assert.Contains($"[RsBattle] move prompt at {Prompt(5, 0)}", log);
@@ -1795,21 +1665,20 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([(MoveToLearn, 2), (PlayerParty, 100)], prompt.Select(b => (b.Anchor, b.Length)));
         }
 
-        // A battler faints with another alive (FR-18; research "A battler faints: the readings"). The party F4 built: the lead
-        // (Speed 12) fainted, slot 1 Speed 2, slot 2 Speed 3, slot 3 (Speed 50) fainted, so the fastest alive is slot 2.
+        // A battler faints with another alive (research "A battler faints: the readings"): the lead (Speed 12) and
+        // slot 3 (Speed 50) fainted, slot 1 Speed 2, slot 2 Speed 3, so the fastest alive is slot 2.
         private static byte[][] FaintedParty() =>
             [Fighter(hp: 0, speed: 12), Fighter(pid: 0x78, speed: 2), Fighter(pid: 0x90, speed: 3), Fighter(hp: 0, pid: 0xA8, speed: 50)];
 
         private static byte[][] AliveParty() =>
             [Fighter(speed: 12), Fighter(pid: 0x78, speed: 2), Fighter(pid: 0x90, speed: 3), Fighter(hp: 0, pid: 0xA8, speed: 50)];
 
-        // F2, F3: B once at the question, then "Got away safely!" and the free field; nothing is read for a send-out.
         [Fact]
         public async Task Faint_FleeSucceeds_BOnceThenTheBattleEnds()
         {
             Battle battle = Train(Won([Message(), Turn, UseNext(0)], [UseNext(0), Turn, Message(BattleOutcome.Fled)], [Message(BattleOutcome.Fled), Turn, Free]));
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "FleeNo", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1821,9 +1690,8 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("confirmed by the script leaving Use next POKéMON?", log);
         }
 
-        // F4 to F7 and round six, B: Switch training to slot 2; the battler faints, the flee fails, and the forced menu (the
-        // order 21 03 after the switch, case byte 1) shows the records in row order: row 0 the fainted battler (slot 2), row 1
-        // slot 1, row 2 the lead (slot 0, the fastest alive), row 3 fainted. Row 2 is sent out and the one RUN gets away.
+        // Switch training to slot 2; the battler faints, the flee fails, and the forced menu (order 21 03, case byte 1)
+        // has row 0 the fainted battler (slot 2), row 1 slot 1, row 2 the lead (slot 0, fastest alive), row 3 fainted.
         [Fact]
         public async Task Faint_FleeFails_SendsTheFastestAliveAndRunsOnce()
         {
@@ -1852,13 +1720,12 @@ namespace ShinyBotHunter.Tests
             battle.PartyFrom = (8, [Fighter(speed: 12), Fighter(pid: 0x78, speed: 2), Fighter(hp: 0, pid: 0x90, speed: 3), Fighter(hp: 0, pid: 0xA8, speed: 50)]);
             battle.Order = stage => stage < 7 ? [0x01, 0x23, 0x45, 0x00] : [0x21, 0x03, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Down", "ToPokemon", "PartyDown", "PartyDown", "Slot2", "Shift", "Fight", "Move0", "Advance", "FleeNo", "Advance",
                 "PartyDown", "PartyDown", "Slot2", "Shift", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
             Assert.Empty(battle.StopMessages);
-            // The order and the party in one read, once the forced list takes keys.
             int read = Assert.Single(Enumerable.Range(0, battle.Requests.Count), i => battle.Requests[i].Any(b => b.Anchor == PartyOrder)
                 && battle.Requests[i].Any(b => b.Anchor == PartyCount));
             Assert.Equal([(PartyOrder, 4), (PartyCount, 1), (PlayerParty, 600)], battle.Requests[read].Select(b => (b.Anchor, b.Length)));
@@ -1872,8 +1739,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[RsBattle] after SEND OUT", log);
         }
 
-        // Round six, "Not read": once on the emulator the forced menu's read found nobody alive. Nothing is pressed and the
-        // stop names every row read, sends its one message and marks the stop for Resume as the run-failed stop does.
+        // On the emulator the forced menu's read once found nobody alive (round six, "Not read").
         [Fact]
         public async Task Faint_ForcedMenuReadsNobodyAlive_StopsNamingTheRows()
         {
@@ -1882,7 +1748,7 @@ namespace ShinyBotHunter.Tests
             battle.PartyFrom = (3, [Fighter(hp: 0, speed: 12), Fighter(hp: 0, pid: 0x78, speed: 2)]);
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync());
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Equal(RsBattleEvent.NoneAlive, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
@@ -1892,8 +1758,6 @@ namespace ShinyBotHunter.Tests
             Assert.Contains($"[RsBattle] stopped: {RsBattleEvent.NoneAlive} row 0 slot 0  HP 0 Speed 12; row 1 slot 1  HP 0 Speed 2", log);
         }
 
-        // F7 and round six, B: in the forced menu the records are in row order, record r the Pokémon on row r, party slot
-        // nibble r; the row of the fastest alive is chosen, and a Speed tie goes to the lowest party slot, not row.
         [Theory]
         [InlineData(0x21, 0x03, new[] { 12, 2, 0, 3 }, 0, 2)]
         [InlineData(0x01, 0x23, new[] { 0, 2, 3, 1 }, 2, 2)]
@@ -1901,21 +1765,18 @@ namespace ShinyBotHunter.Tests
         [InlineData(0x21, 0x03, new[] { 5, 5, 0, 0 }, 0, 2)]
         public async Task Faint_SendOut_RowFromTheMenuOrder(byte first, byte second, int[] speeds, int slot, int row)
         {
-            // Speeds by party slot; a speed of 0 is a fainted member.
             byte[][] party = [.. speeds.Select((speed, i) => Fighter(hp: (ushort)(speed == 0 ? 0 : 25), pid: (uint)(0x60 + 0x18 * i), speed: (ushort)speed))];
             Battle battle = Train(FaintFlee(row, slot, Escaped(slot)), party: AliveParty());
             battle.PartyFrom = (3, party);
             battle.Order = _ => [first, second, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal(["Advance", "Fight", "Move0", "Advance", "FleeNo", "Advance", .. Enumerable.Repeat("PartyDown", row), $"Slot{row}", "Shift", "ToRun", "Confirm", "Advance"],
                 battle.Presses);
             Assert.Contains($"case byte 1: slot {slot} is on row {row}", log);
         }
 
-        // F6: "Can't escape!" after the one RUN: Waiting with the sentence, one message, nothing pressed after the A on RUN;
-        // the stop's text says when runTries did not rise.
         [Theory]
         [InlineData(2, "runTries 1 -> 2, ")]
         [InlineData(1, "runTries 1 -> 1 (did not rise), ")]
@@ -1924,11 +1785,10 @@ namespace ShinyBotHunter.Tests
             GameSnapshot[][] stages = FaintFlee(2, 2, [TMenu(3, battler: 2), Turn, Message()]);
             Battle battle = Train(stages, party: AliveParty());
             battle.PartyFrom = (3, FaintedParty());
-            // The A on RUN leads to the last stage.
             battle.RunTries = stage => stage < stages.Length - 1 ? (byte)1 : after;
 
             string? stop = null;
-            string log = await CaptureAsync(async () => stop = await battle.RunAsync());
+            string log = await CaptureAsync(battle, async () => stop = await battle.RunAsync());
 
             Assert.Equal(RsBattleEvent.RunFailed, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
@@ -1939,8 +1799,6 @@ namespace ShinyBotHunter.Tests
             Assert.Contains($"[RsBattle] stopped: {RsBattleEvent.RunFailed} {seen}{Message()}", log);
         }
 
-        // Switch training, the battler fainting in the switch turn before any "switch confirmed": the menu after the send-out
-        // reads slot 0 (row 1 in the order 10 23), and the bot runs with no second switch try.
         [Fact]
         public async Task Faint_SwitchTraining_BeforeTheSwitchLanded_RunsNotSwitches()
         {
@@ -1962,7 +1820,7 @@ namespace ShinyBotHunter.Tests
             // The identity at the switch, then slot 1 on row 0 in the forced menu.
             battle.Order = stage => stage < 6 ? [0x01, 0x23, 0x45, 0x00] : [0x10, 0x23, 0x45, 0x01];
 
-            string log = await CaptureAsync(async () => Assert.Null(await battle.RunAsync()));
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync()));
 
             Assert.Equal([.. SwitchToSlot1Presses, "Advance", "FleeNo", "Advance", "PartyDown", "Slot1", "Shift", "ToRun", "Confirm", "Advance"], battle.Presses);
             Assert.Equal([EventState.BattleComplete], battle.State.State);
@@ -1971,7 +1829,6 @@ namespace ShinyBotHunter.Tests
             Assert.DoesNotContain("switch confirmed", log);
         }
 
-        // F8: the last alive faints; the outcome 2 at "… fainted!" stops with nothing pressed and no message.
         [Fact]
         public async Task Train_LastAliveFaints_StopsFaintedNothingPressed()
         {
@@ -1985,8 +1842,8 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(battle.StopMessages);
         }
 
-        // The owner's rule over the menu's rows: the highest Speed alive and not an egg, the lowest party slot on a tie (row
-        // 2, slot 1, over row 1, slot 2); none alive is null.
+        // The owner's rule: the highest Speed alive and not an egg, the lowest party slot on a tie (row 2, slot 1, over
+        // row 1, slot 2); none alive is null.
         [Theory]
         [InlineData(new[] { 10, 10, 10 }, new[] { 50, 20, 30 }, new[] { true, false, false }, new[] { 0, 1, 2 }, 2)]
         [InlineData(new[] { 0, 10, 10 }, new[] { 50, 20, 30 }, new[] { false, false, false }, new[] { 0, 1, 2 }, 2)]

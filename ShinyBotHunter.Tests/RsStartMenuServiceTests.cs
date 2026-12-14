@@ -1,13 +1,11 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The start menu is read rather than assumed, because its contents and cursor position both
-    /// vary. These pin the arithmetic that decides how far to move, and -- more importantly -- that a
-    /// menu it does not understand stops the flow instead of pressing A on whatever is highlighted.
-    /// </summary>
+    // The start menu's contents and cursor vary, so it is read; a menu the flow does not understand stops it instead of
+    // pressing A on whatever is highlighted.
     public class RsStartMenuServiceTests
     {
         private const int Save = 5;
@@ -46,8 +44,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void EarlyGameMenuIsShorterAndStillFound()
         {
-            // Before the Pokedex and party exist the menu is only BAG, PLAYER, SAVE, OPTION, EXIT --
-            // which is exactly why a fixed number of Down presses cannot work.
+            // Before the Pokedex and party exist the menu is only BAG, PLAYER, SAVE, OPTION, EXIT.
             var menu = Menu(0, 2, 4, 5, 6, 7);
 
             Assert.Equal(2, RsStartMenuService.StepsTo(menu, Save));
@@ -105,7 +102,7 @@ namespace ShinyBotHunter.Tests
             // so the cursor and count bytes are not observed here.
             var memory = new FakeMemoryClient();
 
-            await new RsStartMenuService().ReadAsync(memory, new RsPointerService());
+            await new RsStartMenuService(NullLogger<RsStartMenuService>.Instance).ReadAsync(memory, new RsPointerService());
 
             Assert.Equal((0x0202E8FEu, 10), Assert.Single(memory.ByteReads));
         }

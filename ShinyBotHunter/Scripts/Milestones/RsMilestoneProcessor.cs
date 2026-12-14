@@ -15,9 +15,8 @@ using Route = ShinyBotHunter.Pathfinding.Route;
 
 namespace ShinyBotHunter.Scripts.Milestones
 {
-    // Writes Data/RS/milestones.json.gz from a pret/pokeruby checkout: per version, one milestone per map and modality,
-    // where maps of one region map section whose slots for a modality are identical in both versions are one milestone.
-    // Weights are from src/wild_encounter.c at 5784633. Feebas and mass outbreaks are not table slots and are not read.
+    // Writes Data/RS/milestones.json.gz from pokeruby 5784633, weights from src/wild_encounter.c. Feebas and mass
+    // outbreaks are not table slots. A region map section's maps with equal slots in both versions merge.
     public class RsMilestoneProcessor
     {
         private static readonly int[] LandWeights = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
@@ -30,7 +29,6 @@ namespace ShinyBotHunter.Scripts.Milestones
 
         private record Header(int Id, string Internal, string Mapsec, string MapType);
 
-        // One map's milestone before merging.
         private record Entry(Header Header, Modality Modality, bool HasGrass, Dictionary<RomVersion, Slot[]> Slots);
 
         private readonly string decompDir;
@@ -50,7 +48,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         public void Generate()
         {
             var headers = ReadHeaders();
-            // Each map has one entry per version, its base_label ending in _Ruby or _Sapphire.
             var tables = JObject.Parse(File.ReadAllText(Path.Combine(decompDir, "src", "data", "wild_encounters.json")))["wild_encounter_groups"]![0]!["encounters"]!
                 .Cast<JObject>()
                 .GroupBy(e => (string)e["map"]!)
@@ -61,7 +58,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             {
                 if (table[RomVersion.Ruby]["land_mons"] is not null)
                 {
-                    // Underground and indoor maps are "cave"; every other type is "grass".
                     bool hasGrass = header.MapType is not ("MAP_TYPE_UNDERGROUND" or "MAP_TYPE_INDOOR");
                     entries.Add(Make(header, Modality.Land, hasGrass, v => Slots(table[v]["land_mons"]!, LandWeights, 0, LandWeights.Length)));
                 }
@@ -145,10 +141,8 @@ namespace ShinyBotHunter.Scripts.Milestones
             Console.WriteLine($"milestones.json.gz: {raw.Length} bytes raw, {compressed.Length} gzipped");
         }
 
-        // A land milestone's anchor (FR-19a): a spin on the land-encounter tile of its maps, out of every trainer's sight,
-        // that is cheapest on foot to a Pokémon Center's counter and is reached back from it, ties to the lowest map and
-        // then row-major. Searched with zeroed flags and variables and no HM: the RS navigator walks no HM route. Signs
-        // are not excluded: on RS a sign needs an A press, and the spin presses none.
+        // Zeroed flags and variables and no HM: the RS navigator walks no HM route.
+        // Signs are not excluded: on RS a sign needs an A press, and the spin presses none.
         private Anchor? FindAnchor(List<Entry> group, MapService maps, RouteSearch search)
         {
             var watch = Stopwatch.StartNew();
@@ -199,14 +193,11 @@ namespace ShinyBotHunter.Scripts.Milestones
             return elevation == 15 ? 0 : elevation;
         }
 
-        // The navigator's goal: the tile below a Pokémon Center's counter.
         private static Func<int, int, int, bool> IsCounter(MapService maps)
             => (map, x, y) => x == 7 && y == 4 && maps.GetMapLookup(map).InternalName.EndsWith("_PokemonCenter_1F");
 
-        // The tiles some trainer of the map's object_events sees (src/trainer_see.c): a normal trainer facing one way
-        // (MOVEMENT_TYPE_FACE_UP, _DOWN, _LEFT or _RIGHT) along its facing, every other trainer, buried ones too, in all
-        // four directions from every tile of its movement range, since it turns or walks. trainer_sight_or_berry_tree_id
-        // tiles in a straight line. Beaten trainers count and walls do not block sight.
+        // From src/trainer_see.c: a normal trainer facing one way sees along its facing; every other trainer, buried
+        // ones too, all four ways from its movement range. Beaten trainers count and walls do not block sight.
         internal static HashSet<(int X, int Y)> TrainerSight(JObject map)
         {
             var tiles = new HashSet<(int X, int Y)>();
@@ -243,8 +234,6 @@ namespace ShinyBotHunter.Scripts.Milestones
         private static Entry Make(Header header, Modality modality, bool hasGrass, Func<RomVersion, Slot[]> slots)
             => new(header, modality, hasGrass, Versions.ToDictionary(v => v, slots));
 
-        // Every map, keyed by its MAP_* constant. The id is the group's index in group_order x 256 plus the position in
-        // the group, as RsMapProcessor numbers the committed map data.
         private Dictionary<string, Header> ReadHeaders()
         {
             var groups = JObject.Parse(File.ReadAllText(Path.Combine(decompDir, "data", "maps", "map_groups.json")));
@@ -264,7 +253,6 @@ namespace ShinyBotHunter.Scripts.Milestones
             return headers;
         }
 
-        // The slots at [start, start + count) of a table, each indexed by its place in the game's table.
         private Slot[] Slots(JToken table, int[] weights, int start, int count)
         {
             var mons = table["mons"]!;

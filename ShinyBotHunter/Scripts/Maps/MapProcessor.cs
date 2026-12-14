@@ -1,6 +1,5 @@
 ﻿using Newtonsoft.Json;
 using System.IO.Compression;
-using System.Reflection.Metadata;
 namespace ShinyBotHunter.Scripts.Maps
 {
     public class EventData
@@ -87,7 +86,6 @@ namespace ShinyBotHunter.Scripts.Maps
             Dictionary<int, WarpData[]> result = new Dictionary<int, WarpData[]>();
             Dictionary<int, ObjectData[]> result2 = new Dictionary<int, ObjectData[]>();
             string[] files = Directory.GetFiles(Path.Combine(decompDir, "files", "fielddata", "eventdata", "zone_event"));
-            //Console.WriteLine(String.Join("\n", files));
             Dictionary<(int, int), WarpData> warpMap = new Dictionary<(int, int), WarpData>();
             foreach(var botMapId in forwardLookup.Keys)
             {
@@ -97,9 +95,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 foreach (var headerId in forwardLookup[botMapId])
                 {
                     string internalName = reverseLookup[headerId].InternalName;
-                    //Console.WriteLine(internalName);
                     var file = files.FirstOrDefault(x => x.Contains(internalName));
-                    //Console.WriteLine(file);
                     if(file is not null && file.Length > 0)
                     {
                         var fileData = JsonConvert.DeserializeObject<JsonEventData>(File.ReadAllText(file));
@@ -150,7 +146,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 List<WarpData> warpsToKeep = new List<WarpData>();
                 foreach(var warp in result[id])
                 {
-                    if (true)//result.ContainsKey(warp.header) && result[warp.header].Length > warp.anchor && result[warp.header][warp.anchor].anchor == warp.pos)
+                    if (true)
                     {
                         warpsToKeep.Add(warp);
                     }
@@ -184,7 +180,6 @@ namespace ShinyBotHunter.Scripts.Maps
             var sourceFiles = Directory.GetFiles(Path.Combine(outputDir, "matrixMaps")).ToList();
             Dictionary<int, List<BoulderData>> boulderData = new Dictionary<int, List<BoulderData>>();
             sourceFiles.Sort();
-            //Console.WriteLine(String.Join("\n", sourceFiles));
             var reverseMap = JsonConvert.DeserializeObject<Dictionary<int, MapLookup>>(File.ReadAllText(Path.Combine(outputDir, "mapreverselookup.json")));
             Dictionary<int, List<int>> forwardLookup = new Dictionary<int, List<int>>();
             foreach(var (key, value) in reverseMap!)
@@ -306,10 +301,6 @@ namespace ShinyBotHunter.Scripts.Maps
                     }
                 }
             }
-            // total:      183
-            // cut:        48
-            // rock_smash: 106
-            // strength:   29
             if (objectData.ContainsKey(id))
             {
                 var objects = objectData[id];
@@ -389,23 +380,17 @@ namespace ShinyBotHunter.Scripts.Maps
 
         private void WriteMapToFile(byte[,] map, int id)
         {
-            //string json = JsonConvert.SerializeObject(map);
-            //File.WriteAllText($"D:\\Temp\\MapFiles\\{id:D4}.json", json);
             int rowCount = map.GetLength(0);
             int colCount = map.GetLength(1);
 
-            // 1. Process each row
             var rows = Enumerable.Range(0, rowCount).Select(i =>
             {
-                // 2. Format each byte as 0x followed by 2-digit hex (e.g., 0x0A)
                 var formattedCells = Enumerable.Range(0, colCount)
                     .Select(j => $"0x{map[i, j]:X2}");
 
-                // 3. Join cells with commas and wrap in brackets
                 return "  [" + string.Join(", ", formattedCells) + "]";
             });
 
-            // 4. Join rows with a comma and newline to form the JSON array
             string json = "[\n" + string.Join(",\n", rows) + "\n]";
             File.WriteAllText(Path.Combine(outputDir, "MapFiles", $"{id:D4}.json"), json);
 
@@ -415,8 +400,6 @@ namespace ShinyBotHunter.Scripts.Maps
         {
             using (FileStream fileStream = new FileStream(Path.Combine(outputDir, "maps.bin"), FileMode.Create))
             {
-                // Use GZipStream for compression. 
-                // CompressionLevel.Optimal gives the best balance of speed vs size.
                 using (GZipStream compressionStream = new GZipStream(fileStream, CompressionLevel.SmallestSize))
                 {
                     using (BinaryWriter writer = new BinaryWriter(compressionStream))
@@ -446,13 +429,4 @@ namespace ShinyBotHunter.Scripts.Maps
             }
         }
     }
-
-    /**
-     * 0x00 - free
-     * 0x01 - portal1 0x69 and 0x6E this is like doors and some gatehouses
-     * 0x02 - portal2
-     * 0x03 - grass
-     * 0x80 - blocked
-     * 
-     **/
 }

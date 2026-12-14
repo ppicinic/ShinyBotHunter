@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -7,11 +9,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The save checks against the general blocks of the two spike saves, each put at 0x40000 in a 512KB file
-    /// filled with 0xFF, as DpptSaveFileTests does. The attempt over scripted snapshots, with the anchors of
-    /// Data/Pt and Data/DP.
-    /// </summary>
+    // The save checks use the general blocks of the two spike saves, each at 0x40000 in a 512KB file filled with 0xFF,
+    // as in DpptSaveFileTests; the attempt runs over scripted snapshots with the anchors of Data/Pt and Data/DP.
     [Collection("macro-registry")]
     public class DpptStarterHuntStepsTests : IDisposable
     {
@@ -40,7 +39,7 @@ namespace ShinyBotHunter.Tests
             var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", trainerName, gender, rivalName);
-            return new DpptStarterHuntSteps(new FakeBot(Task.CompletedTask, profile), table, entry, new StarterHuntConfig());
+            return new DpptStarterHuntSteps(new FakeBot(Task.CompletedTask, profile), table, entry, new StarterHuntConfig(), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance);
         }
 
         private void WriteSpikeSave(GameFlavor flavor)
@@ -116,8 +115,8 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Steps(GameFlavor.Pt).ReadTrainerId(file));
         }
 
-        // Each press moves to the next stage; in a stage each read takes the next snapshot, the last repeating. The party
-        // count read answers the stage's count; a count of -1 is [Anchor] not reading, as after a soft reset.
+        // Each press moves to the next stage; in a stage each read takes the next snapshot, the last repeating. The
+        // party count read answers the stage's count; a count of -1 is [Anchor] not reading, as after a soft reset.
         private sealed class StagedReader((int Count, GameSnapshot[] Snapshots)[] stages) : IGameStateReader
         {
             private int stage = -1;
@@ -125,7 +124,6 @@ namespace ShinyBotHunter.Tests
 
             public int Count => stages[stage].Count;
 
-            // The snapshot last served.
             public GameSnapshot Last { get; private set; }
 
             public void Advance() => queue = new(stages[++stage].Snapshots);
@@ -148,7 +146,6 @@ namespace ShinyBotHunter.Tests
 
         private static string Macro(GameFlavor flavor, string name) => MacroRegistry.Instance.GetMacro(flavor, name);
 
-        // Pressed records each macro, PressedAt the snapshot last served when it was sent, CountReads each party count read.
         private static (DpptStarterHuntSteps Steps, FakeBot Bot, List<string> Pressed, List<GameSnapshot> PressedAt, List<IReadOnlyList<ChainBlockRequest>> CountReads)
             Attempt(GameFlavor flavor, string starter, params (int, GameSnapshot[])[] stages) => Attempt(flavor, starter, "Boy", stages);
 
@@ -179,7 +176,7 @@ namespace ShinyBotHunter.Tests
             bot.State = reader;
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var entry = new StarterHuntEntry("copy", starter, "copy", false, "phase", "Spike", gender, "Barry");
-            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), bot, pressed, pressedAt, countReads);
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), bot, pressed, pressedAt, countReads);
         }
 
         [Theory]
@@ -201,7 +198,7 @@ namespace ShinyBotHunter.Tests
         public async Task Attempt_WaitsForTheAnchorTile_NotAnyFreeToMove()
         {
             GameSnapshot elsewhere = PtAnchor with { Tile = (342, 112, 854) };
-            var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, elsewhere, elsewhere, PtAnchor), Stage(1, Opening, Menu));
+            var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, elsewhere, PtAnchor), Stage(1, Opening, Menu));
 
             await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
 
@@ -371,7 +368,7 @@ namespace ShinyBotHunter.Tests
             };
             bot.State = reader;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt)), pressed);
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), pressed);
         }
 
         private static readonly TimeSpan ResetStale = TimeSpan.FromMilliseconds(600);
@@ -379,7 +376,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task SoftReset_AnchorUnreadOnTwoReadsInARow_Returns()
         {
-            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok, ChainBlockStatus.OutOfRange, ChainBlockStatus.NullPointer);
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.OutOfRange, ChainBlockStatus.NullPointer);
 
             await steps.SoftResetAsync(ResetStale, CancellationToken.None);
 
@@ -407,25 +404,59 @@ namespace ShinyBotHunter.Tests
             var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SoftResetAsync(ResetStale, CancellationToken.None));
 
             Assert.Contains("BattleMenu", stop.Message);
+            Assert.Contains("[Anchor] still read Ok", stop.Message);
             Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
         }
 
-        // The save after a shiny, on Platinum with the spike's save as the file before. When SaveGame is sent, the file after
-        // is written: the same block in the copy at 0 with the same save counter and the block counter one higher, as the
-        // game's second save writes it.
+        [Fact]
+        public async Task SoftReset_FirstTwoReadsUnread_ReturnsAfterOnePause()
+        {
+            var readsAt = new List<TimeSpan>();
+            Stopwatch clock = Stopwatch.StartNew();
+            var reader = new StagedReader([Stage(0, Menu)]);
+            reader.Advance();
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            {
+                ChainBlocks = _ =>
+                {
+                    readsAt.Add(clock.Elapsed);
+                    return [new ChainBlockResult(ChainBlockStatus.NullPointer, 0, [])];
+                },
+            };
+            bot.State = reader;
+            var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
+            var steps = new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, Config(GameFlavor.Pt), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance);
+
+            await steps.SoftResetAsync(ResetStale, CancellationToken.None);
+
+            Assert.Equal(2, readsAt.Count);
+            Assert.True(readsAt[1] - readsAt[0] >= TimeSpan.FromMilliseconds(240));
+        }
+
+        [Fact]
+        public async Task SoftReset_Cancelled_ThrowsAndStopsNothing()
+        {
+            var (steps, pressed) = Reset(Menu, ChainBlockStatus.Ok);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.SoftResetAsync(ResetStale, new CancellationToken(true)));
+
+            Assert.Equal([Macro(GameFlavor.Pt, "SoftReset")], pressed);
+        }
+
+        // The save after a shiny, on Platinum with the spike's save before. SaveGame writes the file after: the same
+        // block in the copy at 0, the same save counter and the block counter one higher, as the game's second save.
         private const string SaveGame = "SaveGame";
         private const int PtBlockSize = 0xCF2C;
         private static readonly TimeSpan DropWindow = TimeSpan.FromMilliseconds(10);
 
-        // SAVE (4) fourth of six with 0 after them, as the emulator showed after the battle on both games (research doc,
-        // "The save after a shiny").
+        // SAVE (4) fourth of six with 0 after them, as the emulator showed after the battle on both games (research
+        // doc, "The save after a shiny").
         private const string Entries = "1,2,3,4,5,6,0";
         private static readonly GameSnapshot Free = PtAnchor;
 
         private static GameSnapshot StartMenu(int cursor, int state = 1, string entries = Entries) => new(GameScreen.FieldTask, null, null,
             cursor, DpptPointerService.Pt.StartMenuTask, StartMenuState: state, MenuEntries: entries, Tile: (342, 113, 854));
 
-        // The first stage is read before any press. Pressed records each macro and PressedAt the snapshot last served when it was sent.
         private (DpptStarterHuntSteps Steps, List<string> Pressed, List<GameSnapshot> PressedAt) Save(bool counterRises, params (int, GameSnapshot[])[] stages)
         {
             var reader = new StagedReader(stages);
@@ -451,7 +482,7 @@ namespace ShinyBotHunter.Tests
             bot.State = reader;
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.Pt));
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config), pressed, pressedAt);
+            return (new DpptStarterHuntSteps(bot, DpptPointerService.Pt, entry, config, NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), pressed, pressedAt);
         }
 
         private (uint Save, uint Block) Counters() => DpptSaveFile.ReadFromFile(file, GameFlavor.Pt)!.Counters;
@@ -600,9 +631,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, pressed.Count);
         }
 
-        // Making the save. Each press moves to the next stage, the last repeating. A stage is the snapshot, the options app's
-        // work (null while it is not open), the save data's text speed, the top application's overlay and the intro's state;
-        // every chain read is answered from the stage.
+        // Each press moves to the next stage, the last repeating. A stage is the snapshot, the options app's work (null
+        // while closed), the text speed, the top overlay and the intro's state; every chain read answers from it.
         private sealed record NewSaveStage(GameSnapshot Snapshot, (uint State, int Row, byte Speed)? Options = null, byte TextSpeed = 1,
             uint Overlay = 0xFFFFFFFF, uint IntroState = 0);
 
@@ -662,20 +692,19 @@ namespace ShinyBotHunter.Tests
             var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
             var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = game.Press, ChainBlocks = game.Read, State = game };
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor)), game, bot);
+            return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), game, bot);
         }
 
         private static readonly GameSnapshot Bedroom = new(GameScreen.FieldFree, null, null, null, null, Tile: (415, 4, 6));
 
-        // The start menu before the first battle: BAG, the trainer, SAVE, OPTIONS, EXIT (research doc, "The start menu").
+        // The start menu before the first battle: BAG, the trainer, SAVE, OPTIONS, EXIT (research, "The start menu").
         private static GameSnapshot NewMenu(GameFlavor flavor, int cursor) => new(GameScreen.FieldTask, null, null, cursor,
             (flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp).StartMenuTask, StartMenuState: 1, MenuEntries: "2,3,4,5,6,0,0");
 
         private static readonly GameSnapshot OptionsApp = new(GameScreen.OtherApp, null, null, null, null, AppState: 3);
 
-        // The stages from the bedroom to the first save, as the emulator showed them (research doc, "Making the save: title,
-        // fast text, walk, first save (T7c)"): X, Down three times to OPTIONS, A; Right; Platinum's B and A on YES, or Diamond
-        // and Pearl's Up and A; B on the start menu; the walk; X (the menu opens on OPTIONS), Up to SAVE; the first save.
+        // The stages from the bedroom to the first save, as the emulator showed them (research doc, "Making the save:
+        // title, fast text, walk, first save (T7c)").
         private static List<NewSaveStage> FromBedroom(GameFlavor flavor)
         {
             GameSnapshot anchor = flavor == GameFlavor.Pt ? PtAnchor : DpAnchor;
@@ -714,8 +743,8 @@ namespace ShinyBotHunter.Tests
             var (steps, game, bot) = MakeSave(GameFlavor.Pt,
                 new(Title), new(Title, Overlay: DpptPointerService.Pt.IntroOverlayId, IntroState: 2));
 
-            // The intro's first macro leaves the model at state 2, so the intro stops waiting for the boy or girl choice.
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Pt, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+            // The intro's first macro leaves the model at state 2, so the wait for the boy or girl choice stops.
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Pt, DropWindow, Stale, NullLogger<DpptNewGame>.Instance), DropWindow, Stale, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("the boy or girl choice", stop.Message);
             Assert.Equal([Macro(GameFlavor.Pt, "NewGameTitle"), Macro(GameFlavor.Pt, "NewGameIntroToGender")], game.Pressed);
@@ -726,7 +755,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, game, bot) = MakeSave(GameFlavor.DP, new NewSaveStage(Title));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Dp, DropWindow, Stale), DropWindow, Stale, Stale, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.MakeSaveAsync(new DpptNewGame(bot, DpptPointerService.Dp, DropWindow, Stale, NullLogger<DpptNewGame>.Instance), DropWindow, Stale, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("waited for Rowan's intro (overlay 3B); the top application stayed overlay FFFFFFFF, state 3", stop.Message);
             Assert.Equal([Macro(GameFlavor.DP, "NewGameTitle")], game.Pressed);
@@ -756,6 +785,19 @@ namespace ShinyBotHunter.Tests
 
             Assert.Contains("Right on TEXT SPEED was sent twice and its byte did not change; the options read state 2, cursor 0, text speed 1", stop.Message);
             Assert.Equal(["H.Right.4", "H.Right.4"], game.Pressed[^2..]);
+        }
+
+        [Fact]
+        public async Task FastText_OptionsNeverTakeInput_StopsNamingTheOptions()
+        {
+            List<NewSaveStage> stages = FromBedroom(GameFlavor.Pt);
+            stages[5] = new(OptionsApp, (1, 0, 1));
+            var (steps, game, _) = MakeSave(GameFlavor.Pt, [.. stages]);
+
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveFromBedroomAsync(DropWindow, Stale, Stale, Stale, CancellationToken.None));
+
+            Assert.Contains("waited for the options taking input; the options read state 1, cursor 0, text speed 1", stop.Message);
+            Assert.Equal("H.A.4", game.Pressed[^1]);
         }
 
         [Fact]

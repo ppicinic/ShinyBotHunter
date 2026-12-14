@@ -1,21 +1,17 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, sha256, shotAll, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, headbuttMilestone, readTile, Y_ADDR } from './headbutt'
+import { builtFromTile, headbuttMilestone, Y_ADDR } from './headbutt'
 
 // Slowpoke's Headbutt replaced by Tackle: no party member knows Headbutt.
 const ROM = 'HG-Headbutt-NoMove'
 const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
-const API = 'http://localhost:5000/api'
 const NO_HEADBUTT = 'No Pokémon in your party knows Headbutt.'
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 test('HGSS Headbutt with no party member knowing it: the option is greyed with its reason, an API Start is a 400, cancel', async () => {
   let backend: ChildProcess | null = null
@@ -59,7 +55,7 @@ test('HGSS Headbutt with no party member knowing it: the option is greyed with i
 
     // 6. In the field (the position reads -1 until the overworld has faded in).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`tile ${await readTile()}`)
+    step(`tile ${await builtFromTile()}`)
 
     // 7. The Wild Encounter form: Headbutt disabled with the FR-3 sentence in its label, Spin and Run enabled.
     // The party is read with no workaround; the read-failed sentence instead is a product finding, not a pass.
@@ -80,16 +76,12 @@ test('HGSS Headbutt with no party member knowing it: the option is greyed with i
     // 8. A Start with Headbutt through the API is refused with the same sentence (FR-4), and no event starts.
     // The last element is the empty string after the final newline; the first line after the click replaces it.
     const from = backendLog().length - 1
-    const res = await fetch(`${API}/bot/startAction/0`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ EventName: 'Wild Encounter', PhaseName: milestone, TargetType: 'ShinyTarget', EncounterType: 'Headbutt' })
-    })
-    const body = await res.text()
+    const res = await rest('POST', 'bot/startAction/0', { EventName: 'Wild Encounter', PhaseName: milestone, TargetType: 'ShinyTarget', EncounterType: 'Headbutt' })
+    const body = res.text
     step(`startAction with Headbutt: ${res.status} "${body}"`)
     expect(res.status, 'the Start was not refused').toBe(400)
     expect(body, 'the refusal is not the no-move sentence').toBe(NO_HEADBUTT)
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'an event started').toBe('None')
     await expect(wildPicker).toBeVisible()

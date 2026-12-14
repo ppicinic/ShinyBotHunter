@@ -303,7 +303,7 @@ Every task that touched a read, a wait or a press ran its scenarios on the real 
 | `hgss-route33-evolve-learn` (#139, #149) | `Pokemon HeartGold4` (Totodile Lv 20, four moves; Ice Fang offered to Croconaw), declining | the post-evolution decline on the evolution scene states 15, 17, 21, 35, 36 |
 | `hgss-route33-evolve-learn-replace` (#152) | `Pokemon HeartGold4`, answering Water Gun | the post-evolution yes path: the summary app states 8 and 9, states 24 to 31, 37 |
 | `hgss-route33-evolve-learn-free` (#152) | `Pokemon HeartGold10` (the same lead with three moves) | the post-evolution free slot: 13 → 37 → 38 |
-| `hgss-heal-variants` (#141) | `Pokemon HeartGold6`, `7`, `8` in turn | R18: the script-chain heal with exactly one Yes on the fainted-lead, fainted-slot-2 and Pokérus copies |
+| `hgss-heal-variants` (#141) | `HG-Heal` staged from `hgss.qa-heal-lead-fainted`, `-slot2-fainted`, `-pokerus` in turn | R18: the script-chain heal with exactly one Yes on the fainted-lead, fainted-slot-2 and Pokérus copies |
 | `hgss-poison-walk` (#141) | `Pokemon HeartGold5` | R19: script 2003 cleared by the press loop and the walk resumed |
 | `hgss-navigate-heal-return` (#140) | `hgss.qa-heal-lead-fainted` | R9, R10, R11, R12; `FieldTask` for scripts and warps |
 | `hgss-togepi-egg-hatch` (planned) | an egg save, to make | the egg loop unchanged under the new field signals |

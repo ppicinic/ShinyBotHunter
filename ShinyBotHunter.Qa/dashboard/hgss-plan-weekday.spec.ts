@@ -28,16 +28,15 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, readMemory, readU32, runMacro, shotAll, step } from './driver'
+import { apiHawk, backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, settle, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
   writeLeadExtension, readRepel, writeRepel, type Clock, type Frame, type Plan
 } from './milestones'
 import { X_ADDR, Y_ADDR } from './headbutt'
-import { DISCORD_READY, discordMessages, RESUME, writeLogged } from './rs-training'
-import { dashboardState } from './rs-wild'
-import { API, backendLog, hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
+import { DISCORD_READY, discordMessages, expectResumeStayed, RESUME, writeLogged } from './rs-training'
+import { hex8, MINUTE, NAV_PRESS, NAV_YES, readTile } from './static'
 
 const which = variant(['hg', 'ss'] as const)
 // The generated anchors (milestones.json.gz, both versions): Route 32 - Grass (457, 391) left-right ±3, Route 30 - Grass
@@ -83,8 +82,6 @@ const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) fr
 // R1: the challenge starts on the step from (552, 333) up to (552, 332); the tile read at the stop may still be the first.
 const STOP_TILES = ['552,332', '552,333']
 const JOEY_TILE = { map: 34, x: 552, y: 332 }
-// OrchestratorEvent.ResumeAsync's park when the field is not free within 10 s.
-const STAYED = /^Waited for the free field after the trainer stop; the game state stayed /
 // Every line the HGSS bot logs for a press or a macro it sends: a navigator segment, a script press, a sign, the Repel
 // message, a Run or Spin seek, a battle or level-up press, and a battle the orchestrator takes on.
 const ACTS = [
@@ -92,7 +89,6 @@ const ACTS = [
   /\[LevelUp\]/, /\[Orchestrator\] State: BattleStart/
 ]
 const acts = (lines: string[]): string[] => lines.filter((l) => ACTS.some((p) => p.test(l)))
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The presses R5 played: A at a text wait, Fight on the battle menu with no printer, then Quick Attack, the fourth move (Scratch, the first,
 // has 0 PP on this save). `W.10` before a touch: the battle menus take input only a few frames after they are drawn.
@@ -139,7 +135,7 @@ async function chain(): Promise<Block[]> {
     b.writeUInt32LE(length, 5 + 4 * hops.length)
     parts.push(b)
   }
-  const res = Buffer.from(await (await fetch('http://127.0.0.1:20001/', { method: 'POST', body: Buffer.concat(parts) })).arrayBuffer())
+  const res = await apiHawk(Buffer.concat(parts))
   const out: Block[] = []
   let at = 0
   for (let i = 0; i < BLOCKS.length; i++) {
@@ -241,7 +237,7 @@ async function beatEveryTrainerButJoey(): Promise<void> {
     if (flag !== JOEY_FLAG) want[at(flag)] |= 1 << (flag & 7)
   }
   await writeLogged(`trainer flags 0x${FIRST_TRAINER_FLAG.toString(16)} to 0x${LAST_TRAINER_FLAG.toString(16)} set but Joey's`, addr, want)
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   const after = await readMemory(addr, want.length)
   expect(after.toString('hex'), 'the trainer flag bytes 3 s after the write').toBe(want.toString('hex'))
   expect(after[at(JOEY_FLAG)] & joeyBit, 'Youngster Joey\'s flag after the write').toBe(0)
@@ -254,7 +250,7 @@ async function markJoey(beaten: boolean): Promise<void> {
   const bit = 1 << (JOEY_FLAG & 7)
   const old = (await readMemory(addr, 1))[0]
   await writeLogged(`Youngster Joey's flag ${beaten ? 'set' : 'cleared'}`, addr, Buffer.from([beaten ? old | bit : old & ~bit]))
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   expect((await readMemory(addr, 1))[0] & bit, 'Youngster Joey\'s flag 3 s after the write').toBe(beaten ? bit : 0)
 }
 
@@ -418,8 +414,8 @@ async function meetJoey(card: Locator, pages: Record<string, Page>, runStart: st
   const resumes = backendLog().filter((l) => RESUME.test(l)).length
   await card.getByRole('button', { name: 'Run', exact: true }).click()
   step('Resume during the speech')
-  const parked = await seen(RESUME, resumes + 1, 20_000, { waiting: true })
-  expect(RESUME.exec(parked.line)![1], `${resumeCriterion}: the Resume line`).toMatch(STAYED)
+  await seen(RESUME, resumes + 1, 20_000, { waiting: true })
+  expectResumeStayed(resumes + 1, resumeCriterion)
   await waitingWithResume(card, resumeCriterion)
   nothingSince(at, `${resumeCriterion}: after the Resume during the speech`)
   await oneMessage(runStart, `${resumeCriterion}: no second message`)
@@ -468,7 +464,7 @@ test(`hgss-plan-weekday ${which}: Thursday ${which === 'ss' ? '23:45' : '23:50'}
       expect(set.status, `Set anchor here: ${set.text}`).toBe(200)
     } else {
       // No QA record of this save's party: logged, not written.
-      step(`SoulSilver party: ${await (await fetch(`${API}/bot/getParty/0`)).text()}`)
+      step(`SoulSilver party: ${JSON.stringify(await readParty())}`)
       await beatEveryTrainerButJoey()
       await anchorNorthOfJoey()
     }

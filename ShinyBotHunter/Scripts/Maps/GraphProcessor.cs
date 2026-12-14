@@ -15,7 +15,6 @@ namespace ShinyBotHunter.Scripts.Maps
         public short pos { get; set; }
     }
 
-    // Serialized version of Node
     public class NodeData 
     {
         public short Id { get; set; }
@@ -60,7 +59,8 @@ namespace ShinyBotHunter.Scripts.Maps
                     {
                         visited.Add((key, w.pos));
                         BaseWarp? w2 = FindMatchingWarp(key, w, warpSource);
-                        if (w2 is not null && w.anchor == w2.pos && w2.anchor == w.pos) // we filter out warps that don't have a pair. This handles things like double tile warps or elevators that we can't figure out yet.
+                        // Unpaired warps (double-tile warps, elevators) are left out of the graph.
+                        if (w2 is not null && w.anchor == w2.pos && w2.anchor == w.pos)
                         {
                             visited.Add((w.header, w2.pos));
                             var lookups = mapService.GetMapLookups(key);
@@ -125,11 +125,8 @@ namespace ShinyBotHunter.Scripts.Maps
             File.WriteAllText(Path.Combine(outputDir, "edges.json"), edgeJson);
 
             using (FileStream fileStream = new FileStream(Path.Combine(outputDir, "graph.bin"),FileMode.Create, FileAccess.Write))
-            // 2. Wrap it in a GZipStream for compression
             using (GZipStream compressionStream = new GZipStream(fileStream, CompressionLevel.Optimal))
-            // 3. Create a StreamWriter to write text into the compression stream
             using (BinaryWriter streamWriter = new BinaryWriter(compressionStream))
-            // 4. Use JsonSerializer to stream the object directly
             {
                 streamWriter.Write(nodes.Count());
                 for (int i = 0; i < nodes.Count(); i++)
@@ -162,7 +159,6 @@ namespace ShinyBotHunter.Scripts.Maps
             sw.Start();
             Console.WriteLine($"Starting A* search for map {mapId}");
             List<int> capabilityCombinations = GetAllCapabilityMasks(mapId);
-            List<Task<List<EdgeData>>> tasks = new List<Task<List<EdgeData>>>();
             List<NodeData> nodes = maps[mapId];
             
             for(int i = 0; i < nodes.Count(); i++)
@@ -176,10 +172,6 @@ namespace ShinyBotHunter.Scripts.Maps
                     }
                 }
             }
-            //foreach(var task in tasks)
-            //{
-            //    edges.AddRange(await task);
-            //}
             sw.Stop();
             Console.WriteLine($"Completed all A* searches for map {mapId} in {(double)sw.ElapsedMilliseconds / 1000.0}s");
             return edges;
@@ -222,9 +214,6 @@ namespace ShinyBotHunter.Scripts.Maps
                 {
                     if(i != j)
                     {
-                        // first comparison checks that j point has less capabilities 
-                        // second comparison checks that j point cost is not better
-                        // collective we check that the point doesn't give a better edge cost when using more capabilities
                         if ((potentialEdges[j].Item2.CapabilityMask & potentialEdges[i].Item2.CapabilityMask) == potentialEdges[j].Item2.CapabilityMask 
                             && potentialEdges[j].Item1.Cost <= potentialEdges[i].Item1.Cost)
                         {
@@ -248,8 +237,6 @@ namespace ShinyBotHunter.Scripts.Maps
 
         private List<int> GetMapCapabilityCombinations(CapabilityType accumulatedCapabilities)
         {
-            // 1. Extract just the active flags into a fast, flat array of bytes
-            // (Max 7 HMs means this array allocation is practically free)
             List<int> activeFlags = new List<int>();
             foreach (CapabilityType flag in Enum.GetValues<CapabilityType>())
             {
@@ -260,12 +247,10 @@ namespace ShinyBotHunter.Scripts.Maps
             }
 
             int n = activeFlags.Count;
-            int totalCombinations = 1 << n; // 2^n combinations
+            int totalCombinations = 1 << n;
 
-            // Capacity pre-allocation keeps this blazing fast
             var generatedMasks = new List<int>(totalCombinations);
 
-            // 2. Run your original, excellent combinations loop
             for (int i = 0; i < totalCombinations; i++)
             {
                 int currentCombinationMask = 0;

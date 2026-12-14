@@ -6,15 +6,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { clearMacro, readMemory, repoDir, runMacro, shotAll, step } from './driver'
+import { backendEntries, backendLog, clearMacro, dashboardState, discordGet, readMemory, repoDir, runMacro, settings, shotAll, sleep, step, waitForLine } from './driver'
 import {
-  ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, dashboardState, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
+  ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
   OVER, PARTY, PARTY_COUNT, parseEncounter, psqlRows, readBattleBit, readTile, readU32, readU8, removeCheats, ROMS, ROUTE101, type Save,
   SLOT_SIZE, startWild, STOPPED, teardown, TO_RUN, type Tile, writeBytes
 } from './rs-wild'
-import { backendLog, CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+import { crashLine, hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 // --- the party record: pret include/pokemon.h (struct Pokemon, 100 bytes) and src/pokemon_2.c (GetSubstruct) ---------
 
@@ -211,6 +209,10 @@ export const CLEARING = /\[Navigator\] Clearing navigation path \((arrived back 
 // OrchestratorEvent: each state on top, and Resume after a trainer stop that found the field not free (N5, #439).
 export const STATE = /\[Orchestrator\] State: (\w+)\s*$/
 export const RESUME = /\[Orchestrator\] Resume: (.*)$/
+const STAYED = /^ShinyBotHunter\.Games\.GameStateTimeoutException: Waited for the free field after the trainer stop; the game state stayed /
+export function expectResumeStayed(n: number, criterion: string): void {
+  expect(backendEntries().filter((e) => RESUME.test(e.Message))[n - 1].Exception, `${criterion}: the Resume line's exception`).toMatch(STAYED)
+}
 // OrchestratorEvent.SlowTransitionLine (N5, #439); the é as above.
 export const SLOW_TRANSITION = /\[Orchestrator\] A first Pok.{1,2}mon at or below the wild level gets the long battle transition\.\s*$/
 // T3b (#451): the QA plan's L7, why a heal trip was taken.
@@ -340,13 +342,13 @@ export function checkHome(log: string[], healed: number, start: string, criterio
 // --- waits ------------------------------------------------------------------------------------------------------
 
 /**
- * Fails at once on a stop of the hunt, the battle or the navigator, a crash or a stale-timeout in the log. A stop line
+ * Fails at once on a stop of the hunt, the battle or the navigator, a crash or a stale-timeout that is not a park. A stop line
  * `expectedStop` matches is not a failure, before or after it is waited for.
  */
 export function failOnStops(log: string[], expectedStop?: RegExp): void {
   const stopped = log.find((l) => (STOPPED.test(l) || NAV_STOPPED.test(l)) && !expectedStop?.test(l))
   if (stopped) throw new Error(`the bot stopped: ${stopped.trim()}`)
-  const crashed = log.find((l) => CRASHED.test(l) || l.includes('GameStateTimeoutException'))
+  const crashed = crashLine(log)
   if (crashed) throw new Error(`the event crashed: ${crashed}`)
 }
 
@@ -354,25 +356,10 @@ export function failOnStops(log: string[], expectedStop?: RegExp): void {
  * rs-wild.ts's wait, which also fails on a [Navigator] stop: polls backend.log every 250 ms until `pattern` has matched
  * `count` lines, and returns the count-th. A timeout names the criterion and quotes the bot's last ten lines.
  */
-export async function waitLine(pattern: RegExp, count: number, ms: number, criterion: string, { expectedStop }: { expectedStop?: RegExp } = {}): Promise<string> {
-  const deadline = Date.now() + ms
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStops(log, expectedStop)
-    if (Date.now() > deadline) {
-      const last = log.filter((l) => /\[(Spin|Run|RsBattle|Navigator|Orchestrator)\]/.test(l)).slice(-10).join('\n')
-      throw new Error(`${criterion}: ${found.length} of ${count} lines matching ${pattern} within ${ms / 1000} s; last lines:\n${last}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitLine = (pattern: RegExp, count: number, ms: number, criterion: string, { expectedStop }: { expectedStop?: RegExp } = {}): Promise<string> =>
+  waitForLine(pattern, count, ms, { criterion, failOn: (log) => failOnStops(log, expectedStop), quote: /\[(Spin|Run|RsBattle|Navigator|Orchestrator)\]/ })
 
-/** getDashboardState's eventState Complete, failing at once on a stop (other than `expectedStop`), a crash or a stale-timeout. */
+/** getDashboardState's eventState Complete, failing at once on a stop (other than `expectedStop`), a crash or a stale-timeout that is not a park. */
 export async function waitComplete(expectedStop: RegExp | undefined, ms: number): Promise<void> {
   const deadline = Date.now() + ms
   while ((await dashboardState())?.eventState !== 'Complete') {
@@ -384,13 +371,6 @@ export async function waitComplete(expectedStop: RegExp | undefined, ms: number)
 }
 
 // --- Discord: the operator answers the new-move prompts, as in the HGSS scenarios -----------------------------------
-
-/** One GET of Discord's REST API with the bot token, read once by the caller and never logged. */
-async function discordGet(token: string, route: string): Promise<any> {
-  const res = await fetch(`https://discord.com/api/v10/${route}`, { headers: { Authorization: `Bot ${token}` } })
-  if (!res.ok) throw new Error(`Discord GET ${route.split('?')[0]}: HTTP ${res.status}`)
-  return res.json()
-}
 
 // ApplicationSettings:DiscordNewMoveChannelId, from appsettings.json: the user secrets do not set it (read 2026-11-17), and
 // settings() does not return it. As text: the id is above Number.MAX_SAFE_INTEGER.
@@ -412,8 +392,7 @@ export async function discordMode(): Promise<boolean> {
 
 /** The messages in ShinyLogChannel since `sinceIso` whose text contains `text` (the trainer stop's message). */
 export async function discordMessages(sinceIso: string, text: string): Promise<string[]> {
-  const { discordToken, channel } = settings()
-  const messages = (await discordGet(discordToken, `channels/${channel}/messages?limit=50`)) as DiscordMessage[]
+  const messages = (await discordGet(`channels/${settings().channel}/messages?limit=50`)) as DiscordMessage[]
   const found = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso)).map((m) => m.content ?? '').filter((c) => c.includes(text))
   step(`Discord: ${found.length} messages since ${sinceIso} containing "${text}": ${JSON.stringify(found)}`)
   return found
@@ -457,13 +436,12 @@ export async function answerPrompt(run: Run, expected: Prompt): Promise<string> 
   // The prompt's message: newer than the Run click (an earlier run's missed prompt keeps its buttons), with its title and
   // the buttons still on it (an answered one has none). The bot logs the asking line before it posts the message.
   const channel = newMoveChannel()
-  const { discordToken } = settings()
   const title = `${name} - New Move`
   let message: DiscordMessage | undefined
   const deadline = Date.now() + MINUTE
   while (!message) {
     if (Date.now() > deadline) throw new Error(`${criterion}: no "${title}" message with its buttons in the new-move channel within 60 s`)
-    const messages = (await discordGet(discordToken, `channels/${channel}/messages?limit=10`)) as DiscordMessage[]
+    const messages = (await discordGet(`channels/${channel}/messages?limit=10`)) as DiscordMessage[]
     message = messages.find((m) => Date.parse(m.timestamp) > Date.parse(run.runStart) && m.embeds?.[0]?.title === title &&
       (m.components ?? []).some((r) => r.components.some((b) => b.custom_id === 'do_not_learn')))
     if (!message) await sleep(2000)
@@ -485,7 +463,7 @@ export async function answerPrompt(run: Run, expected: Prompt): Promise<string> 
   let read = ''
   const readDeadline = Date.now() + MINUTE
   while (read !== description && Date.now() < readDeadline) {
-    read = ((await discordGet(discordToken, `channels/${channel}/messages/${message.id}`)) as DiscordMessage).embeds?.[0]?.description ?? ''
+    read = ((await discordGet(`channels/${channel}/messages/${message.id}`)) as DiscordMessage).embeds?.[0]?.description ?? ''
     if (read !== description) await sleep(2000)
   }
   step(`Discord: the "${title}" message reads "${read}"`)

@@ -4,11 +4,7 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The config is validated when the event is built rather than when a value is first used, so a
-    /// bad entry refuses the start instead of surfacing an hour into a hunt. These check that the
-    /// shipped file is coherent and that validation actually rejects things.
-    /// </summary>
+    // Validation runs when the event is built, so a bad entry refuses the start instead of failing an hour into a hunt.
     [Collection("macro-registry")]
     public class StarterHuntConfigTests
     {
@@ -28,8 +24,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void EveryMacroTheShippedConfigNamesExists()
         {
-            // The whole point of naming macros in config is that they can be renamed; this is what
-            // catches a rename that was not carried across.
+            // Naming macros in config lets them be renamed; this catches a rename that was not carried across.
             StarterHuntConfig config = StarterHuntConfig.Load();
 
             var named = new List<string>
@@ -133,7 +128,7 @@ namespace ShinyBotHunter.Tests
             HashSet<string> keys = TopLevelKeys(StarterHuntConfig.PathFor(flavor));
 
             Assert.Subset(rsKeys, keys);
-            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe", "SoftResetSettleMs", "LaunchSettleMs", "SaveSettleMs" })
+            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe" })
             {
                 Assert.DoesNotContain(dropped, keys);
             }

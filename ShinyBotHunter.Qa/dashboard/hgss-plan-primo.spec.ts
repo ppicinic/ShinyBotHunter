@@ -12,15 +12,14 @@
 // logged under it" was not exercised (answer 8).
 // Run: `npx playwright test hgss-plan-primo`; `$env:QA_HGSS_VARIANT = "dawn"` for the second.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readMemory, shotAll, step } from './driver'
+import { backendLog, dashboardState, readMemory, shotAll, sleep, step } from './driver'
 import { decodeMon } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor, seen,
   setAnchorHere, shutdown, stageCopy, startFrame, startPlan, subscribe, teardown, variant, WARP, WILD, writeLeadExtension,
   type Clock, type Frame, type Plan
 } from './milestones'
-import { dashboardState } from './rs-wild'
-import { backendLog, failOnStop, MINUTE, readPartyCount, readSaveCounter, readSlot, readTile, SAVED, type Tile } from './static'
+import { failOnStop, MINUTE, readPartyCount, readSaveCounter, readSlot, readTile, SAVED, type Tile } from './static'
 
 const which = variant(['evening', 'dawn'] as const)
 const HANDLE = 'HG-PlanPrimo'
@@ -87,7 +86,6 @@ const later = (a: Clock, b: Clock): boolean => {
 }
 
 type Seen = { line: string; at: number }
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)
 const heading = (page: Page): Locator => page.locator('.card-header-title')
 const fields = (pattern: RegExp, line: string): string[] => pattern.exec(line)!.slice(1)
@@ -247,7 +245,7 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       // Each cycle: the hatch, the reset back onto the anchor, the clock read on each side of it. The `[EggHatch] slot` line is
       // followed within about 50 ms by the soft reset (a 3-frame tap), faster than seen() polls, so the clock before the reset is
       // read at the A at "Oh?" (HgssEggHatch.HatchAsync, logged by PressAsync once taken), on the field about 15 s before the
-      // reset, and the tile poll starts there too. FieldSystem then reads 0 through the 15 s softResetDelayMs and the title
+      // reset, and the tile poll starts there too. FieldSystem then reads 0 through the intro movie and the title
       // screen (map -1), and the anchor shows from the Continue on, before the hook's own clock read. A cycle the hook keeps
       // (the reset landed before 04:00) begins Primo's script again.
       let cycle = 0

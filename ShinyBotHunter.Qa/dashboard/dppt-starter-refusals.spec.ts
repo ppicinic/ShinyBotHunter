@@ -6,9 +6,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
-import { emuHawkRunning, step } from './driver'
+import { emuHawkRunning, mongo, rest, step } from './driver'
 import { fillStarterHunt, SHIPPED } from './dppt-starter'
-import { assertLocalStores, config, milestoneDoc, mongo, rest, teardown } from './milestones'
+import { assertLocalStores, config, milestoneDoc, teardown } from './milestones'
 import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ACTION = 'Shiny Starter Hunt'

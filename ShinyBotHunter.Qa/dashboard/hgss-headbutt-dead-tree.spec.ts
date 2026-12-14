@@ -1,14 +1,13 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, runMacro, settings, sha256, shotAll,
+  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  backendLines, backendLog, CRASHED, encounterRows, headbuttMilestone, parseFr11, pgEnv, readTile, X_ADDR, Y_ADDR
+  builtFromTile, CRASHED, encounterRows, headbuttMilestone, parseFr11, X_ADDR, Y_ADDR
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -20,14 +19,12 @@ const DEAD_TREE = `M.Left.425.${X_ADDR};W.8;H.Down.3;W.10`
 const NO_POKEMON = /\[Headbutt\] The tree in front of you gave no Pok.{1,2}mon\. It may give none for your trainer ID, or a Repel is active\./
 const TEN_MINUTES = 10 * 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
 test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, the event parks in Waiting, cancel', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
@@ -66,9 +63,9 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
 
     // 6. Face the dead tree, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`save's tile ${await readTile()}`)
+    step(`save's tile ${await builtFromTile()}`)
     await runMacro(DEAD_TREE)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile after ${DEAD_TREE}: ${startTile}`)
     expect(startTile, 'the setup macro did not leave the player facing the dead tree').toBe(START)
     await shotAll('01-dead-tree', pages)
@@ -112,11 +109,11 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     const captured = backendLines(/\[Orchestrator\] Start tile captured:/, from)
     expect(captured.length, 'no start tile captured').toBeGreaterThan(0)
     expect(captured[0], 'the captured start is not the dead tree tile').toContain('(425,464)')
-    const parkedTile = await readTile()
+    const parkedTile = await builtFromTile()
     step(`tile at the park ${parkedTile}`)
     expect(parkedTile, 'the player was not put back before the park').toBe(START)
     expect(await resume.isVisible(), 'no Resume on the card').toBe(true)
-    const state = await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
     expect(backendLines(/Exception|crashed/, from), 'an exception or crash after the Start').toEqual([])

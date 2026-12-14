@@ -11,12 +11,13 @@ namespace ShinyBotHunter.Service
     {
         private static readonly string[] ThemeIds = ["midnight", "hgss-drift", "hgss-dusk", "rs-drift", "ruby", "sapphire", "christmas", "christmas-night"];
 
-        // Guards gamePhases, RecentEncounterCount, recentWindows and appearance. Held only around the mutation or the snapshot copy, never across an await.
+        // Guards gamePhases, RecentEncounterCount, recentWindows and appearance. Held only around a mutation or the
+        // snapshot copy, never across an await.
         private readonly object gamePhasesLock = new();
-        // Mutated by concurrent dashboard requests (subscribe/unsubscribe) and by FollowHuntAsync (a hunt's start and each Chained leg, on bot threads), and copied by UpdateDashboardsAsync (requests and every SignalR connect): read and written only under gamePhasesLock.
+        // Mutated by dashboard requests and FollowHuntAsync on bot threads; read and written only under gamePhasesLock.
         private readonly HashSet<GamePhase> gamePhases = new HashSet<GamePhase>();
-        // Set once in the constructor; the hub context and the MongoDB collection behind them are thread-safe,
-        // and the subscriptions and appearance files are touched only inside saveGate and once in InitAsync before the host starts.
+        // Set once in the constructor; the hub context and MongoDB collection behind them are thread-safe, and the two
+        // files are touched only inside saveGate and once in InitAsync before the host starts.
         private readonly Func<DashboardConfig, Task> push;
         private readonly Func<Task<(DashboardConfig Config, Appearance? Appearance)?>> loadShared;
         private readonly Func<Task<DashboardConfig?>> loadSubscriptions;
@@ -24,14 +25,14 @@ namespace ShinyBotHunter.Service
         private readonly Func<Task<Appearance?>> loadAppearance;
         private readonly Func<Appearance, Task> saveAppearance;
         private readonly ILogger logger;
-        // Written by dashboard requests, read by UpdateDashboardsAsync: read and written only under gamePhasesLock so a pushed config is one consistent snapshot.
+        // Read and written only under gamePhasesLock, so a pushed config is one consistent snapshot.
         private int RecentEncounterCount = 10;
-        // Replaced whole by SetAppearanceAsync and InitAsync, never changed in place, so a snapshot may share it; read and written only under gamePhasesLock.
+        // Replaced whole, never changed in place, so a snapshot may share it; accessed only under gamePhasesLock.
         private Appearance appearance = new();
-        // Replaced whole by SetRecentWindowsAsync and InitAsync, never changed in place, so a snapshot may share it; read and written only under gamePhasesLock.
+        // Replaced whole, never changed in place, so a snapshot may share it; accessed only under gamePhasesLock.
         private RecentWindow[] recentWindows = [];
-        // Orders the saves: held from taking the snapshot to the end of the write, so the last write is always the newest snapshot.
-        // A semaphore, not a lock, because it is held across an await; gamePhasesLock is taken inside it only for the copy.
+        // Held from the snapshot to the end of the write, so the last write is the newest snapshot. A semaphore because
+        // it is held across an await; gamePhasesLock is taken inside it only for the copy.
         private readonly SemaphoreSlim saveGate = new(1, 1);
 
         public AdminService(IHubContext<ElectronHub, IElectronClient> hubContext, MongoDashboardConfigDao dao, SubscriptionsFile subscriptions, AppearanceFile file, ILogger<AdminService> logger)
@@ -58,9 +59,8 @@ namespace ShinyBotHunter.Service
             this.logger = logger;
         }
 
-        // Restores the saved config. Runs before the host starts, so no dashboard is connected yet and nothing is pushed.
-        // Each file that is missing is filled once from the older document: the subscriptions and the count (subscriptions-per-pc SP-3)
-        // and the appearance (appearance-per-pc FR-8), each keyed only on its own file.
+        // Runs before the host starts, so no dashboard is connected yet and nothing is pushed. Each missing file is
+        // filled once from the older shared document, each keyed only on its own file.
         public async Task InitAsync()
         {
             var shared = await loadShared();
@@ -90,7 +90,7 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // FR-38d: a game file has at most one follows-the-hunt card, so a second one replaces the first's milestone.
+        // A game file has at most one follows-the-hunt card, so a second one replaces the first's milestone.
         public async Task SubscribeGamePhaseAsync(string game, string phase, string? gameFileName, bool followsHunt = false)
         {
             GamePhase gp = new GamePhase(Enum.Parse<GameFlavor>(game), phase, gameFileName) { followsHunt = followsHunt };
@@ -106,7 +106,6 @@ namespace ShinyBotHunter.Service
             await SaveAsync(saveSubscriptions);
         }
 
-        // FR-40: the file's follows-the-hunt card moves to the hunted milestone in one push and one save; with no such card, or one already there, nothing happens.
         public async Task FollowHuntAsync(GameFlavor game, string gameFileName, string phase)
         {
             lock (gamePhasesLock)
@@ -119,7 +118,7 @@ namespace ShinyBotHunter.Service
                 gamePhases.Remove(card);
                 gamePhases.Add(card with { phase = phase });
             }
-            // A dashboard card never stops or fails a hunt: a failed push or save is logged and the move stays in memory.
+            // A dashboard card never stops or fails a hunt: a failed push or save is logged; the move stays in memory.
             try
             {
                 await UpdateDashboardsAsync();
@@ -131,7 +130,7 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // A follows-the-hunt card is removed whatever milestone it shows now, as subscribe replaces it whatever it shows.
+        // A follows-the-hunt card is removed whatever milestone it shows, as subscribe replaces it whatever it shows.
         public async Task UnsubscribeGamePhaseAsync(string game, string phase, string? gameFileName, bool followsHunt = false)
         {
             GamePhase gp = new GamePhase(Enum.Parse<GameFlavor>(game), phase, gameFileName) { followsHunt = followsHunt };
@@ -159,7 +158,7 @@ namespace ShinyBotHunter.Service
             await SaveAsync(saveSubscriptions);
         }
 
-        // RW-4: the whole list is replaced, pushed and saved, with names trimmed. Returns why it is refused, or null when it is taken.
+        // Returns why the list is refused, or null when it is taken.
         public async Task<string?> SetRecentWindowsAsync(RecentWindow[] windows)
         {
             HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
@@ -227,7 +226,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // FR-19: an unknown theme id falls back to Midnight and a malformed time to its default, with a warning. No window entry is dropped.
         private Appearance Normalise(Appearance loaded)
         {
             loaded.DayStart = Time(loaded.DayStart, "07:00", "dayStart");

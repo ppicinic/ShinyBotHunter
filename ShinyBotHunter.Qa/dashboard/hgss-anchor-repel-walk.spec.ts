@@ -8,13 +8,13 @@
 // tries the box on a segment's last tile; it is reported, not required.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, NAV_REPEL, NO_PATH, putMilestone, REPEL_CLOSED,
   REPEL_NOT_CLOSED, RUN_FROM, saveOf, seen, shutdown, stageCopy, startFrame, startWild, subscribe, teardown, writeLeadExtension, writeRepel,
   type Frame
 } from './milestones'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HANDLE = 'HG-Walk'
 const MILESTONE = 'QA Route 30'

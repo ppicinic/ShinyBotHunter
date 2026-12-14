@@ -3,11 +3,11 @@
 // save there (FR-16 to FR-19), the first attempt to the circle and its result, the reset back onto the anchor facing up,
 // and the second attempt. Run line: `npx playwright test hgss-static-anchor-walk`.
 import { expect, test, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLines, backendLog, runMacro, sha256, shotAll, sleep, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
 import {
-  ATTEMPT, backendLines, backendLog, checkAttempt, failOnStop, LOCATIONS, MACROS, MINUTE, PALKIA, parseResult, parseRunLine,
-  pristineSha, readSaveCounter, readTile, RESET, RESULT, RUN_LINE, runStatic, SAVED, saveOf, sha256, START_TILE, WALK, waitForLine,
+  ATTEMPT, checkAttempt, failOnStop, LOCATIONS, MACROS, MINUTE, PALKIA, parseResult, parseRunLine,
+  pristineSha, readSaveCounter, readTile, RESET, RESULT, RUN_LINE, runStatic, SAVED, saveOf, START_TILE, WALK, waitForLine,
   type Tile
 } from './static'
 import {
@@ -28,7 +28,6 @@ const OFF_ANCHOR: Tile = { map: 522, x: 14, y: 13, facing: 'left' }
 // logged, not pinned: reading 5's came from the navigator, not Pathfind.
 const WALK_MACRO = /^M\.\w+\.\d+\.\d+(;M\.\w+\.\d+\.\d+)*$/
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 test('Static Encounter from off the anchor: the walk to Sinjoh Ruins - Palkia\'s anchor, the turn, one save there, an attempt and a reset onto it', async () => {
@@ -89,7 +88,7 @@ test('Static Encounter from off the anchor: the walk to Sinjoh Ruins - Palkia\'s
 
     // 5. The reset (ResetAsync) lands back on the anchor facing up. Polled from the result line, while the player is still on
     // the circle (20, 15), so the poll cannot pass early: the soft reset reads map -1, then the anchor shows through the
-    // post-Continue wait (postContinueDelayMs) and Run's checks, after which the reset line is printed and attempt 2's walk
+    // wait for the free field and Run's checks, after which the reset line is printed and attempt 2's walk
     // leaves at once. Its own wrong-tile stop fails the poll at once.
     const resetDeadline = Date.now() + 90_000
     let tile = await readTile()

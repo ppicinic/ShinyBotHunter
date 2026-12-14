@@ -1,5 +1,4 @@
-﻿using DnsClient;
-using ShinyBotHunter.Bot;
+﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Util;
@@ -12,19 +11,20 @@ namespace ShinyBotHunter.BotEvents
         internal const string MovedWhileTurning = "The player moved while turning.";
         internal const string NotAWildBattle = "Something other than a wild battle started.";
 
-        // FR-9; init so a test can shorten it.
         internal TimeSpan NoBattleWithin { get; init; } = TimeSpan.FromSeconds(15);
 
-        // The profile's SeekLockHandOff, set where the orchestrator builds the encounter; init so a test can shorten it.
+        // The profile's SeekLockHandOff, set where the orchestrator builds the encounter.
         internal TimeSpan? LockedHandOff { get; init; }
 
         private IBot bot;
+        private readonly ILogger<SpinEncounterEvent> logger;
         Queue<Direction> directions = new Queue<Direction>();
         Dictionary<Direction, string> cachedMacros = new Dictionary<Direction, string>();
 
-        public SpinEncounterEvent(IBot bot)
+        public SpinEncounterEvent(IBot bot, ILogger<SpinEncounterEvent> logger)
         {
             this.bot = bot; 
+            this.logger = logger;
             directions.Enqueue(Direction.Up);
             directions.Enqueue(Direction.Left);
             directions.Enqueue(Direction.Down);
@@ -33,17 +33,16 @@ namespace ShinyBotHunter.BotEvents
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            // Spinning resumes straight after a battle, when the field is still fading in and the
-            // facing byte has not settled. Reading it early picks a rotation that starts from the
-            // wrong direction, so wait for the overworld the same way navigation does.
+            // Straight after a battle the field is still fading in and the facing byte has not settled; read early, it
+            // picks a rotation that starts from the wrong direction.
             try
             {
-                await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
                 // A stale-timeout parks the bot for the operator rather than crashing the event.
-                Console.WriteLine($"[Spin] {ex}");
+                logger.LogWarning(ex, "[Spin] ");
                 state.SwapState(EventState.Waiting);
                 return false;
             }
@@ -53,14 +52,14 @@ namespace ShinyBotHunter.BotEvents
             (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
             if (x != state.StartX || y != state.StartY)
             {
-                Console.WriteLine($"[Spin] {MovedWhileTurning} At ({x}, {y}), started on ({state.StartX}, {state.StartY}).");
+                logger.LogWarning("[Spin] {MovedWhileTurning} At ({X}, {Y}), started on ({StartX}, {StartY}).", MovedWhileTurning, x, y, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
                 return false;
             }
 
             Direction facing = await bot.Overworld.GetFacingAsync(cancellationToken);
             string macro = GetSpinMacro(facing);
-            Console.WriteLine($"[Spin] facing={facing} macro={macro}");
+            logger.LogInformation("[Spin] facing={Facing} macro={Macro}", facing, macro);
             bot.RunRepeatMacro(macro);
             Stopwatch sinceMacro = Stopwatch.StartNew();
 
@@ -69,12 +68,12 @@ namespace ShinyBotHunter.BotEvents
             long seekMs = 0;
             try
             {
-                (toBattle, _) = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, cancellationToken);
+                (toBattle, _) = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken);
                 seekMs = sinceMacro.ElapsedMilliseconds - (long)toBattle.TotalMilliseconds;
             }
             catch (GameStateTimeoutException ex)
             {
-                Console.WriteLine($"[Spin] {NotAWildBattle} {ex.Message}");
+                logger.LogWarning(ex, "[Spin] {NotAWildBattle} ", NotAWildBattle);
                 battle = false;
             }
             finally
@@ -88,25 +87,18 @@ namespace ShinyBotHunter.BotEvents
                 return false;
             }
 
-            Console.WriteLine($"[Spin] seek: {seekMs} ms from the macro to the field leaving free, {(long)toBattle.TotalMilliseconds} ms to the battle screen");
-            Console.WriteLine($"[Spin] Found battle after {sinceReady.ElapsedMilliseconds} ms");
-            // The orchestrator expects the encounter event to advance the state itself, the same
-            // way RunEncounterEvent does. Returning the flag alone left Encountering on top of
-            // the stack, so the next loop spun again on top of the battle instead of fighting it.
+            logger.LogInformation("[Spin] seek: {SeekMs} ms from the macro to the field leaving free, {ToBattleMs} ms to the battle screen", seekMs, (long)toBattle.TotalMilliseconds);
+            logger.LogInformation("[Spin] Found battle after {ElapsedMs} ms", sinceReady.ElapsedMilliseconds);
+            // The orchestrator expects the encounter event to advance the state itself, as RunEncounterEvent does.
             state.State.Pop();
-            // TODO we should go into Waiting if its a non wild battle
             state.State.Push(EventState.BattleStart);
             return true;
         }
 
-        // Waits for a battle while the seek macro repeats. A deadline from the moment the field leaves free, not a stale:
-        // an RS field snapshot is the screen alone, so spinning in the free field looks unchanged, and an HGSS lock whose
-        // task fields change would keep restarting a stale clock. Seeking in the free field stays unbounded; any other
-        // non-battle screen (a field task, a load, an app) has 15 s to become a battle (FR-9, G7). With a lockedHandOff, a
-        // field task that lasts that long returns as a battle would, so the battle event reads what locked the field. A
-        // snapshot that matches stopAt returns at once, before the deadline. Returns the snapshot that ended the seek.
+        // A deadline from the field leaving free, not a stale: an RS field snapshot is the screen alone, so spinning
+        // looks unchanged, and an HGSS lock's changing task fields would restart a stale clock. Free field: unbounded.
         internal static async Task<(TimeSpan ToBattle, GameSnapshot At)> SeekAsync(IGameStateReader game, TimeSpan noBattleWithin, TimeSpan? lockedHandOff,
-            CancellationToken ct, Func<GameSnapshot, bool>? stopAt = null)
+            ILogger logger, CancellationToken ct, Func<GameSnapshot, bool>? stopAt = null)
         {
             Stopwatch? sinceLeftFree = null;
             GameSnapshot at = await GameStateWait.UntilAsync(game, "a battle", s =>
@@ -125,6 +117,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     return true;
                 }
+                // A field task this long returns as a battle would, so the battle event reads what locked the field.
                 if (lockedHandOff is not null && s.Screen == GameScreen.FieldTask && sinceLeftFree.Elapsed >= lockedHandOff)
                 {
                     return true;
@@ -134,8 +127,7 @@ namespace ShinyBotHunter.BotEvents
                     throw new GameStateTimeoutException($"a battle within {noBattleWithin.TotalSeconds} s of the field leaving free", s);
                 }
                 return false;
-            }, stale: null, ct);
-            // The time since the last poll that saw the field leave free; zero when no poll saw it before the battle screen.
+            }, stale: null, logger, ct);
             return (sinceLeftFree?.Elapsed ?? TimeSpan.Zero, at);
         }
 
@@ -147,16 +139,14 @@ namespace ShinyBotHunter.BotEvents
             }
             else
             {
-                // Align the cycle to the direction we're actually facing. Bounded by the queue length:
-                // a facing value outside 0-3 -- a read that caught the field mid-load -- would never
-                // match and used to spin here forever, hanging the run with nothing in the log.
+                // Bounded by the queue length: a facing outside 0-3, read with the field mid-load, never matches.
                 for (int rotations = 0; rotations < directions.Count && facing != directions.Peek(); rotations++)
                 {
                     directions.Enqueue(directions.Dequeue());
                 }
                 if (facing != directions.Peek())
                 {
-                    Console.WriteLine($"[Spin] Unexpected facing value {facing}; starting the rotation at {directions.Peek()}.");
+                    logger.LogInformation("[Spin] Unexpected facing value {Facing}; starting the rotation at {Start}.", facing, directions.Peek());
                 }
                 directions.Enqueue(directions.Dequeue());
                 List<string> turns = new List<string>();

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using PKHeX.Core;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
@@ -63,7 +64,7 @@ namespace ShinyBotHunter.Tests
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
             foreach (GameProfile profile in new[] { DpptProfile.CreateDp(Metadata), DpptProfile.CreatePt(Metadata) })
             {
-                Assert.IsType<DpptStarterHuntSteps>(profile.CreateStarterHuntSteps!(null!, new FakeBot(Task.CompletedTask, profile), entry, new StarterHuntConfig()));
+                Assert.IsType<DpptStarterHuntSteps>(profile.CreateStarterHuntSteps!(new ServiceCollection().AddLogging().BuildServiceProvider(), new FakeBot(Task.CompletedTask, profile), entry, new StarterHuntConfig()));
             }
         }
 

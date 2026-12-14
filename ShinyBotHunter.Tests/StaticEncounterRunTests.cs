@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,9 +18,8 @@ using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Tests
 {
-    // Run's refusals for Static Encounter (FR-2), over a fake memory, one snapshot, PKHeX-built party blocks and the
-    // pathfinder over the shipped map data. Values from docs/research/sinjoh-static.md: map 522, the save tile (16, 14) facing up.
-    // In the collection because MapService opens maps.bin without read sharing, as ServiceRegistrationTests does.
+    // Values from docs/research/sinjoh-static.md: map 522, the save tile (16, 14) facing up.
+    // In the collection because MapService opens maps.bin without read sharing.
     [Collection("macro-registry")]
     public class StaticEncounterRunTests
     {
@@ -72,7 +70,6 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
         }
 
-        // The game data, loaded once: the static locations are its four static entries.
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> GameData =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
 
@@ -87,7 +84,6 @@ namespace ShinyBotHunter.Tests
                 createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData);
         }
 
-        // A launched bot at position 0, standing and seeing what the test says, and the service whose Run checks see it.
         private static Task<BotService> LaunchAsync(int map, int x, int y, GameScreen screen, params byte[][] party)
             => LaunchAsync(Admin([]), map, x, y, screen, party);
 
@@ -100,10 +96,11 @@ namespace ShinyBotHunter.Tests
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonStateReader())
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
-                .AddSingleton(new ShinyAlertService(null!, settings))
+                .AddSingleton(new ShinyAlertService(null!, settings, NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(admin)
+                .AddLogging()
                 .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
+            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
             FakeBot bot = factory.Bots[0];
             FakeMemoryClient memory = new();
@@ -114,7 +111,7 @@ namespace ShinyBotHunter.Tests
             return service;
         }
 
-        // A start moves the follows-the-hunt card, so the provider needs an AdminService; its pushes land in the list.
+        // A start moves the follows-the-hunt card, so the provider needs an AdminService.
         private static AdminService Admin(List<DashboardConfig> pushes)
             => new(
                 config => { pushes.Add(config); return Task.CompletedTask; },
@@ -130,16 +127,13 @@ namespace ShinyBotHunter.Tests
 
         private static async Task AssertRefusedAsync(BotService service, NewEventArguments args, string sentence)
         {
-            var result = await new BotController(service).StartAction(0, args);
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(sentence, content.Content);
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => new BotController(service).StartAction(0, args));
+            Assert.True(ex is ArgumentException or InvalidOperationException, ex.ToString());
+            Assert.Equal(sentence, ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
-        // Run starts the hunt; cancelled at once, because the hunt's steps are HgssStaticEncounterEventTests'. The started
-        // slot's name, from the Ok result.
+        // Cancelled at once: the hunt's steps are HgssStaticEncounterEventTests'. Returns the started slot's name.
         private static async Task<string> AssertStartedAsync(BotService service, NewEventArguments? args = null)
         {
             var result = await new BotController(service).StartAction(0, args ?? Run());
@@ -323,15 +317,13 @@ namespace ShinyBotHunter.Tests
         {
             var service = await LaunchAsync(158, 12, 12, GameScreen.FieldFree, Block(493), Block(483), Block(484), Block(487), Block(25), Block(152));
 
-            var result = await new BotController(service).StartAction(0, RunPrimo);
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartAction(0, RunPrimo));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("Party is full (6/6)", content.Content);
+            Assert.Contains("Party is full (6/6)", ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
-        // #723: a party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
+        // A party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
         [Fact]
         public async Task Primo_SlugmaEggInParty_Is400BeforeAnythingStarts()
         {
@@ -356,8 +348,8 @@ namespace ShinyBotHunter.Tests
             await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
         }
 
-        // #723: at a plan's Start a party that could not be read is refused with the step's label, as the trio's Run is; at Run
-        // it is not, because the event reads the party again before anything is pressed.
+        // At a plan's Start an unread party is refused with the step's label, as the trio's Run is; at Run it is not,
+        // because the event reads the party again before anything is pressed.
         [Fact]
         public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
         {
@@ -395,7 +387,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Primo Egg: Slugma", await AssertStartedAsync(service, RunPrimo));
         }
 
-        // The generated milestone at a choice's static location.
         private static Milestone At(string choice) => GameData.Values.First().Single(m => m.Static?.Choice == choice);
 
         [Fact]

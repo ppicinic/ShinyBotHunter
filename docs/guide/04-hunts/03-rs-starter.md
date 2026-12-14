@@ -67,9 +67,9 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
 
 ## How do you save a parked shiny?
 
-1. Click into the paused emulator and play the battle out by hand.
+1. Click into the paused emulator and play the battle out by hand, until your character can walk.
 2. On the dashboard, press **Resume** once.
-   The bot saves through the start menu, records the catch, retires the copy and closes that emulator.
+   The bot waits for your character to be free to walk, then saves through the start menu, records the catch, retires the copy and closes that emulator. If you press **Resume** before the battle is over, the bot presses nothing and the shiny stays parked; see `Waited for a free field to save from` below.
 
 Each press of Resume handles one shiny, oldest first. Press it again for the next one.
 
@@ -109,14 +109,22 @@ See [Your data](../06-your-data.md) for where these are stored.
 
 See also [When something goes wrong](../07-when-something-goes-wrong.md).
 
-The log shows the first two messages after "An emulator stopped with an error:". For those two, only that one emulator stops; the rest of the wave carries on.
+The log shows the first five messages in the `Exception` field of the "An emulator stopped with an error: " line, after the exception type and before the stack trace. For those five, only that one emulator stops; the rest of the wave carries on.
 
 | You see | It means | Do |
 |---|---|---|
 | "Emulator for ... was not responding ... after launch, so no macro was sent" | An emulator did not start in time. The bot closed it. | If it keeps happening, hunt with fewer Emulators. |
+| "...: launched, but the intro did not start taking keys within 35 s; last seen callback2 ..., fade ..., intro counter .... Nothing was pressed." | A new emulator answered, but its game did not reach the intro, the screen the recorded presses start on, within 35 seconds. The bot closed that emulator without pressing anything. | If it keeps happening, hunt with fewer Emulators, and report it with the message. |
+| "...: sent SoftReset; the intro did not start taking keys within 35 s, so the reset was not taken; last seen callback2 ..., fade ..., intro counter .... Nothing else was pressed." | After a starter that was not wanted, the bot sent the soft reset, but the game did not come back to the intro within 35 seconds. The starter was already recorded. The bot closed that emulator without pressing anything else. | Nothing: the other emulators keep hunting. If it keeps happening, report it with the message. |
 | "Could not read the starter on ... Refusing to reset, because the pokemon on screen may be a shiny and resetting would lose it." | The bot could not read the starter, so it closed that emulator without resetting it. | Nothing: that emulator is already closed, and the other emulators keep hunting. |
+| "...: the new save did not reach ...: no block with 14 valid sections above counter 0 within 40 s; last seen ..." | The bot made a new save for a copy, but no complete save reached the copy's save file within 40 seconds. The end of the message shows the save counters the bot last read, or why the file could not be read. | Nothing: that emulator is closed and its save is not marked as made, so the next start makes it again. If it keeps happening, report it with the message. |
 | "No save appeared at ... after saving. The shiny is still on the paused emulator; save manually before closing anything." | Resume did not produce a save. | Save the game by hand in that emulator before you close anything. |
-| "Start-menu cursor would not settle on position ... Refusing to press A on whatever is highlighted." | The bot could not reach SAVE in the start menu during Resume. | Save the game by hand in that emulator before you close anything. |
+| "...: No save file at ..., so nothing was pressed. The game is still on the emulator unsaved; save it by hand before closing anything." | Resume found no save file for that emulator before pressing anything. | Save the game by hand in that emulator before you close anything. |
+| "...: Could not read ..., so nothing was pressed: .... The game is still on the emulator unsaved; save it by hand before closing anything." | Resume could not read that emulator's save file (another program held it open, or it had gone), so the bot pressed nothing. The shiny stays parked. | Close what holds the file, then press **Resume** again, or save the game by hand in that emulator before you close anything. |
+| "...: No complete save in ..., so nothing was pressed. The game is still on the emulator unsaved; save it by hand before closing anything." | That emulator's save file holds no save the bot can read, so it pressed nothing. The shiny stays parked. | Save the game by hand in that emulator before you close anything. |
+| "...: Waited for a free field to save from; the game state stayed .... The game is still on the emulator unsaved; save it by hand before closing anything." | You pressed Resume while the battle, a message or a menu was still on screen, so the bot pressed nothing. The shiny stays parked. | Play the battle out until your character can walk, then press **Resume** again. |
+| "...: SaveGame ran but no block with 14 valid sections above counter ... reached ... within 40 s; last seen .... The game is still on the emulator unsaved; save it by hand before closing anything." | During Resume the bot pressed SAVE, but no newer complete save reached the save file within 40 seconds. The shiny stays parked. | Save the game by hand in that emulator before you close anything. |
+| "...: Start-menu cursor would not settle on position ... Refusing to press A on whatever is highlighted. The game is still on the emulator unsaved; save it by hand before closing anything." | The bot could not reach SAVE in the start menu during Resume. | Save the game by hand in that emulator before you close anything. |
 
 ## Which settings can you change?
 

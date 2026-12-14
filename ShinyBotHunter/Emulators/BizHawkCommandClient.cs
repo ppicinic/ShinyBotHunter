@@ -1,35 +1,21 @@
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Macro;
-using System.Net.Http;
 
 namespace ShinyBotHunter.Emulators
 {
-    /// <summary>
-    /// HTTP command client.
-    ///
-    /// Button/macro commands are sent synchronously to <c>POST /command</c> — the call
-    /// blocks until the server has acked the submission, which guarantees the macro is
-    /// registered as "outstanding" before a following <see cref="WaitForMacroAsync"/> is sent
-    /// (so the wait cannot race past it). Completion is a request/response long-poll:
-    /// <c>POST /wait-macro</c> returns immediately if nothing is running, otherwise when the
-    /// macro finishes. All calls retry on transient transport failures.
-    /// </summary>
     public class BizHawkCommandClient : BizHawkClientBase, ICommandClient
     {
         private readonly CommandPreprocessor _preprocessor;
 
-        public BizHawkCommandClient(string host = "127.0.0.1", int port = 20000, ConsoleType console = ConsoleType.DS)
-            : base("BizHawkCommandClient", host, port, TimeSpan.FromSeconds(60))
+        public BizHawkCommandClient(ILogger<BizHawkCommandClient> logger, string host = "127.0.0.1", int port = 20000, ConsoleType console = ConsoleType.DS)
+            : base("BizHawkCommandClient", host, port, logger, TimeSpan.FromSeconds(60))
         {
             _preprocessor = new CommandPreprocessor(console);
         }
 
         protected override void Disconnect()
         {
-            // Connectionless — nothing to tear down.
         }
-
-        // ── Input ─────────────────────────────────────────────────────────────────
 
         public void Tap(string button)
             => SendCommand($"hold_{button}_{_preprocessor.DefaultTapFrames}");
@@ -45,8 +31,6 @@ namespace ShinyBotHunter.Emulators
 
         public void Release(string button)
             => SendCommand($"release_{button}");
-
-        // ── Macros ────────────────────────────────────────────────────────────────
 
         public void RunMacroString(string macro)
             => SendCommand($"macro_string_{_preprocessor.Process(macro)}");
@@ -66,10 +50,8 @@ namespace ShinyBotHunter.Emulators
 
         public async Task WaitForMacroAsync(CancellationToken ct = default)
         {
-            // Long-poll: the server holds each request for a bounded window and returns "done"
-            // only when the macro actually completes, otherwise "pending". Loop until done so a
-            // macro longer than one poll window (e.g. walking to the Pokémon Center) is never
-            // mistaken for finished.
+            // Long-poll: the server holds each request for a bounded window and returns "done" only when
+            // the macro completes, otherwise "pending": loop, or a macro longer than one window reads as finished.
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
@@ -82,7 +64,6 @@ namespace ShinyBotHunter.Emulators
 
                 if (result == "done")
                     return;
-                // "pending" — macro still running, poll again.
             }
         }
 
@@ -96,14 +77,8 @@ namespace ShinyBotHunter.Emulators
             }, ct);
         }
 
-        // -- Macro recording -------------------------------------------------------
-
-        /// <summary>
-        /// An emulator running a BotServer.dll built before macro recording existed has no /record/*
-        /// route, so its HttpListener answers 404. That is permanent, not transient — surfaced as a
-        /// plain HttpRequestException it would burn the full retry budget and then report a bare
-        /// "404 (Not Found)" that says nothing about the real cause.
-        /// </summary>
+        // A BotServer.dll built before macro recording has no /record/* route and answers 404: permanent, and
+        // as a plain HttpRequestException it would burn the retry budget and report a bare "404 (Not Found)".
         private const string StaleToolMessage =
             "The emulator's BotServer.dll has no /record endpoints, so it predates macro recording. "
             + "Rebuild the ApiHawk project, copy BotServer.dll into your BizHawk ExternalTools folder, "
@@ -134,15 +109,12 @@ namespace ShinyBotHunter.Emulators
             }, ct);
 
         // InvalidOperationException is deliberate: BizHawkClientBase.IsTransient does not match it, so
-        // this fails on the first attempt instead of retrying, and DevController turns it into a 400
-        // carrying this message straight to the dashboard banner.
+        // this fails on the first attempt instead of retrying.
         private static void ThrowIfStaleTool(HttpResponseMessage resp)
         {
             if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
                 throw new InvalidOperationException(StaleToolMessage);
         }
-
-        // ── Internal ──────────────────────────────────────────────────────────────
 
         // Synchronous send: blocks until the server acks the command, preserving ordering
         // with a subsequent WaitForMacroAsync.

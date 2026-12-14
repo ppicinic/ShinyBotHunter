@@ -11,24 +11,8 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// Soft-reset hunt for a shiny hatched from a gift egg -- the Togepi egg in HGSS.
-    ///
-    /// An egg's contents are fixed at the moment it is received, so the reset point has to be before
-    /// the NPC hands it over. One attempt is: play the receive macro (which ends standing on the
-    /// pacing corridor), pace it until the egg hatches, and either save and stop or soft reset and go
-    /// again.
-    ///
-    /// The shiny call is deliberately made after the hatch animation plays, not from the egg. The egg
-    /// in the party already carries the final PID, so its shininess is readable long before it hatches
-    /// and the loop could be cut to seconds per attempt -- but no player can see that, so the bot does
-    /// not act on it either. It is read straight from party memory right after the animation
-    /// (see <see cref="HgssEggHatch.HatchAsync"/>) rather than from a summary screen -- the shiny sparkle
-    /// already plays as part of that animation, so a player watching would have made the same call
-    /// already, with no separate screen needed to confirm it a second time.
-    ///
-    /// Pacing ends on field script 2021 and the hatch is answered from memory in <see cref="HgssEggHatch"/>.
-    /// </summary>
+    // An egg's contents are fixed when it is received, so the reset point is before the NPC hands it over.
+    // The shiny call waits for the hatch animation, which plays the sparkle: no player can see the egg's PID.
     public class HgssTogepiEggEvent : AbstractBotEvent<PokemonData?>
     {
         private enum EggHuntState
@@ -40,7 +24,6 @@ namespace ShinyBotHunter.BotEvents
             Complete,
         }
 
-        // How long a pacing or hatch wait may see nothing change before it gives up.
         private static readonly TimeSpan HatchStale = TimeSpan.FromSeconds(30);
 
         private readonly IBot bot;
@@ -54,6 +37,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly EggHuntConfig config;
         private readonly HgssPointerService addresses;
         private readonly HgssEggHatch hatch;
+        private readonly ILogger<HgssTogepiEggEvent> logger;
 
         private EggHuntState state = EggHuntState.NotStarted;
 
@@ -68,11 +52,11 @@ namespace ShinyBotHunter.BotEvents
             this.pathfindingService = bot.Profile.Pathfinding!;
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
-            // Loaded here rather than at boot so the corridor can be corrected
-            // between runs without restarting the server. Throws on anything unmeasured, which is
-            // why it happens at construction -- before the dashboard reports the event as started.
+            this.logger = provider.GetRequiredService<ILogger<HgssTogepiEggEvent>>();
+            // Loaded per run, not at boot, so the corridor can be corrected without a restart. Throws on anything
+            // unmeasured, so it runs at construction, before the dashboard reports the event as started.
             this.config = EggHuntConfig.Load(EggHuntConfig.DefaultPath);
-            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale);
+            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
@@ -103,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
                         GameFileName = bot.GameFileName,
                     };
                     await persistenceService.AddEncounterAsync(persistPokemon);
-                    Console.WriteLine($"[TogepiEgg] Hatched {hatched.Name}, shinyValue={hatched.ShinyValue}, shiny={hatched.IsShiny}");
+                    logger.LogInformation("[TogepiEgg] Hatched {Name}, shinyValue={ShinyValue}, shiny={Shiny}", hatched.Name, hatched.ShinyValue, hatched.IsShiny);
 
                     if (hatched.IsShiny)
                     {
@@ -121,37 +105,22 @@ namespace ShinyBotHunter.BotEvents
             {
                 if (state != EggHuntState.Complete)
                 {
-                    // Cancelled or thrown out of. Whatever is holding a direction down should not stay
-                    // held once nothing is driving the bot any more.
                     try
                     {
                         bot.ClearMacro();
                     }
-                    catch { }
+                    catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException) { }
                 }
             }
 
             return null;
         }
 
-        // -- Steps ------------------------------------------------------------------------------
-
-        /// <summary>
-        /// Puts the bot on the tile the receive macro expects, and saves there so every soft reset
-        /// afterwards lands on it too.
-        ///
-        /// ReceiveTogepiEgg is a fixed input trace -- it only works from one exact tile and facing, or
-        /// its first A press hits the wrong thing. Rather than making the operator know that spot, the
-        /// event walks there once and saves, which makes the reset point and the start point the same
-        /// tile. Every later attempt then arrives there for free via the soft reset, so this runs once
-        /// per event rather than once per attempt.
-        ///
-        /// Does nothing at all when the bot is already standing there correctly -- no walk, and no
-        /// save, so an already-correct save file is never rewritten.
-        /// </summary>
+        // ReceiveTogepiEgg is a fixed input trace from one tile and facing, so the event walks there once and saves,
+        // making it the reset point. Already there: no walk and no save, so a correct save is never rewritten.
         private async Task EnsureStartPositionAsync(CancellationToken cancellationToken)
         {
-            await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+            await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
 
             ushort mapId = await bot.Overworld.GetMapIdAsync(cancellationToken);
             (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
@@ -159,13 +128,11 @@ namespace ShinyBotHunter.BotEvents
 
             if (mapId == config.StartMapId && x == config.StartX && y == config.StartY && facing == config.StartFacingDirection)
             {
-                Console.WriteLine($"[TogepiEgg] Already at the start position (map={mapId} ({x},{y}) facing={config.StartFacingDirection}).");
+                logger.LogInformation("[TogepiEgg] Already at the start position (map={Map} ({X},{Y}) facing={Facing}).", mapId, x, y, config.StartFacingDirection);
                 return;
             }
 
-            // Cross-map routing would need the whole navigation graph and a lot more assumptions about
-            // what lies between here and there. The save is meant to already be in this area, so being
-            // on another map means something is wrong that walking cannot fix.
+            // No cross-map routing: the save is meant to be in this area, so another map is not fixed by walking.
             if (mapId != config.StartMapId)
             {
                 throw new InvalidOperationException(
@@ -174,7 +141,7 @@ namespace ShinyBotHunter.BotEvents
 
             if (x != config.StartX || y != config.StartY)
             {
-                Console.WriteLine($"[TogepiEgg] At map={mapId} ({x},{y}); walking to the start tile ({config.StartX},{config.StartY}).");
+                logger.LogInformation("[TogepiEgg] At map={Map} ({X},{Y}); walking to the start tile ({StartX},{StartY}).", mapId, x, y, config.StartX, config.StartY);
                 string? walk = pathfindingService.Pathfind(mapId, x, y, config.StartX, config.StartY, new Capability(), (byte)facing);
                 if (walk is null)
                 {
@@ -183,7 +150,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 bot.RunMacroString(walk);
                 await bot.WaitForMacroAsync(cancellationToken);
-                await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
 
                 (x, y) = await bot.Overworld.GetPositionAsync(cancellationToken);
                 if (x != config.StartX || y != config.StartY)
@@ -196,32 +163,27 @@ namespace ShinyBotHunter.BotEvents
 
             if (facing != config.StartFacingDirection)
             {
-                // A short tap turns in place rather than stepping -- the same behaviour SpinEncounterEvent
-                // relies on. Only safe because the facing differs; tapping the direction already faced
-                // would walk off the tile.
+                // A short tap turns in place rather than stepping; only safe because the facing differs, since tapping
+                // the direction already faced would walk off the tile.
                 bot.RunMacroString($"T.{config.StartFacingDirection};W.5");
                 await bot.WaitForMacroAsync(cancellationToken);
             }
 
-            // The walk macro reports done the frame the coordinate lands, a frame or two before input is
-            // accepted again.
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
-            Console.WriteLine($"[TogepiEgg] At the start position; saving so soft resets return here.");
+            logger.LogInformation("[TogepiEgg] At the start position; saving so soft resets return here.");
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
             await bot.WaitForMacroAsync(cancellationToken);
             await bot.FlushSave();
             await Task.Delay(config.PostSaveDelayMs, cancellationToken);
         }
 
-        /// <summary>Plays the receive macro and waits for the egg to turn up in the party.</summary>
-        /// <returns>The egg's PID, which the hatched pokemon keeps and is identified by later.</returns>
+        // Returns the egg's PID, which the hatched pokemon keeps and is identified by later.
         private async Task<uint> ReceiveEggAsync(CancellationToken cancellationToken)
         {
             SetState(EggHuntState.ReceivingEgg);
-            // The macro opens by pressing A immediately, so it has to start from a settled overworld --
-            // whether we just walked here or just came back from a soft reset.
-            await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+            // The macro opens by pressing A immediately, so it has to start from a settled overworld.
+            await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.ReceiveEggMacro));
@@ -238,11 +200,7 @@ namespace ShinyBotHunter.BotEvents
                         var mon = party[i]!;
                         if (mon.IsEgg && mon.Species == config.EggSpecies)
                         {
-                            // Logged in full rather than just pid: whether ivs is anything other than
-                            // 0x00000000 here is the direct answer to whether the game has already
-                            // populated IVs (and therefore the isEgg bit this event polls on) before
-                            // the egg ever hatches, as opposed to leaving that word zeroed until hatch.
-                            Console.WriteLine($"[TogepiEgg] Egg in party slot {i + 1}, pid={mon.PID:X8}, ivs=0x{mon.IVs:X8}.");
+                            logger.LogInformation("[TogepiEgg] Egg in party slot {Slot}, pid={Pid:X8}, ivs=0x{Ivs:X8}.", i + 1, mon.PID, mon.IVs);
                             return mon.PID;
                         }
                     }
@@ -260,7 +218,7 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task SaveAndFinishAsync(PersistPokemonData persistPokemon)
         {
-            Console.WriteLine($"[TogepiEgg] Shiny {persistPokemon.PokemonData.Name}. Saving.");
+            logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", persistPokemon.PokemonData.Name);
             await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
 
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
@@ -281,39 +239,22 @@ namespace ShinyBotHunter.BotEvents
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.ContinueMacro));
             await bot.WaitForMacroAsync(cancellationToken);
             await Task.Delay(config.PostContinueDelayMs, cancellationToken);
-            await Overworld.WaitForReadyAsync(bot.State, cancellationToken);
+            await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
         }
 
-        // -- Helpers ----------------------------------------------------------------------------
-
-        /// <summary>
-        /// Builds the repeat macro that walks the corridor end to end. Same shape as
-        /// RunEncounterEvent's: the M command holds a direction until the coordinate lands, so one
-        /// entry per end is a complete round trip.
-        /// </summary>
+        // The M command holds a direction until the coordinate lands, so one entry per end is a complete round trip.
         private string BuildPaceMacro()
         {
             if (config.IsVerticalCorridor)
             {
-                // Up decreases y, matching RunEncounterEvent.
+                // Up decreases y.
                 return $"M.Up.{config.HatchLow}.{addresses.TrainerY};M.Down.{config.HatchHigh}.{addresses.TrainerY}";
             }
             return $"M.Left.{config.HatchLow}.{addresses.TrainerX};M.Right.{config.HatchHigh}.{addresses.TrainerX}";
         }
 
-        /// <summary>
-        /// Reads the field party through the emulator's validated-party command
-        /// (<see cref="PokemonStateReader.GetPartyState"/>).
-        ///
-        /// This is the reliable primitive and the reason to prefer it over reading the bytes here: the
-        /// emulator re-follows the anchor and re-reads every slot *once per frame* until the whole
-        /// party validates, all inside the emulator, with no round trip per attempt. A hand-rolled read
-        /// over HTTP can only retry at network cadence, so it gives up during exactly the windows that
-        /// matter here -- an overworld reload after the hatch cutscene, where the party is unreadable
-        /// for far longer than a couple of frames.
-        ///
-        /// Returns null when the party genuinely could not be read, so callers can re-poll.
-        /// </summary>
+        // Not the bytes read here: the emulator re-reads every slot once per frame until the party validates, while
+        // an HTTP retry gives up in the overworld reload after the hatch, when the party is unreadable for many frames.
         private async Task<PokemonData?[]?> TryReadPartyAsync()
         {
             try
@@ -328,12 +269,9 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (PartyReadUnavailableException ex)
             {
-                // Expected while the party is mid-write or the field is still loading -- the caller
-                // polls. Also what an egg would produce if ApiHawk's PokemonValidator rejects egg
-                // battle stats; if that turns out to be the case the reason text names the failing
-                // check, and the fix is an egg-aware branch in PokemonValidator rather than going back
-                // to reading the bytes here.
-                Console.WriteLine($"[TogepiEgg] Party not readable yet: {ex.Message}");
+                // Expected while the party is mid-write or the field is loading; the caller polls. An egg rejected by
+                // ApiHawk's PokemonValidator would land here too, with the failing check named in the reason text.
+                logger.LogWarning(ex, "[TogepiEgg] Party not readable yet: ");
                 return null;
             }
         }
@@ -341,13 +279,10 @@ namespace ShinyBotHunter.BotEvents
         private void SetState(EggHuntState next)
         {
             state = next;
-            Console.WriteLine($"[TogepiEgg] State: {next}");
+            logger.LogInformation("[TogepiEgg] State: {State}", next);
         }
 
-        /// <summary>
-        /// The dashboard decides which actions a slot offers from the top of this stack, so a running
-        /// egg hunt has to leave something there that is neither Complete nor Waiting.
-        /// </summary>
+        // The dashboard decides a slot's actions from this stack's top; Running is neither Complete nor Waiting.
         private static void PushRunningState(GameState gameState)
         {
             if (gameState.State.Count == 0)

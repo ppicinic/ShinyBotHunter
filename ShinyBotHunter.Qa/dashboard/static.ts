@@ -2,28 +2,24 @@
 // the launch/run/cancel/teardown frame, the RAM reads and the per-attempt log check. Four specs call each of them, so
 // unlike headbutt.ts the frame lives here once (docs/specs/sinjoh-static.md, QA).
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, sleep, startBackend,
+  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine as waitForLogLine, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
 
 // --- constants ---------------------------------------------------------------------------------------
 
 export const ROM = 'HG-Static'
-// hgss.qa-route33, off the stage, for the map refusal.
-export const ROUTE33_ROM = 'Pokemon HeartGold'
 export const saveOf = (rom: string): string => path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${rom}.SaveRAM`)
 // Beside the main checkout, found through git so a worktree resolves it too (as rs-jirachi-setup-refusals does).
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())
 export const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'hgss', 'qa-sinjoh.SaveRAM')
 const PRISTINE_SHA_PREFIX = '828531f2b0e4'
 
-export const API = 'http://localhost:5000/api'
 // EventRegistry.All, the "Static Encounter" entry.
 export const ACTION = 'Static Encounter'
 export const PHASE = 'Sinjoh Static'
@@ -104,6 +100,10 @@ export const NAV_PRESS = /\[Navigator\] (.+?): (T\.A|T\.B) at native 0x([0-9A-F]
 // PressThroughScriptAsync: its own Yes at a menu native.
 export const NAV_YES = /\[Navigator\] (.+?): Yes at the menu native\s*$/
 export const CRASHED = /\[BotService\] Event '.*' crashed/
+export function crashLine(log: string[]): string | undefined {
+  const parks = backendEntries().filter((e) => e.LogLevel === 'Warning').flatMap((e) => `${e.Message}\n${e.Exception ?? ''}`.split(/\r?\n/))
+  return log.find((l) => CRASHED.test(l) || (l.includes('GameStateTimeoutException') && !parks.includes(l)))
+}
 
 export type RunLine = { name: string; species: number; circle: number[]; map: number; toAnchor: string; facing: string; macro: string }
 export function parseRunLine(line: string): RunLine {
@@ -123,11 +123,6 @@ export function parseResult(line: string): Result {
 }
 
 export const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** The complete lines of backend.log: the last element of the split is a partial line, or '' after the final newline. */
-export const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1)
-export const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 
 /** Fails at once on a stop (quoting its whole line), a crash or a stale-timeout in the log. */
 export function failOnStop(log: string[]): void {
@@ -138,28 +133,12 @@ export function failOnStop(log: string[]): void {
 }
 
 /** Polls backend.log every 250 ms until `pattern` has matched `count` lines, and returns the count-th. */
-export async function waitForLine(pattern: RegExp, count: number, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStop(log)
-    if (Date.now() > deadline) {
-      const last = log.filter((l) => l.includes('[Static]') || l.includes('[GameState]')).slice(-5)
-      throw new Error(`${found.length} of ${count} lines matching ${pattern} within ${timeoutMs / 1000} s; last lines:\n${last.join('\n')}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitForLine = (pattern: RegExp, count: number, timeoutMs: number): Promise<string> =>
+  waitForLogLine(pattern, count, timeoutMs, { failOn: failOnStop, quote: /\[(Static|GameState)\]/ })
 
 // --- the save: the bot saves at Run, and BizHawk's BackupSaveram moves the old SaveRAM over .bak on every flush, so
 // the reference is the pristine copy, never the .bak ---------------------------------------------------
 
-export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 export const savedSha = (): string => sha256(saveOf(ROM))
 export const pristineSha = (): string => sha256(PRISTINE)
 
@@ -174,7 +153,7 @@ export function installPristine(): void {
 }
 
 /** For the finally, once EmuHawk is gone: keeps the end-state save in the run folder, then installs the pristine one. */
-function keepAndRestore(): void {
+export function keepAndRestore(): void {
   for (const file of [saveOf(ROM), saveOf(ROM) + '.bak']) {
     if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
   }
@@ -447,40 +426,4 @@ export function checkAttempt(log: string[], n: number): Attempt {
   const attempt = { walkMs: ms(WALK, 0), cutsceneMs: ms(CUTSCENE, 2), afterMs: ms(AFTER, 4), summaryMs: ms(SUMMARY, 5), result }
   step(`attempt ${n}: walk ${attempt.walkMs} ms, cutscene ${attempt.cutsceneMs} ms, after ${attempt.afterMs} ms, summary ${attempt.summaryMs} ms`)
   return attempt
-}
-
-// --- settings: user secrets first, then appsettings.json; values are never logged (copied from hgss-primo-egg-shiny) ---
-
-// The other scenarios' path first; the PostgreSQL installer's when that one is not on this PC.
-const PSQL_PATHS = ['C:\\Tools\\pgsql\\bin\\psql.exe', 'C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe']
-export function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const value = (key: string): string => {
-    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-    if (secret) return secret.slice(key.length + 3).trim()
-    // As text: the channel id is above Number.MAX_SAFE_INTEGER.
-    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
-    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-    return json[1].trim()
-  }
-  const conn = value('ConnectionStrings:DefaultConnection')
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    pg: {
-      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-    },
-    discordToken: value('ApplicationSettings:DiscordToken'),
-    channel: value('ApplicationSettings:ShinyLogChannel'),
-    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
-  }
-}
-export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const exe = PSQL_PATHS.find((p) => fs.existsSync(p))
-  if (!exe) throw new Error(`no psql at ${PSQL_PATHS.join(' or ')}`)
-  const res = spawnSync(exe, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
 }

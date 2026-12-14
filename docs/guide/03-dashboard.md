@@ -36,7 +36,7 @@ A sixth tab, **Dev Mode**, appears only when macro recording is switched on in t
 
 You see a green message `Started "Launch Bot"` beside the box, and a new entry under **Active Emulators**: a number such as `#1`, then its name (once a hunt is started, the hunt's milestone, such as `Route 30 - Grass`, or its plan, such as `Plan Johto`, which reads `Plan Johto: Route 30 - Grass` once the plan has picked a step, or `Plan Johto: Wait`). When nothing is running, **Active Emulators** reads "No active emulators."
 
-**Launch Bot + Continue** works the same way. After the emulator opens, it waits about four seconds, then presses Continue on the game's menu for you, so the game loads your save. Its entry under **Active Emulators** only appears once the game has loaded and you are standing in the field, so nothing reads the game before then.
+**Launch Bot + Continue** works the same way. After the emulator opens, it presses Continue on the game's menu for you, so the game loads your save. On Ruby, Sapphire, HeartGold and SoulSilver it first waits until the game's opening takes buttons; if that does not happen within 35 s, nothing is pressed and you see a red message ending "Nothing was pressed." Its entry under **Active Emulators** only appears once the game has loaded and you are standing in the field, so nothing reads the game before then.
 
 **Start** stays greyed out until every field the box needs is filled in.
 
@@ -391,7 +391,7 @@ The hunt carries on. When and why a hunt waits is on its page: [Ruby and Sapphir
 
 You see a green message such as `Cancelled position 1`. What happens depends on what the entry was doing:
 
-- **Running an action on an emulator**: the action stops. The emulator stays open and its entry stays, ready for a new action.
+- **Running an action on an emulator**: the action stops. The emulator stays open and its entry stays, ready for a new action. If the action holds a Pokémon that is in the game but not recorded yet (a caught wild target being checked or saved, or a shiny from a static hunt or Primo's egg), it waits for you instead, with only **Resume**: Resume records the Pokémon once the game stands in the field. Cancel it again to drop it.
 - **Waiting for you on an emulator**: the waiting action is dropped. The emulator stays open.
 - **Doing nothing**: the emulator closes and its entry goes away.
 - **A hunt started from the Start Action list**: the hunt stops and its entry goes away, even while it is waiting for you.

@@ -12,9 +12,11 @@ namespace ShinyBotHunter.BotEvents
         private GameFlavor flavor;
         private IPokemonParser parser;
         private PokemonPersistenceService encounterService;
+        private ILogger<HgssShinyStarterEvent> logger;
 
-        public HgssShinyStarterEvent(IPokemonParser parser, PokemonPersistenceService encounterService, IBot bot, GameFlavor flavor)
+        public HgssShinyStarterEvent(IPokemonParser parser, PokemonPersistenceService encounterService, IBot bot, GameFlavor flavor, ILogger<HgssShinyStarterEvent> logger)
         {
+            this.logger = logger;
             this.bot = bot;
             this.flavor = flavor;
             this.parser = parser;
@@ -64,12 +66,11 @@ namespace ShinyBotHunter.BotEvents
                                 shinyPokemon = persistPokemonData;
                                 shinyFound = true;
                             }
-                            Console.WriteLine($"SPID: {starter.Species}, PID: {starter.PID}");
+                            logger.LogInformation("SPID: {Species}, PID: {Pid}", starter.Species, starter.PID);
                         }
                         else
                         {
-                            // probably don't need this. will be expected on a cancellation.
-                            Console.WriteLine($"ERROR: Cannot read pokemon data on starter data.");
+                            logger.LogInformation("ERROR: Cannot read pokemon data on starter data.");
                         }
                     }
                     await this.encounterService.AddEncounterAsync(pokemonData);
@@ -94,24 +95,23 @@ namespace ShinyBotHunter.BotEvents
                     bot.Tap("Right");
                     await Task.Delay(2000);
                 }
-                // run save game macro
                 bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, "SaveStarter"));
                 await bot.WaitForMacroAsync();
                 await bot.FlushSave();
-                // Pass successful shiny to producer-consumer queue
                 await this.encounterService.AddCaughtPokemonAsync(shinyPokemon);
                 await Task.Delay(10000);//10second safety margin to save game before closing emulator.
 
                 
                 return shinyPokemon.PokemonData;
             }
-            catch { }
+            catch (Exception ex) when (shinyPokemon is not null && (ex is HttpRequestException or IOException or TaskCanceledException))
+            {
+                logger.LogError(ex, "Shiny {Name} found on {Game}, but the emulator failed while saving it; it is still recorded as found.", shinyPokemon.PokemonData.Name, bot.GameFileName);
+                return shinyPokemon.PokemonData;
+            }
             finally {
                 await bot.DisposeAsync();
             }
-            return shinyPokemon is not null ? shinyPokemon.PokemonData : null;
-            // therotically this could return null if this event is cancelled,
-            // but if we did that we wouldn't await this response so /shrug ?
         }
     }
 }

@@ -2,24 +2,20 @@
 // is disabled with its reason on the dashboard; API Starts with Pickup and Train Type None, and with Standard, are 400s with
 // the HGSS sentences; no event. The plan's run line (#490, Q1a): `npx playwright test rs-pickup-greyed`.
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, dashboardState, rest, shotAll, step } from './driver'
 import {
-  ACTION, cancelBot, dashboardState, flashUnchanged, installPristine, launchRs, offered, PHASE, removeCheats, teardown
+  ACTION, cancelBot, flashUnchanged, installPristine, launchRs, offered, PHASE, removeCheats, teardown
 } from './rs-wild'
 import { MUDKIP, readParty } from './rs-training'
-import { API, backendLog, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const NO_PICKUP = 'No Pokémon in your party has the Pickup ability.'
 const NO_TRAIN = 'Pickup needs a train mode: the Pokémon must be knocked out, not fled from.'
 
 async function startWithPickup(extra: Record<string, unknown>): Promise<{ status: number; body: string }> {
-  const res = await fetch(`${API}/bot/startAction/0`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ EventName: ACTION, PhaseName: PHASE, TargetType: 'ShinyTarget', EncounterType: 'Spin', Pickup: true, ...extra })
-  })
-  return { status: res.status, body: await res.text() }
+  const res = await rest('POST', 'bot/startAction/0', { EventName: ACTION, PhaseName: PHASE, TargetType: 'ShinyTarget', EncounterType: 'Spin', Pickup: true, ...extra })
+  return { status: res.status, body: res.text }
 }
 
 test('RS Pickup rs-pickup-greyed: no Pickup member, the box disabled with its reason, both API Starts 400s, no event', async () => {

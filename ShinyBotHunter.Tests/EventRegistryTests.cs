@@ -1,12 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -28,8 +26,9 @@ namespace ShinyBotHunter.Tests
         private static BotService Build(GameProfile? profile = null)
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
-            // The launch and idle paths touch neither the hub, the provider nor the ROM index.
-            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), null!, null!, null!, null!);
+            // The launch and idle paths touch neither the hub nor the ROM index; the action list reads the party.
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            return new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, profile), provider, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
         }
 
         [Fact]
@@ -178,7 +177,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task WildEncountersWithoutNavigationListsWildButNotChained()
         {
-            // RS as W6 declares it: wild encounters, no navigation.
+            // RS-shaped: wild encounters, no navigation.
             GameProfile profile = new(
                 GameFlavor.RS,
                 new GameCapabilities(
@@ -197,7 +196,7 @@ namespace ShinyBotHunter.Tests
                 createOverworldReader: (memory, t) => new RsOverworldReader(memory, (RsPointerService)t),
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
-                saveGame: (_, _) => Task.CompletedTask);
+                saveGame: (_, _) => Task.FromResult<string?>(null));
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
 
@@ -209,7 +208,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task NavigatingTrainingProfileWithoutTheHgssMembers_ListsWildEncounterOnly()
         {
-            // RS as T3b will declare it (FR-18a): navigation, training, wild encounters and the run checks.
+            // RS-shaped: navigation, training, wild encounters and the run checks.
             GameProfile profile = new(
                 GameFlavor.RS,
                 new GameCapabilities(
@@ -230,7 +229,7 @@ namespace ShinyBotHunter.Tests
                 maps: new MapService(new Dictionary<int, Map>()),
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
-                saveGame: (_, _) => Task.CompletedTask,
+                saveGame: (_, _) => Task.FromResult<string?>(null),
                 createNavigatorEvent: _ => throw new NotImplementedException());
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
@@ -247,11 +246,9 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Chained Encounter", PhaseName = "x" };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("HasChainedEncounter", content.Content);
+            Assert.Contains("HasChainedEncounter", ex.Message);
             // No GameState was assigned, so no event was built.
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -263,22 +260,18 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Shiny Starter Hunt", Mode = "RS" };
 
-            var result = await new BotController(service).StartTopLevelAction(args);
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartTopLevelAction(args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", content.Content);
+            Assert.Equal("The shiny starter hunt manages its own emulators, so it has to be the only thing running.", ex.Message);
             Assert.Single(service.GetBotDashboardState());
         }
 
         [Fact]
         public async Task CancelOnMissingPosition_IsA400()
         {
-            var result = await new BotController(Build()).CancelAction(3);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(Build()).CancelAction(3));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("position 3", content.Content);
+            Assert.Contains("position 3", ex.Message);
         }
 
         [Fact]
@@ -288,26 +281,20 @@ namespace ShinyBotHunter.Tests
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             var args = new NewEventArguments { EventName = "Static Encounter", PhaseName = "x", StaticEncounter = "Dialga (Sinjoh Ruins)" };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Contains("HasStaticEncounter", content.Content);
+            Assert.Contains("HasStaticEncounter", ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
         [Fact]
         public async Task UnknownTopLevelActionIs400()
         {
-            var result = await new BotController(Build()).StartTopLevelAction(new NewEventArguments { EventName = "No Such Action" });
-
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
+            await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(Build()).StartTopLevelAction(new NewEventArguments { EventName = "No Such Action" }));
         }
 
-        // A verbatim copy of Configs/SpecialEvents/SpecialEvents.json as it was when the registry
-        // replaced it. The dashboard renders the top-level forms from these options, so they must
-        // not drift from what it rendered before.
+        // A verbatim copy of Configs/SpecialEvents/SpecialEvents.json when the registry replaced it. The dashboard
+        // renders the top-level forms from these options, so they must not drift from what it rendered before.
         private const string TodaysSpecialEvents = """
             [
               {
@@ -384,7 +371,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void TopLevelOptionsEqualTodaysSpecialEvents()
         {
-            // The options the deleted BotService.Init read the file with.
+            // The JSON options the file was read with in production, so the copy parses as it did.
             var options = new JsonSerializerOptions
             {
                 Converters = { new JsonStringEnumConverter() },
@@ -533,7 +520,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void OnlyTheLegsThatHaveAConditionAreGated()
         {
-            // Chained encounters predate modes and must keep offering their legs unconditionally.
             foreach (EventArgumentOptions action in EventRegistry.All.Select(e => e.Options).Where(a => a.LegCondition is not null))
             {
                 Assert.NotNull(action.LegParameters);

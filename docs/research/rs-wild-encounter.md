@@ -58,6 +58,8 @@ All on the `System Bus` domain through ApiHawk's memory port. The addresses are 
 
 `gEnemyPartyCount` (`0x030045B8`) stayed 0 through wild battles, so it says nothing; the Pokémon's own checksum does.
 
+`gBattleCommunication[1]` (`0x02024D1F`, u8, the address from rs-navigation-and-training.md) in the starter hunt's first battle: 0 for the whole intro, 2 as the intro hands over, 4 once the action menu (FIGHT, BAG, POKéMON, RUN) is up and waiting for input. The starter hunt stops pressing at 4 (`RsStarterHuntSteps.ActionMenuCommValue`). It is RAM, so the same on every revision, unlike the ROM controller callbacks that name that state directly. Source: the code comment, which says it was probed in a live battle with `LogBattleStateProbe` (on the emulator); not re-read for this doc.
+
 One read takes about 20 ms (one per emulated frame), so a snapshot should be a few block reads, not a dozen single ones.
 
 ## What memory shows through one cycle
@@ -227,6 +229,112 @@ The seed belongs to the save's trainer IDs and the route's encounter rate; `seed
 ## The save file
 
 After a run with no in-game save, `SA-Wild.SaveRAM` differed from its `.bak` in five bytes at offsets 131076 to 131081. The file is 131,088 bytes: the 128 KB flash and a 16-byte clock footer the emulator rewrites on close. The first 131,072 bytes were identical. A "save unchanged" check for these games compares those.
+
+### How long an in-game save takes to reach the file (2026-12-12, #947)
+
+One EmuHawk on a Sapphire Rev 2 copy, driven over ApiHawk. Each save was timed from the release of the last A of the save presses to the first flush-and-read of the SaveRAM that held a block with 14 valid sections, all above the counter read before the presses.
+
+| Case | Saves | Complete after the last A |
+|---|---|---|
+| Prior block (qa-route101, seven saves in a row), flush every 250 ms | 3 | 4963, 4913, 4981 ms |
+| Prior block, flush every 1000 ms | 3 | 5249, 5215, 5214 ms |
+| Prior block, no flush until 15 s, then one | 1 | complete on that read |
+| Fresh game (no save file, the new-save macro without its trailing wait), flush every 250 ms | 5 boots | 4978, 4877, 4910, 4912, 4929 ms |
+
+- The first newer section appears at about 0.9 s, then one section about every 290 ms.
+- A flush costs 27 to 33 ms. Eighteen flushes during a write changed neither the time nor the result; every save in the prior-block chain started from the counter the one before left.
+- With a prior save the blocks alternate: the block being written drops to 13 valid sections and climbs back to 14, and the other stays 14 of 14.
+- On a fresh game the first save lands in the block at 0xE000 with counter 1, and the block at 0x0000 stays blank (counter 0xFFFFFFFF, no valid section). `Gen3SaveFile.HasCompleteBlockAfter(save, 0)` is true for it, so "no counter before" is 0 and the same check serves both cases.
+- The field lock (`0x030006A4`) reads 1 at the complete block and 0 between 1 and 2 s later with no press, in all twelve saves. The "saved" box closes by itself, so no press has to follow the save.
+- `wishmaker-jirachi.md` measured a slower write on a loaded machine: a 6 s wait left 8 of 14 sections, and the write took about 9 to 10 s. The bot's deadline, 40 s, is set from that figure, not from this run.
+- The macros carry their own trailing frame waits: `SaveGame` ends in `W.695` (11.6 s), and `CreateNewSavePart2` ended in `W.508` (8.5 s). Both are longer than the write.
+
+The new save (`RsStarterHuntSteps.MakeSaveAsync`) now waits on the file instead of a fixed settle: after the new-save macro it flushes and reads the SaveRAM once a second until a block has 14 valid sections above counter 0, and stops the emulator with the counters it last saw if none has after 40 s. `W.508` is gone from `create_new_save_2.yaml`, so that wait is the real one.
+
+Why a file-side gate meets rule 16: the flash contents are emulator state, and the save press is what changes them. The flush hands the emulator's flash to the file without pressing anything, so the read is of that state. A complete block above the old counter is the awaited state itself, the save written, not a proxy for it. No press follows the gate, so nothing is retried or doubled.
+
+## When the intro takes keys: the starter hunt's launch and soft reset (2026-12-12, #967)
+
+Taken on Sapphire (`SA-Wild.gba`, AXPE, header version 2) and Ruby (`RU-Wild.gba`, AXVE, header version 2), 60 emulator sessions, one EmuHawk at a time, on staged copies. The question: from which frame, after a launch or a soft reset, does the first press of `CreateNewSavePart1` (`H.A.8`) or `ContinueGameWithRandom` (`H.A.9`) do what the recordings expect, and which read marks that frame.
+
+**Answer.** One read: `gMain.callback2` (`0x03001774`) is `MainCB2_Intro` (`0x0813B7B9`), `gPaletteFade.active` (`0x0202F38F` bit 7) is clear, and `gIntroFrameCounter` (`0x03005ED0`, s32) is 2 or more. It first turns true on exactly the frame from which an A is taken, in every run, on both games, at the cold boot and after the reset, and it is never true in a battle. `MainCB2_Intro` is a ROM address, but it is the same on Ruby and Sapphire at rev 1 and rev 2 (`0813b7b8` in the tables, `0813b798` at rev 0). `RsStarterHuntSteps.AfterLaunchAsync` and `SoftResetAsync` wait on it with a 35 s deadline in place of the 5 s launch settle and the 4 s reset settle.
+
+### Rig
+
+- BizHawk fork at `C:\BizHawk-2.11`, started as the backend starts it (`EmuHawk.exe <rom> --open-ext-tool-dll=BotServer`), the owner's `config.ini` unchanged: sound off, 100 % speed, `SkipBios` true. Not a fresh config copy.
+- No Lua, savestates or `emu.framecount()`: every sample is one ApiHawk chain read (all blocks on one frame) of gMain, the in-battle bit, gPaletteFade, gTasks, `gIntroFrameCounter`, the party count and `gBattleCommunication`, at 58 to 59 samples a second. A frame below is "first read at", good to one frame.
+- Frames are `gMain.vblankCounter1` (`0x03001790`). The game zeroes it in `InitMainCallbacks` about 4 frames after power-on and after each soft reset, on the frame callback 2 becomes the copyright screen. So "vbl 0" is that frame. No BIOS frames (`SkipBios`).
+- The sweeps soft-reset again and again and post one `H.A.9` (8 held frames) at a chosen frame, one frame apart around each edge, confirmed with cold boots.
+- The backend's launch path was reproduced by script: the window, 5000 ms, a game-code read and an Anchor read, 5000 ms, then the macro.
+- **Not read: a run with the emulator slowed** (the plan's R-D). ApiHawk has no speed control and a second EmuHawk was not allowed.
+
+### Symbols (pret/pokeruby `symbols`, commit 78b1990; as RAM holds them, Thumb bit set)
+
+| Symbol | Sapphire rev 2 | Ruby rev 2 |
+|---|---|---|
+| `CB2_InitCopyrightScreenAfterBootup` | `0x0813BA65` | same |
+| `MainCB2_Intro` / `MainCB2_EndIntro` | `0x0813B7B9` / `0x0813B80D` | same |
+| `Task_IntroLoadPart1Graphics` / `Task_IntroFadeIn` / `Task_IntroWaterDrops` | `0x0813BAB5` / `0x0813BCAD` / `0x0813BD11` | same |
+| `CB2_InitTitleScreen` / title `MainCB2` | `0x0807C115` / `0x0807C479` | `0x0807C111` / `0x0807C475` |
+| `CB2_GoToMainMenu` / `CB2_GoToCopyrightScreen` | `0x0807C799` / `0x0807C7B5` | `0x0807C795` / `0x0807C7B1` |
+| `CB2_InitMainMenu` / `CB2_MainMenu` | `0x080096F1` / `0x080096C5` | same |
+| `BattleMainCB1` / `BattleMainCB2` | `0x08010825` / `0x0800F809` | same |
+
+Decomp (`src/intro.c`, `src/title_screen.c`): the copyright screen reads no keys; `MainCB2_Intro` ends the intro on a new key only while `gPaletteFade.active` is 0; the title's phases 1 and 2 skip ahead on a new A, B, Start or Select, and phase 3 goes to the main menu on A or Start. All read `newKeys`, so only the first frame of a hold counts.
+
+### The screens from power-on (vbl, first read at)
+
+| Screen | SA, no save | SA, starter save | RU, no save | RU, starter save |
+|---|---|---|---|---|
+| Copyright (`gMain.state` 0 to 141, then the fade out) | 0 | 0 | 0 | 0 |
+| Intro's first frame (`MainCB2_Intro`, the save read from flash) | 163 | 163 | 163 | 163 |
+| The one key read with the fade off, counter 0 or 1 | 179 | 188 | 183 | 188 |
+| Intro fades in | 183 | 192 | 187 | 192 |
+| **Fade off: the intro takes keys from here (the floor)** | **204** | **213** | **208** | **213** |
+| First fade inside the intro (counter 1009) | 1191 | not read | 1195 | not read |
+| Intro ends by itself | 3206 | not read | 3210 | not read |
+| Title gives way to the demo | 9211 | not read | 9214 | not read |
+
+The rows down to the floor were the same in every cold boot left alone that far (14 and 11 Sapphire boots, 12 and 8 Ruby). The floor depends on the save (the flash read at the end of the copyright screen), and without a save on the game.
+
+### Today's first presses (5 runs per game per save, the backend's timing)
+
+- From the first answered read to the floor: 3485 to 3656 ms. `AfterLaunchAsync` started 6.5 to 6.8 s after the process start, when the floor had already passed 1.36 to 1.59 s before. The macro was posted at vbl 591 to 598.
+- Press 1 lands on the intro and ends it; press 2 on the title's phase 1 (skips the logo); press 3 on phase 3 (main menu); press 4 takes NEW GAME or CONTINUE. The same in all 20 runs. So the screen the first press needs is the intro taking keys, not the title.
+
+### The window
+
+- **Floor:** vbl 213 with a save on both games, 204 (Sapphire) and 208 (Ruby) without. One frame earlier is dropped, on resets and cold boots alike.
+- **One earlier frame takes a key:** the single key read at 179 / 183 / 188, before the fade-in. An A held on it ends the intro and the continue still works (one full run).
+- **Ceiling:** the intro's first fade, counter 1009, 986 frames after the floor. After the intro ends by itself the first A lands on the title and every press is one screen late.
+- **A press too early** (at 149 or 194 after a reset) is dropped and every later press lands one screen early: the continue ends in the field with no battle, the "starter never appeared" path. A `CreateNewSavePart1` started too early puts Birch's speech one press off; where that save ends was not read.
+
+### Which value marks the floor
+
+| Candidate (one read) | First true | True before the floor? | In a battle |
+|---|---|---|---|
+| **callback 2 `MainCB2_Intro`, fade clear, intro counter >= 2** | the floor frame, every run | never | never |
+| callback 1 0, in-battle bit 0, fade clear, counter >= 2 (RAM only) | the floor frame | never, but also true on the title and the main menu | never |
+| callback 2 `MainCB2_Intro` alone | vbl 163, 41 to 50 frames early | yes | never |
+
+The `>= 2` leaves out the one key read between the save load and the fade-in.
+
+### The soft reset (5 runs per game from the battle menu, 2 from the battle intro)
+
+- The first read 10 to 34 ms after the `SoftReset` post shows RAM cleared. During the 9 held frames the game resets three times; `InitMainCallbacks` sets the copyright callback 211 to 235 ms after the post.
+- Then the cold boot's screens with a save: `MainCB2_Intro` at vbl 163, the floor at 213, 3777 to 3801 ms after the post (226 emulated frames).
+- Today's continue was posted 4000 to 4013 ms after the reset, 11 to 13 frames after the floor; all 14 runs reached the battle menu. So the 4 s settle saved only about 0.2 s over the gate: an emulator a few percent slow already posts the continue before the game is ready, and only the macro's `W.R[200,260]` covers it.
+- **A reset that is not taken** (Select left out, 6 s): callback 1 `0x08010825`, callback 2 `0x0800F809`, in-battle bit 1, fade 0, on every read; `gIntroFrameCounter` stayed at 251 and 285, stale from the last intro. The gate was never true. The stop names those values.
+
+### The deadline
+
+35 s for both waits. It rests on full-speed observations (3801 ms from the reset post, 3656 ms from the first answered read at the launch) and an assumed one-third speed, three times over; the slowed run was not read, and it replaces this figure when it is.
+
+### The trainer ID
+
+From the process start to the floor: 4994 to 5023 ms (Sapphire) and 5272 to 5308 ms (Ruby) without a save, about 2 frames of spread; the post today lands within 4 to 6 frames. Against the 2,094 frames of random waits in `create_new_save_1.yaml` the launch was never a real part of the trainer-ID pool; the gate moves the new game earlier by a constant.
+
+Desk note, not read on the emulator: `SeedRngWithRtc` (`src/main.c`) seeds the RNG from the RTC's minutes at every boot and reset, and this rig has `RTCUseRealTime` on.
 
 ## Not proved
 

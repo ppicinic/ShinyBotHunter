@@ -11,14 +11,13 @@
 // about a move.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, WILD, type Frame, type Plan
 } from './milestones'
 import { ABILITY_PICKUP, parseHeld, parseTook, PICKUP_HELD, PICKUP_STOP, PICKUP_TOOK, PICKUP_TRIP, pickupHolders, readPartyRam } from './pickup'
-import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const HANDLE = 'HG-PlanPickup'
 const FLEE = 'QA R33 flee'

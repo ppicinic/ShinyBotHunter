@@ -65,7 +65,7 @@ Any shared mutable state touched by more than one request, task or bot must say 
 - Never block on async (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`).
 
 ### 2.10 Errors are loud and typed
-Catch an exception only to add context, translate it to an HTTP status, or keep a long-running loop alive (and then log it with the full exception). `catch (Exception) { Console.WriteLine(...); return NotFound(); }` hides bugs behind a 404. Prefer `ILogger` over `Console.WriteLine` for anything that is not a CLI.
+Catch an exception only to add context, translate it to an HTTP status, or keep a long-running loop alive (and then log it with the full exception). A general catch is a build error (CA1031) outside the dispose paths and kept loop and shutdown sites that `.editorconfig` sets back to `warning`. `catch (Exception) { Console.WriteLine(...); return NotFound(); }` hides bugs behind a 404. Prefer `ILogger` over `Console.WriteLine` for anything that is not a CLI.
 
 ### 2.11 Unit tests for logic, QA scenarios for the loop
 Parsers, pathfinding, config loading, DAO query shapes, cache arithmetic and state machines are testable without BizHawk and should have unit tests. The backend-to-emulator loop is not, and that is where the bugs are, so it gets automated QA scenarios that drive the real app and real emulators through the public API with a shiny injected into the game (see the [QA spec](specs/qa-automation.md)). Scenarios are selected by what changed; the full set runs on request. No QA switch ever lives in `ShinyBotHunter/`: the shiny is forced inside the emulator so production code sees a real one.

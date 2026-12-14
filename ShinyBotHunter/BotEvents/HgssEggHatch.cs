@@ -5,13 +5,11 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The HGSS egg hatch the egg hunts share (docs/research/primo-slugma-egg.md, "Counting to the hatch", "The hatch"):
-    // pace until the game starts the hatch script, then answer it from memory. Knows no egg species. Every wait goes
-    // through the state reader with a stale-timeout, and every press is confirmed by the next read.
+    // Paces until the game starts the hatch script, then answers it from memory; every press is confirmed by the next
+    // read (docs/research/primo-slugma-egg.md, "Counting to the hatch", "The hatch").
     public class HgssEggHatch
     {
         private static readonly TimeSpan CounterLogInterval = TimeSpan.FromSeconds(30);
@@ -23,48 +21,40 @@ namespace ShinyBotHunter.BotEvents
         private readonly HgssPointerService addresses;
         private readonly PokemonStateReader party;
         private readonly TimeSpan stale;
+        private readonly ILogger<HgssEggHatch> logger;
 
-        public HgssEggHatch(IBot bot, HgssPointerService addresses, PokemonStateReader party, TimeSpan stale)
+        public HgssEggHatch(IBot bot, HgssPointerService addresses, PokemonStateReader party, TimeSpan stale, ILogger<HgssEggHatch> logger)
         {
             this.bot = bot;
             this.addresses = addresses;
             this.party = party;
             this.stale = stale;
+            this.logger = logger;
         }
 
-        // Runs the pacing macro until field script 2021 starts, logging the day care step counter every 30 s. Throws
-        // when the counter has not changed for stale (something is in the way). Clears the macro either way.
+        // Paces until field script 2021 starts; a step counter unchanged for stale means something is in the way.
         public async Task PaceUntilHatchAsync(string pacingMacro, CancellationToken ct)
         {
             bot.RunRepeatMacro(pacingMacro);
             try
             {
-                byte counter = await ReadCounterAsync(ct);
-                Stopwatch unchanged = Stopwatch.StartNew();
+                GameSnapshot snapshot = default;
                 Stopwatch sinceLog = Stopwatch.StartNew();
-                while (true)
+                var (hatching, counter) = await GameStateWait.TryUntilAsync<byte?>(async () =>
                 {
-                    GameSnapshot snapshot = await bot.State.ReadAsync(ct);
-                    if (snapshot.Script == addresses.HatchEggScript) return;
-
-                    byte next = await ReadCounterAsync(ct);
-                    if (next != counter)
-                    {
-                        counter = next;
-                        unchanged.Restart();
-                    }
-                    else if (unchanged.Elapsed >= stale)
-                    {
-                        throw new GameStateTimeoutException(
-                            $"script {addresses.HatchEggScript} while pacing; the day care step counter stayed {counter} for {stale.TotalSeconds:0.###} s",
-                            snapshot);
-                    }
-                    if (sinceLog.Elapsed >= CounterLogInterval)
-                    {
-                        Console.WriteLine($"[EggHatch] day care step counter {counter}");
-                        sinceLog.Restart();
-                    }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    snapshot = await bot.State.ReadAsync(ct);
+                    return snapshot.Script == addresses.HatchEggScript ? null : await ReadCounterAsync(ct);
+                }, c => c is null, stale, c =>
+                {
+                    if (c is null || sinceLog.Elapsed < CounterLogInterval) return;
+                    logger.LogInformation("[EggHatch] day care step counter {Counter}", c);
+                    sinceLog.Restart();
+                }, ct);
+                if (!hatching)
+                {
+                    throw new GameStateTimeoutException(
+                        $"script {addresses.HatchEggScript} while pacing; the day care step counter stayed {counter} for {stale.TotalSeconds:0.###} s",
+                        snapshot);
                 }
             }
             finally
@@ -74,8 +64,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        // From "Oh?" in script 2021 to the field free again: A at WaitABPress, No at the nickname question. Returns the
-        // party slot with the egg's PID, which must no longer be an egg.
         public async Task<PokemonData> HatchAsync(uint eggPid, CancellationToken ct)
         {
             uint hatchApp = addresses.HatchOverlayId;
@@ -102,13 +90,13 @@ namespace ShinyBotHunter.BotEvents
                 if (mon.PID != eggPid) continue;
                 if (mon.IsEgg)
                     throw new InvalidOperationException($"Party slot {i + 1} (pid {eggPid:X8}) is still an egg after the hatch script ended");
-                Console.WriteLine($"[EggHatch] slot {i + 1}: {mon.Name} (species {mon.Species}), pid {mon.PID:X8}");
+                logger.LogInformation("[EggHatch] slot {Slot}: {Name} (species {Species}), pid {Pid:X8}", i + 1, mon.Name, mon.Species, mon.PID);
                 return mon;
             }
             throw new InvalidOperationException($"No party slot holds pid {eggPid:X8} after the hatch script ended");
         }
 
-        // The day care step counter, followed from FieldSystem through saveData each read (saveData moves between boots).
+        // Day care step counter, followed from FieldSystem through saveData each read (saveData moves between boots).
         private async Task<byte> ReadCounterAsync(CancellationToken ct)
         {
             ChainBlockResult read = (await bot.ReadChainBlocksAsync(
@@ -118,7 +106,6 @@ namespace ShinyBotHunter.BotEvents
             return read.Bytes[0];
         }
 
-        // The state, the sub-app's overlay id and the hatch app's Yes/No cursor, each null when its chain does not read Ok.
         private async Task<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor)> ReadViewAsync(CancellationToken ct)
         {
             GameSnapshot snapshot = await bot.State.ReadAsync(ct);
@@ -133,47 +120,24 @@ namespace ShinyBotHunter.BotEvents
             return (snapshot, overlay, cursor);
         }
 
-        // Polls the view until it matches; throws when the whole view has not changed for stale.
         private async Task<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor)> WaitAsync(
             string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> until, CancellationToken ct)
         {
-            var last = await ReadViewAsync(ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!until(last))
-            {
-                if (unchanged.Elapsed >= stale)
-                    throw new GameStateTimeoutException($"{waitingFor} ({Describe(last)})", last.Snapshot);
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                var next = await ReadViewAsync(ct);
-                if (next != last) unchanged.Restart();
-                last = next;
-            }
-            return last;
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadViewAsync(ct), until, stale, null, ct);
+            return matched ? last : throw new GameStateTimeoutException($"{waitingFor} ({Describe(last)})", last.Snapshot);
         }
 
-        // Presses, then polls up to 1 s for the press to show; presses again at most twice more.
         private async Task PressAsync(
             string macro, string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> taken, CancellationToken ct)
         {
-            (GameSnapshot Snapshot, uint? Overlay, byte? Cursor) last = default;
-            for (int attempt = 1; attempt <= PressAttempts; attempt++)
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadViewAsync(ct), async () =>
             {
                 bot.RunMacroString(macro);
                 await bot.WaitForMacroAsync(ct);
-                Stopwatch sincePress = Stopwatch.StartNew();
-                while (true)
-                {
-                    last = await ReadViewAsync(ct);
-                    if (taken(last))
-                    {
-                        Console.WriteLine($"[EggHatch] {macro}: {Describe(last)}, {last.Snapshot}");
-                        return;
-                    }
-                    if (sincePress.Elapsed >= PressConfirm) break;
-                    await Task.Delay(Constant.PollIntervalMs, ct);
-                }
-            }
-            throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
+            }, taken, PressConfirm, PressAttempts, ct);
+            if (!matched)
+                throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
+            logger.LogInformation("[EggHatch] {Macro}: {View}, {Snapshot}", macro, Describe(last), last.Snapshot);
         }
 
         private static string Describe((GameSnapshot Snapshot, uint? Overlay, byte? Cursor) view) =>

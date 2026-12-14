@@ -4,11 +4,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// One leg of a chained run -- everything a single Wild Encounter needs, already validated by
-    /// BotService. New per-leg options belong here rather than on GameState, which is shared by
-    /// every leg in the chain.
-    /// </summary>
+    // New per-leg options belong here rather than on GameState, which every leg in the chain shares.
     public record EventLeg(
         ITarget Target,
         string PhaseName,
@@ -18,29 +14,21 @@ namespace ShinyBotHunter.BotEvents
         int? SwitchSlot,
         bool Pickup = false);
 
-    /// <summary>
-    /// Runs a sequence of orchestrator legs back to back over one shared GameState, so a run like
-    /// "switch train to level 20, then lead train to level 30" needs no operator between the legs.
-    ///
-    /// Every leg ends by walking back to the start tile (see OrchestratorEvent's completion path), so
-    /// the next leg starts from the same position -- which matters because RunEncounterEvent anchors
-    /// its run corridor wherever the trainer is standing when the leg begins.
-    ///
-    /// A leg that parks in Waiting (target found, or a wipe) returns that state up to BotService,
-    /// which keeps this instance as the bot's active event. Resume re-enters here and picks the same
-    /// leg back up, then carries on through the rest of the chain.
-    /// </summary>
+    // Every leg ends by walking back to the start tile, so the next leg starts from the same position:
+    // RunEncounterEvent anchors its run corridor wherever the trainer stands when the leg begins.
     public class ChainedOrchestratorEvent : AbstractBotEvent<EventState>
     {
         private readonly IServiceProvider provider;
         private readonly List<EventLeg> legs;
         private int currentLegIndex = 0;
         private OrchestratorEvent? currentLegEvent = null;
+        private readonly ILogger<ChainedOrchestratorEvent> logger;
 
         public ChainedOrchestratorEvent(IServiceProvider provider, IEnumerable<EventLeg> legs)
         {
             this.provider = provider;
             this.legs = legs.ToList();
+            this.logger = provider.GetRequiredService<ILogger<ChainedOrchestratorEvent>>();
             if (this.legs.Count == 0)
             {
                 throw new ArgumentException("A chained event needs at least one leg.", nameof(legs));
@@ -67,7 +55,8 @@ namespace ShinyBotHunter.BotEvents
 
                 if (currentLegEvent is null)
                 {
-                    Console.WriteLine($"[Chain] Starting leg {CurrentLegNumber}/{LegCount}: phase={leg.PhaseName} train={leg.TrainType} targetLevel={leg.TargetLevel} switchSlot={leg.SwitchSlot}");
+                    logger.LogInformation("[Chain] Starting leg {Leg}/{LegCount}: phase={Phase} train={Train} targetLevel={TargetLevel} switchSlot={SwitchSlot}",
+                        CurrentLegNumber, LegCount, leg.PhaseName, leg.TrainType, leg.TargetLevel?.ToString() ?? "", leg.SwitchSlot?.ToString() ?? "");
                     ApplyLeg(state, leg);
                     await provider.GetRequiredService<AdminService>().FollowHuntAsync(state.Bot.GameFlavor, state.Bot.GameFileName, leg.PhaseName);
                     currentLegEvent = new OrchestratorEvent(provider, leg.EncounterParams);
@@ -77,14 +66,13 @@ namespace ShinyBotHunter.BotEvents
 
                 if (last != EventState.Complete)
                 {
-                    // Waiting (the operator has to resume) or an empty stack. Either way the chain
-                    // stays parked on this leg -- currentLegEvent is kept so Resume continues it.
+                    // Waiting or an empty stack: the chain stays parked on this leg, its event kept for Resume.
                     return last;
                 }
 
                 currentLegEvent = null;
                 currentLegIndex++;
-                Console.WriteLine($"[Chain] Leg {currentLegIndex}/{LegCount} complete.");
+                logger.LogInformation("[Chain] Leg {Leg}/{LegCount} complete.", currentLegIndex, LegCount);
                 if (TryGetLeg(currentLegIndex) is not null)
                 {
                     // Complete -> Init hands the next orchestrator a stack it recognises.
@@ -103,11 +91,8 @@ namespace ShinyBotHunter.BotEvents
             return index < legs.Count ? legs[index] : null;
         }
 
-        /// <summary>
-        /// Points the shared GameState at a leg. Resets everything a previous leg could have left
-        /// dirty and deliberately preserves the start tile, bot, and pending evolutions, which belong
-        /// to the chain as a whole rather than to one leg.
-        /// </summary>
+        // Resets everything a previous leg could have left dirty, and keeps the start tile, bot and pending evolutions,
+        // which belong to the chain as a whole.
         internal static void ApplyLeg(GameState state, EventLeg leg)
         {
             state.Target = leg.Target;

@@ -1,13 +1,12 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, runDir, runMacro,
+  sha256, shotAll, shownSubscriptions, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, CRASHED, Y_ADDR } from './headbutt'
+import { CRASHED, Y_ADDR } from './headbutt'
 import {
   ABILITY_PICKUP, checkDecisions, fillPickupForm, parseHeld, parseTrip, pickupHolders, PICKUP_HELD, PICKUP_STOP, PICKUP_TRIP,
   readPartyRam, type Held
@@ -22,15 +21,6 @@ const PHASE_TITLE = 'HGSS — Route 33'
 const MINUTE = 60 * 1000
 // The epic's stop rule: the visit after the 30th won battle.
 const BATTLES = 30
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
 
 test('HGSS Pickup farm on Route 33: a visit after every won battle, every visit takes every item, cancel', async () => {
   test.setTimeout(45 * MINUTE)
@@ -58,9 +48,7 @@ test('HGSS Pickup farm on Route 33: a visit after every won battle, every visit 
     const admin = await windowByTitle(app, 'Pokemon Dashboard — Admin', 60_000)
     const recent = await windowByTitle(app, 'Pokemon Dashboard — Recent Encounters', 60_000)
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-    const subscriptions = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
-    await admin.waitForTimeout(2000) // the subscription list arrives over SignalR after load
-    if (!(await subscriptions.allTextContents()).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
+    if (!(await shownSubscriptions(admin)).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
       const add = admin.getByRole('heading', { name: 'Add Subscription' }).locator('..')
       await add.locator('select').nth(0).selectOption('HGSS')
       await add.locator('select').nth(1).selectOption('Route 33')

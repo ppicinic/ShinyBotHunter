@@ -1,25 +1,16 @@
-import { spawnSync } from 'child_process'
 import * as fs from 'fs'
-import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step, writeU8 } from './driver'
+import { backendLines, backendLog, dashboardState, discordGet, mongo, psql, settings, shotAll, sleep, step, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow, type Mon } from './egg-pid'
 import {
-  API, ATTEMPT, backendLines, backendLog, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
-  MINUTE, PALKIA, parseResult, parseRunLine, PHASE, pristineSha, psql, readPartyCount, readSaveCounter, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic,
-  SAVED, saveOf, savedSha, settings, SHINY_SAVED, shotPages, shutdown, SID, slotAddr, START_TILE, startFrame, teardown, TID, waitForLine,
+  ATTEMPT, cancelBot, checkAttempt, DIALGA, failOnStop, GIRATINA, hex8, installPristine, launchBot, LOCATIONS, MACROS,
+  MINUTE, PALKIA, parseResult, parseRunLine, PHASE, pristineSha, readPartyCount, readSaveCounter, readSlot, readTile, RESULT, ROM, RUN_LINE, runStatic,
+  SAVED, saveOf, savedSha, SHINY_SAVED, shotPages, shutdown, SID, slotAddr, START_TILE, startFrame, teardown, TID, waitForLine,
   waitForSummary, YES, type Frame
 } from './static'
 
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 const show = (m: Mon): string => JSON.stringify({ ...m, pid: hex8(m.pid), ivWord: hex8(m.ivWord) })
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-function mongo(uri: string, script: string): any {
-  const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim())
-}
 const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${ROM}' }`
 
 // The attempt whose Pokémon is made shiny. QA_STATIC_SHINY_ATTEMPT=4 gives three not-shiny attempts, each with its
@@ -38,11 +29,11 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
   expect(Number.isInteger(SHINY_ATTEMPT) && SHINY_ATTEMPT >= 1 && SHINY_ATTEMPT <= 6, 'QA_STATIC_SHINY_ATTEMPT must be 1 to 6').toBe(true)
   test.setTimeout((20 + 5 * SHINY_ATTEMPT) * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { pg, discordToken, channel, mongoUri } = settings()
+  const { pg, channel } = settings()
   installPristine()
   try {
     // 1. The catches already recorded for the ROM, since a CaughtPokemon document has no timestamp.
-    const caughtBefore = mongo(mongoUri, `print(db.CaughtPokemon.countDocuments(${caughtFilter}))`) as number
+    const caughtBefore = mongo(`db.CaughtPokemon.countDocuments(${caughtFilter})`) as number
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
 
     const admin = await startFrame(frame)
@@ -123,7 +114,7 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
     expect(backendLines(ATTEMPT).length, 'an attempt after the shiny').toBe(SHINY_ATTEMPT)
 
     // 5. The event ends Complete.
-    await expect.poll(async () => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']?.eventState,
+    await expect.poll(async () => (await dashboardState())?.eventState,
       { message: 'the event is not Complete', timeout: 2 * MINUTE, intervals: [2000] }).toBe('Complete')
     await shotAll('03-complete', pages)
     // The shiny's gated save (FR-20a) logs no counter (HgssStaticEncounterEvent.SaveShinyAsync): read with the event
@@ -135,25 +126,22 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
 
     // 6. Discord: exactly one alert for it newer than the Run in the shiny channel.
     let alerts: string[] = []
-    let status = ''
     const discordDeadline = Date.now() + MINUTE
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=20`, { headers: { Authorization: `Bot ${discordToken}` } })
-      status = `HTTP ${res.status}`
-      if (res.ok) {
-        const messages = (await res.json()) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
-        alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
-          .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(`Shiny ${NAME}`))
-        if (alerts.length > 0) break
-      }
+      const messages = (await discordGet(`channels/${channel}/messages?limit=20`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
+      alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
+        .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(`Shiny ${NAME}`))
+      if (alerts.length > 0) break
       await sleep(5000)
     }
-    step(`Discord (${status}): ${alerts.length} ${NAME} alerts since the Run: ${JSON.stringify(alerts)}`)
+    step(`Discord: ${alerts.length} ${NAME} alerts since the Run: ${JSON.stringify(alerts)}`)
     expect(alerts.length, 'not exactly one alert for it since the Run').toBe(1)
 
     // 7. Mongo: one new CaughtPokemon, the shiny. The insert is queued, so poll.
-    const findCaught = (): any => mongo(mongoUri,
-      `const d = db.CaughtPokemon.find(${caughtFilter}).toArray(); print(EJSON.stringify({ count: d.length, last: d.at(-1)?.Pokemon }, { relaxed: true }))`)
+    const findCaught = (): any => mongo(`(() => {
+      const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
+      return { count: d.length, last: d.at(-1)?.Pokemon }
+    })()`)
     await expect.poll(() => findCaught().count, { message: 'no new CaughtPokemon document', timeout: MINUTE, intervals: [2000] })
       .toBe(caughtBefore + 1)
     const caught = findCaught()

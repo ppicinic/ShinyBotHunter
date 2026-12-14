@@ -2,16 +2,11 @@ using System.Diagnostics;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    /// <summary>
-    /// A new game from Rowan's first box to free to move in the bedroom (FR-8). The text is fixed macros; state is read
-    /// only for what the entry sets (the gender, both names and their yes/no answers) and for the check after each macro.
-    /// Every press is gated on the byte it writes (research doc, "Making the save (T7a)" and "Making the save on Diamond
-    /// and Pearl (T7b)").
-    /// </summary>
+    // The text is fixed macros, each checked after it runs; every single press is gated on the byte it writes (research
+    // doc, "Making the save (T7a)" and "Making the save on Diamond and Pearl (T7b)").
     public sealed class DpptNewGame
     {
         // The intro work W = [[Anchor] + 0x1C] (pokeplatinum's RowanIntro): +0x0C state, +0x2C 1 while a yes/no or the
@@ -33,8 +28,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const uint RivalKeyboard = 93;
         private const uint RivalYesNo = 96;
 
-        // The name screen P = [NameScreen], read from its +0x1C: cursor column and row (u32), the page's keys (rows 1 to 5,
-        // 13 u16 each, at +0x54), the name (u16 each, at +0xD8), its length (u16, at +0x158).
+        // The name screen P = [NameScreen], read from its +0x1C: cursor column and row (u32), the page's keys (rows 1
+        // to 5, 13 u16 each, at +0x54), the name (u16 each, at +0xD8), its length (u16, at +0x158).
         private const int KeyboardFrom = 0x1C;
         private const int CursorXAt = 0x1C - KeyboardFrom;
         private const int CursorYAt = 0x20 - KeyboardFrom;
@@ -46,7 +41,6 @@ namespace ShinyBotHunter.Games.Dppt
         // OK is row 0's last column; the game puts the cursor there by itself once the seventh letter is in.
         private const int OkColumn = 12;
         private const int MaxLetters = 7;
-        // A letter that needs more cursor presses than the grid can need is a stop.
         private const int PressesPerLetter = 34;
 
         // The yes/no and the rival list: YES and "New name" are the first entry.
@@ -55,13 +49,11 @@ namespace ShinyBotHunter.Games.Dppt
         // Free to move in the bedroom.
         private const int Bedroom = 415;
 
-        // A press whose byte has not changed within DropWindow was dropped and is sent once more (rule 16): the slowest
-        // byte is A on OK's, the intro state 80 frames after the press. Every wait runs out after Stale of nothing new
-        // (research doc, "Making the save (T7a)").
+        // A press whose byte has not changed within DropWindow was dropped and is sent once more: the slowest byte is A
+        // on OK's, the intro state 80 frames after the press (research doc, "Making the save (T7a)").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
 
-        // The macros, under Macro/Configs/Pt and Macro/Configs/DP.
         private const string IntroToGender = "NewGameIntroToGender";
         private const string Question = "NewGameQuestion";
         private const string GenderToName = "NewGameGenderToName";
@@ -76,26 +68,27 @@ namespace ShinyBotHunter.Games.Dppt
         private const string Select = "H.Select.4";
         private const string Start = "H.Start.4";
 
-        // The keyboard takes no press for up to 54 frames after it is seen empty, none for 24 frames after a Select while
-        // the keys slide in, and the same key again only after 2 frames released; these waits, + 5, go in front of the
-        // next press so it is not dropped.
+        // The keyboard takes no press for up to 54 frames after it is seen empty, 24 after a Select, and the same key
+        // only after 2 frames released; these waits, + 5, go before the next press so it is not dropped.
         private const string Opened = "W.59;";
         private const string AfterSelect = "W.29;";
         private const string SameKey = "W.7;";
 
         private readonly IBot bot;
         private readonly ChainBlockRequest[] blocks;
-        // Diamond and Pearl's keyboard also drops another key for 16 frames after an A, and A itself (a doubled letter) for
-        // 15; Platinum's takes them at once.
+        // Diamond and Pearl's keyboard also drops another key for 16 frames after an A, and A itself (a doubled letter)
+        // for 15; Platinum's takes them at once.
         private readonly string afterA;
         private readonly TimeSpan dropWindow;
         private readonly TimeSpan stale;
+        private readonly ILogger<DpptNewGame> logger;
 
-        public DpptNewGame(IBot bot, DpptPointerService addresses) : this(bot, addresses, DropWindow, Stale) { }
+        public DpptNewGame(IBot bot, DpptPointerService addresses, ILogger<DpptNewGame> logger) : this(bot, addresses, DropWindow, Stale, logger) { }
 
-        internal DpptNewGame(IBot bot, DpptPointerService addresses, TimeSpan dropWindow, TimeSpan stale)
+        internal DpptNewGame(IBot bot, DpptPointerService addresses, TimeSpan dropWindow, TimeSpan stale, ILogger<DpptNewGame> logger)
         {
             this.bot = bot;
+            this.logger = logger;
             this.dropWindow = dropWindow;
             this.stale = stale;
             afterA = addresses.NameScreenIgnoresAfterA == 0 ? "" : $"W.{addresses.NameScreenIgnoresAfterA + 5};";
@@ -107,7 +100,6 @@ namespace ShinyBotHunter.Games.Dppt
             ];
         }
 
-        /// <summary>From Rowan's first box to free to move in the bedroom; every stop names the bytes it saw.</summary>
         public async Task PlayToBedroomAsync(string trainerName, bool girl, string rivalName, CancellationToken ct)
         {
             Stopwatch since = Stopwatch.StartNew();
@@ -135,7 +127,7 @@ namespace ShinyBotHunter.Games.Dppt
             try
             {
                 await GameStateWait.UntilAsync(bot.State, $"free to move in the bedroom (map {Bedroom})",
-                    x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, ct);
+                    x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, logger, ct);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -143,11 +135,11 @@ namespace ShinyBotHunter.Games.Dppt
                     $"{bot.GameFileName}: {RivalToBedroom} ran; waited for free to move in the bedroom (map {Bedroom}); " +
                     $"the game stayed {timeout.Last}.", timeout);
             }
-            Console.WriteLine($"[NewGame] {bot.GameFileName}: free to move in the bedroom {since.Elapsed.TotalSeconds:F1} s after Rowan's first box.");
+            logger.LogInformation("[NewGame] {Handle}: free to move in the bedroom {Seconds:F1} s after Rowan's first box.", bot.GameFileName, since.Elapsed.TotalSeconds);
         }
 
-        // The question before a yes/no is a macro (the page waits for a press, and B on the yes/no answers No, so the macro
-        // presses once the page has printed and never during it); then A on YES.
+        // The question before a yes/no is a macro (the page waits for a press, and B on the yes/no answers No, so the
+        // macro presses once the page has printed and never during it); then A on YES.
         private async Task YesAsync(uint yesNo, CancellationToken ct)
         {
             Intro s = await MacroAsync(Question, $"the yes/no at intro state {yesNo}", x => x.State == yesNo && x.Waiting == 1, ct);
@@ -155,8 +147,8 @@ namespace ShinyBotHunter.Games.Dppt
             await PressAsync(A, $"A on YES at intro state {yesNo}", s, x => x.State != yesNo, ct);
         }
 
-        // Types a name of 1 to 7 letters (A to Z, a to z, 0 to 9), then OK, until the intro leaves the keyboard. The
-        // keyboard's first press only shows the cursor, except Start, which also puts it on OK: so the first press is Start.
+        // Types a name of 1 to 7 letters (A to Z, a to z, 0 to 9), then OK. The keyboard's first press only shows the
+        // cursor, except Start, which also puts it on OK: so the first press is Start.
         private async Task TypeAsync(string name, uint keyboard, CancellationToken ct)
         {
             Intro s = await ReadAsync(ct);
@@ -181,8 +173,8 @@ namespace ShinyBotHunter.Games.Dppt
                     s = await Key(Select, $"Select for '{name[n]}'", x => x.Keyboard!.Keys[0] != first);
                 }
 
-                // Row first, then column, one step at a time toward the key: never through a wrap, since a wrap through
-                // row 0 moves the column. A press that lands elsewhere is taken; the next is planned from where it landed.
+                // Row first, then column, one step at a time: never through a wrap, since a wrap through row 0 moves
+                // the column. A press that lands elsewhere is taken; the next is planned from where it landed.
                 int index = Array.IndexOf(s.Keyboard!.Keys, code);
                 (int column, int row) = (index % Columns, index / Columns + 1);
                 for (int moves = 0; (s.Keyboard!.X, s.Keyboard.Y) != (column, row); moves++)
@@ -199,7 +191,7 @@ namespace ShinyBotHunter.Games.Dppt
                     throw Stop($"A on '{name[n]}' should make the name {n + 1} letters ending in {code:X4}", s);
             }
 
-            // With the seventh letter in, the game puts the cursor on OK by itself (16 frames later); otherwise Start does.
+            // With the seventh letter in, the game puts the cursor on OK itself (16 frames on); otherwise Start does.
             if (name.Length == MaxLetters)
             {
                 s = await UntilAsync("the cursor on OK after the seventh letter", x => OnOk(x.Keyboard!), ct);
@@ -215,12 +207,11 @@ namespace ShinyBotHunter.Games.Dppt
 
         private static bool OnOk(Keyboard k) => (k.X, k.Y) == (OkColumn, 0);
 
-        // The keyboard set up: the name empty, the cursor on A and the UPPER page loaded. The rival's work reads all zero for
-        // its first frames, cursor (0, 0) included.
+        // The keyboard set up: the name empty, the cursor on A and the UPPER page loaded. The rival's work reads all
+        // zero for its first frames, cursor (0, 0) included.
         private static bool Empty(Intro x, uint keyboard)
             => x.State == keyboard && x.Keyboard is { Length: 0, X: 0, Y: 1 } k && k.Keys[0] == Code('A');
 
-        // Runs a macro, then waits for its end state; a macro that ends elsewhere is a stop naming the bytes.
         private async Task<Intro> MacroAsync(string macro, string what, Func<Intro, bool> end, CancellationToken ct)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
@@ -228,43 +219,23 @@ namespace ShinyBotHunter.Games.Dppt
             return await UntilAsync($"{what} after {macro}", end, ct);
         }
 
-        // These two are not GameStateWait and RsBattleEvent.PressConfirmedAsync: the intro's bytes are not a GameSnapshot, and
-        // the intro stays out of DpptStateReader, since nothing but this class reads it.
-        // Sends one press and waits for the byte it writes (taken). Unchanged after the drop window, the press was dropped
-        // and is sent once more; unchanged after that, it is a stop.
         private async Task<Intro> PressAsync(string press, string what, Intro at, Func<Intro, bool> taken, CancellationToken ct)
         {
-            for (int sent = 1; ; sent++)
+            bool pressed = false;
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
             {
+                if (pressed) logger.LogWarning("[NewGame] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({At}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, at);
+                pressed = true;
                 bot.RunMacroString(press);
                 await bot.WaitForMacroAsync(ct);
-                Stopwatch since = Stopwatch.StartNew();
-                Intro now = await ReadAsync(ct);
-                while (!taken(now) && since.Elapsed < dropWindow)
-                {
-                    await Task.Delay(Constant.PollIntervalMs, ct);
-                    now = await ReadAsync(ct);
-                }
-                if (taken(now)) return now;
-                if (sent == 2) throw Stop($"{what} was sent twice and its byte did not change", now);
-                Console.WriteLine($"[NewGame] {bot.GameFileName}: {what}: no change within {dropWindow.TotalMilliseconds:F0} ms ({at}); dropped, sent again.");
-            }
+            }, taken, dropWindow, 2, ct);
+            return matched ? last : throw Stop($"{what} was sent twice and its byte did not change", last);
         }
 
-        // Polls until done; throws once the bytes have stood still for the stale time.
         private async Task<Intro> UntilAsync(string what, Func<Intro, bool> done, CancellationToken ct)
         {
-            Intro last = await ReadAsync(ct);
-            Stopwatch unchanged = Stopwatch.StartNew();
-            while (!done(last))
-            {
-                if (unchanged.Elapsed >= stale) throw Stop($"waited for {what}", last);
-                await Task.Delay(Constant.PollIntervalMs, ct);
-                Intro next = await ReadAsync(ct);
-                if (next.ToString() != last.ToString()) unchanged.Restart();
-                last = next;
-            }
-            return last;
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadAsync(ct), done, stale, null, ct);
+            return matched ? last : throw Stop($"waited for {what}", last);
         }
 
         private async Task<Intro> ReadAsync(CancellationToken ct)
@@ -307,6 +278,11 @@ namespace ShinyBotHunter.Games.Dppt
             public override string ToString() =>
                 $"state {State?.ToString() ?? "-"}, waiting {Waiting?.ToString() ?? "-"}, gender {Gender?.ToString() ?? "-"}, " +
                 $"list {ListCursor?.ToString() ?? "-"}, keyboard {Keyboard?.ToString() ?? "-"}";
+
+            // Unchanged is the same text: Keyboard's arrays compare by reference.
+            public bool Equals(Intro? other) => other is not null && ToString() == other.ToString();
+
+            public override int GetHashCode() => ToString().GetHashCode();
         }
 
         private sealed record Keyboard(int X, int Y, int Length, ushort[] Name, ushort[] Keys)

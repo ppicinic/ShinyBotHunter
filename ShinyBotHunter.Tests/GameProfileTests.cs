@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
@@ -53,14 +54,14 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask);
+            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance);
             Assert.Same(navigator, profile.CreateNavigatorEvent!(new ServiceCollection().AddSingleton(navigator).BuildServiceProvider()));
             Assert.Null(profile.TrainingRefusal);
             Assert.True(profile.IsPickupMember!(new PokemonData { Ability = 53 }));
             Assert.False(profile.IsPickupMember!(new PokemonData { Ability = 66 }));
             // The visit loads the shipped Pickup.json.
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
-            var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).BuildServiceProvider();
+            var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
             Assert.IsType<PickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
         }
 
@@ -97,7 +98,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddLogging().BuildServiceProvider();
             Assert.IsType<RsNavigatorEvent>(profile.CreateNavigatorEvent!(provider));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXPE")));
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXVE")));
@@ -158,6 +159,15 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("HGSS revision 1", hgssError.Message);
             Assert.Contains("RS revision 0", rsError.Message);
             Assert.IsType<HgssPointerService>(hgss.Addresses(null, 0));
+        }
+
+        [Fact]
+        public void HgssAndRsWaitForTheIntro_DpptDoesNot()
+        {
+            Assert.NotNull(HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService()).WaitForIntro);
+            Assert.NotNull(RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>())).WaitForIntro);
+            Assert.Null(DpptProfile.CreateDp(Metadata()).WaitForIntro);
+            Assert.Null(DpptProfile.CreatePt(Metadata()).WaitForIntro);
         }
 
         [Theory]
@@ -238,7 +248,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("declares HasTraining but not HasOverworldNavigation", error.Message);
         }
 
-        // The T3a review's gap: a chained leg that trains must reach a navigator part.
+        // A chained leg that trains must reach a navigator part.
         [Fact]
         public void ChainedEncounterWithoutTrainingThrows()
         {
@@ -284,8 +294,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("DP declares HasSoftResetStarterHunt but has no starter hunt steps.", error.Message);
         }
 
-        // Navigation and training as RS will declare them (FR-18b): maps, an overworld reader and a navigator part, and no
-        // graph, pathfinding or battle parser.
+        // RS-shaped navigation and training: maps, an overworld reader and a navigator part, and no graph, pathfinding
+        // or battle parser.
         private static GameProfile RsShapedNavigatingProfile(bool navigator = true) => new(
             GameFlavor.RS,
             new GameCapabilities(
@@ -377,7 +387,7 @@ namespace ShinyBotHunter.Tests
             createOverworldReader: overworldReader ? (memory, t) => new RsOverworldReader(memory, (RsPointerService)t) : null,
             createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
             createBattleEvent: battleEvent ? _ => throw new NotImplementedException() : null,
-            saveGame: save ? (_, _) => Task.CompletedTask : null);
+            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null);
 
         [Fact]
         public void WildEncountersWithoutNavigationOrBattleParserIsAccepted()
@@ -403,24 +413,13 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void HgssBattleEventIsBattleOrchestratorEvent()
         {
-            // The battle event's constructor only stores what it is given, so the services it never reaches here are null.
-            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!, null!);
+            // The battle event's constructor only stores its arguments, so the services it never reaches are null.
+            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
+                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<BattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 
             Assert.Same(battle, profile.CreateBattleEvent!(provider));
-        }
-
-        [Fact]
-        public async Task HgssSaveGamePressesTheSaveGameMacro()
-        {
-            Directory.SetCurrentDirectory(RepoPaths.AppProject);
-            List<string> pressed = [];
-            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
-
-            await bot.Profile.SaveGame!(new ServiceCollection().BuildServiceProvider(), bot);
-
-            Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SaveGame")], pressed);
         }
     }
 }

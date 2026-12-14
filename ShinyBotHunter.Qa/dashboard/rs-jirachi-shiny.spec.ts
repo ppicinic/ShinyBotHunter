@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, readU16, readU32, repoDir, runDir, shotAll,
-  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  backendLines, backendLog, discordGet, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32, repoDir, rest,
+  runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
 
@@ -21,57 +20,15 @@ const CHEAT = path.join(BIZHAWK, 'GBA', 'Cheats', `${ROM}.cht`)
 // Beside the main checkout, found through git so a worktree resolves it too.
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())
 const PRISTINE = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves', 'rs', 'qa-jirachi.SaveRAM')
-const PSQL = 'C:\\Tools\\pgsql\\bin\\psql.exe'
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-const API = 'http://localhost:5000/api'
 const PHASE = 'Jirachi'
 const SEED = 0xecdd
 const SHINY_PID = '987ED636'
 const OT_TID = 20043
 const MINUTE = 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const backendLog = (): string[] => fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
-const backendLines = (pattern: RegExp): string[] => backendLog().filter((l) => pattern.test(l))
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-// --- settings: user secrets first, then appsettings.json; values are never logged ---
-function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const value = (key: string): string => {
-    const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-    if (secret) return secret.slice(key.length + 3).trim()
-    // As text: the channel id is above Number.MAX_SAFE_INTEGER.
-    const json = appsettings.match(new RegExp(`"${key.split(':').at(-1)}"\\s*:\\s*"?([^",\\r\\n]+)"?`))
-    if (!json) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-    return json[1].trim()
-  }
-  const conn = value('ConnectionStrings:DefaultConnection')
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    pg: {
-      ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-      PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-    },
-    discordToken: value('ApplicationSettings:DiscordToken'),
-    channel: value('ApplicationSettings:ShinyLogChannel'),
-    mongoUri: `mongodb://${value('ApplicationSettings:MongoDbUrl')}/${value('ApplicationSettings:MongoDbDatabase')}`
-  }
-}
-function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
-  const res = spawnSync(PSQL, ['-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
-  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
-}
-function mongo(uri: string, script: string): any {
-  const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim())
-}
 const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${RESULT_ROM}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PID, 16)}') }`
 
 /** The frozen fields as they are in RAM now. */
@@ -102,7 +59,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
-  const { pg, discordToken, channel, mongoUri } = settings()
+  const { pg, channel } = settings()
   try {
     // 1. Stale artefacts of an earlier run.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, CHEAT]) {
@@ -125,18 +82,15 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     step(`cheat installed at ${CHEAT}`)
 
     // 3. The catches already recorded, since a CaughtPokemon document has no timestamp.
-    const caughtBefore = mongo(mongoUri, `print(db.CaughtPokemon.countDocuments(${caughtFilter}))`) as number
+    const caughtBefore = mongo(`db.CaughtPokemon.countDocuments(${caughtFilter})`) as number
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
 
     // 4. Start the event through REST, as the dashboard's form does.
     backend = await startBackend()
     step('backend up on localhost:5000')
     const runStart = new Date().toISOString()
-    const started = await fetch(`${API}/startTopLevelAction`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ EventName: 'Wishmaker Jirachi Hunt', GameName: ROM, PhaseName: PHASE })
-    })
-    const startBody = await started.text()
+    const started = await rest('POST', 'startTopLevelAction', { EventName: 'Wishmaker Jirachi Hunt', GameName: ROM, PhaseName: PHASE })
+    const startBody = started.text
     expect(started.status, `Start refused: ${startBody}`).toBe(200)
     expect(Object.keys(JSON.parse(startBody)), 'the event is not at position 0').toEqual(['0'])
     step(`event started at ${runStart}`)
@@ -158,7 +112,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     }
     step(`gSaveBlock2 at ${GSAVEBLOCK2.toString(16)} verified: name Phil, TID 39541`)
     const first = await readFields()
-    await sleep(1500)
+    await settle(1500, 'measurement: the interval between two reads')
     const second = await readFields()
     step(`frozen fields read ${show(first)} then ${show(second)}`)
     expect(first, 'the cheat is not active at load').toEqual(crafted.fields)
@@ -204,7 +158,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect([...order].sort((a, b) => a - b), 'the shiny path is out of order').toEqual(order)
 
     // 8. Waiting.
-    const state = await (await fetch(`${API}/bot/getDashboardState`)).json()
+    const state = (await rest('GET', 'bot/getDashboardState')).json
     step(`dashboard state: ${JSON.stringify(state)}`)
     expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
 
@@ -219,7 +173,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
 
     // 10. Evidence of the park at the summary.
     startEmulatorRecorder()
-    await sleep(3000)
+    await settle(3000, 'the recorder starting; kept: this spec runs the owner\'s ROM, so no judge can run a poll')
     await shotAll('01-parked', {})
     await stopRecorder()
 
@@ -236,8 +190,10 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(firstBlockSeed(hunt), 'the hunt save first block is not ECDD after the bot saves').toBe(SEED)
 
     // 12. Mongo: one new CaughtPokemon for the shiny. The backend queues the insert behind its cache load, so poll.
-    const findCaught = (): any => mongo(mongoUri,
-      `const d = db.CaughtPokemon.find(${caughtFilter}).toArray(); print(EJSON.stringify({ count: d.length, last: d.at(-1)?.Pokemon }, { relaxed: true }))`)
+    const findCaught = (): any => mongo(`(() => {
+      const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
+      return { count: d.length, last: d.at(-1)?.Pokemon }
+    })()`)
     await expect.poll(() => findCaught().count, { message: 'no new CaughtPokemon document', timeout: 60_000, intervals: [2000] })
       .toBe(caughtBefore + 1)
     const caught = findCaught()
@@ -250,15 +206,10 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     let sentAt = ''
     const discordDeadline = Date.now() + 60_000
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=1`, { headers: { Authorization: `Bot ${discordToken}` } })
-      if (res.ok) {
-        const [latest] = await res.json()
-        title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
-        sentAt = latest?.timestamp ?? ''
-        if (title.includes('Shiny Jirachi') && Date.parse(sentAt) > Date.parse(runStart)) break
-      } else {
-        title = `HTTP ${res.status}`
-      }
+      const [latest] = await discordGet(`channels/${channel}/messages?limit=1`)
+      title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
+      sentAt = latest?.timestamp ?? ''
+      if (title.includes('Shiny Jirachi') && Date.parse(sentAt) > Date.parse(runStart)) break
       await sleep(5000)
     }
     step(`Discord latest: "${title}" at ${sentAt}`)
@@ -266,9 +217,9 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(Date.parse(sentAt), 'the Jirachi alert is older than the Start').toBeGreaterThan(Date.parse(runStart))
 
     // 14. Cancel once (a second cancel of a removed position is a 500); nothing may be left running.
-    const cancel = await fetch(`${API}/bot/cancelAction`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '0' })
+    const cancel = await rest('POST', 'bot/cancelAction', 0)
     expect(cancel.status, 'Cancel failed').toBe(200)
-    await expect.poll(async () => Object.keys(await (await fetch(`${API}/bot/getDashboardState`)).json()).length, { timeout: 60_000 }).toBe(0)
+    await expect.poll(async () => Object.keys((await rest('GET', 'bot/getDashboardState')).json).length, { timeout: 60_000 }).toBe(0)
     await expect.poll(() => emuHawkRunning() || dolphinRunning(), { timeout: 60_000 }).toBe(false)
     step('cancelled; no event, no EmuHawk, no Dolphin')
 

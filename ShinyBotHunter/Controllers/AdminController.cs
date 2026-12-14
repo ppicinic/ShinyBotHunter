@@ -6,7 +6,9 @@ using ShinyBotHunter.Service;
 namespace ShinyBotHunter.Controllers
 {
     public record GamePhaseRaw(string game, string phase, string? gameName, bool followsHunt = false);
-    public class AdminController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class AdminController : ControllerBase
     {
         private AdminService adminService;
         private PhaseInfoService phaseInfoService;
@@ -73,19 +75,10 @@ namespace ShinyBotHunter.Controllers
             return Ok(metadata);
         }
 
-        /// <summary>
-        /// Detected ROMs, keyed by file handle. Previously this listed every file in the ROM directory
-        /// and took the second-to-last dot-separated segment, which emitted a duplicate entry for each
-        /// .sav sitting beside its ROM and could say nothing about what game a file actually was.
-        /// </summary>
         [HttpGet("getAllGames")]
         public ActionResult<GameRomInfo[]> GetAllGames() => Ok(Describe(romInfoService.GetAll()));
 
-        /// <summary>
-        /// Rescans and rehashes the ROM folder. Scanning reads every ROM, so it happens at startup and
-        /// on request rather than behind ordinary lookups — this is how the dashboard picks up a ROM
-        /// added or replaced while the app was running.
-        /// </summary>
+        // Rescans and rehashes the ROM folder; scanning reads every ROM, so it runs only at startup and on request.
         [HttpPost("refreshGames")]
         public async Task<ActionResult<GameRomInfo[]>> RefreshGames()
             => Ok(Describe(await romInfoService.RefreshAsync()));
@@ -113,7 +106,6 @@ namespace ShinyBotHunter.Controllers
     {
         public Dictionary<string, GameMetadata> Games { get; set; } = null!;
 
-        /// <summary>Drives whether the dashboard shows the dev-mode macro recorder tab.</summary>
         public bool MacroRecordingEnabled { get; set; }
     }
 
@@ -122,7 +114,6 @@ namespace ShinyBotHunter.Controllers
         public PhaseInfo[] Phases { get;set; } = null!;
     }
 
-    /// <summary>Dashboard view of a detected ROM. <see cref="Handle"/> is what gets posted back.</summary>
     public class GameRomInfo
     {
         public string Handle { get; set; } = null!;

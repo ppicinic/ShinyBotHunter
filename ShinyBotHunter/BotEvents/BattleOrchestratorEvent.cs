@@ -1,19 +1,13 @@
-﻿﻿using Discord;
-using Microsoft.Extensions.Options;
-using Mono.TextTemplating;
+﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 using System.Diagnostics;
-using System.Diagnostics.Eventing.Reader;
-using YamlDotNet.Core;
 
 namespace ShinyBotHunter.BotEvents
 {
@@ -27,7 +21,6 @@ namespace ShinyBotHunter.BotEvents
             { 3, "MoveFour" },
         };
 
-        // Switch-train macros, keyed by the 1-based party slot of the battler we switch to.
         private static readonly Dictionary<int, string> SwitchSlotMacros = new Dictionary<int, string>()
         {
             { 1, "SwitchToPartySlotOne" },
@@ -45,30 +38,27 @@ namespace ShinyBotHunter.BotEvents
         private SmogonDamageService damageService;
         private ShinyAlertService shinyAlertService;
         private readonly LevelUpFlow levelUpFlow;
+        private readonly ILogger<BattleOrchestratorEvent> logger;
 
-        // How long to wait for the battler to actually be out before calling the switch failed. Has to
-        // outlast the switch animation plus the opponent's reply.
+        // Must outlast the switch animation plus the opponent's reply.
         private const int SwitchConfirmTimeoutMs = 4000;
 
         private const int MaxSwitchAttempts = 3;
 
-        // "What will X do?" prints and clears before ctx.sel turns 1 (probe 2026-11-06, hgss-state-reader.md changelog: the
-        // printer was gone 0.9 s before the turn's first menu snapshot), so Run and Fight do not wait to see its printer: a
-        // zero window presses after the frame-counted W.10 unless a printer is still up, which is then waited out; 15 s
-        // stale, as the prompt waits. The 1 s window (#160) could never see the message and cost a second on every Run (#270).
+        // "What will X do?" clears before ctx.sel turns 1, 0.9 s before the first menu snapshot (hgss-state-reader.md,
+        // "Stale-timeouts"), so the window is zero: only a printer still up is waited out. Stale 15 s, as prompt waits.
         private static readonly TimeSpan MenuMessageSeenWithin = TimeSpan.Zero;
         private static readonly TimeSpan MenuMessageStale = TimeSpan.FromSeconds(15);
 
-        // Attempts spent on the current battle's switch. One instance serves one bot's battles in
-        // sequence, so a field is enough; reset per battle in PokemonDataPending.
+        // One instance serves one bot's battles in sequence, so a plain field is enough; reset per battle.
         private int switchAttempts = 0;
 
-        // When this turn's battle menu was first seen, so Run and Fight count MenuMessageSeenWithin from it. Same reasoning
-        // as switchAttempts: one instance serves one bot's battles in sequence. Started in PokemonDataPending and
-        // WaitForMoveEnd, cleared once a press leaves the menu.
+        // When this turn's battle menu was first seen. One instance serves one bot's battles in sequence, so a plain
+        // field is enough.
         private Stopwatch? menuSince;
         public BattleOrchestratorEvent(PokemonPersistenceService persistenceService, IOptions<ApplicationSettings> appSettings, DiscordBotService discordBotService, PokemonStateReader reader,
-                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, IServiceProvider provider)
+                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, IServiceProvider provider,
+                                        ILogger<BattleOrchestratorEvent> logger)
         {
             this.persistenceService = persistenceService;
             this.appSettings = appSettings.Value;
@@ -76,7 +66,8 @@ namespace ShinyBotHunter.BotEvents
             this.metadataService = metadataService;
             this.damageService = damageService;
             this.shinyAlertService = shinyAlertService;
-            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService);
+            this.logger = logger;
+            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, provider.GetRequiredService<ILogger<LevelUpFlow>>());
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -113,7 +104,6 @@ namespace ShinyBotHunter.BotEvents
                     }
                     else if (topState == EventState.OurPokemonFainted || topState == EventState.BothPokemonFainted)
                     {
-                        // TODO Implement losing our pokemon - for now we just defer to user to regain control
                         state.State.Pop();
                         state.State.Push(EventState.Waiting);
                     }
@@ -137,7 +127,7 @@ namespace ShinyBotHunter.BotEvents
                 catch (GameStateTimeoutException ex)
                 {
                     // A stale-timeout parks the bot for the operator rather than crashing the event.
-                    Console.WriteLine($"[Battle] {ex}");
+                    logger.LogWarning(ex, "[Battle] ");
                     state.SwapState(EventState.Waiting);
                 }
             }
@@ -149,26 +139,24 @@ namespace ShinyBotHunter.BotEvents
         {
             Stopwatch timer = Stopwatch.StartNew();
             await GameStateWait.WaitForPrinterSeenThenClearedAsync(state.Bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu,
-                MenuMessageSeenWithin, MenuMessageStale, ct, menuSince);
+                MenuMessageSeenWithin, MenuMessageStale, logger, ct, menuSince);
             menuSince = null;
             long waitMs = timer.ElapsedMilliseconds;
             timer.Restart();
-            // The menu accepts input somewhere between 10 frames and about 1 s after its first snapshot, and nothing readable
-            // says when (hgss-state-reader.md changelog, 2026-11-06): a single press at W.10 was lost two times in three, and
-            // the retry's 500 ms confirm then cost more than the press saved. So Run repeats every 13 frames until the screen
-            // leaves the menu; the touch is harmless on the screens that follow ("Got away safely!").
+            // The menu takes input 10 frames to about 1 s after its first snapshot and nothing readable says when (one
+            // press at W.10 was lost two times in three), so Run repeats every 13 frames; harmless on later screens.
             GameSnapshot left;
             state.Bot.RunRepeatMacro($"{GameStateWait.BattleMenuWait}S.Run.3");
             try
             {
                 left = await GameStateWait.UntilAsync(state.Bot.State, "the Run presses to leave the battle menu",
-                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, ct);
+                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, logger, ct);
             }
             finally
             {
                 state.Bot.ClearMacro();
             }
-            Console.WriteLine($"[Battle] Run left the menu: {waitMs} ms before the first press, {timer.ElapsedMilliseconds} ms to leave: {left}");
+            logger.LogInformation("[Battle] Run left the menu: {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Left}", waitMs, timer.ElapsedMilliseconds, left);
             state.SwapState(EventState.WaitForMovesEnd);
         }
 
@@ -178,7 +166,7 @@ namespace ShinyBotHunter.BotEvents
             GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the turn to end",
                 s => s.Screen is GameScreen.BattleMenu or GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt
                     or GameScreen.FieldFree or GameScreen.FieldTask || s is { Screen: GameScreen.BattleScript, Script: 6 },
-                TimeSpan.FromSeconds(20), ct);
+                TimeSpan.FromSeconds(20), logger, ct);
             if (end.Screen is GameScreen.FieldFree or GameScreen.FieldTask)
             {
                 state.SwapState(EventState.BattleComplete);
@@ -189,12 +177,12 @@ namespace ShinyBotHunter.BotEvents
             {
                 menuSince = Stopwatch.StartNew();
             }
-            var battleState = await reader.GetPokemonBattleState(state.Bot, ct: ct);
+            var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
             if (end.Screen == GameScreen.BattleMenu)
             {
                 if (battleState is null)
                 {
-                    Console.WriteLine("[Battle] Battle state unreadable at the menu; fleeing.");
+                    logger.LogInformation("[Battle] Battle state unreadable at the menu; fleeing.");
                     state.SwapState(EventState.Flee);
                     return;
                 }
@@ -203,7 +191,7 @@ namespace ShinyBotHunter.BotEvents
                 return;
             }
 
-            // Script 6 or a prompt: a combatant fainted. Not stored, so GetLevelUp compares against the pre-level state.
+            // Script 6 or a prompt: a combatant fainted. Not stored, so GetLevelUp compares with the pre-level state.
             if (battleState is { ActivePokemon.HP: 0, EnemyPokemon.HP: 0 })
                 state.SwapState(EventState.BothPokemonFainted);
             else if (battleState is { ActivePokemon.HP: 0 })
@@ -220,8 +208,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     return EventState.Flee;
                 }
-                // In switch training slot 1 is the trainee and never fights, so the pokemon that has to
-                // still be standing is the battler we switch to -- not the lead.
+                // In switch training slot 1 is the trainee and never fights, so the battler must be standing.
                 int checkSlot = s.TrainType == TrainType.Switch ? s.SwitchSlot!.Value - 1 : 0;
                 if (checkSlot >= state.BattleState!.PartyPokemon.Count() || state.BattleState.PartyPokemon[checkSlot].HP == 0)
                 {
@@ -231,7 +218,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     return EventState.SwitchPokemon;
                 }
-                else if(BattleReadiness.IsTooHurtToFight(state.BattleState.ActivePokemon.HP, state.BattleState.ActivePokemon.MaxHP) || TotalDamagePP(state.BattleState.ActivePokemon) == 0) // if we can't kill or close to dying flee.
+                else if(BattleReadiness.IsTooHurtToFight(state.BattleState.ActivePokemon.HP, state.BattleState.ActivePokemon.MaxHP) || TotalDamagePP(state.BattleState.ActivePokemon) == 0)
                 {
                     return EventState.Flee;
                 }
@@ -279,7 +266,7 @@ namespace ShinyBotHunter.BotEvents
                 };
                 Stopwatch timer = Stopwatch.StartNew();
                 await GameStateWait.WaitForPrinterSeenThenClearedAsync(state.Bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu,
-                    MenuMessageSeenWithin, MenuMessageStale, ct, menuSince);
+                    MenuMessageSeenWithin, MenuMessageStale, logger, ct, menuSince);
                 menuSince = null;
                 long waitMs = timer.ElapsedMilliseconds;
                 timer.Restart();
@@ -288,23 +275,15 @@ namespace ShinyBotHunter.BotEvents
                     s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
                 GameSnapshot chosen = await GameStateWait.PressUntilAsync(state.Bot.State, press, $"the {moveStr} press to leave the move list",
                     s => s.Screen != GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
-                Console.WriteLine($"[Battle] {moveStr} chosen after {presses} press(es), {waitMs} ms before the first press, {timer.ElapsedMilliseconds} ms to leave: {chosen}");
+                logger.LogInformation("[Battle] {Move} chosen after {Presses} press(es), {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Chosen}", moveStr, presses, waitMs, timer.ElapsedMilliseconds, chosen);
                 state.State.Pop();
                 state.State.Push(EventState.WaitForMovesEnd);
             }
 
         }
 
-        /// <summary>
-        /// Switch training: the trainee leads so it banks participation EXP, then we immediately swap to
-        /// the configured battler. Switching burns our turn, so we hand off to WaitForMovesEnd and the
-        /// next DecideAction fights normally with SwitchPerformed set.
-        ///
-        /// The switch is confirmed by PID before it counts as done. Marking it done blind used to mean
-        /// a missed tap left the trainee out and the next DecideAction fought with it -- no EXP for the
-        /// battler and nothing in the log to say so. A mistimed macro now retries and, if it keeps
-        /// failing, flees loudly instead of quietly training the wrong pokemon.
-        /// </summary>
+        // The trainee leads to bank participation EXP, then the battler swaps in, which burns the turn. The switch
+        // counts only once the battler's PID is the active one.
         private async Task SwitchPokemon(GameState state, CancellationToken ct)
         {
             int battlerIndex = state.SwitchSlot!.Value - 1;
@@ -328,8 +307,7 @@ namespace ShinyBotHunter.BotEvents
 
             if (outcome == SwitchOutcome.BattleOver)
             {
-                // Escaped or wiped mid-switch; nothing left to switch into.
-                Console.WriteLine("[Battle] Battle ended while switching.");
+                logger.LogInformation("[Battle] Battle ended while switching.");
                 state.State.Pop();
                 state.State.Push(EventState.BattleComplete);
                 return;
@@ -338,14 +316,12 @@ namespace ShinyBotHunter.BotEvents
             switchAttempts++;
             if (switchAttempts < MaxSwitchAttempts)
             {
-                Console.WriteLine($"[Battle] Switch to slot {state.SwitchSlot!.Value} ({battlerName}) did not land, retrying ({switchAttempts}/{MaxSwitchAttempts}).");
-                // Stay in SwitchPokemon so the macro runs again from the command menu.
+                logger.LogWarning("[Battle] Switch to slot {Slot} ({Battler}) did not land, retrying ({Attempts}/{MaxAttempts}).", state.SwitchSlot!.Value, battlerName, switchAttempts, MaxSwitchAttempts);
                 return;
             }
 
-            // Fighting on would put EXP into the battler's place with the trainee, which is the exact
-            // opposite of what switch training is for -- so give up on the encounter instead.
-            Console.WriteLine($"[Battle] Switch to slot {state.SwitchSlot!.Value} ({battlerName}) failed {switchAttempts} times; fleeing. Check the party-screen tap coordinates and the SwitchPokemonInit settle.");
+            // Fighting on would put the trainee in the battler's place, the opposite of switch training, so it flees.
+            logger.LogInformation("[Battle] Switch to slot {Slot} ({Battler}) failed {Attempts} times; fleeing. Check the party-screen tap coordinates and the SwitchPokemonInit settle.", state.SwitchSlot!.Value, battlerName, switchAttempts);
             switchAttempts = 0;
             state.State.Pop();
             state.State.Push(EventState.Flee);
@@ -358,65 +334,51 @@ namespace ShinyBotHunter.BotEvents
             BattleOver,
         }
 
-        /// <summary>
-        /// Polls until the battler is the active pokemon. The switch animation and the opponent's reply
-        /// run on after the macro ends, so a single read straight afterwards would often still show the
-        /// trainee and be mistaken for a failed switch.
-        /// </summary>
+        // The switch animation and the opponent's reply run on after the macro, so one read straight after can still
+        // show the trainee.
         private async Task<SwitchOutcome> WaitForSwitchAsync(GameState state, uint expectedPid, CancellationToken ct)
         {
-            var sw = Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < SwitchConfirmTimeoutMs)
+            var (_, outcome) = await GameStateWait.TryUntilAsync(async () =>
             {
                 if ((await state.Bot.State.ReadAsync(ct)).Screen is GameScreen.FieldFree or GameScreen.FieldTask)
                 {
                     return SwitchOutcome.BattleOver;
                 }
-                var battleState = await reader.GetPokemonBattleState(state.Bot, ct: ct);
+                var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
                 if (battleState is not null && battleState.ActivePokemon.PID == expectedPid)
                 {
                     state.BattleState = battleState;
                     return SwitchOutcome.Landed;
                 }
-                await Task.Delay(Constant.PollIntervalMs, ct);
-            }
-            return SwitchOutcome.NotLanded;
+                return SwitchOutcome.NotLanded;
+            }, o => o != SwitchOutcome.NotLanded, null, null, ct, deadline: TimeSpan.FromMilliseconds(SwitchConfirmTimeoutMs));
+            return outcome;
         }
 
         private async Task PokemonDataPending(GameState state, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            // The foe count and the foe block from app.setup (BattleSetup), both in one request. A
-            // block that is not Ok (no battle app yet, or mid-write) is polled like a zero count.
+            // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
+            // app yet, or mid-write) is polled like a zero count.
             var hgss = (HgssPointerService)bot.Addresses;
             ChainBlockRequest[] foeBlocks =
             [
                 new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.EnemyCount], 1),
                 new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.Enemy], bot.Addresses.PartyPokemonSize),
             ];
-            ChainBlockResult[] foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-            while (foe[0].Status != ChainBlockStatus.Ok || foe[0].Bytes[0] == 0)
+            await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
+                f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
+            var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
             {
-                await Task.Delay(Constant.PollIntervalMs);
-                foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-            }
-
-            PokemonData? pokemon = foe[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(foe[1].Bytes) : null;
-            while (pokemon is null || pokemon.IsCorrupt)
-            {
-                await Task.Delay(Constant.PollIntervalMs);
-                foe = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-                pokemon = foe[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(foe[1].Bytes) : null;
-            }
+                ChainBlockResult[] f = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
+                return f[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(f[1].Bytes) : null;
+            }, p => p is not null && !p.IsCorrupt, null, null, ct);
 
 
-            // tap B until battle menu
-
-            // this code is repeated but it's unique cause we need to progress through the first pokemon.
             bot.RunRepeatMacro("T.B;W.5");
             try
             {
-                await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(30), ct);
+                await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(30), logger, ct);
                 menuSince = Stopwatch.StartNew();
             }
             finally
@@ -426,32 +388,29 @@ namespace ShinyBotHunter.BotEvents
             try
             {
                 await bot.WaitForMacroAsync(ct);
-                state.BattleState = await reader.GetPokemonBattleState(bot, ct: ct);
+                state.BattleState = await reader.GetPokemonBattleState(bot, logger, ct: ct);
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
-                // New battle -- the trainee is back out front, so we owe another switch.
+                // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;
                 switchAttempts = 0;
                 if (state.BattleState is null)
                 {
-                    // Same reasoning as the unreadable-pokemon case below: without a battle state
-                    // there is nothing to decide an action from, and dereferencing it would fault the
-                    // whole event.
-                    Console.WriteLine("[Battle] Battle state unreadable at battle start; fleeing.");
+                    // Without a battle state there is nothing to decide from; dereferencing it would fault the event.
+                    logger.LogInformation("[Battle] Battle state unreadable at battle start; fleeing.");
                     state.State.Pop();
                     state.State.Push(EventState.Flee);
                     return;
                 }
                 if (pokemon is null)
                 {
-                    // corrupted state. this should never happen but if it does we just flee cause we can't recover.
-                    Console.WriteLine("read pokemon too fast");
+                    logger.LogInformation("read pokemon too fast");
                     state.State.Pop();
                     state.State.Push(EventState.Flee);
                 }
                 else
                 {
-                    Console.WriteLine($"{pokemon.Name}, isShiny: {pokemon.IsShiny}");
-                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p)))
+                    logger.LogInformation("{Name}, isShiny: {IsShiny}", pokemon.Name, pokemon.IsShiny);
+                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p), logger))
                     {
                         state.State.Pop();
                         state.State.Push(EventState.DecideAction);
@@ -460,7 +419,7 @@ namespace ShinyBotHunter.BotEvents
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                Console.WriteLine(ex.ToString());
+                logger.LogError(ex, "[Battle]");
                 throw;
             }
         }

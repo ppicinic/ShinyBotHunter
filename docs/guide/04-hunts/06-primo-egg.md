@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/primo-egg-hunt.md (Summary, Non-goals, FR-1, FR-2, FR-16), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13, FR-15, FR-17 to FR-21, FR-24 to FR-33), ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs (ExecuteWithResultAsync, StartAsync, AlreadyReceived, SoftResetAsync, SaveShinyAsync, ParkOnFullParty, PlanLeavesAsync), ShinyBotHunter/BotEvents/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync), ShinyBotHunter/BotEvents/HgssEggHatch.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/BotEvents/PrimoEggConfig.cs, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/Games/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Service/BotService.cs (StartStaticEncounterAsync, StartPrimoEggAsync, StaticLocationFor, StaticChoiceRefusal, ReceivedEggRefusal, EnsurePartyHasRoomForEggAsync, PartyFull), ShinyBotHunter/Games/GameStateWait.cs (GameStateTimeoutException), ShinyBotHunter/Service/Pointers/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/04-togepi-egg.md, docs/guide/07-when-something-goes-wrong.md -->
+<!-- Derived from: docs/specs/primo-egg-hunt.md (Summary, Non-goals, FR-1, FR-2, FR-16), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13, FR-15, FR-17 to FR-21, FR-24 to FR-33), ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs (ExecuteWithResultAsync, StartAsync, AlreadyReceived, SoftResetAsync, SaveShinyAsync, ParkOnFullParty, PlanLeavesAsync), ShinyBotHunter/BotEvents/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/BotEvents/HgssEggHatch.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/BotEvents/PrimoEggConfig.cs, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/Games/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Service/BotService.cs (StartStaticEncounterAsync, StartPrimoEggAsync, StaticLocationFor, StaticChoiceRefusal, ReceivedEggRefusal, EnsurePartyHasRoomForEggAsync, PartyFull), ShinyBotHunter/Games/GameStateWait.cs (GameStateTimeoutException), ShinyBotHunter/Service/Pointers/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/04-togepi-egg.md, docs/guide/07-when-something-goes-wrong.md -->
 # Primo egg hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -13,13 +13,13 @@ It is one of the four choices of the **Static Encounter** action, `Slugma (Primo
 
 It runs in HeartGold and SoulSilver. The password, the egg, the walk to the street and the hatch were tested before the hunt became a Static Encounter choice. The walk in to Primo, the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator.
 
-**On SoulSilver the save has not been checked.** The values the bot reads during its save were read on HeartGold only. The bot presses the Save touch before it reads any of them, so if a SoulSilver value differs, the save stops partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+**On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the same save has run on SoulSilver after a wild catch, and this hunt's has not yet. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
 
 - a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
 - a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
 - a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
 
-None of this has been tried; it is what the code does, until SoulSilver is read.
+None of this has been tried; it is what the code does, until this hunt runs on SoulSilver.
 
 ## What does your save need?
 
@@ -65,7 +65,7 @@ Once per run, before the first attempt:
 1. The bot waits until your character can walk.
 2. It walks into the Pokémon Center to Primo's tile through the navigator, the same walker that takes it to and from the street. The backend's window shows `[PrimoEgg] walking to the anchor at map 158, tile (12, 12) through the navigator`. If you are already on the tile, it walks nowhere.
 3. It checks that your character is on Primo's tile, and turns to face him if it is not facing up.
-4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save, and the bot waits 10 seconds more after it. The backend's window shows `[Static] saved at the anchor map 158 (12, 12), save <number>`.
+4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save. The backend's window shows `[Static] saved at the anchor map 158 (12, 12), save <number>`.
 5. It reads your trainer ID and works out the Slugma password from it. It writes the password to the backend's window as four word numbers.
 
 The first attempt starts straight from there, with no soft reset first. Then each attempt:
@@ -101,7 +101,7 @@ A Static Encounter with `Slugma (Primo's egg)` can be a step of a [plan](01-wild
 - **It waits for you** when the shiny's save does not go through, as below.
 - **It gives up with a message**, as listed below.
 
-These messages show in the backend's window, as `[BotService] Event '<name>' crashed` followed by the message; on the dashboard the emulator goes idle with **Run** offered again. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The refusals at **Run** are the exception: they show on the dashboard when you press **Run**.
+These messages show in the backend's window, as `[BotService] Event '<name>' crashed`, with the message in that line's `Exception` field; on the dashboard the emulator goes idle with **Run** offered again. See [Where do the bot's messages appear?](../07-when-something-goes-wrong.md#where-do-the-bots-messages-appear). The refusals at **Run** are the exception: they show on the dashboard when you press **Run**.
 
 ### When the shiny's save fails
 
@@ -156,7 +156,7 @@ The safe way back: with the bot idle, click **Cancel** on its entry once more. T
 **Do** look at the emulator, close anything on screen, and press **Run** again.
 
 **You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
-**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
+**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (120 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
 **Do** look at the emulator, close the save menu by hand if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
 
 **You see** "Primo gave no egg: this save already received the egg (FLAG_GOT_SLUGMA_EGG_FROM_PRIMO is set)."
@@ -202,6 +202,10 @@ The safe way back: with the bot idle, click **Cancel** on its entry once more. T
 **You see** "After the soft reset the player is on map ..., tile (..., ...), facing ..., not facing Primo on map 158, tile (12, 12)."
 **It means** after the soft reset your character was not back in front of Primo, so the save the game loaded is not the one the hunt made.
 **Do** look at where your character is. If no egg was taken since the reset, press **Run**: the bot walks in and saves again.
+
+**You see** "...: the intro did not start taking keys within 35 s; last seen ... Nothing was pressed." (with the game's file name and the values it last read in place of the dots).
+**It means** after the soft reset the game's opening movie did not reach the point where it takes buttons within 35 seconds, so the bot did not continue the game. If your character is still in the field, the reset was not taken. Otherwise the emulator may be running far below full speed, or the game is not an English HeartGold or SoulSilver.
+**Do** look at the emulator to see where the game is. If no egg was taken since the last save, load it and press **Run** again; otherwise see the warning above first.
 
 **You see** "[PrimoEgg] the trainer ID read failed", "[PrimoEgg] the script's special variables read failed" or "[EggHatch] the day care step counter read failed", followed by where the read stopped.
 **It means** the bot could not read a value it needs from the game's memory.

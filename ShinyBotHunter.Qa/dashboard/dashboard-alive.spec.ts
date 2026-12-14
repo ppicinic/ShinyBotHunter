@@ -2,6 +2,8 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { rest, settle, sleep } from './driver'
+import { localStoreHosts } from './local-stores'
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
 // over the SignalR IPC channel by hand. driver.ts is not imported, because importing it creates an hgss-route33
@@ -11,7 +13,6 @@ const dashboardDir = path.join(repoDir, 'PokemonDashboard')
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-alive`)
 const userData = path.join(runDir, 'userdata')
-const API = 'http://localhost:5000/api'
 const DOTTED = 'QA.alive'
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
@@ -24,15 +25,13 @@ function step(message: string): void {
   fs.appendFileSync(path.join(runDir, 'steps.log'), line + '\n')
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
 function killTree(pid: number): void {
   spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)])
 }
 
 async function answers(): Promise<boolean> {
   try {
-    return (await fetch(`${API}/getAllGames`)).ok
+    return (await rest('GET', 'getAllGames')).status === 200
   } catch {
     return false
   }
@@ -40,6 +39,7 @@ async function answers(): Promise<boolean> {
 
 // Appended, because the backend is started twice in one run.
 async function startBackend(): Promise<ChildProcess> {
+  localStoreHosts()
   const log = fs.openSync(path.join(runDir, 'backend.log'), 'a')
   const proc = spawn('dotnet', ['run', '-c', 'Debug'], { cwd: path.join(repoDir, 'ShinyBotHunter'), stdio: ['pipe', log, log] })
   const deadline = Date.now() + 4 * 60 * 1000
@@ -105,8 +105,8 @@ const phaseName = (game: string, phase: string, gameName: string | null): string
   'phase:' + enc(game) + ':' + enc(phase) + ':' + enc(gameName ?? '')
 
 async function post(route: string, body: unknown): Promise<void> {
-  const res = await fetch(API + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  expect(res.ok, `POST ${route} returned ${res.status}`).toBe(true)
+  const res = await rest('POST', route, body)
+  expect(res.status, `POST ${route} returned ${res.status}`).toBe(200)
 }
 
 const ADMIN_TITLE = 'Pokemon Dashboard — Admin'
@@ -189,7 +189,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('dashboard built')
 
     backend = await startBackend()
-    const metadata = await (await fetch(`${API}/metadata`)).json()
+    const metadata = (await rest('GET', 'metadata')).json
     const names: string[] = (metadata.games.HGSS?.phases ?? []).map((p: { name: string }) => p.name).sort()
     expect(names.length, 'needs two HGSS milestones in Mongo').toBeGreaterThanOrEqual(2)
     // Two milestones, not one twice: AppContext keys a subscription by game and phase only.
@@ -206,9 +206,9 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
 
     // Reset to a known saved config, through the endpoints: the dashboard has no reset control.
     const snapshot = await admin.evaluate(() => (window as any).api.getSignalRState())
-    for (const s of snapshot.dashboardConfig.gamePhases) await post('/unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
-    await post('/admin/appearance', DEFAULT_APPEARANCE)
-    await post('/updateRecentEncounterConfig', 10)
+    for (const s of snapshot.dashboardConfig.gamePhases) await post('unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
+    await post('admin/appearance', DEFAULT_APPEARANCE)
+    await post('updateRecentEncounterConfig', 10)
     await expect(admin.getByText('Current: 10', { exact: true })).toBeVisible({ timeout: 30_000 })
     await expect.poll(() => app!.windows().filter((p) => p.url().includes('card=phase')).length, { timeout: 30_000 }).toBe(0)
     await expectTheme(admin, 'midnight')
@@ -222,10 +222,9 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await add.getByRole('button', { name: 'Add', exact: true }).click()
     let milestoneA = await windowByTitle(app, `HGSS — ${PHASE_A}`, 30_000)
     // Milestone B through the endpoint: the dropdown lists only ROM handles, and none here holds a dot.
-    await post('/subcribeGamePhase', { game: 'HGSS', phase: PHASE_B, gameName: DOTTED })
+    await post('subcribeGamePhase', { game: 'HGSS', phase: PHASE_B, gameName: DOTTED })
     let milestoneB = await windowByTitle(app, `HGSS — ${PHASE_B} (${DOTTED})`, 30_000)
-    // Both windows' phase-info loads also refill Recent from the database; let them finish first.
-    await sleep(5000)
+    await settle(5000, 'both milestone windows\' phase-info loads refill Recent; deferred to a follow-up: poll both cards drawn')
     step('milestone windows A and B open')
 
     // Main opens a Pickup window only from a hunt's tally, so this one is opened by hand. It has no Appearance row.
@@ -250,7 +249,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
         game: '',
         phase: ''
       })
-      await sleep(1000)
+      await settle(1000, 'deferred to a follow-up: poll Recent showing the sent encounter')
     }
 
     // FR-4 and FR-7: the file each sprite loaded, read from the page.
@@ -307,7 +306,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     }
     // Checked after the target changed plus 2 s, so a late push would have landed.
     const unchanged = async (expected: [Page, string][]): Promise<void> => {
-      await sleep(2000)
+      await settle(2000, 'negative check: no late push lands')
       for (const [page, id] of expected) expect(await theme(page), `${page.url()} keeps ${id}`).toBe(id)
     }
 
@@ -359,7 +358,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     // Low and medium: the timers move the root properties instead.
     const moves = async (page: Page, prefix: string): Promise<boolean> => {
       const a = await rootProps(page, prefix)
-      await sleep(1500)
+      await settle(1500, 'measurement: the interval between two reads')
       return a !== '' && a !== (await rootProps(page, prefix))
     }
     await expect.poll(() => moves(recent, '--header-pos'), { timeout: 15_000, message: 'Recent\'s header gradient moves at low' }).toBe(true)
@@ -480,13 +479,13 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     for (const id of THEMES) {
       await pick('default', 'Theme', id, id)
       for (const page of [recent, admin, milestoneA]) await expectTheme(page, id)
-      await sleep(2000) // the drift and the snow show
+      await settle(2000, 'screenshot evidence: the drift and the snow show')
       await shots(id, { recent, admin, milestone: milestoneA })
     }
   } finally {
     if (backend && (await answers())) {
       try {
-        await post('/admin/appearance', DEFAULT_APPEARANCE)
+        await post('admin/appearance', DEFAULT_APPEARANCE)
         step('restore: Midnight, default times, animations high')
       } catch (err) {
         step(`restore failed: ${err}`)

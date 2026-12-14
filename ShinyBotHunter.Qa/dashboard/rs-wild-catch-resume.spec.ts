@@ -1,29 +1,108 @@
 import * as fs from 'fs'
-import { expect, test, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { backendEntries, backendLog, dashboardState, readMemory, runMacro, settings, shotAll, sleep, step } from './driver'
 import { partyCount, partySlot } from './jirachi-seed'
 import {
-  ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, dashboardState, failOnStop, fieldBattleBit,
-  fieldLock, FLASH, installCheat, installPristine, launchRs, masterBallAndDex, OUTCOME, PARTY, PARTY_COUNT, pollWhileWaiting,
-  PRISTINE, readU32, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE, SPIN_LINE, startWild, teardown, throwBall,
-  withCrashText
+  ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, failOnStop, fieldBattleBit,
+  fieldLock, FLASH, FOUND_POKEMON, installCheat, installPristine, launchRs, LOCK, masterBallAndDex, OUTCOME, PARTY,
+  PARTY_COUNT, pollWhileWaiting, PRISTINE, psqlRows, readU32, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE,
+  SPIN_LINE, startWild, teardown, throwBall, withCrashText
 } from './rs-wild'
-import { backendLog, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { DISCORD_READY, discordMessages } from './rs-training'
+import { CRASHED, hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const MENU = process.env.QA_START_MENU ?? 'closed'
 
-test('RS Wild Encounter catch and Resume: the shiny caught with a Master Ball, saved through the start menu, recorded, in party slot 2', async () => {
+const TASKS = 0x03004b20
+const START_MENU_TASK = 0x080712d9
+type MenuRead = { lock: number; menu: number }
+const show = (r: MenuRead): string => JSON.stringify(r)
+async function menuRead(): Promise<MenuRead> {
+  const lock = await readU8(LOCK)
+  const tasks = await readMemory(TASKS, 16 * 0x28)
+  const slot = Array.from({ length: 16 }, (_, i) => i * 0x28).find((t) => tasks.readUInt32LE(t) === START_MENU_TASK && tasks[t + 4] === 1)
+  return { lock, menu: slot === undefined ? -1 : tasks.readInt16LE(slot + 8) }
+}
+const menuOpen = (r: MenuRead): boolean => r.lock === 1 && r.menu === 1
+
+async function untilMenu(done: (r: MenuRead) => boolean, ms: number, what: string): Promise<MenuRead> {
+  let last: MenuRead = { lock: -1, menu: -1 }
+  try {
+    await expect.poll(async () => done((last = await menuRead())), { timeout: ms, intervals: [100] }).toBe(true)
+  } catch (e) {
+    throw new Error(`${what}: not within ${ms / 1000} s; the last read ${show(last)}`, { cause: e })
+  }
+  return last
+}
+
+async function menuPress(name: string, macro: string, gate: (r: MenuRead) => boolean, done: (r: MenuRead) => boolean): Promise<void> {
+  const g = await untilMenu(gate, 30_000, `the gate of ${name}`)
+  for (let attempt = 1; ; attempt++) {
+    step(`menu: ${name}${attempt > 1 ? ` again (${attempt})` : ''}: ${macro} at ${show(g)}`)
+    await runMacro(macro)
+    try {
+      step(`  confirmed by ${show(await untilMenu(done, 1000, `${name} confirmed`))}`)
+      return
+    } catch (e) {
+      if (attempt === 3) throw e
+    }
+    const now = await menuRead()
+    if (show(now) !== show(g)) {
+      step(`  moved but not yet confirmed: ${show(now)}`)
+      step(`  confirmed by ${show(await untilMenu(done, 4000, `${name} confirmed`))}`)
+      return
+    }
+    step(`  resend: the whole read still equals the gate's 1 s after the press: ${show(now)}`)
+  }
+}
+
+async function parkWithMenuOpen(card: Locator, caughtBefore: number, runStart: string): Promise<void> {
+  await menuPress('Start, the start menu', 'H.Start.2', (r) => r.lock === 0 && r.menu === -1, menuOpen)
+  const open = await menuRead()
+  const startMenuLines = backendLog().filter((l) => /\[StartMenu\]/.test(l)).length
+  const found = backendLog().filter((l) => FOUND_POKEMON.test(l)).length
+  const since = new Date().toISOString()
+  await card.getByRole('button', { name: 'Run', exact: true }).click()
+  step('Resume run with the start menu open')
+  const stop = new RegExp(`^\\s*${ROM}: the save after the catch stopped\\. Waited for a free field to save from; .*press Resume again`)
+  await expect.poll(() => {
+    const crash = backendLog().find((l) => CRASHED.test(l))
+    if (crash) throw new Error(`the event crashed: ${crash}`)
+    return backendLog().filter((l) => stop.test(l)).length
+  }, { message: 'the stop line after Resume with the start menu open', timeout: 2 * MINUTE, intervals: [1000] }).toBe(1)
+  const log = backendLog()
+  const entry = backendEntries().find((e) => stop.test(e.Message))!
+  step(`the stop, logged: ${entry.LogLevel} ${entry.Category} / ${entry.Message}`)
+  expect([entry.LogLevel, entry.Category], 'the stop is a warning of the orchestrator').toEqual(['Warning', 'ShinyBotHunter.BotEvents.OrchestratorEvent'])
+  expect(log.filter((l) => FOUND_POKEMON.test(l))[found], 'the catch check\'s line before the stop').toMatch(/Found pokemon: True/)
+  await expect.poll(async () => (await dashboardState())?.eventState, { message: 'parked in Waiting after the stop', timeout: 30_000, intervals: [1000] })
+    .toBe('Waiting')
+  await expect(card.getByText('Resume', { exact: true }), 'Resume offered after the stop').toBeVisible()
+  const parked = await menuRead()
+  step(`the parked read: ${show(parked)}`)
+  expect(show(parked), 'no press by the bot: the start menu read equals the one with the menu just open').toBe(show(open))
+  expect(log.filter((l) => /\[StartMenu\]/.test(l)).length, 'no press by the bot: a [StartMenu] line').toBe(startMenuLines)
+  expect(caughtCount(ROM), 'no new CaughtPokemon document yet').toBe(caughtBefore)
+  expect(shinyRows(runStart), 'the encounter\'s own row alone').toBe(1)
+  expect(log.some((l) => DISCORD_READY.test(l)), 'the backend is logged into Discord').toBe(true)
+  await expect.poll(async () => (await discordMessages(since, `${ROM}: the save after the catch stopped`)).length,
+    { message: 'one Discord message for the stop', timeout: MINUTE, intervals: [5000] }).toBe(1)
+  await menuPress('B, the start menu closed', 'H.B.2', menuOpen, (r) => r.lock === 0)
+}
+const shinyRows = (runStart: string): number => psqlRows(settings().pg, runStart, ROM).filter((r) => hex8(Number(r[0])) === SHINY_PV).length
+
+test(`RS Wild Encounter catch and Resume${MENU === 'open' ? ', start menu open' : ''}: the shiny caught with a Master Ball, saved through the start menu, recorded, in party slot 2`, async () => {
   expect(['menu', 'found'], 'QA_RS_ARM_AT must be menu or found').toContain(ARM_AT)
+  expect(['closed', 'open'], 'QA_START_MENU must be closed or open').toContain(MENU)
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { mongoUri } = settings()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
   step('SA-Wild.SaveRAM and .bak restored from the pristine copy before the run')
   try {
-    const caughtBefore = caughtCount(mongoUri, ROM)
+    const caughtBefore = caughtCount(ROM)
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
@@ -33,7 +112,7 @@ test('RS Wild Encounter catch and Resume: the shiny caught with a Master Ball, s
     // 1. With the bot idle: the Master Ball, and whether Wurmple is a new species.
     const newSpecies = await masterBallAndDex()
     await shotAll('01-launched', pages)
-    await startWild(card, { mode: 'Spin' })
+    const runStart = await startWild(card, { mode: 'Spin' })
 
     // 2. Arm as rs-wild-shiny does; the shiny parks the bot at its action menu.
     await armAndWaitOnShiny(card)
@@ -54,8 +133,15 @@ test('RS Wild Encounter catch and Resume: the shiny caught with a Master Ball, s
     expect([outcome, count, hex8(pid)], '"the scenario catches it itself": outcome, party count, slot 2 PID').toEqual([7, 2, SHINY_PV])
     await shotAll('03-caught', pages)
 
-    // 4. Resume: the action's Run beside its "Resume" label.
+    // 4. Resume: the action's Run beside its "Resume" label. With QA_START_MENU=open, first the park with the menu open.
+    if (MENU === 'open') {
+      await parkWithMenuOpen(card, caughtBefore, runStart)
+      await shotAll('03b-parked-menu-closed', pages)
+    }
     const seeksBefore = await resumeAndSave(card)
+    if (MENU === 'open') {
+      expect(backendLog().flatMap((l) => FOUND_POKEMON.exec(l)?.[1] ?? []), 'the two catch checks').toEqual(['True', 'True'])
+    }
 
     // 5. "the hunt carries on or completes by the milestone": the next seek line, or Complete.
     const carries = '"the hunt carries on or completes by the milestone"'
@@ -74,9 +160,10 @@ test('RS Wild Encounter catch and Resume: the shiny caught with a Master Ball, s
     await shotAll('04-resumed', pages)
 
     // 6. "one new CaughtPokemon with personality value CD631295". The insert is queued, so poll.
-    await expect.poll(() => caughtCount(mongoUri, ROM),
+    await expect.poll(() => caughtCount(ROM),
       { message: `"one new CaughtPokemon with personality value ${SHINY_PV}"`, timeout: MINUTE, intervals: [2000] }).toBe(caughtBefore + 1)
     step('one new CaughtPokemon document')
+    if (MENU === 'open') expect(shinyRows(runStart), 'one encounters row with the catch\'s PID').toBe(1)
 
     // 7. The cancels close the emulator, which leaves the flushed SaveRAM; then "the saved SaveRAM holds it in party slot 2".
     if (ended === 'Complete') await cancelBot(card)

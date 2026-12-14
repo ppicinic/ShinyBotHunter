@@ -5,11 +5,8 @@ using Xunit.Abstractions;
 
 namespace ShinyBotHunter.Tests
 {
-    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md, judged over the backend's compiled
-    // symbols. A baseline line is "{rule} {source type} -> {target type}", each type named with its
-    // containing types and no namespace, so a file move does not rewrite it. A crossing into or out of
-    // an unranked folder is "R19 legacy ...", so a move that turns it into a ranked backward reference
-    // shows up as a new line.
+    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md. A baseline line is "{rule} {source} -> {target}",
+    // types without namespace so a move does not rewrite it; a crossing of an unranked folder is "R19 legacy ...".
     public class DependencyRulesTests
     {
         private record Reference(string SourceFile, string SourceType, string TargetType, string? TargetFile, string TargetNamespace);

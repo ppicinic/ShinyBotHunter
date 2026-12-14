@@ -5,13 +5,13 @@
 // QA_RS_VARIANT=battles-first leaves the lead 5 damaging PP instead: it battles until fewer than 3 are left (the
 // orchestrator's CanBattle), and only then takes the trip.
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, step } from './driver'
 import {
   ARRIVED, checkHome, CHOSEN, CLEARING, FLEEING, HEAL_TRIP, indexOf, NURSE_DONE, NURSE_HP, NURSE_PRESS, PLAN, rsRom, tileOf, trainingRun, variant,
   waitLine, writeSlot
 } from './rs-training'
 import { ENCOUNTER, OVER } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const CENTER = 'OldaleTown_PokemonCenter_1F (7, 4)'
 const START_TILE = 'Route101 (14, 4)'

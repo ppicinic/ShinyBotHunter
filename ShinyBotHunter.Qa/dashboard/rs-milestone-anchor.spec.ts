@@ -8,17 +8,17 @@
 //   and Waiting.
 // Run lines: `npx playwright test rs-milestone-anchor`; `$env:QA_RS_VARIANT = "no-route"; npx playwright test rs-milestone-anchor`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, dashboardState, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, cardWindow, phaseInfo, picker, putMilestone, rowsFor, seen, startAction, subscribe, teardown,
   type Frame
 } from './milestones'
 import {
   battles, cancelEventAndBot, checkFlee, flashUnchanged, installPristine, launchRs, LEVELS, offered, OVER, readTile, removeCheats, SPIN_LINE,
-  dashboardState, spinMacroFor, START, teardown as rsTeardown, WILD, type Tile
+  spinMacroFor, START, teardown as rsTeardown, WILD, type Tile
 } from './rs-wild'
 import { CLEARING, variant } from './rs-training'
-import { backendLog, MINUTE, shutdown, startFrame } from './static'
+import { MINUTE, shutdown, startFrame } from './static'
 
 const ROM = 'SA-Wild'
 const VARIANT = variant(['anchor', 'no-route'] as const)

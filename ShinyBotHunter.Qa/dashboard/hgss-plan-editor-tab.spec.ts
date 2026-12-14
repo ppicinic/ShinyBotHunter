@@ -5,9 +5,9 @@
 // Encounter step's included (docs/specs/static-encounter-milestones.md, "Plan steps": its fields, the Sinjoh choices greyed,
 // the fill on a pick and the hint line). Run line: `npx playwright test hgss-plan-editor-tab`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { rest, shotAll } from './driver'
 import { assertLocalStores, putMilestone, putPlan, shutdown, startFrame, teardown, type Frame, type Game } from './milestones'
-import { API, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const PLAN = 'QA Nights'
 const RENAMED = 'QA Nights 2'
@@ -39,10 +39,8 @@ const STATIC_HINT = "A Static Encounter step walks to Primo, saves on the anchor
 
 type Stored = { status: number; json: any }
 async function stored(game: Game, name: string): Promise<Stored> {
-  const res = await fetch(`${API}/plans/${game}/${encodeURIComponent(name)}`)
-  const text = await res.text()
-  step(`GET plans/${game}/${name} -> ${res.status} ${text.slice(0, 600)}`)
-  return { status: res.status, json: res.status === 200 ? JSON.parse(text) : null }
+  const res = await rest('GET', `plans/${game}/${encodeURIComponent(name)}`)
+  return { status: res.status, json: res.status === 200 ? res.json : null }
 }
 
 // The stored step's fields other than the action, set or not (the API writes an unset field as null).
@@ -75,8 +73,8 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     expect([rs.status, rs.text], 'PUT an RS plan').toEqual([400, 'RS has no in-game clock, so it has no plans.'])
 
     // The tab mounts on its click and reads the metadata then, so after the fixtures.
-    const metadata = (await (await fetch(`${API}/metadata`)).json()) as { games: Record<string, { phases: { name: string; archived: boolean; location: string | null }[] }> }
-    const locations = (await (await fetch(`${API}/milestones/HGSS/locations`)).json()) as { id: string; modality: string; static?: { walkable: boolean } | null }[]
+    const metadata = (await rest('GET', 'metadata')).json as { games: Record<string, { phases: { name: string; archived: boolean; location: string | null }[] }> }
+    const locations = (await rest('GET', 'milestones/HGSS/locations')).json as { id: string; modality: string; static?: { walkable: boolean } | null }[]
     const at = (p: { location: string | null }): (typeof locations)[number] | undefined => locations.find((l) => l.id === p.location)
     const live = metadata.games.HGSS.phases.filter((p) => !p.archived)
     // ActionParamFields.offeredMilestones: a Wild Encounter step lists every milestone but those at a static location; a Static

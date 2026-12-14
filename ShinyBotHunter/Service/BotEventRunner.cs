@@ -2,14 +2,10 @@ using ShinyBotHunter.BotEvents;
 
 namespace ShinyBotHunter.Service
 {
-    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard)
+    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, ILogger<BotEventRunner> logger)
     {
-        /// <summary>
-        /// Cancels the running event at <paramref name="pos"/>, drops a parked one, or closes an idle
-        /// bot. A running event is only signalled under the gate and awaited outside it, because its
-        /// own teardown in <see cref="RunEventAsync"/> takes the gate; this returns once that teardown
-        /// and its dashboard refresh have run.
-        /// </summary>
+        // A running event is signalled under the gate and awaited outside it, because its teardown in RunEventAsync
+        // takes the gate; this returns once that teardown and its dashboard refresh have run.
         public async Task CancelAsync(int pos)
         {
             Task? running = null;
@@ -47,26 +43,23 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        /// <summary>
-        /// Starts <paramref name="ev"/> on <paramref name="entry"/>. Only called under the gate, so
-        /// <see cref="RunEventAsync"/> always reaches its gate wait asynchronously and cannot clear
-        /// EventTask before this assigns it.
-        /// </summary>
-        public void StartEvent(int key, BotAndOrEvent entry, IBotEvent ev, GameState state, string name, bool removeWhenDone)
+        // Only called under the gate, so RunEventAsync always reaches its gate wait asynchronously and cannot clear
+        // EventTask before this assigns it.
+        public void StartEvent(int key, BotAndOrEvent entry, IBotEvent ev, GameState state, string name, string? emulator, bool removeWhenDone)
         {
             var cts = new CancellationTokenSource();
             entry.Event = ev;
             entry.EventName = name;
             entry.CancellationTokenSource = cts;
             entry.PartyRead = null;
-            entry.EventTask = RunEventAsync(key, entry, ev.ExecuteAsync(state, cts.Token), cts, state, name, removeWhenDone);
+            using (logger.BeginScope("{event} on {emulator} ({flavor})", name, emulator, state.GameFlavor))
+            {
+                entry.EventTask = RunEventAsync(key, entry, ev.ExecuteAsync(state, cts.Token), cts, state, name, removeWhenDone);
+            }
         }
 
-        /// <summary>
-        /// Owns the whole teardown of an event, whether it was cancelled or finished on its own, so
-        /// the order is decided in one place. Never faults: an event crash is logged here, and the
-        /// dashboard refresh is caught because nothing is guaranteed to await a natural finish.
-        /// </summary>
+        // Owns the whole teardown, cancelled or finished, so the order is decided in one place. Never faults: a crash
+        // is logged here, and the refresh is caught because nothing is sure to await a natural finish.
         private async Task RunEventAsync(int key, BotAndOrEvent entry, Task eventTask, CancellationTokenSource cts, GameState state, string name, bool removeWhenDone)
         {
             bool faulted = false;
@@ -80,10 +73,7 @@ namespace ShinyBotHunter.Service
             catch (Exception ex)
             {
                 faulted = true;
-                // Without this, an unhandled exception in the event loop is indistinguishable from a
-                // clean finish: the bot silently goes idle, or a hunt vanishes, with no trace of why.
-                Console.WriteLine($"[BotService] Event '{name}' crashed. State: {(state.State.TryPeek(out var crashedAt) ? crashedAt : EventState.None)}");
-                Console.WriteLine(ex.ToString());
+                logger.LogError(ex, "[BotService] Event '{Name}' crashed. State: {State}", name, state.State.TryPeek(out var crashedAt) ? crashedAt : EventState.None);
             }
 
             bool cancelled = cts.IsCancellationRequested;
@@ -95,9 +85,22 @@ namespace ShinyBotHunter.Service
             await slots.Gate.WaitAsync();
             try
             {
+                bool pending = (cancelled || faulted) && !removeWhenDone && state.TargetPokemon is not null;
+                if (pending)
+                {
+                    if (state.State.Count == 0)
+                    {
+                        state.State.Push(EventState.Waiting);
+                    }
+                    else
+                    {
+                        state.SwapState(EventState.Waiting);
+                    }
+                    logger.LogWarning("[BotService] Event '{Name}' stopped with a Pokémon in the game and not recorded. Press Resume once the game stands in the field to record it.", name);
+                }
                 bool parked = state.State.TryPeek(out var top) && top == EventState.Waiting;
-                // A crash leaves the stack at whatever state it died in, which the dashboard would keep showing as busy.
-                if (cancelled || (faulted && !parked))
+                // A crash leaves the stack at the state it died in, which the dashboard would keep showing as busy.
+                if (!pending && (cancelled || (faulted && !parked)))
                 {
                     entry.Event = null;
                     entry.GameState = null;
@@ -126,7 +129,7 @@ namespace ShinyBotHunter.Service
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[BotService] Dashboard refresh after event '{name}' failed: {ex}");
+                logger.LogWarning(ex, "[BotService] Dashboard refresh after event '{Name}' failed: ", name);
             }
         }
     }

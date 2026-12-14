@@ -15,7 +15,8 @@ namespace ShinyBotHunter.Tests
         private const int Spinarak = 167, Unown = 201, Linoone = 264, Whismur = 293, Bidoof = 399, Buizel = 418, Zubat = 41, Onix = 95;
         private const SlotCondition Morning = SlotCondition.Morning, Day = SlotCondition.Day, Night = SlotCondition.Night;
 
-        // The species with a female form in the families on Route 30, Zubat's and Onix's (production's PokemonMetadata, read-only export, 2026-11-25).
+        // Female-form species in the families on Route 30, Zubat's and Onix's
+        // (production's PokemonMetadata, read-only export, 2026-11-25).
         private static readonly HashSet<int> HasFemaleForm = [19, 20, 41, 42, 165, 166, 208, 399, 400, 418, 419];
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
@@ -137,7 +138,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // FR-10: a static location is attached and detached as any other, and Attach finds it on both versions.
         [Fact]
         public void WithLocation_StaticLocation_AttachThenDetach_ChangesNoRowOrAmount()
         {
@@ -156,7 +156,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([RomVersion.HeartGold, RomVersion.SoulSilver], PhaseInfoService.At(Hgss, "158-static-218").Keys.Order());
         }
 
-        // Attach and detach keep the anchor set on the milestone; the tree choices are kept only at the same location.
         [Fact]
         public void WithLocation_KeepsTheAnchor_TreesOnlyAtTheSameLocation()
         {
@@ -171,8 +170,7 @@ namespace ShinyBotHunter.Tests
             Assert.Same(trees, PhaseInfoService.WithAnchor(phase, null).Trees);
         }
 
-        // E-10: attaching another location or detaching drops the choices, in the store (KeptTrees picks the Unset) and the
-        // cache (WithLocation); a Save with the same location keeps them, with another or none drops them.
+        // The store drops them through KeptTrees and the cache through WithLocation; the same location keeps them.
         [Fact]
         public void TreeChoices_DroppedWhenTheLocationChanges()
         {
@@ -188,7 +186,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(PhaseInfoService.KeptTrees(null, "74-headbutt"));
         }
 
-        // Pick then Clear changes only Trees, and a milestone with no choice left writes what it wrote before.
         [Fact]
         public void WithTrees_PickThenClear_ChangesOnlyTheTrees()
         {
@@ -213,7 +210,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Set then Clear changes only Anchor, and a cleared milestone writes what it wrote before.
         [Fact]
         public void WithAnchor_SetThenClear_ChangesOnlyTheAnchor()
         {
@@ -314,7 +310,7 @@ namespace ShinyBotHunter.Tests
             Assert.All(rows.GroupBy(r => r.Entry.Species), g => Assert.Single(g, r => r.Entry.FormCode is null));
         }
 
-        // FR-9: the game gives a static Pokémon once per save, so the living dex asks for one, not its line's size.
+        // The game gives a static Pokémon once per save, so the living dex asks for one, not its line's size.
         [Fact]
         public void Seed_PrimoSlugma_LivingDex_One()
         {
@@ -538,7 +534,7 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(PhaseInfoService.Times([rod], Pidgey));
         }
 
-        // The card's Route 32 rows as PhaseMetadataController.LocationRows builds them, for a milestone made from game data at
+        // The card's Route 32 rows as LocationRows builds them, for a milestone made from game data at
         // "Both versions": read for a file of this version, or, with null, the editor's read over both versions' slots.
         private static List<string> Route32Card(RomVersion? version, SlotCondition now)
         {

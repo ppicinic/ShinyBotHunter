@@ -1,14 +1,13 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, shotAll, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, settings, sha256, shotAll,
+  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  backendLines, backendLog, encounterRows, HEADBUTT_SPECIES, headbuttMilestone, pgEnv, readTile, watchCycles, Y_ADDR, type Cycle
+  builtFromTile, encounterRows, HEADBUTT_SPECIES, headbuttMilestone, watchCycles, Y_ADDR, type Cycle
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -16,14 +15,12 @@ const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const START = '(426,464,Down)'
 const CYCLES = 10
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
 test('HGSS Headbutt through the dashboard: ten cycles on the Azalea tree, one return built from behind and nine cached, cancel', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
@@ -62,7 +59,7 @@ test('HGSS Headbutt through the dashboard: ten cycles on the Azalea tree, one re
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile ${startTile}`)
     expect(startTile, `${SAVE} does not stand at the tree`).toBe(START)
 

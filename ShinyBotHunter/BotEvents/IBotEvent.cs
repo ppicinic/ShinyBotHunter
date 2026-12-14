@@ -1,7 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.Context;
-
-namespace ShinyBotHunter.BotEvents
+﻿namespace ShinyBotHunter.BotEvents
 {
     public enum EventState
     {
@@ -36,11 +33,6 @@ namespace ShinyBotHunter.BotEvents
     {
         public Task ExecuteAsync(GameState state, CancellationToken cancellationToken);
         public int[] BotPositions { get { return []; } }
-        public GameState GameState { get
-            {
-                return new GameState();
-            } 
-        }
     }
 
     public interface IBotEvent<T> : IBotEvent

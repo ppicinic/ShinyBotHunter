@@ -11,18 +11,18 @@
 // The Spin half of the row cannot happen: none of his sight tiles is grass in the committed Data/RS, and a turn in place
 // is not a step, so no Spin hunt can stand in his sight (#433's approval, answer 6).
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, dashboardState, runMacro, settings, shotAll, sleep, step } from './driver'
 import {
-  ARRIVED, checkPresses, CLEARING, discordMessages, discordMode, failOnStops, HEAL_TRIP, LOCK_HANDED, NAV_HANDOFF, NURSE_DONE,
+  ARRIVED, checkPresses, CLEARING, discordMessages, discordMode, expectResumeStayed, failOnStops, HEAL_TRIP, LOCK_HANDED, NAV_HANDOFF, NURSE_DONE,
   NURSE_PRESS, PLAN, PRESS, readSlot, repel, RESUME, rsRom, SEGMENT, SEGMENT_ON, setTrainerFlag, SLOW_TRANSITION, TRAINER_STOP,
   trainingRun, variant, waitLine, walkTo, writeSlot, type Segment
 } from './rs-training'
 import {
-  battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, dashboardState, ENCOUNTER, flashUnchanged, installPristine,
+  battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, ENCOUNTER, flashUnchanged, installPristine,
   launchRs, LOCK, MENU_FN, OUTCOME, OVER, parseEncounter, pollWhileWaiting, PRESS_LINE, psqlRows, readBattleBit, readTile, readU16,
   readU32, readU8, removeCheats, RUN_FROM, seekOf, SPIN_LINE, startWild, teardown, WINDOW, type Tile
 } from './rs-wild'
-import { backendLog, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = variant(['run', 'walk'] as const)
 
@@ -74,12 +74,10 @@ const MOVE_CURSOR = 0x02024e64
 const BOX_COUNTER = 0x0201609c
 
 const GO_TO_CENTER = /\[Orchestrator\] State: GoToPokemonCenter\s*$/
-const STAYED = /^Waited for the free field after the trainer stop; the game state stayed /
 const OFF_LINE = /\[Run\] The player is off the run line\./
 // Every line the bot logs for a press or a macro it sends: battle presses, the nurse's, a navigator segment, a seek.
 const ACTS = [PRESS_LINE, PRESS, NURSE_PRESS, SEGMENT, RUN_FROM, SPIN_LINE]
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const acts = (lines: string[]): string[] => lines.filter((l) => ACTS.some((p) => p.test(l)))
 const tileOf = (m: RegExpExecArray, at: number): string => `${m[at]} (${m[at + 1]}, ${m[at + 2]})`
 const named = (t: Tile): string => `Route102 (${t.x}, ${t.y})`
@@ -156,8 +154,8 @@ async function resumeDuringSpeech(card: Locator, rom: string, runStart: string, 
   const before = count(RESUME)
   await card.getByRole('button', { name: 'Run', exact: true }).click()
   step('Resume during the speech')
-  const line = await waitLine(RESUME, before + 1, 20_000, criterion, { expectedStop: TRAINER_STOP })
-  expect(RESUME.exec(line)![1], `${criterion}: the Resume line`).toMatch(STAYED)
+  await waitLine(RESUME, before + 1, 20_000, criterion, { expectedStop: TRAINER_STOP })
+  expectResumeStayed(before + 1, criterion)
   await waitingState(card, criterion)
   nothingSince(at, `${criterion}: after the Resume during the speech`)
   await oneMessage(runStart, `${criterion}: no second message`)

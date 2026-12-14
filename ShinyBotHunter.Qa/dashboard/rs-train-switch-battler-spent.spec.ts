@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { step } from './driver'
+import { backendLog, dashboardState, sleep, step } from './driver'
 import {
   AFTER_SHIFT, ARRIVED, CLEARING, copyLeadToSlot2, discordMessages, expAt, failOnStops, HEAL_TRIP, indexOf, NAV_BATTLE, NURSE_DONE, NURSE_HP,
   NURSE_PRESS, PLAN, PRESS, pressCount, readSlot, STATE, SWITCH_CONFIRMED, SWITCH_TRY, trainingRun, variant, waitLine, writeLogged, writeSlot
 } from './rs-training'
-import { ADVANCE, CONFIRM, dashboardState, ENCOUNTER, OUTCOME, OVER, readBattleBit, readU16, readU8, TO_RUN, WINDOW } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { ADVANCE, CONFIRM, ENCOUNTER, OUTCOME, OVER, readBattleBit, readU16, readU8, TO_RUN, WINDOW } from './rs-wild'
+import { MINUTE } from './static'
 
 // rs-train-switch-battler-spent (docs/specs/rs-navigation-and-training.md, QA table; FR-17 to FR-19; #433's plan, part Q1d;
 // #475): Switch training with a Lv 20 copy of the lead in slot 2 as the battler. QA_RS_VARIANT:
@@ -39,7 +39,6 @@ const ORDER = /\[RsBattle\] party menu order ([0-9A-F]{2}) ([0-9A-F]{2}) ([0-9A-
 
 const CENTER = 'OldaleTown_PokemonCenter_1F (7, 4)'
 const START = 'Route101 (14, 4)'
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * The trip, the nurse, the walk back and the next battle's switch, in that order, from backend.log, from line `from` (the

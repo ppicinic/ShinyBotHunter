@@ -11,7 +11,9 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {
-    public class PhaseMetadataController : ApiControllerBase
+    [ApiController]
+    [Route("api")]
+    public class PhaseMetadataController : ControllerBase
     {
         private PhaseInfoService phaseInfoService;
         private PokemonPersistenceService pokemonPersistenceService;
@@ -34,10 +36,6 @@ namespace ShinyBotHunter.Controllers
             this.botService = botService;
         }
 
-        /// <summary>
-        /// Fills in the derived HasFemaleForm flag so the dashboard can render a gender marker. Not
-        /// stored on the phase, so it has to be applied on every read.
-        /// </summary>
         private PhaseInfo WithFormMetadata(PhaseInfo phaseInfo)
         {
             foreach (var pokemon in phaseInfo.Pokemon)
@@ -47,17 +45,14 @@ namespace ShinyBotHunter.Controllers
             return phaseInfo;
         }
 
-        // The count cache's key of a row.
         private static string Key(PhasePokemonInfo pokemon) => pokemon.RequireSpecificForm ? pokemon.FormCode : CacheLoadRequest.SpeciesKey(pokemon.SpeciesId);
 
-        // The card's name of each row, by position: "Unown (A)" for a letter row; the stored name stays the plain species name.
         internal static List<string> RowNames(PhaseInfo phaseInfo, PokemonMetadataService metadata)
             => phaseInfo.Pokemon.Select(p => metadata.RowName(p.SpeciesId, p.RequireSpecificForm ? p.FormCode : null)).ToList();
 
         private bool IsLocation(GameFlavor flavor, string locationId)
             => gameProfiles.Get(flavor).Milestones is { } milestones && PhaseInfoService.At(milestones, locationId).Count > 0;
 
-        // The editor without a game file, the card with one. Without a location, today's phaseInfo and data plus the new fields.
         [HttpGet("phaseinfo/{game}/{phase}/{gameFileName?}")]
         public async Task<ActionResult> GetPhaseInfo(string game, string phase, string? gameFileName)
         {
@@ -83,9 +78,8 @@ namespace ShinyBotHunter.Controllers
             });
         }
 
-        // Each row's version mark, times and share at the milestone's location; built per request, never written onto the cached
-        // rows, which concurrent cards for other files read. On a card, times and shares are the file's version's; null when the
-        // file's ROM version is not known.
+        // Built per request, never written onto the cached rows, which concurrent cards for other files read.
+        // Null when the file's ROM version is not known.
         private object? LocationRows(GameFlavor flavor, PhaseInfo phaseInfo, string locationId, string? gameFileName,
             (RateInputs Inputs, bool Live)? seen, SlotCondition? timeOfDay)
         {
@@ -140,8 +134,7 @@ namespace ShinyBotHunter.Controllers
             return Ok(await phaseInfoService.AddOrUpdatePhaseInfoAsync(phaseInfo));
         }
 
-        // The editor's location dropdown: one entry per id across the game's versions. Anchor is the first version's generated
-        // spot, which is identical across versions today; the Plan Editor fills a step from it (A-6).
+        // One entry per id across the game's versions; Anchor is the first version's, identical across versions today.
         [HttpGet("milestones/{game}/locations")]
         public ActionResult GetLocations(string game)
         {
@@ -154,7 +147,6 @@ namespace ShinyBotHunter.Controllers
                 .Select(m => new { m.Id, m.Name, m.Modality, m.Sound, m.Anchor, m.Static }));
         }
 
-        // "New from game data": the location's rows at the preset's amounts, for the version filter (both when left out). Stores nothing.
         [HttpGet("milestones/{game}/locations/{locationId}/seed")]
         public ActionResult GetSeed(string game, string locationId, [FromQuery] GoalPreset preset = GoalPreset.None, [FromQuery] RomVersion? version = null)
         {
@@ -167,16 +159,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return BadRequest($"{v} is not a version of {game}");
             }
-            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> rows;
-            try
-            {
-                rows = PhaseInfoService.Seed(milestones, locationId, version is { } only ? [only] : milestones.Keys.ToList(), preset, pokemonMetadataService);
-            }
-            catch (ArgumentException e)
-            {
-                // No female forms preset on Ruby and Sapphire, no version exclusives on Platinum.
-                return BadRequest(e.Message);
-            }
+            var rows = PhaseInfoService.Seed(milestones, locationId, version is { } only ? [only] : milestones.Keys.ToList(), preset, pokemonMetadataService);
             return Ok(new
             {
                 at.Values.First().Name,
@@ -200,7 +183,6 @@ namespace ShinyBotHunter.Controllers
             });
         }
 
-        // Attach and detach write only the milestone's location, never a row or an amount; seeded read-only milestones too.
         [HttpPut("milestones/{game}/{name}/location/{locationId}")]
         public async Task<ActionResult> AttachLocationAsync(string game, string name, string locationId)
         {
@@ -216,59 +198,40 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult> DetachLocationAsync(string game, string name)
             => await phaseInfoService.SetLocationAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
-        // E-3: the milestone's anchor from where the bot at pos stands, saved at once; a refusal is its sentence alone, with the
-        // same mapping as BotController.StartAction.
         [HttpPut("milestones/{game}/{name}/anchor")]
         public async Task<ActionResult<MilestoneAnchor>> SetAnchorAsync(string game, string name, [FromQuery] int pos, [FromQuery] EncounterType encounterType,
             [FromQuery] int xRange, [FromQuery] int yRange)
         {
-            try
-            {
-                return await botService.SetAnchorAsync(pos, Enum.Parse<GameFlavor>(game), name, encounterType, xRange, yRange) is { } anchor ? Ok(anchor) : NotFound();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            return await botService.SetAnchorAsync(pos, Enum.Parse<GameFlavor>(game), name, encounterType, xRange, yRange) is { } anchor ? Ok(anchor) : NotFound();
         }
 
-        // E-4: needs no bot.
         [HttpDelete("milestones/{game}/{name}/anchor")]
         public async Task<ActionResult> ClearAnchorAsync(string game, string name)
             => await phaseInfoService.SetAnchorAsync(Enum.Parse<GameFlavor>(game), name, null) ? NoContent() : NotFound();
 
-        // E-9: the headbutt milestone's trees for the game file of the bot at pos, each tree's kind from the trainer ID read from the bot (nothing else reads it since H12); species by name.
         [HttpGet("milestones/{game}/{name}/trees")]
         public async Task<ActionResult> GetTreesAsync(string game, string name, [FromQuery] int pos)
         {
-            try
+            if (await botService.TreeOptionsAsync(pos, Enum.Parse<GameFlavor>(game), name) is not { } options)
             {
-                if (await botService.TreeOptionsAsync(pos, Enum.Parse<GameFlavor>(game), name) is not { } options)
-                {
-                    return NotFound();
-                }
-                return Ok(new
-                {
-                    options.GameFileName,
-                    Trees = options.Trees.Select(t => new
-                    {
-                        t.Tree,
-                        t.Kind,
-                        Species = t.Species.Select(s => pokemonMetadataService.GetPokemonMetadata(s).PokemonName),
-                        t.Stand,
-                        t.Facing,
-                        t.Useful
-                    })
-                });
+                return NotFound();
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            return Ok(new
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+                options.GameFileName,
+                Trees = options.Trees.Select(t => new
+                {
+                    t.Tree,
+                    t.Kind,
+                    Species = t.Species.Select(s => pokemonMetadataService.GetPokemonMetadata(s).PokemonName),
+                    t.Stand,
+                    t.Facing,
+                    t.Useful
+                })
+            });
         }
 
-        // E-10: the tree, by its index in the location's list, saved for the game file at once; needs no bot. The location is read
-        // on the game's first version, as SetAnchorAsync reads its modality.
+        // The location is read on the game's first version, as SetAnchorAsync reads its modality.
         [HttpPut("milestones/{game}/{name}/tree")]
         public async Task<ActionResult> PickTreeAsync(string game, string name, [FromQuery] string gameFile, [FromQuery] int tree)
         {
@@ -280,16 +243,15 @@ namespace ShinyBotHunter.Controllers
             if (phase.Location is not { } location || gameProfiles.Get(flavor).Milestones is not { } milestones
                 || PhaseInfoService.At(milestones, location).Values.FirstOrDefault() is not { Modality: Modality.Headbutt } generated)
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{name} is not at a headbutt location.", ContentType = "text/plain" };
+                return BadRequest($"{name} is not at a headbutt location.");
             }
             if (!HeadbuttTrees.HasStand(generated, tree))
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = $"{generated.Name}: tree {tree + 1} has no stand.", ContentType = "text/plain" };
+                return BadRequest($"{generated.Name}: tree {tree + 1} has no stand.");
             }
             return await phaseInfoService.SetTreeAsync(flavor, name, gameFile, tree) ? NoContent() : NotFound();
         }
 
-        // E-10: needs no bot, so a file's choice can be cleared while its bot is not running.
         [HttpDelete("milestones/{game}/{name}/tree")]
         public async Task<ActionResult> ClearTreeAsync(string game, string name, [FromQuery] string gameFile)
             => await phaseInfoService.SetTreeAsync(Enum.Parse<GameFlavor>(game), name, gameFile, null) ? NoContent() : NotFound();
@@ -301,12 +263,9 @@ namespace ShinyBotHunter.Controllers
             return Ok(result);
         }
 
-        // The game's saved plans, sorted by name (FR-37a).
         [HttpGet("plans/{game}")]
         public async Task<ActionResult<List<Plan>>> GetPlansAsync(string game) => Ok(await huntPlanDao.ListAsync(Enum.Parse<GameFlavor>(game)));
 
-        // The schema of each action a plan step may be, for the editor, which has no running bot to ask. A literal segment, so it
-        // is routed ahead of plans/{game}.
         [HttpGet("plans/steps")]
         public ActionResult<EventArgumentOptions[]> GetPlanSteps() => Ok(Plan.StepActions.Select(StepSchema).ToArray());
 
@@ -314,8 +273,8 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult<Plan>> GetPlanAsync(string game, string name)
             => await huntPlanDao.LoadAsync(Enum.Parse<GameFlavor>(game), name) is { } plan ? Ok(plan) : NotFound();
 
-        // Saves the plan under the game and name of the route, whatever the body says. A step is checked against its action's
-        // schema only; whether its milestone and party can run it is checked when the step starts.
+        // Saves under the route's game and name, whatever the body says. A step is checked against its schema only;
+        // whether its milestone and party can run it is checked when the step starts.
         [HttpPut("plans/{game}/{name}")]
         public async Task<ActionResult> PutPlanAsync(string game, string name, [FromBody] Plan plan)
         {
@@ -324,59 +283,34 @@ namespace ShinyBotHunter.Controllers
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
             if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
             {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = error, ContentType = "text/plain" };
+                return BadRequest(error);
             }
-            try
-            {
-                await botService.SavePlanAsync(plan);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.SavePlanAsync(plan);
+            return NoContent();
         }
 
-        // FR-37b: refused while a hunt uses the plan, with the same mapping as BotController.StartAction.
+        // Refused while a hunt uses the plan.
         [HttpDelete("plans/{game}/{name}")]
         public async Task<ActionResult> DeletePlanAsync(string game, string name)
         {
-            try
-            {
-                await botService.DeletePlanAsync(Enum.Parse<GameFlavor>(game), name);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.DeletePlanAsync(Enum.Parse<GameFlavor>(game), name);
+            return NoContent();
         }
 
         [HttpPost("plans/{game}/{name}/rename")]
         public async Task<ActionResult> RenamePlanAsync(string game, string name, [FromQuery] string? to)
         {
-            try
-            {
-                await botService.RenamePlanAsync(Enum.Parse<GameFlavor>(game), name, to);
-                return NoContent();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = ex.Message, ContentType = "text/plain" };
-            }
+            await botService.RenamePlanAsync(Enum.Parse<GameFlavor>(game), name, to);
+            return NoContent();
         }
 
-        // Wait has no registry entry, so its schema is empty.
         private static EventArgumentOptions StepSchema(string action)
             => action == Plan.Wait ? new EventArgumentOptions { Name = Plan.Wait } : EventRegistry.Get(action).Options;
 
-        // Read from the body as the dashboard posts it: the property names are the schema's, enums their names.
         private static readonly JsonSerializerOptions StepJson = new() { Converters = { new JsonStringEnumConverter() } };
 
-        // PUT plans is the boundary for a plan: every step is a step action, with only its action's parameters, each where its
-        // condition holds, and every required one. The rules are checked first, then the default; the first refusal is returned.
-        // A step on a milestone in located, the game's milestones with a location or an anchor set, may leave out EncounterType:
-        // Start then hunts it with the location's values (A-4, E-5).
+        // Rules first, then the default; the first refusal is returned. A step on a milestone in located (a location or
+        // an anchor set) may leave out EncounterType: Start then hunts it with the location's values.
         internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located, IReadOnlyList<StaticLocation> statics)
         {
             if (!caps.HasHuntPlans)
@@ -450,7 +384,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return $"{step}: {action} needs {missing}.";
             }
-            // FR-25: a plan walks between its steps, so only a location that can be walked to can be one.
+            // A plan walks between its steps, so only a location that can be walked to can be one.
             if (action == "Static Encounter" && statics.FirstOrDefault(l => l.Choice == body.StaticEncounter) is { Walkable: false } stage)
             {
                 return $"{step}: {stage.Choice} cannot be a plan step: the Mystri Stage cannot be walked to.";

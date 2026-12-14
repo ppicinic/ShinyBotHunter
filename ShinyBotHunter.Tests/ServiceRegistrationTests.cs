@@ -1,22 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ShinyBotHunter;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Builds the real service graph and validates it.
-    ///
-    /// This exists because a registration mistake compiles perfectly and only fails when the
-    /// application starts. Adding IPokemonParser as a keyed service did exactly that: keyed
-    /// registrations do not satisfy plain constructor injection, so three unrelated services became
-    /// unconstructible and nothing caught it until launch.
-    ///
-    /// ValidateOnBuild walks every descriptor's constructor without instantiating anything, so this
-    /// needs no database or emulator.
-    /// </summary>
+    // A registration mistake compiles and fails only at launch. ValidateOnBuild walks every constructor without
+    // instantiating anything, so this needs no database or emulator.
     [Collection("macro-registry")]
     public class ServiceRegistrationTests
     {
@@ -26,17 +16,13 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
-        /// <summary>
-        /// What the web host contributes before CreateServices runs. Without these the graph fails on
-        /// logging and SignalR, which are the host's job rather than a registration mistake.
-        /// </summary>
+        // What the web host adds before CreateServices runs; without it the graph fails on logging and SignalR.
         private static ServiceCollection HostServices()
         {
             ServiceCollection services = new();
             services.AddLogging();
             services.AddSignalR();
-            // SignalR's own connection plumbing wants the host lifetime. Stubbed rather than skipped,
-            // so the hub contexts our services depend on are the real registrations.
+            // SignalR wants the host lifetime: stubbed, not skipped, so the hub contexts are the real registrations.
             services.AddSingleton<IHostApplicationLifetime, StubHostLifetime>();
             return services;
         }
@@ -55,7 +41,6 @@ namespace ShinyBotHunter.Tests
             ServiceCollection services = HostServices();
             new Startup().CreateServices(services);
 
-            // Throws listing every service whose dependencies cannot be satisfied.
             using var provider = services.BuildServiceProvider(new ServiceProviderOptions
             {
                 ValidateOnBuild = true,

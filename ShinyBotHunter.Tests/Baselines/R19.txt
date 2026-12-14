@@ -39,7 +39,6 @@ R19 legacy AppearanceFile -> Appearance
 R19 legacy ApplicationSettings -> ConsoleType
 R19 legacy BattleOrchestratorEvent -> ApplicationSettings
 R19 legacy BattleOrchestratorEvent -> BattlePokemon
-R19 legacy BattleOrchestratorEvent -> Constant
 R19 legacy BattleOrchestratorEvent -> DiscordBotService
 R19 legacy BattleOrchestratorEvent -> HgssPointerService
 R19 legacy BattleOrchestratorEvent -> IBot
@@ -195,14 +194,12 @@ R19 legacy DiscordBotService -> PingModule
 R19 legacy DiscordBotService -> PokemonData
 R19 legacy DiscordBotService -> PokemonLevelUpMoveMetadata
 R19 legacy DiscordBotService -> PokemonMoveMetadata
-R19 legacy DpptNewGame -> Constant
 R19 legacy DpptNewGame -> IBot
 R19 legacy DpptPointerService -> BoxLayout
 R19 legacy DpptPointerService -> IPointerService
 R19 legacy DpptProfile -> PokemonMetadataService
 R19 legacy DpptProfile -> RomVersion
 R19 legacy DpptSaveFile -> GameFlavor
-R19 legacy DpptStarterHuntSteps -> Constant
 R19 legacy DpptStarterHuntSteps -> DpptSaveFile
 R19 legacy DpptStarterHuntSteps -> DpptSaveFile.Save
 R19 legacy DpptStarterHuntSteps -> IBot
@@ -265,9 +262,7 @@ R19 legacy HgssAnchorFinder -> MapService
 R19 legacy HgssAnchorFinder -> NodePoint
 R19 legacy HgssAnchorFinder -> PathfindingService
 R19 legacy HgssBattlePokemonParser -> PokemonData
-R19 legacy HgssEasyChatInput -> Constant
 R19 legacy HgssEasyChatInput -> HgssPointerService
-R19 legacy HgssEggHatch -> Constant
 R19 legacy HgssEggHatch -> HgssPointerService
 R19 legacy HgssEggHatch -> IBot
 R19 legacy HgssEggHatch -> PokemonState
@@ -294,7 +289,6 @@ R19 legacy HgssPointerService -> PartyAddressing
 R19 legacy HgssPointerService -> PokemonScheme
 R19 legacy HgssPokemonParser -> PokemonMetadataService
 R19 legacy HgssPrimoEggEvent -> BotService
-R19 legacy HgssPrimoEggEvent -> Constant
 R19 legacy HgssPrimoEggEvent -> HgssPointerService
 R19 legacy HgssPrimoEggEvent -> IBot
 R19 legacy HgssPrimoEggEvent -> Overworld
@@ -317,7 +311,6 @@ R19 legacy HgssShinyStarterEvent -> PokemonPersistenceService
 R19 legacy HgssShinyStarterEventFactory -> IBot
 R19 legacy HgssShinyStarterEventFactory -> PokemonPersistenceService
 R19 legacy HgssStaticEncounterEvent -> BotService
-R19 legacy HgssStaticEncounterEvent -> Constant
 R19 legacy HgssStaticEncounterEvent -> HgssPointerService
 R19 legacy HgssStaticEncounterEvent -> IBot
 R19 legacy HgssStaticEncounterEvent -> Overworld
@@ -325,7 +318,6 @@ R19 legacy HgssStaticEncounterEvent -> PokemonPersistenceService
 R19 legacy HgssStaticEncounterEvent -> PokemonState
 R19 legacy HgssStaticEncounterEvent -> PokemonStateReader
 R19 legacy HgssStaticEncounterEvent -> ShinyAlertService
-R19 legacy HgssStaticStart -> Constant
 R19 legacy HgssStaticStart -> HgssPointerService
 R19 legacy HgssStaticStart -> IBot
 R19 legacy HgssStaticStart.SaveRead -> HgssPointerService
@@ -537,7 +529,6 @@ R19 legacy RouteSearch -> BoulderData
 R19 legacy RouteSearch -> Constant
 R19 legacy RouteSearch -> IPointerService
 R19 legacy RsBattleEvent -> BattlePokemon
-R19 legacy RsBattleEvent -> Constant
 R19 legacy RsBattleEvent -> IBot
 R19 legacy RsBattleEvent -> LegalityResult
 R19 legacy RsBattleEvent -> LegalityService
@@ -575,7 +566,6 @@ R19 legacy RsMilestoneProcessor -> SlotCondition
 R19 legacy RsMilestoneProcessor.Entry -> Modality
 R19 legacy RsMilestoneProcessor.Entry -> RomVersion
 R19 legacy RsMilestoneProcessor.Entry -> Slot
-R19 legacy RsNavigatorEvent -> Constant
 R19 legacy RsNavigatorEvent -> IBot
 R19 legacy RsNavigatorEvent -> Overworld
 R19 legacy RsNavigatorEvent -> PokemonState
@@ -612,7 +602,6 @@ R19 legacy RsStarterHuntSteps -> IBot
 R19 legacy RsStarterHuntSteps -> RsPointerService
 R19 legacy RsStarterHuntSteps -> RsStartMenuService
 R19 legacy RsStateReader -> RsPointerService
-R19 legacy RunEncounterEvent -> Constant
 R19 legacy RunEncounterEvent -> HgssPointerService
 R19 legacy RunEncounterEvent -> IBot
 R19 legacy RunEncounterEvent -> IPointerService

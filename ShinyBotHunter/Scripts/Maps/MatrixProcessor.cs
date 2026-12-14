@@ -109,9 +109,7 @@ namespace ShinyBotHunter.Scripts.Maps
                 for (int x = 0; x < width; x++)
                 {
                     headers[y, x] = readMatrix.ReadUInt16();
-                    //Console.Write($"{matrixId:D4} ");
                 }
-                //Console.WriteLine();
             }
 
             if (hiddenLayer)
@@ -127,7 +125,6 @@ namespace ShinyBotHunter.Scripts.Maps
             HashSet<ushort> values = new HashSet<ushort>();
             if (mapLayer)
             {
-                //Console.WriteLine(); Console.WriteLine();
                 for (int y = 0; y < height; y++)
                 {
                     for (int x = 0; x < width; x++)
@@ -142,13 +139,9 @@ namespace ShinyBotHunter.Scripts.Maps
                             values.Add(matrixId);
                         }
                         map[y, x] = matrixId;
-                        //Console.Write($"{matrixId:D4} ");
                     }
-                    //Console.WriteLine();
                 }
             }
-            //Console.WriteLine();
-            //Console.WriteLine();
             HashSet<ushort> loadZones = new HashSet<ushort>();
             foreach (var v in CustomLoadZoneMappings.OverworldLoadZones.Values)
             {
@@ -227,18 +220,14 @@ namespace ShinyBotHunter.Scripts.Maps
             int rowCount = newMap.GetLength(0);
             int colCount = newMap.GetLength(1);
 
-            // 1. Process each row
             var rows = Enumerable.Range(0, rowCount).Select(i =>
             {
-                // 2. Format each number to be exactly 5 characters wide
                 var formattedCells = Enumerable.Range(0, colCount)
                     .Select(j => $"{newMap[i, j],5}");
 
-                // 3. Join cells with commas and wrap in brackets
                 return "  [" + string.Join(",", formattedCells) + "]";
             });
 
-            // 4. Join rows with a comma and newline
             return "[\n" + string.Join(",\n", rows) + "\n]";
         }
     }

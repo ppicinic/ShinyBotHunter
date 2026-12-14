@@ -3,6 +3,7 @@ import * as fs from 'fs'
 import * as http from 'http'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { settle } from './driver'
 
 // No emulator and no backend: a stub answers the two REST calls and the SignalR pushes are sent by hand.
 // driver.ts is not imported, because importing it creates an hgss-route33 run folder.
@@ -21,8 +22,6 @@ function step(message: string): void {
   console.log(line)
   fs.appendFileSync(path.join(runDir, 'steps.log'), line + '\n')
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 function run(command: string, cwd: string, log: string): void {
   const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8' })
@@ -82,13 +81,13 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
     env,
     ...(video ? { recordVideo: { dir: path.join(runDir, 'video'), size: { width: 820, height: 860 } } } : {})
   })
-  await sleep(6000)
+  await settle(6000, 'deferred to a follow-up: poll app.firstWindow() and its load state')
   await app.evaluate(({ BrowserWindow }, query) => {
     const file = decodeURIComponent(new URL(BrowserWindow.getAllWindows()[0].webContents.getURL()).pathname).replace(/^\//, '')
     const win = new BrowserWindow({ width: 640, height: 700, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
     win.loadFile(file, { query })
   }, { card: 'phase', game: GAME, phase: PHASE })
-  await sleep(3000)
+  await settle(3000, 'deferred to a follow-up: poll app.windows() for the card=phase window and its load state')
   await app.evaluate(({ BrowserWindow }, sizes) => BrowserWindow.getAllWindows().forEach((w) => {
     const card = new URL(w.webContents.getURL()).searchParams.get('card') ?? ''
     w.setContentSize(...(sizes[card] as [number, number]))
@@ -96,16 +95,16 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
   const send = (channel: string, payload: object): Promise<void> => app.evaluate(({ BrowserWindow }, { channel, payload }) =>
     BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), { channel, payload })
   await send('signalr-dashboard-config', { gamePhases: [{ game: GAME, phase: PHASE, gameName: null }], recentEncounterCount: 6 })
-  await sleep(2500)
+  await settle(2500, 'deferred to a follow-up: poll the phase window showing PHASE')
   for (let n = 1; n <= mons.length; n++) {
     await send('signalr-encounters', { response: { ...data, latestEncounters: mons.slice(0, n).map(encounter).reverse() }, game: GAME, phase: PHASE })
-    await sleep(1000)
+    await settle(1000, 'deferred to a follow-up: poll Recent showing n encounter rows')
   }
   const byCard = (card: string): Page => app.windows().find((p) => p.url().includes(`card=${card}`))!
   const pages = { recent: byCard('recent'), admin: byCard('admin'), milestone: byCard('phase') }
   // Not Dashboard Config: A4b adds the Appearance section there, which main does not have.
   await pages.admin.getByRole('button', { name: 'Window Layout', exact: true }).click()
-  await sleep(1500)
+  await settle(1500, 'deferred to a follow-up: poll the Window Layout tab\'s content visible')
   step(`${name}: windows ready`)
   return [app, pages]
 }
@@ -197,7 +196,7 @@ const motion = (page: Page): Promise<Motion> => page.evaluate(() => {
 /** Two reads 1.5 s apart, more than the slowest low timer (600 ms), summed up per kind. */
 async function looks(page: Page, kinds: Kind[]): Promise<Partial<Record<Kind, Look>>> {
   const a = await motion(page)
-  await sleep(1500)
+  await settle(1500, 'measurement: the interval between two reads')
   const b = await motion(page)
   return Object.fromEntries(kinds.map((kind) => {
     const props = Object.keys(b.props).filter((p) => KINDS[kind].prop.test(p))
@@ -246,7 +245,7 @@ test('dashboard themes: Midnight matches the base, seven themes, contrast, anima
     const table = ['| Theme | Pair | Foreground | Background | Ratio | Note |', '|---|---|---|---|---|---|', ...(await contrastRows(pages.recent, 'midnight'))]
     for (const theme of THEMES) {
       for (const w of WINDOWS) await pages[w].evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-      await sleep(5000)
+      await settle(5000, 'screenshot evidence: the theme\'s animation on screen')
       for (const w of WINDOWS) await pages[w].screenshot({ path: path.join(runDir, `${theme}-${w}.png`) })
       table.push(...(await contrastRows(pages.recent, theme)))
       step(`${theme}: screenshots`)

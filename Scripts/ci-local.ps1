@@ -1,5 +1,5 @@
 # The single definition of "CI passes". Run it from any cwd before asking for a merge:
-#   powershell -File Scripts\ci-local.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
 # It restores, builds and tests ShinyBotHunter.Tests, then runs npm ci, the TypeScript typecheck,
 # eslint, the vitest tests and the production build in PokemonDashboard, then npm ci, the typecheck
 # and eslint in ShinyBotHunter.Qa/dashboard. The last step is the warning ratchet: the analyzer and
@@ -16,7 +16,7 @@ param([switch]$UpdateBaseline)
 $ErrorActionPreference = "Stop"
 
 if ($env:UPDATE_BASELINES) {
-    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite their files and pass. Unset it and run again." -ForegroundColor Red
+    Write-Host "ci-local: UPDATE_BASELINES is set, so the baseline tests would rewrite removed lines and lowered counts instead of checking them. Unset it and run again." -ForegroundColor Red
     exit 1
 }
 
@@ -25,7 +25,8 @@ $testsProject = Join-Path $repoDir "ShinyBotHunter.Tests\ShinyBotHunter.Tests.cs
 $dashboardDir = Join-Path $repoDir "PokemonDashboard"
 $qaDashboardDir = Join-Path $repoDir "ShinyBotHunter.Qa\dashboard"
 $baselinePath = Join-Path $PSScriptRoot "warning-baseline.json"
-$buildLog = Join-Path $env:TEMP "ci-local-build-warnings.log"
+$runDir = Join-Path $env:TEMP ("ci-local-" + [guid]::NewGuid().ToString("N"))
+$buildLog = Join-Path $runDir "build-warnings.log"
 $r3Message = "Catching everything hides the bug. Catch the type you can handle, or log the exception object (not ex.Message) and rethrow."
 
 $totalSteps = 12
@@ -34,7 +35,7 @@ $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 # Warning count per baseline key and the first message per "<project> <rule>", filled by the lint
 # steps and the ratchet step.
-$counts = @{ "backend CA1031" = 0; "backend IDE0130" = 0; "backend R5" = 0; "backend R6" = 0 }
+$counts = @{ "backend CA1031" = 0; "backend IDE0005" = 0; "backend IDE0130" = 0; "backend R6" = 0 }
 $messages = @{}
 
 function Format-Elapsed {
@@ -50,6 +51,7 @@ function Invoke-Step([string]$name, [scriptblock]$command) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host ""
         Write-Host "ci-local: FAIL at $name ($script:stepsDone/$totalSteps, $(Format-Elapsed))" -ForegroundColor Red
+        Remove-Item $runDir -Recurse -Force
         exit 1
     }
     $script:stepsDone++
@@ -76,10 +78,10 @@ function Read-BuildWarnings {
         $site = "$file|$($Matches[2])|$($Matches[3])|$id"
         if ($seen[$site]) { continue }
         $seen[$site] = $true
-        if ($id -eq "CA1031" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
+        if ($id -eq "CA1031" -or $id -eq "IDE0005" -or $id -eq "IDE0130") { Add-Warning "backend $id" $text }
         elseif ($id -eq "RS0030") {
             if ($text -notmatch 'banned in this project: (R\d+): (.*?)( \(https://\S+\))?$') { throw "ci-local: RS0030 without a rule ID: $line" }
-            $key = if ($Matches[1] -eq "R1" -or $Matches[1] -eq "R2") { "backend $($Matches[1]) $file" } else { "backend $($Matches[1])" }
+            $key = if ($Matches[1] -eq "R1" -or $Matches[1] -eq "R2" -or $Matches[1] -eq "R5") { "backend $($Matches[1]) $file" } else { "backend $($Matches[1])" }
             Add-Warning $key $Matches[2]
         }
     }
@@ -87,8 +89,7 @@ function Read-BuildWarnings {
 
 # One ESLint run: errors are printed, warnings are counted, and ESLint's exit code is the step's.
 function Invoke-Lint([string]$project) {
-    $json = Join-Path $env:TEMP "ci-local-eslint-$project.json"
-    if (Test-Path $json) { Remove-Item $json }
+    $json = Join-Path $runDir "eslint-$project.json"
     npm run lint -- --format json --output-file $json
     $code = $LASTEXITCODE
     if (Test-Path $json) {
@@ -162,6 +163,7 @@ function Invoke-Ratchet {
     $global:LASTEXITCODE = [int]$failed
 }
 
+New-Item $runDir -ItemType Directory | Out-Null
 Invoke-Step "dotnet restore" { dotnet restore $testsProject }
 Invoke-Step "dotnet build"   { dotnet build $testsProject --no-restore --no-incremental -c Release "-flp:warningsonly;logfile=$buildLog" }
 Invoke-Step "dotnet test"    { dotnet test $testsProject --no-build -c Release }
@@ -189,6 +191,7 @@ finally {
 }
 
 Invoke-Step "warning ratchet" { Invoke-Ratchet }
+Remove-Item $runDir -Recurse -Force
 
 Write-Host ""
 Write-Host "ci-local: PASS ($stepsDone/$totalSteps steps, $(Format-Elapsed))" -ForegroundColor Green

@@ -1,11 +1,10 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, rest, runDir, runMacro,
+  sha256, shotAll, shownSubscriptions, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 
 // A PKHeX copy of the Route 33 save: lead Bulbasaur Lv 14, one experience point short of Lv 15, which offers Take Down,
@@ -20,17 +19,6 @@ const LEAD_LEVEL = 14
 const Y_ADDR = 0x21da6fc
 const PHASE_TITLE = 'HGSS — Route 33'
 const TEN_MINUTES = 10 * 60 * 1000
-
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
-
-const backendLines = (pattern: RegExp): string[] =>
-  fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).filter((l) => pattern.test(l))
 
 test('HGSS Route 33 through the dashboard: train the lead one level, replace Tackle with the new move, cancel', async () => {
   let backend: ChildProcess | null = null
@@ -57,9 +45,7 @@ test('HGSS Route 33 through the dashboard: train the lead one level, replace Tac
     const admin = await windowByTitle(app, 'Pokemon Dashboard — Admin', 60_000)
     const recent = await windowByTitle(app, 'Pokemon Dashboard — Recent Encounters', 60_000)
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-    const subscriptions = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
-    await admin.waitForTimeout(2000) // the subscription list arrives over SignalR after load
-    if (!(await subscriptions.allTextContents()).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
+    if (!(await shownSubscriptions(admin)).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
       const add = admin.getByRole('heading', { name: 'Add Subscription' }).locator('..')
       await add.locator('select').nth(0).selectOption('HGSS')
       await add.locator('select').nth(1).selectOption('Route 33')
@@ -149,8 +135,8 @@ test('HGSS Route 33 through the dashboard: train the lead one level, replace Tac
 
     // 10. What LevelUpFlow did, then the asserts.
     for (const line of backendLines(/\[LevelUp\]|in an open move slot|already knows|crashed/)) step(`backend: ${line}`)
-    step(`dashboard state: ${await (await fetch('http://localhost:5000/api/bot/getDashboardState')).text()}`)
-    const log = fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/)
+    step(`dashboard state: ${(await rest('GET', 'bot/getDashboardState')).text}`)
+    const log = backendLog()
     const crashAt = log.findIndex((l) => l.includes('crashed'))
     expect(crashAt, `event crashed: ${log[crashAt + 1]}`).toBe(-1)
     const parked = await resume.isVisible()

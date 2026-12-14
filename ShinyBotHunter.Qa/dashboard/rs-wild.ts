@@ -7,11 +7,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, killTree, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, shotAll, startEmulatorRecorder,
-  step, stopRecorder, windowByTitle, writeU8
+  backendLog, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
+  shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
-import { API, backendLog, hex8, MINUTE, psql, settings, sha256, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 // --- constants ---------------------------------------------------------------------------------------
 
@@ -98,7 +98,7 @@ export const TARGET = /\[RsBattle\] a target: waiting at the action menu, nothin
 export const OVER = /\[RsBattle\] battle over: (\d+) frames from the battle bit, (\d+) ms, (\d+) presses, (\d+) on RUN\s*$/
 // backend.log is written in the console's code page, so the é is matched by any one or two characters.
 export const SPEED_SHINY = new RegExp(`\\[BotService\\] ${SHINY_LEAD_LINE.replace(/\./g, '\\.').replace('é', '.{1,2}')}\\s*$`)
-export const STOPPED = /\[(RsBattle|Spin|Run)\] (stopped: |The player moved while turning|The player is off the run line|Something other than a wild battle)/
+export const STOPPED = /\[(RsBattle|Spin|Run)\] (stopped: |The player moved while turning|The player is off the run line|Something other than a wild battle|The Repel message did not close)|^\[Spin\] $/
 export const MOVED = /\[Spin\] The player moved while turning/
 const CRASHED = /\[BotService\] Event '.*' crashed/
 // Every line the bot logs for a press in battle.
@@ -118,9 +118,6 @@ export function snapshotField(snapshot: string, field: string): string {
   return m[1].trim()
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-const lastBotLines = (log: string[]): string => log.filter((l) => /\[(Spin|Run|RsBattle)\]/.test(l)).slice(-10).join('\n')
-
 /** Fails at once on a stop of the hunt (quoting its whole line), a crash or a stale-timeout in the log. */
 export function failOnStop(log: string[]): void {
   const stopped = log.find((l) => STOPPED.test(l))
@@ -133,22 +130,8 @@ export function failOnStop(log: string[]): void {
  * Polls backend.log (a file, not the emulator) every 250 ms until `pattern` has matched `count` lines, and returns the
  * count-th. A timeout names the unmet criterion and quotes the last ten [Spin], [Run] and [RsBattle] lines.
  */
-export async function waitForLine(pattern: RegExp, count: number, timeoutMs: number, criterion: string): Promise<string> {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    const log = backendLog()
-    const found = log.filter((l) => pattern.test(l))
-    if (found.length >= count) {
-      step(`logged: ${found[count - 1].trim()}`)
-      return found[count - 1]
-    }
-    failOnStop(log)
-    if (Date.now() > deadline) {
-      throw new Error(`${criterion}: ${found.length} of ${count} lines matching ${pattern} within ${timeoutMs / 1000} s; last lines:\n${lastBotLines(log)}`)
-    }
-    await sleep(250)
-  }
-}
+export const waitForLine = (pattern: RegExp, count: number, timeoutMs: number, criterion: string): Promise<string> =>
+  waitForLogLine(pattern, count, timeoutMs, { criterion, failOn: failOnStop, quote: /\[(Spin|Run|RsBattle)\]/ })
 
 /** The log split into encounters: each runs from one seek line (`[Spin] facing=` or `[Run] from`) to the next. */
 export function battles(log: string[]): string[][] {
@@ -292,7 +275,7 @@ const hex = (v: number): string => (v >>> 0).toString(16).toUpperCase().padStart
 export async function rngReads(n: number): Promise<number[]> {
   const values: number[] = []
   for (let i = 0; i < n; i++) {
-    if (i > 0) await sleep(200)
+    if (i > 0) await settle(200, 'measurement: 200 ms between RNG samples')
     values.push(await readU32(RNG))
   }
   step(`gRngValue reads: ${values.map(hex).join(', ')}`)
@@ -465,9 +448,6 @@ export async function teardown(frame: Frame, rom: string): Promise<void> {
   keepAndRestore(rom)
 }
 
-/** getDashboardState for position 0. */
-export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
-
 // --- RAM -------------------------------------------------------------------------------------------------
 
 export type Tile = { group: number; num: number; x: number; y: number }
@@ -619,15 +599,9 @@ const WURMPLE = 265
 const START_MENU = /\[StartMenu\] Start menu: .*; SAVE is at position (\d+)\.\s*$/
 export const FOUND_POKEMON = /Found pokemon: (True|False)\s*$/
 
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-function mongo(uri: string, script: string): any {
-  const res = spawnSync(MONGOSH, [uri, '--quiet', '--eval', script], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim())
-}
 /** The CaughtPokemon documents with the shiny's personality value, on the ROM and the milestone. */
-export const caughtCount = (uri: string, rom: string): number =>
-  mongo(uri, `print(db.CaughtPokemon.countDocuments({ Phase: '${PHASE}', GameFileName: '${rom}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PV, 16)}') }))`) as number
+export const caughtCount = (rom: string): number =>
+  mongo(`db.CaughtPokemon.countDocuments({ Phase: '${PHASE}', GameFileName: '${rom}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PV, 16)}') })`) as number
 
 /** Every read the catch makes goes to steps.log, so one failed run is enough to tune the waits. */
 const logged = (name: string, read: () => Promise<number>) => async (): Promise<number> => {

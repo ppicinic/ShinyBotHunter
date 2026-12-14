@@ -10,27 +10,25 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, killTree, readMemory, readU32, repoDir, runDir, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, settle, sleep,
+  startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
-import { dashboardState, RUN_FROM } from './rs-wild'
+import { localStoreHosts } from './local-stores'
+import { RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
-import { API, backendLog, CRASHED, MINUTE, readTile, saveOf, settings, sha256, slotAddr, type Frame } from './static'
+import { crashLine, MINUTE, readTile, saveOf, slotAddr, type Frame } from './static'
 
 export { CLEARING, HEAL_TRIP, RUN_FROM, saveOf }
 export { shutdown, startFrame, type Frame } from './static'
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 export const WILD = 'Wild Encounter'
 const ADMIN_TITLE = 'Pokemon Dashboard — Admin'
 const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoDir, encoding: 'utf8' }).stdout.trim())
 const QA_SAVES = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves')
 // The read-only production export of 2026-11-24, copied here by the orchestrator (20 phases, extended JSON); never committed.
 export const PHASES_FIXTURE = path.join(QA_SAVES, 'mongo', 'production-phases.json')
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-// This PC's dashboard subscriptions and recent count, written by the bot (docs/specs/subscriptions-per-pc.md SP-1).
-const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 
 // --- what this run made, for the teardown. Not locked: one scenario runs per worker process, on the one test thread. ---
 const made = {
@@ -57,7 +55,7 @@ export function config(): NonNullable<typeof cached> {
   if (cached) return cached
   const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
   const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  // As static.ts settings() reads its keys: the user secrets first, then appsettings.json.
+  // As settings() reads its keys: the user secrets first, then appsettings.json.
   const value = (key: string): string => {
     const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`ApplicationSettings:${key} = `))
     if (secret) return secret.slice(`ApplicationSettings:${key} = `.length).trim()
@@ -71,11 +69,7 @@ export function config(): NonNullable<typeof cached> {
 
 /** qa-automation NFR-4: fails unless the backend's Mongo and Postgres are on this PC (192.168.1.4 is production). Call it first. */
 export function assertLocalStores(): void {
-  const { mongoUri, pg } = config()
-  const hosts = { Mongo: new URL(mongoUri).hostname, Postgres: pg.PGHOST ?? '' }
-  for (const [store, host] of Object.entries(hosts)) {
-    if (host !== 'localhost' && host !== '127.0.0.1') throw new Error(`the backend's ${store} is on "${host}", not localhost; refusing to run`)
-  }
+  const hosts = localStoreHosts()
   made.local = true
   step(`stores are local: ${JSON.stringify(hosts)}`)
 }
@@ -194,7 +188,7 @@ export function variant<T extends string>(allowed: readonly T[]): T {
   return value as T
 }
 
-const positions = async (): Promise<string[]> => Object.keys((await (await fetch(`${API}/bot/getDashboardState`)).json()) as object)
+const positions = async (): Promise<string[]> => Object.keys((await rest('GET', 'bot/getDashboardState')).json)
 
 /**
  * Launch Bot + Continue on the handle (Launch Bot alone with `continue: false`, the title screen), with Sound On ticked
@@ -524,7 +518,7 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
   const record = rewritePid(flat, raw.readUInt32LE(0))
   await writeLogged(`slot ${slot} move ${index} = ${move}`, addr + FLAGS + 2, record.subarray(FLAGS + 2))
   await writeLogged(`slot ${slot} flags word back`, addr + FLAGS, raw.subarray(FLAGS, FLAGS + 2))
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   const after = await readMemory(addr, MON_SIZE)
   expect(after.equals(record), `slot ${slot} changed by the game within 3 s of the write: ${after.toString('hex')}`).toBe(true)
   expect(decodeMon(after).checksumValid, `slot ${slot} fails its checksum after the write`).toBe(true)
@@ -535,7 +529,6 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
 // --- REST: each call logged with its status and the start of its body ---------------------------------------------
 
 export type Game = 'HGSS' | 'RS' | 'DP' | 'Pt'
-export type Res = { status: number; text: string; json: any }
 export type Preset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
 export type Version = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
@@ -546,21 +539,6 @@ export type PlanStep = { times: ('Morning' | 'Day' | 'Night')[]; weekdays: Weekd
 export type Plan = { name: string; rules: PlanStep[]; default: Record<string, unknown>; endWhenComplete: boolean }
 export type Subscription = { game: Game; phase: string; gameName?: string | null; followsHunt?: boolean }
 
-export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
-  if (method !== 'GET') requireLocal()
-  const res = await fetch(`${API}/${route}`, {
-    method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body)
-  })
-  const text = await res.text()
-  let json: any = null
-  try {
-    json = JSON.parse(text)
-  } catch {
-    // a plain-text refusal or an empty 204
-  }
-  step(`${method} ${route} -> ${res.status}${text ? ` ${text.slice(0, 300)}` : ''}`)
-  return { status: res.status, text, json }
-}
 const q = encodeURIComponent
 
 /** "New from game data": the location's rows at the preset's amounts, for one version or both. Stores nothing. */
@@ -663,13 +641,6 @@ export const startAction = (pos: number, args: Record<string, unknown>): Promise
 
 // --- Mongo through mongosh, on the asserted local URI -----------------------------------------------------------
 
-export function mongo(script: string): any {
-  requireLocal()
-  const res = spawnSync(MONGOSH, [config().mongoUri, '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
-}
-
 /** The saved milestone's PhaseInfos document without its _id (Pokemon, Location, GameFiles, Archived, ...), or null. */
 export function milestoneDoc(game: Game, name: string): any {
   const doc = mongo(`db.PhaseInfos.findOne({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }, { _id: 0 })`)
@@ -738,27 +709,20 @@ export const NOT_SENT = /\[Orchestrator\] The milestone message was not sent: (.
 /**
  * Polls backend.log every 250 ms until `pattern` has matched `n` lines; returns the n-th and the wall time it was first
  * seen (backend.log has no timestamps; a row's Timestamp is compared with it). Fails at once on a crash, a
- * GameStateTimeoutException, or position 0 Waiting with the line not logged, unless `waiting` says the park is expected.
+ * stale-timeout that is not a park, or position 0 Waiting with the line not logged, unless `waiting` says the park is expected.
  */
 export async function seen(pattern: RegExp, n: number, ms: number, { waiting = false }: { waiting?: boolean } = {}): Promise<{ line: string; at: number }> {
-  const deadline = Date.now() + ms
-  const found = (): string[] => backendLog().filter((l) => pattern.test(l))
-  while (true) {
-    const log = backendLog()
-    const lines = log.filter((l) => pattern.test(l))
-    if (lines.length >= n) {
-      step(`logged: ${lines[n - 1].trim()}`)
-      return { line: lines[n - 1], at: Date.now() }
+  const line = await waitForLine(pattern, n, ms, {
+    failOn: async (log) => {
+      const crashed = crashLine(log)
+      if (crashed) throw new Error(`the event crashed: ${crashed}`)
+      // The log is read again after the state, since a line is written before the park it explains.
+      if (!waiting && (await dashboardState())?.eventState === 'Waiting' && backendLines(pattern).length < n) {
+        throw new Error(`the bot is Waiting with ${backendLines(pattern).length} of ${n} lines matching ${pattern}; last lines:\n${log.slice(-10).join('\n')}`)
+      }
     }
-    const crashed = log.find((l) => CRASHED.test(l) || l.includes('GameStateTimeoutException'))
-    if (crashed) throw new Error(`the event crashed: ${crashed}`)
-    // The log is read again after the state, since a line is written before the park it explains.
-    if (!waiting && (await dashboardState())?.eventState === 'Waiting' && found().length < n) {
-      throw new Error(`the bot is Waiting with ${found().length} of ${n} lines matching ${pattern}; last lines:\n${log.slice(-10).join('\n')}`)
-    }
-    if (Date.now() > deadline) throw new Error(`${lines.length} of ${n} lines matching ${pattern} within ${ms / 1000} s; last lines:\n${log.slice(-10).join('\n')}`)
-    await sleep(250)
-  }
+  })
+  return { line, at: Date.now() }
 }
 
 // --- windows, from Electron's main ----------------------------------------------------------------------------

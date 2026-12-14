@@ -14,14 +14,14 @@
 // Run lines: `npx playwright test dppt-starter-newsave` (about 10 minutes); `$env:QA_DPPT_VARIANT = "pt"` first for
 // Platinum (about 11 minutes); `$env:QA_DPPT_VARIANT = "p"` for Pearl (about 20 minutes, three cards).
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, CREATING, DIFFERS, dpptVariant, encountersSince, failOnHuntStop, followEmulator, HUNTING, LEGALITY,
   NEW_DIFFERS, NEW_SAVE_MADE, parseLegality, parseTimes, qaMilestone, SAVE_CREATED, saveOnDisk, SPECIES, stageDppt, starterCleanup, STARTERS,
   startStarterHunt, TID_CLASH, TIMES, TRAINER_ID, waitHunt, WIPING, type Flavor, type Starter
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
-import { backendLog, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = dpptVariant(['dp', 'pt', 'p'] as const)
 // The research doc's T7c acceptance runs at normal speed: a new save from the read that answers to saved took 232 to 253 s

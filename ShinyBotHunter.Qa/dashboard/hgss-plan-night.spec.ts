@@ -11,15 +11,14 @@
 // too little day: `$env:QA_CLOCK_START = "2026-11-29T19:40:00"`.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, shotAll, step } from './driver'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, capture, cardWindow, clockConfig, cover, deletePlan, launchHgss, milestoneMessages,
   PLAN_PICK, putMilestone, putPlan, readClock, renamePlan, rowsFor, RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame,
   START_TILE, startPlan, startWild, subscribe, teardown, uncover, variant, WILD, windowInfo, writeLeadExtension,
   type Clock, type Frame, type Plan
 } from './milestones'
-import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE } from './static'
+import { MINUTE } from './static'
 
 const which = variant(['night', 'start-on-rule'] as const)
 const HANDLE = 'HG-Plan'

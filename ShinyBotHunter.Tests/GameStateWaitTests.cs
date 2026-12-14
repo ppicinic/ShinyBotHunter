@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Tests
@@ -18,11 +19,11 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task UntilReturnsOnMatch()
         {
-            Queue<GameSnapshot> snapshots = new([Screen(GameScreen.FieldTask), Screen(GameScreen.FieldTask), Screen(GameScreen.FieldFree)]);
+            Queue<GameSnapshot> snapshots = new([Screen(GameScreen.FieldTask), Screen(GameScreen.FieldFree)]);
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.UntilAsync(
-                reader, "the free field", s => s.Screen == GameScreen.FieldFree, TimeSpan.FromMilliseconds(300), CancellationToken.None);
+                reader, "the free field", s => s.Screen == GameScreen.FieldFree, TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.FieldFree), snapshot);
         }
@@ -33,7 +34,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => Screen(GameScreen.BattleTurn));
 
             GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.UntilAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal(Screen(GameScreen.BattleTurn), e.Last);
             Assert.Equal("the battle menu", e.WaitingFor);
@@ -46,7 +47,7 @@ namespace ShinyBotHunter.Tests
             using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(300));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GameStateWait.UntilAsync(
-                reader, "a battle", s => s.Screen == GameScreen.BattleStarting, null, cts.Token));
+                reader, "a battle", s => s.Screen == GameScreen.BattleStarting, null, NullLogger.Instance, cts.Token));
         }
 
         [Fact]
@@ -54,13 +55,13 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader same = new(() => Script(6));
             await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.UntilAsync(
-                same, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+                same, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
 
             // Twenty polls are well past the stale window, but every one is a different script.
             int script = 0;
             ScriptedReader changing = new(() => Script(script++));
             GameSnapshot snapshot = await GameStateWait.UntilAsync(
-                changing, "script 20", s => s.Script == 20, TimeSpan.FromMilliseconds(300), CancellationToken.None);
+                changing, "script 20", s => s.Script == 20, TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Script(20), snapshot);
         }
@@ -74,7 +75,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
@@ -86,12 +87,11 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => Screen(GameScreen.BattleMenu));
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
         }
 
-        // A zero window never waits to see a printer: with none up, the first menu snapshot is returned at once.
         [Fact]
         public async Task ZeroWindowWithNoPrinterReturnsTheFirstScreenSnapshot()
         {
@@ -99,13 +99,12 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => { reads++; return Screen(GameScreen.BattleMenu); });
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.Equal(2, reads);
         }
 
-        // A zero window still waits out a printer that is up at the first menu snapshot.
         [Fact]
         public async Task ZeroWindowStillWaitsForAPrinterThatIsUp()
         {
@@ -114,12 +113,12 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(() => snapshots.Count > 1 ? snapshots.Dequeue() : snapshots.Peek());
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.Zero, TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
 
-        // The caller saw the menu before the window passed; with no printer the wait returns at its first read of each step.
+        // The caller saw the menu before the window passed; with no printer each step returns at its first read.
         [Fact]
         public async Task PrinterWindowFromEarlierStartFallsThroughAtOnce()
         {
@@ -129,13 +128,12 @@ namespace ShinyBotHunter.Tests
             await Task.Delay(150);
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), CancellationToken.None, menuSince);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, menuSince);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.Equal(2, reads);
         }
 
-        // The window has passed, but a printer that is up is still waited out.
         [Fact]
         public async Task PrinterWindowFromEarlierStartStillWaitsForThePrinter()
         {
@@ -146,12 +144,11 @@ namespace ShinyBotHunter.Tests
             await Task.Delay(150);
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), CancellationToken.None, menuSince);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, menuSince);
 
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
 
-        // Without a start the window counts from the first menu snapshot the wait reads, not from its first read.
         [Fact]
         public async Task PrinterWindowWithoutStartCountsFromFirstScreenSnapshot()
         {
@@ -165,7 +162,7 @@ namespace ShinyBotHunter.Tests
             });
 
             GameSnapshot snapshot = await GameStateWait.WaitForPrinterSeenThenClearedAsync(
-                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), CancellationToken.None);
+                reader, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.True(menuReads > 2);
@@ -196,6 +193,96 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(Screen(GameScreen.BattleOver), snapshot);
             Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task TryUntilOverAReadReturnsTheFirstMatch()
+        {
+            Queue<int> reads = new([1, 2, 3]);
+
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(reads.Count > 1 ? reads.Dequeue() : reads.Peek()), v => v == 3, TimeSpan.FromMilliseconds(300), null, CancellationToken.None);
+
+            Assert.True(matched);
+            Assert.Equal(3, last);
+        }
+
+        [Fact]
+        public async Task TryUntilOverAReadReturnsTheLastReadWhenStale()
+        {
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(7), v => v == 3, TimeSpan.FromMilliseconds(200), null, CancellationToken.None);
+
+            Assert.False(matched);
+            Assert.Equal(7, last);
+        }
+
+        [Fact]
+        public async Task TryUntilWithADeadlineReturnsTheLastReadWhenItPasses()
+        {
+            int reads = 0;
+
+            var (matched, last) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(new byte[] { (byte)++reads }), _ => false, null, null, CancellationToken.None,
+                deadline: TimeSpan.FromMilliseconds(150));
+
+            Assert.False(matched);
+            Assert.Equal(reads, last[0]);
+        }
+
+        [Fact]
+        public async Task TryUntilWithAnIntervalPausesThatLongBetweenReads()
+        {
+            int reads = 0;
+            Stopwatch elapsed = Stopwatch.StartNew();
+
+            var (matched, _) = await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(++reads), v => v == 3, null, null, CancellationToken.None,
+                interval: TimeSpan.FromMilliseconds(50));
+
+            Assert.True(matched);
+            Assert.Equal(3, reads);
+            Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(100));
+        }
+
+        [Fact]
+        public async Task TryUntilOverAReadReportsOnlyChanges()
+        {
+            Queue<int> reads = new([1, 1, 2, 2, 3]);
+            List<int> changes = [];
+
+            await GameStateWait.TryUntilAsync(
+                () => Task.FromResult(reads.Count > 1 ? reads.Dequeue() : reads.Peek()), v => v == 3, TimeSpan.FromMilliseconds(300), changes.Add, CancellationToken.None);
+
+            Assert.Equal([2, 3], changes);
+        }
+
+        [Fact]
+        public async Task TryPressUntilOverAReadPressesUntilTaken()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses), () => { presses++; return Task.CompletedTask; }, v => v >= 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task TryPressUntilOverAReadReturnsNotTakenAfterTheAttempts()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses), () => { presses++; return Task.CompletedTask; }, v => v > 3,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None);
+
+            Assert.False(matched);
+            Assert.Equal(3, last);
+            Assert.Equal(3, presses);
         }
     }
 }

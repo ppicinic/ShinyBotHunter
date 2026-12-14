@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { shotAll, step } from './driver'
+import { backendLog, settings, shotAll, step } from './driver'
 import {
   battles, cancelEventAndBot, checkFlee, ENCOUNTER, flashUnchanged, fps, installPristine, launchRs, LEVELS, OVER, parseEncounter,
   psqlRows, readTile, removeCheats, RUN_FROM, RUN_MACRO, RUN_MACRO_X, seekBound, seekOf, START, startWild, teardown, waitForLine, WILD,
   type Mode, type Tile
 } from './rs-wild'
-import { backendLog, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 // QA_RS_RUN_AXIS picks the line. y range 1 from (14, 4): rows 3 to 5 of column 14, with its ends on rows 3 and 5. x range 1

@@ -1,13 +1,11 @@
 ﻿using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord.Interactions;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
-using static System.Net.Mime.MediaTypeNames;
 using IResult = Discord.Interactions.IResult;
 
 namespace ShinyBotHunter.Service;
@@ -26,48 +24,49 @@ public sealed class DiscordBotService
     private readonly IOptions<ApplicationSettings> _options;
     private readonly InteractionService _interactions;
     private readonly IServiceProvider _services;
+    private readonly ILogger<DiscordBotService> _logger;
     private bool isReady = false;
     private ulong guildId;
     private ulong newMoveChannelId;
     private PokemonMetadataService metadataService;
     private Channel<DiscordMessage> messageQueue = Channel.CreateUnbounded<DiscordMessage>();
+    // Cancelled once, by StopAsync; CancellationTokenSource is thread-safe.
+    private readonly CancellationTokenSource _stopping = new();
 
     public DiscordBotService(
         DiscordSocketClient client,
         InteractionService interactions,
         IOptions<ApplicationSettings> options,
         IServiceProvider services,
-        PokemonMetadataService metadataService)
+        PokemonMetadataService metadataService,
+        ILogger<DiscordBotService> logger)
     {
         _client = client;
         _interactions = interactions;
         _options = options;
         _services = services;
         this.metadataService = metadataService;
+        _logger = logger;
         this.guildId = options.Value.DiscordGuildId!.Value;
         this.newMoveChannelId = options.Value.DiscordNewMoveChannelId!.Value;
     }
 
     public async Task<int> SendNewMoveDecisionAndWaitAsync(PokemonData pokemon, PokemonLevelUpMoveMetadata newMove)
     {
-        // Without a login there is no guild to post to and nobody to answer, so decline the move as
-        // "Do Not Learn" would; LevelUpFlow then walks the game through the decline.
+        // Without a login there is nobody to answer, so decline the move as "Do Not Learn" would; LevelUpFlow then
+        // walks the game through the decline.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            Console.WriteLine($"Discord is not logged in; {pokemon.Name} will not learn {newMove.Name}.");
+            _logger.LogInformation("Discord is not logged in; {Pokemon} will not learn {Move}.", pokemon.Name, newMove.Name);
             return -1;
         }
-        // 1. Create a TaskCompletionSource to return the CustomId string
         var tcs = new TaskCompletionSource<int>();
         EmbedBuilder eb = new EmbedBuilder();
         var channel = _client.GetGuild(guildId).GetTextChannel(newMoveChannelId);
         eb.WithTitle($"{pokemon.Name} - New Move");
         eb.WithDescription($"{pokemon.Name} is trying to learn a new move, {newMove.Name}. Should {pokemon.Name} forget a move to learn {newMove.Name}");
-        // 2. One button per occupied move slot, plus Do Not Learn.
-        // Empty slots are skipped: there is no move to forget, and no metadata entry to name the
-        // button either -- looking one up threw KeyNotFoundException and killed the run. The custom
-        // id stays bound to the slot index rather than the button position, so the answer still
-        // identifies the right slot when a slot is missing.
+        // An empty slot gets no button: no move to forget, and no metadata entry to name it. The custom id is the slot
+        // index, not the button position, so the answer names the right slot when one is missing.
         var moveStyles = new[] { ButtonStyle.Primary, ButtonStyle.Secondary, ButtonStyle.Success, ButtonStyle.Danger };
         var componentBuilder = new ComponentBuilder();
         var knownMoves = pokemon.Moves;
@@ -83,7 +82,6 @@ public sealed class DiscordBotService
             .WithButton("Do Not Learn", "do_not_learn", ButtonStyle.Primary)
             .Build();
 
-        // 3. Send the custom text message, embed, and the 5 buttons
         var message = await channel.SendMessageAsync(embed: eb.Build(), components: component);
         string? pendingChoice = null;
         // The move the clicked slot button names; at Confirm Choice the clicked button is Confirm Choice itself.
@@ -101,19 +99,16 @@ public sealed class DiscordBotService
                 .FirstOrDefault(btn => btn.CustomId == customId);
             string buttonLabel = clickedButton?.Label ?? customId;
 
-            // Step A: User clicked one of the main 5 buttons
             if (customId.StartsWith("move_") || customId == "do_not_learn")
             {
                 pendingChoice = customId;
                 pendingMoveName = buttonLabel;
 
-                // Build "Are you sure?" confirmation buttons
                 var confirmComponent = new ComponentBuilder()
                     .WithButton("Confirm Choice", "confirm_yes", ButtonStyle.Success)
                     .WithButton("Cancel", "confirm_no", ButtonStyle.Secondary)
                     .Build();
 
-                // Update message inline to ask for confirmation
                 if (customId == "do_not_learn")
                 {
                     EmbedBuilder eb2 = new EmbedBuilder();
@@ -139,7 +134,6 @@ public sealed class DiscordBotService
                 return;
             }
 
-            // Step B: User clicked "Confirm Choice"
             if (customId == "confirm_yes")
             {
                 try
@@ -182,17 +176,16 @@ public sealed class DiscordBotService
                             msg.Embed = eb3.Build();
                             msg.Components = null;
                         });
-                    } // Wake up the background task with the original choice
+                    }
                 }
                 catch(Exception e)
                 {
-                    Console.WriteLine(e.ToString());
+                    _logger.LogError(e, "DiscordBotService");
                     throw;
                 }
                 return;
             }
 
-            // Step C: User clicked "Cancel" (Reset back to the 5 buttons)
             if (customId == "confirm_no")
             {
                 pendingChoice = null;
@@ -204,17 +197,14 @@ public sealed class DiscordBotService
             }
         }
 
-        // 5. Hook up the event
         _client.ButtonExecuted += ButtonHandler;
 
         try
         {
-            // 6. Await indefinitely until one of the 5 buttons is clicked
             return await tcs.Task;
         }
         finally
         {
-            // 7. Unhook the event to prevent memory leaks
             _client.ButtonExecuted -= ButtonHandler;
         }
     }
@@ -230,7 +220,7 @@ public sealed class DiscordBotService
         var token = _options.Value.DiscordToken;
         if (string.IsNullOrWhiteSpace(token) || token == "YOUR_BOT_TOKEN")
         {
-            Console.WriteLine("Discord bot token is not configured. Skipping Discord bot startup.");
+            _logger.LogInformation("Discord bot token is not configured. Skipping Discord bot startup.");
             return;
         }
 
@@ -240,11 +230,11 @@ public sealed class DiscordBotService
 
     public async Task SendMessageAsync(DiscordMessage message)
     {
-        // The queue's only reader starts after login, so a message queued without one is never read
-        // and StopAsync would wait on the drain forever.
+        // The queue's only reader starts after login, so a message queued without one is never read and StopAsync would
+        // wait on the drain forever.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            Console.WriteLine($"Discord is not logged in; dropping message: {message.StringMessage ?? message.EmbedMessage?.Title}");
+            _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title ?? "");
             return;
         }
         await messageQueue.Writer.WriteAsync(message);
@@ -256,11 +246,30 @@ public sealed class DiscordBotService
         {
             if(message.GuildId is null || message.ChannelId is null)
             {
-                continue; // skip this message
+                continue;
             }
-            while(_client.ConnectionState != ConnectionState.Connected)
+            var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task OnConnected()
             {
-                await Task.Delay(1000);
+                connected.TrySetResult();
+                return Task.CompletedTask;
+            }
+            _client.Connected += OnConnected;
+            try
+            {
+                if (_client.ConnectionState != ConnectionState.Connected)
+                {
+                    await connected.Task.WaitAsync(_stopping.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogWarning("Discord is not connected at shutdown (state {ConnectionState}); dropping message: {Message}", _client.ConnectionState, message.StringMessage ?? message.EmbedMessage?.Title);
+                continue;
+            }
+            finally
+            {
+                _client.Connected -= OnConnected;
             }
             var channel = _client.GetGuild(message.GuildId.Value).GetTextChannel(message.ChannelId.Value);
             if (message.EmbedMessage is not null)
@@ -271,7 +280,7 @@ public sealed class DiscordBotService
                 }
                 else if(message.Files.Count() == 1)
                 {
-                    Console.WriteLine("Sending files");
+                    _logger.LogInformation("Sending files");
                     await channel.SendFileAsync(message.Files[0], message.StringMessage, embed: message.EmbedMessage);
                 }
                 else
@@ -322,7 +331,7 @@ public sealed class DiscordBotService
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex.ToString(), "Exception while executing interaction.");
+            _logger.LogError(ex, "DiscordBotService");
             throw;
         }
     }
@@ -330,6 +339,7 @@ public sealed class DiscordBotService
     public async Task StopAsync()
     {
         messageQueue.Writer.TryComplete();
+        _stopping.Cancel();
         await messageQueue.Reader.Completion;
         try
         {
@@ -337,18 +347,21 @@ public sealed class DiscordBotService
                 await _client.LogoutAsync();
             await _client.StopAsync();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Discord logout or stop failed at shutdown");
+        }
     }
 
     private Task OnLogAsync(LogMessage msg)
     {
-        Console.WriteLine(msg.Message);
+        _logger.LogInformation("{Text}", msg.Message ?? "");
         return Task.CompletedTask;
     }
 
     private async Task OnReadyAsync()
     {
-        Console.WriteLine($"Discord client ready. Logged in as {_client.CurrentUser} ({_client.CurrentUser.Id})");
+        _logger.LogInformation("Discord client ready. Logged in as {CurrentUser} ({CurrentUserId})", _client.CurrentUser, _client.CurrentUser.Id);
 
         try
         {
@@ -357,28 +370,28 @@ public sealed class DiscordBotService
             var guildId = _options.Value.DiscordGuildId;
             if (guildId is null || guildId == 0)
             {
-                Console.WriteLine("Discord GuildId is not configured. Skipping interaction command registration.");
+                _logger.LogInformation("Discord GuildId is not configured. Skipping interaction command registration.");
                 return;
             }
 
             foreach (var g in _client.Guilds)
             {
-                Console.WriteLine($"Connected guild: {g.Name} ({g.Id})");
+                _logger.LogInformation("Connected guild: {GuildName} ({GuildId})", g.Name, g.Id);
             }
 
             var guild = _client.GetGuild(guildId.Value);
             if (guild is null)
             {
-                Console.WriteLine($"Missing access to guild {guildId}. Ensure the bot is invited to this server with scopes 'bot' and 'applications.commands'.");
+                _logger.LogInformation("Missing access to guild {GuildId}. Ensure the bot is invited to this server with scopes 'bot' and 'applications.commands'.", guildId);
                 return;
             }
 
             await _interactions.RegisterCommandsToGuildAsync(guildId.Value);
-            Console.WriteLine($"Registered interaction commands to guild {guildId}");
+            _logger.LogInformation("Registered interaction commands to guild {GuildId}", guildId);
         }
         catch (Exception e)
         {
-            Console.WriteLine($"Failed to register interaction commands. {e.ToString()}");
+            _logger.LogWarning(e, "Failed to register interaction commands. ");
         }
         if (!isReady)
         {

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -10,13 +11,11 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // The static encounter hunt's steps over scripted snapshots and a fake memory; values from docs/research/sinjoh-static.md
-    // (map 522, Dialga's circle at (12, 15)).
+    // Values from docs/research/sinjoh-static.md: map 522, Dialga's circle at (12, 15).
     [Collection("macro-registry")]
     public class HgssStaticEncounterEventTests
     {
         private static readonly HgssPointerService Table = new();
-        // Stale for the tests that time out; Long for those whose scripted snapshots repeat over a few polls on the way.
         private static readonly TimeSpan Stale = TimeSpan.FromMilliseconds(50);
         private static readonly TimeSpan Long = TimeSpan.FromSeconds(5);
 
@@ -41,7 +40,6 @@ namespace ShinyBotHunter.Tests
         // A walk to the anchor (16, 14) from (14, 13); any macro works, because the bot's presses move the player.
         private const string AnchorWalk = "M.Right.16.35497716;M.Down.14.35497724";
 
-        // The gated save's presses (HgssStaticStart).
         private const string SaveTouch = "S.125.75.3";
         private const string SaveA = "W.5;H.A.6";
         private const string SaveB = "W.5;H.B.6";
@@ -51,7 +49,6 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -59,14 +56,13 @@ namespace ShinyBotHunter.Tests
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(queue.Count > 1 ? queue.Dequeue() : queue.Peek());
         }
 
-        // Serves each stage's snapshots in turn, the last repeating; every press moves to the next stage, so a test does not
-        // depend on how many polls a step makes.
+        // Serves each stage's snapshots in turn, the last repeating; every press moves to the next stage, so a test
+        // does not depend on how many polls a step makes.
         private sealed class PressedReader(params GameSnapshot[][] stages) : IGameStateReader
         {
             private int stage;
             private Queue<GameSnapshot> queue = new(stages[0]);
 
-            // The snapshot last served.
             public GameSnapshot Last { get; private set; }
 
             public void Advance() => queue = new(stages[++stage]);
@@ -84,6 +80,11 @@ namespace ShinyBotHunter.Tests
         private static GameSnapshot ChildTask(uint function) => new(GameScreen.FieldTask, null, null, null, function);
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
+
+        private static ChainBlockResult[] Intro(byte skipAllowed)
+            => [new(ChainBlockStatus.Ok, 1, BitConverter.GetBytes(0x021E6C09u)), new(ChainBlockStatus.Ok, 2, [skipAllowed])];
+
+        private static readonly ChainBlockResult[] IntroTakesKeys = Intro(1);
 
         private static StaticEncounterConfig.Entry Dialga => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(483);
 
@@ -107,19 +108,20 @@ namespace ShinyBotHunter.Tests
             return memory;
         }
 
-        // The press completes at once and is recorded.
         private static Func<string, Task> Recording(List<string> presses) => macro =>
         {
             presses.Add(macro);
             return Task.CompletedTask;
         };
 
-        // A bot that records what it is told to run, sees the given snapshots, and stands where the test says.
         private static FakeBot WalkingBot(List<string> presses, IGameStateReader state, int x, int y, Direction facing)
         {
             FakeMemoryClient memory = new();
             Stand(memory, 522, x, y, facing);
-            return new FakeBot(Task.CompletedTask) { Pressed = presses.Add, State = state, Overworld = new HgssOverworldReader(memory, Table) };
+            return new FakeBot(Task.CompletedTask)
+            {
+                Pressed = presses.Add, State = state, Overworld = new HgssOverworldReader(memory, Table), ChainBlocks = _ => IntroTakesKeys,
+            };
         }
 
         [Fact]
@@ -128,7 +130,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free, Free, Free, Script(null)), 12, 15, Direction.Down);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([WalkMacro], presses);
@@ -141,7 +143,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 12, 15, Direction.Down);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(HgssStaticEncounterEvent.DidNotRespond, stop);
         }
@@ -152,12 +154,11 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 14, 14, Direction.Left);
 
-            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Stale, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("The walk to Sinjoh Ruins - Dialga ended on map 522, tile (14, 14), facing left; the circle is at (12, 15).", stop);
         }
 
-        // The presses this event gives the presser are the ones it sends, at the arrow, the menu and the arrow after the Yes.
         [Fact]
         public async Task ThePresserSendsTheGivenPresses()
         {
@@ -165,7 +166,7 @@ namespace ShinyBotHunter.Tests
                 Script(Printing, 0), Script(Printing, 2), Script(Printing), Script(MenuChoice), Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            await NavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, CancellationToken.None,
+            await NavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, NullLogger.Instance, CancellationToken.None,
                 pressA: HoldA, pressB: HoldB);
 
             Assert.Equal([HoldA, Yes, HoldB], presses);
@@ -177,7 +178,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(Script(null), Script(MenuChoice), Script(MenuChoice), Script(MenuChoice), Script(MenuChoice), Script(null));
 
             List<string> presses = [];
-            string? stop = await HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Yes], presses);
@@ -189,7 +190,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            string? stop = await HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(HgssStaticEncounterEvent.DidNotRespond, stop);
             Assert.Equal([HoldA], presses);
@@ -202,7 +203,7 @@ namespace ShinyBotHunter.Tests
 
             List<string> presses = [];
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(
-                () => HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Stale, CancellationToken.None));
+                () => HgssStaticEncounterEvent.PromptAsync(reader, Table, Recording(presses), Long, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the circle menu to take the Yes", ex.WaitingFor);
             Assert.Equal([Yes], presses);
@@ -223,7 +224,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, block.Length);
         }
 
-        // Three task functions with no native, the printer drawing, at its arrow and drawing again, then the nickname menu,
+        // Three task functions with no native; the printer drawing, at its arrow, drawing again; the nickname menu,
         // which stays up until after the No.
         [Fact]
         public async Task TheCutscenePressesAOnlyAtTheArrow()
@@ -233,7 +234,7 @@ namespace ShinyBotHunter.Tests
                 Script(MenuChoice), Script(MenuChoice), Script(MenuChoice), Script(null));
 
             List<string> presses = [];
-            string? stop = await HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(2), Table, Recording(presses), Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(2), Table, Recording(presses), Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([HoldA, "W.5;H.B.6;W.20"], presses);
@@ -245,7 +246,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(ChildTask(CutsceneTask));
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() =>
-                HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(1), Table, Recording([]), Stale, Long, CancellationToken.None));
+                HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(1), Table, Recording([]), Stale, Long, NullLogger.Instance, CancellationToken.None));
 
             Assert.StartsWith("Waited for the cutscene to reach the nickname question; the game state stayed", ex.Message);
             Assert.Contains($"TaskFunction = {CutsceneTask}", ex.Message);
@@ -257,13 +258,11 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(Script(MenuChoice));
 
             List<string> presses = [];
-            string? stop = await HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(1), Table, Recording(presses), Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.CutsceneAsync(reader, PartyCount(1), Table, Recording(presses), Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("At the nickname question the party holds 1, not 2.", stop);
             Assert.Empty(presses);
         }
-
-        // -- The summary --------------------------------------------------------------------------
 
         private const uint PartyMenuInit = 0x02078E31;
         private const uint SummaryInit = 0x02088299;
@@ -297,7 +296,6 @@ namespace ShinyBotHunter.Tests
             PartyPokemon = [new PokemonData { Species = 493 }, new PokemonData { Species = species, PID = pid }, null, null, null, null],
         };
 
-        // Every press is recorded with the snapshot that was current when it was sent.
         private static Func<string, Task> Advancing(PressedReader reader, List<(string Macro, GameSnapshot At)> presses) => macro =>
         {
             presses.Add((macro, reader.Last));
@@ -312,13 +310,13 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses), DialgaLocation, Dialga,
-                () => Task.FromResult(Party(483, 0x12345678)), Long, CancellationToken.None);
+                () => Task.FromResult(Party(483, 0x12345678)), Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(0x12345678u, mon!.PID);
             Assert.Equal(SummaryRoute, presses.Select(p => p.Macro));
-            // POKéMON's gate, the start menu, was confirmed by StartMenuAsync before the step; each later touch is sent at the
-            // confirm before it.
+            // POKéMON's gate, the start menu, was confirmed by StartMenuAsync before the step;
+            // each later touch is sent at the confirm before it.
             Assert.Equal([PartyList, ContextMenu(1)], presses.Skip(1).Select(p => p.At));
         }
 
@@ -332,7 +330,7 @@ namespace ShinyBotHunter.Tests
             {
                 readAt.Add(reader.Last);
                 return Task.FromResult(Party(483, 0x12345678));
-            }, Long, CancellationToken.None);
+            }, Long, NullLogger.Instance, CancellationToken.None);
 
             GameSnapshot at = Assert.Single(readAt);
             Assert.Equal(SummaryInit, at.AppInit);
@@ -348,7 +346,7 @@ namespace ShinyBotHunter.Tests
             {
                 readAt.Add(reader.Last);
                 return Task.FromResult(Party(483, 0x12345678));
-            }, Long, CancellationToken.None);
+            }, Long, NullLogger.Instance, CancellationToken.None);
 
             GameSnapshot at = Assert.Single(readAt);
             Assert.Equal(SummaryInit, at.AppInit);
@@ -365,7 +363,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses),
-                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
+                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("slot 2's summary after SUMMARY", ex.WaitingFor);
             Assert.Contains($"AppState = {state}", ex.Message);
@@ -380,13 +378,11 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, presses),
-                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, CancellationToken.None));
+                DialgaLocation, Dialga, () => throw new InvalidOperationException("slot 2 read"), Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("slot 2's context menu", ex.WaitingFor);
             Assert.Equal(SummaryRoute[..2], presses.Select(p => p.Macro));
         }
-
-        // -- The start menu ------------------------------------------------------------------------
 
         // The warp's fade task, a field task with no script that is not the start menu.
         private const uint FadeTask = 0x0205528D;
@@ -397,7 +393,7 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new([Free], [Script(Printing, 2)], [Free], [StartMenu]);
             List<(string Macro, GameSnapshot At)> presses = [];
 
-            string? stop = await HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal(["H.X.6", HoldA, "H.X.6"], presses.Select(p => p.Macro));
@@ -411,7 +407,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() =>
-                HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Stale, CancellationToken.None));
+                HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after X", ex.WaitingFor);
             Assert.Contains($"TaskFunction = {FadeTask}", ex.Message);
@@ -425,7 +421,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() =>
-                HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Stale, CancellationToken.None));
+                HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after X", ex.WaitingFor);
             Assert.Contains("StartMenuState = 17", ex.Message);
@@ -440,7 +436,7 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new(stages);
             List<(string Macro, GameSnapshot At)> presses = [];
 
-            string? stop = await HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Long, CancellationToken.None);
+            string? stop = await HgssStaticEncounterEvent.StartMenuAsync(reader, Table, Advancing(reader, presses), "the scene", Long, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal($"{HgssStaticEncounterEvent.StartMenuRounds} times in a row a script started after the field was free, instead of the start menu after X (the scene).", stop);
             var xs = presses.Where(p => p.Macro == "H.X.6").ToList();
@@ -454,21 +450,19 @@ namespace ShinyBotHunter.Tests
             PressedReader reader = new(ToTheSummarySlowly);
 
             var (mon, stop) = await HgssStaticEncounterEvent.SummaryAsync(reader, Table, Advancing(reader, []), DialgaLocation, Dialga,
-                () => Task.FromResult(Party(25, 0x12345678)), Long, CancellationToken.None);
+                () => Task.FromResult(Party(25, 0x12345678)), Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(mon);
             Assert.Equal("Party slot 2 is species 25, not Sinjoh Ruins - Dialga's species 483.", stop);
         }
-
-        // -- The run ------------------------------------------------------------------------------
 
         private const string NotOneArceus = "The party must be one Arceus and nothing else.";
 
         private static readonly GameSnapshot[] AfterTheWalk = [Free, Script(null), Script(MenuChoice)];
 
 
-        // The save's direct read, moved by its presses as reading 3 has it: the touch opens the save app at 4, the first A
-        // moves it to 7, the second A raises the counter, flips the last good sector and frees the app.
+        // The save's direct read, moved by its presses as reading 3 has it: the touch opens the save app at 4,
+        // the first A moves it to 7, the second A raises the counter, flips the last good sector and frees the app.
         private sealed class SaveBytes
         {
             public uint Counter { get; private set; } = 22;
@@ -499,7 +493,7 @@ namespace ShinyBotHunter.Tests
             ];
         }
 
-        // The save from a free field: after the touch, after the first A, after the second A (the idle start menu), after B.
+        // From a free field: after the touch, after the first A, after the second A (the idle start menu), after B.
         private static readonly GameSnapshot[][] ThroughTheSave = [[StartMenuAt(7)], [StartMenuAt(7)], [StartMenu], [Free]];
 
         // On the anchor facing up: before any press, through the save, after the walk.
@@ -528,7 +522,6 @@ namespace ShinyBotHunter.Tests
         private const uint NotShinyPid = 0x12345678;
         private const uint ShinyPid = 0x00010001;
 
-        // The hunt's boundaries, recording each call in order; checks answers from the list given, one per call.
         private sealed class Boundaries(uint pid, params string?[] checkAnswers)
         {
             private int checks;
@@ -559,15 +552,11 @@ namespace ShinyBotHunter.Tests
         private static StaticEncounterConfig Config(int cutsceneStaleMs = 200000)
         {
             StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-            config.SoftResetDelayMs = 0;
-            config.PostContinueDelayMs = 0;
             config.CutsceneStaleMs = cutsceneStaleMs;
             return config;
         }
 
-        // A bot on the anchor facing up unless the test stands it elsewhere, whose snapshots and save bytes follow its presses,
-        // and whose party count is the given one. moved sees each press with the memory, to move the player. Its profile's map
-        // service is empty, so a search would throw.
+        // Its profile's map service is empty, so a search would throw.
         private static FakeBot HuntingBot(List<string> presses, PressedReader reader, int partyCount, SaveBytes? save = null,
             (int X, int Y, Direction Facing)? at = null, Action<string, FakeMemoryClient>? moved = null)
         {
@@ -584,7 +573,9 @@ namespace ShinyBotHunter.Tests
                     moved?.Invoke(macro, memory);
                     reader.Advance();
                 },
-                ChainBlocks = blocks => blocks.Count == 4 ? save.Read() : [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
+                ChainBlocks = blocks => blocks.Count == 4 ? save.Read()
+                    : blocks.Count == 2 ? IntroTakesKeys
+                    : [new ChainBlockResult(ChainBlockStatus.Ok, 1, [(byte)partyCount])],
                 State = reader,
                 Overworld = new HgssOverworldReader(memory, Table),
             };
@@ -594,15 +585,15 @@ namespace ShinyBotHunter.Tests
         {
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
             return HgssStaticEncounterEvent.HuntAsync(state, bot, config, DialgaLocation, config.Find(483), anchorWalk, WalkMacro,
-                boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"),
-                TimeSpan.Zero, CancellationToken.None);
+                boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"), NullLogger.Instance,
+                CancellationToken.None);
         }
 
         private static string Macro(string name) => MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, name);
 
         private static GameState Running()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.Running);
             return state;
         }
@@ -615,16 +606,15 @@ namespace ShinyBotHunter.Tests
             StaticEncounterConfig config = Config();
 
             string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, config, (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
-                Long, CancellationToken.None);
+                Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("After the soft reset the player is at tile (16, 15) facing down, not (16, 14) facing up, where the walk was made from.", stop);
             Assert.Equal([MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, config.SoftResetMacro), MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, config.ContinueMacro)],
                 presses);
         }
 
-        // A bot standing where the walk was made from, whose snapshots follow its presses, recording each press with the
-        // snapshot that was current when it was sent.
-        private static FakeBot ResettingBot(PressedReader reader, List<(string Macro, GameSnapshot At)> presses)
+        private static FakeBot ResettingBot(PressedReader reader, List<(string Macro, GameSnapshot At)> presses,
+            Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]>? intro = null)
         {
             FakeMemoryClient memory = new();
             Stand(memory, 522, 16, 14, Direction.Up);
@@ -635,6 +625,7 @@ namespace ShinyBotHunter.Tests
                     presses.Add((macro, reader.Last));
                     reader.Advance();
                 },
+                ChainBlocks = intro ?? (_ => IntroTakesKeys),
                 State = reader,
                 Overworld = new HgssOverworldReader(memory, Table),
             };
@@ -651,11 +642,31 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = ResettingBot(reader, presses);
 
             string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
-                Long, CancellationToken.None);
+                Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
             Assert.Equal([Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses.Select(p => p.Macro));
             Assert.Equal(Rebooting, presses[1].At);
+        }
+
+        [Fact]
+        public async Task TheContinueWaitsForTheIntroToTakeKeys()
+        {
+            PressedReader reader = new([SummaryScreen], [Rebooting], [Free]);
+            List<(string Macro, GameSnapshot At)> presses = [];
+            List<int> pressesAtRead = [];
+            FakeBot bot = ResettingBot(reader, presses, _ =>
+            {
+                pressesAtRead.Add(presses.Count);
+                return pressesAtRead.Count < 3 ? Intro(0) : IntroTakesKeys;
+            });
+
+            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
+                Long, NullLogger.Instance, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal([1, 1, 1], pressesAtRead);
+            Assert.Equal([Macro("SoftResetHeld"), Macro("ContinueGameWithRandom")], presses.Select(p => p.Macro));
         }
 
         [Fact]
@@ -667,7 +678,7 @@ namespace ShinyBotHunter.Tests
             int checks = 0;
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up),
-                () => { checks++; return Task.FromResult<string?>(null); }, Stale, CancellationToken.None));
+                () => { checks++; return Task.FromResult<string?>(null); }, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.StartsWith("Waited for the soft reset to leave the summary; the game state stayed", ex.Message);
             Assert.Contains($"AppInit = {SummaryInit}", ex.Message);
@@ -752,7 +763,7 @@ namespace ShinyBotHunter.Tests
         public async Task AScriptAfterTheFreeFieldIsPressedThroughAndXGatedAgain()
         {
             List<string> presses = [];
-            // The first X meets the researcher's script at its arrow; its A frees the field; the second X opens the start menu.
+            // The first X meets the researcher's script; its A frees the field; the second X opens the start menu.
             GameSnapshot[][] stages = [.. ToTheCircle, .. ThroughTheHandOver, [Script(Printing, 2)], [Free], .. ToTheSummary, .. ThroughTheReset];
             FakeBot bot = HuntingBot(presses, new PressedReader(stages), partyCount: 2);
 
@@ -775,11 +786,11 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             await HgssStaticEncounterEvent.FinishAsync(bot, Table, macro => { order.Add(macro); bot.RunMacroString(macro); return Task.CompletedTask; },
-                persist, _ => { order.Add("alert"); return Task.CompletedTask; }, Long, CancellationToken.None);
+                persist, _ => { order.Add("alert"); return Task.CompletedTask; }, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;H.B.6", "W.5;H.B.6", "W.5;H.B.6"], presses.Select(p => p.Macro));
-            // The first B's gate, the drawn summary, was confirmed by SummaryAsync before the ending; each later press is sent
-            // at the confirm before it.
+            // The first B's gate, the drawn summary, was confirmed by SummaryAsync before the ending;
+            // each later press is sent at the confirm before it.
             Assert.Equal([PartyList, StartMenu], presses.Skip(1).Select(p => p.At));
             Assert.Equal("alert", order[0]);
         }
@@ -787,21 +798,21 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task APartyListBThatDoesNotReachTheStartMenuStopsWithoutSaving()
         {
-            // B from the party list lands on the field, as the old ending expected.
+            // B from the party list lands on the field, not the start menu.
             PressedReader reader = new([SummaryScreen], [PartyList], [Free]);
             List<(string Macro, GameSnapshot At)> presses = [];
             FakeBot bot = ResettingBot(reader, presses);
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.FinishAsync(bot, Table,
-                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, CancellationToken.None));
+                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after B from the party list", ex.WaitingFor);
             Assert.Contains("Screen = FieldFree", ex.Message);
             Assert.Equal(["W.5;H.B.6", "W.5;H.B.6"], presses.Select(p => p.Macro));
         }
 
-        // The menu returning from the party app (0x0F, then 0x11) ignores B; the closing B waits for it to be idle (#370).
+        // Returning from the party app the menu (0x0F, then 0x11) ignores B; the closing B waits for it to be idle.
         [Fact]
         public async Task TheClosingBWaitsForTheStartMenuToBeIdle()
         {
@@ -811,7 +822,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             await HgssStaticEncounterEvent.FinishAsync(bot, Table, macro => { bot.RunMacroString(macro); return Task.CompletedTask; },
-                persist, _ => Task.CompletedTask, Long, CancellationToken.None);
+                persist, _ => Task.CompletedTask, Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;H.B.6", "W.5;H.B.6", "W.5;H.B.6"], presses.Select(p => p.Macro));
             Assert.Equal(StartMenu, presses[2].At);
@@ -826,7 +837,7 @@ namespace ShinyBotHunter.Tests
             PersistPokemonData persist = new() { PokemonData = new PokemonData { PID = ShinyPid }, Phase = "", GameFileName = "" };
 
             var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.FinishAsync(bot, Table,
-                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, CancellationToken.None));
+                macro => { bot.RunMacroString(macro); return Task.CompletedTask; }, persist, _ => Task.CompletedTask, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("the start menu after B from the party list", ex.WaitingFor);
             Assert.Contains("StartMenuState = 17", ex.Message);
@@ -867,7 +878,7 @@ namespace ShinyBotHunter.Tests
             string? stop = await HuntAsync(state, bot, Config(cutsceneStaleMs));
 
             Assert.StartsWith(expected, stop);
-            // The walk's, once the circle's script started, and the stop's.
+            // The walk's clear, once the circle's script started, and the stop's.
             Assert.Equal(["clear", "clear"], bot.Macros);
             Assert.Equal(EventState.None, state.State.Peek());
             Assert.Single(presses, p => p == WalkMacro);
@@ -920,6 +931,25 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.TargetPokemon);
         }
 
+        [Fact]
+        public async Task AShinyWhoseEndingStallsParksWithTheShinyKept()
+        {
+            List<string> presses = [];
+            GameSnapshot[][] stages = [.. ToTheCircle, .. ThroughTheHandOver, .. ToTheSummary, [PartyList], [Free]];
+            FakeBot bot = HuntingBot(presses, new PressedReader(stages), partyCount: 2);
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Running();
+
+            string? stop = await HuntAsync(state, bot, Config(), boundaries);
+
+            Assert.StartsWith("Waited for the start menu after B from the party list", stop);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            Assert.Equal(0, boundaries.Count("addCaught"));
+            Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
+            Assert.Contains("clear", bot.Macros);
+        }
+
         // A shiny before its save, or after a park as Resume leaves it: the shiny kept and the top swapped to Running.
         private static GameState Parked()
         {
@@ -932,14 +962,14 @@ namespace ShinyBotHunter.Tests
         public async Task AShinyWhoseSaveFailsParksInWaitingWithoutAReset()
         {
             List<string> presses = [];
-            // From the free field the ending left; the second A is never taken, so the start menu stays at the question.
+            // From the free field the ending left; the second A is never taken, so the menu stays at the question.
             PressedReader reader = new([Free], [StartMenuAt(7)], [StartMenuAt(7)], [StartMenuAt(7)]);
             FakeBot bot = HuntingBot(presses, reader, partyCount: 2, save: new SaveBytes { Writes = 0 });
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
-                Stale, Stale);
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+                Stale, Stale, NullLogger.Instance);
 
             Assert.Equal($"Waited for the save counter to rise to 23 after the second A; the game state stayed {StartMenuAt(7)}, " +
                 "save counter 22, last good sector 1, save app state 7.", stop);
@@ -949,6 +979,22 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, boundaries.Count("addCaught"));
             Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
             Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+        }
+
+        [Fact]
+        public async Task AShinyWhoseSaveTimesOutParksWithTheSentence()
+        {
+            FakeBot bot = new(Task.CompletedTask) { ChainBlocks = _ => throw FakeBot.HttpClientTimeoutAfterRetries(), State = new ScriptedReader(Free) };
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Parked();
+
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+                Stale, Stale, NullLogger.Instance);
+
+            Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            Assert.Equal(0, boundaries.Count("addCaught"));
         }
 
         [Fact]
@@ -977,8 +1023,8 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), TimeSpan.Zero,
-                Stale, Stale);
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+                Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("Waited for a free field to save from; the game state stayed", stop);
             Assert.Empty(presses);

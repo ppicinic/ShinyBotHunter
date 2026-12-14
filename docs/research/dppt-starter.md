@@ -816,7 +816,7 @@ Each is the byte the code waits on, and what it read on the emulator in every at
 
 ### The settles
 
-- **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright screen takes A until it gives way by itself at about frame 1273, so a press up to then costs time and nothing else (corrected by #807: neither it nor the title waits for A for good; see "Gates in place of the settles (#807)"). 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs.
+- **`SoftResetSettleMs` stays 4000.** 4000 ms reached the anchor on every continue sent after a reset that was not cut short: 22 (20 in the cycles, the retry above and the wait C run), none missed. The continue's first press then lands about 240 frames later than the sweep's floor; the copyright screen takes A until it gives way by itself at about frame 1273, so a press up to then costs time and nothing else (corrected by #807: neither it nor the title waits for A for good; see "Gates in place of the settles (#807)"). 500 ms also reached the anchor (2 of 2), but that puts the first A about 23 frames past the copyright floor (frame 571), a margin too thin to adopt from two runs. Note, 2026-12-13: `SoftResetSettleMs` no longer exists. #807 (PR 811) took it out of the DPPt reset on 2026-12-08, and #967 (PR 970) deleted the setting with the RS reset on 2026-12-13; the DPPt reset is gated on two failed `[Anchor]` reads at least 250 ms apart (see "Gates in place of the settles (#807)").
 - **`StarterOnFieldSettleMs` stays 1000.** With it the read succeeded on its first try in all 25 reads. Lower values were not tried.
 - **Diamond's values were not changed.** Nothing here was run on Diamond, so `DpStarterHunt.json` keeps its own.
 
@@ -848,7 +848,7 @@ Date: 2026-12-08, tasks #777 and #780 (the Diamond check folded into #777). The 
 
 ### The settles (`DpStarterHunt.json`)
 
-- **`SoftResetSettleMs` stays 4000.** Every continue sent 4000 ms after a reset that was not cut short reached the anchor: 45 (40 on Diamond, 4 on Pearl, the retry above), none missed; so did the 6 continues sent `LaunchSettleMs` after a launch.
+- **`SoftResetSettleMs` stays 4000.** Every continue sent 4000 ms after a reset that was not cut short reached the anchor: 45 (40 on Diamond, 4 on Pearl, the retry above), none missed; so did the 6 continues sent `LaunchSettleMs` after a launch. Note, 2026-12-13: `SoftResetSettleMs` no longer exists. #807 (PR 811) took it out of the DPPt reset on 2026-12-08, and #967 (PR 970) deleted the setting with the RS reset on 2026-12-13; the DPPt reset is gated on two failed `[Anchor]` reads at least 250 ms apart (see "Gates in place of the settles (#807)").
 - **`StarterOnFieldSettleMs` stays 1000.** The read succeeded on its first try in all 51 reads.
 - **`BattleWaitTimeoutMs` stays 60000.** The longest unchanged snapshot after the press list is 11.3 s.
 

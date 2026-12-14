@@ -12,34 +12,32 @@ namespace ShinyBotHunter.Service.Pointers
         uint EnemyCount { get; }
         uint Enemy { get; } // this is encrypted Pokemon Data of the enemy
 
-        /// <summary>Offset from the dereferenced anchor to the first party slot.</summary>
+        // Offset from the dereferenced anchor to the first party slot.
         int PartySlots { get; }
 
-        /// <summary>Bytes in a party-sized stored pokemon, including its battle stats.</summary>
+        // Bytes in a party-sized stored pokemon, including its battle stats.
         int PartyPokemonSize { get; }
 
-        /// <summary>Bytes in a box-sized stored pokemon, which omits the battle stats.</summary>
+        // Bytes in a box-sized stored pokemon, which omits the battle stats.
         int BoxPokemonSize { get; }
 
-        /// <summary>Where the PC boxes are and how they are sized; null when box storage is not mapped.</summary>
+        // Where the PC boxes are and how they are sized; null when box storage is not mapped.
         BoxLayout? BoxLayout { get; }
 
-        /// <summary>Whether <see cref="Anchor"/> is a pointer to dereference or the party itself.</summary>
+        // Whether Anchor is a pointer to dereference or the party itself.
         PartyAddressing PartyAddressing { get; }
 
-        /// <summary>Which generation's structure the emulator validates party slots against.</summary>
+        // Which generation's structure the emulator validates party slots against.
         PokemonScheme PokemonScheme { get; }
 
-        /// <summary>The address the <c>M</c> action reads four bytes at, comparing their upper half with the destination x.</summary>
+        // The address the M action reads four bytes at, comparing their upper half with the destination x.
         uint RunWatchX { get; }
 
-        /// <summary>The address the <c>M</c> action reads four bytes at, comparing their upper half with the destination y.</summary>
+        // The address the M action reads four bytes at, comparing their upper half with the destination y.
         uint RunWatchY { get; }
     }
 
-    /// <param name="Storage">Offset to the start of box storage from the party read's base: the dereferenced anchor, or the anchor itself when <see cref="IPointerService.PartyAddressing"/> is Absolute.</param>
-    /// <param name="Count">Number of boxes.</param>
-    /// <param name="Capacity">Slots in one box.</param>
-    /// <param name="Stride">Bytes one box occupies, including any padding after its slots.</param>
+    // Storage: offset to box storage from the dereferenced anchor, or from Anchor itself when PartyAddressing is
+    // Absolute. Count: boxes. Capacity: slots in one box. Stride: bytes one box occupies, padding included.
     public sealed record BoxLayout(int Storage, int Count, int Capacity, int Stride);
 }

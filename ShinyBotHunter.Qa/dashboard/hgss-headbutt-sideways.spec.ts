@@ -1,14 +1,13 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, shotAll, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, settings, sha256, shotAll,
+  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  backendLines, backendLog, encounterRows, headbuttMilestone, pgEnv, readTile, watchCycles, X_ADDR, Y_ADDR, type Cycle
+  builtFromTile, encounterRows, headbuttMilestone, watchCycles, X_ADDR, Y_ADDR, type Cycle
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -18,14 +17,12 @@ const CYCLES = 5
 // A step left and back leaves the follower on the tile beside the start, (425, 464); Down faces the tree again.
 const BESIDE = `M.Left.425.${X_ADDR};M.Right.426.${X_ADDR};W.8;H.Down.3;W.10`
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
 test('HGSS Headbutt with the follower beside: five cycles, one return built from (425,464,Left) and four cached, cancel', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
@@ -64,9 +61,9 @@ test('HGSS Headbutt with the follower beside: five cycles, one return built from
 
     // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
     await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
-    step(`save's tile ${await readTile()}`)
+    step(`save's tile ${await builtFromTile()}`)
     await runMacro(BESIDE)
-    const startTile = await readTile()
+    const startTile = await builtFromTile()
     step(`start tile after ${BESIDE}: ${startTile}`)
     expect(startTile, 'the setup macro did not leave the player at the tree').toBe(START)
     await shotAll('01-follower-beside', pages)

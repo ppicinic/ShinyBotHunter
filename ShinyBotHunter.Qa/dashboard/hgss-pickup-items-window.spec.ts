@@ -1,13 +1,12 @@
 import { spawnSync, type ChildProcess } from 'child_process'
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro,
-  shotAll, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, rest, runDir, runMacro,
+  sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
-import { backendLines, backendLog, CRASHED, Y_ADDR } from './headbutt'
+import { CRASHED, Y_ADDR } from './headbutt'
 import {
   ABILITY_PICKUP, fillPickupForm, parseHeld, parseTook, pickupHolders, PICKUP_STOP, PICKUP_TRIP, readPartyRam
 } from './pickup'
@@ -34,20 +33,11 @@ const FIRST_TALLY = [
 const MAX_BATTLES = 10
 const MINUTE = 60 * 1000
 
-const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-type PartySlot = { slot: number; name: string; level: number; hp: number; maxHp: number; isShiny: boolean }
-async function readParty(): Promise<PartySlot[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getParty/0')
-  return res.ok ? ((await res.json()) as PartySlot[]) : []
-}
-
 type Tally = { gameFileName: string; milestone: string; total: number; items: { id: number; name: string; count: number }[] }
 async function readTally(): Promise<Tally[]> {
-  const res = await fetch('http://localhost:5000/api/bot/getPickupItems')
-  expect(res.ok, `GET getPickupItems returned ${res.status}`).toBe(true)
-  const body = (await res.json()) as Tally[]
+  const res = await rest('GET', 'bot/getPickupItems')
+  expect(res.status, `GET getPickupItems returned ${res.status}`).toBe(200)
+  const body = res.json as Tally[]
   step(`GET getPickupItems: ${JSON.stringify(body)}`)
   return body
 }

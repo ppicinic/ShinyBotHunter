@@ -2,7 +2,6 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Context;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
@@ -15,8 +14,6 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
-using System.Runtime.CompilerServices;
-using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Service
 {
@@ -30,15 +27,17 @@ namespace ShinyBotHunter.Service
         private ApplicationSettings settings;
         private RomInfoService romInfoService;
         private GameProfiles profiles;
-        public BotService(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider provider, IHubContext<ElectronHub, IElectronClient> hubContext, RomInfoService romInfoService, GameProfiles profiles)
+        private readonly ILogger<BotService> logger;
+        public BotService(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider provider, IHubContext<ElectronHub, IElectronClient> hubContext, RomInfoService romInfoService, GameProfiles profiles,
+            ILogger<BotService> logger, ILogger<BotEventRunner> runnerLogger)
         {
+            this.logger = logger;
             this.profiles = profiles;
             this.settings = appSettings.Value;
             this.romInfoService = romInfoService;
-            // Display slots and ports are one pool shared by every console, so the ceiling on
-            // concurrently running emulators is the sum of the per-console budgets.
+            // Display slots and ports are one pool for all consoles: the ceiling is the sum of the per-console budgets.
             slots = new EmulatorSlotRegistry(appSettings.Value.TotalMaxEmulators);
-            runner = new BotEventRunner(slots, RefreshDashboardState);
+            runner = new BotEventRunner(slots, RefreshDashboardState, runnerLogger);
             this.botFactory = botFactory;
             this.provider = provider;
             this.hubContext = hubContext;
@@ -93,14 +92,16 @@ namespace ShinyBotHunter.Service
                 await bot.LaunchAsync();
                 try
                 {
-                    await Task.Delay(4000);
+                    if (bot.Profile.WaitForIntro is { } waitForIntro && await waitForIntro(bot, CancellationToken.None) is { } stop)
+                    {
+                        throw new InvalidOperationException(stop);
+                    }
                     bot.RunMacroString(MacroRegistry.Instance.GetMacro(gameContext.GameFlavor, "ContinueGame"));
                     await bot.WaitForMacroAsync();
-                    // The bot is offered no actions until the save has loaded, so nothing reads the party
-                    // at the title screen. Only a profile with a state reader can tell when the field is up.
+                    // No actions are offered until the save has loaded, so nothing reads the party at the title screen.
                     if (bot.Profile.CreateStateReader is not null)
                     {
-                        await Overworld.WaitForReadyAsync(bot.State, CancellationToken.None);
+                        await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
                     }
                 }
                 finally
@@ -123,8 +124,6 @@ namespace ShinyBotHunter.Service
         {
             if (StarterHuntMode(args.Mode) == GameFlavor.HGSS)
             {
-                // One menu entry, two hunts. HGSS keeps the event it has always had; only the way it
-                // is reached changed.
                 return StartHgssStarterHunt(newPos);
             }
             if (!slots.Entries.IsEmpty)
@@ -132,8 +131,6 @@ namespace ShinyBotHunter.Service
                 throw new InvalidOperationException("The shiny starter hunt manages its own emulators, so it has to be the only thing running.");
             }
 
-            // Each queue entry picks its own ROM, starter and recording label, like chained
-            // encounter legs. The flat fields remain usable as a single-entry shorthand.
             List<NewEventLegArguments> rawEntries;
             if (args.Legs is { Count: > 0 })
             {
@@ -187,20 +184,15 @@ namespace ShinyBotHunter.Service
 
             var hunt = new MultiStarterHuntEvent(entries, requested, budget, huntFlavor, config, provider);
 
-            // The shared state is what the dashboard reads: the event holds it at Waiting while a
-            // shiny is parked, which is what surfaces Resume.
+            // The dashboard reads this state: the event holds it at Waiting while a shiny is parked, surfacing Resume.
             var huntState = new GameState { Profile = huntProfile, BotService = this, Milestone = entries[0].PhaseName, Target = new ShinyTarget() };
             huntState.State.Push(EventState.Running);
             var huntEvent = new BotAndOrEvent { GameState = huntState };
             slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Shiny hunt: {string.Join(", ", entries.Select(e => e.Starter))}", removeWhenDone: true);
+            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Shiny hunt: {string.Join(", ", entries.Select(e => e.Starter))}", huntEvent.Bot?.GameFileName, removeWhenDone: true);
             return Task.FromResult(GetBotDashboardState());
         }
 
-        /// <summary>
-        /// Which hunt the unified action means. Absent is RS, so a caller that posts starter entries
-        /// without a mode behaves exactly as it did before the two hunts shared one action.
-        /// </summary>
         private static GameFlavor StarterHuntMode(string? mode)
         {
             if (string.IsNullOrWhiteSpace(mode))
@@ -215,10 +207,6 @@ namespace ShinyBotHunter.Service
             return flavor;
         }
 
-        /// <summary>
-        /// The HGSS hunt, unchanged. It predates the generalized RS hunt and stays its own event; the
-        /// unified dashboard action is a grouping, not a merge.
-        /// </summary>
         internal Task<Dictionary<int, EmulatorState>> StartHgssStarterHunt(int newPos)
         {
             RequireCapability(EventRegistry.Get("HGSS Shiny Starter Hunt"), profiles.Get(GameFlavor.HGSS));
@@ -230,14 +218,12 @@ namespace ShinyBotHunter.Service
             var ev = provider.GetRequiredService<MultiShinyHunterEvent>();
             var botEvent = new BotAndOrEvent();
             slots.Entries[newPos] = botEvent;
-            runner.StartEvent(newPos, botEvent, ev, new GameState { Profile = profiles.Get(GameFlavor.HGSS) }, "HGSS Shiny Starter Hunt", removeWhenDone: true);
+            runner.StartEvent(newPos, botEvent, ev, new GameState { Profile = profiles.Get(GameFlavor.HGSS) }, "HGSS Shiny Starter Hunt", botEvent.Bot?.GameFileName, removeWhenDone: true);
             return Task.FromResult(GetBotDashboardState());
         }
 
         internal Task<Dictionary<int, EmulatorState>> StartWishmakerJirachiAsync(NewEventArguments args, int newPos)
         {
-            // The hunt holds the one Dolphin, the one DSU port and the one GBA window. Other bots may
-            // run beside it.
             if (slots.Entries.Values.Any(e => e.Event is WishmakerJirachiEvent))
             {
                 throw new ArgumentException("A Wishmaker Jirachi Hunt is already running.");
@@ -255,15 +241,14 @@ namespace ShinyBotHunter.Service
             }
             RequireCapability(entry, profiles.Get(GameFlavor.RS));
 
-            // The constructor checks the save and the Dolphin files, so each FR-5 refusal comes back
-            // as a 400 before anything launches.
+            // The constructor checks the save and the Dolphin files, so each refusal is a 400 before anything launches.
             var hunt = new WishmakerJirachiEvent(args.GameName, args.PhaseName, rom.Extension, newPos, WishmakerJirachiConfig.Load(), provider);
 
             var huntState = new GameState { Profile = profiles.Get(GameFlavor.RS), BotService = this, Milestone = args.PhaseName, Target = new ShinyTarget() };
             huntState.State.Push(EventState.Running);
             var huntEvent = new BotAndOrEvent { GameState = huntState };
             slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Wishmaker Jirachi: {args.GameName}", removeWhenDone: true);
+            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Wishmaker Jirachi: {args.GameName}", args.GameName, removeWhenDone: true);
             return Task.FromResult(GetBotDashboardState());
         }
 
@@ -287,8 +272,7 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"There is no bot at position: {pos}");
             }
             var entry = EventRegistry.Get(args.EventName);
-            // Before the valid-actions check, which would refuse a filtered-out action without
-            // naming the capability. A hunt's entry has no bot; the check below refuses it as before.
+            // Before the valid-actions check, which would refuse a filtered-out action without naming the capability.
             if (slots.Entries[pos].Bot is { } bot) RequireCapability(entry, bot.Profile);
             var validActions = GetAvailableActions(pos);
             if(validActions.Where(x => x.Name == args.EventName).Count() == 0)
@@ -296,9 +280,7 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
             }
             var started = await entry.Create(this, args, pos);
-            // PC-2: a Run or Resume on a bot ends the held phase counts of its game file.
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
-            // FR-39b: a hunt that started on a game file moves that file's follows-the-hunt card to its milestone.
             if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;
         }
@@ -313,23 +295,20 @@ namespace ShinyBotHunter.Service
                 IReadOnlyList<string> lines = SpeedLinesAtRun(lead);
                 foreach (string line in lines)
                 {
-                    Console.WriteLine($"[BotService] {line}");
+                    logger.LogInformation("[BotService] {Line}", line);
                 }
                 slots.Entries[pos].GameState!.SpeedLines = lines;
                 slots.Entries[pos].GameState!.LeadLevel = lead.Level;
             }
             slots.Entries[pos].GameState!.State.Push(EventState.Init);
-            runner.StartEvent(pos, slots.Entries[pos], wildPokemonEvent, slots.Entries[pos].GameState!, leg.PhaseName, removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], wildPokemonEvent, slots.Entries[pos].GameState!, leg.PhaseName, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
 
             return GetBotDashboardState();
         }
 
-        // Every refusal a Wild Encounter Start makes, and its leg and anchor; shared by the Wild Encounter Start and each Wild
-        // Encounter step of a plan (planStep). The lead is read only where the game has the wild run checks.
         private async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
         {
             GameCapabilities caps = bot.Profile.Capabilities;
-            // A greyed choice is refused with its reason before anything is read.
             var ruledOut = DisabledByCapabilities(caps);
             foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
             {
@@ -339,14 +318,11 @@ namespace ShinyBotHunter.Service
                 }
             }
             Milestone? generated = RefuseMilestone(bot, args.PhaseName, args.EncounterType);
-            // The Plan Editor offers every milestone of the game, so a step's is checked against the file here, as the launch list is.
-            // As in Located, the saved milestone is looked up only when there is generated data and a version to read it with.
             if (args.PhaseName is { } phaseName && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is not null
                 && OffFileRefusal(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName), bot.GameFileName) is { } offFile)
             {
                 throw new ArgumentException(offFile);
             }
-            // A ROM whose address table has no per-game part cannot train; refused before anything is read (FR-12).
             if ((args.TrainType ?? TrainType.None) != TrainType.None && bot.Profile.TrainingRefusal?.Invoke(bot.Addresses) is { } refusal)
             {
                 throw new ArgumentException(refusal);
@@ -360,10 +336,8 @@ namespace ShinyBotHunter.Service
             {
                 lead = await WildRefusalAsync(bot);
             }
-            // A-4: a step with no type at a location is hunted with the location's values; a sent type is used as given, ranges
-            // included. A new leg, not the stored body, which PlanEvent keys on by reference. Filled before the party check, so a
-            // headbutt location still gets its Headbutt-move check. E-5: so is a step at a milestone with an anchor set and no location.
-            // The milestone's anchor is read first only then, as a sent type reads it after.
+            // A step with no type takes its location's or set anchor's values on a new leg, not the stored body
+            // PlanEvent keys on by reference; before the party check, so a headbutt location gets its Headbutt check.
             NewEventLegArguments asked = args.ToLeg();
             bool typeSent = asked.EncounterType is not null;
             MilestoneAnchor? SetOnTheMilestone() => args.PhaseName is { } name ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, name)?.Anchor : null;
@@ -378,22 +352,19 @@ namespace ShinyBotHunter.Service
             {
                 set = SetOnTheMilestone();
             }
-            // E-11: the tree chosen for the bot's file, if any, is walked to. E-13: with none, the tree the bot faces is headbutted
-            // where it stands. HS-1: after the anchor, so a chosen tree without a stand is refused before the trainer ID is read.
+            // After the anchor, so a chosen tree without a stand is refused before the trainer ID is read.
             TreeChoice? chosen = args.PhaseName is { } named
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
             if (generated is { Modality: Modality.Headbutt })
             {
-                SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep);
+                SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep, logger);
                 leg = leg with { EncounterParams = leg.EncounterParams with { TreeKind = kind, TreeLocation = kind is null ? null : generated.Id } };
             }
             return (leg, anchor, lead);
         }
 
-        // The Plan action (R6b): each step is refused at Start as its own action's Start would refuse it, named by the step
-        // (default 7). The run reads the clock first thing, so nothing is read for the pick here.
         internal async Task<Dictionary<int, EmulatorState>> StartPlanAsync(NewEventArguments args, int pos)
         {
             IBot bot = slots.Entries[pos].Bot!;
@@ -411,14 +382,13 @@ namespace ShinyBotHunter.Service
                 if (body.EventName == "Static Encounter")
                 {
                     var (location, complete) = await RefusedAsStepAsync(label, () => StaticStepAsync(bot, body, pos));
-                    // The walk to the anchor: never encounters, because the plan ends it at its first decision, on the anchor;
-                    // ShinyTarget, as a standalone Static start uses, so a shiny met on the walk stops it.
+                    // Never encounters: the plan ends it on the anchor. ShinyTarget stops it on a shiny met on the way.
                     EventLeg walk = new(new ShinyTarget(), body.PhaseName!, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
                     steps.Add((body, body.PhaseName!, walk, new MilestoneAnchor(location.Anchor, location.Facing), location));
                     if (complete)
                     {
                         doneAtStart.Add(body);
-                        Console.WriteLine($"[Plan] {plan.Name}: {label}, {body.PhaseName}, is complete on {bot.GameFileName}; it is never begun");
+                        logger.LogInformation("[Plan] {Plan}: {Label}, {Phase}, is complete on {Handle}; it is never begun", plan.Name, label, body.PhaseName, bot.GameFileName);
                     }
                     continue;
                 }
@@ -428,12 +398,11 @@ namespace ShinyBotHunter.Service
             var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
             state.State.Push(EventState.Init);
             slots.Entries[pos].GameState = state;
-            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();
         }
 
-        // A Static Encounter step's refusals at plan Start, as its own Start's (FR-26), and whether its milestone is complete on
-        // the file (FR-32). A complete step skips the free-slot check, so a full party after its shiny never blocks the plan.
+        // A complete step skips the free-slot check, so a full party after its shiny never blocks the plan.
         private async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(IBot bot, NewEventArguments body, int pos)
         {
             StaticLocation location = StaticLocationFor(bot.Profile, body.StaticEncounter);
@@ -450,7 +419,7 @@ namespace ShinyBotHunter.Service
             }
             if (!complete)
             {
-                // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+                // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
                 if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: true) is { } refusal)
                 {
                     throw new InvalidOperationException(refusal);
@@ -460,7 +429,6 @@ namespace ShinyBotHunter.Service
             return (location, complete);
         }
 
-        // A step's refusal with the step's label in front, keeping its type and so its 400.
         internal static async Task<T> RefusedAsStepAsync<T>(string label, Func<Task<T>> build)
         {
             try
@@ -477,16 +445,15 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Start names a plan's hunt with this, and the in-use check looks for it.
         internal static string PlanEventName(string plan) => "Plan " + plan;
 
-        // FR-37b: a plan is in use while a hunt of it holds its event, running or parked in Waiting, which resumes the same plan.
+        // A plan is in use while a hunt of it holds its event, running or parked in Waiting, which resumes that plan.
         internal static string? PlanInUseRefusal(IEnumerable<KeyValuePair<int, BotAndOrEvent>> entries, GameFlavor game, string name)
             => entries.FirstOrDefault(e => e.Value.Event is not null && e.Value.Bot?.GameFlavor == game && e.Value.EventName == PlanEventName(name)) is { Value: not null } inUse
                 ? $"{name} is in use by the hunt on bot #{inUse.Key}; cancel that hunt first."
                 : null;
 
-        // Under the gate, as Start reads the plan, so a delete never lands between Start's read and its hunt's event name.
+        // Under the gate, as Start reads the plan, so a delete never lands between Start's read and the hunt's name.
         public async Task DeletePlanAsync(GameFlavor game, string name)
         {
             await slots.Gate.WaitAsync();
@@ -507,7 +474,7 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Under the gate, as DeletePlanAsync, so a save never lands while a hunt of the plan starts (FR-37b).
+        // Under the gate, as DeletePlanAsync, so a save never lands while a hunt of the plan starts.
         public async Task SavePlanAsync(Plan plan)
         {
             await slots.Gate.WaitAsync();
@@ -525,7 +492,7 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Refused while in use: the hunt's name would then name no plan, and a delete of the new name would not see the hunt.
+        // Refused while in use: the hunt's name would name no plan, and a delete of the new name would miss the hunt.
         public async Task RenamePlanAsync(GameFlavor game, string name, string? to)
         {
             if (string.IsNullOrWhiteSpace(to))
@@ -554,7 +521,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // FR-15a and B2's type rule for one milestone, before anything is read; its location, or null for none.
         private Milestone? RefuseMilestone(IBot bot, string? phaseName, EncounterType? type)
         {
             RefuseNoHuntYet(bot, phaseName);
@@ -566,14 +532,11 @@ namespace ShinyBotHunter.Service
             return generated;
         }
 
-        // The saved milestone's location on the file's version, or null: no anchor and no location checks, so it is hunted where
-        // the bot stands. The saved milestone is looked up only when there is generated data and a version to read it with.
         private Milestone? Located(IBot bot, string? phaseName)
             => phaseName is not null && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is { } version
                 ? PhaseTarget.FindMilestone(bot.Profile.Milestones, version, provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName)?.Location)
                 : null;
 
-        // FR-24 and FR-23 for one validated leg on the file: the leg hunted from its anchor, and the anchor, or null.
         private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, MilestoneAnchor? set,
             TreeChoice? chosen)
         {
@@ -585,26 +548,21 @@ namespace ShinyBotHunter.Service
             }
             if (anchor is not null)
             {
-                Console.WriteLine($"[BotService] {generated?.Name ?? leg.PhaseName}: hunting from the anchor map {anchor.Anchor.Map} ({anchor.Anchor.X}, {anchor.Anchor.Y}), "
-                    + $"{HowHunted(leg.EncounterParams)} ({(ReferenceEquals(anchor, set) ? "set on this milestone" : generated is { Modality: Modality.Headbutt } && chosen is not null ? "chosen for this file" : "generated")})");
+                logger.LogInformation("[BotService] {Milestone}: hunting from the anchor map {Map} ({X}, {Y}), {HowHunted} ({Source})", generated?.Name ?? leg.PhaseName, anchor.Anchor.Map, anchor.Anchor.X, anchor.Anchor.Y,
+                    HowHunted(leg.EncounterParams), ReferenceEquals(anchor, set) ? "set on this milestone" : generated is { Modality: Modality.Headbutt } && chosen is not null ? "chosen for this file" : "generated");
             }
             return (leg, anchor);
         }
 
         internal const string TrainerIdUnreadable = "The trainer ID could not be read; list the trees once the game is in the field.";
 
-        // E-13: a Wild Encounter Start at a headbutt location with no tree chosen for the file, the bot facing none of its trees.
         internal static string NoTreeFaced(string milestone, string gameFile)
             => $"{milestone}: no tree is chosen for {gameFile} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.";
 
-        // E-13: a plan step at a headbutt location with no tree chosen for the file, whatever the bot faces at plan Start.
         internal static string PlanStepNeedsTree(string milestone, string gameFile)
             => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
 
-        // HS-1: the kind of the tree a Headbutt Start hunts, from one trainer ID read: the tree chosen for the file, else the one
-        // the bot faces, read with no press (E-13); null for a tree that gives nothing. A plan step needs a chosen tree, since a
-        // plan walks between its steps. The party is the one the Headbutt check read.
-        internal static async Task<SlotCondition?> HuntedTreeKindAsync(IBot bot, Milestone generated, TreeChoice? chosen, PokemonState party, bool planStep)
+        internal static async Task<SlotCondition?> HuntedTreeKindAsync(IBot bot, Milestone generated, TreeChoice? chosen, PokemonState party, bool planStep, ILogger logger)
         {
             int tree;
             if (chosen is not null)
@@ -618,15 +576,14 @@ namespace ShinyBotHunter.Service
                 var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
                 tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
                     ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
-                Console.WriteLine($"[BotService] {generated.Name}: no tree chosen for this file; headbutting tree {tree + 1}, which the bot faces from map {map} ({x}, {y})");
+                logger.LogInformation("[BotService] {Milestone}: no tree chosen for this file; headbutting tree {Tree}, which the bot faces from map {Map} ({X}, {Y})", generated.Name, tree + 1, map, x, y);
             }
-            SlotCondition? kind = HeadbuttTrees.Kind(generated, tree, await HeadbuttTrainerIdAsync(bot, party));
-            Console.WriteLine($"[BotService] {generated.Name}: tree {tree + 1} {(kind is { } k ? $"is a {k}" : "gives nothing")} on this file");
+            SlotCondition? kind = HeadbuttTrees.Kind(generated, tree, await HeadbuttTrainerIdAsync(bot, party, logger));
+            logger.LogInformation("[BotService] {Milestone}: tree {Tree} {Kind} on this file", generated.Name, tree + 1, kind is { } k ? $"is a {k}" : "gives nothing");
             return kind;
         }
 
-        // FR-21: the trainer ID, cross-checked against the party's own Pokémon. The ID is a local of the request, never kept.
-        private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party)
+        private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
         {
             uint trainerId = await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
                 ?? throw new InvalidOperationException(TrainerIdUnreadable);
@@ -635,14 +592,13 @@ namespace ShinyBotHunter.Service
             {
                 throw new InvalidOperationException(refusal);
             }
-            Console.WriteLine($"[BotService] Trainer ID {trainerId} (visible {(ushort)trainerId}), "
-                + (compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID"));
+            logger.LogInformation("[BotService] Trainer ID {TrainerId} (visible {VisibleId}), {CrossCheck}", trainerId, (ushort)trainerId,
+                compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID");
             return trainerId;
         }
 
-        // The full 32-bit trainer ID (profile->id), 4 bytes at [[FieldSystem + 0x0C] + 0x84]: the visible ID in the low half
-        // (observed, HgssPrimoEggEvent.ReadTrainerIdAsync), the secret ID in the high half, which is from the source, not
-        // observed. Null when the chain does not read, as at the title screen.
+        // profile->id, 4 bytes at [[FieldSystem + 0x0C] + 0x84]: visible ID in the low half (observed), secret ID in
+        // the high half (from the source, not observed). Null when the chain does not read, as at the title screen.
         internal static async Task<uint?> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
         {
             ChainBlockResult read = (await memory.ReadChainBlocksAsync(
@@ -650,10 +606,8 @@ namespace ShinyBotHunter.Service
             return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
         }
 
-        // The check of the unobserved high half: a party Pokémon whose OT ID has the read ID's visible half is the player's own,
-        // so its full OT ID (decoded by the party parser, which shiny detection relies on) must be the read ID. Compared is
-        // false when no party Pokémon has the visible half (traded ones and eggs with another OT are skipped); Refusal names
-        // both values when one differs.
+        // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
+        // ID (decoded by the party parser, which shiny detection relies on) must be the read ID.
         internal static (bool Compared, string? Refusal) CrossCheckTrainerId(uint trainerId, PokemonState party)
         {
             var own = party.PartyPokemon.Take(party.PartySize).Select(p => p!.OTId).Where(ot => (ushort)ot == (ushort)trainerId).ToList();
@@ -678,17 +632,14 @@ namespace ShinyBotHunter.Service
                 RefuseNoHuntYet(slots.Entries[pos].Bot!, leg.PhaseName);
             }
             await RefuseFromFreshPartyAsync(slots.Entries[pos].Bot!, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
-            // Validate every leg before anything starts -- a bad leg 3 shouldn't be discovered
-            // after leg 1 has already been running for an hour.
             var legs = args.Legs.Select(x => ValidateAndBuildLeg(x, slots.Entries[pos].Bot!.GameFileName, slots.Entries[pos].Bot!.GameFlavor)).ToList();
 
             var chainedEvent = new ChainedOrchestratorEvent(provider, legs);
-            // The chain shares one GameState across all legs so the start tile survives leg
-            // boundaries; ChainedOrchestratorEvent re-applies each leg's own fields as it goes.
+            // One GameState for all legs keeps the start tile; ChainedOrchestratorEvent re-applies each leg's fields.
             slots.Entries[pos].GameState = NewGameStateForLeg(pos, legs[0]);
             slots.Entries[pos].GameState!.State.Push(EventState.Init);
             string name = $"Chain ({legs.Count}): {string.Join(" -> ", legs.Select(x => x.PhaseName))}";
-            runner.StartEvent(pos, slots.Entries[pos], chainedEvent, slots.Entries[pos].GameState!, name, removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], chainedEvent, slots.Entries[pos].GameState!, name, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
 
             return GetBotDashboardState();
         }
@@ -699,13 +650,8 @@ namespace ShinyBotHunter.Service
             {
                 throw new ArgumentException("PhaseName cannot be null for the Togepi egg hunt.");
             }
-            // Before the event is constructed or started, so a full party comes back as a plain
-            // error on the start request instead of faulting a background task the dashboard
-            // cannot report on.
             await EnsurePartyHasRoomForEggAsync(pos);
-            // Constructing the event loads and validates its config, so a corridor or a touch
-            // coordinate that was never measured fails here with a message rather than after the
-            // dashboard has already reported the hunt as running.
+            // The constructor validates the config (facing, hatching corridor), so a bad one fails the start request.
             var eggEvent = new HgssTogepiEggEvent(slots.Entries[pos].Bot!, slots.Entries[pos].Bot!.GameFlavor, args.PhaseName, provider, this);
             slots.Entries[pos].GameState = new GameState()
             {
@@ -713,20 +659,17 @@ namespace ShinyBotHunter.Service
                 BotService = this,
                 Bot = slots.Entries[pos].Bot!,
                 Milestone = args.PhaseName,
-                // Nothing in this event consults the target -- the egg is the only thing it ever
-                // looks at -- but GameState requires one and shiny is what the hunt is for.
                 Target = new ShinyTarget(),
             };
-            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Togepi Egg: {args.PhaseName}", removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Togepi Egg: {args.PhaseName}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
 
             return GetBotDashboardState();
         }
 
-        // Static Encounter's egg branch: Primo's tile is the location's anchor.
         private async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(string phase, StaticLocation location, int pos)
         {
             IBot bot = slots.Entries[pos].Bot!;
-            // Before the free slot: five and Primo's egg is six, and the full-party advice would send the egg to the PC.
+            // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
             if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: false) is { } refusal)
             {
                 throw new InvalidOperationException(refusal);
@@ -740,10 +683,9 @@ namespace ShinyBotHunter.Service
                 BotService = this,
                 Bot = bot,
                 Milestone = phase,
-                // GameState requires a target; the event looks only at the egg.
                 Target = new ShinyTarget(),
             };
-            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Primo Egg: {phase}", removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Primo Egg: {phase}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
 
             return GetBotDashboardState();
         }
@@ -757,8 +699,6 @@ namespace ShinyBotHunter.Service
         private const int MetLocationHallOfOrigin = 86;
         private const string NoPathToTheCircle = "No path from here to the circle. Stand on the stage in front of the circles.";
 
-        // Null when the live game can start the encounter, otherwise the sentence (FR-2). Each check is a fresh read.
-        // Run calls it once; the hunt calls it again after every reset.
         internal async Task<string?> StaticEncounterRefusalAsync(IBot bot, StaticLocation location, CancellationToken ct)
         {
             if (await bot.Overworld.GetMapIdAsync(ct) != location.Anchor.Map)
@@ -789,12 +729,10 @@ namespace ShinyBotHunter.Service
             return null;
         }
 
-        // The run's two searches (FR-16): from where Run stands to the anchor, and from the anchor, facing its way, to the
-        // circle. The hunt walks the first once and replays the second after every reset. Null when either has no path.
         internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
             short x, short y, Direction facing)
         {
-            // Pathfind has no macro for a walk of no steps (it returns null), so the anchor's own tile is nothing to walk.
+            // Pathfind returns null for a walk of no steps, so standing on the anchor is the empty walk.
             string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
                 : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
             string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
@@ -838,10 +776,9 @@ namespace ShinyBotHunter.Service
                 BotService = this,
                 Bot = bot,
                 Milestone = args.PhaseName,
-                // GameState requires a target; the event looks only at the encounter.
                 Target = new ShinyTarget(),
             };
-            runner.StartEvent(pos, slots.Entries[pos], staticEvent, slots.Entries[pos].GameState!, $"Static: {location.Name}", removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], staticEvent, slots.Entries[pos].GameState!, $"Static: {location.Name}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
 
             return GetBotDashboardState();
         }
@@ -850,32 +787,24 @@ namespace ShinyBotHunter.Service
         {
             if (slots.Entries[pos].Event is MultiStarterHuntEvent multiHunt)
             {
-                // The hunt's main task is still running; Resume is a call into it, not a restart.
-                // Awaited under the gate, so a second Resume click settles the next parked shiny
-                // rather than the same one, and a fault fails this request.
-                var resumeState = new GameState { Profile = profiles.Get(GameFlavor.RS), BotService = this, Target = new ShinyTarget() };
+                // Resume is a call into the running hunt, not a restart. Awaited under the gate, so a second Resume
+                // click settles the next parked shiny rather than the same one, and a fault fails this request.
+                var resumeState = new GameState { Profile = slots.Entries[pos].GameState!.Profile, BotService = this, Target = new ShinyTarget() };
                 resumeState.State.Push(EventState.Resume);
                 await multiHunt.ExecuteWithResultAsync(resumeState, CancellationToken.None);
                 Dictionary<int, EmulatorState> state = GetBotDashboardState();
-                // The hunt's teardown removes its entry only once it takes the gate this request holds, so the entry is still
-                // here; an answer carrying it can land after the teardown's push and leave a card for a hunt that is gone (#819).
+                // The teardown removes the entry only once it takes the gate this request holds; an answer carrying the
+                // entry can land after the teardown's push and leave a card for a hunt that is gone.
                 if (multiHunt.QueueFinished) state.Remove(pos);
                 await hubContext.Clients.All.ReceiveDashboardState(state);
                 return state;
             }
             slots.Entries[pos].GameState!.SwapState(EventState.Resume);
-            runner.StartEvent(pos, slots.Entries[pos], slots.Entries[pos].Event!, slots.Entries[pos].GameState!, slots.Entries[pos].GetName(pos), removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], slots.Entries[pos].Event!, slots.Entries[pos].GameState!, slots.Entries[pos].GetName(pos), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();
         }
 
-        /// <summary>
-        /// Rejects an egg hunt whose party has no free slot.
-        ///
-        /// A gift egg has to go somewhere: with a full party the NPC never hands it over, so no
-        /// attempt could ever complete. Checked here rather than inside the event so the operator gets
-        /// a plain error back from the start request -- an event that throws on its first await only
-        /// faults its own task, which the dashboard reports as nothing more than the bot vanishing.
-        /// </summary>
+        // Checked at Start so the operator gets a plain error; an event that throws only faults its own task.
         private async Task EnsurePartyHasRoomForEggAsync(int pos)
         {
             const int fullPartySize = 6;
@@ -884,11 +813,10 @@ namespace ShinyBotHunter.Service
             {
                 party = await GetPartyAsync(pos);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
             {
-                // A transient bad read is not grounds for refusing to start -- the event polls the
-                // party itself and reports properly if this is more than a blip.
-                Console.WriteLine($"[BotService] Could not read the party to check for a free egg slot: {ex.Message}");
+                // A transient bad read does not refuse the start: the event polls the party and reports a real failure.
+                logger.LogWarning(ex, "[BotService] Could not read the party to check for a free egg slot.");
                 return;
             }
             if (party.Count >= fullPartySize)
@@ -897,22 +825,14 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // #723: a game whose party already holds Primo's egg, or its Slugma, is refused before anything starts. At a plan's Start
-        // a failed or empty read is refused too, as the trio's is: a wild step, or the walk to Primo, saves on a shiny before the
-        // event reads the party. At Run it refuses nothing: the event reads the party again before anything is pressed and stops
-        // on a failed read.
+        // At a plan's Start a failed or empty read is refused: a wild step, or the walk to Primo, saves on a shiny
+        // before the event reads the party. At Run none is: the event reads it before any press, stopping on a failure.
         internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
             => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
 
-        // The full-party sentence, for Start and for a plan's Static Encounter step when it begins (FR-28).
         internal static string PartyFull(int count)
             => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
 
-        /// <summary>
-        /// Validates one encounter leg's arguments and resolves its target. Shared by the single
-        /// "Wild Encounter" action and every leg of a "Chained Encounter", so both reject the same
-        /// bad input.
-        /// </summary>
         private EventLeg ValidateAndBuildLeg(NewEventLegArguments args, string gameFileName, GameFlavor flavor)
         {
             if (args.PhaseName is null || args.TargetType is null)
@@ -953,8 +873,6 @@ namespace ShinyBotHunter.Service
             {
                 throw new ArgumentException("TargetLevel must be a positive value when a train mode is enabled.");
             }
-            // Nothing is ever a target here and there's no milestone to finish, so the training
-            // requirement is the only thing that can end the event. Without one it runs forever.
             if (targetType == TargetType.NoTarget && trainType == TrainType.None)
             {
                 throw new ArgumentException("A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.");
@@ -997,11 +915,7 @@ namespace ShinyBotHunter.Service
             };
         }
 
-        /// <summary>
-        /// Reads the live party for the bot at <paramref name="pos"/> so the dashboard can offer real
-        /// pokemon when picking a switch-train battler. Party-only read -- deliberately not GetPokemonState,
-        /// which also pulls all 18 boxes and is far too slow for a UI dropdown.
-        /// </summary>
+        // Party only: not GetPokemonState, which also pulls all 18 boxes and is too slow for a dashboard dropdown.
         public async Task<List<PartySlotInfo>> GetPartyAsync(int pos)
         {
             if (!slots.Entries.ContainsKey(pos) || slots.Entries[pos].Bot is null)
@@ -1031,8 +945,6 @@ namespace ShinyBotHunter.Service
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
         internal const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
 
-        // The choices a profile's capabilities rule out, with the reason the dashboard shows and Run refuses with.
-        // Empty for HGSS, so its list and its start are unchanged.
         internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameCapabilities c)
         {
             var disabled = new Dictionary<string, Dictionary<string, string>>();
@@ -1043,10 +955,7 @@ namespace ShinyBotHunter.Service
             return disabled;
         }
 
-        /// <summary>
-        /// The live party, or null when it could not be read or is empty. Never faults: a failed
-        /// read is logged.
-        /// </summary>
+        // Null when the read failed or the party is empty. A failed emulator read is logged; a parser mismatch faults.
         private async Task<PokemonState?> ReadPartyAsync(IBot bot)
         {
             PokemonState party;
@@ -1054,16 +963,15 @@ namespace ShinyBotHunter.Service
             {
                 party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex) || ex is ObjectDisposedException)
             {
-                Console.WriteLine($"[BotService] Could not read the party for the Run checks: {ex}");
+                logger.LogWarning(ex, "[BotService] Could not read the party for the Run checks: ");
                 return null;
             }
             // A game in the field always has a party member; none means the title screen.
             return party.PartySize == 0 ? null : party;
         }
 
-        /// <summary>Null when a party member knows Headbutt, otherwise the reason the dashboard shows.</summary>
         private static string? HeadbuttRefusal(PokemonState? party)
         {
             if (party is null)
@@ -1081,7 +989,6 @@ namespace ShinyBotHunter.Service
             return "No Pokémon in your party knows Headbutt.";
         }
 
-        /// <summary>Null when a party member has the Pickup ability, otherwise the reason the dashboard shows.</summary>
         private static string? PickupRefusal(PokemonState? party, Func<PokemonData, bool> isPickupMember)
         {
             if (party is null)
@@ -1103,11 +1010,8 @@ namespace ShinyBotHunter.Service
         internal const string LeadFainted = "The first Pokémon in the party has fainted.";
         internal const string ShinyLeadLine = "A shiny first Pokémon adds about 1.2 s to every battle.";
 
-        // FR-15's lines at Run. The slow-transition line cannot hold yet: no wild level has been seen in this run.
         internal static IReadOnlyList<string> SpeedLinesAtRun(PokemonData lead) => lead.IsShiny ? [ShinyLeadLine] : [];
 
-        // The live game's refusals for a wild hunt on a profile without training (FR-12), and the lead they read. Each
-        // check is a fresh read, and the first failure throws its sentence.
         private async Task<PokemonData> WildRefusalAsync(IBot bot)
         {
             if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
@@ -1118,7 +1022,7 @@ namespace ShinyBotHunter.Service
             {
                 throw new InvalidOperationException(NotTheFirstObject);
             }
-            // Not ReadPartyAsync, which folds an empty party into an unreadable one; an empty party has its own sentence.
+            // Not ReadPartyAsync, which folds an empty party into an unreadable one; empty has its own sentence.
             PokemonState party;
             try
             {
@@ -1126,7 +1030,7 @@ namespace ShinyBotHunter.Service
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[BotService] Could not read the party for the Run checks: {ex}");
+                logger.LogError(ex, "[BotService] Could not read the party for the Run checks: ");
                 throw new InvalidOperationException(PartyUnreadable, ex);
             }
             if (party.PartySize == 0 || party.PartyPokemon[0]!.HP == 0)
@@ -1136,11 +1040,7 @@ namespace ShinyBotHunter.Service
             return party.PartyPokemon[0]!;
         }
 
-        /// <summary>
-        /// Throws the Headbutt reason, then the Pickup reason, for the checks asked for. A fresh read,
-        /// not the cached one, which may predate a party change; no read when neither is asked. The party read, never null
-        /// once either check passed.
-        /// </summary>
+        // A fresh read, not the cached one, which may predate a party change. Never null once either check passed.
         private async Task<PokemonState?> RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
         {
             if (!headbutt && !pickup)
@@ -1159,8 +1059,6 @@ namespace ShinyBotHunter.Service
             return party;
         }
 
-        // FR-15a: a saved milestone at a location no EncounterType hunts (surf, the rods, rock smash) is refused before anything
-        // is read. One with no location is never refused (FR-42).
         private void RefuseNoHuntYet(IBot bot, string? phaseName)
         {
             if (NoHuntYet(Located(bot, phaseName)) is { } refusal)
@@ -1169,8 +1067,6 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        // Decided at B2's plan review: Headbutt hunts a headbutt milestone, and Run and Spin a land one. A static location is hunted
-        // only by Static Encounter, so every type, and a plan step with none, is refused there (FR-4).
         internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
         {
             (Modality.Static, _) => $"{generated!.Name} is hunted with Static Encounter.",
@@ -1178,8 +1074,6 @@ namespace ShinyBotHunter.Service
             _ => null,
         };
 
-        // FR-4 for Static Encounter: a milestone at a location, static or wild, takes only that location's choice; one with no
-        // location takes any.
         internal static string? StaticChoiceRefusal(string milestone, Milestone? generated, StaticLocation chosen)
             => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
 
@@ -1187,7 +1081,6 @@ namespace ShinyBotHunter.Service
         internal static IEnumerable<StaticLocation> StaticLocations(GameProfile profile)
             => profile.Milestones?.Values.First().Select(m => m.Static).OfType<StaticLocation>() ?? [];
 
-        // The game data's location for a Static Encounter choice; Start and plan Start refuse any other choice with this sentence.
         internal static StaticLocation StaticLocationFor(GameProfile profile, string? choice)
         {
             StaticLocation[] locations = [.. StaticLocations(profile)];
@@ -1195,15 +1088,10 @@ namespace ShinyBotHunter.Service
                 ?? throw new ArgumentException($"'{choice}' is not a static encounter. Choose one of: {string.Join(", ", locations.Select(l => l.Choice))}.");
         }
 
-        // FR-24, checked at Start against the committed map data at the anchor's tile, before any walk: no memory read gives a
-        // tile's kind, so a check after the walk would read the same data.
+        // Checked at Start, before any walk: no memory read gives a tile's kind, so a later check reads the same data.
         internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
             => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
 
-        // A-4 and E-5: the type and ranges a step with no type is hunted with at its location, or at a milestone with an anchor set
-        // and no location. Headbutt for a headbutt location; else the milestone's set anchor or the generated land anchor, Spin
-        // when both its ranges are 0, else Run with them. A land anchor needs no trainer ID. The anchor's ranges passed the leg's
-        // range rules where they were made, by the generator or AnchorRefusal.
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {
             if (generated is { Modality: Modality.Headbutt })
@@ -1223,8 +1111,6 @@ namespace ShinyBotHunter.Service
             _ => "headbutt",
         };
 
-        // FR-15 at Start: a saved milestone that is archived, or ticked only for other files, is not hunted on this one; one ticked
-        // for no file, or a name that is no saved milestone, is.
         internal static string? OffFileRefusal(PhaseInfo? phase, string gameFileName) => phase switch
         {
             { Archived: true } => $"{phase.Name} is archived.",
@@ -1234,7 +1120,6 @@ namespace ShinyBotHunter.Service
 
         internal static string? NoHuntYet(Milestone? generated) => generated is { Huntable: false } ? $"{generated.Name}: no hunt yet." : null;
 
-        // FR-15: the milestone picker for the bot's game file, worked out on each request; null when no bot is at the position.
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
             if (GetBotAt(pos) is not { } bot)
@@ -1247,8 +1132,6 @@ namespace ShinyBotHunter.Service
             return new BotMilestones(bot.GameFileName, list);
         }
 
-        // E-3: the milestone's anchor becomes where the bot stands and how it faces, for every game file, hunted with the editor's
-        // type and range (Spin stores ranges 0 and 0). Reads only; nothing is pressed. Null for an unknown milestone.
         public async Task<MilestoneAnchor?> SetAnchorAsync(int pos, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
         {
             if (GetBotAt(pos) is not { } bot)
@@ -1278,8 +1161,6 @@ namespace ShinyBotHunter.Service
             return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
         }
 
-        // E-9: the trees of a headbutt milestone for the bot's game file, each with its kind from the trainer ID, and whether it
-        // holds a species still wanted on the file. A bot mid-hunt is listed too. Null for an unknown milestone.
         public async Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, GameFlavor game, string name)
         {
             if (GetBotAt(pos) is not { } bot)
@@ -1299,15 +1180,13 @@ namespace ShinyBotHunter.Service
                 throw new ArgumentException($"{name} is not at a headbutt location.");
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
-            uint trainerId = await HeadbuttTrainerIdAsync(bot, party!);
+            uint trainerId = await HeadbuttTrainerIdAsync(bot, party!, logger);
             var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
             var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
                 caught.Where(c => c.GameFileName == bot.GameFileName));
             return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
         }
 
-        // E-3's refusals after the bot is found, in order; a run's ranges under the leg's own range rules. modality is the
-        // milestone's location's on any version of its game, or null with no location.
         internal static string? AnchorRefusal(int pos, GameFlavor botGame, GameCapabilities caps, GameFlavor game, string name, Modality? modality,
             EncounterType type, int xRange, int yRange)
         {
@@ -1342,12 +1221,8 @@ namespace ShinyBotHunter.Service
             return xRange > 0 && yRange > 0 ? "Only x or y range must be supplied, not both." : null;
         }
 
-        /// <summary>
-        /// <see cref="GetAvailableActions"/> with Headbutt and Pickup marked disabled on the encounter
-        /// actions when no party member knows Headbutt or has the Pickup ability. Both come from the
-        /// cached party read, made once per idle period, or again on the next call while the read
-        /// fails: the read is started under the gate and awaited outside it.
-        /// </summary>
+        // Headbutt and Pickup come from the cached party read, made once per idle period, or again on the next call
+        // while the read fails: the read is started under the gate and awaited outside it.
         public async Task<List<EventArgumentOptions>> GetBotActionsAsync(int pos)
         {
             var actions = GetAvailableActions(pos);
@@ -1356,8 +1231,7 @@ namespace ShinyBotHunter.Service
             {
                 actions[staticIndex] = actions[staticIndex] with { Choices = new() { ["StaticEncounter"] = StaticLocations(GetBotAt(pos)!.Profile).Select(l => l.Choice).ToArray() } };
             }
-            // Only an idle bot is offered these (Wild Encounter needs HasWildEncounters, Chained Encounter
-            // HasChainedEncounter), so the entry has a bot. It can still be closed between the two reads.
+            // Only an idle bot is offered these, so the entry has a bot. It can still be closed between the two reads.
             if (!actions.Any(a => a.Name is "Wild Encounter" or "Chained Encounter") || !slots.Entries.TryGetValue(pos, out var entry))
             {
                 return actions;
@@ -1378,8 +1252,8 @@ namespace ShinyBotHunter.Service
             PokemonState? party = await read;
             if (party is null)
             {
-                // Not kept, so the next call reads again: a bot is idle at the title screen after a
-                // launch. Only this task is dropped, never a later fill.
+                // Not kept, so the next call reads again: a bot is idle at the title screen after a launch. Only this
+                // task is dropped, never a later fill.
                 await slots.Gate.WaitAsync();
                 try
                 {
@@ -1418,11 +1292,7 @@ namespace ShinyBotHunter.Service
             }).ToList();
         }
 
-        /// <summary>
-        /// <see cref="GetPartyAsync"/> for the dashboard, which also forgets the cached party
-        /// read. A separate method because GetPartyAsync is also called under the gate, which is
-        /// not re-entrant.
-        /// </summary>
+        // Separate from GetPartyAsync, which is also called under the gate, and the gate is not re-entrant.
         public async Task<List<PartySlotInfo>> ReloadPartyAsync(int pos)
         {
             await slots.Gate.WaitAsync();
@@ -1446,9 +1316,8 @@ namespace ShinyBotHunter.Service
             {
                 return [];
             }
-            // Each field read once: a writer may replace it between two reads. Idleness is
-            // EventTask, which only the teardown clears under the gate, so a running loop is never
-            // idle whatever its stack shows mid-swap or after it pushed Complete.
+            // Each field read once: a writer may replace it between reads. Idleness is EventTask, cleared only by the
+            // teardown under the gate, so a running loop is never idle whatever its stack shows.
             GameState? gameState = botEvent.GameState;
             Task? eventTask = botEvent.EventTask;
             IBot? bot = botEvent.Bot;
@@ -1459,7 +1328,6 @@ namespace ShinyBotHunter.Service
             }
             else if(eventTask is null && bot is not null)
             {
-                // TODO continue game.
                 // A hunt's entry has no bot, and is visible idle while it starts and tears down.
                 return EventRegistry.All
                     .Where(e => !e.OwnsEmulators && e.Name != "Resume")
@@ -1481,11 +1349,9 @@ namespace ShinyBotHunter.Service
             }
         }
 
-        /// <summary>The bot at a display position, or null when nothing is running there.</summary>
         public IBot? GetBotAt(int pos)
             => slots.Entries.TryGetValue(pos, out var entry) ? entry.Bot : null;
 
-        /// <summary>True when an event currently owns the bot at this position.</summary>
         public bool HasRunningEvent(int pos)
             => slots.Entries.TryGetValue(pos, out var entry) && entry.Event is not null;
 
@@ -1495,7 +1361,6 @@ namespace ShinyBotHunter.Service
             {
                 GameState? gameState = x.Value.GameState;
                 EventState top = gameState is not null && gameState.State.TryPeek(out var peeked) ? peeked : EventState.None;
-                // A plan's entry names its current step, "Plan <name>: <step>", once the first clock read has picked one.
                 string name = x.Value.Event is PlanEvent { StepName.Length: > 0 } plan ? $"{x.Value.GetName(x.Key)}: {plan.StepName}" : x.Value.GetName(x.Key);
                 return new KeyValuePair<int, EmulatorState>(x.Key, new EmulatorState(name, top, x.Value.Bot?.GameFlavor ?? gameState?.GameFlavor ?? GameFlavor.HGSS, gameState?.SpeedLines));
             }).ToDictionary();

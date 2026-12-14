@@ -7,7 +7,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void SaveSlotIsNamedAfterTheRomCopy()
         {
-            // A save on disk should say which copy produced it, not which slot ran it.
             var context = new GameContext { SourceGameName = "Pokemon Sapphire", GameId = 3 };
 
             Assert.Equal("Pokemon Sapphire3", context.SaveSlotName);

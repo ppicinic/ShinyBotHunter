@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { runMacro, shotAll, step } from './driver'
+import { backendLog, dashboardState, runMacro, shotAll, step } from './driver'
 import { X_ADDR, Y_ADDR } from './headbutt'
-import { backendLog, MINUTE, readTile } from './static'
+import { MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelBot, cardWindow, launchHgss, milestoneDoc, milestoneMessages, NO_PATH, picker, putMilestone, seen, setAnchorHere,
   shutdown, stageCopy, startAction, startFrame, startWild, subscribe, teardown, WILD, writeRepel, type Frame
@@ -28,7 +28,7 @@ const RETURNING = /\[Navigator\] Returning to start/
 type Entry = { name: string; modality: string | null; huntable: boolean; complete: boolean; anchor: { map: number; x: number; y: number } | null; anchorSet: boolean; tree: number | null }
 const entries = async (): Promise<Entry[]> => (await picker(0)).json.milestones
 const entry = async (name: string): Promise<Entry> => (await entries()).find((e) => e.name === name)!
-const state = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.eventState
+const state = async (): Promise<string> => (await dashboardState())?.eventState
 const idleStates = ['None', 'NotStarted', 'Complete']
 const count = (pattern: RegExp): number => backendLog().filter((l) => pattern.test(l)).length
 

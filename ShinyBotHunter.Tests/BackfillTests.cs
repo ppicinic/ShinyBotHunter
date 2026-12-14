@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Tests
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
 
-        // Production's 20 phase documents as stored (read-only export, 2026-11-25), loaded as PhaseInfoService.InitAsync loads them.
+        // Production's 20 phase documents as stored (read-only export, 2026-11-25), loaded as InitAsync does.
         private static List<PhaseInfo> NormalizedProductionPhases()
         {
             var metadata = new PokemonMetadataService(null!);

@@ -19,23 +19,24 @@
 // depends on the RS profile.
 // Run lines: `npx playwright test dppt-starter-shiny` (about 7 minutes); `$env:QA_DPPT_VARIANT = "dp"` first for Diamond
 // (about 9 minutes); `$env:QA_DPPT_VARIANT = "pt-male"` for the male variant (about 5 minutes).
+import { spawnSync } from 'child_process'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emuHawkRunning, shotAll, step } from './driver'
+import { backendLog, dashboardState, discordGet, emuHawkRunning, mongo, psql, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, dpptVariant, encountersSince, failOnHuntStop, followEmulator, forceShiny, HUNTING, LEGALITY, NOT_FEMALE,
   PARK_LINE, PARKED, parseLegality, parseTimes, partyPid, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
   RESUMING, SAVED_COUNTERS, SAVED_ON, SAVED_RECORDED, saveOnDisk, SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, TIMES,
   waitHunt, type Flavor, type Starter
 } from './dppt-starter'
-import { assertLocalStores, cardWindow, config, mongo, subscribe, teardown } from './milestones'
-import { dashboardState } from './rs-wild'
+import { assertLocalStores, cardWindow, config, subscribe, teardown } from './milestones'
 import { discordMessages } from './rs-training'
-import { backendLog, MINUTE, psql, saveOf, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
-const VARIANT = dpptVariant(['pt', 'dp', 'pt-male'] as const)
+const VARIANT = dpptVariant(['pt', 'dp', 'pt-male', 'pt-cancel'] as const)
 const GAMES = {
   pt: { flavor: 'Pt' as Flavor, handle: 'Pt-Shiny', rom: 'Pt-Starter.nds', save: 'dppt.pt-briefcase', starter: 'Piplup' as Starter, male: false, timeout: 20 },
   dp: { flavor: 'DP' as Flavor, handle: 'D-Shiny', rom: 'D-Starter.nds', save: 'dppt.d-lakefront', starter: 'Turtwig' as Starter, male: false, timeout: 25 },
+  'pt-cancel': { flavor: 'Pt' as Flavor, handle: 'Pt-Shiny', rom: 'Pt-Starter.nds', save: 'dppt.pt-briefcase', starter: 'Piplup' as Starter, male: false, timeout: 12 },
   'pt-male': { flavor: 'Pt' as Flavor, handle: 'Pt-Male', rom: 'Pt-Starter.nds', save: 'dppt.pt-briefcase', starter: 'Chimchar' as Starter, male: true, timeout: 15 }
 }
 const G = GAMES[VARIANT]
@@ -48,6 +49,7 @@ const PARTY_WAIT = 5 * MINUTE
 const ATTEMPT_WAIT = 3 * MINUTE
 // The save after a shiny took 10.4 to 11.0 s from SaveGame to free to move (research doc, "The proof with the counter pair").
 const SAVE_WAIT = MINUTE
+const WAITING = /\[StarterHunt\] 1 shiny battle\(s\) waiting to be played out and resumed\.\s*$/
 
 const caught = (milestone: string, pid: string): number =>
   mongo(`db.CaughtPokemon.countDocuments({ Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(G.handle)}, 'Pokemon.PID': ${parseInt(pid, 16)} })`)
@@ -68,10 +70,7 @@ async function missedOnCard(page: Page): Promise<number> {
 
 /** The shiny log channel's embed titles (a message without one: its text) since `sinceIso` containing `text`. */
 async function discordTitles(sinceIso: string, text: string): Promise<string[]> {
-  const { discordToken, channel } = config()
-  const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=20`, { headers: { Authorization: `Bot ${discordToken}` } })
-  if (!res.ok) throw new Error(`Discord GET channel messages: HTTP ${res.status}`)
-  const messages = (await res.json()) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
+  const messages = (await discordGet(`channels/${config().channel}/messages?limit=20`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
   const found = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso))
     .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes(text))
   step(`Discord: ${found.length} titles since ${sinceIso} containing "${text}": ${JSON.stringify(found)}`)
@@ -147,7 +146,27 @@ async function parkAndResume(card: Locator, pages: Record<string, Page>, milesto
     .toBe(caughtBefore + 1)
 }
 
-test(`${VARIANT === 'pt-male' ? 'pt-starter-shiny-male' : `${VARIANT}-starter-shiny`}: a forced shiny ${G.starter} on ${COPY}`, async () => {
+async function cancelAtPark(card: Locator, pages: Record<string, Page>, milestone: string, from: number): Promise<void> {
+  expect(PARKED.exec((await waitHunt(PARKED, 1, MINUTE, from)).line)!.slice(1, 5), 'the park').toEqual([G.starter, COPY, '0', '1'])
+  await waitHunt(WAITING, 1, MINUTE, from)
+  await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is not Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
+  expect(pending(milestone), 'the parked shiny is not pending').toBe(1)
+  await shotAll('01-parked', pages)
+
+  await cancelHunt(card)
+  const log = backendLog().slice(from)
+  failOnHuntStop(log)
+  expect(log.filter((l) => WAITING.test(l)).length, 'the waiting lines').toBe(1)
+  expect(log.filter((l) => HUNTING.test(l)).length, 'the wave lines').toBe(1)
+  expect(log.filter((l) => RESUMING.test(l) || SAVED_COUNTERS.test(l)), 'a Resuming or save line').toEqual([])
+  expect([retired(), pending(milestone)], 'retired and pending after the Cancel').toEqual([0, 1])
+  expect(emuHawkRunning(), 'the parked shiny\'s EmuHawk after the Cancel').toBe(true)
+  spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+  await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs 60 s after it was asked to close', timeout: MINUTE }).toBe(false)
+}
+
+const TITLE = { pt: 'pt-starter-shiny', dp: 'dp-starter-shiny', 'pt-male': 'pt-starter-shiny-male', 'pt-cancel': 'pt-starter-shiny-cancel' }[VARIANT]
+test(`${TITLE}: a forced shiny ${G.starter} on ${COPY}`, async () => {
   test.setTimeout(G.timeout * MINUTE)
   const frame: Frame = { backend: null, app: null }
   let stopFollowing = async (): Promise<void> => undefined
@@ -201,6 +220,9 @@ test(`${VARIANT === 'pt-male' ? 'pt-starter-shiny-male' : `${VARIANT}-starter-sh
       await cancelHunt(card)
       await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs after the Cancel', timeout: MINUTE }).toBe(false)
       rows = [{ pid: forced.newPid, shiny: true }, { pid: next.pid, shiny: false }]
+    } else if (VARIANT === 'pt-cancel') {
+      await cancelAtPark(card, pages, milestone, from)
+      rows = [{ pid: forced.newPid, shiny: true }]
     } else {
       await parkAndResume(card, pages, milestone, forced.newPid, from, at)
       rows = [{ pid: forced.newPid, shiny: true }]

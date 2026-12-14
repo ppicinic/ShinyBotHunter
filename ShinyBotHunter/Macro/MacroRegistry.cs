@@ -134,7 +134,6 @@ namespace ShinyBotHunter.Macro
                 foreach (string flavorStr in flavorsRaw)
                 {
                     GameFlavor flavor;
-                    // there is no duplicate check, but it might not matter.
                     if(Enum.TryParse<GameFlavor>(flavorStr, out flavor))
                     {
                         flavors.Add(flavor);

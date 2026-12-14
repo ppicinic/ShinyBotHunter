@@ -1,5 +1,6 @@
 using Discord.Interactions;
 using Discord.WebSocket;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
@@ -18,7 +19,8 @@ namespace ShinyBotHunter.Tests
                 new InteractionService(client),
                 Options.Create(new ApplicationSettings { DiscordGuildId = 1, DiscordNewMoveChannelId = 1 }),
                 null!,
-                null!);
+                null!,
+                NullLogger<DiscordBotService>.Instance);
 
             await service.SendMessageAsync(new DiscordMessage { StringMessage = "x", GuildId = 1, ChannelId = 1 });
             await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -33,7 +35,8 @@ namespace ShinyBotHunter.Tests
                 new InteractionService(client),
                 Options.Create(new ApplicationSettings { DiscordGuildId = 1, DiscordNewMoveChannelId = 1 }),
                 null!,
-                null!);
+                null!,
+                NullLogger<DiscordBotService>.Instance);
 
             var choice = await service.SendNewMoveDecisionAndWaitAsync(
                 new PokemonData { Name = "Bulbasaur" },

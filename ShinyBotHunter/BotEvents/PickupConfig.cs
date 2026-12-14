@@ -1,16 +1,13 @@
-using System.Text.Json;
+using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// The Pickup trip's measured values (docs/research/pickup.md): the party menu's touch targets and the
-    /// stale-timeouts. Loaded at the decision, so a value can be corrected against a running game without a build.
-    /// </summary>
+    // The Pickup trip's measured values (docs/research/pickup.md), loaded at the decision so a fix needs no build.
     public class PickupConfig
     {
         public const string DefaultPath = "./Configs/Events/Pickup.json";
 
-        /// <summary>Touch targets as (x, y) on the DS bottom screen.</summary>
+        // Touch targets as (x, y) on the DS bottom screen.
         public int[] PokemonTouch { get; set; } = [];
         public int[][] SlotTouches { get; set; } = [];
         public int[] ItemTouch { get; set; } = [];
@@ -24,27 +21,12 @@ namespace ShinyBotHunter.BotEvents
 
         public static PickupConfig Load(string path)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException($"Pickup config not found at '{path}'. It holds the party menu's touch targets, none of which has a sensible default.", path);
-            }
-            var config = JsonSerializer.Deserialize<PickupConfig>(File.ReadAllText(path), new JsonSerializerOptions()
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
-            if (config is null)
-            {
-                throw new InvalidOperationException($"Pickup config at '{path}' is empty.");
-            }
+            var config = EventConfigFile.Read<PickupConfig>(path,
+                $"Pickup config not found at '{path}'. It holds the party menu's touch targets, none of which has a sensible default.");
             config.Validate(path);
             return config;
         }
 
-        /// <summary>
-        /// Fails at the decision rather than mid-trip. Only checks values the trip actually uses.
-        /// </summary>
         public void Validate(string path)
         {
             if (SlotTouches.Length != 6)

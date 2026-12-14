@@ -5,11 +5,10 @@ namespace ShinyBotHunter.Controllers
 {
     public record MacroRecordStopRequest(string? name);
 
-    /// <summary>
-    /// Dev-mode endpoints. Every action 404s unless ApplicationSettings.EnableMacroRecording is on —
-    /// hiding the dashboard tab is cosmetic, this is the actual guard.
-    /// </summary>
-    public class DevController : ApiControllerBase
+    // Every action 404s unless EnableMacroRecording is on: hiding the dashboard tab is cosmetic, this is the guard.
+    [ApiController]
+    [Route("api")]
+    public class DevController : ControllerBase
     {
         private readonly MacroRecordingService macroRecordingService;
         private readonly LocationService locationService;
@@ -20,23 +19,12 @@ namespace ShinyBotHunter.Controllers
             this.locationService = locationService;
         }
 
-        // -- Location readout ------------------------------------------------------
-        // Independent of macro recording: this reads over the memory server, so it keeps working
-        // during a recording or while a bot event is running.
-
         [HttpGet("dev/location/{pos}")]
         public async Task<ActionResult<LocationInfo>> GetLocation(int pos)
         {
             if (!locationService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await locationService.GetLocationAsync(pos));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await locationService.GetLocationAsync(pos));
         }
 
         [HttpPost("dev/macroRecord/start/{pos}")]
@@ -44,15 +32,8 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                await macroRecordingService.StartAsync(pos, ct);
-                return Ok();
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            await macroRecordingService.StartAsync(pos, ct);
+            return Ok();
         }
 
         [HttpPost("dev/macroRecord/stop/{pos}")]
@@ -61,14 +42,7 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await macroRecordingService.StopAsync(pos, request?.name ?? "RecordedMacro", ct));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await macroRecordingService.StopAsync(pos, request?.name ?? "RecordedMacro", ct));
         }
 
         [HttpGet("dev/macroRecord/status/{pos}")]
@@ -76,14 +50,7 @@ namespace ShinyBotHunter.Controllers
         {
             if (!macroRecordingService.Enabled) return NotFound();
 
-            try
-            {
-                return Ok(await macroRecordingService.GetStatusAsync(pos, ct));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(await macroRecordingService.GetStatusAsync(pos, ct));
         }
     }
 }

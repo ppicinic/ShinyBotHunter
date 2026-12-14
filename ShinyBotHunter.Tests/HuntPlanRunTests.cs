@@ -9,7 +9,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
@@ -17,7 +16,7 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // A saved plan's run (R6b) through PlanEvent's seam: each step's hunt is a scripted function in place of an orchestrator,
+    // A saved plan's run through PlanEvent's seam: each step's hunt is a scripted function, not an orchestrator,
     // which resolves services that open a database. The clock is the real HGSS read over the fake bot's chain blocks.
     public class HuntPlanRunTests
     {
@@ -25,7 +24,6 @@ namespace ShinyBotHunter.Tests
         private const string PlanName = "Johto nights";
         private const string Route30 = "1-4 Route 30", Route32 = "2-1 Route 32";
 
-        // A Morning rule that flees on Route 30, and a default that trains to 30 with Pickup on Route 32; both have an anchor.
         private static readonly EventLeg MorningLeg = new(new ShinyTarget(), Route30, new EncounterParams(EncounterType.Run, 2, 0), TrainType.None, null, null);
         private static readonly EventLeg DefaultLeg = new(new ShinyTarget(), Route32, new EncounterParams(EncounterType.Run, 0, 2), TrainType.Standard, 30, null, Pickup: true);
         private static readonly MilestoneAnchor MorningAnchor = new(new Anchor(29, 10, 20, 0, 2), Direction.None);
@@ -33,7 +31,6 @@ namespace ShinyBotHunter.Tests
 
         private static NewEventArguments Wild(string milestone) => new() { EventName = "Wild Encounter", PhaseName = milestone };
 
-        // The plan and its steps as Start resolves them; the bodies are the plan's own, so the run tells steps apart by them.
         private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) MorningOn30(bool endWhenComplete = false)
         {
             NewEventArguments morning = Wild(Route30), @default = Wild(Route32);
@@ -41,7 +38,6 @@ namespace ShinyBotHunter.Tests
             return (plan, [(morning, Route30, MorningLeg, MorningAnchor, null), (@default, Route32, DefaultLeg, DefaultAnchor, null)]);
         }
 
-        // Night is Wait; any other time is the default.
         private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) WaitAtNight()
         {
             NewEventArguments wait = new() { EventName = Plan.Wait }, @default = Wild(Route32);
@@ -49,7 +45,7 @@ namespace ShinyBotHunter.Tests
             return (plan, [(wait, Plan.Wait, null, null, null), (@default, Route32, DefaultLeg, DefaultAnchor, null)]);
         }
 
-        // The clock reads Thursday at the scripted hours in order, the last one repeating; each read is counted.
+        // The clock reads Thursday at the scripted hours in order, the last one repeating.
         private sealed class Clock(params int[] hours)
         {
             public List<int> Hours { get; } = [.. hours];
@@ -72,7 +68,7 @@ namespace ShinyBotHunter.Tests
             return bot;
         }
 
-        // An AdminService from its test constructor with a follows-the-hunt card on the bot's file, so each follow is one push.
+        // A follows-the-hunt card on the bot's file, so each follow is one push.
         private static async Task<(IServiceProvider Provider, List<DashboardConfig> Pushes)> ProviderAsync()
         {
             List<DashboardConfig> pushes = [];
@@ -80,19 +76,17 @@ namespace ShinyBotHunter.Tests
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
             await admin.SubscribeGamePhaseAsync("HGSS", "none yet", "fake.nds", followsHunt: true);
             pushes.Clear();
-            return (new ServiceCollection().AddSingleton(admin).BuildServiceProvider(), pushes);
+            return (new ServiceCollection().AddLogging().AddSingleton(admin).BuildServiceProvider(), pushes);
         }
 
         private static string[] Follows(List<DashboardConfig> pushes) => [.. pushes.Select(c => c.GamePhases.Single(p => p.followsHunt).phase)];
 
-        // What a step's hunt saw when it first ran.
         private sealed record Entry(EventLeg Leg, MilestoneAnchor? Anchor, TrainType TrainType, int? TargetLevel, bool Pickup, bool TrainingComplete,
             BattleMode OriginalBattleMode, BattleMode BattleMode, int StartMapId, int StartX, int StartY, EventState[] Stack, string Milestone);
 
         private delegate EventState Step(EventLeg leg, Func<GameState, bool> endsHere, GameState state, int call);
 
-        // The seam's hunt: each hunt made is recorded with what it saw on its first run; every run calls the script with the
-        // hunt's leg, the plan's hook and that hunt's call number, and leaves the script's state on top, as a hunt returns.
+        // Records what each hunt saw on its first run; each run leaves the script's state on top, as a hunt returns.
         private static Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> Hunt(List<Entry> made, Step step)
             => (leg, anchor, endsHere) =>
             {
@@ -110,8 +104,7 @@ namespace ShinyBotHunter.Tests
                 };
             };
 
-        // A decision of the hunt on the clock at this hour: the hook is asked as the real decision asks it, and a true ends the
-        // hunt with Complete.
+        // The hook is asked as the real decision asks it; a true ends the hunt with Complete.
         private static EventState DecideAt(GameState state, Func<GameState, bool> endsHere, int hour, EventState otherwise, int weekday = 4)
         {
             state.RatesSeen = new RateInputs(weekday, hour, null, null, 0, 12, false);
@@ -125,13 +118,10 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        // What a static step's egg saw when it first ran.
         private sealed record EggEntry(StaticLocation Location, string Milestone, string StateMilestone, PersistPokemonData? TargetPokemon, EventState[] Stack);
 
         private delegate EventState EggStep(Func<DayOfWeek, int, bool> endsAt, GameState state, int call);
 
-        // The seam's egg, as Hunt: each egg made is recorded with what it saw on its first run; every run calls the script with
-        // the plan's hook and that egg's call number, and leaves the script's state on top.
         private static Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> Egg(List<EggEntry> made, EggStep step)
             => (location, milestone, endsAt) =>
             {
@@ -178,7 +168,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, clock.Reads);
         }
 
-        // Acceptance: the flee step's decision at 10:00 ends its hunt, and the default's hunt starts training with Pickup.
         [Fact]
         public async Task Switch_FleeToTrainWithPickup_AtTheBoundary()
         {
@@ -194,7 +183,7 @@ namespace ShinyBotHunter.Tests
                 {
                     return DecideAt(s, endsHere, 10, EventState.Waiting);
                 }
-                // Asked at 9h and parked: the Morning step was switched away from, not done, so the plan would pick it again.
+                // Asked at 9h: the Morning step was switched away from, not done, so the plan would pick it again.
                 morningPickedAgain = DecideAt(s, endsHere, 9, EventState.Waiting) == EventState.Complete;
                 return EventState.Waiting;
             }));
@@ -228,7 +217,6 @@ namespace ShinyBotHunter.Tests
             Assert.Single(made);
         }
 
-        // Acceptance (default 8): a step whose hunt ended on its own is skipped for the rest of the run.
         [Fact]
         public async Task CompleteStep_IsSkipped()
         {
@@ -247,7 +235,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.Waiting, defaultDecided);
         }
 
-        // Default 8: returning to a training step is a new hunt with the step's own target level, not a done step.
         [Fact]
         public async Task TrainingStep_ReturnedTo_KeepsItsTargetLevel()
         {
@@ -274,8 +261,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((30, false), (made[2].TargetLevel, made[2].TrainingComplete));
         }
 
-        // Acceptance (no switch mid-battle): a hunt parked in Waiting is not ended though the clock has crossed the boundary;
-        // Resume carries on the same hunt, and the switch comes only at its decision.
+        // Resume carries on the same hunt; the switch comes only at its decision.
         [Fact]
         public async Task ClockCrossesTheBoundaryMidBattle_HuntIsNotEnded()
         {
@@ -291,7 +277,7 @@ namespace ShinyBotHunter.Tests
                     return EventState.Waiting;
                 }
                 morningCalls = call;
-                // The first run parks in a battle's trainer stop with the clock already at 10h; the resumed run reaches its decision.
+                // The first run parks in a trainer stop at 10h; the resumed run reaches its decision.
                 return call == 1 ? EventState.Waiting : DecideAt(s, endsHere, 10, EventState.Waiting);
             }));
 
@@ -309,7 +295,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([MorningLeg, DefaultLeg], made.Select(m => m.Leg));
         }
 
-        // Rule 16: Wait presses nothing, and ends when the clock picks a step.
         [Fact]
         public async Task Wait_PressesNothing_EndsWhenTheClockPicksAStep()
         {
@@ -374,7 +359,6 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(made);
         }
 
-        // Default 9: with endWhenComplete, the plan ends once every shiny-hunt step's hunt has ended on its own.
         [Fact]
         public async Task EndWhenComplete_EveryShinyStepDone_EndsThePlan()
         {
@@ -390,7 +374,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Complete], state.State);
         }
 
-        // Default 9: without it, nothing open is a Wait, which reads the clock again until cancelled.
+        // Without endWhenComplete, nothing open is a Wait, which reads the clock again until cancelled.
         [Fact]
         public async Task EndWhenComplete_False_NothingOpen_Waits()
         {
@@ -408,8 +392,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Plan.Wait, plan.StepName);
         }
 
-        // Default 7: a step's Start refusal is re-thrown with the step's label and its own type, so it stays a 400. Plan Start
-        // itself loads the plan from Mongo, so it is not driven here.
+        // A step's refusal keeps its own type, so it stays a 400.
+        // Plan Start itself loads the plan from Mongo, so it is not driven here.
         [Fact]
         public async Task StartPlan_StepRefusal_NamesTheStepAndKeepsItsType()
         {
@@ -428,11 +412,9 @@ namespace ShinyBotHunter.Tests
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
         private static readonly StaticLocation Primo = BotService.StaticLocationFor(HgssData, "Slugma (Primo's egg)");
 
-        // A static step as plan Start builds it: the walk leg and the location's anchor.
         private static readonly EventLeg SlugmaWalk = new(new ShinyTarget(), Slugma, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
         private static readonly MilestoneAnchor PrimoAnchor = new(Primo.Anchor, Primo.Facing);
 
-        // A Night rule of Slugma's egg; the default hunts Route 32.
         private static (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) SlugmaAtNight(bool endWhenComplete = false)
         {
             NewEventArguments night = new() { EventName = "Static Encounter", PhaseName = Slugma, StaticEncounter = Primo.Choice }, @default = Wild(Route32);
@@ -442,7 +424,6 @@ namespace ShinyBotHunter.Tests
 
         private static PersistPokemonData Shiny() => new() { PokemonData = new PokemonData { PID = 0x00010001 }, Phase = Slugma, GameFileName = "fake.nds" };
 
-        // FR-27: the step is applied first, walks to Primo's anchor through the wild walk, and only then runs the egg.
         [Fact]
         public async Task StaticStep_WalksThroughTheLegToTheAnchor_ThenRunsTheEgg()
         {
@@ -478,8 +459,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Slugma, stepAtTheEgg);
         }
 
-        // A shiny met on the walk parks the plan for the catch; Resume carries on the same walk, and the egg starts with no
-        // TargetPokemon, which it would read as its own unsaved shiny and only save.
+        // The egg must start with no TargetPokemon: it would read one as its own unsaved shiny and only save.
         [Fact]
         public async Task StaticStep_WalkParkedOnAShiny_ResumeCarriesOnTheWalk_ThenTheEggStartsWithNoTarget()
         {
@@ -516,8 +496,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Slugma], Follows(pushes));
         }
 
-        // FR-28 and D3b's Resume: the egg parked (a full party, or its own shiny's save); Resume goes to the egg, not the walk,
-        // and the egg's own TargetPokemon is kept for it.
+        // The egg parks on a full party or its own shiny's save; on Resume its own TargetPokemon is kept for it.
         [Fact]
         public async Task StaticStep_EggParked_ResumeGoesToTheEggNotTheWalk()
         {
@@ -551,8 +530,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Slugma], Follows(pushes));
         }
 
-        // FR-29 and FR-31: the egg's hook after a reset picks the default; the step is left, not done, and the next night begins
-        // it again with a new walk and a new egg.
+        // At 4h the egg's hook picks the default; the next night begins the step again with a new walk and a new egg.
         [Fact]
         public async Task StaticStep_LeftAtTheHook_IsNotDone_AndBeginsAgain()
         {
@@ -600,7 +578,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Slugma, plan.StepName);
         }
 
-        // FR-31: a step whose shiny hatched is done; at night the plan goes on with the default.
         [Fact]
         public async Task StaticStep_ShinyComplete_IsDone()
         {
@@ -618,7 +595,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Route32, plan.StepName);
         }
 
-        // FR-32: a step complete on the file at Start is done from the start and never begun.
         [Fact]
         public async Task StaticStep_CompleteAtStart_IsNeverBegun()
         {
@@ -636,7 +612,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([DefaultLeg], made.Select(m => m.Leg));
         }
 
-        // FR-33: a static step counts as a shiny hunt for endWhenComplete.
         [Fact]
         public async Task EndWhenComplete_CountsAStaticStep()
         {
@@ -655,7 +630,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Complete], state.State);
         }
 
-        // FR-32 with FR-33: every shiny step done at Start ends the plan before the clock is read or anything is made.
         [Fact]
         public async Task EndWhenComplete_EveryShinyStepDoneAtStart_EndsBeforeAnyStep()
         {
@@ -677,7 +651,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Complete], state.State);
         }
 
-        // FR-26: an unknown choice is refused at plan Start with the step's label, as Static Encounter's Start refuses it.
         [Fact]
         public async Task StaticLocationFor_UnknownChoice_RefusedWithTheStepsLabel()
         {

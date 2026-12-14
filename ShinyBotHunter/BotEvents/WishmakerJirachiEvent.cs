@@ -1,23 +1,14 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators.Dolphin;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// Hunts the Colosseum Bonus Disc Wishmaker Jirachi on the operator's own Ruby or Sapphire save.
-    ///
-    /// One cycle continues the save in BizHawk, plays a random while, saves in-game until the first
-    /// block holds the new save, and closes; then Dolphin boots the disc with a copy of that save on
-    /// its integrated GBA, and the disc writes the Jirachi into the copy. EmuHawk then opens the copy,
-    /// shows the Jirachi at its summary screen, and reads it from RAM. The Jirachi is a function of
-    /// the save, so each cycle's PID is checked against the one the save predicts. The bot never
-    /// writes save bytes: the hunt save changes only by the game saving.
-    /// </summary>
+    // The Jirachi is a function of the save, so each cycle's PID is checked against the one the save predicts. The bot
+    // never writes save bytes: the hunt save changes only by the game saving.
     public class WishmakerJirachiEvent : AbstractBotEvent<PokemonData?>
     {
         private const string ResultSuffix = "-WISHMKR";
@@ -44,28 +35,23 @@ namespace ShinyBotHunter.BotEvents
         private const int OpenStartMenuAttempts = 12;
         // A cursor press shows in the cursor byte within a few frames; 1 s is the margin.
         private const int CursorProbeMs = 1000;
-        // FR-9: flush and read the SaveRAM once a second.
         private const int SavePollMs = 1000;
-        // NFR-1: a cycle completes in under 300 s.
         private const int CycleWarnMs = 300000;
         // pokeruby's MENU_ACTION order: POKéMON is 1, as SAVE is 5.
         private const int PokemonMenuActionId = 1;
-        // FR-17: how long the summary stays on view before the RAM read.
+        // How long the summary stays on view before the RAM read.
         private const int SummaryDisplayMs = 3000;
-        // Observed live on rs.qa-jirachi (#188): held presses and the waits after each, as the save's.
+        // Observed live on rs.qa-jirachi, with the three pairs below: held presses and their waits, as the save's.
         private const string OpenPartyMacro = "H.A.4;W.10";
         private const int OpenPartyMs = 2000;
-        // Observed live on rs.qa-jirachi (#188).
         private const string PartyDownMacro = "H.Down.4;W.8";
         private const int PartyDownMs = 500;
-        // Observed live on rs.qa-jirachi (#188).
         private const string OpenSlotMenuMacro = "H.A.4;W.10";
         private const int OpenSlotMenuMs = 1000;
-        // Observed live on rs.qa-jirachi (#188).
         private const string OpenSummaryMacro = "H.A.4;W.10";
         private const int OpenSummaryMs = 2000;
-        // Observed live on rs.qa-jirachi (#188): four B, from the summary to the slot menu, the party
-        // list, the start menu and the field; the longer waits cover the two screen fades.
+        // Observed live on rs.qa-jirachi: four B, from the summary to the slot menu, the party list, the start menu
+        // and the field; the longer waits cover the two screen fades.
         private const string CloseToFieldMacro = "H.B.4;W.60;H.B.4;W.30;H.B.4;W.90;H.B.4;W.30";
         private const int CloseToFieldMs = 1000;
         private const ushort JirachiSpecies = 385;
@@ -81,6 +67,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly PokemonStateReader reader;
         private readonly ApplicationSettings settings;
         private readonly (string HuntSave, string ResultSave, string HuntRom, string ResultRom) paths;
+        private readonly ILogger<WishmakerJirachiEvent> logger;
 
         public WishmakerJirachiEvent(string gameName, string phaseName, string extension, int position,
             WishmakerJirachiConfig config, IServiceProvider provider)
@@ -95,6 +82,7 @@ namespace ShinyBotHunter.BotEvents
             startMenu = provider.GetRequiredService<RsStartMenuService>();
             reader = provider.GetRequiredService<PokemonStateReader>();
             settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
+            logger = provider.GetRequiredService<ILogger<WishmakerJirachiEvent>>();
 
             paths = PathsFor(settings.ROMBaseDirectory, settings.BizHawkBaseDirectory, gameName, extension);
             // Runs in BotService's Start, so each refusal comes back as a 400 before anything launches.
@@ -110,7 +98,7 @@ namespace ShinyBotHunter.BotEvents
             if (!File.Exists(backup))
             {
                 File.Copy(paths.HuntSave, backup);
-                Console.WriteLine($"[Wishmaker] Backed up the hunt save to {backup}.");
+                logger.LogInformation("[Wishmaker] Backed up the hunt save to {Backup}.", backup);
             }
             if (!File.Exists(paths.ResultRom))
             {
@@ -128,7 +116,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>One cycle: the BizHawk half, the disc, and the checked, logged result (FR-17).</summary>
         private async Task<PokemonData> CycleAsync(GameState state, CancellationToken ct)
         {
             DateTime started = DateTime.UtcNow;
@@ -139,7 +126,7 @@ namespace ShinyBotHunter.BotEvents
             byte[] preDisc = File.ReadAllBytes(paths.HuntSave);
             ushort seed = Gen3SaveFile.ReadWishmakerSeed(preDisc);
             uint predicted = Gen3SaveFile.PredictWishmakerPid(seed);
-            Console.WriteLine($"[Wishmaker] Seed {seed:X4} predicts PID {predicted:X8}.");
+            logger.LogInformation("[Wishmaker] Seed {Seed:X4} predicts PID {Predicted:X8}.", seed, predicted);
 
             await RunDiscAsync(ct);
             ct.ThrowIfCancellationRequested();
@@ -149,16 +136,12 @@ namespace ShinyBotHunter.BotEvents
             double elapsedMs = (DateTime.UtcNow - started).TotalMilliseconds;
             if (elapsedMs > CycleWarnMs)
             {
-                Console.WriteLine($"[Wishmaker] Cycle took {elapsedMs / 1000:0} s, over the {CycleWarnMs / 1000} s budget.");
+                logger.LogInformation("[Wishmaker] Cycle took {Seconds:0} s, over the {Budget} s budget.", elapsedMs / 1000, CycleWarnMs / 1000);
             }
             return jirachi;
         }
 
-        /// <summary>
-        /// The BizHawk half: continue, confirm the field, play, save until the first block is new
-        /// (FR-8 to FR-10), then flush and close (FR-11). Disposing the bot flushes and closes it, on
-        /// success and on failure alike.
-        /// </summary>
+        // Disposing the bot flushes and closes it, on success and on failure alike.
         private async Task PlayAndSaveAsync(CancellationToken ct)
         {
             byte[] before = File.ReadAllBytes(paths.HuntSave);
@@ -174,11 +157,11 @@ namespace ShinyBotHunter.BotEvents
 
                 await Task.Delay(Random.Shared.Next(config.MinPlayMs, config.MaxPlayMs + 1), ct);
 
-                // Never cancelled: a cancel lands after the save, never mid-write (FR-19).
+                // Never cancelled: a cancel lands after the save, never mid-write.
                 byte[] after = await SaveAsync(bot, pointers, previousMax);
                 if (!FirstBlockAdvanced(before, after))
                 {
-                    Console.WriteLine("[Wishmaker] The save landed in the second block; saving again.");
+                    logger.LogWarning("[Wishmaker] The save landed in the second block; saving again.");
                     await SaveAsync(bot, pointers, MaxLiveCounter(after));
                 }
             }
@@ -199,7 +182,7 @@ namespace ShinyBotHunter.BotEvents
                     await bot.ReadUShortAsync(pointers.Anchor);
                     return;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                 {
                     lastProblem = ex.Message;
                 }
@@ -209,10 +192,8 @@ namespace ShinyBotHunter.BotEvents
                 $"EmuHawk for {gameName} was not responding {config.LaunchReadyTimeoutMs} ms after launch ({lastProblem}).");
         }
 
-        /// <summary>
-        /// FR-8: the field is confirmed by the start menu opening with SAVE in it, then closed with B.
-        /// Until then A, never B: B at the CONTINUE menu goes back to the title.
-        /// </summary>
+        // The field is confirmed by the start menu opening with SAVE in it, then closed with B. Until then A, never B:
+        // B at the CONTINUE menu goes back to the title.
         private async Task ReachFieldAsync(IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro));
@@ -229,7 +210,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     bot.RunMacroString("T.B");
                     await bot.WaitForMacroAsync(ct);
-                    Console.WriteLine($"[Wishmaker] in the field after {attempt} check(s).");
+                    logger.LogInformation("[Wishmaker] in the field after {Attempt} check(s).", attempt);
                     return;
                 }
                 bot.RunMacroString("T.A");
@@ -239,10 +220,6 @@ namespace ShinyBotHunter.BotEvents
                 $"Not in the field after {FieldCheckAttempts} start-menu checks; last start menu {lastMenu}.");
         }
 
-        /// <summary>
-        /// FR-9: one in-game save, then the SaveRAM is flushed and read once a second until a whole
-        /// block carries counters above <paramref name="previousMax"/>. Returns that save.
-        /// </summary>
         private async Task<byte[]> SaveAsync(IBot bot, Service.Pointers.RsPointerService pointers, uint previousMax)
         {
             // Closes a text box first: the menu bytes keep their last values while one is open.
@@ -273,13 +250,13 @@ namespace ShinyBotHunter.BotEvents
                 catch (IOException ex)
                 {
                     lastSeen = ex.Message;
-                    Console.WriteLine($"[Wishmaker] Save poll: read failed mid-write ({ex.Message}).");
+                    logger.LogWarning(ex, "[Wishmaker] Save poll: read failed mid-write.");
                 }
 
                 if (save is not null && save.Length < FlashSize)
                 {
                     lastSeen = $"a {save.Length}-byte file";
-                    Console.WriteLine($"[Wishmaker] Save poll: skipped {lastSeen}, mid-write.");
+                    logger.LogInformation("[Wishmaker] Save poll: skipped {LastSeen}, mid-write.", lastSeen);
                 }
                 else if (save is not null)
                 {
@@ -303,15 +280,11 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>
-        /// Opens the start menu and proves it live by moving its cursor; returns the menu as read
-        /// after the probe. B closes a menu that did not prove live before the next Start press.
-        /// </summary>
         private async Task<RsStartMenuService.MenuState> OpenLiveStartMenuAsync(
             IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
         {
-            // The menu bytes also keep their last values after the menu closes, so a Start press the
-            // game ate still reads as "open with SAVE". Only a cursor that moves proves the menu live.
+            // The menu bytes keep their last values after the menu closes, so a Start press the game ate still reads
+            // as "open with SAVE". Only a cursor that moves proves the menu live.
             RsStartMenuService.MenuState menu = await startMenu.ReadAsync(bot, pointers);
             bool live = false;
             for (int attempt = 1; attempt <= OpenStartMenuAttempts && !live; attempt++)
@@ -351,10 +324,7 @@ namespace ShinyBotHunter.BotEvents
             return menu;
         }
 
-        /// <summary>
-        /// One verified press at a time, as <see cref="StarterHuntEvent"/> does: a swallowed press
-        /// costs a retry instead of A on the wrong entry.
-        /// </summary>
+        // One press at a time, each read back: a swallowed press costs a retry instead of A on the wrong entry.
         private async Task MoveCursorToAsync(IBot bot, Service.Pointers.RsPointerService pointers, int target)
         {
             const int MaxPresses = 24;
@@ -375,7 +345,6 @@ namespace ShinyBotHunter.BotEvents
                 $"({final.Describe()}). Refusing to press A on whatever is highlighted.");
         }
 
-        /// <summary>Polls up to <see cref="FieldCheckMs"/> for the start menu; returns the last read either way.</summary>
         private async Task<RsStartMenuService.MenuState> WaitForStartMenuAsync(
             IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
         {
@@ -392,10 +361,6 @@ namespace ShinyBotHunter.BotEvents
         private bool IsOpenWithSave(RsStartMenuService.MenuState menu) =>
             menu.Count is >= 1 and <= 10 && menu.IndexOf(config.SaveMenuActionId) >= 0;
 
-        /// <summary>
-        /// The Dolphin half (FR-12 to FR-16): the disc gets a copy of the hunt save, and the save it
-        /// writes back is copied to the result SaveRAM before Dolphin and the pad close.
-        /// </summary>
         private async Task RunDiscAsync(CancellationToken ct)
         {
             // Created first, so it is listening when Dolphin's DSU client looks for it.
@@ -412,17 +377,14 @@ namespace ShinyBotHunter.BotEvents
                 config.DiscMenuTimeoutMs / BonusDisc.PlayIntervalMs,
                 config.DiscPromptTimeoutMs / BonusDisc.PromptIntervalMs,
                 TimeSpan.FromMilliseconds(config.TransferTimeoutMs),
+                logger,
                 ct);
 
             File.Copy(launcher.GbaSavePath, paths.ResultSave, overwrite: true);
         }
 
-        /// <summary>
-        /// FR-17: EmuHawk on the result continues, opens POKéMON, the last party member and SUMMARY,
-        /// holds the summary on view, and only then reads the party from RAM, checks it against the
-        /// prediction and logs it. Not shiny: B back to the field. Shiny: parks on this EmuHawk (FR-18).
-        /// The bot is disposed on every way out, the park's Cancel included.
-        /// </summary>
+        // The party is read from RAM only once the summary has been on view. A shiny parks on this EmuHawk; the bot is
+        // disposed on every way out, the park's Cancel included.
         private async Task<PokemonData> ShowAndReadResultAsync(GameState state, ushort seed, uint predicted, CancellationToken ct)
         {
             // The header stays the original's: the suffixed ROM is a byte copy of it.
@@ -448,7 +410,7 @@ namespace ShinyBotHunter.BotEvents
                 }
                 await PressAsync(bot, OpenSlotMenuMacro, OpenSlotMenuMs, ct);
                 await PressAsync(bot, OpenSummaryMacro, OpenSummaryMs, ct);
-                Console.WriteLine("[Wishmaker] summary on view");
+                logger.LogInformation("[Wishmaker] summary on view");
                 await Task.Delay(SummaryDisplayMs, ct);
 
                 PokemonState party = await reader.GetPartyState(bot);
@@ -465,7 +427,7 @@ namespace ShinyBotHunter.BotEvents
                         $"Jirachi PID {jirachi.PID:X8} is not the {predicted:X8} that seed {seed:X4} predicts: " +
                         "the disc read a different save than the hunt wrote. Stopping.");
                 }
-                Console.WriteLine($"[Wishmaker] predicted {predicted:X8} got {jirachi.PID:X8}{(jirachi.IsShiny ? " SHINY" : "")}");
+                logger.LogInformation("[Wishmaker] predicted {Predicted:X8} got {Pid:X8}{Shiny}", predicted, jirachi.PID, jirachi.IsShiny ? " SHINY" : "");
 
                 await persistence.AddEncounterAsync(new PersistPokemonData
                 {
@@ -489,7 +451,6 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>One held press and the wait after it, as the save's presses run.</summary>
         private static async Task PressAsync(IBot bot, string macro, int waitMs, CancellationToken ct)
         {
             bot.RunMacroString(macro);
@@ -497,10 +458,7 @@ namespace ShinyBotHunter.BotEvents
             await Task.Delay(waitMs, ct);
         }
 
-        /// <summary>
-        /// FR-18: record and announce the catch, leave the EmuHawk of FR-17 at the summary for the
-        /// operator, and park in Waiting until Cancel, which closes that EmuHawk.
-        /// </summary>
+        // Leaves the EmuHawk at the summary for the operator and parks in Waiting until Cancel, which closes it.
         private async Task ParkShinyAsync(GameState state, PokemonData jirachi, CancellationToken ct)
         {
             var caught = new PersistPokemonData
@@ -516,23 +474,19 @@ namespace ShinyBotHunter.BotEvents
 
             state.TargetPokemon = caught;
             state.State.Push(EventState.Waiting);
-            Console.WriteLine(
-                $"[Wishmaker] SHINY Jirachi PID {jirachi.PID:X8} in {paths.ResultSave}, open in EmuHawk at its summary. Cancel to close it.");
+            logger.LogInformation(
+                "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", jirachi.PID, paths.ResultSave);
             await Task.Delay(Timeout.Infinite, ct);
         }
 
         private static uint MaxLiveCounter(byte[] save) =>
             Gen3SaveFile.ReadSections(save, Gen3SaveFile.LiveBlockOffset(save)!.Value).Max(s => s.Counter);
 
-        /// <summary>Both blocks' section counters for a timeout message; x marks a bad checksum.</summary>
         private static string Counters(byte[] save) =>
             string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
                 $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
 
-        /// <summary>
-        /// The hunt save and ROM, and the suffixed pair that holds the result (FR-11b). The fork names
-        /// SaveRAM after the ROM file, so EmuHawk on the suffixed ROM opens the result and never the hunt save.
-        /// </summary>
+        // The fork names SaveRAM after the ROM file, so EmuHawk on the suffixed ROM opens the result, not the hunt's.
         internal static (string HuntSave, string ResultSave, string HuntRom, string ResultRom) PathsFor(
             string romDirectory, string bizHawkDirectory, string gameName, string extension)
         {
@@ -544,7 +498,7 @@ namespace ShinyBotHunter.BotEvents
                 $"{romDirectory}{gameName}{ResultSuffix}{extension}");
         }
 
-        /// <summary>The FR-5 refusals, one sentence each, in the order the operator would fix them.</summary>
+        // One sentence each, in the order the operator would fix them.
         internal static void CheckSetup(string huntSave, string dolphinExe, string biosPath, string isoPath)
         {
             if (!File.Exists(huntSave))
@@ -588,10 +542,8 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        /// <summary>
-        /// Whether the block at 0x0000 holds a newer save than before (FR-9). The disc seeds Jirachi
-        /// from that block, so a save that landed only in the second block would repeat the last Jirachi.
-        /// </summary>
+        // The disc seeds Jirachi from the block at 0x0000, so a save that landed only in the second block would repeat
+        // the last Jirachi.
         internal static bool FirstBlockAdvanced(byte[] before, byte[] after)
         {
             return Gen3SaveFile.ReadSections(after, 0).Max(s => s.Counter) > Gen3SaveFile.ReadSections(before, 0).Max(s => s.Counter);

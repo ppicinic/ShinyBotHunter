@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Controllers;
-using ShinyBotHunter.Context;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
@@ -16,10 +19,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Headbutt is offered only when a party member knows it (FR-3). The party blocks are four
-    /// little-endian move ids, which the stub parser reads back as Move1 to Move4.
-    /// </summary>
+    // The party blocks are four little-endian move ids, which the stub parser reads back as Move1 to Move4.
     public class HeadbuttAvailabilityTests
     {
         private sealed class MovesParser : IPokemonParser
@@ -68,11 +68,11 @@ namespace ShinyBotHunter.Tests
             // A start moves the follows-the-hunt card, so the provider needs an AdminService; nothing here watches it.
             var admin = new AdminService(_ => Task.CompletedTask, () => Task.FromResult<(DashboardConfig Config, Appearance? Appearance)?>(null),
                 () => Task.FromResult<DashboardConfig?>(null), _ => Task.CompletedTask, () => Task.FromResult<Appearance?>(null), _ => Task.CompletedTask, NullLogger.Instance);
-            // A start releases held phase counts, so the provider needs a PokemonPersistenceService; with no cache loaded it does nothing.
+            // A start releases held phase counts: the provider needs a PokemonPersistenceService, idle with no cache.
             var persistence = new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance);
-            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
+            var provider = new ServiceCollection().AddLogging().AddSingleton<PokemonStateReader>().AddSingleton(admin).AddSingleton(persistence).BuildServiceProvider();
             // A ROM directory never scanned: no game file has a version, so no phase name is a generated milestone.
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile));
+            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
             FakeBot bot = factory.Bots[0];
             bot.PartyBlocks = party;
@@ -109,7 +109,7 @@ namespace ShinyBotHunter.Tests
         public async Task PartyReadThatThrows_GivesTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);
-            bot.PartyReadError = new TimeoutException("party read timed out");
+            bot.PartyReadError = new PartyReadUnavailableException("No party passed validation.");
 
             var actions = await service.GetBotActionsAsync(0);
 
@@ -148,13 +148,13 @@ namespace ShinyBotHunter.Tests
         public async Task EventStartAndEnd_ClearTheAnswer()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask);
-            var state = new GameState();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state, PartyRead = Task.FromResult<PokemonState?>(new PokemonState()) };
             slots.Entries[0] = entry;
 
             await slots.Gate.WaitAsync();
-            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", removeWhenDone: false);
+            runner.StartEvent(0, entry, new ThrowingEvent(), state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
             Assert.Null(entry.PartyRead);
             entry.PartyRead = Task.FromResult<PokemonState?>(new PokemonState());
             Task running = entry.EventTask!;
@@ -237,11 +237,9 @@ namespace ShinyBotHunter.Tests
             bot.PartyBlocks = WithoutHeadbutt;
             var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NoHeadbutt, content.Content);
+            Assert.Equal(NoHeadbutt, ex.Message);
             Assert.Equal(2, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -262,11 +260,9 @@ namespace ShinyBotHunter.Tests
                 ],
             };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NoHeadbutt, content.Content);
+            Assert.Equal(NoHeadbutt, ex.Message);
             Assert.Equal(2, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -292,11 +288,9 @@ namespace ShinyBotHunter.Tests
         {
             var (service, bot) = await LaunchAsync(WithBoth);
 
-            var result = await new BotController(service).StartAction(0, WildPickup(TrainType.None));
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, WildPickup(TrainType.None)));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NeedsTrainMode, content.Content);
+            Assert.Equal(NeedsTrainMode, ex.Message);
             Assert.Equal(0, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -306,11 +300,9 @@ namespace ShinyBotHunter.Tests
         {
             var (service, bot) = await LaunchAsync(WithBoth);
 
-            var result = await new BotController(service).StartAction(0, ChainedPickup(TrainType.None, EncounterType.Headbutt));
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, ChainedPickup(TrainType.None, EncounterType.Headbutt)));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NeedsTrainMode, content.Content);
+            Assert.Equal(NeedsTrainMode, ex.Message);
             Assert.Equal(0, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -322,11 +314,9 @@ namespace ShinyBotHunter.Tests
             await service.GetBotActionsAsync(0);
             bot.PartyBlocks = WithHeadbutt;
 
-            var result = await new BotController(service).StartAction(0, WildPickup(TrainType.Standard));
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, WildPickup(TrainType.Standard)));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NoPickup, content.Content);
+            Assert.Equal(NoPickup, ex.Message);
             Assert.Equal(2, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -338,11 +328,9 @@ namespace ShinyBotHunter.Tests
             await service.GetBotActionsAsync(0);
             bot.PartyBlocks = WithHeadbutt;
 
-            var result = await new BotController(service).StartAction(0, ChainedPickup(TrainType.Standard, EncounterType.Spin));
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, ChainedPickup(TrainType.Standard, EncounterType.Spin)));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(NoPickup, content.Content);
+            Assert.Equal(NoPickup, ex.Message);
             Assert.Equal(2, bot.PartyReads);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
@@ -359,8 +347,8 @@ namespace ShinyBotHunter.Tests
 
             var result = await new BotController(service).StartAction(0, args);
 
-            // Chained reads no game file, so Start passes the guards (one party read) and returns; the chain then fails at once in
-            // OrchestratorEvent's constructor, since the stub provider has no PokemonMetadataService.
+            // Chained reads no game file, so Start passes the guards (one party read) and returns; the chain then fails
+            // at once in OrchestratorEvent's constructor, since the stub provider has no PokemonMetadataService.
             Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(1, bot.PartyReads);
             await service.CancelBotOrEventAsync(0);
@@ -371,19 +359,18 @@ namespace ShinyBotHunter.Tests
         {
             var (service, bot) = await LaunchAsync(WithBoth);
 
-            var result = await new BotController(service).StartAction(0, WildPickup(TrainType.Standard));
-
             // The stub provider cannot build the event, so it fails after the guards.
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.DoesNotContain(NeedsTrainMode, content.Content);
-            Assert.DoesNotContain(NoPickup, content.Content);
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartAction(0, WildPickup(TrainType.Standard)));
+
+            Assert.DoesNotContain(NeedsTrainMode, ex.Message);
+            Assert.DoesNotContain(NoPickup, ex.Message);
             Assert.Equal(1, bot.PartyReads);
         }
 
         [Fact]
         public void ChainedLegCarriesPickup()
         {
-            var state = new GameState();
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
 
             ChainedOrchestratorEvent.ApplyLeg(state, new EventLeg(null!, "a", new EncounterParams(EncounterType.Spin), TrainType.Standard, 101, null, Pickup: true));
             Assert.True(state.Pickup);
@@ -396,14 +383,44 @@ namespace ShinyBotHunter.Tests
         public async Task StartWithHeadbuttWhenThePartyCannotBeRead_Is400WithTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);
-            bot.PartyReadError = new TimeoutException("party read timed out");
+            bot.PartyReadError = new PartyReadUnavailableException("No party passed validation.");
             var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
 
-            var result = await new BotController(service).StartAction(0, args);
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
 
-            var content = Assert.IsType<ContentResult>(result.Result);
-            Assert.Equal(StatusCodes.Status400BadRequest, content.StatusCode);
-            Assert.Equal(ReadFailed, content.Content);
+            Assert.Equal(ReadFailed, ex.Message);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        private static BadRequestObjectResult Filtered(Exception ex)
+        {
+            var context = new ExceptionContext(new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()), []) { Exception = ex };
+            new ControllerExceptionFilter(NullLogger<ControllerExceptionFilter>.Instance).OnException(context);
+            return Assert.IsType<BadRequestObjectResult>(context.Result);
+        }
+
+        [Fact]
+        public async Task StartWithHeadbuttWhenThePartyReadTimesOut_Is400WithTheReadSentence()
+        {
+            var (service, bot) = await LaunchAsync(WithHeadbutt);
+            bot.PartyReadError = FakeBot.HttpClientTimeoutAfterRetries();
+            var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
+
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
+
+            Assert.Equal(ReadFailed, Filtered(ex).Value);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Fact]
+        public async Task StartWithPickupWhenThePartyReadTimesOut_Is400WithTheReadSentence()
+        {
+            var (service, bot) = await LaunchAsync(WithBoth);
+            bot.PartyReadError = FakeBot.HttpClientTimeoutAfterRetries();
+
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, WildPickup(TrainType.Standard)));
+
+            Assert.Equal(ReadFailed, Filtered(ex).Value);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
     }

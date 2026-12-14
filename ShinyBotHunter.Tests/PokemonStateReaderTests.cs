@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
@@ -8,14 +9,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins the memory map a party read uses.
-    ///
-    /// These offsets used to be literals inside the reader and now come from the flavor's pointer
-    /// service. That refactor is invisible if it works and catastrophic if it does not -- a wrong
-    /// offset does not throw, it returns believable garbage that gets parsed and persisted. Asserting
-    /// on the numbers the reader asks for catches that without an emulator.
-    /// </summary>
+    // A wrong offset does not throw: it returns believable garbage that is parsed and persisted, so these assert the
+    // numbers the reader asks for.
     public class PokemonStateReaderTests
     {
         private sealed class StubParser : IPokemonParser
@@ -83,7 +78,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(0x02110004, BitConverter.GetBytes(0x02120000u));
             memory.Place(0x02120018, BitConverter.GetBytes(0x02130000u));
 
-            await BuildReader().GetPokemonBattleState(memory, Profile, Addresses);
+            await BuildReader().GetPokemonBattleState(memory, Profile, Addresses, NullLogger.Instance);
 
             var read = Assert.Single(memory.ChainReads);
             Assert.Equal(0, read.RetryFrames);
@@ -95,7 +90,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0x21D4158u, read.Blocks[1].Anchor);
             Assert.Equal([0x00, 0x04, 0x18, 0xC18], read.Blocks[1].Hops);
             Assert.Equal(0xEC, read.Blocks[1].Length);
-            // Nothing reads through the old heap coincidence at FS + 0x6930.
+            // Nothing reads through the heap coincidence at FS + 0x6930.
             Assert.DoesNotContain(memory.PointerReads, r => r.Hops.Contains(0x6930));
         }
 

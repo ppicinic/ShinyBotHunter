@@ -55,18 +55,16 @@ namespace ShinyBotHunter.Games.Hgss
             createStateReader: (memory, table) => new HgssFieldSystemStateReader(memory, (HgssPointerService)table),
             createBattleEvent: provider => provider.GetRequiredService<BattleOrchestratorEvent>(),
             saveGame: async (provider, bot) =>
-            {
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.HGSS, "SaveGame"));
-                await bot.WaitForMacroAsync();
-            },
+                (await HgssStaticStart.SaveAsync(bot, Table, HgssStaticStart.Stale, HgssStaticStart.WriteStale, provider.GetRequiredService<ILogger<OrchestratorEvent>>(), CancellationToken.None)).Stop,
             createNavigatorEvent: provider => provider.GetRequiredService<NavigatorEvent>(),
             isPickupMember: member => member.Ability == AbilityPickup,
             // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
             createPickupVisit: (provider, bot) => new PickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
-                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>()),
+                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<PickupTakeEvent>>()),
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,
-            milestones: milestones);
+            milestones: milestones,
+            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct));
     }
 }

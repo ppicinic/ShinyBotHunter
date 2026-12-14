@@ -49,8 +49,7 @@ namespace ShinyBotHunter.Games.Rs
             return id[0];
         }
 
-        // The event flags and the script variables, raw, from one request on one frame. Not on IOverworldReader: HGSS
-        // has no such read.
+        // The event flags and script variables, raw, from one frame. Not on IOverworldReader: HGSS has no such read.
         public async Task<(byte[] Flags, byte[] Vars)> ReadScriptStateAsync(CancellationToken cancellationToken)
         {
             int[] direct = [];

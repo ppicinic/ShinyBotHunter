@@ -10,21 +10,19 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { emuHawkRunning, runDir, shotAll, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, runDir, shotAll, sleep, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, encountersSince, followEmulator, forceShiny, HUNTING, LEGALITY, PARK_LINE, PARKED, parseLegality, SHIPPED,
   SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, waitHunt
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
-import { dashboardState } from './rs-wild'
-import { backendLog, MINUTE, shutdown, startFrame, type Frame } from './static'
+import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const HANDLE = 'Pt-Queue'
 const [Q1, Q2] = [`${HANDLE}1`, `${HANDLE}2`]
 const PIPLUP = SHIPPED.Pt.Piplup
 const TURTWIG = SHIPPED.Pt.Turtwig
 const ENTRY = { game: HANDLE, trainerName: 'Spike', gender: 'Boy' as const, rival: 'Barry' }
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The second wave's emulator, recorded by its window title (record-window.ps1 -TitleMatch) as q2-emulator.mp4. Set once by
 // the test and cleared by stopQ2, on the one test thread.

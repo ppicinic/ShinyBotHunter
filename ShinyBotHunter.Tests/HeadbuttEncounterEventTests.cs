@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
@@ -20,7 +21,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(EncounterType.Headbutt, typeof(HeadbuttEncounterEvent))]
         public void BuildEncounterPicksTheEventForTheType(EncounterType type, Type expected)
         {
-            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask), new EncounterParams(type));
+            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask), new EncounterParams(type), NullLoggerFactory.Instance);
 
             Assert.IsType(expected, encounter);
         }
@@ -34,9 +35,9 @@ namespace ShinyBotHunter.Tests
             memory.Place((uint)(AnchorTarget + Table.FacingOffset), [(byte)Direction.Down]);
             memory.Place(Table.TrainerX, BitConverter.GetBytes(426u << 16));
             memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
 
-            await OrchestratorEvent.CaptureStartAsync(state, new HgssOverworldReader(memory, Table), CancellationToken.None);
+            await OrchestratorEvent.CaptureStartAsync(state, new HgssOverworldReader(memory, Table), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Direction.Down, state.StartFacing);
             Assert.Equal((74, 426, 464), (state.StartMapId, state.StartX, state.StartY));
@@ -52,7 +53,6 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -81,13 +81,13 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Encountering(int startX = 426, int startY = 464, Direction startFacing = Direction.Down)
         {
-            GameState state = new() { StartX = startX, StartY = startY, StartFacing = startFacing };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), StartX = startX, StartY = startY, StartFacing = startFacing };
             state.State.Push(EventState.Encountering);
             return state;
         }
 
         private static Task<(string Result, string? Stop)> Return(GameState state, FakeMemoryClient memory, Func<string, Task> run, Action? clear = null)
-            => HeadbuttEncounterEvent.ReturnToTreeAsync(state, new ScriptedReader(Free), new HgssOverworldReader(memory, Table), Table, run, clear ?? (() => { }), CancellationToken.None);
+            => HeadbuttEncounterEvent.ReturnToTreeAsync(state, new ScriptedReader(Free), new HgssOverworldReader(memory, Table), Table, run, clear ?? (() => { }), NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task ReturnDoesNothingAtTheStartTileAndFacing()
@@ -222,7 +222,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task<string?> Cycle(GameState state, ScriptedReader reader, FakeMemoryClient memory, Func<string, Task> run)
-            => HeadbuttEncounterEvent.RunCycleAsync(state, reader, new HgssOverworldReader(memory, Table), Table, run, () => { }, CancellationToken.None);
+            => HeadbuttEncounterEvent.RunCycleAsync(state, reader, new HgssOverworldReader(memory, Table), Table, run, () => { }, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task NothingInFrontParksInWaiting()
@@ -299,7 +299,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ChainedLegDropsHeadbuttMacros()
         {
-            GameState state = new();
+            GameState state = new() { Profile = FakeBot.DefaultProfile() };
             state.EncounterMacros["Run"] = "run";
             state.EncounterMacros["Headbutt:426,463,Up"] = "behind";
             state.EncounterMacros["Headbutt:425,464,Left"] = "beside";

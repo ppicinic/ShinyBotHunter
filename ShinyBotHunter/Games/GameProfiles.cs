@@ -2,7 +2,6 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Games
 {
-    /// <summary>Hands out the profile for a flavor.</summary>
     public sealed class GameProfiles
     {
         // Never mutated after construction, so concurrent reads need no lock.

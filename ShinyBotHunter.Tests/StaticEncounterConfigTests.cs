@@ -1,12 +1,11 @@
 using System.Text.Json.Nodes;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
-    // The shipped static encounter config is coherent, and validation rejects what would fail a cycle later (FR-10).
+    // The shipped static encounter config is coherent, and validation rejects what would fail a cycle later.
     [Collection("macro-registry")]
     public class StaticEncounterConfigTests
     {
@@ -80,6 +79,27 @@ namespace ShinyBotHunter.Tests
             JsonObject json = JsonNode.Parse(File.ReadAllText(StaticEncounterConfig.DefaultPath),
                 documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject();
             json["walkTiles"] = new JsonArray();
+            string path = Path.Combine(Path.GetTempPath(), $"StaticEncounter-{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, json.ToJsonString());
+            try
+            {
+                var ex = Assert.Throws<InvalidOperationException>(() => StaticEncounterConfig.Load(path));
+
+                Assert.StartsWith(path, ex.Message);
+                Assert.Contains("walkTiles", ex.Message);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void UnknownFieldInAnEncounterIsRejected()
+        {
+            JsonObject json = JsonNode.Parse(File.ReadAllText(StaticEncounterConfig.DefaultPath),
+                documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject();
+            json["encounters"]![0]!["walkTiles"] = new JsonArray();
             string path = Path.Combine(Path.GetTempPath(), $"StaticEncounter-{Guid.NewGuid():N}.json");
             File.WriteAllText(path, json.ToJsonString());
             try

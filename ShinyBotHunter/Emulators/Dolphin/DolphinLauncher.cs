@@ -3,9 +3,6 @@ using System.Text;
 
 namespace ShinyBotHunter.Emulators.Dolphin
 {
-    // Starts one Dolphin on the Bonus Disc with a copy of the hunt's save on the integrated GBA in
-    // port 2, waits until MEM1 shows the disc booted, and stops Dolphin by process.
-    //
     // Not an ILauncher: its LaunchAsync takes the per-cycle save and ROM, and Dolphin has no grid
     // position and no game file of its own, so RepositionAsync and GameFileName would be stubs.
     public sealed class DolphinLauncher(string dolphinDirectory, string isoPath) : IAsyncDisposable
@@ -24,8 +21,7 @@ namespace ShinyBotHunter.Emulators.Dolphin
 
         public int ProcessId => _process!.Id;
 
-        // The port-2 GBA save: Dolphin names it after the ROM file with a "-2" suffix and ignores
-        // a file without it. Set by LaunchAsync.
+        // The port-2 GBA save: Dolphin names it after the ROM file with a "-2" suffix and ignores a file without it.
         public string GbaSavePath { get; private set; } = "";
 
         public async Task LaunchAsync(string saveRamPath, string romPath, TimeSpan readyTimeout, CancellationToken ct)

@@ -1,9 +1,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step, toS16 } from './driver'
+import { backendLog, dashboardState, discordGet, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, settle, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
-import { backendLog, CRASHED, MINUTE, settings } from './static'
+import { CRASHED, MINUTE } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
   anyFormRows, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
@@ -36,10 +36,9 @@ const FOE = /(\S+), isShiny: (True|False)\s*$/
 const ALERT = /^attachment:\/\//
 const FOUND_FALSE = /^Found pokemon: False\s*$/
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
-const state = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.eventState
-const entryName = async (): Promise<string> => (await (await fetch('http://localhost:5000/api/bot/getDashboardState')).json())['0']?.name
+const state = async (): Promise<string> => (await dashboardState())?.eventState
+const entryName = async (): Promise<string> => (await dashboardState())?.name
 
 /**
  * With the bot parked in Waiting at the shiny's battle menu: one touch on Run per menu, each confirmed by the field position
@@ -63,11 +62,9 @@ async function fleeWhileParked(): Promise<void> {
 }
 
 async function discordAlert(name: string, sinceIso: string): Promise<string> {
-  const { discordToken, channel } = settings()
-  const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=10`, { headers: { Authorization: `Bot ${discordToken}` } })
-  const messages = res.ok ? ((await res.json()) as { timestamp: string; embeds?: { title?: string }[] }[]) : []
+  const messages = (await discordGet(`channels/${settings().channel}/messages?limit=10`)) as { timestamp: string; embeds?: { title?: string }[] }[]
   return messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso)).flatMap((m) => m.embeds ?? []).map((e) => e.title ?? '')
-    .find((t) => t.includes(`Shiny ${name} encountered`)) ?? `none (HTTP ${res.status})`
+    .find((t) => t.includes(`Shiny ${name} encountered`)) ?? 'none'
 }
 
 test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the milestone emptied, Resume tells once and completes`, async () => {
@@ -151,7 +148,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
 
     // 4. The scenario ends the battle while the bot waits; the milestone emptied; Resume.
     await fleeWhileParked()
-    await sleep(3000)
+    await settle(3000, 'after the flee; the awaited state is not known')
     expect((await milestone(0)).status, `${ROUTE32} emptied`).toBe(200)
     const resumeStart = new Date().toISOString()
     await card.getByRole('button', { name: 'Run', exact: true }).click()

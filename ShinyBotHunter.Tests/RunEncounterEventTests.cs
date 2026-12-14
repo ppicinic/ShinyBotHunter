@@ -1,4 +1,6 @@
-﻿using ShinyBotHunter.BotEvents;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -6,15 +8,13 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // RunMacro asks the registry for RunHold, so the working directory has to be the app project before anything
-    // touches MacroRegistry.Instance (see MacroTests). The RS strings are tested on the static seams because FakeBot's
-    // Addresses(0) has no RS revision 0.
+    // RunMacro asks the registry for RunHold, so the working directory is the app project before anything touches
+    // MacroRegistry.Instance.
     [Collection("macro-registry")]
     public class RunEncounterEventTests
     {
@@ -28,7 +28,6 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -36,7 +35,6 @@ namespace ShinyBotHunter.Tests
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(queue.Count > 1 ? queue.Dequeue() : queue.Peek());
         }
 
-        // Each read asks the function; for a state that answers a press.
         private sealed class FuncReader(Func<GameSnapshot> read) : IGameStateReader
         {
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(read());
@@ -57,12 +55,12 @@ namespace ShinyBotHunter.Tests
 
         private static GameState Encountering(int startX, int startY)
         {
-            GameState state = new() { StartX = startX, StartY = startY };
+            GameState state = new() { Profile = FakeBot.DefaultProfile(), StartX = startX, StartY = startY };
             state.State.Push(EventState.Encountering);
             return state;
         }
 
-        // Literals copied from origin/main's template: TrainerY 0x21DA6FC = 35497724, TrainerX 0x21DA6F4 = 35497716.
+        // TrainerY 0x21DA6FC = 35497724, TrainerX 0x21DA6F4 = 35497716.
         [Theory]
         [InlineData(2, 0, "M.Up.18.35497724;M.Down.22.35497724")]
         [InlineData(0, 2, "M.Right.12.35497716;M.Left.8.35497716")]
@@ -84,7 +82,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, macro);
         }
 
-        // docs/research/rs-wild-encounter.md, "The Run macro's first frame": a leading H.B.1 step overshoots the line.
+        // rs-wild-encounter.md, "The Run macro's first frame": a leading H.B.1 step overshoots the line.
         [Theory]
         [InlineData(1, 0)]
         [InlineData(0, 1)]
@@ -121,7 +119,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = HgssBot(10, 20);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
             Assert.Equal("M.Up.18.35497724;M.Down.22.35497724", state.EncounterMacros["Run"]);
@@ -133,26 +131,16 @@ namespace ShinyBotHunter.Tests
         {
             FakeBot bot = HgssBot(10, 20);
             GameState state = Encountering(10, 20);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<RunEncounterEvent> log = new();
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), log).ExecuteWithResultAsync(state, CancellationToken.None);
 
-            string text = log.ToString();
+            string text = string.Join(Environment.NewLine, log.Entries.Select(e => e.Message));
             Assert.Contains("[Run] from (10, 20) macro=M.Up.18.35497724;M.Down.22.35497724", text);
             Assert.Matches(@"\[Run\] seek: (\d+) ms from the macro to the field leaving free, (\d+) ms to the battle screen", text);
         }
 
         private static readonly GameSnapshot Lock = new(GameScreen.FieldTask, null, null, null, null);
 
-        // FR-9: a field lock with no battle stops the bot.
         [Fact]
         public async Task RunLockWithNoBattleStops()
         {
@@ -160,36 +148,35 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Lock);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
         }
 
-        // Three locks add up to more than the bound, but none reaches it alone; the macro is neither cleared nor sent again.
+        // Twenty locks add up to more than the bound, but none reaches it alone; the macro is not cleared or resent.
         [Fact]
         public async Task RunLockThatClearsGoesOnSeeking()
         {
             FakeBot bot = HgssBot(10, 20);
-            GameSnapshot[] lockThenFree = [.. Enumerable.Repeat(Lock, 6), Free];
-            bot.State = new ScriptedReader([Free, Free, .. lockThenFree, .. lockThenFree, .. lockThenFree, Battle]);
+            bot.State = new ScriptedReader([Free, Free, .. Enumerable.Repeat<GameSnapshot[]>([Lock, Free], 20).SelectMany(r => r), Battle]);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(500) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.BattleStart, state.State.Peek());
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
         }
 
-        // docs/research/milestone-builder.md R5: std_repel_wore_off (2022) prints, then waits in WaitABPressNative with no
-        // printer; one A takes ctx.mode 2 to 1, the native leaves the snapshot, and the field is free.
+        // milestone-builder.md: std_repel_wore_off (2022) prints, then waits in WaitABPressNative with no printer;
+        // one A takes ctx.mode 2 to 1, the native leaves the snapshot, and the field is free.
         private static readonly GameSnapshot RepelPrinting = new(GameScreen.FieldTask, null, 2022, null, 0x0203FF45, 0x021EF349, TextPrinter: 0);
         private static readonly GameSnapshot RepelWaiting = new(GameScreen.FieldTask, null, 2022, null, 0x0203FF45, 0x02041001);
         private static readonly GameSnapshot RepelTaken = new(GameScreen.Transitioning, null, null, null, null);
 
-        // The message until takenAfter presses, then what one A gives (the freed environment, the free field), then a battle.
+        // The message until takenAfter presses, then what one A gives: the freed environment, the free field, a battle.
         private static (FakeBot Bot, List<string> Presses) RepelBot(int takenAfter)
         {
             List<string> presses = [];
@@ -206,28 +193,26 @@ namespace ShinyBotHunter.Tests
             return (bot, presses);
         }
 
-        // FR-29, rule 16: one A at the wait, confirmed by the native leaving it, then the Run macro again from the line.
         [Fact]
         public async Task Execute_RepelMessage_ClosedWithOneAAndTheRunResumes()
         {
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: 1);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["T.A;W.20"], presses);
             Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear", "RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // A press the snapshot shows still waiting was dropped: sent again, once.
         [Fact]
         public async Task Execute_RepelMessage_DroppedPressSentAgain()
         {
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: 2);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelPressConfirm = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { RepelPressConfirm = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(["T.A;W.20", "T.A;W.20"], presses);
@@ -239,25 +224,17 @@ namespace ShinyBotHunter.Tests
         {
             (FakeBot bot, List<string> presses) = RepelBot(takenAfter: int.MaxValue);
             GameState state = Encountering(10, 20);
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelPressConfirm = TimeSpan.FromMilliseconds(50) }
-                    .ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
+            RecordingLogger<RunEncounterEvent> log = new();
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), log) { RepelPressConfirm = TimeSpan.FromMilliseconds(50) }
+                .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(3, presses.Count);
             Assert.Equal(EventState.Waiting, state.State.Peek());
-            Assert.Contains($"[Run] The Repel message did not close. Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", log.ToString());
+            var notClosed = Assert.Single(log.Entries, e => e.Message == "[Run] The Repel message did not close. ");
+            Assert.Equal(LogLevel.Warning, notClosed.Level);
+            Assert.Equal($"Waited for the Repel message to take the A; the game state stayed {RepelWaiting}", Assert.IsType<GameStateTimeoutException>(notClosed.Exception).Message);
         }
 
-        // Nothing is pressed while the message prints; a message that never reaches its wait parks after the stale.
         [Fact]
         public async Task Execute_RepelMessage_NoPressBeforeTheWait()
         {
@@ -266,7 +243,7 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, RepelPrinting);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)) { RepelStale = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance) { RepelStale = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(presses);
@@ -291,7 +268,7 @@ namespace ShinyBotHunter.Tests
             };
             GameState state = Encountering(14, 4);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1)) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1), NullLogger<RunEncounterEvent>.Instance) { NoBattleWithin = TimeSpan.FromMilliseconds(100) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(presses);
@@ -299,24 +276,21 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["RP:M.Up.3.33707828:H.B.1;M.Down.5.33707828", "clear"], bot.Macros);
         }
 
-        // RsPointerService.For("AXPE"), Sapphire rev 2 (docs/research/milestone-builder.md, "The Repel message on Ruby and
+        // Sapphire rev 2, RsPointerService.For("AXPE") (milestone-builder.md, "The Repel message on Ruby and
         // Sapphire"): WaitForAorBPress + 1, IsFieldMessageBoxHidden + 1 and S_RepelWoreOff + 8.
         private const uint RsWaitForAorB = 0x080670E5;
         private const uint RsPrinting = 0x08064CA9;
         private const uint RsRepelReturn = 0x081C3394;
         private const string RsRunMacro = "RP:M.Up.3.33707828:H.B.1;M.Down.5.33707828";
 
-        // A script read at stack depth 1.
         private static (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0) RsAt(byte lockByte, byte mode, uint native, uint stack0 = RsRepelReturn)
             => (lockByte, mode, native, 1, stack0);
 
         private static readonly (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0) RsWaiting = RsAt(1, 2, RsWaitForAorB);
         private static readonly (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0) RsClosed = RsAt(0, 0, RsWaitForAorB);
 
-        // An RS Run hunt from (14, 4) on the given table (Sapphire rev 2's by default). The chain reads answer the lock and
-        // the script context from script(read, presses), read counting from 1. The seek sees the free field, then a lock;
-        // once a read has shown lock 0, the field is free, then a battle. Events records each script read, each press and
-        // that free read, with the number of macros sent at the time.
+        // An RS Run hunt from (14, 4). The seek sees the free field, then a lock; once a read has shown lock 0, the
+        // field is free, then a battle. Events records each script read, each press and that free read.
         private static (FakeBot Bot, List<(string Event, int Macros)> Events) RsBot(
             Func<int, int, (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0)> script, RsPointerService? table = null)
         {
@@ -366,39 +340,27 @@ namespace ShinyBotHunter.Tests
             return (bot, events);
         }
 
-        private static async Task<string> ExecuteLogged(RunEncounterEvent run, GameState state)
+        private static async Task<string> ExecuteLogged(FakeBot bot, GameState state)
         {
-            TextWriter console = Console.Out;
-            StringWriter log = new();
-            Console.SetOut(log);
-            try
-            {
-                await run.ExecuteWithResultAsync(state, CancellationToken.None);
-            }
-            finally
-            {
-                Console.SetOut(console);
-            }
-            return log.ToString();
+            RecordingLogger<RunEncounterEvent> log = new();
+            await RsRun(bot, log).ExecuteWithResultAsync(state, CancellationToken.None);
+            return string.Join(Environment.NewLine, log.Entries.Select(e => e.Message));
         }
 
-        // The seek hands over at the second lock poll; the Repel waits are shortened.
-        private static RunEncounterEvent RsRun(FakeBot bot) => new(bot, new EncounterParams(EncounterType.Run, yRange: 1))
+        private static RunEncounterEvent RsRun(FakeBot bot, ILogger<RunEncounterEvent> logger) => new(bot, new EncounterParams(EncounterType.Run, yRange: 1), logger)
         {
             LockedHandOff = TimeSpan.FromMilliseconds(1),
             RepelPressConfirm = TimeSpan.FromMilliseconds(50),
             RepelStale = TimeSpan.FromMilliseconds(100),
         };
 
-        // FR-29 on RS, rule 16: at the hand-off one script read names the box, one A after the seek's clear, confirmed by
-        // lock 0; the Run macro starts again only after the free field, and its seek finds the battle on the next step.
         [Fact]
         public async Task Rs_RepelMessage_ClosedWithOneAAndTheRunResumes()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses == 0 ? RsWaiting : RsClosed);
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal([
                 ("read 1: lock 1 mode 2 native 080670E5", 2),
@@ -421,21 +383,20 @@ namespace ShinyBotHunter.Tests
                 presses > 0 ? RsClosed : read <= 5 ? RsAt(1, (byte)(read % 2 == 1 ? 2 : 1), RsPrinting) : RsWaiting);
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             int press = Assert.Single(Enumerable.Range(0, events.Count), i => events[i].Event == "T.A;W.20");
             Assert.Equal("read 6: lock 1 mode 2 native 080670E5", events[press - 1].Event);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // A box that never reaches its wait parks at the stale with no press, naming the read.
         [Fact]
         public async Task Rs_RepelMessage_NeverAtTheWait_ParksWithNoPress()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsAt(1, 2, RsPrinting));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.DoesNotContain(events, e => e.Event == "T.A;W.20");
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -443,14 +404,13 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[Run] The Repel message did not close. Waited for the Repel message to wait for A; the script state stayed lock 1, mode 2, native 0x08064CA9", log);
         }
 
-        // Another script at the same wait (the stack says so) is not this box: no press, one script read, today's path.
         [Fact]
         public async Task Rs_OtherScriptAtWait_NoPress_TodaysPath()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsAt(1, 2, RsWaitForAorB, 0x081C2E54));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal([("read 1: lock 1 mode 2 native 080670E5", 2)], events);
             Assert.Equal([RsRunMacro, "clear"], bot.Macros);
@@ -458,27 +418,25 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[Run] lock handed over: not the Repel message (lock 1, mode 2, native 0x080670E5, depth 1, stack[0] 0x081C2E54)", log);
         }
 
-        // A read still at the full wait after the confirm shows the A was dropped: sent again, once.
         [Fact]
         public async Task Rs_RepelMessage_DroppedPressSentAgain()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses < 2 ? RsWaiting : RsClosed);
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(2, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // The A was taken (mode 1) but the lock stays: no second press, and the stale names the read.
         [Fact]
         public async Task Rs_RepelMessage_TakenButLockStays_OnePressThenParks()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses == 0 ? RsWaiting : RsAt(1, 1, RsWaitForAorB));
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal(1, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -492,7 +450,7 @@ namespace ShinyBotHunter.Tests
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting);
             GameState state = Encountering(14, 4);
 
-            string log = await ExecuteLogged(RsRun(bot), state);
+            string log = await ExecuteLogged(bot, state);
 
             Assert.Equal(3, events.Count(e => e.Event == "T.A;W.20"));
             Assert.Equal(EventState.Waiting, state.State.Peek());
@@ -500,7 +458,6 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[Run] The Repel message did not close. Waited for the Repel message to take the A; the script state stayed lock 1, mode 2, native 0x080670E5, depth 1, stack[0] 0x081C3394", log);
         }
 
-        // NFR-1: a wild encounter's lock, shorter than the hand-off, costs no script read.
         [Fact]
         public async Task Rs_NoScriptReadOnAnEncounter()
         {
@@ -508,35 +465,33 @@ namespace ShinyBotHunter.Tests
             bot.State = new ScriptedReader(Free, Lock, Lock, Battle);
             GameState state = Encountering(14, 4);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1)) { LockedHandOff = TimeSpan.FromSeconds(4) }
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1), NullLogger<RunEncounterEvent>.Instance) { LockedHandOff = TimeSpan.FromSeconds(4) }
                 .ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(events);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // A game code with no per-game part (the shared table): no read, no press, today's path at the hand-off.
         [Fact]
         public async Task Rs_NoPerGamePart_NoReadNoPress()
         {
             (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting, RsPointerService.For(null));
             GameState state = Encountering(14, 4);
 
-            await RsRun(bot).ExecuteWithResultAsync(state, CancellationToken.None);
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Empty(events);
             Assert.Equal([RsRunMacro, "clear"], bot.Macros);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // A change for HGSS: from off the line the macro used to hold a direction for ever.
         [Fact]
         public async Task HgssRunOffTheLineParksWithoutPressing()
         {
             FakeBot bot = HgssBot(10, 23);
             GameState state = Encountering(10, 20);
 
-            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2)).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
 
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Empty(bot.Macros);

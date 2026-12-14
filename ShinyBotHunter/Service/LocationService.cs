@@ -5,14 +5,8 @@ using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Service
 {
-    /// <summary>
-    /// A single read of where the player currently is.
-    ///
-    /// <paramref name="MapId"/> is the raw game map id — the value <c>PathfindingService.Pathfind</c>
-    /// takes and the one the <c>M.</c> warp guard compares against. <paramref name="BotMapId"/> is the
-    /// internal layout id many physical locations share, and is null when the raw id is not in the
-    /// map lookup table.
-    /// </summary>
+    // MapId is the raw game map id, as Pathfind takes and the M. warp guard compares; BotMapId is the internal layout
+    // id many locations share, null when the raw id is not in the lookup table.
     public record LocationInfo(
         int MapId,
         int? BotMapId,
@@ -22,13 +16,8 @@ namespace ShinyBotHunter.Service
         byte Facing,
         string FacingName);
 
-    /// <summary>
-    /// Dev-only position readout. Reads over the memory server, which is a separate path from the
-    /// command server, so this keeps working while a macro recording or a bot event is in progress.
-    ///
-    /// Gated by <see cref="ApplicationSettings.EnableMacroRecording"/> — the same dev-mode flag the
-    /// dashboard's Dev Mode tab is gated on. The controller enforces it too.
-    /// </summary>
+    // Reads over the memory server, a separate path from the command server, so it works during a macro recording or a
+    // bot event.
     public class LocationService
     {
         private readonly BotService botService;
@@ -47,8 +36,8 @@ namespace ShinyBotHunter.Service
             IBot bot = botService.GetBotAt(pos)
                 ?? throw new InvalidOperationException($"No emulator running at position {pos}.");
 
-            // Sequential rather than concurrent: each read is serviced on the emulator's frame
-            // thread, and the memory client is not built for parallel in-flight requests.
+            // Sequential, not concurrent: each read is serviced on the emulator's frame thread, and the memory client
+            // is not built for parallel requests.
             ushort mapId = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             (short x, short y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
@@ -58,11 +47,8 @@ namespace ShinyBotHunter.Service
             return new LocationInfo(mapId, botMapId, internalName, x, y, (byte)facing, DescribeFacing(facing));
         }
 
-        /// <summary>
-        /// MapService.GetMapLookup indexes its dictionary unguarded, so an unmapped raw id throws.
-        /// A map the lookup table has never heard of is a normal thing to stand on while exploring,
-        /// not a server error — report the raw id and leave the name fields empty.
-        /// </summary>
+        // GetMapLookup throws on an unmapped raw id, which is a normal place to stand while exploring, not a server
+        // error: the raw id is reported with no name.
         private (int? BotMapId, string? InternalName) LookupMap(MapService maps, int mapId)
         {
             try

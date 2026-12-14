@@ -3,9 +3,12 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
@@ -16,6 +19,8 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence.PostgreSQL;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Tools;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ShinyBotHunter
@@ -29,14 +34,18 @@ namespace ShinyBotHunter
                 return;
             }
             var builder = WebApplication.CreateBuilder();
-            builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            var logDirectory = ConfigureLogging(builder.Logging, ReadConfiguration());
+            builder.Services.AddControllers(o => o.Filters.Add<ControllerExceptionFilter>()).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             CreateServices(builder.Services);
             var app = builder.Build();
             var services = app.Services;
-            // Set here, not in launchSettings.json, which a published build never reads, and on the app, not
-            // the builder: CreateServices replaces the host's IConfiguration, which drops the builder's urls.
-            // All interfaces, so a dashboard on another PC reaches the bot. The ports match AsRequiredPort below.
+            if (logDirectory != null)
+            {
+                app.Logger.LogInformation("Log files go to {Directory}", logDirectory);
+            }
+            // On the app, not the builder: CreateServices replaces the host's IConfiguration, dropping builder urls.
+            // Not launchSettings.json, which a published build never reads. All interfaces, so other PCs reach the bot.
             app.Urls.Add("http://*:5000");
             app.Urls.Add("http://*:5001");
             app.MapControllers().AsRequiredPort(5000);
@@ -51,7 +60,7 @@ namespace ShinyBotHunter
             services.GetRequiredService<NotificationService>().Init();
             services.GetRequiredService<MongoCaughtPokemonDao>().Init();
             services.GetRequiredService<PokemonPersistenceService>().Init();
-            Console.WriteLine(string.Join(", ", args));
+            app.Logger.LogInformation("{Args}", string.Join(", ", args));
             await MainRunnerAsync(app, services);
 
             await services.GetRequiredService<SmogonDamageService>().DisposeAsync();
@@ -64,19 +73,49 @@ namespace ShinyBotHunter
 
         private async Task MainRunnerAsync(WebApplication app, IServiceProvider services)
         {
-            var _ = Task.Run(async () =>
-            {
-                await app.RunAsync();
-            });
-            await Task.Delay(5000);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var startedRegistration = app.Lifetime.ApplicationStarted.Register(() => started.TrySetResult());
+            var running = app.RunAsync();
+            await await Task.WhenAny(started.Task, running);
 
             string? s = "";
             do
             {
                 s = Console.ReadLine();
             } while (s != "end");
-            await Task.Delay(1000);
         }
+
+        public static string? ConfigureLogging(ILoggingBuilder logging, IConfiguration config)
+        {
+            logging.ClearProviders();
+            logging.AddJsonConsole(o =>
+            {
+                o.IncludeScopes = true;
+                o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffzzz";
+                o.JsonWriterOptions = new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+            });
+            switch (config["ApplicationSettings:LogMode"])
+            {
+                case "Development":
+                    return null;
+                case "Production":
+                    var directory = Path.GetFullPath(config["ApplicationSettings:LogDirectory"]!);
+                    logging.Services.AddSingleton<ILoggerProvider>(sp =>
+                    {
+                        var formatters = sp.GetServices<ConsoleFormatter>().ToList();
+                        return new FileLoggerProvider(directory, formatters.Single(f => f.Name == ConsoleFormatterNames.Json), new ConsoleLoggerProvider(sp.GetRequiredService<IOptionsMonitor<ConsoleLoggerOptions>>(), formatters));
+                    });
+                    return directory;
+                case var mode:
+                    throw new InvalidOperationException($"ApplicationSettings:LogMode is '{mode}'; use Development or Production.");
+            }
+        }
+
+        private static IConfigurationRoot ReadConfiguration() =>
+            new ConfigurationBuilder()
+                .AddJsonFile("appsettings.json", optional: false)
+                .AddUserSecrets<Startup>()
+                .Build();
 
         public void CreateServices(IServiceCollection services)
         {
@@ -84,10 +123,7 @@ namespace ShinyBotHunter
             {
                 DefaultRunMode = RunMode.Async
             };
-            var config = new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json", optional: false)
-                .AddUserSecrets<Startup>()
-                .Build();
+            var config = ReadConfiguration();
             var provider = services
                 .Configure<ApplicationSettings>(config.GetSection("ApplicationSettings"))
                 .AddDbContextFactory<PokemonDbContext>(options =>
@@ -101,7 +137,7 @@ namespace ShinyBotHunter
                 .AddSingleton<PokemonMetadataService>()
                 .AddSingleton(sp => new GameProfiles(
                     HgssProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
-                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>()),
+                    RsProfile.Create(sp.GetRequiredService<PokemonMetadataService>(), sp.GetRequiredService<IOptions<ApplicationSettings>>().Value.BizHawkBaseDirectory),
                     DpptProfile.CreateDp(sp.GetRequiredService<PokemonMetadataService>()),
                     DpptProfile.CreatePt(sp.GetRequiredService<PokemonMetadataService>())))
                 .AddSingleton<HgssShinyStarterEventFactory>()
@@ -129,7 +165,6 @@ namespace ShinyBotHunter
                 .AddSingleton<PickupTally>()
                 .AddSingleton(new DiscordSocketConfig
                 {
-                    // Safe default for initial bot setup; add privileged intents later if needed.
                     UseInteractionSnowflakeDate = false,
                     AlwaysDownloadUsers = true,
                     GatewayIntents = GatewayIntents.All

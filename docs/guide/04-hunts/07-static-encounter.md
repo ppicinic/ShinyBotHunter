@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/sinjoh-static.md (Summary, Non-goals, FR-1 to FR-15), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13 to FR-21, FR-25), ShinyBotHunter/BotEvents/HgssStaticEncounterEvent.cs (HuntAsync, WalkToAnchorAsync, ResetAsync, FinishAsync, SaveShinyAsync, Stop), ShinyBotHunter/BotEvents/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync), ShinyBotHunter/BotEvents/StaticEncounterConfig.cs, ShinyBotHunter/Configs/Events/StaticEncounter.json, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/Service/BotService.cs (StaticEncounterRefusalAsync, StaticWalks, StartStaticEncounterAsync, StaticLocationFor, StaticChoiceRefusal, GetBotActionsAsync), ShinyBotHunter/Games/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Service/Pointers/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the choices dropdown, offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/06-primo-egg.md -->
+<!-- Derived from: docs/specs/sinjoh-static.md (Summary, Non-goals, FR-1 to FR-15), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13 to FR-21, FR-25), ShinyBotHunter/BotEvents/HgssStaticEncounterEvent.cs (HuntAsync, WalkToAnchorAsync, ResetAsync, FinishAsync, SaveShinyAsync, Stop), ShinyBotHunter/BotEvents/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/BotEvents/StaticEncounterConfig.cs, ShinyBotHunter/Configs/Events/StaticEncounter.json, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/Service/BotService.cs (StaticEncounterRefusalAsync, StaticWalks, StartStaticEncounterAsync, StaticLocationFor, StaticChoiceRefusal, GetBotActionsAsync), ShinyBotHunter/Games/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Service/Pointers/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the choices dropdown, offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/06-primo-egg.md -->
 # Static encounter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -13,13 +13,13 @@ It is three of the four choices of the **Static Encounter** action: `Dialga (Sin
 
 The circle, the cutscene and the summary were tested on HeartGold (English) before the hunt became a Static Encounter choice. The walk to (16, 14), the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator. SoulSilver is untested and may stop at the summary.
 
-**On SoulSilver the save has not been checked.** The values the bot reads during its save were read on HeartGold only. The bot presses the Save touch before it reads any of them, so if a SoulSilver value differs, the save stops partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
+**On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the same save has run on SoulSilver after a wild catch, and this hunt's has not yet. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
 
 - a different start-menu value stops at "the start menu to open the save after the Save touch", with the save screen open;
 - a different save-app value stops at "the save app to ask ...", with the question up and no A pressed;
 - a different save counter or sector value stops after the second A, at "the save counter to rise ..." or "the write to end ...", and by then the game may already have written the save.
 
-None of this has been tried; it is what the code does, until SoulSilver is read.
+None of this has been tried; it is what the code does, until this hunt runs on SoulSilver.
 
 Each kind of Arceus gives one of Dialga, Palkia or Giratina, so one save gets one shiny and the hunt ends there.
 
@@ -66,7 +66,7 @@ Once per run, before the first attempt:
 1. At **Run** the bot checks your save as listed above, and works out two walks: from where you stand to tile (16, 14), and from there, facing up, to the circle. Standing on (16, 14) already, only the second is worked out.
 2. It walks to (16, 14), unless you are on it already, and checks the tile.
 3. It turns to face up, if it is not facing up already.
-4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save, and the bot waits 10 seconds more after it. The backend's window shows `[Static] saved at the anchor map 522 (16, 14), save <number>`.
+4. It saves the game. Each press of the save is checked against the game's memory before the next. The game takes 8 to 17 seconds to write the save. The backend's window shows `[Static] saved at the anchor map 522 (16, 14), save <number>`.
 
 Then each attempt:
 
@@ -150,7 +150,7 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **Do** look at the emulator, close anything on screen, and press **Run** again.
 
 **You see** "Waited for" followed by a step of the save, then "; the game state stayed" with what the game showed and `save counter`, `last good sector` and `save app` readings. The steps are "a free field to save from", "the start menu to open the save after the Save touch", "the save app to ask "Would you like to save the game?"", "the save app to take the first A", "the overwrite question or the save counter to rise", "the save counter to rise to ... after the second A", "the write to end (the last good sector to leave ...)", "the start menu to be idle after the write" and "the field free after B from the start menu".
-**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (30 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
+**It means** one press of the save was not taken: the game showed the same thing for 10 seconds (120 seconds while it writes). A reading such as `NullPointer at hop 1`, or `save app function 0x...` with another number than the save app's, means the bot could not find that value in the game's memory; on SoulSilver see [the note at the top](#what-does-this-hunt-do).
 **Do** look at the emulator, close the save menu by hand if it is still open, and press **Run** again. If it was the shiny's save, the bot waits for you instead: see [When the shiny's save fails](#when-the-shinys-save-fails).
 
 **You see** "The circle did not respond. This save has already received this Pokémon, or this Arceus has been used."
@@ -172,6 +172,10 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **You see** "After the soft reset the player is at tile (..., ...) facing ..., not (16, 14) facing up, where the walk was made from."
 **It means** after the soft reset your character was not where the hunt saved, so the save the game loaded is not the one the hunt made.
 **Do** load the save the hunt made and press **Run** again.
+
+**You see** "...: the intro did not start taking keys within 35 s; last seen ... Nothing was pressed." (with the game's file name and the values it last read in place of the dots).
+**It means** after the soft reset the game's opening movie did not reach the point where it takes buttons within 35 seconds, so the bot did not continue the game. The emulator may be running far below full speed, or the game is not an English HeartGold or SoulSilver.
+**Do** look at the emulator to see where the game is, then load the save the hunt made and press **Run** again.
 
 **You see** "3 times in a row a script started after the field was free, instead of the start menu after X (...)." (with "the scripts after the hand-over" in place of the dots).
 **It means** each time the bot tried to open the menu, the dialogue kept going instead.

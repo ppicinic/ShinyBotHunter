@@ -1,20 +1,20 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
+using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents
 {
     // Loaded from disk on every Run, so a bad file is a 400 and a fix needs no restart.
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public class StaticEncounterConfig
     {
         public const string DefaultPath = "./Configs/Events/StaticEncounter.json";
 
         public string SoftResetMacro { get; set; } = "SoftReset";
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
-        public int SoftResetDelayMs { get; set; } = 15000;
-        public int PostContinueDelayMs { get; set; } = 4000;
         public int CutsceneStaleMs { get; set; } = 200000;
         public List<Entry> Encounters { get; set; } = [];
 
+        [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
         public class Entry
         {
             public int Species { get; set; }
@@ -26,35 +26,12 @@ namespace ShinyBotHunter.BotEvents
 
         public static StaticEncounterConfig Load(string path)
         {
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException($"Static encounter config not found at '{path}'. It holds the encounters, none of which has a sensible default.", path);
-            }
-            StaticEncounterConfig? config;
-            try
-            {
-                config = JsonSerializer.Deserialize<StaticEncounterConfig>(File.ReadAllText(path), new JsonSerializerOptions()
-                {
-                    PropertyNameCaseInsensitive = true,
-                    ReadCommentHandling = JsonCommentHandling.Skip,
-                    AllowTrailingCommas = true,
-                    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-                });
-            }
-            catch (JsonException ex)
-            {
-                // The controller maps InvalidOperationException to a 400; it does not map JsonException.
-                throw new InvalidOperationException($"{path}: {ex.Message}", ex);
-            }
-            if (config is null)
-            {
-                throw new InvalidOperationException($"Static encounter config at '{path}' is empty.");
-            }
+            var config = EventConfigFile.Read<StaticEncounterConfig>(path,
+                $"Static encounter config not found at '{path}'. It holds the encounters, none of which has a sensible default.");
             config.Validate(path);
             return config;
         }
 
-        // Fails at Run rather than mid-hunt. Only checks values the flow uses.
         public void Validate(string path)
         {
             if (Encounters.Count == 0)
@@ -88,14 +65,6 @@ namespace ShinyBotHunter.BotEvents
             if (CutsceneStaleMs <= 0)
             {
                 throw new InvalidOperationException($"{path}: cutsceneStaleMs must be above 0, got {CutsceneStaleMs}.");
-            }
-            if (SoftResetDelayMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: softResetDelayMs must not be negative, got {SoftResetDelayMs}.");
-            }
-            if (PostContinueDelayMs < 0)
-            {
-                throw new InvalidOperationException($"{path}: postContinueDelayMs must not be negative, got {PostContinueDelayMs}.");
             }
         }
 
