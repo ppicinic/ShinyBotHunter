@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, StaticLocation, TreeOption } from '../../types/api'
-import type { Draft } from './PhaseEditorTab'
+import type { Draft } from './MilestoneEditorTab'
 import {
   anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, staticAnchorLine,
   staticEncounterLine, toggleFile,
   treeLine, treeRow, versionsOf
-} from './PhaseEditorTab'
+} from './MilestoneEditorTab'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }

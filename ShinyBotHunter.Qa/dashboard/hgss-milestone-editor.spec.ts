@@ -208,7 +208,7 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     // The sound entries: the location select's sections, the plain kinds then the two sounds; Route 30 with the Hoenn Sound,
     // its name prefilled, with Route 30's species and Whismur and Linoone, both all day and in both versions, and no Sinnoh
     // Sound species (Buizel, Bidoof). Static follows Headbutt: PhaseMetadataController.GetLocations sorts by sound (none
-    // first), then by the Modality enum, where Static is last; PhaseEditorTab.byModality keeps the server's order.
+    // first), then by the Modality enum, where Static is last; MilestoneEditorTab.byModality keeps the server's order.
     expect(await locationSelect.locator('optgroup').evaluateAll((gs) => gs.map((g) => (g as HTMLOptGroupElement).label)), '"the location select\'s sections"')
       .toEqual(['Land', 'Surf', 'Old Rod', 'Good Rod', 'Super Rod', 'Rock Smash', 'Headbutt', 'Static', 'Hoenn Sound', 'Sinnoh Sound'])
     await locationSelect.selectOption(ROUTE30_HOENN)
