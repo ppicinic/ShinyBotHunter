@@ -9,8 +9,7 @@ using ShinyBotHunter.Util;
 namespace ShinyBotHunter.Tests
 {
     // The committed Data/RS/milestones.json.gz, as --generatemilestoners wrote it from pokeruby at 5784633.
-    // In the collection because MapService opens maps.bin without read sharing, and RouteSearch asks the registry for
-    // RunHold, so the working directory is the app project (as in RouteSearchTests).
+    // In the collection: MapService opens maps.bin without read sharing; RouteSearch reads RunHold from the registry.
     [Collection("macro-registry")]
     public class RsMilestoneDataTests
     {
@@ -44,7 +43,7 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // The spike's anchors (FR-19a), each the cheapest land tile to a Pokémon Center and back.
+        // The spike's anchors, each the cheapest land tile to a Pokémon Center and back.
         [Theory]
         [InlineData("16-land", 16, 4, 2)]
         [InlineData("17-land", 17, 4, 7)]

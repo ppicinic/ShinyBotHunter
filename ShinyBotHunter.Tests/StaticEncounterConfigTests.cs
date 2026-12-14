@@ -5,7 +5,7 @@ using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
-    // The shipped static encounter config is coherent, and validation rejects what would fail a cycle later (FR-10).
+    // The shipped static encounter config is coherent, and validation rejects what would fail a cycle later.
     [Collection("macro-registry")]
     public class StaticEncounterConfigTests
     {

@@ -19,8 +19,7 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Tests
 {
-    // FR-22 to FR-24 (#519): the anchor a hunt walks to, its tile check against the committed map data, and the way of hunting
-    // it decides. In the collection because MapService opens maps.bin without read sharing, as MapServiceTests says.
+    // In the collection because MapService opens maps.bin without read sharing, as MapServiceTests says.
     [Collection("macro-registry")]
     public class MilestoneAnchorTests
     {
@@ -51,7 +50,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, null, Route30));
         }
 
-        // The acceptance "a custom milestone with no anchor starts where the bot stands": null, and UseAnchor changes nothing.
         [Fact]
         public void For_NoAnchor_IsNull()
         {
@@ -61,8 +59,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(MilestoneAnchor.For(null, null, noGeneratedAnchor));
         }
 
-        // FR-42: none of production's 20 phases has an anchor set, so each is hunted where the bot stands. A stored phase wins
-        // over a generated milestone of its name, so generated is null for it.
+        // A stored phase wins over a generated milestone of its name, so generated is null for it.
         [Fact]
         public void For_ProductionPhases_NoAnchor()
         {
@@ -75,8 +72,6 @@ namespace ShinyBotHunter.Tests
             Assert.All(phases, p => Assert.Null(MilestoneAnchor.For(p.Anchor, null, null)));
         }
 
-        // E-1: a set anchor round-trips as { Anchor: { Map, X, Y, XRange, YRange }, Facing }, and E-10's choices as
-        // [{ GameFile, Tree }]; none writes no element (FR-42).
         [Fact]
         public void PhaseInfo_AnchorAndTrees_BsonRoundTrip_AbsentWhenNone()
         {
@@ -94,7 +89,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(set.Anchor, BsonSerializer.Deserialize<PhaseInfo>(stored).Anchor);
         }
 
-        // The acceptance test: (550, 304) is the path just east of Route 30's grass column.
+        // (550, 304) is the path just east of Route 30's grass column.
         [Fact]
         public void AnchorTileStop_NotOfTheKind_StopsWithSentence()
         {
@@ -115,7 +110,7 @@ namespace ShinyBotHunter.Tests
             Assert.All(rs, m => Assert.Null(BotService.AnchorTileStop(m, m.Anchor!, RsMaps, Rs.LandTileKind!(m))));
         }
 
-        // B1r's note on #519: an RS cave's encounter tiles are kind 3, so HGSS's rule (a cave's floor, kind 0) is not RS's.
+        // An RS cave's encounter tiles are kind 3, so HGSS's rule (a cave's floor, kind 0) is not RS's.
         [Fact]
         public void AnchorTileStop_RsCave_IsKind3()
         {
@@ -128,7 +123,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Constant.MAP_Grass, Rs.LandTileKind!(meteorFalls));
         }
 
-        // A-4: a step with no type is hunted with its location's values.
         [Fact]
         public void LocationValues_GeneratedRun()
         {
@@ -143,7 +137,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Run, 0, 1), BotService.LocationValues(Route30, set));
         }
 
-        // E-5: a milestone with no location is hunted from its set anchor, Spin when both ranges are 0.
         [Fact]
         public void LocationValues_NoLocation_SetAnchor()
         {
@@ -159,7 +152,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(spinSpot, null));
         }
 
-        // E-9: a set anchor is not used at a headbutt location.
         [Fact]
         public void LocationValues_Headbutt()
         {
@@ -179,7 +171,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
 
-        // N-5: a sound entry is hunted at its plain entry's spot, with the same fill and refusals.
         [Fact]
         public void SoundEntry_HuntedAsItsPlainEntry()
         {
@@ -212,8 +203,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(BotService.EncounterTypeRefusal(null, EncounterType.Headbutt));
         }
 
-        // FR-4: Wild Encounter, with any type or none (a plan step), is refused at a static location, and that is the sentence
-        // Start reaches, as NoHuntYet lets it through.
+        // Any type or none (a plan step) is refused; this is the sentence Start reaches, as NoHuntYet lets it through.
         [Fact]
         public void EncounterTypeRefusal_StaticLocation_EveryTypeRefused()
         {
@@ -272,7 +262,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([top], state.State);
         }
 
-        // HGSS's navigator completes in place on no path; a hunt that never reached its anchor parks instead (FR-23).
+        // HGSS's navigator completes in place on no path; a hunt that never reached its anchor parks instead.
         [Fact]
         public void AnchorWalkGoesOn_NoPath_ParksInsteadOfComplete()
         {
@@ -288,7 +278,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("Route 30 - Grass: no path to the anchor (547, 304).", message);
         }
 
-        // FR-21 (#567). Two regular trees: for a trainer ID ending in 0, tree 0 gives the common table and tree 1 the rare one
+        // Two regular trees: for a trainer ID ending in 0, tree 0 gives the common table and tree 1 the rare one
         // (sRareTreeLUT_2); tree 0's stand is the cheaper.
         private const int CommonSpecies = 1, RareSpecies = 2;
         private const uint OwnersId = 2318286077;
@@ -298,7 +288,6 @@ namespace ShinyBotHunter.Tests
             [new Slot(0, CommonSpecies, 1, 1, 100, SlotCondition.CommonTree), new Slot(1, RareSpecies, 1, 1, 100, SlotCondition.RareTree)],
             [new HeadbuttTree(false, [[0, 0]], new Anchor(1, 0, 1, 0, 0), Direction.Up, 10), new HeadbuttTree(false, [[5, 0]], new Anchor(1, 5, 1, 0, 0), Direction.Down, 20)]);
 
-        // E-9: an anchor set on the milestone before it was attached to a headbutt location is not used there.
         [Fact]
         public void For_Headbutt_SetAnchorIgnored()
         {
@@ -307,14 +296,13 @@ namespace ShinyBotHunter.Tests
             Assert.Null(MilestoneAnchor.For(set, null, TwoTrees()));
         }
 
-        // E-11: the tree chosen for the file is used, with its facing.
         [Fact]
         public void For_Headbutt_ChosenTree_ItsStandAndFacing()
         {
             Assert.Equal(new MilestoneAnchor(new Anchor(1, 5, 1, 0, 0), Direction.Down), MilestoneAnchor.For(null, new TreeChoice(Handle, 1), TwoTrees()));
         }
 
-        // B10: a stored index whose tree has no stand after a data change, or is past the list's end, is refused at Start.
+        // A stored tree index with no stand after a data change, or past the list's end, is refused at Start.
         [Fact]
         public void For_Headbutt_ChosenTreeNoStand_Refused()
         {
@@ -327,7 +315,6 @@ namespace ShinyBotHunter.Tests
                 Assert.Throws<InvalidOperationException>(() => MilestoneAnchor.For(null, new TreeChoice(Handle, 2), noStand)).Message);
         }
 
-        // Spec default 6: at a static location the data's anchor and facing, whether or not one is set on the milestone.
         [Fact]
         public void For_StaticLocation_DataAnchorWinsOverSet()
         {
@@ -339,7 +326,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, MilestoneAnchor.For(null, null, slugma));
         }
 
-        // E-13: no tree chosen, no anchor: Start headbutts the tree the bot faces.
+        // No tree chosen, no anchor: Start headbutts the tree the bot faces.
         [Fact]
         public void For_Headbutt_NoneChosen_Null()
         {
@@ -352,7 +339,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new MilestoneAnchor(new Anchor(34, 556, 376, 4, 0), Direction.None), MilestoneAnchor.For(null, null, Route30));
         }
 
-        // E-13: the two Start refusals at a headbutt location with no tree chosen for the file, each the exact sentence.
         [Fact]
         public void HeadbuttStartRefusals_Sentences()
         {
@@ -362,7 +348,6 @@ namespace ShinyBotHunter.Tests
                 BotService.PlanStepNeedsTree("Violet City - Headbutt", "HG-Headbutt2"));
         }
 
-        // E-3's refusals after the bot is found, each the exact sentence, in order.
         [Fact]
         public void AnchorRefusal_OtherGame()
         {
@@ -377,7 +362,6 @@ namespace ShinyBotHunter.Tests
                 BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "Azalea", Modality.Headbutt, EncounterType.Spin, 0, 0));
         }
 
-        // FR-12: a static location has no free anchor, as a headbutt location has none.
         [Fact]
         public void AnchorRefusal_Static()
         {
@@ -482,7 +466,7 @@ namespace ShinyBotHunter.Tests
 
         private static Milestone AzaleaTown => SoulSilver.Single(m => m.Id == "74-headbutt");
 
-        // A bot whose trainer ID chain reads the owner's ID, or does not read; each ID request is counted in reads[0].
+        // The trainer ID chain reads the owner's ID, or does not read; reads[0] counts the ID requests.
         private static FakeBot IdBot(int[] reads, bool readable = true) => new(Task.CompletedTask)
         {
             ChainBlocks = blocks => blocks.Select(b =>
@@ -525,7 +509,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, reads[0]);
         }
 
-        // HS-7: for this ID, Azalea Town's third tree gives nothing.
+        // For this ID, Azalea Town's third tree gives nothing.
         [Fact]
         public async Task HuntedTreeKind_TreeGivesNothing_Null()
         {

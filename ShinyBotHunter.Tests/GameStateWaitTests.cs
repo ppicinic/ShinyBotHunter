@@ -92,7 +92,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
         }
 
-        // A zero window never waits to see a printer: with none up, the first menu snapshot is returned at once.
         [Fact]
         public async Task ZeroWindowWithNoPrinterReturnsTheFirstScreenSnapshot()
         {
@@ -106,7 +105,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, reads);
         }
 
-        // A zero window still waits out a printer that is up at the first menu snapshot.
         [Fact]
         public async Task ZeroWindowStillWaitsForAPrinterThatIsUp()
         {
@@ -120,7 +118,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
 
-        // The caller saw the menu before the window passed; with no printer the wait returns at its first read of each step.
+        // The caller saw the menu before the window passed; with no printer each step returns at its first read.
         [Fact]
         public async Task PrinterWindowFromEarlierStartFallsThroughAtOnce()
         {
@@ -136,7 +134,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, reads);
         }
 
-        // The window has passed, but a printer that is up is still waited out.
         [Fact]
         public async Task PrinterWindowFromEarlierStartStillWaitsForThePrinter()
         {
@@ -152,7 +149,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(menu with { Script = 1 }, snapshot);
         }
 
-        // Without a start the window counts from the first menu snapshot the wait reads, not from its first read.
         [Fact]
         public async Task PrinterWindowWithoutStartCountsFromFirstScreenSnapshot()
         {

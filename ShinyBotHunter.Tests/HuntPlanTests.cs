@@ -96,8 +96,6 @@ namespace ShinyBotHunter.Tests
             Assert.Same(matches ? morning.Arguments : plan.Default, plan.Pick(DayOfWeek.Monday, hour, NoneDone));
         }
 
-        // Default 8: a done step is skipped, so a done matching rule falls to the next matching rule, then to the default, and
-        // with the default also done nothing is open.
         [Fact]
         public void PlanPick_DoneRuleSkipped_ThenDefault_ThenNull()
         {
@@ -155,7 +153,6 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameCapabilities Hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService()).Capabilities;
 
-        // The game data's static locations, in the data file's order.
         private static readonly StaticLocation[] Statics = [.. MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
             .Select(m => m.Static).OfType<StaticLocation>()];
 
@@ -198,7 +195,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal($"Rule 1: {action} cannot be a plan step yet; a step is Wild Encounter or Static Encounter or Wait.", RuleError(new NewEventArguments { EventName = action }));
         }
 
-        // FR-24: the Do list's order.
         [Fact]
         public void StepActions_AreWildStaticAndWait()
         {
@@ -213,7 +209,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Error(Steps(Static("Slugma (Primo's egg)"), Step([SlotCondition.Night], [], Static("Slugma (Primo's egg)")))));
         }
 
-        // FR-25: the Mystri Stage cannot be walked to, so a Sinjoh choice is refused at PUT.
         [Theory]
         [InlineData("Dialga (Sinjoh Ruins)")]
         [InlineData("Palkia (Sinjoh Ruins)")]
@@ -229,7 +224,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("The default: Dialga (Sinjoh Ruins) cannot be a plan step: the Mystri Stage cannot be walked to.", Error(Steps(Static("Dialga (Sinjoh Ruins)"))));
         }
 
-        // FR-2's order in the Plan Editor and the Milestone Editor: GET locations keeps the static entries in the data file's order.
         [Fact]
         public void Locations_StaticsInTheDataFilesOrder()
         {
@@ -298,7 +292,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("The default: Wild Encounter needs PhaseName.", Error(Steps(noMilestone)));
         }
 
-        // A-4: a step on a milestone with a location may leave out its type; Start hunts it with the location's values.
+        // A step on a milestone with a location may leave out its type; Start hunts it with the location's values.
         [Fact]
         public void PlanError_NoTypeAtALocation_IsNull()
         {

@@ -18,9 +18,8 @@ using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Tests
 {
-    // Run's refusals for Static Encounter (FR-2), over a fake memory, one snapshot, PKHeX-built party blocks and the
-    // pathfinder over the shipped map data. Values from docs/research/sinjoh-static.md: map 522, the save tile (16, 14) facing up.
-    // In the collection because MapService opens maps.bin without read sharing, as ServiceRegistrationTests does.
+    // Values from docs/research/sinjoh-static.md: map 522, the save tile (16, 14) facing up.
+    // In the collection because MapService opens maps.bin without read sharing.
     [Collection("macro-registry")]
     public class StaticEncounterRunTests
     {
@@ -71,7 +70,6 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
         }
 
-        // The game data, loaded once: the static locations are its four static entries.
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> GameData =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
 
@@ -86,7 +84,6 @@ namespace ShinyBotHunter.Tests
                 createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData);
         }
 
-        // A launched bot at position 0, standing and seeing what the test says, and the service whose Run checks see it.
         private static Task<BotService> LaunchAsync(int map, int x, int y, GameScreen screen, params byte[][] party)
             => LaunchAsync(Admin([]), map, x, y, screen, party);
 
@@ -114,7 +111,7 @@ namespace ShinyBotHunter.Tests
             return service;
         }
 
-        // A start moves the follows-the-hunt card, so the provider needs an AdminService; its pushes land in the list.
+        // A start moves the follows-the-hunt card, so the provider needs an AdminService.
         private static AdminService Admin(List<DashboardConfig> pushes)
             => new(
                 config => { pushes.Add(config); return Task.CompletedTask; },
@@ -136,8 +133,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
-        // Run starts the hunt; cancelled at once, because the hunt's steps are HgssStaticEncounterEventTests'. The started
-        // slot's name, from the Ok result.
+        // Cancelled at once: the hunt's steps are HgssStaticEncounterEventTests'. Returns the started slot's name.
         private static async Task<string> AssertStartedAsync(BotService service, NewEventArguments? args = null)
         {
             var result = await new BotController(service).StartAction(0, args ?? Run());
@@ -327,7 +323,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
-        // #723: a party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
+        // A party holding Primo's egg or its Slugma is a game that already had the egg; Run saves nothing.
         [Fact]
         public async Task Primo_SlugmaEggInParty_Is400BeforeAnythingStarts()
         {
@@ -352,8 +348,8 @@ namespace ShinyBotHunter.Tests
             await AssertRefusedAsync(service, RunPrimo, HgssPrimoEggEvent.Received);
         }
 
-        // #723: at a plan's Start a party that could not be read is refused with the step's label, as the trio's Run is; at Run
-        // it is not, because the event reads the party again before anything is pressed.
+        // At a plan's Start an unread party is refused with the step's label, as the trio's Run is; at Run it is not,
+        // because the event reads the party again before anything is pressed.
         [Fact]
         public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
         {
@@ -391,7 +387,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Primo Egg: Slugma", await AssertStartedAsync(service, RunPrimo));
         }
 
-        // The generated milestone at a choice's static location.
         private static Milestone At(string choice) => GameData.Values.First().Single(m => m.Static?.Choice == choice);
 
         [Fact]

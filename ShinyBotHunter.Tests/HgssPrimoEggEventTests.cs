@@ -11,8 +11,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // The Primo egg hunt's steps over a fake memory and scripted snapshots; values from docs/research/primo-slugma-egg.md
-    // (trainer ID 60647, password 1085 1337 / 981 1062, Primo's tile (12, 12) on map 158).
+    // Values from docs/research/primo-slugma-egg.md: trainer ID 60647, password 1085 1337 / 981 1062,
+    // Primo's tile (12, 12) on map 158.
     [Collection("macro-registry")]
     public class HgssPrimoEggEventTests
     {
@@ -29,7 +29,6 @@ namespace ShinyBotHunter.Tests
         private const uint MenuChoice = 0x020477C1;
         private const uint Fade = 0x02041CA9;
 
-        // Primo's egg location, from the game data.
         private static readonly StaticLocation Slugma = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
             .Select(m => m.Static).OfType<StaticLocation>().Single(l => l.Kind == StaticKind.Egg);
 
@@ -38,7 +37,6 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -208,7 +206,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task TheWalkInGoesToTheAnchorThroughTheNavigator()
         {
-            // As the line's walk: standing on the anchor, the navigator skips the walk, so Run there walks nowhere (FR-21).
+            // Standing on the anchor, the navigator skips the walk, so Run there walks nowhere.
             FakeMemoryClient memory = new();
             Stand(memory, 158, 12, 12, Direction.Up);
             List<string> presses = [];
@@ -236,8 +234,6 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(bot.Macros);
         }
 
-        // -- The shiny's save ----------------------------------------------------------------------
-
         // The gated save's presses (HgssStaticStart).
         private const string SaveTouch = "S.125.75.3";
         private const string SaveA = "W.5;H.A.6";
@@ -246,10 +242,8 @@ namespace ShinyBotHunter.Tests
         // Long enough for the scripted reads; a failed gate stops after it.
         private static readonly TimeSpan Stale = TimeSpan.FromMilliseconds(200);
 
-        // A free field whose snapshot and save bytes follow the save's presses as reading 3 has it: the touch opens the start
-        // menu's save (7) and the save app at 4, the first A moves the app to 7, the second A raises the counter, flips the
-        // last good sector, frees the app and leaves the start menu idle (3), and B frees the field. takesSecondA false is a
-        // second A the game never takes.
+        // Follows the presses as reading 3 has it: the touch opens menu 7 and app 4, the first A moves the app to 7,
+        // the second A ups the counter, flips the sector, frees the app and idles the menu (3), and B frees the field.
         private sealed class SavingGame(bool takesSecondA = true) : IGameStateReader
         {
             private GameSnapshot snapshot = FieldFree;
@@ -293,7 +287,6 @@ namespace ShinyBotHunter.Tests
             private static GameSnapshot Menu(int state) => new(GameScreen.FieldTask, null, null, null, Table.StartMenuTask, StartMenuState: state);
         }
 
-        // A hatched shiny on the hunt's stack, Running.
         private static GameState Hatched()
         {
             GameState state = new() { Profile = FakeBot.DefaultProfile() };
@@ -394,7 +387,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, ex.Message);
         }
 
-        // FR-29: the plan's hook gets the clock read after the reset, the pattern of HuntPlanRunTests.Clock; nothing is pressed.
         [Theory]
         [InlineData(4, true)]
         [InlineData(23, false)]
@@ -417,7 +409,6 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(bot.Macros);
         }
 
-        // FR-28: a full party parks the step in Waiting before anything is saved.
         [Fact]
         public void ParkOnFullParty_SixParksInWaitingAndNothingIsPressed()
         {
@@ -445,8 +436,8 @@ namespace ShinyBotHunter.Tests
                 BotService.PartyFull(6));
         }
 
-        // #723: the party parser reads the species from the block's first two bytes and the IV word, whose bit 30 is the egg
-        // flag, from the next four.
+        // The fake parser reads the species from the first two bytes and the IV word, whose bit 30 is the egg flag,
+        // from the next four.
         private sealed class SpeciesParser : IPokemonParser
         {
             public PokemonData? Parse(byte[] raw) => new() { Species = BitConverter.ToUInt16(raw, 0), IVs = BitConverter.ToUInt32(raw, 2) };
@@ -454,7 +445,6 @@ namespace ShinyBotHunter.Tests
 
         private static byte[] Member(ushort species, bool egg = false) => [.. BitConverter.GetBytes(species), .. BitConverter.GetBytes(egg ? 1u << 30 : 0u)];
 
-        // A bot whose party is the blocks given and whose presses land in the list.
         private static FakeBot PartyBot(List<string> presses, params byte[][] party)
         {
             GameProfile profile = new(GameFlavor.HGSS, new GameCapabilities(false, false, false, false, true, false, false, false), [0], (_, _) => Table,
