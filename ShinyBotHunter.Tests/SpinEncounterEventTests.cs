@@ -5,7 +5,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests

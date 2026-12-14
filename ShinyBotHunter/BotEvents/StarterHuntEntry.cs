@@ -1,6 +1,7 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents

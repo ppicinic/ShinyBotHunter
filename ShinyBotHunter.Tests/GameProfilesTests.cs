@@ -2,7 +2,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {

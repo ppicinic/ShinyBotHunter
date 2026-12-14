@@ -3,7 +3,7 @@ using MongoDB.Bson.Serialization.Options;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Persistence.MongoDb
+namespace ShinyBotHunter.Pokedex
 {
     public class PokemonMetadata
     {

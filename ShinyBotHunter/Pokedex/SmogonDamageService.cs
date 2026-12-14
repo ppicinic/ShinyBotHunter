@@ -3,7 +3,7 @@ using Microsoft.ClearScript.V8;
 using Newtonsoft.Json;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Pokedex
 {
     public class DamageResult : IComparable<DamageResult>
     {

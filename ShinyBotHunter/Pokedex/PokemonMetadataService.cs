@@ -1,6 +1,4 @@
-﻿using ShinyBotHunter.Persistence.MongoDb;
-
-namespace ShinyBotHunter.Service
+﻿namespace ShinyBotHunter.Pokedex
 {
     public class PokemonMetadataService
     {

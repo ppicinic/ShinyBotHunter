@@ -1,7 +1,8 @@
 ﻿using MongoDB.Driver;
 using MongoDB.Driver.Linq;
+using ShinyBotHunter.Persistence.MongoDb;
 
-namespace ShinyBotHunter.Persistence.MongoDb
+namespace ShinyBotHunter.Pokedex
 {
     public class MongoDbMetadataDao
     {

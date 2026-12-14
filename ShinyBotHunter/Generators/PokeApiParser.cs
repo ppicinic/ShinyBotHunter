@@ -1,11 +1,11 @@
 ﻿using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Persistence.MongoDb;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ShinyBotHunter.Pokedex;
 namespace ShinyBotHunter.Generators
 {
     internal record PokemonDex(PokemonDexEntry[] results);
