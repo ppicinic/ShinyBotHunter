@@ -95,6 +95,7 @@ In merge order. "Par" marks a task that may run beside the one above it.
 | T13 | U7: `GameState.BotService` becomes a refresh callback | L7 | T12 | About 10 files; behaviour: the dashboard refresh. In the tip QA with the card watched |
 | T14 | 4.7: `BotControl/` | L7 | T13 | `Service/` is deleted in this PR |
 | T15 | 4.10: U10, thin controllers | L10 | T14 | The moved validation keeps its tests |
+| T15b | Root files ranked in the checker: `ApplicationSettings` at the bottom, `Startup` and `Program` at the top | L12 | T14 | The 19 `R19 legacy X -> ApplicationSettings` and `X -> Startup` lines can go only once the two have a rank. Every line that turns backward is listed for the plan session before a coder starts |
 | T16 | L11a: `PokemonStateReader`'s two retry loops onto the wait primitive | L11 | T10 | Two R1 sites off the ratchet; rule 16 applies; emulator run before merge is not needed, it is in the tip QA |
 | T17 | L11b: `WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` | L11 | T11b | One R1 site (#973) |
 | T18 | L11c: the Gen 3 save gate beside `Gen3SaveFile`; the SaveRAM path rule in one place | L11 | T11b | Three callers today |
@@ -151,3 +152,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: T0 done: `Measures_ArePrinted` prints the ten measures, run with `dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"`; the numbers before Phase 4 are in the plan.
 - 2026-12-14: condition (e) added by the plan session's ruling, found at planning of T7: a reference inside one legacy folder becomes a visible legacy line when one end moves out; the running table "Legacy lines made visible" added.
 - 2026-12-14: the owner's ruling on T19, relayed by the plan session: "allow the four lines, count can rise". T19 goes ahead with one provenance line per address; R17 rises by exactly four when it lands. He did not object to the R11 relabel reading or to condition (e).
+- 2026-12-14: two findings from T8's planning, ruled by the plan session. `Generators/` is exempt from R13 by name, as its own commit in T8's PR; the four generator lines leave `R13.txt` there, and L5 stands. The root files get the ranks the plan's order table states in words, in T15b after T14; the outcome "R19 holds no legacy line" stands and is reached by that task.
