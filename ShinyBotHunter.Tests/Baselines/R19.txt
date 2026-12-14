@@ -1,7 +1,3 @@
-R19 GameProfile -> GameState
-R19 GameProfile -> IBotEvent
-R19 GameProfile -> StarterHuntConfig
-R19 GameProfile -> StarterHuntEntry
 R19 Gen3PokemonParser -> PokemonMetadata
 R19 Gen3PokemonParser -> PokemonMetadataService
 R19 HgssPokemonParser -> PokemonMetadata

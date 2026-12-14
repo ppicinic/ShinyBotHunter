@@ -3,6 +3,7 @@ using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using System.Threading.Channels;

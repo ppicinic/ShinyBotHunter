@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;

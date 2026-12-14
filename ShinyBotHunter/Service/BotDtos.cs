@@ -1,7 +1,7 @@
 using MongoDB.Bson.Serialization.Attributes;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Service

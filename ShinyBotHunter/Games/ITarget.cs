@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.BotEvents.Target
+namespace ShinyBotHunter.Games
 {
     public interface ITarget
     {

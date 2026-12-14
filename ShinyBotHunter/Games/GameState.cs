@@ -1,14 +1,12 @@
 ﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games
 {
     public enum BattleMode
     {
