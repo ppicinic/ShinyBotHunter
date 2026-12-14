@@ -1,5 +1,5 @@
 using Newtonsoft.Json.Linq;
-using ShinyBotHunter.Scripts.Milestones;
+using ShinyBotHunter.Generators.Milestones;
 
 namespace ShinyBotHunter.Tests
 {

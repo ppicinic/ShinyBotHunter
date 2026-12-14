@@ -3,7 +3,7 @@ using ShinyBotHunter.Pathfinding;
 using System.Diagnostics;
 using System.IO.Compression;
 
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Generators.Maps
 {
     public class BaseWarp
     {

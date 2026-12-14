@@ -1,7 +1,7 @@
 ﻿using Newtonsoft.Json;
 using ShinyBotHunter.Pathfinding;
 using System.IO.Compression;
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Generators.Maps
 {
     public class EventData
     {

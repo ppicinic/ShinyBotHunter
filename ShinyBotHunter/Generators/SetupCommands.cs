@@ -1,12 +1,11 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Generators.Maps;
+using ShinyBotHunter.Generators.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Scripts.Milestones;
 using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.Tools
+namespace ShinyBotHunter.Generators
 {
     public static class SetupCommands
     {

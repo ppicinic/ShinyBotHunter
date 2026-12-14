@@ -146,7 +146,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054). Expected: the folders `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. Expected: the folders `Pokedex/`, `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 

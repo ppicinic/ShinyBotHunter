@@ -1,5 +1,4 @@
 ﻿using Newtonsoft.Json;
-using ShinyBotHunter.Scripts.Maps;
 using System.IO.Compression;
 
 namespace ShinyBotHunter.Pathfinding

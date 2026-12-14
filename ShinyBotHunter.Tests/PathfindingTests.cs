@@ -1,5 +1,4 @@
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service.Pointers;
 using System.IO.Compression;
 

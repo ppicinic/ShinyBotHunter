@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-namespace ShinyBotHunter.Scripts
+namespace ShinyBotHunter.Generators
 {
     internal record PokemonDex(PokemonDexEntry[] results);
     internal record PokemonDexEntry(string name, string url);

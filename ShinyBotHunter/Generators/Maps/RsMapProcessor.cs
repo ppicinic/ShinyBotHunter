@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Generators.Maps
 {
     // Writes Data/RS from a pret/pokeruby checkout: per map a kind plane and an elevation plane (maps.bin), the side
     // data (events.json.gz), the boulders and the id lookup. Map id = group index * 256 + position in the group.

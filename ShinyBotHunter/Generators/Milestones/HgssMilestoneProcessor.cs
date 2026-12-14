@@ -4,14 +4,13 @@ using Newtonsoft.Json.Linq;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace ShinyBotHunter.Scripts.Milestones
+namespace ShinyBotHunter.Generators.Milestones
 {
     // Writes Data/HGSS/milestones.json.gz from pokeheartgold 8946577; weights, slot rules: src/field/encounter_check.c.
     // A mapsec's maps with the same slots in both versions merge, except headbutt: a tree's type is its list position.

@@ -2,7 +2,7 @@
 using ShinyBotHunter.Pathfinding;
 using System.Text.Json;
 
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Generators.Maps
 {
     public class MapLookup
     {
