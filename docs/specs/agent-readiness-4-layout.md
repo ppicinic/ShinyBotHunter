@@ -1,0 +1,124 @@
+# Agent Readiness, Phase 4: Layout Moves and One Dependency Direction
+
+Status: Draft, for the plan session's review; no code before its yes
+Last updated: 2026-12-14
+Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 4, "Source layout", "How we will know it worked"), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Deferred to Phase 4 by R19"), [Phase 1 feature doc](agent-readiness-1-checks.md) (baseline mechanics), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
+
+## Summary
+
+Phase 4 of the agent readiness plan, run before Phase 3. The plan is the design: the order table, the target tree, the move map and the changes U1 to U10 are in its "Source layout" section and are not repeated here. This doc says how the phase is cut into tasks, how a move PR is checked, how the baselines behave when a file changes folder, and what is run on the emulator. Where the two disagree, fix the plan.
+
+Outcome: every backend folder has a place in the one order, and `Service/`, `Context/`, `Util/`, `Bot/`, `Scripts/` and `Tools/` are gone. The R19 baseline holds no `legacy` line. What stays backward is only what the plan gives to Phase 3 task 3.1 (U9), so task 4.11, which turns R19, R10 and R11 into errors, is not part of this feature.
+
+Branch: `feature/agent-readiness-4-layout`, from `main` at `b22358f0`.
+
+## Requirements
+
+| ID | Requirement | Plan task |
+|---|---|---|
+| L0 | One script prints every row of the plan's "How we will know it worked" table from the compiled code; today's numbers are written into the plan before any move | 4.0 |
+| L1 | U1, U2, U3, U4, U5 and U8 are done, each in its own PR, before the move that needs it | 4.1 |
+| L2 | `GameIdentity/` exists; `Context/` and `Util/` are gone; `Direction`, `GraphService`, `BoulderData` are in `Pathfinding/`; `RateInputs` is in `Milestones/` | 4.2 |
+| L3 | The low half of `Service/` is in `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/` and `Dashboard/`, with the file splits the move map names | 4.3 |
+| L4 | `Bot/` is gone; `Games/` holds the running game and the hunt contracts and uses nothing in `BotEvents/`; the two Gen 4 parsers are renamed; U6 is done | 4.4 |
+| L5 | Each flavor's files are in `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/`; the six unprefixed HGSS events carry the `Hgss` prefix; `R13.txt` is empty | 4.5 |
+| L6 | `BotEvents/` holds `WildEncounter/`, `StarterHunt/`, `Plans/`, the shared targets and the request records; `BotEvents/Factories/` is gone | 4.6 |
+| L7 | U7 is done; `Service/` is gone; `BotControl/` exists and nothing below it uses it | 4.7 |
+| L8 | `Scripts/` and `Tools/` are merged into `Generators/`; `R9.txt` stays empty | 4.8 |
+| L9 | The four admin tab files are in `components/admin/`; `PhaseEditorTab` is `MilestoneEditorTab`; the QA specs that break their prefix are renamed | 4.9 |
+| L10 | U10: `PhaseMetadataController` and `BotController` hold routing and mapping only | 4.10 |
+| L11 | The four placements "Deferred to Phase 4 by R19" in the Phase 2 feature doc are made, each in its own PR after the move that gives its folder a rank | Phase 2 carry |
+| L12 | The measures are taken again on the feature tip and written into the plan beside the first numbers | plan, "Sequence" |
+
+Not in this feature: task 4.11 and U9 (they need Phase 3 task 3.1), every Phase 3 refactor, and any change to what a hunt does other than L11's three wait conversions.
+
+## How a move PR is built and checked
+
+A move PR is two commits, in this order, and nothing else:
+
+1. **The move.** `git mv` only, plus the file splits the move map names for that task. The code still builds, because C# ignores folders. Check: `git show --stat -M100% <commit>` lists every moved file as a rename at 100%; a split file is the one exception and is named in the plan comment.
+2. **The names.** `namespace` lines in the moved files and `using` lines (plain, alias and `using static`) and partly qualified names everywhere else. Check: every changed line in `.cs` files is a `namespace` line, a `using` line or a qualified name the plan comment lists.
+
+A rename the move map asks for (the two Gen 4 parsers, the six HGSS events) is a third commit of its own, with the tests that name the type.
+
+The reviewer runs those two checks from the diff and does not need a build. The coder runs `ci-local` once, on the PR tip.
+
+**Size.** A move PR is over ten files by its nature, and its `using` changes reach most of the backend and tests. Rule 11's tripwire is read here as "one row of the move map per PR, or one target folder where the plan says so". A move PR that needs a behaviour change to build stops and reports; that change is a U task that should have merged first.
+
+**One coder at a time.** Every move PR edits `using` lines across the backend and the tests, so no two move PRs have disjoint file lists. Moves run in sequence, one coder building at a time. In parallel with a move: only 4.0, 4.9 and a docs task, which touch no backend `.cs` file.
+
+**What each move PR also updates** is the plan's list ("What a move PR must update"): the guide's `Derived from` headers, `system-overview.md`, the repo map in `AGENTS.md`, `engineering-principles.md`, the area globs in `qa-automation.md`, the path comments in the dashboard's `types/api.ts`. Decisions, research, reviews, finished plans and the Implemented feature docs of Phases 1 and 2 are history and keep the old paths.
+
+**EF.** `Persistence/PostgreSQL/` and `Migrations/` do not move. The per-PR check is from the diff: no file under either folder changes except `using` lines. `dotnet ef migrations has-pending-model-changes` runs once, on the feature tip, by the orchestrator, and only after confirming from the source that the design-time path opens no database connection (the production Mongo rule).
+
+## Baselines when a file changes folder
+
+- **`R19.txt`** has 669 lines today: 644 `R19 legacy A -> B` and 25 ranked `R19 A -> B`. When a file leaves a legacy folder, each of its `legacy` lines either goes (the reference now points forward) or the same type pair is now a ranked backward reference. For the second case the line is rewritten without the word `legacy`: the same crossing under its true name, a hand edit, named pair by pair in the plan comment. No type pair that is not in the baseline today may appear. The line count falls in every move PR. When the last legacy folder is gone, no `legacy` line is left, and the ranked lines that remain are U9's.
+- **`R11.txt`, `R12.txt`** are type pairs without paths and do not change on a move. A reference from shared code to a flavor type that was an `R19 legacy` line becomes visible to R11 when the flavor type lands in `Games/<flavor>/`; it is added to `R11.txt` under the same rule as above (same pair, named in the plan comment), and belongs to U9.
+- **`R13.txt`** lists paths of flavor-named files outside `Games/<flavor>/`. Lines go as files move; it is empty after 4.5.
+- **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split moves comment lines from one key to new keys; the sum may not rise.
+- **`Scripts/warning-baseline.json`** keys R1, R2 and R5 by file path. A moved file's key is renamed by hand with its count unchanged; `-UpdateBaseline` cannot do that, since to it the new path is a file with a limit of 0. The plan comment lists each renamed key.
+- **IDE0130** (namespace matches folder) is at 0 and stays there; it is what proves commit 2 is complete.
+
+## Tasks
+
+In merge order. "Par" marks a task that may run beside the one above it.
+
+| # | Task | Requirement | Depends on | Notes |
+|---|---|---|---|---|
+| T0 | Measuring script, baseline numbers into the plan | L0 | none | Extends `Measures_ArePrinted` or a script beside it; no product code |
+| T1 | U1: `MaxEmulatorsFor` to its caller | L1 | none | |
+| T2 | U3: delete the duplicate `MapLookup` | L1 | none | Par with T1 (disjoint files) |
+| T3 | U2: `RouteSearch` takes its two addresses and the hold macro | L1 | none | Behaviour-neutral, but on the navigation path: in the tip QA |
+| T4 | U4: three pure functions onto `MilestoneRows` | L1 | none | 9 files |
+| T5 | U5: the three starter state classes to `Persistence/MongoDb/` | L1 | none | Stored documents: class names unchanged, checked in review |
+| T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | none | On the RS battle and HGSS return paths: in the tip QA |
+| T7 | 4.2: the bottom of the order | L2 | T1 to T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member |
+| T8 | 4.8: `Generators/` | L8 | T7 | After T7 because `GraphService` and `BoulderData` leave `Scripts/Maps/` there |
+| T9a to T9f | 4.3: one PR per target folder: `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/`, `Dashboard/` | L3 | T7, T5 | The splits of `BotDtos.cs`, `IElectronClient.cs`, `PhaseInfoService.cs` and `PokemonStateReader.cs` are in the PR of the folder that receives the split-off types |
+| T10 | 4.4: `Games/` becomes the running game, with U6 first as its own PR | L4 | T9 | Parser rename as its own commit |
+| T11a to T11c | 4.5: one PR per flavor: HGSS, RS, DPPt | L5 | T10, T6 | HGSS event rename as its own commit; docs and guide pages that name the six classes |
+| T12 | 4.6: shared hunts grouped | L6 | T11 | `Plan` is a stored document, name unchanged; the plan validation leaves the controller here |
+| T13 | U7: `GameState.BotService` becomes a refresh callback | L7 | T12 | About 10 files; behaviour: the dashboard refresh. In the tip QA with the card watched |
+| T14 | 4.7: `BotControl/` | L7 | T13 | `Service/` is deleted in this PR |
+| T15 | 4.10: U10, thin controllers | L10 | T14 | The moved validation keeps its tests |
+| T16 | L11a: `PokemonStateReader`'s two retry loops onto the wait primitive | L11 | T10 | Two R1 sites off the ratchet; rule 16 applies; emulator run before merge is not needed, it is in the tip QA |
+| T17 | L11b: `WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` | L11 | T11b | One R1 site (#973) |
+| T18 | L11c: the Gen 3 save gate beside `Gen3SaveFile`; the SaveRAM path rule in one place | L11 | T11b | Three callers today |
+| T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Open question 2 |
+| T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file |
+| T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs only |
+
+About 27 PRs. T1 to T6 are small and may run two at a time where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one at a time.
+
+## QA
+
+Per the decision "QA runs once, at the end of a feature": no emulator run per task. A pure move cannot change behaviour, and `ServiceRegistrationTests` catches a registration a move broke. The tasks that touch a path a hunt runs are T3, T6, T13, T16, T17 and T18.
+
+Proposed tip pass, on QA copies only, when the owner is not in a match:
+
+| Scenario | Covers |
+|---|---|
+| `hgss-route33` | Wild loop, dashboard refresh (T13), start |
+| `hgss-wild-catch-resume` hg, and with `QA_START_MENU=open` | Catch check and party reads (T16), park and Resume |
+| `rs-wild-catch-resume`, and with `QA_START_MENU=open` | RS battle presses (T6), start-menu wait (T17), Gen 3 save gate (T18) |
+| `hgss-navigate-heal-return`, `rs-nav-heal-return` | `RouteSearch` arguments (T3), `FinishReturn` (T6) |
+| `hgss-static-shiny`, `hgss-primo-egg-shiny` | Static and Primo after the flavor move, the intro gate addresses (T19) |
+| `rs-starter`, `dppt-starter-shiny` pt, `hgss-starter-fault` | Starter hunts on three flavors, the Gen 3 save gate, U5's documents |
+| `hgss-plan-weekday` hg | Plans after 4.6 and U10 |
+
+For T13 the run is watched for the card updating during the hunt, which is what U7 can break. One recording with the milestone card, the Admin UI and the emulator, as for Phase 2.
+
+## Open questions
+
+1. **Relabelled baseline lines.** The plan says every PR "removes lines from the R19 baseline and adds none". Read literally, a `legacy` line cannot become a ranked line. This doc reads it as "no new type pair" and lets the same pair lose the word `legacy`, or move to `R11.txt`, by a named hand edit. Without that, every such reference would have to be fixed before its file moves, which pulls U9 (Phase 3 task 3.1) in front of Phase 4. For the plan session to confirm.
+2. **T19 and R17.** The four intro-gate addresses need a provenance comment once they are `HgssPointerService` members, which raises that file's R17 count by four or more lines. R17 only falls. Either the owner rules the rise, as he did for the RS tags, or T19 is dropped and the constants stay where they are. For the owner, through the plan session.
+3. **QA spec renames (T20) and old docs.** The Implemented feature docs of Phases 1 and 2 name the old spec files. This doc treats them as history and leaves them; the guide and `qa-automation.md` are updated. For the plan session to confirm.
+
+## Added
+
+Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree; the measuring script of T0. No package, interface, project or config key.
+
+## Changelog
+
+- 2026-12-14: first draft, after Phase 2 merged to `main` in PR 1042.
