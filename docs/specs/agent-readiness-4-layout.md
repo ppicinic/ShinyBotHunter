@@ -58,12 +58,20 @@ The reviewer runs those two checks from the diff and does not need a build. The 
   - (b) a relabelled or R11 line that no U change covers stops the PR and is reported to the plan session; it is not added;
   - (c) the total of `R19.txt` plus `R11.txt` lines falls in every move PR, and the reviewer checks (a) from the diff;
   - (d) on the tip, what remains in `R19.txt` and `R11.txt` is U9's references only, and the count is written into the plan beside the plan's 7.
+  - (e) a new `R19 legacy A -> B` line is allowed only for a reference that already exists in the code and that R19 could not see because both ends shared a legacy folder: one of A, B leaves that folder in this PR and the other still sits in it. The pair must point forward in the final order; a newly visible pair that is backward there is a real crossing, stops the PR and goes to the plan session with the U change that would close it, or the fact that none does. The plan comment names each pair and the later task whose move removes it, and the pair is entered in "Legacy lines made visible" below. The reviewer's check that commit 2 changes only `namespace`, `using` and listed qualified names is what proves the PR added no reference, and the review says so. When the removing task merges, its reviewer checks the listed pairs are gone. (Plan session, 2026-12-14.)
 - **`R11.txt`, `R12.txt`** are type pairs without paths and do not change on a move. A reference from shared code to a flavor type that was an `R19 legacy` line becomes visible to R11 when the flavor type lands in `Games/<flavor>/`; it is added to `R11.txt` under the same rule as above (same pair, named in the plan comment), and belongs to U9.
 - **`R13.txt`** lists paths of flavor-named files outside `Games/<flavor>/`. Lines go as files move; it is empty after 4.5.
 - **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split, or a method that moves to another file with its comment, moves comment lines from one key to another: the receiving key is raised by hand by exactly the lines that left the other key, the plan comment names both, and the reviewer checks that the sum did not rise.
 - **`Scripts/warning-baseline.json`** keys R1, R2 and R5 by file path. A moved file's key is renamed by hand with its count unchanged; `-UpdateBaseline` cannot do that, since to it the new path is a file with a limit of 0. The plan comment lists each renamed key, and the reviewer checks from the diff that each renamed key carries the same count and that no other count changed.
 - **Stored documents (T5, T9c, T12).** The plan comment lists every moved or split document type, and the reviewer checks from the diff that each class's simple name is unchanged.
 - **IDE0130** (namespace matches folder) is at 0 and stays there; it is what proves commit 2 is complete.
+
+## Legacy lines made visible
+
+Pairs added under condition (e). Empty on the tip.
+
+| Pair | Added by | Removed by |
+|---|---|---|
 
 ## Tasks
 
@@ -141,3 +149,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: T6 (U8) moved behind T10, found at planning: before `IBot` sits in `Games/` the move would add a legacy line. A comment that moves with its method moves its R17 count by a named hand edit, sum unchanged.
 - 2026-12-14: U3 folded into T8, with the `GraphService` and `BoulderData` move, found at planning: alone it adds four legacy lines.
 - 2026-12-14: T0 done: `Measures_ArePrinted` prints the ten measures, run with `dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"`; the numbers before Phase 4 are in the plan.
+- 2026-12-14: condition (e) added by the plan session's ruling, found at planning of T7: a reference inside one legacy folder becomes a visible legacy line when one end moves out; the running table "Legacy lines made visible" added.
