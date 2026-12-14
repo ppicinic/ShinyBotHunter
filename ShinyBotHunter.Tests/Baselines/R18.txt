@@ -1,2 +1,0 @@
-HgssPointerService.cs 4
-RsPointerService.cs 2

@@ -371,7 +371,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void TopLevelOptionsEqualTodaysSpecialEvents()
         {
-            // The options the deleted BotService.Init read the file with.
+            // The JSON options the file was read with in production, so the copy parses as it did.
             var options = new JsonSerializerOptions
             {
                 Converters = { new JsonStringEnumConverter() },
