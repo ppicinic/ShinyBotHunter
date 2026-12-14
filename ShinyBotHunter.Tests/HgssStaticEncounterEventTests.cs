@@ -931,6 +931,25 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.TargetPokemon);
         }
 
+        [Fact]
+        public async Task AShinyWhoseEndingStallsParksWithTheShinyKept()
+        {
+            List<string> presses = [];
+            GameSnapshot[][] stages = [.. ToTheCircle, .. ThroughTheHandOver, .. ToTheSummary, [PartyList], [Free]];
+            FakeBot bot = HuntingBot(presses, new PressedReader(stages), partyCount: 2);
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Running();
+
+            string? stop = await HuntAsync(state, bot, Config(), boundaries);
+
+            Assert.StartsWith("Waited for the start menu after B from the party list", stop);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            Assert.Equal(0, boundaries.Count("addCaught"));
+            Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
+            Assert.Contains("clear", bot.Macros);
+        }
+
         // A shiny before its save, or after a park as Resume leaves it: the shiny kept and the top swapped to Running.
         private static GameState Parked()
         {
@@ -960,6 +979,22 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, boundaries.Count("addCaught"));
             Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
             Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+        }
+
+        [Fact]
+        public async Task AShinyWhoseSaveTimesOutParksWithTheSentence()
+        {
+            FakeBot bot = new(Task.CompletedTask) { ChainBlocks = _ => throw FakeBot.HttpClientTimeoutAfterRetries(), State = new ScriptedReader(Free) };
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Parked();
+
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+                Stale, Stale, NullLogger.Instance);
+
+            Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            Assert.Equal(0, boundaries.Count("addCaught"));
         }
 
         [Fact]

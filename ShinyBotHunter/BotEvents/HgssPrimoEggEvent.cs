@@ -332,17 +332,27 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
             TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
-            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, logger, CancellationToken.None);
+            string? stop;
+            Exception? transport = null;
+            try
+            {
+                (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, logger, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                transport = ex;
+                stop = $"The emulator did not answer during the save ({ex.GetType().Name}: {ex.Message}).";
+            }
             if (stop is not null)
             {
                 bot.ClearMacro();
-                logger.LogWarning("[PrimoEgg] parked: {Stop}", stop);
+                logger.LogWarning(transport, "[PrimoEgg] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
                 return stop;
             }
             await addCaught(state.TargetPokemon!);
-            await bot.FlushSave(CancellationToken.None);
             state.TargetPokemon = null;
+            await bot.FlushSave(CancellationToken.None);
             CompleteState(state);
             return null;
         }

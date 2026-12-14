@@ -336,6 +336,22 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task SaveShiny_TheEmulatorTimesOut_ParksAndRecordsNothing()
+        {
+            FakeBot bot = new(Task.CompletedTask) { ChainBlocks = _ => throw FakeBot.HttpClientTimeoutAfterRetries(), State = new ScriptedReader(FieldFree) };
+            GameState state = Hatched();
+            int caught = 0;
+
+            string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
+                Stale, Stale, NullLogger.Instance);
+
+            Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
+            Assert.Equal(0, caught);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(0x00010001u, state.TargetPokemon!.PokemonData.PID);
+        }
+
+        [Fact]
         public async Task SaveShiny_OnResumeFromAFreeFieldIsTheSaveAlone()
         {
             SavingGame game = new();

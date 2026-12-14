@@ -85,9 +85,22 @@ namespace ShinyBotHunter.Service
             await slots.Gate.WaitAsync();
             try
             {
+                bool pending = (cancelled || faulted) && !removeWhenDone && state.TargetPokemon is not null;
+                if (pending)
+                {
+                    if (state.State.Count == 0)
+                    {
+                        state.State.Push(EventState.Waiting);
+                    }
+                    else
+                    {
+                        state.SwapState(EventState.Waiting);
+                    }
+                    logger.LogWarning("[BotService] Event '{Name}' stopped with a Pokémon in the game and not recorded. Press Resume once the game stands in the field to record it.", name);
+                }
                 bool parked = state.State.TryPeek(out var top) && top == EventState.Waiting;
                 // A crash leaves the stack at the state it died in, which the dashboard would keep showing as busy.
-                if (cancelled || (faulted && !parked))
+                if (!pending && (cancelled || (faulted && !parked)))
                 {
                     entry.Event = null;
                     entry.GameState = null;

@@ -392,9 +392,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
-        private static TaskCanceledException HttpClientTimeoutAfterRetries() => new(
-            "The request was canceled due to the configured HttpClient.Timeout of 15 seconds elapsing.", new TimeoutException("The operation was canceled."));
-
         private static BadRequestObjectResult Filtered(Exception ex)
         {
             var context = new ExceptionContext(new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()), []) { Exception = ex };
@@ -406,7 +403,7 @@ namespace ShinyBotHunter.Tests
         public async Task StartWithHeadbuttWhenThePartyReadTimesOut_Is400WithTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);
-            bot.PartyReadError = HttpClientTimeoutAfterRetries();
+            bot.PartyReadError = FakeBot.HttpClientTimeoutAfterRetries();
             var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
 
             var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, args));
@@ -419,7 +416,7 @@ namespace ShinyBotHunter.Tests
         public async Task StartWithPickupWhenThePartyReadTimesOut_Is400WithTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithBoth);
-            bot.PartyReadError = HttpClientTimeoutAfterRetries();
+            bot.PartyReadError = FakeBot.HttpClientTimeoutAfterRetries();
 
             var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, WildPickup(TrainType.Standard)));
 

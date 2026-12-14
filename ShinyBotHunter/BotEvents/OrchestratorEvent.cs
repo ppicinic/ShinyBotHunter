@@ -138,7 +138,7 @@ namespace ShinyBotHunter.BotEvents
                     await GameStateWait.UntilAsync(state.Bot.State, "the free field after the trainer stop",
                         s => s.Screen == GameScreen.FieldFree, fieldFreeStale, logger, ct);
                 }
-                catch (GameStateTimeoutException ex)
+                catch (Exception ex) when (ex is GameStateTimeoutException or HttpRequestException or IOException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
                 {
                     logger.LogWarning(ex, "[Orchestrator] Resume: ");
                     state.SwapState(EventState.Waiting);
@@ -250,7 +250,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     stop = await state.Bot.Profile.SaveGame!(provider, state.Bot);
                 }
-                catch (Exception ex) when (ex is HttpRequestException or IOException)
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
                 {
                     transport = ex;
                     stop = $"The emulator did not answer during the save ({ex.GetType().Name}: {ex.Message}).";
@@ -263,6 +263,7 @@ namespace ShinyBotHunter.BotEvents
                     return false;
                 }
                 await addCaughtPokemon(state.TargetPokemon!);
+                state.TargetPokemon = null;
                 await state.Bot.FlushSave();
             }
             state.TargetPokemon = null;
@@ -274,20 +275,21 @@ namespace ShinyBotHunter.BotEvents
         // milestone never completes. Null parks the run so the check can be retried.
         private static async Task<PokemonState?> ReadStateForCatchCheckAsync(GameState state, PokemonStateReader reader, ILogger logger, CancellationToken ct)
         {
+            Exception? failed = null;
             var (matched, pokemonState) = await GameStateWait.TryUntilAsync<PokemonState?>(async () =>
             {
                 try
                 {
                     return await reader.GetPokemonState(state.Bot);
                 }
-                catch (PartyReadUnavailableException ex)
+                catch (Exception ex) when (ex is PartyReadUnavailableException or HttpRequestException or IOException or TaskCanceledException)
                 {
-                    logger.LogWarning(ex, "[Orchestrator] Catch check read failed: ");
+                    failed = ex;
                     return null;
                 }
             }, s => s is not null, CatchReadStale, null, ct);
             if (matched) return pokemonState;
-            logger.LogWarning("[Orchestrator] Could not read party and boxes to confirm the catch. The pokemon is caught in game but not yet recorded -- staying in Waiting so Resume can try again.");
+            logger.LogWarning(failed, "[Orchestrator] Could not read party and boxes to confirm the catch. The pokemon is caught in game but not yet recorded -- staying in Waiting so Resume can try again.");
             return null;
         }
 

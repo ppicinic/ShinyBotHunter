@@ -5,6 +5,7 @@ using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Context;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
@@ -46,6 +47,17 @@ namespace ShinyBotHunter.Tests
             // Faults the returned task rather than throwing, because StartEvent calls this inline.
             public Task ExecuteAsync(GameState state, CancellationToken cancellationToken) =>
                 Task.FromException(new InvalidOperationException("Event crashed"));
+        }
+
+        private class TimingOutEvent : IBotEvent
+        {
+            public Task ExecuteAsync(GameState state, CancellationToken cancellationToken) =>
+                Task.FromException(FakeBot.HttpClientTimeoutAfterRetries());
+        }
+
+        private class BlockingEvent : IBotEvent
+        {
+            public Task ExecuteAsync(GameState state, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
         }
 
         private class ScopeReadingEvent(RecordingLogger<BotEventRunner> logger) : IBotEvent
@@ -138,6 +150,83 @@ namespace ShinyBotHunter.Tests
             Assert.Null(entry.CancellationTokenSource);
             Assert.Null(entry.GameState);
             Assert.True(slots.Entries.ContainsKey(0));
+        }
+
+        private static GameState WithTarget(EventState top)
+        {
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
+            state.State.Push(top);
+            state.TargetPokemon = new PersistPokemonData { PokemonData = new PokemonData { PID = 0x1234, Name = "Snorlax" }, Phase = "x", GameFileName = "fake.nds" };
+            return state;
+        }
+
+        [Fact]
+        public async Task CrashedEvent_WithAPendingTarget_ParksAndKeepsTheState()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var logger = new RecordingLogger<BotEventRunner>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var state = WithTarget(EventState.Resume);
+            PersistPokemonData target = state.TargetPokemon!;
+            var ev = new TimingOutEvent();
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, ev, state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
+            Task running = entry.EventTask!;
+            slots.Gate.Release();
+            await running;
+
+            Assert.Same(ev, entry.Event);
+            Assert.Same(state, entry.GameState);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Same(target, state.TargetPokemon);
+            Assert.Null(entry.EventTask);
+            Assert.Equal([LogLevel.Error, LogLevel.Warning], logger.Entries.Select(e => e.Level));
+        }
+
+        [Fact]
+        public async Task CancelWithAPendingTarget_ParksThenASecondCancelDiscards()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var state = WithTarget(EventState.Resume);
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, new BlockingEvent(), state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
+            slots.Gate.Release();
+            await runner.CancelAsync(0);
+
+            Assert.NotNull(entry.Event);
+            Assert.Same(state, entry.GameState);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+
+            await runner.CancelAsync(0);
+
+            Assert.Null(entry.Event);
+            Assert.Null(entry.GameState);
+            Assert.True(slots.Entries.ContainsKey(0));
+        }
+
+        [Fact]
+        public async Task CrashedRemoveWhenDoneEvent_WithATarget_IsStillRemoved()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var state = WithTarget(EventState.Running);
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, new TimingOutEvent(), state, "Wishmaker", entry.Bot?.GameFileName, removeWhenDone: true);
+            Task running = entry.EventTask!;
+            slots.Gate.Release();
+            await running;
+
+            Assert.False(slots.Entries.ContainsKey(0));
         }
 
         [Fact]
