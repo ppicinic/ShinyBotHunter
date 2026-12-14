@@ -11,7 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Route = ShinyBotHunter.Pathfinding.Route;
 
-namespace ShinyBotHunter.Scripts.Milestones
+namespace ShinyBotHunter.Generators.Milestones
 {
     // Writes Data/RS/milestones.json.gz from pokeruby 5784633, weights from src/wild_encounter.c. Feebas and mass
     // outbreaks are not table slots. A region map section's maps with equal slots in both versions merge.

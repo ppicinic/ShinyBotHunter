@@ -1,7 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System.IO.Compression;
 
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Pathfinding
 {
     public class Node 
     {

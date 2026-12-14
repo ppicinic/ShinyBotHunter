@@ -11,10 +11,6 @@ ShinyBotHunter/Milestones/HgssRates.cs
 ShinyBotHunter/Milestones/RsRates.cs
 ShinyBotHunter/Pokemon/Gen3PokemonParser.cs
 ShinyBotHunter/Pokemon/HgssPokemonParser.cs
-ShinyBotHunter/Scripts/Maps/RsMapProcessor.cs
-ShinyBotHunter/Scripts/Milestones/HgssAnchorFinder.cs
-ShinyBotHunter/Scripts/Milestones/HgssMilestoneProcessor.cs
-ShinyBotHunter/Scripts/Milestones/RsMilestoneProcessor.cs
 ShinyBotHunter/Service/BattlePokemonParser/HgssBattlePokemonParser.cs
 ShinyBotHunter/Service/DpptSaveFile.cs
 ShinyBotHunter/Service/Gen3SaveFile.cs

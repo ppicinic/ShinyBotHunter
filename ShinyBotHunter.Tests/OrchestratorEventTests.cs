@@ -11,7 +11,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;

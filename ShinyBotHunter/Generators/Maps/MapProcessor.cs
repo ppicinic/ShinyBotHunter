@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
+using ShinyBotHunter.Pathfinding;
 using System.IO.Compression;
-namespace ShinyBotHunter.Scripts.Maps
+namespace ShinyBotHunter.Generators.Maps
 {
     public class EventData
     {
@@ -38,12 +39,6 @@ namespace ShinyBotHunter.Scripts.Maps
         public int x { get; set; }
         public int z { get; set; }
         public string scriptid { get; set; } = null!;
-    }
-
-    public class BoulderData
-    {
-        public int X { get; set; }
-        public int Y { get; set; }
     }
     public class MapProcessor
     {

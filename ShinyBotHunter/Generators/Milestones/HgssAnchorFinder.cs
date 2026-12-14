@@ -3,7 +3,7 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using System.Text.RegularExpressions;
 
-namespace ShinyBotHunter.Scripts.Milestones
+namespace ShinyBotHunter.Generators.Milestones
 {
     // Anchor rule: docs/specs/hunt-plans-and-milestone-builder.md; HM fallback: docs/research/milestone-builder.md.
     // Trainer sight and signs are not in the map data, so they are read from the decomp's zone events.

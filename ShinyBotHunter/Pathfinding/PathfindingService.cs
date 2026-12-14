@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.Scripts.Maps;
-using System.Text;
+﻿using System.Text;
 
 namespace ShinyBotHunter.Pathfinding
 {

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ShinyBotHunter.Scripts;
+using ShinyBotHunter.Generators;
 
 namespace ShinyBotHunter.Tests
 {

@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.Pathfinding
+﻿namespace ShinyBotHunter.Generators.Maps
 {
     public class CustomLoadZoneMappings
     {

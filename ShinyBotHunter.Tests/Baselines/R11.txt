@@ -7,4 +7,3 @@ R11 PlanEvent -> HgssFieldSystemStateReader
 R11 RsBattleEvent -> RsStateReader
 R11 RsNavigatorEvent -> RsOverworldReader
 R11 RsPickupTakeEvent -> RsStateReader
-R11 SetupCommands -> HgssProfile
