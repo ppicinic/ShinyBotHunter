@@ -27,6 +27,9 @@ namespace ShinyBotHunter.Tests
 
         public static GameProfile DefaultProfile() => HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
+        public static TaskCanceledException HttpClientTimeoutAfterRetries() => new(
+            "The request was canceled due to the configured HttpClient.Timeout of 15 seconds elapsing.", new TimeoutException("The operation was canceled."));
+
         public bool Disposed { get; private set; }
 
         public GameFlavor GameFlavor => Profile.Flavor;
