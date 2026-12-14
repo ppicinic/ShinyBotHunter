@@ -75,7 +75,7 @@ HgssFieldSystemStateReader.cs 27
 HgssFieldSystemStateReaderTests.cs 26
 HgssMilestoneDataTests.cs 7
 HgssMilestoneProcessor.cs 10
-HgssPointerService.cs 133
+HgssPointerService.cs 137
 HgssPokemonParserTests.cs 19
 HgssPrimoEggEvent.cs 24
 HgssPrimoEggEventTests.cs 17
@@ -151,7 +151,7 @@ RsOverworldReader.cs 5
 RsOverworldReaderTests.cs 9
 RsPickupTakeEvent.cs 21
 RsPickupTakeEventTests.cs 19
-RsPointerService.cs 91
+RsPointerService.cs 143
 RsPointerServiceTests.cs 25
 RsProfile.cs 8
 RsRates.cs 6

@@ -186,7 +186,8 @@ namespace ShinyBotHunter.Service.Pointers
         // sub_020415E0 (ScrCmd_060), sign awaiting new A, B or d-pad; ARM9 root, rev 0; observed; QA: hgss-sign-walk
         public uint SignWaitNative => 0x020415E1;
 
-        // sub_02041520 (TrainerTips), a sign printing, A/B ignored till its arrow; ARM9 root, rev 0; QA: hgss-sign-walk
+        // sub_02041520 (TrainerTips), sign printing, A/B ignored till its arrow; ARM9 root, rev 0; observed;
+        // QA: hgss-sign-walk
         public uint SignPrintingNative => 0x02041521;
 
         // sTextPrinterTasks (SysTask *[8]), NULL slot: no printer; ARM9 root, rev 0; observed; QA: hgss-heal-variants
@@ -198,7 +199,8 @@ namespace ShinyBotHunter.Service.Pointers
         // TextPrinter.template.currentChar (u16 *), next character, held at the arrow; observed; QA: hgss-static-dialga
         public int TextPrinterCurrentCharOffset => 0x00;
 
-        // TextPrinter.state (u8): 0, 4, 5, 6 drawing; 2, 3, 7, 8 at the arrow (printer + 0x28); QA: hgss-heal-variants
+        // TextPrinter.state (u8): 0, 4, 5, 6 drawing; 2, 3, 7, 8 at the arrow (printer + 0x28); observed 0, 2, 6;
+        // QA: hgss-heal-variants
         public int TextPrinterStateOffset => 0x28;
 
         // FieldSystem.saveData, SaveData * (FS + 0x0C); observed; QA: hgss-primo-egg-password
@@ -312,7 +314,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Easy-chat handler of the slots, Confirm, Cancel; ov 102 root, rev 0; observed; QA: hgss-primo-egg-password
         public uint EasyChatSlotsScreen => 0x021E7AA5;
 
-        // The "Is this your answer?" handler, set at + 0x2C by Confirm; ov 102 root, rev 0; QA: hgss-primo-egg-password
+        // "Is this your answer?" handler, + 0x2C by Confirm; ov 102 root, rev 0; observed; QA: hgss-primo-egg-password
         public uint EasyChatQuestionScreen => 0x021E8D95;
 
         // Easy-chat screen handler of the group grid; overlay 102 root, rev 0; observed; QA: hgss-primo-egg-password
@@ -342,7 +344,8 @@ namespace ShinyBotHunter.Service.Pointers
         // PartyMenuState 17, app.state of the "Received the X from Y." message; constant; observed; QA: hgss-pickup
         public int PartyMenuTakeMessage => 17;
 
-        // The start menu's task function (task + 0x04), symbol not traced; ARM9 root; QA: none yet: hgss-static-dialga
+        // The start menu's task function (task + 0x04), symbol not traced; ARM9 root; observed HeartGold only;
+        // QA: none yet: hgss-static-dialga
         public uint StartMenuTask => 0x0203BEF1;
 
         // Start menu state (u16) in its task's environment (task.env + 0x26); observed; QA: hgss-static-shiny
@@ -354,7 +357,8 @@ namespace ShinyBotHunter.Service.Pointers
         // Start menu saving: 6, 7 after Save touch, 3 after write; observed HeartGold only; QA: hgss-static-anchor-walk
         public int StartMenuSaving => 7;
 
-        // SaveData.saveCounter (u32), one higher per save (saveData + 0x23010); QA: hgss-static-anchor-walk
+        // SaveData.saveCounter (u32), +1 per save (saveData + 0x23010); observed HeartGold only;
+        // QA: hgss-static-anchor-walk
         public int SaveCounterOffset => 0x23010;
 
         // SaveData.lastGoodSector (u16), flips 0/1 per write; observed HeartGold only; QA: hgss-static-anchor-walk
