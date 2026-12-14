@@ -373,20 +373,37 @@ Each keeps behaviour the same. Unlike the moves, each needs an emulator run for 
 
 ### How we will know it worked
 
-The owner's point: we cannot be sure in advance that this reorganisation is enough, so measure, do it, and measure again. These numbers are produced by one script from the compiled code, run before the work starts and after every phase.
+The owner's point: we cannot be sure in advance that this reorganisation is enough, so measure, do it, and measure again. These numbers come from the compiled code, as the output of one test, run before the work starts and after every phase:
 
-| Measure | Today | Target |
-|---|---|---|
-| Top-level folders in a dependency cycle | 13 of 16 | 0 |
-| Folder pairs that use each other | 20 | 0 |
-| References that point backward in the order | 33 | 0 |
-| Flavor downcasts in shared code | 43 | 0 |
-| Files outside `Games/` and `Emulators/` that send a raw press | 18 | 0 |
-| Files outside `Games/` that read `bot.Addresses` | 17 | 0 |
-| Public members on the record every hunt receives | 33 | about 6 |
-| `BotService` lines | 1,520 | about 300 |
-| `GetRequiredService` calls below `BotControl/` | about 95 | 0 |
-| Type-level cycles inside `Games/` | not yet measured | measured, then decided |
+```
+dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"
+```
+
+| Measure | 2026-12-10 | 2026-12-14, before Phase 4 | Target |
+|---|---|---|---|
+| Top-level folders in a dependency cycle | 13 of 16 | 13 of 16 | 0 |
+| Folder pairs that use each other | 20 | 20 | 0 |
+| References that point backward in the order | 33 | 33 | 0 |
+| Flavor downcasts in shared code | 43 | 27 (45 in all code) | 0 |
+| Files outside `Games/` and `Emulators/` that send a raw press | 18 | 18 (22 in all code) | 0 |
+| Files outside `Games/` that read `bot.Addresses` | 17 | 17 (18 in all code) | 0 |
+| Public members on the record every hunt receives | 33 | 34 | about 6 |
+| `BotService` lines | 1,520 | 1,385 | about 300 |
+| `GetRequiredService` calls below `BotControl/` | about 95 | 108 (26 in unranked folders) | 0 |
+| Type-level cycles inside `Games/` | not yet measured | 0 (0 in the `Games/` root alone) | measured, then decided |
+
+How each row is counted. A flavor file is one under `Games/<flavor>/` or one whose name starts with `Hgss`, `Rs`, `Dppt` or `Gen3` and a capital (R13's test).
+
+- Rows 1 to 3: as task 1.3 counts them, over the top-level folders and the ranks in `DependencyRulesTests`.
+- Downcasts: an explicit reference cast, an `as`, an `is` or a type, declaration or recursive pattern whose target type is declared in a flavor file and whose source type is not. Shared code is any site outside a flavor file; the parenthesis counts every site.
+- Raw presses: distinct files that name `Tap`, `Hold`, `HoldFrames` or `RunMacroString` of `ICommandClient`, method groups included, outside a type that implements `ICommandClient` (that is forwarding). The parenthesis counts the files in every folder.
+- `bot.Addresses`: distinct files that name `Addresses` of `IBot`, outside a type that implements `IBot`. The parenthesis counts the files in every folder.
+- Public members: the public, declared properties, fields, events and methods of `GameState`, without constructors and accessors. The test fails if there is no `GameState` or two, so the task that splits it repoints this row.
+- `BotService` lines: the lines of every file that declares `BotService`, as `wc -l` counts them; 0 when the type is gone.
+- `GetRequiredService`: calls of the DI extension from a folder that ranks below `BotControl/` or has no rank yet; root files do not count. The parenthesis is the part in unranked folders.
+- Type-level cycles: strongly connected groups of more than one type among the references inside `Games/`, flavor folders included, each nested type counted as its outermost type. The test prints each group's types on a line. The parenthesis is the count inside the `Games/` root alone.
+
+Rows 4, 5, 6 and 9 also fall on a move alone, with no code changed: an HGSS event that lands in `Games/Hgss/` leaves shared code, and `BotService` landing in `BotControl/` leaves "below". The parentheses show that, so a fall that is only a move is not read as progress.
 
 After Phase 4 and again after Phase 3, the script is re-run and the plan is revised against what it shows. If a number has not moved the way the design expects, that module's design is wrong and is reworked before more is built on it.
 
@@ -686,3 +703,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-11: lesson. A fix commit the orchestrator adds to a reviewed PR gets the full `ci-local` before the merge; one added comment line broke the R17-ts ratchet on the feature tip and stopped two coders.
 - 2026-12-13: Phase 2 as built, before the plan session's review of the feature branch: task rows 2.7a (both modes write the JSON console, Production adds dated files, a failed file write never throws), 2.7b (373 sites, nine PRs in pairs, 306 converted and 67 kept in 11 files, R5 keyed per file), 2.8 (PRs 985, 998, 999, 1003 and 1015 merged, 1026 open, six conversions deferred) and 2.9 (17 PRs; the sum of `R17.txt` is 3,916 against the measure of 3,682, 234 above it, the owner's decision open; R18 an error) corrected to what was built; the R5 allowed list and message and the R17 message as they now read; the launch stagger move marked not done, ruled kept as design.
 - 2026-12-13: Phase 2 review: "As built" sentences for the Phase 2 outcome and rows 2.1, 2.3, 2.4 and 2.10; row 2.8 says PR 1026 merged and R15 is an error; task 3.2's press primitive presses again on the dropped-press evidence, not a timer.
+- 2026-12-14: Task 4.0 (Phase 4 T0): the ten measures are printed by `Measures_ArePrinted` from the compiled code; no script was added, the command is named in "How we will know it worked". The 2026-12-10 column keeps the first numbers. The hand counts differ from the compiled ones: the 43 downcasts included flavor files (the compiled count is 27 in shared code, 45 in all code), and "about 95" `GetRequiredService` calls was a text count (108 compiled). `BotService` fell from 1,520 to 1,385 lines in Phase 2; `GameState` has 34 public members by the counted rule. `Games/` has no type-level cycle today.
