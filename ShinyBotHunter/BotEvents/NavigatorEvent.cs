@@ -180,8 +180,8 @@ namespace ShinyBotHunter.BotEvents
             await bot.WaitForMacroAsync(cancellationToken);
         };
 
-        // A at each wait up to the Yes at the menu native, then B: B closes a message but cannot start a new talk or
-        // answer a second menu. A press at a printer arrow is taken when the arrow goes or the cursor moves on.
+        // A at each wait up to the Yes at the menu native, then B: it closes a message but can't start a talk or answer
+        // a menu. No press while text draws, in movement, WaitStd, touch menu, bytecode, child tasks or a transition.
         internal static async Task<GameSnapshot> PressThroughScriptAsync(
             IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, string waitingFor, TimeSpan stale, ILogger logger, CancellationToken ct,
             Func<GameSnapshot, bool>? until = null, string pressA = PressA, string pressB = PressB)
