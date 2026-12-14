@@ -1,5 +1,4 @@
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {

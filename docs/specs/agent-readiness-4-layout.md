@@ -73,11 +73,21 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 
 | Pair | Added by | Removed by |
 |---|---|---|
+| `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
+| `BotService -> PokemonState` | T9a (#1062) | T14 |
 | `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
 | `BotService -> RomInfoService` | T7 (#1054) | T14 |
 | `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
 | `GameFilter -> RomInfo` | T7 (#1054) | T14 |
+| `HgssBattlePokemonParser -> BattlePokemon` | T9a (#1062) | T10 (4.4, `HgssBattlePokemonParser` to `Games/`) |
+| `HgssBattlePokemonParser -> IBattlePokemonParser` | T9a (#1062) | T10 |
 | `PhaseInfoService -> RomVersion` | T7 (#1054) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
+| `PokemonStateReader -> BattlePokemon` | T9a (#1062) | T10 (4.4, `PokemonStateReader` to `Games/`) |
+| `PokemonStateReader -> IBattlePokemonParser` | T9a (#1062) | T10 |
+| `PokemonStateReader -> PokemonBattleState` | T9a (#1062) | T10 |
+| `PokemonStateReader -> PokemonState` | T9a (#1062) | T10 |
+| `SmogonDamageService -> BattlePokemon` | T9a (#1062) | T9b (4.3, `SmogonDamageService` to `Pokedex/`) |
+| `SmogonDamageService -> PokemonBattleState` | T9a (#1062) | T9b |
 
 ## Tasks
 
@@ -147,7 +157,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. Expected: the folders `Pokedex/`, `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. Expected: the folders `Pokedex/`, `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -162,3 +172,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T7 (#1054) entered the five pairs its move of `RomInfo.cs` and `RomInfoService.cs` out of `Service/` made visible in "Legacy lines made visible".
 - 2026-12-14: T8 (#1058): `ShinyBotHunter/Scripts/` and `Tools/` became `Generators/`, `GraphService` and `BoulderData` moved to `Pathfinding/`, U3 deleted the duplicate `MapLookup`, and R13 exempts `Generators/` by name (`R13.txt` 23 to 19). R19 594 to 507, R11 10 to 9, R12 27 to 19; no pair made visible.
 - 2026-12-14: T9 planned as six PRs in the order a to f (T9c before T9e and T9f). Condition (f) added by the plan session's ruling, found at planning of T9b: `Gen3PokemonParser -> PokemonMetadataService` (closed by T11b) and `HgssPokemonParser -> PokemonMetadataService` (closed by T10) turn backward when `PokemonMetadataService` reaches `Pokedex/`. The view-record split out of `BotDtos.cs` moves from 4.3 to 4.7 (T14), because in T9f it would make two lines backward until T10 and T14; T9f's PR edits the plan's move map. `GamePhase` becomes a top-level type in T9c: simple name and members unchanged, and the plan session read that no serializer writes its type name.
+- 2026-12-14: T9a (#1062): `BattlePokemon.cs`, `IBattlePokemonParser.cs` and `LegalityService.cs` moved to `Pokemon/`, and `PokemonState` and `PokemonBattleState` split out of `PokemonStateReader.cs` into `Pokemon/PokemonState.cs`. R19 507 to 484 (33 removed, 10 made visible and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PokemonStateReader.cs` 16 to 14.

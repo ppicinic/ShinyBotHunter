@@ -1,6 +1,4 @@
-﻿using ShinyBotHunter.Pokemon;
-
-namespace ShinyBotHunter.Service.BattlePokemonParser
+﻿namespace ShinyBotHunter.Pokemon
 {
     public interface IBattlePokemonParser
     {
