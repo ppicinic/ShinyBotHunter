@@ -1,4 +1,6 @@
-﻿namespace ShinyBotHunter.BotEvents
+﻿using ShinyBotHunter.Games;
+
+namespace ShinyBotHunter.BotEvents
 {
     public abstract class AbstractBotEvent<T> : IBotEvent<T>
     {

@@ -1,7 +1,6 @@
-﻿using ShinyBotHunter.Games;
-using ShinyBotHunter.GameIdentity;
+﻿using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games
 {
     // Validated when the event is built, so a bad value is a refused start, not presses at the wrong screen an hour in.
     public class StarterHuntConfig

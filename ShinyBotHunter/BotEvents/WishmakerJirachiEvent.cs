@@ -3,6 +3,7 @@ using ShinyBotHunter.Bot;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators.Dolphin;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;

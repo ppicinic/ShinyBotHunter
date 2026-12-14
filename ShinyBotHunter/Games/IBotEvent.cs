@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.BotEvents
+﻿namespace ShinyBotHunter.Games
 {
     public enum EventState
     {

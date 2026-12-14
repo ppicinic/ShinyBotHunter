@@ -1,10 +1,9 @@
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games
 {
     // PhaseName is the hunt's milestone on Ruby and Sapphire, the entry's own on Diamond, Pearl and Platinum. The three
     // names are null on Ruby and Sapphire; on Diamond, Pearl and Platinum TrainerGender is "Boy" or "Girl".
