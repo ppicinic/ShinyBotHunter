@@ -7,6 +7,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 

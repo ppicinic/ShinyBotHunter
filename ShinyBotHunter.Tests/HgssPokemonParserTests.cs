@@ -1,6 +1,5 @@
-using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {

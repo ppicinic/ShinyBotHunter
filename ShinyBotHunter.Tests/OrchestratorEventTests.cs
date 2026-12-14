@@ -10,9 +10,9 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 

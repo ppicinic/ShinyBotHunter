@@ -1,5 +1,5 @@
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests

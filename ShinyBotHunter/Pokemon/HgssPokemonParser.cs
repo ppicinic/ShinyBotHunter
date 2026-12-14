@@ -1,4 +1,4 @@
-﻿using ShinyBotHunter.Service;
+﻿using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Pokemon
 {

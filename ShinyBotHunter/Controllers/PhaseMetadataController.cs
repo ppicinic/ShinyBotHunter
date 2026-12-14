@@ -7,6 +7,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers

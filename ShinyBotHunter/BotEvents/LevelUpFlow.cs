@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 

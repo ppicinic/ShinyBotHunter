@@ -12,6 +12,7 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests

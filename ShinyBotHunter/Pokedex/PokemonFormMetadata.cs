@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.Persistence.MongoDb
+﻿namespace ShinyBotHunter.Pokedex
 {
     public class PokemonFormMetadata
     {
