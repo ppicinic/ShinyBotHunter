@@ -525,7 +525,6 @@ R19 legacy RomInfoService -> ConsoleType
 R19 legacy RomInfoService -> GameFlavor
 R19 legacy RouteSearch -> BoulderData
 R19 legacy RouteSearch -> Constant
-R19 legacy RouteSearch -> IPointerService
 R19 legacy RsBattleEvent -> BattlePokemon
 R19 legacy RsBattleEvent -> IBot
 R19 legacy RsBattleEvent -> LegalityResult
@@ -548,7 +547,6 @@ R19 legacy RsMilestoneProcessor -> Anchor
 R19 legacy RsMilestoneProcessor -> Capability
 R19 legacy RsMilestoneProcessor -> Constant
 R19 legacy RsMilestoneProcessor -> Direction
-R19 legacy RsMilestoneProcessor -> GameFlavor
 R19 legacy RsMilestoneProcessor -> Map
 R19 legacy RsMilestoneProcessor -> MapLookup
 R19 legacy RsMilestoneProcessor -> MapService

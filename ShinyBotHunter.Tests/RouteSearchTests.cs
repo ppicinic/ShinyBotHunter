@@ -7,7 +7,7 @@ using ShinyBotHunter.Util;
 namespace ShinyBotHunter.Tests
 {
     // The committed Data/RS, with the map ids of mapreverselookup.json, and small inline maps for cases the data lacks.
-    // RouteSearch asks the registry for RunHold, so the working directory is the app project.
+    // The tests ask the registry for RunHold, so the working directory is the app project.
     [Collection("macro-registry")]
     public class RouteSearchTests
     {
@@ -27,8 +27,14 @@ namespace ShinyBotHunter.Tests
 
         private static byte[] NoVars() => new byte[0x200];
 
+        private static RouteSearch NewSearch(MapService maps)
+        {
+            RsPointerService rs = new();
+            return new RouteSearch(maps, rs.RunWatchX, rs.RunWatchY, ":" + MacroRegistry.Instance.GetMacro(GameFlavor.RS, "RunHold"));
+        }
+
         private static Route? Find(MapService maps, int map, int x, int y, int goalMap, int goalX, int goalY, Capability capability, byte[]? flags = null, byte[]? vars = null) =>
-            new RouteSearch(maps, new RsPointerService(), GameFlavor.RS).Find(
+            NewSearch(maps).Find(
                 map, x, y, maps.GetMap(map, true).ElevationAt(y, x), (m, gx, gy) => m == goalMap && gx == goalX && gy == goalY, flags ?? NoFlags(), vars ?? NoVars(), capability);
 
         private static bool Crosses(Route route, int map, int x, int y) => route.Steps.Any(s => s.Map == map && s.X == x && s.Y == y);
@@ -128,7 +134,7 @@ namespace ShinyBotHunter.Tests
             MapService maps = new(new Dictionary<int, Map> { [1] = bridge });
 
             Route? Search(int x, int y, int elevation, int goalX, int goalY) =>
-                new RouteSearch(maps, new RsPointerService(), GameFlavor.RS).Find(1, x, y, elevation, (_, gx, gy) => gx == goalX && gy == goalY, NoFlags(), NoVars(), new Capability());
+                NewSearch(maps).Find(1, x, y, elevation, (_, gx, gy) => gx == goalX && gy == goalY, NoFlags(), NoVars(), new Capability());
 
             Assert.NotNull(Search(0, 2, 4, 4, 2));
             Assert.Null(Search(0, 2, 4, 2, 4));
@@ -169,7 +175,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void NearestPokemonCenter_FromRoute101_IsOldale()
         {
-            Route? route = new RouteSearch(Rs, new RsPointerService(), GameFlavor.RS).Find(
+            Route? route = NewSearch(Rs).Find(
                 Route101, 14, 4, Rs.GetMap(Route101, true).ElevationAt(4, 14),
                 (m, x, y) => Rs.GetMapLookup(m).InternalName.EndsWith("_PokemonCenter_1F") && x == 7 && y == 4,
                 NoFlags(), NoVars(), new Capability());
@@ -200,7 +206,7 @@ namespace ShinyBotHunter.Tests
             west.Events.Connections.Add(new MapConnection(Direction.Right, 2, 2));
             MapService maps = new(new Dictionary<int, Map> { [1] = west, [2] = new Map(5, 3) });
 
-            Route? route = new RouteSearch(maps, new RsPointerService(), GameFlavor.RS).Find(1, 2, 4, 0, (m, _, _) => m == 2, NoFlags(), NoVars(), new Capability());
+            Route? route = NewSearch(maps).Find(1, 2, 4, 0, (m, _, _) => m == 2, NoFlags(), NoVars(), new Capability());
 
             Assert.NotNull(route);
             Assert.Equal((2, 0, 2, Direction.Right), (route.Steps[^1].Map, route.Steps[^1].X, route.Steps[^1].Y, route.Steps[^1].Direction));
