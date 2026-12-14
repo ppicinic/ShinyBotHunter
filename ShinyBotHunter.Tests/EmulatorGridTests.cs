@@ -3,20 +3,12 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins how display slots become window positions.
-    ///
-    /// The row count used to be a hard-coded 2 in both launchers, which suits the DS window but
-    /// spread the GBA budget of 36 across 18 columns -- most of them off the side of the screen. Now
-    /// that it is configuration, the arithmetic is worth holding still, and the configuration is
-    /// worth checking for the missing console key that would only surface as a failed launch.
-    /// </summary>
     public class EmulatorGridTests
     {
         [Theory]
         [InlineData(8, 2, 4)]    // DS: four across, two deep
         [InlineData(36, 6, 6)]   // GBA: a six by six wall
-        [InlineData(36, 2, 18)]  // the old behaviour, if anyone configures it back
+        [InlineData(36, 2, 18)]  // GBA over two rows: eighteen across
         public void ColumnsAreTheBudgetSpreadAcrossTheRows(int maxEmulators, int rows, int expected)
         {
             Assert.Equal(expected, EmulatorGrid.ColumnsFor(maxEmulators, rows));

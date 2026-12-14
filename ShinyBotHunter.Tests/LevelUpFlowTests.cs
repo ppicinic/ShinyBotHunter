@@ -42,8 +42,8 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot FieldFree = new(GameScreen.FieldFree, null, null, null, null);
 
-        // Every Evolution snapshot has a Prompt (evo.state); the scene holds only at a printer's arrow, at the Yes/No states
-        // (21, 35), and in the summary app's move list (8) and confirm (9).
+        // Every Evolution snapshot has a Prompt (evo.state); the scene holds only at a printer's arrow, at the Yes/No
+        // states (21, 35), and in the summary app's move list (8) and confirm (9).
         private static bool EvolutionWaits(GameSnapshot s)
             => s.AtTextArrow() || s.Prompt is 21 or 35 || s.SummaryState is 8 or 9;
 
@@ -110,8 +110,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["W.10;S.DoNotLearn", "W.10;S.DoNotLearnComplete"], game.Taps);
         }
 
-        // The first read at 34 comes before the question's printer exists; the tap waits for the printer to appear and clear.
-        // Only the marked read after the draw takes the tap (Script is a marker the flow ignores).
+        // The first read at 34 comes before the question's printer exists; the tap waits for the printer to appear and
+        // clear. Only the marked read after the draw takes the tap (Script is a marker the flow ignores).
         [Fact]
         public async Task NoTapBeforeTheQuestionStartsPrinting()
         {
@@ -201,7 +201,7 @@ namespace ShinyBotHunter.Tests
         }
 
         // evo.printer is one slot for the whole scene; outside slot 0 every message state reads no printer and holds
-        // until a tap, as before the printer read. The swallowed tap at 3 is retried.
+        // until a tap. The swallowed tap at 3 is retried.
         [Fact]
         public async Task EvolutionPrinterOutsideSlotZeroFallsBackToTheRetry()
         {

@@ -78,7 +78,7 @@ namespace ShinyBotHunter.Tests
         public void Stands_OtherTreeTrainerSightAndUnblockedTile_LeftOut()
         {
             var tree = new HeadbuttTree(false, [[5, 5], [6, 5]]);
-            // Another tree at (4, 5); a trainer at (6, 4) facing Left sees (5, 4); (6, 5) is not blocked, so nothing faces it.
+            // Another tree at (4, 5); a trainer at (6, 4) facing Left sees (5, 4); (6, 5) is open, so nothing faces it.
             var treeTiles = new HashSet<(int X, int Y)> { (5, 5), (6, 5), (4, 5) };
             var sight = HgssAnchorFinder.Unsafe(JObject.Parse("""
                 { "objects": [ { "type": 1, "movement": 0, "facingDirection": 2, "param0": 1, "xRange": 0, "yRange": 0, "x": 6, "z": 4, "y": 0 } ] }
