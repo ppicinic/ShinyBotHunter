@@ -7,11 +7,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The new game on Platinum against a small model of the intro and the keyboard: the model answers the three chain
-    /// blocks DpptNewGame reads (the intro work, the list cursor, the name screen) and changes them on each press, as the
-    /// game does (research doc, "Making the save (T7a)").
-    /// </summary>
+    // A small model of Platinum's intro and keyboard answers the three chain blocks DpptNewGame reads and changes them
+    // on each press, as the game does (research doc, "Making the save (T7a)").
     [Collection("macro-registry")]
     public class DpptNewGameTests
     {
@@ -32,9 +29,8 @@ namespace ShinyBotHunter.Tests
             _ => (ushort)(0x121 + c - '0'),
         };
 
-        // The intro and the keyboard. Pages: 0 UPPER, 1 lower, 2 Others; rows 1 to 3 hold the letters, row 5 the digits,
-        // other cells a space. Every press string is logged, and each keyboard's presses apart. Drop makes the game ignore
-        // a press, Land puts the cursor elsewhere, AddLetters says what one A adds.
+        // Pages: 0 UPPER, 1 lower, 2 Others; rows 1 to 3 hold the letters, row 5 the digits, other cells a space. Drop
+        // makes the game ignore a press, Land puts the cursor elsewhere, AddLetters says what one A adds.
         private sealed class Game : IGameStateReader
         {
             public uint State = 2, Waiting, Gender, Keyboard;
@@ -191,8 +187,8 @@ namespace ShinyBotHunter.Tests
                 game.Sent.Skip(a + 1).Take(11));
         }
 
-        // A doubled letter: Diamond's keyboard drops an A for 15 frames after an A, so the second waits 21 as another key does;
-        // Platinum's takes it after the same key's release wait.
+        // A doubled letter: Diamond's keyboard drops an A for 15 frames after an A, so the second waits 21 as another
+        // key does; Platinum's takes it after the same key's release wait.
         [Theory]
         [InlineData(false, "W.21;H.A.4")]
         [InlineData(true, "W.7;H.A.4")]
@@ -237,7 +233,8 @@ namespace ShinyBotHunter.Tests
         public async Task TypeName_CursorLandsElsewhere_ReplansFromTheBytes()
         {
             var (newGame, game) = Make();
-            // The second Down (from row 1) lands two rows down: taken, so never sent again; the rest is planned from row 3.
+            // The second Down (from row 1) lands two rows down: taken, so never sent again; the rest is planned from
+            // row 3.
             bool landed = false;
             game.Land = (key, x, y) => key == "H.Down.4" && y == 1 && !landed && (landed = true) ? (x, 3) : null;
 

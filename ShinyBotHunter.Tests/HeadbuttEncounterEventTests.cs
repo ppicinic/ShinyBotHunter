@@ -53,7 +53,6 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);

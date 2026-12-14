@@ -24,8 +24,8 @@ namespace ShinyBotHunter.Tests
         // The message wait seen on each game, research "The pointer chain", "Script waits seen".
         private static uint MessageWait(string table) => table == "Dp" ? 0x0203A2F1u : 0x02040015u;
 
-        // The pointer parameters say what each hop holds; the structs stay at the addresses above. The fake answers a zero
-        // pointer with NullPointer. The defaults are the free field.
+        // The pointer parameters say what each hop holds; the structs stay at the addresses above. The fake answers a
+        // zero pointer with NullPointer. The defaults are the free field.
         private static FakeMemoryClient Memory(
             DpptPointerService t,
             uint fs = Fs, uint launchedApp = 0, uint paused = 0, uint mapRunning = 1, uint task = 0,

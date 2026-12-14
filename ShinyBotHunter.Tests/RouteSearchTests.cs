@@ -6,9 +6,8 @@ using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Tests
 {
-    // The committed Data/RS, with the map ids of mapreverselookup.json, and small inline maps for what the data has no
-    // clean case of. RouteSearch asks the registry for RunHold, so the working directory is the app project (as in
-    // RunEncounterEventTests).
+    // The committed Data/RS, with the map ids of mapreverselookup.json, and small inline maps for cases the data lacks.
+    // RouteSearch asks the registry for RunHold, so the working directory is the app project.
     [Collection("macro-registry")]
     public class RouteSearchTests
     {
@@ -34,8 +33,7 @@ namespace ShinyBotHunter.Tests
 
         private static bool Crosses(Route route, int map, int x, int y) => route.Steps.Any(s => s.Map == map && s.X == x && s.Y == y);
 
-        // FR-4a, with research "HMs in the data and the search": each obstacle is crossed with its capability and,
-        // FR-4b, not at all with an empty mask.
+        // Research "HMs in the data and the search": each obstacle needs its capability; an empty mask crosses none.
         [Fact]
         public void CutTrees_NeedCut()
         {
@@ -79,7 +77,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Find(Rs, Route114, 10, 14, Route114, 10, 8, new Capability()));
         }
 
-        // rs-nav-flags: Rusturf Tunnel's flagged NPC at (14, 4) (flag 880) closes the corridor while the flag is clear.
+        // Rusturf Tunnel's flagged NPC at (14, 4) (flag 880) closes the corridor while the flag is clear.
         [Fact]
         public void FlaggedNpc_ClosesTheCorridorUntilItsFlagIsSet()
         {
@@ -94,7 +92,7 @@ namespace ShinyBotHunter.Tests
             Assert.True(Crosses(route, RusturfTunnel, 14, 4));
         }
 
-        // A 1 x 7 corridor: start at x 0, a boulder at x 2, the goal at x 4. The boulder goes to x 3, then x 4, then x 5,
+        // A 1 x 7 corridor: start at x 0, a boulder at x 2, the goal at x 4. The boulder goes to x 3, 4, then 5,
         // pushed from x 1, 2 and 3 (HGSS's push: the player stays on its tile).
         [Fact]
         public void Boulder_IsPushedOnlyWithStrength()
@@ -111,8 +109,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((1, 4, 0), (route.Steps[^1].Map, route.Steps[^1].X, route.Steps[^1].Y));
         }
 
-        // FR-6, a 5 x 5 bridge: row 2 is a bridge at elevation 4, column 2 is ground at 3 running under it, (2, 2) is
-        // the crossing tile at 15, and every other tile is blocked.
         [Fact]
         public void Bridge_ElevationDecidesOverOrUnder()
         {
@@ -134,21 +130,18 @@ namespace ShinyBotHunter.Tests
             Route? Search(int x, int y, int elevation, int goalX, int goalY) =>
                 new RouteSearch(maps, new RsPointerService(), GameFlavor.RS).Find(1, x, y, elevation, (_, gx, gy) => gx == goalX && gy == goalY, NoFlags(), NoVars(), new Capability());
 
-            // On the bridge at 4: along the row, never down to the ground at 3.
             Assert.NotNull(Search(0, 2, 4, 4, 2));
             Assert.Null(Search(0, 2, 4, 2, 4));
-            // On the ground at 3: under the bridge through the 15 tile, never onto a 4.
             Route? under = Search(2, 0, 3, 2, 4);
             Assert.NotNull(under);
             Assert.DoesNotContain(under.Steps, s => bridge.ElevationAt(s.Y, s.X) == 4);
             Assert.Null(Search(2, 0, 3, 0, 2));
-            // At 0 on the crossing tile, both.
             Assert.NotNull(Search(2, 2, 0, 0, 2));
             Assert.NotNull(Search(2, 2, 0, 2, 4));
         }
 
-        // rs-nav-flags: Oldale's trigger at (8, 19) (var 0x40C7) on the way from Route 101 to the Pokémon Center
-        // counter. The other way in, by (11, 19), is closed by the flagged NPC of flag 979 until that flag is set.
+        // Oldale's trigger at (8, 19) (var 0x40C7) is on the way from Route 101 to the Pokemon Center counter. The
+        // other way in, by (11, 19), is closed by the flagged NPC of flag 979 until that flag is set.
         [Fact]
         public void LiveTrigger_IsDetouredAndOrdinaryWhenItsVariableDiffers()
         {
@@ -173,8 +166,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(244, through.Cost);
         }
 
-        // FR-11's search half: the nearest Pokémon Center by route cost is the same Find with a goal predicate (the
-        // counter tile (7, 4) of the shared layout is N4's predicate).
         [Fact]
         public void NearestPokemonCenter_FromRoute101_IsOldale()
         {
@@ -187,7 +178,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((OldaleCenter, 7, 4), (route.Steps[^1].Map, route.Steps[^1].X, route.Steps[^1].Y));
         }
 
-        // FR-4a: Dive is an edge between Route 124 and Underwater1 through the one access tile (10, 3) on each side.
         [Fact]
         public void Dive_JoinsTheSurfaceAndUnderwaterMapsAtTheAccessTile()
         {
@@ -202,7 +192,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((Underwater1, 10, 3, Direction.None), (route.Steps[dive].Map, route.Steps[dive].X, route.Steps[dive].Y, route.Steps[dive].Direction));
         }
 
-        // FR-7: map 1 (3 x 5) has a Right connection to map 2 at offset 2, so stepping Right off (2, 4) lands on (0, 2).
+        // Map 1 (3 x 5) has a Right connection to map 2 at offset 2, so stepping Right off (2, 4) lands on (0, 2).
         [Fact]
         public void Connection_ShiftsTheLandingByItsOffset()
         {
@@ -216,10 +206,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((2, 0, 2, Direction.Right), (route.Steps[^1].Map, route.Steps[^1].X, route.Steps[^1].Y, route.Steps[^1].Direction));
         }
 
-        // FR-8, the research doc's five macros ("Search and macros"), derived with the spike's rsmaps.py on pokeruby
-        // 5784633 and the plan of #426: Left to Route 101 (8, 4), Up to row 0, over the connection to Oldale row 17,
-        // Left to (6, 17) under the Center's door (6, 16), and Up through the door, which lands on the mat (7, 8), to
-        // the counter. x is RunWatchX 0x02025732 = 33707826, y RunWatchY 0x02025734 = 33707828.
+        // The research doc's five macros ("Search and macros"), from rsmaps.py on pokeruby 5784633. x is RunWatchX
+        // 0x02025732 = 33707826, y RunWatchY 0x02025734 = 33707828.
         [Fact]
         public void Route101ToOldaleCenter_GivesTheFiveMacros()
         {
@@ -240,8 +228,6 @@ namespace ShinyBotHunter.Tests
                 route.Segments);
         }
 
-        // FR-8: Down onto the Center's south mat (7, 8), then Down on the mat, which warps to Oldale (6, 17), the tile
-        // below the door (N1b's landing); that run waits for the y outside.
         [Fact]
         public void ArrowWarp_RunWaitsForTheCoordinateOutside()
         {
@@ -251,10 +237,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([("M.Down.8.33707828:H.B.1", OldaleCenter, 7, 8), ("M.Down.17.33707828:H.B.1", OldaleTown, 6, 17)], route.Segments);
         }
 
-        // R3 on two inline maps: the player at (1, 1) of map 1 steps Up onto the door (1, 0), so y 1 and y 0 are shown
-        // before map 2. Landing on (3, 1) and walking on to (3, 0) would wait for a y already shown, so the run is cut
-        // at the landing, which waits on x. Landing on (1, 1), both axes are shown, so the cut run waits for the door's
-        // own y 0 and still ends on the landing.
+        // The step Up onto the door (1, 0) shows y 1 and y 0 before map 2, so a run on to (3, 0) is cut at the landing,
+        // on x; landing on (1, 1) both axes are shown, so the cut run waits for the door's y 0.
         [Theory]
         [InlineData(3, "M.Up.3.33707826:H.B.1")]
         [InlineData(1, "M.Up.0.33707828:H.B.1")]
@@ -271,8 +255,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([(cut, 2, landingX, 1), ("M.Up.0.33707828:H.B.1", 2, landingX, 0)], route.Segments);
         }
 
-        // R3 on the committed data: Granite Cave B2F's ladder (29, 13), pressed Up from (29, 14), lands on B1F (29, 13),
-        // whose coordinates were both shown, so the run waits for the ladder's y 13 and ends on the landing.
+        // Granite Cave B2F's ladder (29, 13), pressed Up from (29, 14), lands on B1F (29, 13), whose coordinates were
+        // both shown, so the run waits for the ladder's y 13 and ends on the landing.
         [Fact]
         public void LadderLandingOnShownCoordinates_WaitsForTheLaddersOwnCoordinate()
         {
@@ -282,9 +266,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([("M.Up.13.33707828:H.B.1", GraniteCaveB1F, 29, 13), ("M.Left.28.33707826:H.B.1", GraniteCaveB1F, 28, 13)], route.Segments);
         }
 
-        // The reviewer's fixture of B1: on map 1 the cheapest way to map 2 is the ladder (2, 2), which lands on (2, 2)
-        // of map 2 (both coordinates shown); the dearer one is the door (4, 0) to map 2 (4, 4). The cheapest crossing
-        // gets its macros, so it no longer hides the route (it used to make Find return null).
+        // On map 1 the cheapest way to map 2 is the ladder (2, 2), landing on (2, 2) of map 2 (both coordinates shown);
+        // the dearer one is the door (4, 0) to map 2 (4, 4). The cheapest crossing gets its macros.
         [Fact]
         public void CrossingWithNoNewAxis_DoesNotHideTheRoute()
         {
@@ -301,9 +284,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([("M.Up.2.33707828:H.B.1", 2, 2, 2), ("M.Left.0.33707826:H.B.1", 2, 0, 2)], route.Segments);
         }
 
-        // R2 and R3 for a warp to the same map: Aqua Hideout B1F's pad (31, 4), stepped onto Right from (30, 4), lands
-        // on (27, 12) of the same map; going on Right to (30, 12) would wait for an x already shown, so the run is cut.
-        // The flagged object at (29, 12) (flag 1071) is hidden so the row is open.
+        // Aqua Hideout B1F's pad (31, 4), stepped onto from (30, 4), lands on (27, 12) of the same map; going on to
+        // (30, 12) waits for a shown x, so the run is cut. Flag 1071 hides the object at (29, 12), opening the row.
         [Fact]
         public void WarpToTheSameMap_StartsARunAndGetsR3()
         {
@@ -316,8 +298,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([("M.Right.27.33707826:H.B.1", AquaHideoutB1F, 27, 12), ("M.Right.30.33707826:H.B.1", AquaHideoutB1F, 30, 12)], route.Segments);
         }
 
-        // S1: a Pokémon Center's stairs (1, 6) are at elevation 4 between tiles at 3, so they are entered from (2, 6)
-        // at 0, never pressed Up into from (1, 7).
+        // A Pokemon Center's stairs (1, 6) are at elevation 4 between tiles at 3, so they are entered from (2, 6) at 0,
+        // never pressed Up into from (1, 7).
         [Fact]
         public void CenterStairs_AreEnteredUnderTheElevationRule()
         {
@@ -328,9 +310,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((OldaleCenter, 2, 6, Direction.Left), (route.Steps[warp - 1].Map, route.Steps[warp - 1].X, route.Steps[warp - 1].Y, route.Steps[warp].Direction));
         }
 
-        // The escalator the emulator refused from above (research, "The navigator: the walk and the nurse, read frame by
-        // frame", R3): Down from (1, 5) at elevation 3 onto (1, 6) at 4 is a mismatch, so the route from (1, 5) goes round
-        // by (2, 6), at 0, and takes the escalator Left from there, as the emulator did, to the warp's landing on 2F (2, 5).
+        // The emulator refused this escalator from above (research "The navigator: the walk and the nurse, read frame
+        // by frame"): Down from (1, 5) at elevation 3 onto (1, 6) at 4 is a mismatch, so the route goes by (2, 6).
         [Fact]
         public void CenterEscalator_RefusedFromAbove_TakenFromTheSide()
         {

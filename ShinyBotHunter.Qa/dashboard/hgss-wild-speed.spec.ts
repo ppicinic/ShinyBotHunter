@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, killEmuHawk, killTree, readParty, readU32, runMacro, sha256, shotAll, step, toS16 } from './driver'
+import { backendLog, emuHawkRunning, killEmuHawk, killTree, psql, readParty, readU32, runMacro, settings, sha256, shotAll, step, toS16 } from './driver'
 import { failOnStop, SEEK } from './rs-wild'
-import { launchBot, MINUTE, psql, saveOf, settings, shutdown, startFrame, type Frame } from './static'
+import { launchBot, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 // hgss.qa-route29: Route 29 grass at (656, 403), dry (Route 33 always rains, which slows every battle); the shiny Typhlosion leads.
 const ROM = process.env.QA_HGSS_SPEED_ROM ?? 'HG-Route29'

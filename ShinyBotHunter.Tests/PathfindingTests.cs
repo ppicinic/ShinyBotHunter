@@ -165,7 +165,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ASidewaysApproachToABuildingExitOvershootsThroughTheDoor()
         {
-            // The Pokémon Center's exit as in the HGSS data: the mat at (8, 19), the wall below it, floor on the other sides.
+            // The Pokemon Center's exit in the HGSS data: the mat at (8, 19), the wall below it, floor elsewhere.
             var map = new Map(height: 21, width: 16);
             for (int x = 0; x < 16; x++) map[20, x] = Constant.MAP_Blocked;
             map[19, 8] = Constant.MAP_Portal2;
@@ -214,7 +214,6 @@ namespace ShinyBotHunter.Tests
             AssertEachOpenSideEndsWith(35, [(518, 269), (518, 270)], "M.Left.517.35497716.35471704.142756.97");
         }
 
-        // FR-38c: every tile of a run of two or more kind-2 tiles in the committed HGSS data has one wall across its run.
         [Fact]
         public void EveryKindTwoDoorRunHasOneDirection()
         {

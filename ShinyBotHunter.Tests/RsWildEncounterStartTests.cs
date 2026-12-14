@@ -15,11 +15,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// What an RS bot is offered for Wild Encounter, and what Run refuses (docs/specs/rs-wild-encounter.md FR-1, FR-12).
-    /// A party block is a little-endian HP, the level, then a little-endian PID, which the stub parser reads back; a longer
-    /// block adds a little-endian species and the ability slot.
-    /// </summary>
+    // A party block is a little-endian HP, the level, then a little-endian PID, which the stub parser reads back; a
+    // longer block adds a little-endian species and the ability slot.
     public class RsWildEncounterStartTests
     {
         private sealed class HpLevelPidParser : IPokemonParser
@@ -107,8 +104,7 @@ namespace ShinyBotHunter.Tests
             var wild = Assert.Single(actions);
             Assert.Equal("Wild Encounter", wild.Name);
             var disabled = wild.DisabledChoices!;
-            // FR-18a: the party knows no Headbutt and has no Pickup member; Headbutt's capability reason wins, and Pickup has the
-            // party's. No Target and the train types are offered.
+            // No Headbutt known and no Pickup member: Headbutt's capability reason wins, and Pickup has the party's.
             Assert.Equal(["EncounterType", "Pickup"], disabled.Keys);
             Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);
             Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
@@ -148,7 +144,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void DisabledByCapabilities_NavigatingTrainingProfile_HeadbuttOnly()
         {
-            // RS as T3b will declare it: navigation, training and the run checks, none of HGSS's own members.
             GameCapabilities caps = new(
                 HasOverworldNavigation: true,
                 HasWildEncounters: true,
@@ -185,7 +180,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(StandInTheField, await RefusalAsync(service, Run(a => (a.TargetType, a.TrainType) = ("NoTarget", TrainType.Standard))));
         }
 
-        // FR-18a: the RS checks at Run with a train mode too, each with its sentence.
         [Theory]
         [InlineData(TrainType.Standard, "field")]
         [InlineData(TrainType.Standard, "object")]
@@ -223,7 +217,6 @@ namespace ShinyBotHunter.Tests
                 Run(a => (a.EncounterType, a.TrainType, a.TargetLevel, a.SwitchSlot) = (EncounterType.Spin, TrainType.Switch, 20, 1))));
         }
 
-        // FR-12: a train mode on a game code with no per-game part is refused before anything is read.
         [Theory]
         [InlineData(TrainType.Standard)]
         [InlineData(TrainType.Switch)]
@@ -263,7 +256,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, bot.PartyReads);
         }
 
-        // FR-12: Pickup needs a train mode, so on a game code with no per-game part it gets the train mode's refusal, first.
         [Theory]
         [InlineData(TrainType.Standard)]
         [InlineData(TrainType.Switch)]

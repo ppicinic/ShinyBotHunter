@@ -2,10 +2,7 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Records what a reader asked the emulator for, so tests can assert on the memory map a read
-    /// used without an emulator being involved.
-    /// </summary>
+    // Records what a reader asked the emulator for, so tests can assert the memory map a read used.
     public class FakeMemoryClient : IMemoryClient
     {
         public record PartyRead(uint Anchor, int CountOffset, int SlotsOffset, int SlotSize, int SlotStride, int MaxSlots, int MaxRetryFrames, PartyAddressing Addressing, PokemonScheme Scheme);

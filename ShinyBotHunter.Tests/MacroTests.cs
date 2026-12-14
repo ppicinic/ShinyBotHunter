@@ -2,14 +2,8 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Compiles every macro on disk.
-    ///
-    /// Macros are recorded by hand and edited as text, so a typo, a duplicate name or a reference to
-    /// a macro that no longer exists is easy to introduce and invisible until a hunt runs the broken
-    /// one -- by which point the emulator is mashing buttons against the wrong screen. Loading the
-    /// registry is enough to catch all three.
-    /// </summary>
+    // Macros are hand-edited text, so a typo, a duplicate name or a reference to a missing macro shows only when a hunt
+    // runs it; loading the registry catches all three.
     [Collection("macro-registry")]
     public class MacroTests
     {
@@ -104,9 +98,8 @@ namespace ShinyBotHunter.Tests
             Assert.DoesNotContain("H.A.4", afterRandom["H.A.4;".Length..]);
         }
 
-        // Diamond's chain to YES, the scene and the starter's macro joined as the steps send them, is one box longer for a
-        // boy: Dawn's line takes two boxes (research doc, "Diamond and Pearl: one list per gender (T5c)"). The step up, then
-        // A only, ending on YES with nothing after it.
+        // Diamond's chain to YES, the scene and the starter's macro joined as the steps send them, is one box longer
+        // for a boy: Dawn's line takes two boxes (research doc, "Diamond and Pearl: one list per gender (T5c)").
         [Theory]
         [InlineData("Turtwig", 0)]
         [InlineData("Chimchar", 1)]

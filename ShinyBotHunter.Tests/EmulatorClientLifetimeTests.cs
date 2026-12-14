@@ -4,19 +4,8 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// A bot is launched, disposed and launched again during a hunt: creating its save uses a
-    /// throwaway emulator session before the real one starts. The HTTP client has to survive that.
-    ///
-    /// It did not. The client was built once in the constructor and Connect was a no-op, so a
-    /// disposed bot stayed dead and every later call threw ObjectDisposedException -- which read as
-    /// the emulator being unreachable rather than as the client having been discarded.
-    ///
-    /// These assert on the client instance rather than by issuing a request. A request to a port
-    /// nothing is listening on is treated as transient and burns the full retry budget, which turned
-    /// four tests into a minute of waiting; the thing worth checking is whether reconnecting rebuilds
-    /// the client, and that is directly observable.
-    /// </summary>
+    // A bot is disposed and launched again in a hunt (its save uses a throwaway session first), so reconnecting must
+    // rebuild the HTTP client; these check the instance, as a request to a dead port burns the retry budget.
     public class EmulatorClientLifetimeTests
     {
         // Nothing binds this; no request is ever issued.

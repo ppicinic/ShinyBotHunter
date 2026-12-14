@@ -3,7 +3,7 @@ import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, type ElectronApplication, type Page } from '@playwright/test'
-import { localStoreHosts } from './local-stores'
+import { localStoreHosts, localStores } from './local-stores'
 
 export const repoDir = path.resolve(__dirname, '..', '..')
 export const dashboardDir = path.join(repoDir, 'PokemonDashboard')
@@ -20,8 +20,6 @@ export function step(message: string): void {
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-
-// --- backend ---------------------------------------------------------------------------------------
 
 const API = 'http://localhost:5000/api'
 
@@ -117,6 +115,48 @@ export async function rest(method: string, route: string, body?: unknown): Promi
 
 export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
 
+// Not locked: specs run on one worker, one test at a time.
+let settingsRead: ReturnType<typeof settings> | null = null
+export function settings(): { pg: NodeJS.ProcessEnv; discordToken: string; channel: string; mongoUri: string } {
+  if (settingsRead) return settingsRead
+  const stores = localStores()
+  const { host, port, database, user, password } = stores.pg
+  settingsRead = {
+    pg: {
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key))),
+      PGTZ: 'UTC', PGHOST: host, PGPORT: port ?? '5432', PGDATABASE: database, PGUSER: user, PGPASSWORD: password
+    },
+    discordToken: stores.value('ApplicationSettings', 'DiscordToken'),
+    channel: stores.value('ApplicationSettings', 'ShinyLogChannel'),
+    mongoUri: stores.mongoUri
+  }
+  return settingsRead
+}
+
+const PSQL_PATHS = ['C:\\Tools\\pgsql\\bin\\psql.exe', 'C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe']
+export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
+  const exe = PSQL_PATHS.find((p) => fs.existsSync(p))
+  if (!exe) throw new Error(`no psql at ${PSQL_PATHS.join(' or ')}`)
+  const res = spawnSync(exe, ['-X', '-At', '-F', '|', '-c', sql], { env, encoding: 'utf8' })
+  if (res.status !== 0) throw new Error(`psql exited with ${res.status}: ${res.stderr}`)
+  return res.stdout.split(/\r?\n/).filter((l) => l !== '')
+}
+
+const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
+export function mongo(script: string): any {
+  const { mongoUri } = settings()
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^MONGO/i.test(key)))
+  const res = spawnSync(MONGOSH, [mongoUri, '--norc', '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8', env })
+  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
+  return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
+}
+
+export async function discordGet(route: string): Promise<any> {
+  const res = await fetch(`https://discord.com/api/v10/${route}`, { headers: { Authorization: `Bot ${settings().discordToken}` } })
+  if (!res.ok) throw new Error(`Discord GET ${route.split('?')[0]}: HTTP ${res.status}`)
+  return res.json()
+}
+
 export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
   delete env.ELECTRON_RENDERER_URL
@@ -153,13 +193,17 @@ export async function shotAll(name: string, pages: Record<string, Page>): Promis
 
 // --- emulator over ApiHawk (position 0 listens on 20000 for commands and 20001 for memory) ---------
 
+export async function apiHawk(body: Buffer<ArrayBuffer>): Promise<Buffer> {
+  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
+  return Buffer.from(await res.arrayBuffer())
+}
+
 export async function readMemory(addr: number, length: number): Promise<Buffer> {
   const body = Buffer.alloc(9)
   body.writeUInt8(1, 0)
   body.writeUInt32LE(addr, 1)
   body.writeUInt32LE(length, 5)
-  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
-  return Buffer.from(await res.arrayBuffer())
+  return apiHawk(body)
 }
 
 /** One byte through ApiHawk cmd 0x02; ApiHawk acknowledges with 0x01 once the frame thread has written it. */
@@ -168,8 +212,7 @@ export async function writeU8(addr: number, value: number): Promise<void> {
   body.writeUInt8(2, 0)
   body.writeUInt32LE(addr, 1)
   body.writeUInt32LE(value & 0xff, 5)
-  const res = await fetch('http://127.0.0.1:20001/', { method: 'POST', body })
-  const ack = Buffer.from(await res.arrayBuffer())
+  const ack = await apiHawk(body)
   if (ack.length !== 1 || ack[0] !== 1) throw new Error(`write of ${value} at ${addr.toString(16)} not acknowledged: ${ack.toString('hex')}`)
 }
 

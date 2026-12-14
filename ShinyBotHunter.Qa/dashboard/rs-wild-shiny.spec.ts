@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, discordGet, runMacro, settings, shotAll, sleep, step } from './driver'
 import {
   armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, disarmCheat,
   ENCOUNTER, FOUND, flashUnchanged, installCheat, installPristine, launchRs, LOCK, MENU_FN, parseEncounter, pollWhileWaiting,
   pressesAfterTarget, psqlRows, readBattleBit, readU16, readU32, readU8, removeCheats, SHINY_PV, startWild, TARGET, teardown,
   waitForLine, WINDOW
 } from './rs-wild'
-import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 
@@ -20,7 +20,7 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
   expect(['menu', 'found'], 'QA_RS_ARM_AT must be menu or found').toContain(ARM_AT)
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { pg, discordToken, channel } = settings()
+  const { pg, channel } = settings()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
@@ -84,20 +84,15 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
 
     // 6. "one alert": exactly one Shiny Wurmple message newer than the Run in the shiny channel.
     let alerts: string[] = []
-    let status = ''
     const discordDeadline = Date.now() + MINUTE
     while (Date.now() < discordDeadline) {
-      const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=20`, { headers: { Authorization: `Bot ${discordToken}` } })
-      status = `HTTP ${res.status}`
-      if (res.ok) {
-        const messages = (await res.json()) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
-        alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
-          .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes('Shiny Wurmple'))
-        if (alerts.length > 0) break
-      }
+      const messages = (await discordGet(`channels/${channel}/messages?limit=20`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
+      alerts = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart))
+        .map((m) => m.embeds?.[0]?.title ?? m.content ?? '').filter((t) => t.includes('Shiny Wurmple'))
+      if (alerts.length > 0) break
       await sleep(5000)
     }
-    step(`Discord (${status}): ${alerts.length} Wurmple alerts since the Run: ${JSON.stringify(alerts)}`)
+    step(`Discord: ${alerts.length} Wurmple alerts since the Run: ${JSON.stringify(alerts)}`)
     expect(alerts.length, '"one alert": not exactly one Shiny Wurmple alert since the Run').toBe(1)
 
     // 7. The shiny's row is the only shiny one, with the same PID.

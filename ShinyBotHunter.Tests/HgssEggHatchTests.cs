@@ -33,7 +33,6 @@ namespace ShinyBotHunter.Tests
         private static GameSnapshot Hatch(uint? native, int? printer = null) =>
             new(GameScreen.FieldTask, null, Table.HatchEggScript, null, RunScripts, native, TextPrinter: printer);
 
-        // One read of the game: the snapshot, the overlay and cursor chains, and the day care step counter.
         private sealed record Frame(GameSnapshot Snapshot, ChainBlockResult Overlay, ChainBlockResult Cursor, byte Counter = 0);
 
         private static Frame Field(GameSnapshot snapshot, byte counter = 0) => new(snapshot, NullPointer, NullPointer, counter);

@@ -29,7 +29,6 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
-        // Each read takes the next snapshot; the last one repeats.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -54,7 +53,6 @@ namespace ShinyBotHunter.Tests
             return new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free, Battle), Overworld = new HgssOverworldReader(memory, Hgss) };
         }
 
-        // chainRead is called at each chain request the bot is asked for.
         private static FakeBot RsBot(short x, short y, byte facing, Action? chainRead = null)
         {
             FakeMemoryClient memory = new();
@@ -72,7 +70,6 @@ namespace ShinyBotHunter.Tests
             };
         }
 
-        // Literals copied from origin/main's GetSpinMacro output.
         [Theory]
         [InlineData(Direction.Up, "T.Left;W.5;T.Down;W.5;T.Right;W.5;T.Up;W.5")]
         [InlineData(Direction.Left, "T.Down;W.5;T.Right;W.5;T.Up;W.5;T.Left;W.5")]
@@ -90,7 +87,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.BattleStart, state.State.Peek());
         }
 
-        // docs/research/rs-wild-encounter.md, "A full circle": the facing nibble is 2 up, 3 left, 1 down, 4 right.
+        // rs-wild-encounter.md, "A full circle": the facing nibble is 2 up, 3 left, 1 down, 4 right.
         [Theory]
         [InlineData((byte)0x22, "M.Left.51.50350262;M.Down.17.50350262;M.Right.68.50350262;M.Up.34.50350262")]
         [InlineData((byte)0x33, "M.Down.17.50350262;M.Right.68.50350262;M.Up.34.50350262;M.Left.51.50350262")]
@@ -127,7 +124,6 @@ namespace ShinyBotHunter.Tests
 
         private static GameSnapshot At(GameScreen screen) => new(screen, null, null, null, null);
 
-        // FR-9: a field lock with no battle stops the bot, on both games and for every non-free, non-battle screen.
         [Theory]
         [InlineData(true, GameScreen.FieldTask)]
         [InlineData(false, GameScreen.FieldTask)]
@@ -147,7 +143,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Something other than a wild battle started.", SpinEncounterEvent.NotAWildBattle);
         }
 
-        // docs/research/pointer-discovery.md: the encounter task 020551B9, then the load, then the battle app.
+        // pointer-discovery.md: the encounter task 020551B9, then the load, then the battle app.
         [Fact]
         public async Task HgssEncounterHandsOverThroughTheFieldTaskAndLoad()
         {
@@ -176,7 +172,6 @@ namespace ShinyBotHunter.Tests
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
             Assert.Equal(["RP:" + RsUpSpin, "clear"], bot.Macros);
-            // A normal seek makes no trainer read.
             Assert.Equal(0, chainReads);
         }
 
@@ -191,7 +186,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(At(GameScreen.FieldTask), at);
         }
 
-        // Run's stop at the Repel message: the field task that matches stopAt ends the seek at once, long before the deadline.
+        // Run's stop at the Repel message: the field task matching stopAt ends the seek at once, before the deadline.
         [Fact]
         public async Task Seek_StopAt_ReturnsTheSnapshotBeforeTheDeadline()
         {
@@ -216,7 +211,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("a battle within 0.1 s of the field leaving free", ex.WaitingFor);
         }
 
-        // The hand-off clears the repeat macro and goes to BattleStart, where RsBattleEvent reads what locked the field.
+        // The hand-off clears the repeat macro and goes to BattleStart; RsBattleEvent reads what locked the field.
         [Fact]
         public async Task RsSpin_LockPastTheHandOff_HandsOverToBattleStart()
         {
@@ -233,7 +228,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, chainReads);
         }
 
-        // The hand-off is the profile's: 4 s on RS, none on HGSS, whose seek is today's.
         [Fact]
         public void BuildEncounter_HandOffIsTheProfiles()
         {
@@ -263,8 +257,8 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("[Spin] Found battle after ", text);
         }
 
-        // Twenty locks add up to more than the bound, but none reaches it alone: each FieldFree resets the clock, and the
-        // macro is neither cleared nor sent again.
+        // Twenty locks add up to more than the bound, but none reaches it alone: each FieldFree resets the clock, and
+        // the macro is neither cleared nor sent again.
         [Fact]
         public async Task LockThatClearsGoesOnSeeking()
         {
@@ -294,7 +288,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["RP:" + RsUpSpin, "clear"], bot.Macros);
         }
 
-        // A change for HGSS: it used to spin on whatever tile the player stood on.
         [Fact]
         public async Task HgssPlayerOffTheStartTileStops()
         {

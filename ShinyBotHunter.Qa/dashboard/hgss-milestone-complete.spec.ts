@@ -1,9 +1,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, sleep, step, toS16 } from './driver'
+import { backendLog, dashboardState, discordGet, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
-import { CRASHED, MINUTE, settings } from './static'
+import { CRASHED, MINUTE } from './static'
 import {
   assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
   anyFormRows, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
@@ -62,11 +62,9 @@ async function fleeWhileParked(): Promise<void> {
 }
 
 async function discordAlert(name: string, sinceIso: string): Promise<string> {
-  const { discordToken, channel } = settings()
-  const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages?limit=10`, { headers: { Authorization: `Bot ${discordToken}` } })
-  const messages = res.ok ? ((await res.json()) as { timestamp: string; embeds?: { title?: string }[] }[]) : []
+  const messages = (await discordGet(`channels/${settings().channel}/messages?limit=10`)) as { timestamp: string; embeds?: { title?: string }[] }[]
   return messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso)).flatMap((m) => m.embeds ?? []).map((e) => e.title ?? '')
-    .find((t) => t.includes(`Shiny ${name} encountered`)) ?? `none (HTTP ${res.status})`
+    .find((t) => t.includes(`Shiny ${name} encountered`)) ?? 'none'
 }
 
 test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the milestone emptied, Resume tells once and completes`, async () => {

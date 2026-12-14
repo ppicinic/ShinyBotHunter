@@ -4,10 +4,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Places the overworld values docs/research/rs-wild-encounter.md read at the pret addresses. The addresses are
-    /// literals, so a wrong member in RsPointerService fails here.
-    /// </summary>
+    // The overworld values docs/research/rs-wild-encounter.md read, at the pret addresses; the addresses are literals,
+    // so a wrong member in RsPointerService fails here.
     public class RsOverworldReaderTests
     {
         private const uint Location = 0x02025738; // gSaveBlock1.location
