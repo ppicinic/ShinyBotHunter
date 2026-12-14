@@ -1,4 +1,3 @@
-using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
@@ -47,7 +46,7 @@ namespace ShinyBotHunter.BotEvents
 
             if (locationOf(box.PhaseName) is { } location)
             {
-                StaticLocation place = PhaseTarget.FindMilestone(profile.Milestones, rom.Version, location)?.Static
+                StaticLocation place = MilestoneRows.FindMilestone(profile.Milestones, rom.Version, location)?.Static
                     ?? throw new ArgumentException("That milestone is not at a Diamond, Pearl or Platinum starter's place.");
                 if (place.Species != metadata.GetPokemonMetadata(starter).Id)
                 {

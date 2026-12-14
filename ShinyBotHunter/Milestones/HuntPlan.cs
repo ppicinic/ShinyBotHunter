@@ -15,17 +15,9 @@ namespace ShinyBotHunter.Milestones
 
         public static readonly string[] StepActions = ["Wild Encounter", "Static Encounter", Wait];
 
-        // HgssRates' time of day, with evening counted as day.
-        public static SlotCondition TimeOfDay(int hour) => hour switch
-        {
-            >= 4 and < 10 => SlotCondition.Morning,
-            >= 10 and < 20 => SlotCondition.Day,
-            _ => SlotCondition.Night
-        };
-
         public NewEventArguments? Pick(DayOfWeek weekday, int hour, IReadOnlySet<NewEventArguments> done)
         {
-            var time = TimeOfDay(hour);
+            var time = MilestoneRows.TimeOfDay(hour);
             return Rules.FirstOrDefault(r => (r.Times.Count == 0 || r.Times.Contains(time)) && (r.Weekdays.Count == 0 || r.Weekdays.Contains(weekday))
                 && !done.Contains(r.Arguments))?.Arguments ?? (done.Contains(Default) ? null : Default);
         }
