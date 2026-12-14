@@ -2,7 +2,6 @@ EventRegistryTests.cs 1
 GameEncounterCacheBuilderTests.cs 1
 GameProfileTests.cs 1
 HgssMilestoneDataTests.cs 9
-HgssPointerService.cs 4
 HgssPrimoEggEventTests.cs 5
 HgssStaticEncounterEventTests.cs 4
 HuntPlanRunTests.cs 10
@@ -14,7 +13,6 @@ MilestoneRowsTests.cs 6
 OrchestratorEventTests.cs 11
 PhaseTargetTests.cs 1
 RsMilestoneDataTests.cs 1
-RsPointerService.cs 2
 ServiceRegistrationTests.cs 1
 StaticEncounterConfigTests.cs 1
 StaticEncounterRunTests.cs 3
