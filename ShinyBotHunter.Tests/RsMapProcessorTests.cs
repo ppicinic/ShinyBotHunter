@@ -167,7 +167,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Warp_LandingOffItsDestination_IsDropped()
         {
-            // A copy of the fixture with the Pokemon Center's warp 0, Oldale's door's landing, moved off the 14-wide Center.
+            // A fixture copy with the Pokemon Center's warp 0, Oldale's door's landing, moved off the 14-wide Center.
             string copy = Path.Combine(Path.GetTempPath(), "rsfixture-" + Guid.NewGuid().ToString("N"));
             try
             {

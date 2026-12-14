@@ -33,8 +33,8 @@ namespace ShinyBotHunter.Tests
         private const string Cancel = "W.5;S.227.178.3";
         private static readonly string[] Slot = ["W.5;S.63.27.3", "W.5;S.191.27.3", "W.5;S.63.77.3", "W.5;S.191.77.3", "W.5;S.63.123.3", "W.5;S.191.123.3"];
 
-        // Each press gets the next scripted response, the snapshots the game shows after it, the last one repeating; a press
-        // past the script repeats what was showing. So a press made early, or one too many, shows up in Macros.
+        // Each press gets the next scripted response, the snapshots the game shows after it, the last one repeating; a
+        // press past the script repeats what was showing. So a press made early, or one too many, shows up in Macros.
         private sealed class MenuGame(GameSnapshot initial, params GameSnapshot[][] responses) : IGameStateReader
         {
             private readonly Queue<GameSnapshot[]> responses = new(responses);
@@ -43,7 +43,6 @@ namespace ShinyBotHunter.Tests
             // Written and read by the test's one async flow; no lock.
             public List<string> Macros { get; } = [];
             public List<GameSnapshot> SeenAtPress { get; } = [];
-            // The snapshot the last ReadAsync returned, so a party read can tell what was on screen.
             public GameSnapshot? LastRead { get; private set; }
 
             public Task Run(string macro)
@@ -62,7 +61,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Answers each party read with the next party, the last one repeating.
         private static Func<Task<PokemonState>> Reads(params PokemonState[] parties)
         {
             Queue<PokemonState> queue = new(parties);
@@ -102,9 +100,8 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        // One held slot's four presses as the game answers them: the context menu on the slot, the Item menu, the message
-        // printing then at the arrow, the list again. Each answer starts on a snapshot that does not confirm the press, so a
-        // press made without its wait is seen on that one in SeenAtPress.
+        // One held slot's four presses as the game answers them. Each answer starts on a snapshot that does not confirm
+        // the press, so a press made without its wait is seen on that one in SeenAtPress.
         private static GameSnapshot[][] TakeSlot(int i) =>
         [
             [App(1, 0), App(2, i)],
@@ -122,7 +119,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             List<string> calls = [];
             List<(int Presses, GameSnapshot? Showing)> reads = [];
-            // The held party only with the list on screen after exactly X and POKéMON; a read made anywhere else sees nothing held.
+            // The held party only with the list up after exactly X and POKEMON; any other read sees nothing held.
             Func<Task<PokemonState>> readParty = () =>
             {
                 reads.Add((game.Macros.Count, game.LastRead));
@@ -141,10 +138,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, took.Total);
             Assert.Equal([new PickupItemCount(17, "Potion", 1), new PickupItemCount(26, "Super Potion", 1)], took.Items);
             Assert.Equal(2, pushes.Count);
-            // The decision read at the list before any slot touch, then the re-read after CANCEL.
             Assert.Equal([(2, App(1, 0)), (11, Free)], reads);
             Assert.Equal([X, Pokemon, Slot[1], Item, Take, A, Slot[3], Item, Take, A, Cancel], game.Macros);
-            // The confirming snapshot each press's wait saw before the press.
             Assert.Equal([Free, StartMenu, App(1, 0), App(2, 1), App(15, 1), App(17, 1, 2), App(1, 1), App(2, 3), App(15, 3), App(17, 3, 2), App(1, 3)], game.SeenAtPress);
             Assert.Empty(calls);
             Assert.Equal([EventState.DecideOverworldAction], state.State);
