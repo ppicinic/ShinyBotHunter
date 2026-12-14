@@ -3,10 +3,10 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, repoDir, runDir, sha256, shotAll,
-  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, psql, readU32, runDir, settings, sha256,
+  shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine, windowByTitle
 } from './driver'
-import { psql, readTile } from './static'
+import { readTile } from './static'
 
 // hgss.qa-togepi: on the Togepi hunt's start tile in the Violet Mart (map 157, (6, 9), facing up) with Elm's aide
 // there and the egg not yet received; the save the hunt itself made there, so it does not save again.
@@ -22,23 +22,6 @@ const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().pad
 
 const noCrash = { failOn: (): void => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) }
 
-// --- Postgres: the connection from the backend's user secrets, then appsettings.json; never logged ---
-function pgEnv(): NodeJS.ProcessEnv {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const key = 'ConnectionStrings:DefaultConnection'
-  const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-  const json = appsettings.match(/"DefaultConnection"\s*:\s*"([^"]+)"/)
-  const conn = secret ? secret.slice(key.length + 3).trim() : json?.[1]
-  if (!conn) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-    PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-  }
-}
-
 test('HGSS Togepi Egg through the dashboard: one full cycle on the shared hatch step, no stall line', async () => {
   test.setTimeout(35 * MINUTE)
   let backend: ChildProcess | null = null
@@ -47,7 +30,7 @@ test('HGSS Togepi Egg through the dashboard: one full cycle on the shared hatch 
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   expect(fs.existsSync(SAVE), `missing ${SAVE}: hgss.qa-togepi is not installed (docs/specs/qa-automation.md, "QA save files")`).toBe(true)
   expect(fs.existsSync(SAVE + '.bak'), `missing ${SAVE}.bak: hgss.qa-togepi's .bak is not installed`).toBe(true)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })

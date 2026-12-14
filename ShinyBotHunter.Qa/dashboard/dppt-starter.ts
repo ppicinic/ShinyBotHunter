@@ -8,10 +8,10 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, readMemory, readU32, runDir, runMacro, sha256, sleep, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
+import { backendLog, emuHawkRunning, mongo, psql, readMemory, readU32, runDir, runMacro, sha256, sleep, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
 import { decodeMon, MON_SIZE, rewritePid } from './egg-pid'
-import { config, mongo, putMilestone, stageCopy } from './milestones'
-import { CRASHED, hex8, MINUTE, psql, saveOf } from './static'
+import { config, putMilestone, stageCopy } from './milestones'
+import { CRASHED, hex8, MINUTE, saveOf } from './static'
 
 // --- constants ------------------------------------------------------------------------------------------------
 

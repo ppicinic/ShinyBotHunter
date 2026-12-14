@@ -6,7 +6,7 @@
 // - `flee`: the shiny fled by the scenario, then Resume; the miss appears with `Found pokemon: False`, before the next encounter.
 // Run lines: `npx playwright test rs-wild-missed-count`; `$env:QA_RS_VARIANT = "flee"; npx playwright test rs-wild-missed-count`.
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, runMacro, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, psql, runMacro, settings, shotAll, sleep, step } from './driver'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, BUTTON_WAITS, cancelBot, cancelEventAndBot, caughtCount, CURSOR, ENCOUNTER,
@@ -15,7 +15,7 @@ import {
   SLOT_SIZE, SPIN_LINE, startWild, teardown as rsTeardown, throwBall, waitForLine, WINDOW, withCrashText
 } from './rs-wild'
 import { variant } from './rs-training'
-import { hex8, MINUTE, psql, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const VARIANT = variant(['catch', 'flee'] as const)
@@ -98,14 +98,14 @@ test(`rs-wild-missed-count ${VARIANT}: the shiny ${VARIANT === 'catch' ? 'caught
   expect(['menu', 'found'], 'QA_RS_ARM_AT must be menu or found').toContain(ARM_AT)
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { pg, mongoUri } = settings()
+  const { pg } = settings()
   let watcher: Watcher | null = null
   assertLocalStores()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
   try {
-    const caughtBefore = VARIANT === 'catch' ? caughtCount(mongoUri, ROM) : 0
+    const caughtBefore = VARIANT === 'catch' ? caughtCount(ROM) : 0
     const admin = await startFrame(frame)
     expect((await subscribe({ game: 'RS', phase: PHASE, gameName: ROM })).status, `subscribe ${PHASE} for ${ROM}`).toBe(200)
     const cardPage = await cardWindow(frame.app!, TITLE)
@@ -166,7 +166,7 @@ test(`rs-wild-missed-count ${VARIANT}: the shiny ${VARIANT === 'catch' ? 'caught
         throw new Error('neither a new [Spin] seek line nor Complete within 180 s')
       })
       step(`after Resume: ${ended}`)
-      await expect.poll(async () => [caughtCount(mongoUri, ROM), ...(await readCard(cardPage).then((c) => [c.caught, c.missed]))],
+      await expect.poll(async () => [caughtCount(ROM), ...(await readCard(cardPage).then((c) => [c.caught, c.missed]))],
         { message: `the catch recorded and on the card: CaughtPokemon ${caughtBefore + 1}, caught ${base.caught + 1}, missed ${base.missed}; ${at}`, timeout: MINUTE, intervals: [2000] })
         .toEqual([caughtBefore + 1, base.caught + 1, base.missed])
       const samples = await watcher.stop()

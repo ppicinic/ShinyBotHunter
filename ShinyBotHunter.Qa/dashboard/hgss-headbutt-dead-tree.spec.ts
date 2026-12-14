@@ -3,11 +3,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, runMacro, sha256, shotAll, startBackend,
-  startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, runMacro, settings, sha256, shotAll,
+  startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  builtFromTile, CRASHED, encounterRows, headbuttMilestone, parseFr11, pgEnv, X_ADDR, Y_ADDR
+  builtFromTile, CRASHED, encounterRows, headbuttMilestone, parseFr11, X_ADDR, Y_ADDR
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -24,7 +24,7 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })

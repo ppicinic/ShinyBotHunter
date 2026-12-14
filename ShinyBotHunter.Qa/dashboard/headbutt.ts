@@ -1,11 +1,9 @@
 // The pieces the hgss-headbutt scenarios share (#228): the FR-11 line, the cycle watch, the tile and facing read, and
 // the encounters rows. The FR-11 regex and the watch change together when the line changes, so they live here once;
 // the HGSS frame (launch, cancel, teardown) stays copied in each spec, as the other specs do.
-import { spawnSync } from 'child_process'
-import * as path from 'path'
 import type { Locator } from '@playwright/test'
-import { backendLines, backendLog, repoDir, rest, sleep, step } from './driver'
-import { psql, readTile } from './static'
+import { backendLines, backendLog, psql, rest, sleep, step } from './driver'
+import { readTile } from './static'
 
 export const X_ADDR = 0x21da6f4
 export const Y_ADDR = 0x21da6fc
@@ -90,19 +88,6 @@ export async function watchCycles(from: number, lines: number, resume: Locator):
   }
 }
 
-// --- Postgres through psql, with the backend's own connection string; its values are never logged ---
-export function pgEnv(): NodeJS.ProcessEnv {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const prefix = 'ConnectionStrings:DefaultConnection = '
-  const line = secrets.split(/\r?\n/).find((l) => l.startsWith(prefix))
-  if (!line) throw new Error('no ConnectionStrings:DefaultConnection in the backend user secrets')
-  const parts = Object.fromEntries(line.slice(prefix.length).split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-    PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-  }
-}
 // psql prints timestamptz under PGTZ=UTC as "2026-10-25 13:34:29.123+00".
 const toMs = (text: string): number => Date.parse(text.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'))
 
