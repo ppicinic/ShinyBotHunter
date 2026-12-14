@@ -156,6 +156,7 @@ Each run is on the PR's tip before the merge, one scenario at a time, local stor
 | 990 | #986 P6+P7 | `hgss-static-shiny`, `hgss-static-dialga`, `hgss-primo-egg-shiny`, `hgss-plan-primo`, `dppt-starter-shiny` pt, `hgss-static-anchor-walk` | all pass on `b632c98` (4.5, 8.5, 15.4, 14.5, 5.0, 4.8 min); the DPPt run also covers PR 989's lines | |
 | 991, 992 | #986 P8 to P11 | `rs-wild-catch-resume`, `rs-wild-catch-box`, `hgss-route33-train-free`, `hgss-wild-catch-resume` hg, `hgss-route33-evolve`, `rs-starter`, `hgss-starter-fault`, `dppt-starter-cycle` pt | all pass on `4aad092` (2.0, 2.3, 1.9, 2.8, 1.7, 8.0, 12.5, 37.0 min) | Wishmaker (Dolphin) has no run |
 | 993, 994, 995 | #986 P12 to P15 | `rs-nav-heal-return`, `rs-nav-trainer`, `rs-pickup-take`, `rs-wild-run`, `rs-rates-repel`, `hgss-navigate-heal-return`, `hgss-poison-walk`, `hgss-sign-walk`, `hgss-route33`, `hgss-rates-repel` run, `hgss-plan-primo`, `hgss-static-shiny` | all pass on `850db05` (1.9, 3.9, 0.8, 2.9, 1.2, 1.5, 1.5, 1.5, 2.2, 3.6, 14.7, 4.5 min) | `hgss-plan-weekday` and `hgss-plan-wait` not run (staging not confirmed to use QA copies only); Production log mode has no emulator run |
+| 1026 (tip pass) | #996 P8, and the Phase 2 tip | `hgss-route33`, `hgss-milestone-complete` on `8575fbf1`; `rs-wild-catch-resume`, `hgss-starter-fault`, `hgss-static-shiny`, `hgss-wild-catch-resume` hg, `hgss-navigate-heal-return`, `rs-nav-heal-return`, `rs-starter`, `dppt-starter-shiny` pt, `hgss-plan-weekday` hg, `hgss-primo-egg-shiny` on `ac34ecec` | all pass (2.1, 1.8 min; 2.2, 13.5, 4.5, 3.0, 1.6, 1.6, 8.7, 5.0, 13.3, 15.6 min) | `ac34ecec` is PR 1026's branch with the feature tip merged in; its squash is `71ececa2`. The paths under "Gaps at the Phase 2 review" had no run |
 
 `rs-rates-repel` also passed on the feature tip before PR 921 (its baseline). `hgss-route33` is runnable from PR 920 on, `hgss-navigate-heal-return` and `hgss-heal-variants` from PR 934 on. `hgss-route33-train` is restaged but asks Discord whether Bulbasaur learns Take Down, so it passes only with the operator at the Discord app.
 
@@ -295,7 +296,7 @@ Paths with no emulator run, or a run that cannot pass unattended, when the plan 
 - **Production log mode.** Covered by hermetic tests only, no emulator run: `LoggingTests`' four Production tests (`ProductionAddsTheDatedFileNextToTheConsole`, `AFileLineIsOnDiskWhenLogReturns`, `AnExceptionGoesInItsOwnField`, `ALockedFileDoesNotStopTheCallerAndTheNextLineLands`) and `AnUnknownLogModeStopsStartup`.
 - **`hgss-route33-train` and the three specs that need the operator's Discord click.** They reach the move question, which waits for the owner; one run on 2026-12-13 failed there for that reason and posted one question to the owner's Discord channel.
 - **`dashboard-alive`.** It fails at its sprite-file check on `main` too; filed as issue 1001 and left out of the Phase 2 exit.
-- **The backend log reader.** `hgss-starter-fault` failed once on 2026-12-13 (PR 1015's batch) because an emulator's own `[Debug]` stdout landed inside a backend JSON line; the fix is PR 1026, open.
+- **The backend log reader.** `hgss-starter-fault` failed once on 2026-12-13 (PR 1015's batch) because an emulator's own `[Debug]` stdout landed inside a backend JSON line; fixed in PR 1026, and the scenario passed in the tip pass on `ac34ecec`. Not a gap any more; kept here as the record.
 
 ## Open
 
@@ -466,3 +467,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #997 P16 (2.9): comments in the infrastructure, config and rule tests cut to the keep-list, 157 lines to 102; R17 sum from 3,973 to 3,916; 4 R18 entries cleared, leaving `R18.txt` empty; R17's failure message no longer tells anyone to raise the baseline (orchestrator ruling 8 on #997).
 
 - 2026-12-13: Phase 2 as built, for the plan session's review: "Gaps at the Phase 2 review" added; the PR 886 party-read 400 recorded as deliberate; #1002's reasoned exception shape and issue 1006 recorded; the `UntilCancelledAsync` line says it was never built; the wave D ledger ends on the final number (3,916 against 3,682, the owner's decision open); the 53 RS `QA: none yet` pointer lines and issue 1024 added under "Open".
+
+- 2026-12-13: the tip pass: ten scenarios pass on `ac34ecec`, PR 1026 merged as `71ececa2`, #996 closed; the log reader gap is closed.
