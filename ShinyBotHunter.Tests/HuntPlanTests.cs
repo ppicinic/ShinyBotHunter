@@ -19,20 +19,6 @@ namespace ShinyBotHunter.Tests
 {
     public class HuntPlanTests
     {
-        [Theory]
-        [InlineData(3, SlotCondition.Night)]
-        [InlineData(4, SlotCondition.Morning)]
-        [InlineData(9, SlotCondition.Morning)]
-        [InlineData(10, SlotCondition.Day)]
-        [InlineData(19, SlotCondition.Day)]
-        [InlineData(20, SlotCondition.Night)]
-        [InlineData(23, SlotCondition.Night)]
-        [InlineData(0, SlotCondition.Night)]
-        public void TimeOfDay_Boundaries(int hour, SlotCondition expected)
-        {
-            Assert.Equal(expected, MilestoneRows.TimeOfDay(hour));
-        }
-
         private static NewEventArguments Wild(string milestone) => new()
         {
             EventName = "Wild Encounter", PhaseName = milestone, TargetType = "ShinyTarget", EncounterType = EncounterType.Run,

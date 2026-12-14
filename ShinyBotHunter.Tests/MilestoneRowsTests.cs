@@ -125,6 +125,29 @@ namespace ShinyBotHunter.Tests
             Assert.False(MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught));
         }
 
+        [Fact]
+        public void FindMilestone_ByLocationId()
+        {
+            Assert.Equal("34-land", MilestoneRows.FindMilestone(Hgss, RomVersion.SoulSilver, "34-land")!.Id);
+            Assert.Null(MilestoneRows.FindMilestone(Hgss, null, "34-land"));
+            Assert.Null(MilestoneRows.FindMilestone(null, RomVersion.SoulSilver, "34-land"));
+            Assert.Null(MilestoneRows.FindMilestone(Hgss, RomVersion.SoulSilver, null));
+        }
+
+        [Theory]
+        [InlineData(3, SlotCondition.Night)]
+        [InlineData(4, SlotCondition.Morning)]
+        [InlineData(9, SlotCondition.Morning)]
+        [InlineData(10, SlotCondition.Day)]
+        [InlineData(19, SlotCondition.Day)]
+        [InlineData(20, SlotCondition.Night)]
+        [InlineData(23, SlotCondition.Night)]
+        [InlineData(0, SlotCondition.Night)]
+        public void TimeOfDay_Boundaries(int hour, SlotCondition expected)
+        {
+            Assert.Equal(expected, MilestoneRows.TimeOfDay(hour));
+        }
+
         private const int Whismur = 293;
 
         // A plain entry saved with a sound species' row keeps the row, which has no share on the card.
