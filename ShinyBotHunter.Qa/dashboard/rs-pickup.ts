@@ -24,7 +24,7 @@ export const MENU_ENTRIES = /\[Pickup\] slot (\d) \((.+?)\) menu \[([\d,]*)\]: I
 export const PICKUP_TOOK = /\[Pickup\] took (.+?) \(Gen 3 item (\d+)\) from slot (\d) \((.+?)\)\s*$/
 // The take message dismissed with the item still held (a full pocket). Groups: slot, name, item name, Gen 3 id.
 export const STILL_HOLDS_AFTER_TAKE = /\[Pickup\] slot (\d) \((.+?)\) still holds (.+?) \(Gen 3 item (\d+)\) after TAKE; left for the stop\s*$/
-// RsBattleEvent.PressConfirmedAsync under the [Pickup] prefix: every press of the visit. Groups: what, ms, by, snapshot, the retry.
+// GameStateWait.PressConfirmedAsync under the [Pickup] prefix: every press of the visit. Groups: what, ms, by, snapshot, the retry.
 export const PICKUP_PRESS = /\[Pickup\] (.+?), (\d+) ms: confirmed by (.+?) \((GameSnapshot \{.*\})\)(; dropped, sent again)?\s*$/
 // The visit's end, after B on the start menu, before the post-visit party read. Groups: frames, ms.
 export const PICKUP_TRIP = /\[Pickup\] trip took (\d+) frames, (\d+) ms\s*$/

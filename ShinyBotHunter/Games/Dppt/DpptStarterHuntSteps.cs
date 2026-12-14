@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
@@ -452,7 +451,7 @@ namespace ShinyBotHunter.Games.Dppt
 
         private Task<(GameSnapshot Confirmed, int Presses)> PressAsync(string macro, string what, string by, GameSnapshot at,
             Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
-            => RsBattleEvent.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, "StarterHunt");
+            => GameStateWait.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, "StarterHunt");
 
         private async Task<GameSnapshot> StartMenuToAsync(int id, string name, string stop, GameSnapshot s, TimeSpan dropWindow, TimeSpan stale,
             CancellationToken cancellationToken)

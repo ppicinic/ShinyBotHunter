@@ -204,7 +204,7 @@ namespace ShinyBotHunter.BotEvents
                         // B is No, the game's own flee, confirmed by the script leaving the question. "Got away
                         // safely!" ends the battle; "Can't escape!" opens the party menu.
                         logger.LogInformation("[RsBattle] Use next POKéMON? for slot {Slot}: fleeing", s.PartyMonIndex);
-                        (_, int no) = await PressConfirmedAsync(bot, reader, B, $"B (No) at Use next POKéMON? for slot {s.PartyMonIndex}",
+                        (_, int no) = await GameStateWait.PressConfirmedAsync(bot, reader, B, $"B (No) at Use next POKéMON? for slot {s.PartyMonIndex}",
                             "the script leaving Use next POKéMON?", s, x => x.Screen != GameScreen.BattleScript, cursorWait, stale, logger, ct);
                         presses += no;
                         fleeing = true;
@@ -243,7 +243,7 @@ namespace ShinyBotHunter.BotEvents
                     {
                         int? window = s.TextPrinter;
                         string scene = s.Screen == GameScreen.Evolution ? $" in the evolution scene of slot {s.PartyMonIndex} at data[0] {s.Prompt}" : "";
-                        presses += await PressAsync(bot, Macro("BattleAdvance"), ct);
+                        presses += await GameStateWait.PressAsync(bot, Macro("BattleAdvance"), ct);
                         GameSnapshot advanced = await GameStateWait.UntilAsync(reader, $"the battle window to leave {window}",
                             x => x.TextPrinter != window, stale, logger, ct);
                         logger.LogInformation("[RsBattle] BattleAdvance{Scene} at window {Window}, {Ms} ms: {Advanced}", scene, window, since.ElapsedMilliseconds, advanced);
@@ -254,7 +254,7 @@ namespace ShinyBotHunter.BotEvents
                         // One box per level and getter: page 1 is confirmed by page 2, page 2 by the counter leaving it
                         // (3, or 1 for the next box).
                         bool firstPage = s.Prompt == 1;
-                        (_, int sent) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"),
+                        (_, int sent) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"),
                             $"level-up box page {s.Prompt} for slot {s.PartyMonIndex}: BattleConfirm", firstPage ? "page 2" : "the box leaving page 2", s,
                             firstPage ? x => x.Screen == GameScreen.BattleExpPrompt && x.Prompt == 2 : x => !(x.Screen == GameScreen.BattleExpPrompt && x.Prompt == 2),
                             cursorWait, stale, logger, ct);
@@ -379,7 +379,7 @@ namespace ShinyBotHunter.BotEvents
                     if (s.Prompt != RunCursor)
                     {
                         int? from = s.Prompt;
-                        presses += await PressAsync(bot, Macro("BattleCursorToRun"), ct);
+                        presses += await GameStateWait.PressAsync(bot, Macro("BattleCursorToRun"), ct);
                         // A cursor read a frame early is not a dropped press: the missing press goes only once the
                         // cursor has stayed short of RUN for cursorWait.
                         Stopwatch sinceCursor = Stopwatch.StartNew();
@@ -398,7 +398,7 @@ namespace ShinyBotHunter.BotEvents
                             logger.LogInformation("[RsBattle] cursor {Cursor} after BattleCursorToRun; sending {Missing}", s.Prompt?.ToString() ?? "", missing ?? "nothing");
                             if (missing is not null)
                             {
-                                presses += await PressAsync(bot, missing, ct);
+                                presses += await GameStateWait.PressAsync(bot, missing, ct);
                             }
                             s = await GameStateWait.UntilAsync(reader, "the cursor on RUN after the missing press", x => x.Prompt == RunCursor, stale, logger, ct);
                         }
@@ -411,7 +411,7 @@ namespace ShinyBotHunter.BotEvents
                     {
                         runTriesBefore = (await bot.ReadChainBlocksAsync([new(addresses.RunTries, [], 1)], ct: ct))[0].Bytes[0];
                     }
-                    presses += await PressAsync(bot, Macro("BattleConfirm"), ct);
+                    presses += await GameStateWait.PressAsync(bot, Macro("BattleConfirm"), ct);
                     runPresses++;
                     GameSnapshot left = await GameStateWait.UntilAsync(reader, "the screen to leave the action menu",
                         x => x.Screen != GameScreen.BattleMenu, stale, logger, ct);
@@ -455,18 +455,18 @@ namespace ShinyBotHunter.BotEvents
         {
             GameSnapshot at = await GameStateWait.UntilAsync(reader, "the action cursor on FIGHT",
                 x => x.Screen == GameScreen.BattleMenu && x.Prompt == FightCursor, stale, logger, ct);
-            (GameSnapshot list, int presses) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm on FIGHT",
+            (GameSnapshot list, int presses) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm on FIGHT",
                 "the move list", at, x => x.Screen == GameScreen.BattleMoveList, cursorWait, stale, logger, ct);
             logger.LogInformation("{Chosen}", chosen);
             while (list.Prompt != slot)
             {
                 int from = list.Prompt!.Value;
                 (string macro, string name, int next) = MoveCursorStep(from, slot);
-                (list, int sent) = await PressConfirmedAsync(bot, reader, macro, $"{name} on the move list {from} -> {next}", $"cursor {next}",
+                (list, int sent) = await GameStateWait.PressConfirmedAsync(bot, reader, macro, $"{name} on the move list {from} -> {next}", $"cursor {next}",
                     list, x => x.Screen == GameScreen.BattleMoveList && x.Prompt == next, cursorWait, stale, logger, ct);
                 presses += sent;
             }
-            (_, int confirmed) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on move {slot}",
+            (_, int confirmed) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on move {slot}",
                 "the screen leaving the move list", list, x => x.Screen != GameScreen.BattleMoveList, cursorWait, stale, logger, ct);
             return presses + confirmed;
         }
@@ -481,12 +481,12 @@ namespace ShinyBotHunter.BotEvents
             {
                 int from = menu.Prompt!.Value;
                 (string macro, string name, int next) = MoveCursorStep(from, PokemonCursor);
-                (menu, int sent) = await PressConfirmedAsync(bot, reader, macro, $"{name} on the action menu {from} -> {next}", $"cursor {next}",
+                (menu, int sent) = await GameStateWait.PressConfirmedAsync(bot, reader, macro, $"{name} on the action menu {from} -> {next}", $"cursor {next}",
                     menu, x => x.Screen == GameScreen.BattleMenu && x.Prompt == next, cursorWait, stale, logger, ct);
                 presses += sent;
             }
             Stopwatch since = Stopwatch.StartNew();
-            (_, int pokemon) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on POKéMON (switch try {attempt} of {MaxSwitchTries})",
+            (_, int pokemon) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on POKéMON (switch try {attempt} of {MaxSwitchTries})",
                 "the screen leaving the action menu", menu, x => x.Screen != GameScreen.BattleMenu, cursorWait, stale, logger, ct);
             // The party is not read while the menu is up, so the slot's row comes from gBattlePartyCurrentOrder, read
             // once; in the voluntary menu the order is still the identity (round six, B).
@@ -549,13 +549,13 @@ namespace ShinyBotHunter.BotEvents
             while (list.PartyMonIndex != row)
             {
                 int from = list.PartyMonIndex!.Value;
-                (list, int down) = await PressConfirmedAsync(bot, reader, Down, $"Down on the party list from {from}", $"the party cursor leaving {from}",
+                (list, int down) = await GameStateWait.PressConfirmedAsync(bot, reader, Down, $"Down on the party list from {from}", $"the party cursor leaving {from}",
                     list, x => TakesKeys(x) && x.TaskFunction == addresses.BattlePartyMenuTask && x.PartyMonIndex != from, cursorWait, stale, logger, ct);
                 presses += down;
             }
-            (GameSnapshot popup, int slotA) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on party slot {slot}",
+            (GameSnapshot popup, int slotA) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on party slot {slot}",
                 $"the {item} submenu", list, x => TakesKeys(x) && x.TaskFunction == addresses.BattlePartyPopupTask, cursorWait, stale, logger, ct);
-            (_, int chosen) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on {item} at {popup}", "the submenu closing",
+            (_, int chosen) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on {item} at {popup}", "the submenu closing",
                 popup, x => !(x.Screen == GameScreen.OtherApp && x.TaskFunction == addresses.BattlePartyPopupTask), cursorWait, stale, logger, ct);
 
             Stopwatch afterItem = Stopwatch.StartNew();
@@ -590,12 +590,12 @@ namespace ShinyBotHunter.BotEvents
         {
             if (slot == -1)
             {
-                (_, int no) = await PressConfirmedAsync(bot, reader, B, "B at Delete a move?", "the prompt leaving Delete a move?", at,
+                (_, int no) = await GameStateWait.PressConfirmedAsync(bot, reader, B, "B at Delete a move?", "the prompt leaving Delete a move?", at,
                     x => x.Question != RsStateReader.DeleteMoveQuestion, cursorWait, stale, logger, ct);
                 GameSnapshot stop = await GameStateWait.UntilAsync(reader, "Stop learning?", x => x.Question == RsStateReader.StopLearningQuestion, stale, logger, ct);
                 return no + await StopLearningAsync(bot, reader, stop, cursorWait, stale, logger, ct);
             }
-            (_, int presses) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm (Yes) at Delete a move?",
+            (_, int presses) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm (Yes) at Delete a move?",
                 "the prompt leaving Delete a move?", at, x => x.Question != RsStateReader.DeleteMoveQuestion, cursorWait, stale, logger, ct);
             while (true)
             {
@@ -604,7 +604,7 @@ namespace ShinyBotHunter.BotEvents
                 int from = screen.Prompt!.Value;
                 if (from == slot)
                 {
-                    (_, int a) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on forget slot {slot}",
+                    (_, int a) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), $"BattleConfirm on forget slot {slot}",
                         "the summary task closing", screen, x => x.TaskFunction == addresses.SummaryDestroyTask || x.Screen != GameScreen.OtherApp,
                         cursorWait, stale, logger, ct);
                     GameSnapshot back = await GameStateWait.UntilAsync(reader, "the forget-a-move screen to close",
@@ -612,7 +612,7 @@ namespace ShinyBotHunter.BotEvents
                     logger.LogInformation("[RsBattle] forget-a-move screen closed: {Back}", back);
                     return presses + a;
                 }
-                (_, int down) = await PressConfirmedAsync(bot, reader, Down, $"Down on the forget-a-move screen {from} -> {from + 1}",
+                (_, int down) = await GameStateWait.PressConfirmedAsync(bot, reader, Down, $"Down on the forget-a-move screen {from} -> {from + 1}",
                     "the cursor", screen, x => x.Screen == GameScreen.OtherApp && x.Prompt == from + 1, cursorWait, stale, logger, ct);
                 presses += down;
             }
@@ -622,7 +622,7 @@ namespace ShinyBotHunter.BotEvents
         private static async Task<int> StopLearningAsync(IBot bot, IGameStateReader reader, GameSnapshot at, TimeSpan cursorWait,
             TimeSpan stale, ILogger logger, CancellationToken ct)
         {
-            (_, int presses) = await PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm (Yes) at Stop learning?",
+            (_, int presses) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleConfirm"), "BattleConfirm (Yes) at Stop learning?",
                 "the prompt leaving Stop learning?", at, x => x.Question != RsStateReader.StopLearningQuestion, cursorWait, stale, logger, ct);
             return presses;
         }
@@ -634,39 +634,7 @@ namespace ShinyBotHunter.BotEvents
             : (from & 1) < (to & 1) ? (Right, "Right", from | 1)
             : (Down, "Down", from | 2);
 
-        // A snapshot still equal to at (screen and cursor) cursorWait after the press proves the key dropped, as each
-        // confirming byte changes on the frame the key is read: sent once more, never a third; a changed one gets none.
-        internal static async Task<(GameSnapshot Confirmed, int Presses)> PressConfirmedAsync(IBot bot, IGameStateReader reader,
-            string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed, TimeSpan cursorWait,
-            TimeSpan stale, ILogger logger, CancellationToken ct, string log = "RsBattle")
-        {
-            int presses = await PressAsync(bot, macro, ct);
-            Stopwatch since = Stopwatch.StartNew();
-            bool moved = false;
-            GameSnapshot s = await GameStateWait.UntilAsync(reader, $"{by} after {what}",
-                x => confirmed(x) || (moved |= x != at) || since.Elapsed >= cursorWait, stale, logger, ct);
-            string dropped = "";
-            if (!confirmed(s) && !moved)
-            {
-                presses += await PressAsync(bot, macro, ct);
-                dropped = "; dropped, sent again";
-            }
-            if (!confirmed(s))
-            {
-                s = await GameStateWait.UntilAsync(reader, $"{by} after {what}", confirmed, stale, logger, ct);
-            }
-            logger.Log(dropped.Length == 0 ? LogLevel.Information : LogLevel.Warning, "[{Log}] {What}, {Ms} ms: confirmed by {By} ({Snapshot}){Dropped}", log, what, since.ElapsedMilliseconds, by, s, dropped);
-            return (s, presses);
-        }
-
         private static string Macro(string name) => MacroRegistry.Instance.GetMacro(GameFlavor.RS, name);
-
-        private static async Task<int> PressAsync(IBot bot, string macro, CancellationToken ct)
-        {
-            bot.RunMacroString(macro);
-            await bot.WaitForMacroAsync(ct);
-            return macro.Split(';').Length;
-        }
 
         // The rule in rs-navigation-and-training.md, "A trainer's intro speech"; the flags are read on the id's frame.
         internal static async Task<(byte Group, byte Number, ushort Trainer)?> ReadTrainerChallengeAsync(IBot bot, RsPointerService addresses, ILogger logger, CancellationToken ct)

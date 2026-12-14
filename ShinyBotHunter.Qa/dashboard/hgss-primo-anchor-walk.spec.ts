@@ -35,7 +35,7 @@ const OUTSIDE = { map: 73, x: 469, y: 258 }
 const WALKING = /\[PrimoEgg\] walking to the anchor at map 158, tile \(12, 12\) through the navigator\s*$/
 // NavigatorEvent.ReturnToStartAsync, once the route from the save's tile is found.
 const RETURNING = /\[Navigator\] Returning to start map=158 \(12,12\) from map=73 \(469,258\)\s*$/
-// NavigatorEvent.ClearNavigation through FinishReturn, when the last segment is walked.
+// OrchestratorEvent.ClearNavigation through FinishReturn, when the last segment is walked.
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\) at segment \d+\/\d+\s*$/
 // HgssPrimoEggEvent.ExecuteWithResultAsync, after RunAsync returns.
 const TRAINER = /\[PrimoEgg\] trainer ID (\d+), password (\d+) (\d+) \/ (\d+) (\d+)\s*$/

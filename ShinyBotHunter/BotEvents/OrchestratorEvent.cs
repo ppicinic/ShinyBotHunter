@@ -358,6 +358,29 @@ namespace ShinyBotHunter.BotEvents
             await RefreshDashboardAsync(state);
         }
 
+        // A run whose end condition is met finishes here, not where noticed, so the next event starts on the same tile.
+        internal static void FinishReturn(GameState state, string reason, ILogger logger)
+        {
+            ClearNavigation(state, reason, logger);
+            if (state.CompleteAfterReturn)
+            {
+                state.CompleteAfterReturn = false;
+                state.SwapState(EventState.Complete);
+            }
+            else
+            {
+                state.SwapState(EventState.DecideOverworldAction);
+            }
+        }
+
+        internal static void ClearNavigation(GameState state, string reason, ILogger logger)
+        {
+            int segments = state.NavigationPath is null ? 0 : state.NavigationPath.Count - 1;
+            logger.LogInformation("[Navigator] Clearing navigation path ({Reason}) at segment {Index}/{Segments}", reason, state.NavigationPathIndex, segments);
+            state.NavigationPath = null;
+            state.NavigationPathIndex = 0;
+        }
+
         internal static async Task<bool> LogEncounterAndAskTargetAsync(GameState state, PokemonData pokemon,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, ILogger logger, bool legal = true)
         {

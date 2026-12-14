@@ -52,7 +52,7 @@ GameProfile.cs 14
 GameProfileTests.cs 17
 GameSnapshot.cs 4
 GameState.cs 11
-GameStateWait.cs 7
+GameStateWait.cs 9
 GameStateWaitTests.cs 5
 Gen3PokemonParser.cs 144
 Gen3PokemonParserTests.cs 158
@@ -106,9 +106,9 @@ MilestonePickerTests.cs 8
 MilestoneRows.cs 6
 MilestoneRowsTests.cs 18
 MultiStarterHuntEvent.cs 25
-NavigatorEvent.cs 63
+NavigatorEvent.cs 62
 NavigatorEventTests.cs 26
-OrchestratorEvent.cs 35
+OrchestratorEvent.cs 36
 OrchestratorEventTests.cs 31
 PartyReadOptions.cs 3
 PathfindingService.cs 11
@@ -138,7 +138,7 @@ RomInfoService.cs 14
 RomInfoServiceTests.cs 5
 RouteSearch.cs 20
 RouteSearchTests.cs 23
-RsBattleEvent.cs 68
+RsBattleEvent.cs 66
 RsBattleEventTests.cs 64
 RsMapProcessor.cs 15
 RsMapProcessorTests.cs 5

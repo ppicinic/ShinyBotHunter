@@ -7,7 +7,7 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // Readings: docs/research/rs-pickup.md. Every press is confirmed by RsBattleEvent.PressConfirmedAsync.
+    // Readings: docs/research/rs-pickup.md. Every press is confirmed by GameStateWait.PressConfirmedAsync.
     public class RsPickupTakeEvent : AbstractBotEvent<bool>
     {
         internal const string Start = "H.Start.2";
@@ -72,7 +72,7 @@ namespace ShinyBotHunter.BotEvents
             bool ItemMenu(GameSnapshot x, int prompt) => x.Screen == GameScreen.OtherApp && x.TaskFunction == addresses.PokemonItemMenuTask
                 && x.Prompt == prompt;
             Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
-                => RsBattleEvent.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, logger, ct, "Pickup");
+                => GameStateWait.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, logger, ct, "Pickup");
 
             try
             {

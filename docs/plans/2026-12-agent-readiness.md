@@ -212,6 +212,8 @@ Outcome: each module in "Module design" has the small surface that section gives
 | 3.8 | Operator output, if still needed | D5 | 3.7 | S | Decided from the measures after 3.7 | Nothing |
 | 3.9 | Measure and revise | Re-run the measures in "How we will know it worked"; rework any module whose number did not move | 3.7 | S | The table's targets are met, or the plan says why not | Nothing |
 
+Task 3.2's R2 inventory includes the four ungated presses in `RsBattleEvent` (BattleAdvance, BattleCursorToRun, the missing steps, BattleConfirm) that call `GameStateWait.PressAsync` since U8 (#1050). R2 counts only that helper's one `RunMacroString`, not its callers; when the four are gated, `PressAsync` goes back to `private` or is banned.
+
 ### Phase 4: Layout moves and one dependency direction
 
 Outcome: every backend folder has a place in one order, nothing points backward, and the folder names say what is in them. `Service/`, `Context/`, `Util/`, `Bot/`, `Scripts/` and `Tools/` are gone. Design, target tree, move map and the changes U1 to U10 are in "Source layout".
