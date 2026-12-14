@@ -65,7 +65,7 @@ namespace ShinyBotHunter.BotEvents
 
         public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider serviceProvider, HgssShinyStarterEventFactory shinyStarterEventFactory, MongoDbConnection dbConnection, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
         {
-            this.maxEmulators = appSettings.Value.MaxEmulatorsFor(ConsoleType.DS);
+            this.maxEmulators = appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString());
             this.romInfoService = romInfoService;
             this.serviceProvider = serviceProvider;
             this.botFactory = botFactory;

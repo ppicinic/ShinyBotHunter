@@ -175,7 +175,7 @@ namespace ShinyBotHunter.Service
             List<StarterHuntEntry> entries = rawEntries.Select((raw, i) => StarterHuntEntry.From(raw, roms[i], args.PhaseName, config,
                 name => provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(huntFlavor, name)?.Location, huntProfile, metadata)).ToList();
 
-            int budget = settings.MaxEmulatorsFor(firstRom.Console);
+            int budget = settings.MaxEmulatorsFor(firstRom.Console.ToString());
             int requested = args.Emulators ?? 1;
             if (requested < 1 || requested > budget)
             {
