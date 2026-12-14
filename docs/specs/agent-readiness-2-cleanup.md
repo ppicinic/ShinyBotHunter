@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 2: Clean Up the Old Examples
 
-Status: In progress
-Last updated: 2026-12-11
+Status: Implemented
+Last updated: 2026-12-14
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 2, the ranked pattern table, "Rules and their messages", "Comments"), [Phase 1 feature doc](agent-readiness-1-checks.md), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
 ## Summary
@@ -305,6 +305,7 @@ Paths with no emulator run, or a run that cannot pass unattended, when the plan 
 
 ## Open
 
+- The runner's park Warning (`BotEventRunner.RunEventAsync`, #1028) says "a Pokemon in the game and not recorded" whenever `TargetPokemon` is set, which also covers a Cancel while the target is still in the battle and not caught. Resume handles that case through the catch check; only the sentence is loose. Reword it when the file is next touched (plan session, second review, 2026-12-14).
 - `dashboard-alive` fails at its sprite-file check (no sprite files in Recent) on `main` (`469c896`), on the feature tip and on PR 984 alike, 2026-12-13. Not from this phase; the cause is not found. `PokemonDashboard/public/Animated/Default` is empty or absent in the main checkout, which may be it.
 - The HGSS starter hunt's only scenario is `hgss-starter-fault`, which covers its failure paths, not a full hunt to a saved shiny. Task 2.4 extends it, or adds a second scenario, before that hunt's sleeps are touched.
 - The five QA saves are built (PKHeX, 2026-12-11; hashes on #917). Four load and pass (PR 939). `qa-route33-evolve-learn` and the three specs that need the operator's Discord click (`evolve-learn`, `evolve-learn-replace`, `train-replace`) wait for a run with the owner present; `hgss-static-refusals` and `hgss-primo-egg-refusals` are restaged (PR 946), so no spec names `Pokemon HeartGold` for an unattended run any more.
@@ -491,3 +492,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #1028: a cancelled or crashed event holding a Pokemon in the game and not recorded parks at Waiting, a silent emulator parks the wild catch check and the static and Primo saves, and `TargetPokemon` is cleared before the flush; a ledger bullet and an Open entry (#1036) added.
 - 2026-12-13: #1030, second part: `RsPointerService.cs` regains "observed" on 65 members, 26 QA tags back to "none yet", 39 owed scenarios and 5 lost QA tags restored, 2 truncated scenarios corrected; the five HGSS members get their "observed" tag; 56 second lines under the owner's ruling, R17 sum from 3,916 to 3,972; the Open count of RS `QA: none yet` lines is now 84 members.
 - 2026-12-14: the review-fix pass: six scenarios pass on the fixed tip (two on `9293ba2c`, four on `2d095f25`), recorded under "QA per merged task"; "Cancel during a Resume" added to the gaps at the Phase 2 review.
+- 2026-12-14: the plan session's second review of the tip `e69b1dc1`: yes. Status set to Implemented; the loose wording of the runner's park Warning added under Open.
