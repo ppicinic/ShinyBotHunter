@@ -37,11 +37,8 @@ namespace ShinyBotHunter.Tests
         }
     }
 
-    /// <summary>
-    /// The BotService gate: launches are serialised, so two at once get different positions and a
-    /// launch past the emulator budget is refused before anything is built. No sleeps: a launch is
-    /// held open on a task the test completes, and the first caller reaches it synchronously.
-    /// </summary>
+    // The gate serialises launches: two at once get different positions, and one past the emulator budget is refused
+    // before anything is built. No sleeps: a launch is held open on a task the test completes.
     public class BotServiceConcurrencyTests
     {
         private class ThrowingEvent : IBotEvent

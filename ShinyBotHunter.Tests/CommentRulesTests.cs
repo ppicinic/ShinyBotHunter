@@ -5,8 +5,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ShinyBotHunter.Tests
 {
-    // R17 and R18 of docs/plans/2026-12-agent-readiness.md over the backend and test C# (not ApiHawk), and R17 over the
-    // dashboard and QA TypeScript. A baseline line is "{file name} {count}", keyed by name so a file move does not rewrite it.
+    // R17 and R18 of docs/plans/2026-12-agent-readiness.md over backend and test C# (not ApiHawk), and R17 over the
+    // dashboard and QA TypeScript. A baseline line is "{file name} {count}", keyed by name: a move does not rewrite it.
     public class CommentRulesTests
     {
         private static readonly SyntaxKind[] CommentKinds =
@@ -56,8 +56,8 @@ namespace ShinyBotHunter.Tests
         }
 
         private static string CommentLinesRising(string file, int n, int m) =>
-            $"{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead. " +
-            "If the comment records a memory fact, a measured value or how a field is protected, keep it to one line and raise the baseline in this PR.";
+            $"{file} has {n} comment lines; the limit is {m}. Say it in the code (a name, a type, a test) instead, or cut another comment in this file. " +
+            "Baselines only shrink: if a memory fact, a measured value or how a field is protected needs the line, report it to the owner; do not raise the baseline.";
 
         private static int TypeScriptCommentLines(string text)
         {

@@ -1,7 +1,5 @@
 DpptSaveFileTests.cs 1
 EmulatorGridTests.cs 1
-EventRegistryTests.cs 1
-GameProfileTests.cs 1
 Gen3PokemonParserTests.cs 2
 Gen3SaveFileTests.cs 6
 HeadbuttAvailabilityTests.cs 1
@@ -22,6 +20,4 @@ RsPointerServiceTests.cs 1
 RsStateReaderTests.cs 1
 RsWildEncounterStartTests.cs 6
 RunEncounterEventTests.cs 5
-ServiceRegistrationTests.cs 1
 SpinEncounterEventTests.cs 2
-StaticEncounterConfigTests.cs 1

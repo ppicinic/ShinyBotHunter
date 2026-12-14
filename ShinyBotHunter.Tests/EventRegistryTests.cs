@@ -177,7 +177,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task WildEncountersWithoutNavigationListsWildButNotChained()
         {
-            // RS as W6 declares it: wild encounters, no navigation.
+            // RS-shaped: wild encounters, no navigation.
             GameProfile profile = new(
                 GameFlavor.RS,
                 new GameCapabilities(
@@ -208,7 +208,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task NavigatingTrainingProfileWithoutTheHgssMembers_ListsWildEncounterOnly()
         {
-            // RS as T3b will declare it (FR-18a): navigation, training, wild encounters and the run checks.
+            // RS-shaped: navigation, training, wild encounters and the run checks.
             GameProfile profile = new(
                 GameFlavor.RS,
                 new GameCapabilities(
@@ -293,9 +293,8 @@ namespace ShinyBotHunter.Tests
             await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(Build()).StartTopLevelAction(new NewEventArguments { EventName = "No Such Action" }));
         }
 
-        // A verbatim copy of Configs/SpecialEvents/SpecialEvents.json as it was when the registry
-        // replaced it. The dashboard renders the top-level forms from these options, so they must
-        // not drift from what it rendered before.
+        // A verbatim copy of Configs/SpecialEvents/SpecialEvents.json when the registry replaced it. The dashboard
+        // renders the top-level forms from these options, so they must not drift from what it rendered before.
         private const string TodaysSpecialEvents = """
             [
               {
@@ -521,7 +520,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void OnlyTheLegsThatHaveAConditionAreGated()
         {
-            // Chained encounters predate modes and must keep offering their legs unconditionally.
             foreach (EventArgumentOptions action in EventRegistry.All.Select(e => e.Options).Where(a => a.LegCondition is not null))
             {
                 Assert.NotNull(action.LegParameters);

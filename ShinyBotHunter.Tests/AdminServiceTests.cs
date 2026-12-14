@@ -199,7 +199,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([new GamePhase(GameFlavor.HGSS, "Route 32", "HG-TimeMove")], subscriptionSaves[^1].GamePhases);
         }
 
-        // The same options as the controllers in Startup.cs; the JsonException is what [ApiController] answers with a 400.
+        // The controllers' options from Startup.cs; the JsonException is what [ApiController] answers with a 400.
         [Theory]
         [InlineData("gradients")]
         [InlineData("snow")]

@@ -5,11 +5,8 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// These pin the behaviour that matters for a hunt: the service must never turn a library problem
-    /// into a rejected shiny, and must never silently report "not checked" as a pass a caller cannot
-    /// distinguish. What counts as legal is PKHeX's judgement, not something worth restating here.
-    /// </summary>
+    // The service must never turn a library problem into a rejected shiny, nor report "not checked" as a pass a caller
+    // cannot tell apart. What counts as legal is PKHeX's judgement and is not restated here.
     public class LegalityServiceTests
     {
         private static LegalityService Build() => new(NullLogger<LegalityService>.Instance);

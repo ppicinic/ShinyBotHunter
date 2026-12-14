@@ -2,12 +2,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Pins the rule the copy registry exists for: a ROM copy whose save is a shiny -- parked or
-    /// already saved -- is never handed to a hunt again. The HGSS hunt has enforced this for years
-    /// with its GameIds map; the RS hunt initially shipped without it, allocating copy ids from the
-    /// emulator position, which would have pointed a fresh wave straight at a parked shiny's copy.
-    /// </summary>
+    // A ROM copy whose save holds a shiny, parked or already saved, is never handed to a hunt again.
     public class CopyAllocationTests
     {
         private const string Source = "Pokemon Sapphire";
@@ -33,9 +28,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void AParkedCopyIsTreatedExactlyLikeARetiredOne()
         {
-            // Copy 1 is parked mid-battle with an unsaved shiny; copy 3 is retired. The next wave
-            // must route around both -- overwriting the parked one loses a shiny that exists but was
-            // never saved, which is the least recoverable failure this system has.
+            // Copy 1 is parked with an unsaved shiny and copy 3 is retired. Overwriting the parked one loses a shiny
+            // that exists but was never saved, the least recoverable failure this system has.
             var ids = StarterHuntStateStore.AllocateCopyIds(Source, 3, new[] { $"{Source}1", $"{Source}3" });
 
             Assert.Equal(new[] { 2, 4, 5 }, ids);
@@ -52,8 +46,6 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void DeepQueuesKeepAdvancingPastManyRetirements()
         {
-            // Three starters caught over time retire three copies; the fourth hunt still gets a full
-            // wave from the ids that remain.
             var unavailable = new[] { $"{Source}1", $"{Source}2", $"{Source}4" };
 
             var ids = StarterHuntStateStore.AllocateCopyIds(Source, 4, unavailable);

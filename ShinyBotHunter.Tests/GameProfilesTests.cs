@@ -20,8 +20,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void UnregisteredFlavorThrows()
         {
-            // This is the error a half-implemented flavor produces, so it has to name the flavor
-            // rather than surfacing as a bare lookup failure.
+            // A half-implemented flavor produces this error, so it names the flavor rather than a bare lookup failure.
             var ex = Assert.Throws<InvalidOperationException>(() => new GameProfiles(Hgss).Get(GameFlavor.RS));
 
             Assert.Contains("RS", ex.Message);
