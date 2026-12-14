@@ -7,10 +7,6 @@ ShinyBotHunter/BotEvents/HgssTogepiEggEvent.cs
 ShinyBotHunter/BotEvents/RsBattleEvent.cs
 ShinyBotHunter/BotEvents/RsNavigatorEvent.cs
 ShinyBotHunter/BotEvents/RsPickupTakeEvent.cs
-ShinyBotHunter/Generators/Maps/RsMapProcessor.cs
-ShinyBotHunter/Generators/Milestones/HgssAnchorFinder.cs
-ShinyBotHunter/Generators/Milestones/HgssMilestoneProcessor.cs
-ShinyBotHunter/Generators/Milestones/RsMilestoneProcessor.cs
 ShinyBotHunter/Milestones/HgssRates.cs
 ShinyBotHunter/Milestones/RsRates.cs
 ShinyBotHunter/Pokemon/Gen3PokemonParser.cs
