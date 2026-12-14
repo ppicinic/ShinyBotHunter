@@ -1,6 +1,4 @@
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service.Pointers;
 using ShinyBotHunter.Util;
 using System.Buffers.Binary;
 
@@ -21,19 +19,21 @@ namespace ShinyBotHunter.Pathfinding
         private static readonly Direction[] Directions = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
 
         private readonly MapService maps;
-        private readonly IPointerService addresses;
-        private readonly GameFlavor flavor;
+        private readonly uint runWatchX;
+        private readonly uint runWatchY;
+        private readonly string hold;
 
         // Boulders: empty while they stand where the data puts them, else two chars (x, y) per boulder in data order.
         private readonly record struct State(int Map, int X, int Y, int Elevation, bool Surfing, string Boulders);
 
         private sealed record Node(State State, int Cost, Direction Direction, MoveAction Action, bool LiveTrigger, Node? Parent);
 
-        public RouteSearch(MapService maps, IPointerService addresses, GameFlavor flavor)
+        public RouteSearch(MapService maps, uint runWatchX, uint runWatchY, string hold)
         {
             this.maps = maps;
-            this.addresses = addresses;
-            this.flavor = flavor;
+            this.runWatchX = runWatchX;
+            this.runWatchY = runWatchY;
+            this.hold = hold;
         }
 
         // isGoal is checked as a tile leaves the queue, so the first goal reached is the cheapest.
@@ -331,10 +331,9 @@ namespace ShinyBotHunter.Pathfinding
         // so a crossing run is cut at its landing tile: research, "R3: the search's cut segments".
         private List<(string, int, int, int)> Segments(List<Node> nodes)
         {
-            string hold = MacroRegistry.Instance.TryGetMacro(flavor, "RunHold", out string? runHold) ? ":" + runHold : "";
             List<(string, int, int, int)> segments = [];
             void Add(Direction direction, Node end, bool onY, int coordinate) =>
-                segments.Add(($"M.{direction}.{coordinate}.{(onY ? addresses.RunWatchY : addresses.RunWatchX)}{hold}",
+                segments.Add(($"M.{direction}.{coordinate}.{(onY ? runWatchY : runWatchX)}{hold}",
                     end.State.Map, end.State.X, end.State.Y));
             bool Crosses(int i) => nodes[i].Action == MoveAction.Portal || nodes[i].State.Map != nodes[i - 1].State.Map;
 

@@ -142,7 +142,7 @@ namespace ShinyBotHunter.BotEvents
                 ? (map, x, y) => x == CounterX && y == CounterY && maps.GetMapLookup(map).InternalName.EndsWith(CenterSuffix)
                 : (map, x, y) => map == state.StartMapId && x == state.StartX && y == state.StartY;
             watch.Restart();
-            Route? route = new RouteSearch(maps, addresses, GameFlavor.RS)
+            Route? route = new RouteSearch(maps, addresses.RunWatchX, addresses.RunWatchY, ":" + MacroRegistry.Instance.GetMacro(GameFlavor.RS, "RunHold"))
                 .Find(at.Map, at.X, at.Y, elevation, isGoal, flags, vars, new Capability());
             long searchMs = watch.ElapsedMilliseconds;
             if (route is null)

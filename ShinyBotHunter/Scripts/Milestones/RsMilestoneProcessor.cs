@@ -1,7 +1,6 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service;
@@ -99,7 +98,8 @@ namespace ShinyBotHunter.Scripts.Milestones
             Console.WriteLine("Anchors:");
             var total = Stopwatch.StartNew();
             var maps = new MapService(outputDir, withElevationAndEvents: true);
-            var search = new RouteSearch(maps, new RsPointerService(), GameFlavor.RS);
+            RsPointerService addresses = new();
+            var search = new RouteSearch(maps, addresses.RunWatchX, addresses.RunWatchY, "");
             var anchors = new Dictionary<List<Entry>, Anchor?>();
             foreach (var group in groups.Where(g => g[0].Modality == Modality.Land))
             {
