@@ -31,7 +31,7 @@ DolphinMemory.cs 3
 DolphinPad.cs 26
 DpptNewGame.cs 29
 DpptNewGameTests.cs 18
-DpptPointerService.cs 53
+DpptPointerService.cs 22
 DpptSaveFile.cs 11
 DpptSaveFileTests.cs 11
 DpptStarterHuntSteps.cs 38
@@ -77,7 +77,7 @@ HgssFieldSystemStateReader.cs 27
 HgssFieldSystemStateReaderTests.cs 28
 HgssMilestoneDataTests.cs 11
 HgssMilestoneProcessor.cs 10
-HgssPointerService.cs 241
+HgssPointerService.cs 133
 HgssPokemonParserTests.cs 27
 HgssPrimoEggEvent.cs 24
 HgssPrimoEggEventTests.cs 26
@@ -93,7 +93,7 @@ HuntPlanRunTests.cs 45
 HuntPlanTests.cs 11
 ICommandClient.cs 4
 IMemoryClient.cs 6
-IPointerService.cs 13
+IPointerService.cs 11
 IStarterHuntSteps.cs 9
 LegalityService.cs 6
 LegalityServiceTests.cs 8
@@ -156,7 +156,7 @@ RsOverworldReader.cs 5
 RsOverworldReaderTests.cs 11
 RsPickupTakeEvent.cs 29
 RsPickupTakeEventTests.cs 31
-RsPointerService.cs 235
+RsPointerService.cs 91
 RsPointerServiceTests.cs 31
 RsProfile.cs 8
 RsRates.cs 6

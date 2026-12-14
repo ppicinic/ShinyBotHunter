@@ -3,14 +3,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    /// <summary>
-    /// Diamond/Pearl and Platinum memory maps, from docs/research/dppt-starter.md, "Memory": US revision 5 for
-    /// Diamond and Pearl, US revision 1 for Platinum. Every address differs between Diamond and Platinum, so there
-    /// are two tables; Pearl shares Diamond's statics ("The pointer chain").
-    ///
-    /// The battle and enemy members and <see cref="BoxPokemonSize"/> are not mapped on these games, and nothing on
-    /// these flavors reads them, so each throws rather than carrying an invented value.
-    /// </summary>
+    // From dppt-starter.md "Memory": US revision 5 for Diamond and Pearl, US revision 1 for Platinum.
+    // Pearl shares Diamond's statics. The battle, enemy and box-size members are unmapped and unread, so they throw.
     public class DpptPointerService : IPointerService
     {
         public static readonly DpptPointerService Dp = new()
@@ -53,80 +47,55 @@ namespace ShinyBotHunter.Games.Dppt
             OptionsOffset = 0x78,
         };
 
-        // The "save base" B, a static pointer whose value moves between boots; it is the top application, with the
-        // save data at a fixed distance from it ("The pointer chain").
-        // no symbol; root (Diamond 0x02106FAC, Platinum 0x02101D2C); observed on Diamond and Platinum, research "Memory";
-        // Pearl shares Diamond's statics per "The pointer chain"
+        // The "save base" B: the top application, the save data a fixed distance from it; moves between boots; root
         public uint Anchor { get; private init; }
 
-        // no symbol; offset (Diamond 0xD2A8, Platinum 0xD090); observed on Diamond and Platinum, research "Memory";
-        // Pearl shares Diamond's statics per "The pointer chain"
+        // The party count, from B; no symbol; offset
         public int PartySize { get; private init; }
 
-        // no symbol; offset (Diamond 0xD2AC, Platinum 0xD094); observed on Diamond and Platinum, research "Memory";
-        // Pearl shares Diamond's statics per "The pointer chain"
+        // The first party slot, from B; no symbol; offset
         public int PartySlots { get; private init; }
 
-        // no symbol; offset (0xEC on both, the HGSS format); research "Memory"
+        // Bytes in a party Pokemon, 0xEC on both, the HGSS format; no symbol
         public int PartyPokemonSize => 0xEC;
 
-        // Position x as 16.16, for the M action.
-        // no symbol; root (Diamond 0x021CEF70, Platinum 0x021C5CE4); observed on Diamond and Platinum, research "Memory"
+        // Position x as 16.16, for the M action; no symbol; root
         public uint RunWatchX { get; private init; }
 
-        // Position y as 16.16, for the M action.
-        // no symbol; root (Diamond 0x021CEF78, Platinum 0x021C5CEC); observed on Diamond and Platinum, research "Memory"
+        // Position y as 16.16, for the M action; no symbol; root
         public uint RunWatchY { get; private init; }
 
-        // The field system FS: +0x00 the app slots, +0x10 the field task.
-        // no symbol; static pointer (Diamond 0x021C5A08, Platinum 0x021C07DC); research "The pointer chain"; Pearl's
-        // read the same
+        // The field system FS: + 0x00 the app slots, + 0x10 the field task; no symbol; static pointer
         public uint FieldSystem { get; private init; }
 
-        // 1 while the field map runs.
-        // no symbol; offset from FS (Diamond 0x64, Platinum 0x68); research "The pointer chain"; seen on both in
-        // "free to move"
+        // 1 while the field map runs, from FS; no symbol; offset
         public int MapRunningOffset { get; private init; }
 
-        // The battle app's overlay id, at app + 0x0C.
-        // no symbol; value (Diamond 11, Platinum 16); research "The pointer chain"
+        // The battle app's overlay id, at app + 0x0C; no symbol; value
         public uint BattleOverlayId { get; private init; }
 
-        // The starter choice app's overlay id, at app + 0x0C.
-        // no symbol; value (Diamond 64, Platinum 78); research "The pointer chain"
+        // The starter choice app's overlay id, at app + 0x0C; no symbol; value
         public uint StarterChoiceOverlayId { get; private init; }
 
-        // The start menu's task function, at task + 0x04.
-        // no symbol; value (Diamond 0x020352E5, Platinum 0x0203AC45); research "The pointer chain"
+        // The start menu's task function, at task + 0x04; no symbol; value
         public uint StartMenuTask { get; private init; }
 
-        // The field script's task function, at task + 0x04.
-        // no symbol; value (Diamond 0x02038D49, Platinum 0x0203E951); research "The pointer chain"
+        // The field script's task function, at task + 0x04; no symbol; value
         public uint ScriptTask { get; private init; }
 
-        // Map (u32), 4 bytes skipped, x (i32), y (i32), in tiles, from Anchor.
-        // no symbol; offset (Diamond 0xE44C, Platinum 0xE274); observed on Diamond and Platinum, research "Memory"
+        // Map (u32), 4 bytes skipped, x (i32), y (i32), in tiles, from Anchor; no symbol; offset
         public int MapAndTileOffset { get; private init; }
 
-        // The name screen's work P: cursor column and row, the page's keys, the name and its length.
-        // no symbol; static pointer (Diamond 0x021C5C54, Platinum 0x021C0A30); observed on Diamond, Pearl and Platinum,
-        // research "The name screen"
+        // The name screen's work: cursor column and row, the page's keys, the name, its length; static pointer
         public uint NameScreen { get; private init; }
 
-        // Frames after an A's release in which the name screen drops a press of another key.
-        // no symbol; value (Diamond 16, Platinum 0); observed on Diamond and Platinum, research "Making the save on
-        // Diamond and Pearl (T7b)"
+        // Frames after an A's release in which the name screen drops a press of another key; no symbol; value
         public int NameScreenIgnoresAfterA { get; private init; }
 
-        // Rowan's intro, the top application's overlay id at Anchor + 0x0C (0xFFFFFFFF on the title).
-        // no symbol; value (Diamond and Pearl 59, Platinum 73 = 0x49); observed on Diamond, Pearl and Platinum, research
-        // "Making the save: title, fast text, walk, first save (T7c)"
+        // Rowan's intro, the top application's overlay id at Anchor + 0x0C (0xFFFFFFFF on the title); value
         public uint IntroOverlayId { get; private init; }
 
-        // The options byte (text speed in the low 4 bits) in the save data SD = [FS + 0x0C]: the general block's body
-        // (Diamond SD + 0x214, Platinum SD + 0x14) + its options offset (0x60, 0x64).
-        // no symbol; offset (Diamond 0x274, Platinum 0x78); observed on Diamond and Platinum, research "Save file" and
-        // "Making the save: title, fast text, walk, first save (T7c)"
+        // The options byte (text speed in the low 4 bits) in the save data SD = [FS + 0x0C]; offset
         public int OptionsOffset { get; private init; }
 
         // Layout flag, not an address.
