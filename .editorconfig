@@ -32,7 +32,7 @@ dotnet_diagnostic.CA1031.severity = warning
 [ShinyBotHunter/Persistence/PokemonPersistenceService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/DiscordBotService.cs]
+[ShinyBotHunter/Discord/DiscordBotService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/Pokemon/LegalityService.cs]
