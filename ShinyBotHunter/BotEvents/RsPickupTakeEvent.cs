@@ -1,4 +1,5 @@
 using ShinyBotHunter.Bot;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pokemon;

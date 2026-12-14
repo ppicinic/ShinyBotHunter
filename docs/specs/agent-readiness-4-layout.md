@@ -73,12 +73,10 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 
 | Pair | Added by | Removed by |
 |---|---|---|
-| `AdminService -> Appearance` | T9c (#1064) | T9f (4.3, `AdminService`, `IElectronClient` and `NotificationService` to `Dashboard/`) |
-| `AdminService -> DashboardConfig` | T9c (#1064) | T9f |
-| `AdminService -> GamePhase` | T9c (#1064) | T9f |
-| `AdminService -> RecentWindow` | T9c (#1064) | T9f |
-| `AdminService -> ThemeChoice` | T9c (#1064) | T9f |
 | `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
+| `BotService -> AdminService` | T9f (#1067) | T14 |
+| `BotService -> ElectronHub` | T9f (#1067) | T14 |
+| `BotService -> IElectronClient` | T9f (#1067) | T14 |
 | `BotService -> PhaseInfo` | T9e (#1066) | T14 |
 | `BotService -> PhaseInfoService` | T9e (#1066) | T14 |
 | `BotService -> PokemonMetadataService` | T9b (#1063) | T14 |
@@ -92,16 +90,7 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `HgssBattlePokemonParser -> BattlePokemon` | T9a (#1062) | T10 (4.4, `HgssBattlePokemonParser` to `Games/`) |
 | `HgssBattlePokemonParser -> IBattlePokemonParser` | T9a (#1062) | T10 |
 | `HgssPokemonParser -> PokemonMetadataService` | T9b (#1063), ranked backward under (f) | T10 (4.4, `HgssPokemonParser` to `Games/` as `Gen4PokemonParser`) |
-| `IElectronClient -> DashboardConfig` | T9c (#1064) | T9f |
-| `IElectronClient -> GameEncounterResponse` | T9c (#1064) | T9f |
-| `NotificationService -> CacheLoadRequest` | T9c (#1064) | T9f |
-| `NotificationService -> EncounterNotification` | T9c (#1064) | T9f |
-| `NotificationService -> GameEncounterResponse` | T9c (#1064) | T9f |
-| `NotificationService -> INotify` | T9c (#1064) | T9f |
-| `NotificationService -> PhaseInfo` | T9e (#1066) | T9f |
-| `NotificationService -> PhaseInfoService` | T9e (#1066) | T9f |
-| `NotificationService -> PhasePokemonInfo` | T9e (#1066) | T9f |
-| `NotificationService -> PokemonPersistenceService` | T9c (#1064) | T9f |
+| `IElectronClient -> EmulatorState` | T9f (#1067) | T14 (the view records split out of `BotDtos.cs` to `Dashboard/`) |
 | `PokemonStateReader -> BattlePokemon` | T9a (#1062) | T10 (4.4, `PokemonStateReader` to `Games/`) |
 | `PokemonStateReader -> IBattlePokemonParser` | T9a (#1062) | T10 |
 | `PokemonStateReader -> PokemonBattleState` | T9a (#1062) | T10 |
@@ -175,7 +164,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. Expected: the folders `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. `Dashboard/` as of T9f (#1067), holding `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs`. Expected: the folders `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -195,3 +184,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T9c (#1064): `PokemonPersistenceService.cs` and `INotify.cs` moved to `Persistence/`, the stored dashboard config types split out of `IElectronClient.cs` into `Persistence/DashboardConfig.cs`, and `GamePhase` split out of `PhaseInfoService.cs` into `Persistence/GamePhase.cs` as a top-level type. R19 465 to 427 (53 removed, 15 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PhaseInfoService.cs` 35 to 34.
 - 2026-12-14: T9d (#1065): `DiscordBotService.cs` and `ShinyAlertService.cs` moved to `Discord/`, and the `.editorconfig` CA1031 section followed `DiscordBotService.cs` (R3 still 16). R19 427 to 405 (22 removed, none added), R11 9, R12 19 and R13 19 unchanged; T9b's `DiscordBotService -> PokemonMetadataService` row removed.
 - 2026-12-14: T9e (#1066): `PhaseInfoService.cs` moved to `Milestones/`, with `PhaseInfo` and `PhasePokemonInfo` under their simple names. R19 405 to 375 (35 removed, 5 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19, R13 19 and R17 unchanged; the four `PhaseInfoService` rows of T7, T9b and T9c removed.
+- 2026-12-14: T9f (#1067): `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs` moved to `Dashboard/`, and the `.editorconfig` CA1031 section followed `AdminService.cs` (R3 still 16); no split, the view records stay in `BotDtos.cs` until T14. R19 375 to 349 (30 removed, 4 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19, R13 19 and R17 unchanged; the fifteen T9f rows of T9c and T9e removed.

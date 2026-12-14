@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {

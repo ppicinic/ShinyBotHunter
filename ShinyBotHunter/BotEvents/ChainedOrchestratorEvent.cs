@@ -1,6 +1,6 @@
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Dashboard;
 
 namespace ShinyBotHunter.BotEvents
 {

@@ -1,6 +1,7 @@
 ﻿using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Dashboard
 {
 
     public record PickupItemsResponse(string GameFileName, string Milestone, int Total, List<PickupItemCount> Items);

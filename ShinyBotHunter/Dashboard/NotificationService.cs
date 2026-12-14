@@ -2,7 +2,7 @@
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Dashboard
 {
     public class NotificationService : INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>
     {
