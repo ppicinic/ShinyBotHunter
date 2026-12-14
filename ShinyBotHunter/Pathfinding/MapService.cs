@@ -57,6 +57,12 @@ namespace ShinyBotHunter.Pathfinding
     // The same (X, Y) on the surface map and on the underwater map, one entry on each.
     public record MapDive(int X, int Y, int Map);
 
+    public class BoulderData
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+    }
+
     public class MapLookup
     {
         public int BotMapId { get; set; }
