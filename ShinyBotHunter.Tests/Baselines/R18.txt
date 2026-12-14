@@ -1,6 +1,4 @@
 EventRegistryTests.cs 1
 GameProfileTests.cs 1
-HgssPointerService.cs 4
-RsPointerService.cs 2
 ServiceRegistrationTests.cs 1
 StaticEncounterConfigTests.cs 1

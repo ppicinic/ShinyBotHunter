@@ -37,7 +37,7 @@ namespace ShinyBotHunter.Tests
 
         private static byte[] Block(uint pid, ushort species) => [.. BitConverter.GetBytes(pid), .. BitConverter.GetBytes(species)];
 
-        // RS with wild encounters and box reads but no navigation. The nth save returns the nth stop.
+        // The nth save returns the nth stop.
         private static GameProfile NoNavigationProfile(List<string> calls, params string?[] stops) => new(
             GameFlavor.RS,
             new GameCapabilities(
@@ -864,7 +864,6 @@ namespace ShinyBotHunter.Tests
             return party;
         }
 
-        // The Repel level skips eggs as well as fainted members.
         [Fact]
         public void RateInputsOf_RepelOn_SkipsFaintedAndEggs()
         {
