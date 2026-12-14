@@ -319,6 +319,9 @@ The table of every R1 site by file, kind, hunt family and covering scenario is o
 - HGSS starter hunt (`MultiShinyHunterEvent`), recorded on #916: a run started by `CreateAndHuntTask` or `ResumeHuntTask` that throws is lost without a log line (a discarded `Task.Run`) and its slot is not refilled for the rest of the run; a new game id whose save creation failed stays `false` in `GameIds`, and the next start resumes it as if its save existed. And after the first shiny, `await Task.WhenAll(tasks)` rethrows a loser's non-cancellation fault and fails the event after the find is saved, while the cancel path's `await Task.WhenAll()` has no arguments and awaits nothing. #997 P11 deleted the code notes that were their only record.
 
 - The soft-reset starter hunt writes its milestone document whole (`MultiStarterHuntEvent.RunOneAsync`, `ResumeOldestAsync`), so two concurrent writes can lose a `PendingShinies` entry or a just-recorded `CompletedStarters`/`CompletedFinds` entry: #1019.
+- `docs/research/pointer-discovery.md:606` cites `HgssDataReader.cs:15`, a file deleted in #125 P7 (`game-profile.md:152`); the row is stale (found in #997 P17's review).
+- `docs/research/static-encounter-milestones.md:228` still says the save app's pointer chain was seen in one session (reading 3); reading 3a read it again on both versions (found in #997 P17's review).
+- `docs/specs/game-profile.md:198` cites `RsPointerService.cs:58-64`, which no longer points at the lines it means (found in #997 P17's review).
 
 ## Carried to Phase 3
 

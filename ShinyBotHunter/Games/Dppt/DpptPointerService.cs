@@ -3,8 +3,8 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    // From dppt-starter.md "Memory": US revision 5 for Diamond and Pearl, US revision 1 for Platinum.
-    // Pearl shares Diamond's statics. The battle, enemy and box-size members are unmapped and unread, so they throw.
+    // US revision 5 for Diamond and Pearl, US revision 1 for Platinum (dppt-starter.md "Memory", "The pointer chain",
+    // "The name screen"). Pearl shares Diamond's statics; battle, enemy, box-size members are unmapped, unread, throw.
     public class DpptPointerService : IPointerService
     {
         public static readonly DpptPointerService Dp = new()

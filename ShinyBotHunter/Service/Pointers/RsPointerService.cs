@@ -2,8 +2,8 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Service.Pointers
 {
-    // One absolute table for Ruby and Sapphire at every revision, as Gen 3 never moves the party; only the per-game
-    // ROM addresses differ, picked by For from the game code (pret symbols 78b1990, rs-navigation-and-training.md).
+    // The RAM table is the same for Ruby and Sapphire at every revision, as Gen 3 never moves the party; the per-game
+    // ROM addresses differ between the games, picked by For (pret symbols 78b1990, rs-navigation-and-training.md).
     public class RsPointerService : IPointerService
     {
         private static readonly RsPointerService Shared = new();
@@ -45,10 +45,10 @@ namespace ShinyBotHunter.Service.Pointers
         // CB2_PartyMenuMain, party menu callback 2; its list takes keys with fade off; 1.1 decomp only; QA: none yet
         public uint? PartyMenuMainCallback2 { get; private init; }
 
-        // sub_80712B4, the start menu's input task function, Thumb bit; 1.1 decomp only; QA: none yet: rs-pickup-take
+        // sub_80712B4, the start menu's input task function, Thumb bit; 1.1 decomp only; QA: rs-pickup-take
         public uint? StartMenuInputTask { get; private init; }
 
-        // CB2_Overworld, callback 2 in the field, Thumb bit set; 1.1 decomp only; QA: none yet: rs-pickup-take
+        // CB2_Overworld, callback 2 in the field, Thumb bit set; 1.1 decomp only; QA: rs-pickup-take
         public uint? OverworldCallback2 { get; private init; }
 
         // S_RepelWoreOff + 8, stack[0] at depth 1 while the Repel message waits for A; 1.1 symbols only; QA: none yet
@@ -105,22 +105,22 @@ namespace ShinyBotHunter.Service.Pointers
         // sCurrentStartMenuActions; root; QA: none yet: RS starter hunt
         public uint StartMenuActions => 0x0202E8FE;
 
-        // sLockFieldControls (u8), 0 in the free field; root; QA: none yet: rs-wild-sapphire
+        // sLockFieldControls (u8), 0 in the free field; root; QA: rs-wild-sapphire
         public uint FieldControlsLock => 0x030006A4;
 
-        // gMain.callback1 (u32), 0 on the title screen and the Continue menu; root; QA: none yet: rs-wild-sapphire
+        // gMain.callback1 (u32), 0 on the title screen and the Continue menu; root; QA: rs-wild-sapphire
         public uint Callback1 => 0x03001770;
 
-        // gMain.inBattle, bit 1 of the byte at gMain + 0x43D; root; QA: none yet: rs-wild-sapphire
+        // gMain.inBattle, bit 1 of the byte at gMain + 0x43D; root; QA: rs-wild-sapphire
         public uint InBattle => 0x03001BAD;
 
-        // gBattlerControllerFuncs[0] (u32), the player's controller function; root; QA: none yet: rs-wild-sapphire
+        // gBattlerControllerFuncs[0] (u32), the player's controller function; root; QA: rs-wild-sapphire
         public uint PlayerControllerFunction => 0x03004330;
 
-        // HandleInputChooseAction, the action menu's controller function, ROM below 0x0803FBDC; constant; QA: none yet
+        // HandleInputChooseAction, action menu controller, ROM below 0x0803FBDC, same in all six English ROMs; constant
         public uint HandleInputChooseAction => 0x0802C099;
 
-        // HandleInputChooseMove, the move list's controller function, ROM below 0x0803FBDC; constant; QA: none yet
+        // HandleInputChooseMove, move list controller, ROM below 0x0803FBDC, same in all six English ROMs; constant
         public uint HandleInputChooseMove => 0x0802C68D;
 
         // Battle Window 0x03004210 + 0x16 (u16): 0 idle, 3 printing, 8 waiting for a button (5, 9 decomp only); root
@@ -129,22 +129,22 @@ namespace ShinyBotHunter.Service.Pointers
         // gBattleOutcome (u8): 1 won, 4 ran (observed); 2 lost, 3 drew, 6 mon fled, 7 caught (decomp only); root
         public uint BattleOutcome => 0x02024D26;
 
-        // gBattleTypeFlags (u16), 0x0004 in a wild battle; root; QA: none yet: rs-wild-sapphire
+        // gBattleTypeFlags (u16), 0x0004 in a wild battle; root; QA: rs-wild-sapphire
         public uint BattleTypeFlags => 0x020239F8;
 
-        // gEnemyParty[0], 100 bytes, the wild Pokémon from the encounter roll; root; QA: none yet: rs-wild-sapphire
+        // gEnemyParty[0], 100 bytes, the wild Pokémon from the encounter roll; root; QA: rs-wild-sapphire
         public uint EnemyParty => 0x030045C0;
 
-        // gMain.vblankCounter1 (u32), frames since boot; root; QA: none yet: rs-wild-speed
+        // gMain.vblankCounter1 (u32), frames since boot; root; QA: rs-wild-speed
         public uint VBlankCounter => 0x03001790;
 
-        // gSaveBlock1.pos, s16 x then s16 y; root; QA: none yet: rs-wild-sapphire
+        // gSaveBlock1.pos, s16 x then s16 y; root; QA: rs-wild-sapphire
         public uint PlayerPosition => 0x02025734;
 
-        // gSaveBlock1.location, u8 group then u8 number; root; QA: none yet: rs-wild-sapphire
+        // gSaveBlock1.location, u8 group then u8 number; root; QA: rs-wild-sapphire
         public uint PlayerLocation => 0x02025738;
 
-        // gPlayerAvatar.objectEventId (u8), 0x0202E858 + 5; root; QA: none yet: rs-wild-sapphire
+        // gPlayerAvatar.objectEventId (u8), 0x0202E858 + 5; root; QA: rs-wild-sapphire
         public uint PlayerObjectId => 0x0202E85D;
 
         // gObjectEvents[0] + 0x18, facing in the low nibble: 1 down, 2 up, 3 left, 4 right; root; QA: none yet
@@ -168,7 +168,7 @@ namespace ShinyBotHunter.Service.Pointers
         // The byte that holds event flag `flag`; the flag is bit flag & 7 of it.
         public uint EventFlagByte(int flag) => EventFlags + (uint)(flag >> 3);
 
-        // gSaveBlock1 + 0x1340, the script variables, u16 each from 0x4000; root; QA: none yet: rs-nav-heal-return
+        // gSaveBlock1 + 0x1340, the script variables, u16 each from 0x4000; root; QA: rs-nav-heal-return
         public uint Vars => 0x02026A74;
 
         // The length of Vars in bytes: VARS_COUNT 256 u16s (include/constants/global.h:47); QA: none yet
@@ -183,7 +183,7 @@ namespace ShinyBotHunter.Service.Pointers
         // gFieldMessageBoxWindow + 0x16 (u16), as BattleWindowState: 8 waiting for a button; root; QA: none yet
         public uint FieldMessageWindowState => 0x0202E892;
 
-        // sGlobalScriptContext + 4, nativePtr (u32) after three u8s and padding; root; QA: none yet: rs-nav-heal-return
+        // sGlobalScriptContext + 4, nativePtr (u32) after three u8s and padding; root; QA: rs-nav-heal-return
         public uint ScriptNative => 0x030005BC;
 
         // sGlobalScriptContextStatus (u8): 0 running, 1 stopped in a waitstate, 2 no script; root; QA: none yet
@@ -201,25 +201,25 @@ namespace ShinyBotHunter.Service.Pointers
         // gPlayerAvatar + 3, tileTransitionState (u8): 1 stepping, 2 one frame, 0 still or turning; root; QA: none yet
         public uint PlayerTileTransition => 0x0202E85B;
 
-        // Task_HandleYesNoInput, the field Yes/No task's function; constant; QA: none yet: rs-nav-heal-return
+        // Task_HandleYesNoInput, the field Yes/No task's function; constant; QA: rs-nav-heal-return
         public uint TaskHandleYesNoInput => 0x080B5505;
 
-        // gTasks, 16 tasks of 0x28 bytes (0x280); root; QA: none yet: rs-nav-heal-return
+        // gTasks, 16 tasks of 0x28 bytes (0x280); root; QA: rs-nav-heal-return
         public uint Tasks => 0x03004B20;
 
-        // gMain + 4, callback2 (u32); root; QA: none yet: rs-train-learn-slot1
+        // gMain + 4, callback2 (u32); root; QA: rs-train-learn
         public uint Callback2 => 0x03001774;
 
-        // BattleMainCB2, callback2 during a battle, ROM below 0x0803FBDC; constant; QA: none yet: rs-train-learn-slot1
+        // BattleMainCB2, callback2 during a battle, ROM below 0x0803FBDC; constant; QA: rs-train-learn
         public uint BattleMainCallback2 => 0x0800F809;
 
         // MainCB2_Intro, callback 2 in the intro; rev 1 equal to rev 2, rev 0 0813b798 + 1; constant; QA: none yet
         public uint IntroCallback2 => 0x0813B7B9;
 
-        // gIntroFrameCounter (s32), the intro's frame count, stale after the intro; root; QA: none yet: rs-starter
+        // gIntroFrameCounter (s32), the intro's frame count, stale after the intro; root; QA: rs-starter
         public uint IntroFrameCounter => 0x03005ED0;
 
-        // gMoveSelectionCursor[0] (u8), the move list cursor; root; decomp only; QA: none yet: rs-train
+        // gMoveSelectionCursor[0] (u8), the move list cursor; root; QA: rs-train
         public uint MoveSelectionCursor => 0x02024E64;
 
         // gBattleStruct->expGetterMonId (u8): gSharedMem (0x02000000) + 0x16018; root; QA: none yet
@@ -228,7 +228,7 @@ namespace ShinyBotHunter.Service.Pointers
         // gBattleStruct->atk5A_StateTracker (u8): 1 at "Delete a move?", 3 on the forget screen; root; QA: none yet
         public uint MoveLearnPromptState => 0x0201601A;
 
-        // gBattleStruct->atk6C_statetracker (u8): 1 and 2 for the level-up box's pages; root; QA: none yet: rs-train
+        // gBattleStruct->atk6C_statetracker (u8): 1 and 2 for the level-up box's pages; root; QA: rs-train
         public uint LevelUpBoxState => 0x0201609C;
 
         // pssData.selectedMoveIndex (u8): gSharedMem + 0x18000 + 0x79, the forget-a-move cursor; root; QA: none yet
@@ -237,16 +237,16 @@ namespace ShinyBotHunter.Service.Pointers
         // Task_EvolutionScene, the evolution scene's task function, same in both games; 1.1 decomp only; QA: none yet
         public uint TaskEvolutionScene => 0x0811242D;
 
-        // gBattlerPartyIndexes[0] (u16), the player battler's party slot; root; QA: none yet: rs-train-switch
+        // gBattlerPartyIndexes[0] (u16), the player battler's party slot; root; QA: rs-train-switch
         public uint ActiveBattlerPartyIndex => 0x02024A6A;
 
-        // HandleBattlePartyMenu, the battle party list's task function; constant; QA: none yet: rs-train-switch
+        // HandleBattlePartyMenu, the battle party list's task function; constant; QA: rs-train-switch
         public uint BattlePartyMenuTask => 0x08095139;
 
         // Task_HandlePopupMenuInput, the task's function once SHIFT / SUMMARY / CANCEL is up; constant; QA: none yet
         public uint BattlePartyPopupTask => 0x08095429;
 
-        // gSprites, 65 sprites of 0x44 bytes, data[0] at + 0x2E; root, decomp only; QA: none yet: rs-train-switch
+        // gSprites, 65 x 0x44 bytes, data[0] at + 0x2E; root, base decomp only, data[0] observed; QA: rs-train-switch
         public uint Sprites => 0x02020004;
 
         // gBattlescriptCurrInstr (u32), the battle script pointer, held on a yes/no while it waits; root; QA: none yet
@@ -288,10 +288,10 @@ namespace ShinyBotHunter.Service.Pointers
         // sPokeMenuCursorPos (u8), the cursor of the Pokémon submenu and of the ITEM submenu; root; QA: none yet
         public uint PokemonMenuCursorPos => 0x0202FFA8;
 
-        // sPokeMenuOptionsNo (u8), the Pokémon submenu's entry count; root; QA: none yet: rs-pickup-take
+        // sPokeMenuOptionsNo (u8), the Pokémon submenu's entry count; root; QA: rs-pickup-take
         public uint PokemonMenuActionCount => 0x0202FFA9;
 
-        // sPokeMenuOptionsOrder (u8[8]), the Pokémon submenu's entry ids in order; root; QA: none yet: rs-pickup-take
+        // sPokeMenuOptionsOrder (u8[8]), the Pokémon submenu's entry ids in order; root; QA: rs-pickup-take
         public uint PokemonMenuActions => 0x0202FFAA;
     }
 }

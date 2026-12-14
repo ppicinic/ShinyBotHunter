@@ -23,10 +23,10 @@ namespace ShinyBotHunter.Service.Pointers
         // The map id (u16) at the dereferenced anchor + this; no decomp symbol; QA: hgss-route33
         public int MapIdOffset => -0x22DA4;
 
-        // The player's facing (u8) at the dereferenced anchor + this; no decomp symbol; QA: none yet
+        // The player's facing (u8) at the dereferenced anchor + this; no decomp symbol; QA: hgss-navigate-heal-return
         public int FacingOffset => 0x1DC4;
 
-        // The three starters on offer, party-sized, at the dereferenced anchor + this; no decomp symbol; QA: none yet
+        // The three starter previews, party-sized, at the dereferenced anchor + this; no symbol; QA: hgss-starter-fault
         public uint StarterPreviewOffset => 0x1BC00;
 
         // The active battler at the dereferenced anchor + this; no decomp symbol; offset; QA: hgss-route33
@@ -54,7 +54,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Bytes in a box-sized Pokemon, without the battle stats; no decomp symbol; QA: hgss-route33
         public int BoxPokemonSize => 136;
 
-        // PC boxes from the dereferenced anchor: 18 of 30 slots, 4096 bytes apart; no decomp symbol; QA: hgss-route33
+        // PC boxes from the dereferenced anchor: 18 boxes of 30 slots, 4096 bytes apart; no symbol; QA: hgss-route33
         public BoxLayout? BoxLayout { get; } = new(-0x148D8, 18, 30, 4096);
 
         // FieldSystem.sub0, the app slots block (FS + 0x00); QA: hgss-route33
@@ -81,7 +81,7 @@ namespace ShinyBotHunter.Service.Pointers
         // app.ovyId, the sub-app's overlay id (app + 0x0C); QA: hgss-route33
         public int AppOverlayIdOffset => 0x0C;
 
-        // app.state, the battle application state (app + 0x14): 13 on a flee, 14 evolving; QA: hgss-route33
+        // app.state, the battle application state (app + 0x14): 13 at every battle end, 14 evolving; QA: hgss-route33
         public int AppStateOffset => 0x14;
 
         // app.setup, BattleSetup (app + 0x18); QA: hgss-route33
@@ -99,7 +99,7 @@ namespace ShinyBotHunter.Service.Pointers
         // OverlayManager.proc_state (u32); summary: 8 move list, 9 confirm; QA: hgss-route33-evolve-learn-replace
         public int OverlayProcStateOffset => 0x14;
 
-        // evo.printer (u8), the text printer slot of the scene's message (evo + 0x65); QA: hgss-heal-variants
+        // evo.printer (u8), the text printer slot of the scene's message (evo + 0x65); QA: hgss-route33-evolve
         public int EvolutionPrinterOffset => 0x65;
 
         // BS, the BattleSystem, valid while app.state is 4..9 (app + 0x1C); QA: hgss-route33
@@ -183,10 +183,10 @@ namespace ShinyBotHunter.Service.Pointers
         // WaitButtonOrDpad; ARM9 root, rev 0; decomp only; QA: hgss-heal-variants
         public uint WaitButtonOrDpadNative => 0x020410F1;
 
-        // sub_020415E0 (ScrCmd_060), a sign waits for a new A, B or d-pad key, not held; ARM9 root; QA: hgss-sign-walk
+        // sub_020415E0 (ScrCmd_060), a sign awaiting a new A, B or d-pad key; ARM9 root, rev 0; QA: hgss-sign-walk
         public uint SignWaitNative => 0x020415E1;
 
-        // sub_02041520 (TrainerTips), a sign printing, A or B ignored till its arrow; ARM9 root; QA: hgss-sign-walk
+        // sub_02041520 (TrainerTips), a sign printing, A/B ignored till its arrow; ARM9 root, rev 0; QA: hgss-sign-walk
         public uint SignPrintingNative => 0x02041521;
 
         // sTextPrinterTasks (SysTask *[8], text.c), NULL slot: no printer; ARM9 root, rev 0; QA: hgss-heal-variants
@@ -204,7 +204,7 @@ namespace ShinyBotHunter.Service.Pointers
         // FieldSystem.saveData, SaveData * (FS + 0x0C); QA: hgss-primo-egg-password
         public int SaveDataOffset => 0x0C;
 
-        // PlayerProfile.id (u16), the visible trainer ID, then the secret ID; QA: hgss-primo-egg-password
+        // PlayerProfile.id (u16), visible trainer ID, secret ID next (saveData + 0x84); QA: hgss-primo-egg-password
         public int TrainerIdOffset => 0x84;
 
         // Daycare.egg_cycles (u8), the egg step counter (saveData + 0x17E8); QA: hgss-primo-egg-hatch
@@ -228,7 +228,7 @@ namespace ShinyBotHunter.Service.Pointers
         // The clock's weekday (u32, 0 Sunday), then the hour (u32, 0 to 23) (clock + 0x0C); QA: hgss-rates-clock
         public int LiveClockWeekdayOffset => 0x0C;
 
-        // SaveArrayHeader[] (include/save.h), the save section table, same after a save or reset; QA: hgss-rates-repel
+        // SaveArrayHeader[] (include/save.h), the save section table (saveData + 0x23014); QA: hgss-rates-repel
         public int SaveSectionTableOffset => 0x23014;
 
         // One SaveArrayHeader: id u32, size u32, offset u32, checksum u16, slot u16; constant; QA: hgss-rates-repel
@@ -312,7 +312,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Easy-chat handler of the two slots, Confirm and Cancel; overlay 102 root, rev 0; QA: hgss-primo-egg-password
         public uint EasyChatSlotsScreen => 0x021E7AA5;
 
-        // Easy-chat "Is this your answer?" handler, set at + 0x2C by Confirm; ov 102 root; QA: hgss-primo-egg-password
+        // The "Is this your answer?" handler, set at + 0x2C by Confirm; ov 102 root, rev 0; QA: hgss-primo-egg-password
         public uint EasyChatQuestionScreen => 0x021E8D95;
 
         // Easy-chat screen handler of the group grid; overlay 102 root, rev 0; QA: hgss-primo-egg-password
@@ -321,7 +321,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Easy-chat screen handler of a group's word list; overlay 102 root, rev 0; QA: hgss-primo-egg-password
         public uint EasyChatListScreen => 0x021E87B5;
 
-        // Hatch app data, the nickname Yes/No menu pointer, NULL before it unchecked; QA: hgss-primo-egg-hatch
+        // Hatch data, the nickname Yes/No menu pointer; NULL before the question not checked; QA: hgss-primo-egg-hatch
         public int HatchYesNoOffset => 0x88;
 
         // The hatch Yes/No menu's cursor (u8): 1 Yes, 2 No (menu + 0x19); QA: hgss-primo-egg-hatch
@@ -342,7 +342,7 @@ namespace ShinyBotHunter.Service.Pointers
         // PartyMenuState 17, app.state of the "Received the X from Y." message; constant; QA: hgss-pickup
         public int PartyMenuTakeMessage => 17;
 
-        // The start menu's task function (task + 0x04), also under the party menu and summary; ARM9 root; QA: none yet
+        // The start menu's task function (task + 0x04), symbol not traced; ARM9 root; QA: hgss-static-anchor-walk
         public uint StartMenuTask => 0x0203BEF1;
 
         // The start menu's state, a u16 in the start menu task's environment (task.env + 0x26); QA: hgss-static-shiny
@@ -351,7 +351,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Start menu state open and idle, the one taking keys (4, 5 in an app; 0x0F, 0x11 back); QA: hgss-static-shiny
         public int StartMenuIdle => 3;
 
-        // Start menu state in the save app: 6, 7 after the Save touch, 3 after the write; QA: hgss-static-anchor-walk
+        // Start menu state when saving: 6, then 7 after the Save touch, 3 after the write; QA: hgss-static-anchor-walk
         public int StartMenuSaving => 7;
 
         // SaveData.saveCounter (u32), one higher per save (saveData + 0x23010); QA: hgss-static-anchor-walk
@@ -384,13 +384,13 @@ namespace ShinyBotHunter.Service.Pointers
         // TouchSaveAppData.state at "There is already a saved file...", Yes/No up; QA: hgss-static-anchor-walk
         public uint SaveAppAskOverwrite => 7;
 
-        // The party menu app's init function (app + 0x00), no traced symbol; ARM9 root, English HeartGold; QA: none yet
+        // The party menu app's init function (app + 0x00); ARM9 root, English HeartGold; QA: hgss-static-dialga
         public uint PartyMenuInit => 0x02078E31;
 
-        // The summary app's init function (app + 0x00), symbol not traced; ARM9 root, English HeartGold; QA: none yet
+        // The summary app's init function (app + 0x00); ARM9 root, English HeartGold; QA: hgss-static-dialga
         public uint SummaryInit => 0x02088299;
 
-        // The summary's app.state once drawn; 0 and 1 load (about 1 s) and ignore a soft reset; QA: none yet
+        // The summary's app.state once drawn; 0 and 1 load (about 1 s) and ignore a soft reset; QA: hgss-static-dialga
         public int SummaryShown => 2;
 
         // Layout flag, not an address.
