@@ -1,9 +1,7 @@
 ﻿using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.Bot
+namespace ShinyBotHunter.Games
 {
     public interface IBot : ILauncher, ICommandClient, IMemoryClient
     {

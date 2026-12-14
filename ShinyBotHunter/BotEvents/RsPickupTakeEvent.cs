@@ -1,9 +1,7 @@
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 

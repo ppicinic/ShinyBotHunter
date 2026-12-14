@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.BotEvents.Factories;
+﻿using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -10,7 +9,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 using System.Threading.Channels;
 

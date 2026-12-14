@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Emulators;
 
-namespace ShinyBotHunter.Service.Pointers
+namespace ShinyBotHunter.Games
 {
     public interface IPointerService
     {

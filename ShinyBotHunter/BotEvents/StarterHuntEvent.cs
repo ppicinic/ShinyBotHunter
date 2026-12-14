@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Options;
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -8,7 +7,6 @@ using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents
