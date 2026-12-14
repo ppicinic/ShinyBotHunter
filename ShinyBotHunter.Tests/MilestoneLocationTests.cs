@@ -5,6 +5,7 @@ using System.Text.Json;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 

@@ -22,7 +22,7 @@ export interface PhaseWindowRequest {
   followsHunt?: boolean
 }
 
-// The dashboard themes (docs/specs/dashboard-alive.md FR-12); mirrors C# Appearance in IElectronClient.cs.
+// The dashboard themes (docs/specs/dashboard-alive.md FR-12); mirrors C# Appearance in DashboardConfig.cs.
 export interface ThemeChoice {
   theme: string
   night?: string

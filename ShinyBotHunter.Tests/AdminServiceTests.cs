@@ -9,7 +9,6 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
-using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Tests
 {

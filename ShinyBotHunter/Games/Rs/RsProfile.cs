@@ -2,6 +2,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;

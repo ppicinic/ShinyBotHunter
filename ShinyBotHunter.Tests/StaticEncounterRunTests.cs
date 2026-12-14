@@ -14,7 +14,7 @@ using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
-using static ShinyBotHunter.Service.PhaseInfoService;
+using ShinyBotHunter.Persistence;
 
 namespace ShinyBotHunter.Tests
 {

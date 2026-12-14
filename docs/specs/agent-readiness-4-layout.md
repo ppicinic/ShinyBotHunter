@@ -73,8 +73,14 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 
 | Pair | Added by | Removed by |
 |---|---|---|
+| `AdminService -> Appearance` | T9c (#1064) | T9f (4.3, `AdminService`, `IElectronClient` and `NotificationService` to `Dashboard/`) |
+| `AdminService -> DashboardConfig` | T9c (#1064) | T9f |
+| `AdminService -> GamePhase` | T9c (#1064) | T9f |
+| `AdminService -> RecentWindow` | T9c (#1064) | T9f |
+| `AdminService -> ThemeChoice` | T9c (#1064) | T9f |
 | `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
 | `BotService -> PokemonMetadataService` | T9b (#1063) | T14 |
+| `BotService -> PokemonPersistenceService` | T9c (#1064) | T14 |
 | `BotService -> PokemonState` | T9a (#1062) | T14 |
 | `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
 | `BotService -> RomInfoService` | T7 (#1054) | T14 |
@@ -85,6 +91,15 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `HgssBattlePokemonParser -> BattlePokemon` | T9a (#1062) | T10 (4.4, `HgssBattlePokemonParser` to `Games/`) |
 | `HgssBattlePokemonParser -> IBattlePokemonParser` | T9a (#1062) | T10 |
 | `HgssPokemonParser -> PokemonMetadataService` | T9b (#1063), ranked backward under (f) | T10 (4.4, `HgssPokemonParser` to `Games/` as `Gen4PokemonParser`) |
+| `IElectronClient -> DashboardConfig` | T9c (#1064) | T9f |
+| `IElectronClient -> GameEncounterResponse` | T9c (#1064) | T9f |
+| `NotificationService -> CacheLoadRequest` | T9c (#1064) | T9f |
+| `NotificationService -> EncounterNotification` | T9c (#1064) | T9f |
+| `NotificationService -> GameEncounterResponse` | T9c (#1064) | T9f |
+| `NotificationService -> INotify` | T9c (#1064) | T9f |
+| `NotificationService -> PokemonPersistenceService` | T9c (#1064) | T9f |
+| `PhaseInfoService -> CacheLoadRequest` | T9c (#1064) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
+| `PhaseInfoService -> GamePhase` | T9c (#1064) | T9e |
 | `PhaseInfoService -> PokemonMetadataService` | T9b (#1063) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
 | `PhaseInfoService -> RomVersion` | T7 (#1054) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
 | `PokemonStateReader -> BattlePokemon` | T9a (#1062) | T10 (4.4, `PokemonStateReader` to `Games/`) |
@@ -160,7 +175,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. Expected: the folders `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. Expected: the folders `Dashboard/`, `BotControl/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -177,3 +192,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T9 planned as six PRs in the order a to f (T9c before T9e and T9f). Condition (f) added by the plan session's ruling, found at planning of T9b: `Gen3PokemonParser -> PokemonMetadataService` (closed by T11b) and `HgssPokemonParser -> PokemonMetadataService` (closed by T10) turn backward when `PokemonMetadataService` reaches `Pokedex/`. The view-record split out of `BotDtos.cs` moves from 4.3 to 4.7 (T14), because in T9f it would make two lines backward until T10 and T14; T9f's PR edits the plan's move map. `GamePhase` becomes a top-level type in T9c: simple name and members unchanged, and the plan session read that no serializer writes its type name.
 - 2026-12-14: T9a (#1062): `BattlePokemon.cs`, `IBattlePokemonParser.cs` and `LegalityService.cs` moved to `Pokemon/`, and `PokemonState` and `PokemonBattleState` split out of `PokemonStateReader.cs` into `Pokemon/PokemonState.cs`. R19 507 to 484 (33 removed, 10 made visible and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PokemonStateReader.cs` 16 to 14.
 - 2026-12-14: T9b (#1063): the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService` moved to `Pokedex/`. R19 484 to 465, R11 9; three pairs entered under (e), the two parser pairs under (f), and T9a's two `SmogonDamageService` rows removed.
+- 2026-12-14: T9c (#1064): `PokemonPersistenceService.cs` and `INotify.cs` moved to `Persistence/`, the stored dashboard config types split out of `IElectronClient.cs` into `Persistence/DashboardConfig.cs`, and `GamePhase` split out of `PhaseInfoService.cs` into `Persistence/GamePhase.cs` as a top-level type. R19 465 to 427 (53 removed, 15 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PhaseInfoService.cs` 35 to 34.

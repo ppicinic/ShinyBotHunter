@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers

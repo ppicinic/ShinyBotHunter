@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.Service
+﻿namespace ShinyBotHunter.Persistence
 {
     public interface INotify<T, U, V>
     {

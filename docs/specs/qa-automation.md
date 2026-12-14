@@ -187,7 +187,7 @@ qa-runs/20261020-030019-hgss-route33-shiny-park/
 `ShinyBotHunter.Qa/qa-map.yaml` maps path globs to areas, and each scenario lists its areas:
 ```yaml
 areas:
-  persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Service/PokemonPersistenceService.cs, ShinyBotHunter/Migrations/**]
+  persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Migrations/**]
   bot-engine:   [ShinyBotHunter/Bot/**, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Emulators/**]
   encounter:    [ShinyBotHunter/BotEvents/Orchestrator*.cs, ShinyBotHunter/BotEvents/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs]
   navigation:   [ShinyBotHunter/BotEvents/NavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
