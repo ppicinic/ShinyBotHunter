@@ -1,5 +1,6 @@
 ﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

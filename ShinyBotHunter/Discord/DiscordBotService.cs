@@ -8,7 +8,7 @@ using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
 using IResult = Discord.Interactions.IResult;
 
-namespace ShinyBotHunter.Service;
+namespace ShinyBotHunter.Discord;
 
 public class DiscordMessage()
 {

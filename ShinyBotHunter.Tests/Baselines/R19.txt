@@ -21,12 +21,10 @@ R19 legacy AdminService -> RecentWindow
 R19 legacy AdminService -> SubscriptionsFile
 R19 legacy AdminService -> ThemeChoice
 R19 legacy BattleOrchestratorEvent -> ApplicationSettings
-R19 legacy BattleOrchestratorEvent -> DiscordBotService
 R19 legacy BattleOrchestratorEvent -> HgssPointerService
 R19 legacy BattleOrchestratorEvent -> IBot
 R19 legacy BattleOrchestratorEvent -> IPointerService
 R19 legacy BattleOrchestratorEvent -> PokemonStateReader
-R19 legacy BattleOrchestratorEvent -> ShinyAlertService
 R19 legacy BizHawkApiHawkLauncher -> ApplicationSettings
 R19 legacy BizHawkReaderWriterLock -> ApplicationSettings
 R19 legacy Bot -> ChainBlockRequest
@@ -164,12 +162,6 @@ R19 legacy DevController -> MacroRecordResult
 R19 legacy DevController -> MacroRecordStatus
 R19 legacy DevController -> MacroRecordingService
 R19 legacy DiscordBotService -> ApplicationSettings
-R19 legacy DiscordBotService -> Move
-R19 legacy DiscordBotService -> PingModule
-R19 legacy DiscordBotService -> PokemonData
-R19 legacy DiscordBotService -> PokemonLevelUpMoveMetadata
-R19 legacy DiscordBotService -> PokemonMetadataService
-R19 legacy DiscordBotService -> PokemonMoveMetadata
 R19 legacy DpptNewGame -> IBot
 R19 legacy DpptPointerService -> BoxLayout
 R19 legacy DpptPointerService -> IPointerService
@@ -215,7 +207,6 @@ R19 legacy HgssPrimoEggEvent -> BotService
 R19 legacy HgssPrimoEggEvent -> HgssPointerService
 R19 legacy HgssPrimoEggEvent -> IBot
 R19 legacy HgssPrimoEggEvent -> PokemonStateReader
-R19 legacy HgssPrimoEggEvent -> ShinyAlertService
 R19 legacy HgssProfile -> HgssBattlePokemonParser
 R19 legacy HgssProfile -> HgssPointerService
 R19 legacy HgssProfile -> IPointerService
@@ -228,7 +219,6 @@ R19 legacy HgssStaticEncounterEvent -> BotService
 R19 legacy HgssStaticEncounterEvent -> HgssPointerService
 R19 legacy HgssStaticEncounterEvent -> IBot
 R19 legacy HgssStaticEncounterEvent -> PokemonStateReader
-R19 legacy HgssStaticEncounterEvent -> ShinyAlertService
 R19 legacy HgssStaticStart -> HgssPointerService
 R19 legacy HgssStaticStart -> IBot
 R19 legacy HgssStaticStart.SaveRead -> HgssPointerService
@@ -236,7 +226,6 @@ R19 legacy HgssTogepiEggEvent -> BotService
 R19 legacy HgssTogepiEggEvent -> HgssPointerService
 R19 legacy HgssTogepiEggEvent -> IBot
 R19 legacy HgssTogepiEggEvent -> PokemonStateReader
-R19 legacy HgssTogepiEggEvent -> ShinyAlertService
 R19 legacy IBot -> GameFlavor
 R19 legacy IBot -> GameProfile
 R19 legacy IBot -> ICommandClient
@@ -249,7 +238,6 @@ R19 legacy IElectronClient -> DashboardConfig
 R19 legacy IElectronClient -> GameEncounterResponse
 R19 legacy IPointerService -> PartyAddressing
 R19 legacy IPointerService -> PokemonScheme
-R19 legacy LevelUpFlow -> DiscordBotService
 R19 legacy LevelUpFlow -> IBot
 R19 legacy LevelUpFlow -> PokemonStateReader
 R19 legacy LocationService -> ApplicationSettings
@@ -277,13 +265,11 @@ R19 legacy MultiStarterHuntEvent -> BotService
 R19 legacy MultiStarterHuntEvent -> ElectronHub
 R19 legacy MultiStarterHuntEvent -> IBot
 R19 legacy MultiStarterHuntEvent -> IElectronClient
-R19 legacy MultiStarterHuntEvent -> ShinyAlertService
 R19 legacy MultiStarterHuntEvent -> StarterHuntStateStore
 R19 legacy MultiStarterHuntEvent.ParkedShiny -> IBot
 R19 legacy NavigatorEvent -> HgssPointerService
 R19 legacy NavigatorEvent -> IBot
 R19 legacy NavigatorEvent -> PokemonStateReader
-R19 legacy NavigatorEvent -> ShinyAlertService
 R19 legacy NewEventArguments -> EncounterType
 R19 legacy NewEventArguments -> TrainType
 R19 legacy NewEventLegArguments -> EncounterType
@@ -300,7 +286,6 @@ R19 legacy OrchestratorEvent -> PhaseInfo
 R19 legacy OrchestratorEvent -> PhaseInfoService
 R19 legacy OrchestratorEvent -> PokemonStateReader
 R19 legacy OrchestratorEvent -> RsPointerService
-R19 legacy OrchestratorEvent -> ShinyAlertService
 R19 legacy PhaseInfo -> GameFlavor
 R19 legacy PhaseInfo -> MilestoneAnchor
 R19 legacy PhaseInfo -> TreeChoice
@@ -362,7 +347,6 @@ R19 legacy PokemonStateReader -> PokemonState
 R19 legacy RomInfoService -> ApplicationSettings
 R19 legacy RsBattleEvent -> IBot
 R19 legacy RsBattleEvent -> RsPointerService
-R19 legacy RsBattleEvent -> ShinyAlertService
 R19 legacy RsMilestoneProcessor -> RsPointerService
 R19 legacy RsNavigatorEvent -> IBot
 R19 legacy RsNavigatorEvent -> PokemonStateReader
@@ -374,13 +358,11 @@ R19 legacy RsPickupTakeEvent -> PokemonStateReader
 R19 legacy RsPickupTakeEvent -> RsPointerService
 R19 legacy RsPointerService -> PartyAddressing
 R19 legacy RsPointerService -> PokemonScheme
-R19 legacy RsProfile -> DiscordBotService
 R19 legacy RsProfile -> IPointerService
 R19 legacy RsProfile -> PickupTally
 R19 legacy RsProfile -> PokemonStateReader
 R19 legacy RsProfile -> RsPointerService
 R19 legacy RsProfile -> RsStartMenuService
-R19 legacy RsProfile -> ShinyAlertService
 R19 legacy RsStartMenuService -> GameFlavor
 R19 legacy RsStartMenuService -> IBot
 R19 legacy RsStartMenuService -> ICommandClient
@@ -399,15 +381,12 @@ R19 legacy SetupCommands -> ApplicationSettings
 R19 legacy SetupCommands -> HgssPointerService
 R19 legacy SetupCommands -> Startup
 R19 legacy ShinyAlertService -> ApplicationSettings
-R19 legacy ShinyAlertService -> PersistPokemonData
-R19 legacy ShinyAlertService -> PokemonData
 R19 legacy SpinEncounterEvent -> IBot
 R19 legacy StarterHuntEntry -> NewEventLegArguments
 R19 legacy StarterHuntEvent -> ApplicationSettings
 R19 legacy StarterHuntEvent -> IBot
 R19 legacy StarterHuntEvent -> IPointerService
 R19 legacy StarterHuntEvent -> PokemonStateReader
-R19 legacy StarterHuntEvent -> ShinyAlertService
 R19 legacy StarterHuntEvent -> StarterHuntStateStore
 R19 legacy StarterHuntStateStore -> BaseGameState
 R19 legacy StarterHuntStateStore -> CompletedFind
@@ -424,4 +403,3 @@ R19 legacy WishmakerJirachiEvent -> PokemonStateReader
 R19 legacy WishmakerJirachiEvent -> RsPointerService
 R19 legacy WishmakerJirachiEvent -> RsStartMenuService
 R19 legacy WishmakerJirachiEvent -> RsStartMenuService.MenuState
-R19 legacy WishmakerJirachiEvent -> ShinyAlertService
