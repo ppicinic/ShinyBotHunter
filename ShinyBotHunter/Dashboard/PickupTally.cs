@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using PKHeX.Core;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Dashboard
 {
     // The Pickup hunt's takes since the backend started, per game file and item id; in memory and never cleared.
     public class PickupTally

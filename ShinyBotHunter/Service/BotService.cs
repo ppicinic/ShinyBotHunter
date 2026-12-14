@@ -4,6 +4,7 @@ using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Dashboard
 {
     public class ElectronHub : Hub<IElectronClient>
     {

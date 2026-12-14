@@ -1,4 +1,5 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;

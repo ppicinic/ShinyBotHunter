@@ -4,7 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Dashboard
 {
     public class AdminService
     {

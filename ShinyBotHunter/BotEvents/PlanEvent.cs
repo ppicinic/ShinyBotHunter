@@ -1,3 +1,4 @@
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
