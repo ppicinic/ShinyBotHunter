@@ -1,11 +1,12 @@
 ﻿using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Pokemon
+namespace ShinyBotHunter.Games
 {
-    public class HgssPokemonParser : IPokemonParser
+    public class Gen4PokemonParser : IPokemonParser
     {
         private PokemonMetadataService _metadataService;
-        public HgssPokemonParser(PokemonMetadataService service)
+        public Gen4PokemonParser(PokemonMetadataService service)
         {
             this._metadataService = service;
         }

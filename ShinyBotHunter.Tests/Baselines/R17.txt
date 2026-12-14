@@ -58,6 +58,7 @@ Gen3PokemonParser.cs 144
 Gen3PokemonParserTests.cs 158
 Gen3SaveFile.cs 11
 Gen3SaveFileTests.cs 18
+Gen4PokemonParserTests.cs 19
 Goal.cs 3
 GoalPresets.cs 3
 GoalPresetsTests.cs 3
@@ -76,7 +77,6 @@ HgssFieldSystemStateReaderTests.cs 26
 HgssMilestoneDataTests.cs 7
 HgssMilestoneProcessor.cs 10
 HgssPointerService.cs 137
-HgssPokemonParserTests.cs 19
 HgssPrimoEggEvent.cs 24
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3

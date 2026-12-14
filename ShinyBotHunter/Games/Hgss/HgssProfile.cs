@@ -4,9 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.BattlePokemonParser;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -46,8 +44,8 @@ namespace ShinyBotHunter.Games.Hgss
                 HasHuntPlans: true),
             revisions: [0],
             Addresses,
-            new HgssPokemonParser(metadata),
-            new HgssBattlePokemonParser(),
+            new Gen4PokemonParser(metadata),
+            new Gen4BattlePokemonParser(),
             createOverworldReader: (memory, table) => new HgssOverworldReader(memory, (HgssPointerService)table),
             maps,
             graph,

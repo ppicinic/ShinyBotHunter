@@ -5,7 +5,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Pokemon;
 using System.Text.Json;
 
 namespace ShinyBotHunter.Tests
@@ -51,8 +50,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(GameFlavor.Pt, pt.Flavor);
             Assert.Equal(starterHuntOnly, dp.Capabilities);
             Assert.Equal(starterHuntOnly, pt.Capabilities);
-            Assert.IsType<HgssPokemonParser>(dp.Parser);
-            Assert.IsType<HgssPokemonParser>(pt.Parser);
+            Assert.IsType<Gen4PokemonParser>(dp.Parser);
+            Assert.IsType<Gen4PokemonParser>(pt.Parser);
         }
 
         [Fact]
