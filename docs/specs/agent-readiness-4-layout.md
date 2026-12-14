@@ -84,7 +84,6 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `BotService -> PokemonState` | T9a (#1062) | T14 |
 | `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
 | `BotService -> RomInfoService` | T7 (#1054) | T14 |
-| `DiscordBotService -> PokemonMetadataService` | T9b (#1063) | T9d (4.3, `DiscordBotService` to `Discord/`) |
 | `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
 | `GameFilter -> RomInfo` | T7 (#1054) | T14 |
 | `Gen3PokemonParser -> PokemonMetadataService` | T9b (#1063), ranked backward under (f) | T11b (4.5, `Gen3PokemonParser` to `Games/Rs/`) |
@@ -193,3 +192,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T9a (#1062): `BattlePokemon.cs`, `IBattlePokemonParser.cs` and `LegalityService.cs` moved to `Pokemon/`, and `PokemonState` and `PokemonBattleState` split out of `PokemonStateReader.cs` into `Pokemon/PokemonState.cs`. R19 507 to 484 (33 removed, 10 made visible and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PokemonStateReader.cs` 16 to 14.
 - 2026-12-14: T9b (#1063): the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService` moved to `Pokedex/`. R19 484 to 465, R11 9; three pairs entered under (e), the two parser pairs under (f), and T9a's two `SmogonDamageService` rows removed.
 - 2026-12-14: T9c (#1064): `PokemonPersistenceService.cs` and `INotify.cs` moved to `Persistence/`, the stored dashboard config types split out of `IElectronClient.cs` into `Persistence/DashboardConfig.cs`, and `GamePhase` split out of `PhaseInfoService.cs` into `Persistence/GamePhase.cs` as a top-level type. R19 465 to 427 (53 removed, 15 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PhaseInfoService.cs` 35 to 34.
+- 2026-12-14: T9d (#1065): `DiscordBotService.cs` and `ShinyAlertService.cs` moved to `Discord/`, and the `.editorconfig` CA1031 section followed `DiscordBotService.cs` (R3 still 16). R19 427 to 405 (22 removed, none added), R11 9, R12 19 and R13 19 unchanged; T9b's `DiscordBotService -> PokemonMetadataService` row removed.

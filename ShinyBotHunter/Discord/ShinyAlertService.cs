@@ -2,7 +2,7 @@ using Discord;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Discord
 {
     public class ShinyAlertService
     {

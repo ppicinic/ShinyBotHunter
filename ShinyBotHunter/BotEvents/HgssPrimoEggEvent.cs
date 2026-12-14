@@ -1,4 +1,5 @@
 using ShinyBotHunter.Bot;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;

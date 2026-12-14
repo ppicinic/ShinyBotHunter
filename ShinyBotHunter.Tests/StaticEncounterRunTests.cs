@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using PKHeX.Core;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Controllers;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
