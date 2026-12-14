@@ -341,8 +341,8 @@ namespace ShinyBotHunter.BotEvents
                 return stop;
             }
             await addCaught(state.TargetPokemon!);
-            await bot.FlushSave(CancellationToken.None);
             state.TargetPokemon = null;
+            await bot.FlushSave(CancellationToken.None);
             CompleteState(state);
             return null;
         }

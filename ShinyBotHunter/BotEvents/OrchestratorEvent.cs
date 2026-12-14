@@ -263,6 +263,7 @@ namespace ShinyBotHunter.BotEvents
                     return false;
                 }
                 await addCaughtPokemon(state.TargetPokemon!);
+                state.TargetPokemon = null;
                 await state.Bot.FlushSave();
             }
             state.TargetPokemon = null;

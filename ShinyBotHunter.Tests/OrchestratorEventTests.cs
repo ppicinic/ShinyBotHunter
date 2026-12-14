@@ -167,6 +167,27 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task CatchCheck_FlushFailsAfterTheRecord_ClearsTheTarget()
+        {
+            List<string> calls = [];
+            FakeBot bot = new(Task.CompletedTask, NoNavigationProfile(calls))
+            {
+                PartyBlocks = [Block(TargetPid, TargetSpecies)],
+                Flushed = () => throw new HttpRequestException("connection refused"),
+            };
+            GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
+            state.TargetPokemon = Caught();
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(),
+                new ServiceCollection().BuildServiceProvider(),
+                _ => { calls.Add("caught"); return Task.CompletedTask; },
+                _ => { calls.Add("milestone"); return Task.CompletedTask; }, _ => Task.CompletedTask, NullLogger.Instance, CancellationToken.None));
+
+            Assert.Equal(["save", "caught"], calls);
+            Assert.Null(state.TargetPokemon);
+        }
+
+        [Fact]
         public async Task CatchCheck_Rs_TargetMissing_DoesNotSave()
         {
             List<string> calls = [];
