@@ -10,15 +10,15 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, readMemory, readU32, repoDir, rest, runDir, sha256, sleep, startEmulatorRecorder, step,
-  stopRecorder, toS16, waitForLine, windowByTitle, type Res
+  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, sleep,
+  startEmulatorRecorder, step, stopRecorder, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
 import { localStoreHosts } from './local-stores'
 import { RUN_FROM } from './rs-wild'
 import { CLEARING, DISCORD_READY, discordMessages, HEAL_TRIP, writeLogged } from './rs-training'
-import { crashLine, MINUTE, readTile, saveOf, settings, slotAddr, type Frame } from './static'
+import { crashLine, MINUTE, readTile, saveOf, slotAddr, type Frame } from './static'
 
 export { CLEARING, HEAL_TRIP, RUN_FROM, saveOf }
 export { shutdown, startFrame, type Frame } from './static'
@@ -29,7 +29,6 @@ const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format
 const QA_SAVES = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves')
 // The read-only production export of 2026-11-24, copied here by the orchestrator (20 phases, extended JSON); never committed.
 export const PHASES_FIXTURE = path.join(QA_SAVES, 'mongo', 'production-phases.json')
-const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
 // This PC's dashboard subscriptions and recent count, written by the bot (docs/specs/subscriptions-per-pc.md SP-1).
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 
@@ -58,7 +57,7 @@ export function config(): NonNullable<typeof cached> {
   if (cached) return cached
   const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
   const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  // As static.ts settings() reads its keys: the user secrets first, then appsettings.json.
+  // As settings() reads its keys: the user secrets first, then appsettings.json.
   const value = (key: string): string => {
     const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`ApplicationSettings:${key} = `))
     if (secret) return secret.slice(`ApplicationSettings:${key} = `.length).trim()
@@ -643,13 +642,6 @@ export async function unsubscribe(sub: Subscription): Promise<Res> {
 export const startAction = (pos: number, args: Record<string, unknown>): Promise<Res> => rest('POST', `bot/startAction/${pos}`, args)
 
 // --- Mongo through mongosh, on the asserted local URI -----------------------------------------------------------
-
-export function mongo(script: string): any {
-  requireLocal()
-  const res = spawnSync(MONGOSH, [config().mongoUri, '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8' })
-  if (res.status !== 0) throw new Error(`mongosh exited with ${res.status}: ${res.stderr}`)
-  return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
-}
 
 /** The saved milestone's PhaseInfos document without its _id (Pokemon, Location, GameFiles, Archived, ...), or null. */
 export function milestoneDoc(game: Game, name: string): any {

@@ -15,7 +15,6 @@ namespace ShinyBotHunter.Tests
         private static Milestone Azalea()
             => MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"))[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
 
-        // Trees one tile each, at (i, 0), with an optional stand below each costing Cost.
         private static Milestone Hand(Slot[] slots, params (bool Secret, int? Cost)[] trees)
             => new([1], Modality.Headbutt, false, slots, trees.Select((t, i) => new HeadbuttTree(t.Secret, [[i, 0]],
                 t.Cost is null ? null : new Anchor(1, i, 1, 0, 0), t.Cost is null ? Direction.None : Direction.Up, t.Cost ?? 0)).ToArray());
@@ -62,7 +61,7 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Tree 0 of 74-headbutt has tiles (426, 465) and (427, 465); the owner's save headbutts it from (426, 464) facing Down.
+        // Tree 0 of 74-headbutt has tiles (426, 465) and (427, 465); the owner's save faces it Down from (426, 464).
         [Fact]
         public void Faced_AzaleaTree0_FromTheOwnersTile()
         {
@@ -95,7 +94,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(HeadbuttTrees.Faced(milestone, 1, 5, 6, Direction.Down));
         }
 
-        // E-9: every tree with a stand, its kind for the owner's ID, and Heracross's trees (the common ones) first, cheapest first.
+        // Every tree with a stand, its kind for the owner's ID, Heracross's (the common) trees first, cheapest first.
         [Fact]
         public void Options_AzaleaTown_OwnersId()
         {
@@ -125,8 +124,8 @@ namespace ShinyBotHunter.Tests
             Assert.All(options, o => Assert.False(o.Useful));
         }
 
-        // Three trees, digit 0: common, rare, none. A tree that gives nothing is listed, with no species, and a tree with no
-        // stand is not.
+        // Three trees, digit 0: common, rare, none. A tree that gives nothing is listed, with no species, and a tree
+        // with no stand is not.
         [Fact]
         public void Options_KindNone_EmptySpecies()
         {

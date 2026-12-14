@@ -4,16 +4,11 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// Round-trips the Gen 4 structure: build one the way the game would, then assert the parser
-    /// recovers it. Gen 4 encryption is an XOR keystream, so the test encrypts with its own LCRNG.
-    /// </summary>
+    // Gen 4 encryption is an XOR keystream, so the test encrypts with its own LCRNG.
     public class HgssPokemonParserTests
     {
-        // Transcribed from the published Gen 4 PKM shuffle order (Project Pokemon / PKHeX), NOT from
-        // the parser, which holds the inverse "unshuffle" table. Letter j names the logical block
-        // stored at position j. The checksum is blind to block order, so only distinct per-block
-        // values asserted under every shift catch a wrong row.
+        // Transcribed from the published Gen 4 PKM shuffle order (Project Pokemon / PKHeX), not the parser's inverse
+        // table. Letter j names the logical block at position j; only distinct per-block values catch a wrong row.
         private static readonly string[] ReferenceBlockOrder =
         {
             "ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB",
@@ -24,11 +19,8 @@ namespace ShinyBotHunter.Tests
 
         private static readonly PokemonMetadata Cyndaquil = new() { Id = 155, PokemonName = "Cyndaquil", PokeApiName = "cyndaquil" };
 
-        /// <summary>
-        /// Encodes a pokemon the way the game stores it: blocks A-D filled in logical order, the
-        /// checksum taken over them, then shuffled by PID bits 13-17 and encrypted with the checksum
-        /// as LCRNG seed. A party-sized block adds battle stats encrypted with the PID as seed.
-        /// </summary>
+        // Encodes as the game stores it: blocks A-D in logical order, the checksum over them, shuffled by PID bits
+        // 13-17, encrypted with the checksum as LCRNG seed; a party-sized block adds battle stats keyed by the PID.
         private static byte[] Build(uint pid, uint otId = 0x56780042, ushort species = 155,
             uint ivs = 0, byte formByte = 0, bool partySized = true, byte status = 0, byte level = 5,
             ushort hp = 20, ushort maxHp = 20, ushort[]? stats = null)
