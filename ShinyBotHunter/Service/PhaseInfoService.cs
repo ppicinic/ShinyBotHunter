@@ -1,8 +1,7 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using System.Text.Json;

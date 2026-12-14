@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones

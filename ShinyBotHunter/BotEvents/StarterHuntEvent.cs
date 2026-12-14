@@ -1,9 +1,8 @@
 ﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
-using ShinyBotHunter.Context;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;

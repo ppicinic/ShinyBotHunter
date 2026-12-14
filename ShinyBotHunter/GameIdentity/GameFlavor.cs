@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.Macro
+﻿namespace ShinyBotHunter.GameIdentity
 {
     // Append-only: values are persisted (Postgres encounters.Game, Mongo), so reordering rewrites existing rows.
     public enum GameFlavor

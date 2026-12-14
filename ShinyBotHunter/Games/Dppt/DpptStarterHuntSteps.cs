@@ -2,6 +2,7 @@ using System.Diagnostics;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Service;

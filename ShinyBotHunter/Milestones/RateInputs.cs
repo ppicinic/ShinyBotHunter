@@ -1,8 +1,7 @@
-using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.Games
+namespace ShinyBotHunter.Milestones
 {
     // Weekday (0 Sunday) and Hour are HGSS's live clock, null on RS. RepelLevel is the level of the first party member
     // neither fainted nor an egg (script_pokemon_util.c:117), while RepelSteps > 0. TreeKind, TreeLocation: headbutt.

@@ -1,3 +1,5 @@
+using ShinyBotHunter.Pathfinding;
+
 namespace ShinyBotHunter.Games
 {
     public interface IOverworldReader

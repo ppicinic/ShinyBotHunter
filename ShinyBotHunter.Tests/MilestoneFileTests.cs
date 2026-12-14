@@ -1,6 +1,6 @@
-using ShinyBotHunter.Games;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pathfinding;
 using System.IO.Compression;
 
 namespace ShinyBotHunter.Tests

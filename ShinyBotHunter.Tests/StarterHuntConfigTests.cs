@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests

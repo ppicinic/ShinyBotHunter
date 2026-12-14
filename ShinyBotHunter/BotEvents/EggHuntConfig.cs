@@ -1,4 +1,5 @@
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.BotEvents
 {

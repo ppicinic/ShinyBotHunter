@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
@@ -9,7 +10,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 using Route = ShinyBotHunter.Pathfinding.Route;
 
 namespace ShinyBotHunter.BotEvents

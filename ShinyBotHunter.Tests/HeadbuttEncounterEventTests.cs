@@ -3,6 +3,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests

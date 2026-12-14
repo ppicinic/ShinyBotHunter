@@ -1,5 +1,3 @@
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Util;
 using System.Buffers.Binary;
 
 namespace ShinyBotHunter.Pathfinding

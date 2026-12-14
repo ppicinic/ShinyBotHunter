@@ -1,7 +1,6 @@
-﻿using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service;
+﻿using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.Context
+namespace ShinyBotHunter.Emulators
 {
     public class GameContext
     {

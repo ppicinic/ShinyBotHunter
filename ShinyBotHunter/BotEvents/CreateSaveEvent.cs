@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.Bot;
-using ShinyBotHunter.Context;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.BotEvents

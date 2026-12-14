@@ -1,6 +1,6 @@
 ﻿using CmdScale.EntityFrameworkCore.TimescaleDB.Configuration.Hypertable;
 using Microsoft.EntityFrameworkCore;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pokemon;
 using System.ComponentModel.DataAnnotations.Schema;
 

@@ -1,4 +1,4 @@
-﻿namespace ShinyBotHunter.Util
+﻿namespace ShinyBotHunter.Pathfinding
 {
     public class Constant
     {

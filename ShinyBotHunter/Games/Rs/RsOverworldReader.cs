@@ -1,4 +1,5 @@
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Rs

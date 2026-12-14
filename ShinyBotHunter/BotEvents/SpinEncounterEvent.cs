@@ -1,7 +1,7 @@
 ﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Util;
+using ShinyBotHunter.Pathfinding;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents

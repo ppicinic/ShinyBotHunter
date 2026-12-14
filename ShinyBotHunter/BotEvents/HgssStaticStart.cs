@@ -2,6 +2,7 @@ using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents

@@ -1,4 +1,6 @@
-using ShinyBotHunter.Context;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
+
 
 namespace ShinyBotHunter.Tests
 {

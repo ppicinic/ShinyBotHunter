@@ -1,5 +1,5 @@
 using Newtonsoft.Json;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.GameIdentity;
 using System.IO.Compression;
 
 namespace ShinyBotHunter.Milestones

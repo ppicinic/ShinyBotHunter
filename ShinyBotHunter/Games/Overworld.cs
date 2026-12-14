@@ -1,6 +1,4 @@
-using ShinyBotHunter.Games;
-
-namespace ShinyBotHunter.Util
+namespace ShinyBotHunter.Games
 {
     public static class Overworld
     {

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 

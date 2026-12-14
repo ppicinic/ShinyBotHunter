@@ -1,7 +1,7 @@
 ﻿using System.Text.Json.Serialization;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using static ShinyBotHunter.Service.PhaseInfoService;
 
 namespace ShinyBotHunter.Service

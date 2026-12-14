@@ -72,6 +72,11 @@ Pairs added under condition (e). Empty on the tip.
 
 | Pair | Added by | Removed by |
 |---|---|---|
+| `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
+| `BotService -> RomInfoService` | T7 (#1054) | T14 |
+| `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
+| `GameFilter -> RomInfo` | T7 (#1054) | T14 |
+| `PhaseInfoService -> RomVersion` | T7 (#1054) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
 
 ## Tasks
 
@@ -151,3 +156,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: T0 done: `Measures_ArePrinted` prints the ten measures, run with `dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"`; the numbers before Phase 4 are in the plan.
 - 2026-12-14: condition (e) added by the plan session's ruling, found at planning of T7: a reference inside one legacy folder becomes a visible legacy line when one end moves out; the running table "Legacy lines made visible" added.
 - 2026-12-14: the owner's ruling on T19, relayed by the plan session: "allow the four lines, count can rise". T19 goes ahead with one provenance line per address; R17 rises by exactly four when it lands. He did not object to the R11 relabel reading or to condition (e).
+- 2026-12-14: T7 (#1054) entered the five pairs its move of `RomInfo.cs` and `RomInfoService.cs` out of `Service/` made visible in "Legacy lines made visible".
