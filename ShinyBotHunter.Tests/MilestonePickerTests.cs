@@ -32,7 +32,7 @@ namespace ShinyBotHunter.Tests
             return metadata;
         }
 
-        // Production's 20 phase documents as stored (read-only export), loaded as PhaseInfoService.InitAsync loads them.
+        // Production's 20 phase documents as stored (read-only export), loaded as PhaseInfoService.InitAsync does.
         private static List<PhaseInfo> ProductionPhases(PokemonMetadataService metadata)
         {
             var phases = BsonSerializer.Deserialize<List<PhaseInfo>>(
@@ -52,7 +52,7 @@ namespace ShinyBotHunter.Tests
         private static PhasePokemonInfo Row(string name, int species, int amount)
             => new() { Name = name, SpeciesId = species, Amount = amount, FormCode = name.ToLowerInvariant() };
 
-        // UpdateMilestoneState's loop, copied verbatim from OrchestratorEvent.cs at e5c50cd. It is the FR-42 oracle; do not edit it.
+        // UpdateMilestoneState's loop, copied verbatim from OrchestratorEvent.cs at e5c50cd as the oracle; do not edit.
         private static bool MainIsComplete(PhaseInfo phaseInfo, List<CaughtPokemon> caughtPokemon)
         {
             bool complete = true;
@@ -105,7 +105,7 @@ namespace ShinyBotHunter.Tests
             Assert.True(cases > 40 && complete > 0 && complete < cases, $"{complete} complete in {cases} cases");
         }
 
-        // FR-42: the 20 have no location, no ticked file and are not archived, so each is on every file, hunted where the bot stands.
+        // No location, no ticked file and not archived: each of the 20 is on every file, hunted where the bot stands.
         [Fact]
         public void Picker_ProductionPhases_ListedOnEveryFile()
         {
@@ -176,7 +176,6 @@ namespace ShinyBotHunter.Tests
             Assert.True(PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(archived, Hgss, RomVersion.SoulSilver), [], pidgey));
         }
 
-        // E-5: the anchor set on the milestone, with or without a location, on every file.
         [Fact]
         public void Picker_Anchor_GeneratedAndSetOnTheMilestone()
         {
@@ -195,7 +194,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(after, otherFile);
         }
 
-        // FR-13 and spec default 6: a static location lists the data's anchor, not the set one, and its drop-down choice.
         [Fact]
         public void Picker_StaticLocation_DataAnchorAndChoice()
         {
@@ -210,7 +208,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(list.Single(e => e.Name == "1-4 Route 30").Choice);
         }
 
-        // E-13: with no tree chosen for the file, a headbutt entry has no anchor and no tree; no trainer ID is read.
         [Fact]
         public void List_HeadbuttMilestone_NoneChosen_NoAnchorNoTree()
         {
@@ -221,8 +218,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(((Anchor?)null, false, (int?)null), (entry.Anchor, entry.AnchorSet, entry.Tree));
         }
 
-        // E-12: the tree chosen for this file is in use there, and marked chosen, even one that gives nothing still wanted; another
-        // file has none chosen.
+        // Marked chosen even when the tree gives nothing still wanted; another file has none chosen.
         [Fact]
         public void List_HeadbuttMilestone_ChosenTreeForThisFileOnly()
         {
@@ -240,8 +236,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(((Anchor?)null, false, (int?)null), (otherFile.Anchor, otherFile.AnchorSet, otherFile.Tree));
         }
 
-        // A choice whose tree has no stand any more lists that entry with no anchor, its Tree and AnchorSet true; the others are
-        // listed as before.
         [Fact]
         public void List_HeadbuttMilestone_ChosenTreeWithNoStand_ListedWithNoAnchor()
         {
@@ -297,8 +291,8 @@ namespace ShinyBotHunter.Tests
             Assert.Null(BotService.OffFileRefusal(ticked, File));
         }
 
-        // The owner's existing milestones have no ticks, so they are offered and hunted on every file; a name that is no saved
-        // milestone is left to the checks after this one.
+        // The owner's existing milestones have no ticks, so they are offered and hunted on every file;
+        // a name that is no saved milestone is left to the checks after this one.
         [Fact]
         public void OffFile_NoTicks_AcceptedOnAnyFile()
         {

@@ -11,7 +11,7 @@ using ShinyBotHunter.Util;
 namespace ShinyBotHunter.Tests
 {
     // The committed Data/HGSS/milestones.json.gz, as --generatemilestoneshgss wrote it from pokeheartgold at 8946577.
-    // In the collection because MapService opens maps.bin without read sharing, as MapServiceTests says.
+    // In the collection because MapService opens maps.bin without read sharing.
     [Collection("macro-registry")]
     public class HgssMilestoneDataTests
     {
@@ -186,7 +186,7 @@ namespace ShinyBotHunter.Tests
                 surf.Where(m => m.Anchor is null).Select(m => m.Id));
         }
 
-        // R-1 and R-2 (#676): left-right before up-down, so no generated land or surf spot is up-down or a spin.
+        // Left-right before up-down, so no generated land or surf spot is up-down or a spin.
         [Fact]
         public void Anchors_CountsByDirection()
         {
@@ -248,7 +248,7 @@ namespace ShinyBotHunter.Tests
                 JsonConvert.SerializeObject(versions[RomVersion.SoulSilver].Select(m => m.Trees)));
         }
 
-        // No stand on water, a Cut tile or a Rock Smash tile: headbutt while surfing is not run, and an HM tile is no stand.
+        // No stand on water, Cut or Rock Smash tiles: headbutt while surfing is not run, and an HM tile is no stand.
         [Fact]
         public void HeadbuttStands_OnFreeOrGrass()
         {
@@ -264,7 +264,7 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // Tree 22's cheapest stand was (471, 439), a Rock Smash tile reached only with every HM; it now has none.
+        // Tree 22 has no stand: its cheapest, (471, 439), is a Rock Smash tile reached only with every HM.
         [Fact]
         public async Task HeadbuttStands_Route32_ReachedWithNoHm()
         {
@@ -331,7 +331,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // FR-5, FR-8 and FR-25's data: each version ends with the file's four, in its order.
         [Fact]
         public void StaticLocations_BothVersions_InFileOrder()
         {
@@ -349,7 +348,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // FR-6.
         [Fact]
         public void StaticLocation_OneSlot_DistinctIdsOnMap522()
         {
@@ -370,7 +368,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // FR-7.
         [Fact]
         public void StaticLocation_AnchorAndFacing()
         {
@@ -386,7 +383,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // FR-5: the static file adds entries and changes none of the generated ones.
         [Fact]
         public void StaticFile_LeavesGeneratedEntriesUnchanged()
         {

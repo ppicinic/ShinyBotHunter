@@ -23,7 +23,7 @@ namespace ShinyBotHunter.Tests
             return metadata;
         }
 
-        // Production's 20 phase documents as stored (read-only export, 2026-11-25), loaded as PhaseInfoService.InitAsync loads them.
+        // Production's 20 phase documents as stored (read-only export, 2026-11-25), loaded as InitAsync does.
         private static List<PhaseInfo> ProductionPhases(PokemonMetadataService metadata)
         {
             var phases = BsonSerializer.Deserialize<List<PhaseInfo>>(
@@ -38,7 +38,7 @@ namespace ShinyBotHunter.Tests
 
         private static CaughtPokemon Caught(PokemonData pokemon) => new() { Pokemon = pokemon, Phase = "phase", GameFileName = File };
 
-        // Main's loop, copied verbatim from PhaseTarget.cs lines 34-51 at b933e50. It is the FR-42 oracle; do not edit it.
+        // Main's loop, copied verbatim from PhaseTarget.cs lines 34-51 at b933e50 as the oracle; do not edit it.
         private static bool MainIsTarget(PhaseInfo phaseInfo, IEnumerable<CaughtPokemon> caughtPokemon, PokemonData pokemon)
         {
             foreach (var targetPokemon in phaseInfo.Pokemon.Where(x => x.Name == pokemon.Name))
@@ -50,7 +50,7 @@ namespace ShinyBotHunter.Tests
                         return caughtPokemon.Count(x => x.Pokemon.FormCode == targetPokemon.FormCode) < targetPokemon.Amount; 
                     }
                 }
-                else // not form specific
+                else
                 {
                     if (targetPokemon.Name == pokemon.Name)
                     {
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
 
         private static PhaseInfo Route30Milestone(params PhasePokemonInfo[] rows) => new() { Name = "1-4 Route 30", Pokemon = [.. rows], Location = "34-land" };
 
-        // As PhaseTarget.IsTargetAsync decides it: the rows that count on a file of this version, and that file's catches.
+        // As PhaseTarget.IsTargetAsync decides: the rows that count on a file of this version, and that file's catches.
         private static bool IsTarget(PhaseInfo phase, RomVersion version, IEnumerable<CaughtPokemon> caught, PokemonData pokemon)
             => PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(phase, Hgss, version), caught.Where(c => c.GameFileName == File), pokemon);
 
@@ -130,7 +130,7 @@ namespace ShinyBotHunter.Tests
             Assert.True(IsTarget(phase, RomVersion.SoulSilver, [CaughtOn("Pokemon HeartGold", "Pidgey", Pidgey), CaughtOn("Pokemon HeartGold", "Pidgey", Pidgey)], pidgey));
         }
 
-        // Weedle is SoulSilver's on Route 30 and Caterpie HeartGold's (default 5).
+        // Weedle is SoulSilver's on Route 30 and Caterpie HeartGold's.
         [Theory]
         [InlineData(RomVersion.HeartGold, false, true)]
         [InlineData(RomVersion.SoulSilver, true, false)]

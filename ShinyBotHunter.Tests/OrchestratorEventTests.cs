@@ -19,10 +19,7 @@ using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The orchestrator's seams, through its static methods: the orchestrator itself resolves services
-    /// that need a database, so it is not built here.
-    /// </summary>
+    // Tests the static seams only: the orchestrator resolves services that need a database, so it is not built here.
     public class OrchestratorEventTests
     {
         private const uint TargetPid = 0x12345678;
@@ -40,7 +37,7 @@ namespace ShinyBotHunter.Tests
 
         private static byte[] Block(uint pid, ushort species) => [.. BitConverter.GetBytes(pid), .. BitConverter.GetBytes(species)];
 
-        // RS as it declares itself for this event: wild encounters, box reads, no navigation. The nth save returns the nth stop.
+        // RS with wild encounters and box reads but no navigation. The nth save returns the nth stop.
         private static GameProfile NoNavigationProfile(List<string> calls, params string?[] stops) => new(
             GameFlavor.RS,
             new GameCapabilities(
@@ -191,7 +188,7 @@ namespace ShinyBotHunter.Tests
         {
             List<string> calls = [];
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
-            // HGSS with the stub parser and a recording save. FakeBot reads zeros, so every box slot is empty.
+            // FakeBot reads zeros, so every box slot is empty.
             GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new PidSpeciesParser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent,
                 (_, _) => { calls.Add("save"); return Task.FromResult<string?>(null); }, createNavigatorEvent: hgss.CreateNavigatorEvent);
@@ -390,7 +387,6 @@ namespace ShinyBotHunter.Tests
         private static readonly GameSnapshot Speech = new(GameScreen.FieldTask, null, null, null, null);
         private static readonly GameSnapshot TrainerBattle = new(GameScreen.BattleMessage, null, null, null, null, TextPrinter: 8);
 
-        // Each read takes the next snapshot; the last one repeats. Counts the reads.
         private sealed class ScriptedReader(params GameSnapshot[] snapshots) : IGameStateReader
         {
             private readonly Queue<GameSnapshot> queue = new(snapshots);
@@ -404,7 +400,6 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        // The Resume block with the real catch check; calls records the catch, the milestone, the save and every press.
         private static Task ResumeAsync(GameState state, List<string> calls, ILogger logger) => OrchestratorEvent.ResumeAsync(state,
             () => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
                 _ => { calls.Add("caught"); return Task.CompletedTask; },
@@ -414,8 +409,7 @@ namespace ShinyBotHunter.Tests
         private static FakeBot RsBot(List<string> calls, IGameStateReader game) =>
             new(Task.CompletedTask, NoNavigationProfile(calls)) { State = game, Pressed = m => calls.Add("press " + m) };
 
-        // After a trainer stop there is no target: with the field free, Resume reads no party and goes on to the state
-        // underneath. Resume runs before any encounter is built, so this holds for Spin and Run alike.
+        // Resume runs before any encounter is built, so this holds for Spin and Run alike.
         [Theory]
         [InlineData(new EventState[0], EventState.DecideOverworldAction)]
         [InlineData(new[] { EventState.GoToPokemonCenter }, EventState.GoToPokemonCenter)]
@@ -435,8 +429,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([next], state.State);
         }
 
-        // Resume pressed during the speech or a battle screen that does not change: it parks again, logging the snapshot,
-        // with no catch check, no press and no macro, so no spin or run starts.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -462,7 +454,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal($"Waited for the free field after the trainer stop; the game state stayed {seen}", Assert.IsType<GameStateTimeoutException>(logged).Message);
         }
 
-        // The operator fights on after pressing Resume: each change restarts the stale clock, and the free field carries on.
+        // The operator fights on after Resume: each change restarts the stale clock, and the free field carries on.
         [Fact]
         public async Task Resume_AfterATrainerStop_BattleThenFreeField_CarriesOn()
         {
@@ -477,8 +469,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.DecideOverworldAction], state.State);
         }
 
-        // A trainer's challenge on the walk to the anchor parks with the leg under Waiting: the walk goes on after Resume. A Waiting
-        // for anything else ends it, as before.
+        // A trainer stop on the anchor walk parks under Waiting; the walk goes on after Resume. Other Waitings end it.
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -494,7 +485,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
         }
 
-        // Not after a trainer stop: Resume reads no game state, as before.
         [Fact]
         public async Task Resume_NotAfterATrainerStop_ReadsNoGameState()
         {
@@ -570,7 +560,6 @@ namespace ShinyBotHunter.Tests
             Assert.Null(state.SpeedLines);
         }
 
-        // Tackle and Ember damage; Growl does not.
         private const ushort Tackle = 33, Ember = 52, Growl = 45;
 
         private static PokemonMetadataService Moves()
@@ -582,7 +571,6 @@ namespace ShinyBotHunter.Tests
             return metadata;
         }
 
-        // An HGSS party member as its parser fills it, MaxHP 40.
         private static PokemonData HgssMon(ushort hp, byte tacklePp = 35, byte emberPp = 0, byte growlPp = 0) => new()
         {
             HP = hp, MaxHP = 40, Move1 = Tackle, Move1PP = tacklePp, Move2 = Ember, Move2PP = emberPp, Move3 = Growl, Move3PP = growlPp,
@@ -596,7 +584,7 @@ namespace ShinyBotHunter.Tests
             return OrchestratorEvent.CanFightNextEncounter(state, pokeState, party[0], Moves().GetPokemonMoveMetadata);
         }
 
-        // What HGSS decides today before every encounter of a Standard hunt: HP above a quarter, and three damaging PP.
+        // Standard hunt: HP above a quarter and at least three damaging PP.
         [Theory]
         [InlineData((ushort)40, (byte)35, (byte)0, (byte)0, true)]
         [InlineData((ushort)11, (byte)35, (byte)0, (byte)0, true)]
@@ -610,7 +598,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, CanFight(TrainType.Standard, null, HgssMon(hp, tacklePp, emberPp, growlPp)));
         }
 
-        // And of a Switch hunt: the lead only needs HP; the battler in the 1-based slot needs HP and PP, and must be there.
+        // Switch hunt: the lead only needs HP; the battler in the 1-based slot needs HP and PP, and must be there.
         [Theory]
         [InlineData((ushort)5, (ushort)40, (byte)35, 2, 2, true)]
         [InlineData((ushort)0, (ushort)40, (byte)35, 2, 2, false)]
@@ -625,7 +613,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected, CanFight(TrainType.Switch, switchSlot, party));
         }
 
-        // A Gen 3 party record of a Mudkip (internal 283) with MaxHP 40 and Tackle, Ember and Growl, as the game stores it:
+        // A Gen 3 party record of a Mudkip (internal 283), MaxHP 40, Tackle, Ember and Growl, as the game stores it:
         // pid % 24 == 0 keeps the substructures in order, and otId 0 makes the key the pid.
         private static byte[] Gen3Mon(ushort hp, byte tacklePp = 35, byte emberPp = 0, byte growlPp = 0, byte level = 10)
         {
@@ -654,8 +642,6 @@ namespace ShinyBotHunter.Tests
             return block;
         }
 
-        // The RS profile on the shared table (FakeBot reads revision 0), its parser on the seeded moves and Mudkip; chain reads
-        // answer zeroed blocks (no Repel).
         private static ChainBlockResult[] ZeroBlocks(IReadOnlyList<ChainBlockRequest> blocks) =>
             blocks.Select(b => new ChainBlockResult(ChainBlockStatus.Ok, 0, new byte[b.Length])).ToArray();
 
@@ -682,7 +668,6 @@ namespace ShinyBotHunter.Tests
             };
         }
 
-        // A training hunt's state at DecideOverworldAction, in Flee as after a heal trip.
         private static GameState Training(FakeBot bot, TrainType trainType, int? switchSlot = null, int targetLevel = 50)
         {
             GameState state = StateFor(bot, new ShinyTarget(), EventState.DecideOverworldAction);
@@ -695,7 +680,6 @@ namespace ShinyBotHunter.Tests
         private static Task DecideAsync(GameState state, Func<GameState, bool>? endsHere = null) =>
             OrchestratorEvent.DecideOverworldAction(state, new PokemonStateReader(), Moves().GetPokemonMoveMetadata, null!, NullLogger.Instance, CancellationToken.None, endsHere);
 
-        // FR-18 on Gen 3 data: a lead with HP and damaging PP fights the next encounter, back in Battle.
         [Fact]
         public async Task Decide_RsStandard_Ready_FightsTheNextEncounter()
         {
@@ -707,7 +691,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(BattleMode.Battle, state.BattleMode);
         }
 
-        // Too hurt, two damaging PP with a status move's left, or fainted: the Pokémon Center trip, whose wild battles are fled.
+        // Too hurt, two damaging PP (Growl's do not count), or fainted: the Pokémon Center trip, fleeing.
         [Theory]
         [InlineData((ushort)10, (byte)35, (byte)0)]
         [InlineData((ushort)40, (byte)2, (byte)40)]
@@ -722,8 +706,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(BattleMode.Flee, state.BattleMode);
         }
 
-        // Switch reads the battler from its 1-based slot: slot 2 spent takes the heal trip, slot 3 ready fights, though the
-        // lead has no PP.
+        // Slot 2 at 10 HP of 40 takes the heal trip; slot 3 is ready and fights, though the lead has no PP.
         [Theory]
         [InlineData(2, EventState.GoToPokemonCenter)]
         [InlineData(3, EventState.Encountering)]
@@ -736,7 +719,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([next], state.State);
         }
 
-        // FR-18: the lead at the target level ends training, and a hunt with no target then walks home before Complete.
         [Theory]
         [InlineData((byte)11, false, EventState.Encountering)]
         [InlineData((byte)12, true, EventState.ReturnToStart)]
@@ -752,7 +734,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([next], state.State);
         }
 
-        // QA L7: the heal trip's line names the member the check read, its HP and its damaging PP, or the empty slot.
         [Theory]
         [InlineData(TrainType.Standard, null, (ushort)40, "heal trip: Mudkip HP 40/40, damaging PP 0")]
         [InlineData(TrainType.Switch, 2, (ushort)40, "heal trip: Mudkip HP 10/40, damaging PP 35")]
@@ -768,7 +749,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(line, OrchestratorEvent.HealTripLine(state, party, party.PartyPokemon[0]!, Moves().GetPokemonMoveMetadata));
         }
 
-        // A Pickup visit that answers a fixed result; one that stops parks the stack in Waiting, as PickupTakeEvent does.
+        // A Pickup visit with a fixed result; one that stops parks the stack in Waiting, as PickupTakeEvent does.
         private sealed class FixedVisit(bool done) : IBotEvent<bool>
         {
             // Written and read by the test's one async flow; no lock.
@@ -790,7 +771,6 @@ namespace ShinyBotHunter.Tests
 
         private static readonly Func<IServiceProvider, IBot, IBotEvent<bool>> NoVisit = (_, _) => throw new InvalidOperationException("the visit was made");
 
-        // The flavor's real profile with the stub parser and the given visit; the party is one member holding nothing.
         private static FakeBot PickupBot(GameFlavor flavor, Func<IServiceProvider, IBot, IBotEvent<bool>> createPickupVisit)
         {
             GameProfile p = flavor == GameFlavor.HGSS
@@ -804,7 +784,7 @@ namespace ShinyBotHunter.Tests
             {
                 PartyBlocks = [Block(TargetPid, TargetSpecies)],
                 ChainBlocks = ZeroBlocks,
-                // The decision's rate inputs: HGSS reads the clock through the state reader, RS the Repel counter in a chain block.
+                // Rate inputs: HGSS reads the clock through the state reader, RS the Repel counter in a chain block.
                 State = flavor == GameFlavor.HGSS ? new HgssFieldSystemStateReader(new FakeMemoryClient(), new HgssPointerService()) : null!,
             };
         }
@@ -817,8 +797,8 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        // FR-3: with Pickup on, the decision runs the profile's visit, made for this bot, then encounters. The party holds
-        // nothing: the visit runs on every decision that goes on to an encounter, decided by no read before the list.
+        // The party holds nothing: the visit runs on every decision that goes on to an encounter,
+        // decided by no read before the list.
         [Theory]
         [InlineData(GameFlavor.HGSS)]
         [InlineData(GameFlavor.RS)]
@@ -860,7 +840,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Encountering], state.State);
         }
 
-        // The heal trip goes to the Pokémon Center without a visit; the next decision that encounters makes one.
         [Fact]
         public async Task Decide_PickupOnAndAHealTrip_NoVisit()
         {
@@ -872,7 +851,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.GoToPokemonCenter], state.State);
         }
 
-        // A party block for RateInputs: level, HP, ability, and 1 for an egg.
+        // A fake party block for RateInputs: level, HP, ability, and 1 for an egg.
         private sealed class RateFieldsParser : IPokemonParser
         {
             public PokemonData? Parse(byte[] raw) => new PokemonData { Level = raw[0], HP = raw[1], Ability = raw[2], IVs = raw[3] == 1 ? 1u << 30 : 0 };
@@ -885,7 +864,7 @@ namespace ShinyBotHunter.Tests
             return party;
         }
 
-        // The B3 note on #522: the Repel level skips eggs as well as fainted members.
+        // The Repel level skips eggs as well as fainted members.
         [Fact]
         public void RateInputsOf_RepelOn_SkipsFaintedAndEggs()
         {
@@ -905,8 +884,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new RateInputs(0, 4, repelSteps, null, 51, 12, false), inputs);
         }
 
-        // HGSS with the rate-fields parser and only what the decision uses; the bot's state reader is the real one over placed
-        // memory.
         private static (FakeBot Bot, FakeMemoryClient Memory) HgssDecisionBot(params byte[][] party)
         {
             HgssPointerService table = new();
@@ -921,7 +898,6 @@ namespace ShinyBotHunter.Tests
             return (bot, memory);
         }
 
-        // FR-26: each decision makes one chain request beside the party read and keeps what it read as "last seen".
         [Fact]
         public async Task Decide_Hgss_KeepsTheRateInputsFromOneRequest()
         {
@@ -938,8 +914,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Encountering], state.State);
         }
 
-        // FR-42 and its binding note: with no plan the decision is today's, one chain read beside the party read and no
-        // overworld read (the bot has no reader, so one would throw).
+        // One chain read beside the party read and no overworld read: the bot has no reader, so one would throw.
         [Fact]
         public async Task Decide_NoPlan_IsTodaysDecision()
         {
@@ -954,8 +929,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Encountering], state.State);
         }
 
-        // R6b and AGENTS rule 16: a plan's step that ends at the decision completes there, on the clock the decision read,
-        // with no press and no Pickup visit (the tally is null, so a visit would throw).
         [Fact]
         public async Task Decide_StepEndsHere_CompletesWithNoPressOrPickupVisit()
         {
@@ -995,7 +968,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Complete], state.State);
         }
 
-        // A step complete at its decision finishes as today and is never switched away from: the hook is not asked.
         [Fact]
         public async Task Decide_StepComplete_FinishWinsOverTheSwitch()
         {
@@ -1010,7 +982,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.Complete], state.State);
         }
 
-        // FR-26a and NFR-1: on RS each decision reads the Repel counter as one 2-byte block, with no clock.
+        // 0x02026AB6 is RS's Repel step counter, read as one 2-byte block; RS reads no clock.
         [Fact]
         public async Task Decide_Rs_KeepsTheRepelCounterFromOneBlock()
         {
@@ -1029,7 +1001,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((0x02026AB6u, 0, 2), (block.Anchor, block.Hops.Length, block.Length));
         }
 
-        // FR-34a with no plan: told when the milestone becomes complete after Init's read, never at Start, never twice.
+        // Told when the milestone becomes complete after Init's read, never at Start, never twice.
         [Theory]
         [InlineData(null, true, true, 0)]
         [InlineData(null, false, false, 0)]
@@ -1047,8 +1019,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(sentences, sent.Count);
         }
 
-        // FR-34a in a plan: each step's orchestrator starts its told flag at null, so two steps on one milestone tell its
-        // completion once: A sees it complete mid-hunt, B sees it complete at its Init.
+        // Each step's orchestrator starts its told flag at null, so two steps on one milestone tell it once:
+        // A sees it complete mid-hunt, B sees it complete at its Init.
         [Fact]
         public async Task TellIfComplete_TwoStepsOneMilestone_TellsOnce()
         {
@@ -1064,7 +1036,6 @@ namespace ShinyBotHunter.Tests
             Assert.Single(sent);
         }
 
-        // FR-34a: a failed send is logged and the hunt goes on.
         [Fact]
         public async Task Tell_SendThrows_TheHuntGoesOn()
         {

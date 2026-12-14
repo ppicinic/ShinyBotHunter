@@ -3,10 +3,7 @@ using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
-    /// <summary>
-    /// The pure parts of the Wishmaker hunt: where its files are, the FR-5 refusals at Start, and the
-    /// FR-9 save-again rule. The cycle itself needs BizHawk and Dolphin and is QA (rs-jirachi-soak).
-    /// </summary>
+    // The pure parts of the Wishmaker hunt; the cycle itself needs BizHawk and Dolphin and is QA (rs-jirachi-soak).
     public class WishmakerJirachiEventTests : IDisposable
     {
         private const int FooterOffset = 0xFF4;
@@ -38,7 +35,6 @@ namespace ShinyBotHunter.Tests
 
         private static byte[] Base() => Gen3SaveFileTests.CompleteSave();
 
-        /// <summary>Writes the computed checksum of a live-block section into its footer, after an edit.</summary>
         private static void Resign(byte[] save, int id)
         {
             var section = Gen3SaveFile.ReadSections(save, LiveBlock).Single(s => s.Id == id);

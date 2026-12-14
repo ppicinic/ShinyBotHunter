@@ -16,7 +16,7 @@ namespace ShinyBotHunter.Tests
         private const int Spinarak = 167, Unown = 201;
         private const string File = "Pokemon SoulSilver";
 
-        // The species with a female form in the families on Route 30 (production's PokemonMetadata, read-only export, 2026-11-25).
+        // Female-form species in Route 30's families (production's PokemonMetadata, read-only export, 2026-11-25).
         private static readonly HashSet<int> HasFemaleForm = [19, 20, 165, 166, 399, 400, 418, 419];
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
@@ -26,7 +26,6 @@ namespace ShinyBotHunter.Tests
         private static readonly List<PhaseInfo> ProductionPhases = BsonSerializer.Deserialize<List<PhaseInfo>>(
             System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
 
-        // alsoTwoLooks: species seeded with a female form beyond production's Route 30 ones.
         private static PokemonMetadataService Metadata(params int[] alsoTwoLooks)
         {
             var metadata = new PokemonMetadataService(null!);
@@ -52,8 +51,7 @@ namespace ShinyBotHunter.Tests
         private static PhasePokemonInfo Row(string name, int species, int amount = 1)
             => new() { Name = name, SpeciesId = species, Amount = amount, FormCode = name.ToLowerInvariant() };
 
-        // Every species of both versions' Route 30, in HeartGold's slot order then SoulSilver's new ones, and Growlithe, which
-        // neither has there.
+        // Both versions' Route 30 species, HeartGold's slot order first, and Growlithe, which neither has there.
         private static PhaseInfo Route30Milestone(string? location = "34-land") => new()
         {
             Name = "1-4 Route 30",
@@ -130,7 +128,7 @@ namespace ShinyBotHunter.Tests
 
         private const int Whismur = 293;
 
-        // N-6: a milestone saved at a plain entry with a sound species' row keeps the row, which has no share on the card.
+        // A plain entry saved with a sound species' row keeps the row, which has no share on the card.
         [Theory]
         [InlineData(RomVersion.HeartGold)]
         [InlineData(RomVersion.SoulSilver)]
@@ -186,7 +184,7 @@ namespace ShinyBotHunter.Tests
         public void RowNames_LetterRowsNameTheLetterAndAnyFormRowsThePlainName()
         {
             var metadata = Metadata();
-            // The Ruins of Alph's rows as the editor saves them from game data: the plain name, a letter row's own form code.
+            // Ruins of Alph rows as the editor saves them from game data: the plain name, a letter row's own form code.
             var letters = Enumerable.Range(0, 28).Select(i => new PhasePokemonInfo
                 { Name = "Unown", SpeciesId = Unown, FormCode = metadata.GetFormCode(Unown, 0, i), RequireSpecificForm = true });
             var phase = new PhaseInfo { Name = "1-10 Ruins of Alph", Pokemon = [.. letters, Row("Unown", Unown), Row("Pidgey", Pidgey)] };
@@ -248,7 +246,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(MilestoneRows.Shares(Route32SoulSilver, HgssRates.Compute, null));
         }
 
-        // FR-11: a static location's one row is always the whole table, so its card shows no share.
+        // A static location's one row is always the whole table, so its card shows no share.
         [Fact]
         public void Shares_StaticLocation_Null()
         {
@@ -271,7 +269,7 @@ namespace ShinyBotHunter.Tests
             new(10, Poochyena, 3, 3, 1, SlotCondition.None), new(11, Poochyena, 3, 3, 1, SlotCondition.None)
         ], []);
 
-        // RS as the decision reads it (FR-26a): no clock, the Repel counter, and the lead's level as the Repel level.
+        // RS as the decision reads it: no clock, the Repel counter, and the lead's level as the Repel level.
         private static (RateInputs, bool) RsSeen(int repelLevel, bool live) => (new RateInputs(null, null, 100, repelLevel, 0, repelLevel, false), live);
 
         [Fact]
@@ -298,7 +296,6 @@ namespace ShinyBotHunter.Tests
             Assert.All(shares.Species.Values, s => Assert.Null(s.Reason));
         }
 
-        // Not live, the Repel is not counted and no hour is needed: the plain shares.
         [Fact]
         public void Shares_RsNotLive_NoClock_PlainShares()
         {
@@ -327,7 +324,6 @@ namespace ShinyBotHunter.Tests
         private static Milestone AzaleaTown => Hgss[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
         private static Milestone VioletCity => Hgss[RomVersion.HeartGold].Single(m => m.Id == "73-headbutt");
 
-        // What a headbutt hunt last saw: the tree's kind at its location, and a lead.
         private static (RateInputs, bool) TreeSeen(SlotCondition? kind, string? location, bool live = false, Ability lead = Ability.None, int level = 20)
             => (new RateInputs(1, 12, 0, null, (byte)lead, level, false, kind, location), live);
 
@@ -342,7 +338,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, shares.Survive, 6);
         }
 
-        // A zero share is what leaves the row off the card (HS-6).
+        // A zero share is what leaves the row off the card.
         [Fact]
         public void Shares_AzaleaTownRareTree_HeracrossZero()
         {
@@ -353,7 +349,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((0, null), shares.Species[Heracross]);
         }
 
-        // Azalea Town's species share one level range, so only Violet City shows a Keen Eye lead's effect on the shares.
+        // Azalea Town's species share one level range, so only Violet City shows a Keen Eye lead's effect on shares.
         [Fact]
         public void Shares_VioletCityCommonTree_KeenEyeLeadLive()
         {
@@ -369,7 +365,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0.2, notLive.Species[Exeggcute].Share, 6);
         }
 
-        // None known (HS-5) and a tree that gives nothing (HS-7).
         [Fact]
         public void Shares_Headbutt_NoKind_Null()
         {
@@ -426,7 +421,7 @@ namespace ShinyBotHunter.Tests
                 new() { Name = name, SpeciesId = species, FormCode = metadata.GetFormCode((ushort)species, 2, 0), RequireSpecificForm = true }];
         }
 
-        // The owner's card, 2026-11-30: HeartGold's Route 32 at night, where each of the three rows of a species read its share.
+        // The owner's card, 2026-11-30: HeartGold's Route 32 at night; each of a species' three rows reads its share.
         [Theory]
         [InlineData(Rattata, 0.30)]
         [InlineData(Zubat, 0.05)]
