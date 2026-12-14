@@ -8,7 +8,7 @@ import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
   backendLog, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
-  shotAll, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
+  shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
 import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
@@ -275,7 +275,7 @@ const hex = (v: number): string => (v >>> 0).toString(16).toUpperCase().padStart
 export async function rngReads(n: number): Promise<number[]> {
   const values: number[] = []
   for (let i = 0; i < n; i++) {
-    if (i > 0) await sleep(200)
+    if (i > 0) await settle(200, 'measurement: 200 ms between RNG samples')
     values.push(await readU32(RNG))
   }
   step(`gRngValue reads: ${values.map(hex).join(', ')}`)

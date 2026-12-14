@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
-import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { localStoreHosts, localStores } from './local-stores'
 
 export const repoDir = path.resolve(__dirname, '..', '..')
@@ -19,6 +19,10 @@ export function step(message: string): void {
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+export function settle(ms: number, reason: string): Promise<void> {
+  step(`fixed wait ${ms / 1000} s: ${reason}`)
+  return sleep(ms)
+}
 export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
 const API = 'http://localhost:5000/api'
@@ -191,6 +195,14 @@ export async function windowByTitle(app: ElectronApplication, title: string, tim
     await sleep(500)
   }
   throw new Error(`no window titled "${title}" within ${timeoutMs / 1000} s`)
+}
+
+export const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
+export async function shownSubscriptions(admin: Page): Promise<string[]> {
+  const saved = fs.existsSync(SUBSCRIPTIONS) ? (JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) as { gamePhases: unknown[] }).gamePhases.length : 0
+  const rows = admin.getByRole('heading', { name: 'Active Subscriptions' }).locator('..').locator('li')
+  await expect(rows, `Active Subscriptions rows, against the ${saved} in ${SUBSCRIPTIONS}`).toHaveCount(saved, { timeout: 30_000 })
+  return rows.allTextContents()
 }
 
 /** A screenshot of every dashboard window, plus the emulator while the recorder runs. */

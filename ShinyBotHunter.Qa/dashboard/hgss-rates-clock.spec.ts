@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, runDir, shotAll, startBackend, step, stopBackend, windowByTitle } from './driver'
+import { backendLog, runDir, settle, shotAll, startBackend, step, stopBackend, windowByTitle } from './driver'
 import { MINUTE } from './static'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, clockConfig, launchHgss, phaseInfo, putMilestone, readClock, saveOf, setAnchorHere,
@@ -137,7 +137,7 @@ test(`HGSS rates and the clock (${VARIANT}): the rows change at the first decisi
       'the summary row, time pills and "not live" on the card').toEqual([0, 0, 0])
     // Two more minutes of the hunt with the card open and recording, so the video shows the switch well before the end.
     step(`hunt kept running 2 min past ${c.after} with the card window open and recording`)
-    await fixed.waitForTimeout(2 * MINUTE)
+    await settle(2 * MINUTE, 'deferred to a follow-up: poll the DECIDE line count reaching its value at the boundary + 3')
     for (const species of c.live) {
       await expect(fixed.locator(SPECIES_ROW, { hasText: new RegExp(NAMES[species], 'i') }), `${NAMES[species]} on the card 2 min past the boundary`).toHaveCount(1)
     }

@@ -8,7 +8,7 @@
 // Run: `npx playwright test hgss-plan-ending`; `$env:QA_HGSS_VARIANT = "runs-on"` for the second.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, emuHawkRunning, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, emuHawkRunning, shotAll, settle, step } from './driver'
 import {
   assertLocalStores, cancelBot, cancelEventAndBot, cardWindow, CLEARING, clockConfig, launchHgss, milestoneMessages, PLAN_PICK, PLAN_STALE,
   putMilestone, putPlan, readClock, rowsFor, saveOf, anyFormRows, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan,
@@ -81,7 +81,7 @@ test(`hgss-plan-ending ${which}: a plan whose one step is complete ${which === '
         .toBe(`Plan ${PLAN.name}: Wait`)
       const states = backendLog().filter((l) => STATE.test(l)).length
       await shotAll('02-waiting', pages)
-      await sleep(90_000)
+      await settle(90_000, 'negative check: no state line during the Wait')
       expect(backendLog().filter((l) => STATE.test(l)).length, 'an [Orchestrator] State: line in the 90 s of the Wait').toBe(states)
       expect((await dashboardState())?.eventState, 'the Wait after 90 s').toBe('Running')
       expect(picks(), 'a pick in the 90 s of the Wait').toHaveLength(2)

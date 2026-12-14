@@ -10,8 +10,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, sleep,
-  startEmulatorRecorder, step, stopRecorder, toS16, waitForLine, windowByTitle, type Res
+  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, settle, sleep,
+  startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
@@ -29,8 +29,6 @@ const MAIN_CHECKOUT = path.dirname(spawnSync('git', ['rev-parse', '--path-format
 const QA_SAVES = path.join(MAIN_CHECKOUT, '..', 'shinybothunterqasaves')
 // The read-only production export of 2026-11-24, copied here by the orchestrator (20 phases, extended JSON); never committed.
 export const PHASES_FIXTURE = path.join(QA_SAVES, 'mongo', 'production-phases.json')
-// This PC's dashboard subscriptions and recent count, written by the bot (docs/specs/subscriptions-per-pc.md SP-1).
-const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 
 // --- what this run made, for the teardown. Not locked: one scenario runs per worker process, on the one test thread. ---
 const made = {
@@ -520,7 +518,7 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
   const record = rewritePid(flat, raw.readUInt32LE(0))
   await writeLogged(`slot ${slot} move ${index} = ${move}`, addr + FLAGS + 2, record.subarray(FLAGS + 2))
   await writeLogged(`slot ${slot} flags word back`, addr + FLAGS, raw.subarray(FLAGS, FLAGS + 2))
-  await sleep(3000)
+  await settle(3000, 'stability check: the game does not overwrite the write')
   const after = await readMemory(addr, MON_SIZE)
   expect(after.equals(record), `slot ${slot} changed by the game within 3 s of the write: ${after.toString('hex')}`).toBe(true)
   expect(decodeMon(after).checksumValid, `slot ${slot} fails its checksum after the write`).toBe(true)
