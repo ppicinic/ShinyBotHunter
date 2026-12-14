@@ -797,6 +797,7 @@ namespace ShinyBotHunter.Tests
             string log = await CaptureAsync(battle, () => battle.RunAsync());
 
             Assert.Contains("[RsBattle] battle over: 692 frames from the battle bit", log);
+            // A, Right, Down, A on RUN, A: BattleCursorToRun is two presses.
             Assert.Contains("5 presses, 1 on RUN", log);
         }
 
@@ -864,6 +865,7 @@ namespace ShinyBotHunter.Tests
             List<bool> fleeReads = [];
             List<bool> trainingReads = [];
             PressedReader flee = new([Locked, Locked with { TextPrinter = 2 }, Locked with { TextPrinter = 5 }, Turn]);
+            // Too hurt to fight, so the battle runs.
             PressedReader training = new(
                 [Message(), Turn, TMenu(0)],
                 [TMenu(0), TMenu(3)],
@@ -948,7 +950,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Advance", "Fight", .. directions, $"Move{cursors[^1]}", "Advance"], battle.Presses);
         }
 
-        // Each case: its happy script, the stage its press leads to, and a snapshot that differs without confirming it.
         public static TheoryData<string> RepairCases => new()
         {
             "FIGHT", "move A", "direction", "box page 1", "box page 2", "Yes", "B", "Stop learning", "Down", "forget A",

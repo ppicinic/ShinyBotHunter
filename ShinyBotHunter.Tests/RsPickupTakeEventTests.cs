@@ -244,8 +244,8 @@ namespace ShinyBotHunter.Tests
 
         private static GameSnapshot[][] Walk(int from, int to) => [.. Enumerable.Range(from + 1, to - from).Select(c => new[] { List(c) })];
 
-        // One held slot's take on cursor i as the game answers it: A (the menu), Down to ITEM, A (a blank frame, then
-        // the submenu), Down to TAKE, A (the message printing, then waiting), A (the message closing, the list).
+        // One held slot's take on cursor i: A (a list frame, then the menu), Down to ITEM, A (a blank frame, then the
+        // submenu), Down to TAKE, A (the message printing, then waiting), A (closing, a blank frame, the list).
         private static GameSnapshot[][] TakeSlot(int i, string entries = "0,1,2,3")
         {
             int item = Array.IndexOf(entries.Split(','), "2");

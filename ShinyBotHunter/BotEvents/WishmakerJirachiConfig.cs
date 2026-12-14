@@ -3,35 +3,31 @@ using ShinyBotHunter.Emulators.Dolphin;
 
 namespace ShinyBotHunter.BotEvents
 {
-    /// <summary>
-    /// Operator-editable settings for the Wishmaker Jirachi hunt (FR-20), in the same shape as
-    /// <see cref="StarterHuntConfig"/>: loaded and validated when the event is built, so a bad value
-    /// refuses the start instead of failing a cycle an hour in.
-    /// </summary>
+    // Validated when the event is built, so a bad value refuses the start instead of failing a cycle an hour in.
     public class WishmakerJirachiConfig
     {
         public const string DefaultPath = "./Configs/Events/WishmakerJirachi.json";
 
         public string ContinueMacro { get; set; } = "ContinueGame";
 
-        /// <summary>Confirms the save, starting with the cursor already on SAVE.</summary>
+        // Confirms the save, starting with the cursor already on SAVE.
         public string SaveMacro { get; set; } = "SaveGame";
 
         public int SaveMenuActionId { get; set; } = 5;
 
-        /// <summary>The random stretch in the field before saving, drawn uniformly from this range.</summary>
+        // The random stretch in the field before saving, drawn uniformly from this range.
         public int MinPlayMs { get; set; } = 2000;
         public int MaxPlayMs { get; set; } = 20000;
 
         public int LaunchReadyTimeoutMs { get; set; } = 240000;
 
-        /// <summary>One in-game save, from the save macro until a complete new block is on disk.</summary>
+        // One in-game save, from the save macro until a complete new block is on disk.
         public int SaveTimeoutMs { get; set; } = 40000;
 
-        /// <summary>The budget for each press loop up to the gift flow; divided by its press interval.</summary>
+        // The budget for each press loop up to the gift flow; divided by its press interval.
         public int DiscMenuTimeoutMs { get; set; } = 60000;
 
-        /// <summary>The budget for the presses up to the power prompt, and for the GBA reset window.</summary>
+        // The budget for the presses up to the power prompt, and for the GBA reset window.
         public int DiscPromptTimeoutMs { get; set; } = 60000;
 
         public int TransferTimeoutMs { get; set; } = 90000;

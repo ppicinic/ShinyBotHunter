@@ -59,6 +59,7 @@ namespace ShinyBotHunter.Tests
                 return Task.CompletedTask;
             }, "the script", Stale, NullLogger.Instance, CancellationToken.None);
 
+        // The Pokerus heal trace (pointer-discovery.md): the last three boxes are the closing and Pokerus boxes.
         [Fact]
         public async Task HealPressesAUntilTheMenuThenOneYesThenB()
         {

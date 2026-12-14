@@ -14,7 +14,7 @@ using ShinyBotHunter.Service.Pointers;
 namespace ShinyBotHunter.Tests
 {
     // RunMacro asks the registry for RunHold, so the working directory is the app project before anything touches
-    // MacroRegistry.Instance. RS strings are tested on the static seams: FakeBot's Addresses(0) has no RS revision 0.
+    // MacroRegistry.Instance.
     [Collection("macro-registry")]
     public class RunEncounterEventTests
     {
