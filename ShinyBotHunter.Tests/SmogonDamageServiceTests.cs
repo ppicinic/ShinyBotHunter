@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.BattlePokemonParser;
 
 namespace ShinyBotHunter.Tests
 {

@@ -124,7 +124,7 @@ PokeApiParser.cs 1029
 PokemonData.cs 5
 PokemonMetadataService.cs 6
 PokemonPersistenceService.cs 28
-PokemonStateReader.cs 16
+PokemonStateReader.cs 14
 PokemonStateReaderTests.cs 9
 PostgreSQLEncounterDao.cs 3
 PrimoEggConfig.cs 3

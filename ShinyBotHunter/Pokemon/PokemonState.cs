@@ -1,7 +1,4 @@
-﻿using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.BattlePokemonParser;
-
-namespace ShinyBotHunter.Service
+﻿namespace ShinyBotHunter.Pokemon
 {
     public class PokemonState
     {

@@ -1,7 +1,7 @@
 ﻿using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Pokemon
 {
     public record LegalityResult(bool IsLegal, string Report)
     {

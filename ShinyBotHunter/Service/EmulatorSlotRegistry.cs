@@ -1,6 +1,7 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Pokemon;
 using System.Collections.Concurrent;
 
 namespace ShinyBotHunter.Service
