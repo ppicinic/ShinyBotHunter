@@ -4,11 +4,6 @@ using System.Text.Json;
 
 namespace ShinyBotHunter.Generators.Maps
 {
-    public class MapLookup
-    {
-        public int BotMapId { get; set; }
-        public string InternalName { get; set; } = null!;
-    }
     public class MatrixProcessor
     {
         private readonly string headerCsv;
