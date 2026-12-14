@@ -215,8 +215,8 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [0],
                 (_, _) => table,
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser(),
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser(),
                 createOverworldReader: (memory, t) => new HgssOverworldReader(memory, (HgssPointerService)t),
                 maps,
                 graph,
@@ -242,8 +242,8 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser()));
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser()));
 
             Assert.Contains("declares HasTraining but not HasOverworldNavigation", error.Message);
         }
@@ -266,8 +266,8 @@ namespace ShinyBotHunter.Tests
                     HasChainedEncounter: true),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser()));
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser()));
 
             Assert.Contains("declares HasChainedEncounter but not HasTraining", error.Message);
         }
@@ -288,7 +288,7 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [5],
                 (_, _) => DpptPointerService.Dp,
-                new HgssPokemonParser(Metadata()),
+                new Gen4PokemonParser(Metadata()),
                 battleParser: null));
 
             Assert.Equal("DP declares HasSoftResetStarterHunt but has no starter hunt steps.", error.Message);
@@ -361,8 +361,8 @@ namespace ShinyBotHunter.Tests
                     HasStaticEncounter: true),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser(),
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser(),
                 graph: withGraph ? new GraphService() : null));
 
             Assert.Contains($"declares HasStaticEncounter but has {missing}", error.Message);

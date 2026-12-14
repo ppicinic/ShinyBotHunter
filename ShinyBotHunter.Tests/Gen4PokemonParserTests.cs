@@ -4,7 +4,7 @@ using ShinyBotHunter.Games;
 namespace ShinyBotHunter.Tests
 {
     // Gen 4 encryption is an XOR keystream, so the test encrypts with its own LCRNG.
-    public class HgssPokemonParserTests
+    public class Gen4PokemonParserTests
     {
         // Transcribed from the published Gen 4 PKM shuffle order (Project Pokemon / PKHeX), not the parser's inverse
         // table. Letter j names the logical block at position j; only distinct per-block values catch a wrong row.
@@ -112,7 +112,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void RoundTrips_UnderEveryBlockOrder()
         {
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
             uint ivs = 1u | (2u << 5) | (3u << 10) | (4u << 15) | (5u << 20) | (6u << 25);
 
             // The shift field is five bits wide, so 24-31 also cover the % 24 wrap.
@@ -140,7 +140,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ReadsTrainerIdsAndTheFieldsShininessDependsOn()
         {
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(pid: 0xABCD1234, otId: 0x56780042))!;
 
@@ -157,7 +157,7 @@ namespace ShinyBotHunter.Tests
             const ushort tid = 0x1234, sid = 0x5678;
             uint otId = (uint)(sid << 16) | tid;
             uint pid = (uint)(tid ^ sid) << 16;
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(pid, otId))!;
 
@@ -170,7 +170,7 @@ namespace ShinyBotHunter.Tests
             const ushort tid = 0x1234, sid = 0x5678;
             uint otId = (uint)(sid << 16) | tid;
             uint pid = ((uint)(tid ^ sid) << 16) | 8u;
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(pid, otId))!;
 
@@ -183,7 +183,7 @@ namespace ShinyBotHunter.Tests
         {
             // hp=1 atk=2 def=3 spe=4 spatk=5 spdef=6, packed five bits each, plus the egg bit 30.
             uint ivs = 1u | (2u << 5) | (3u << 10) | (4u << 15) | (5u << 20) | (6u << 25) | (1u << 30);
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(0x2468ACE0, ivs: ivs))!;
 
@@ -200,7 +200,7 @@ namespace ShinyBotHunter.Tests
         public void NatureAndGenderComeFromThePid()
         {
             // Bulbasaur's gender threshold is 31: a PID low byte at or above it is male.
-            var parser = new HgssPokemonParser(MetadataFor(
+            var parser = new Gen4PokemonParser(MetadataFor(
                 new PokemonMetadata { Id = 1, PokemonName = "Bulbasaur", PokeApiName = "bulbasaur" }));
             uint malePid = 0x1357_0040, femalePid = 0x1357_0010;
 
@@ -216,7 +216,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void UnownFormIndexComesFromBlockB()
         {
-            var parser = new HgssPokemonParser(MetadataFor(
+            var parser = new Gen4PokemonParser(MetadataFor(
                 new PokemonMetadata { Id = 201, PokemonName = "Unown", PokeApiName = "unown" }));
 
             var mon = parser.Parse(Build(0x0BADF00D, species: 201, formByte: 5 << 3))!;
@@ -228,7 +228,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void GiratinaFormIndexOneIsTheOriginForm()
         {
-            var parser = new HgssPokemonParser(MetadataFor(
+            var parser = new Gen4PokemonParser(MetadataFor(
                 new PokemonMetadata { Id = 487, PokemonName = "Giratina", PokeApiName = "giratina-altered" }, Cyndaquil));
 
             var origin = parser.Parse(Build(0x0BADF00D, species: 487, formByte: 1 << 3))!;
@@ -244,7 +244,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PartyBlockDecryptsBattleStatsWithThePidSeed()
         {
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(0x7E57C0DE, status: 0x08, level: 17, hp: 30, maxHp: 41,
                 stats: new ushort[] { 21, 22, 23, 24, 25 }))!;
@@ -264,7 +264,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void BoxSizedBlockParsesWithoutBattleStats()
         {
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
 
             var mon = parser.Parse(Build(0x33334444, partySized: false))!;
 
@@ -278,7 +278,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void CorruptedBytesAreReportedRatherThanReturnedAsData()
         {
-            var parser = new HgssPokemonParser(MetadataFor(Cyndaquil));
+            var parser = new Gen4PokemonParser(MetadataFor(Cyndaquil));
             byte[] raw = Build(0x1111AAAA);
             raw[0x21] ^= 0xFF;   // flip a byte inside the encrypted blocks
 
@@ -293,7 +293,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(494)]
         public void OutOfRangeSpeciesWithValidChecksumIsCorrupt(int species)
         {
-            var parser = new HgssPokemonParser(MetadataFor());
+            var parser = new Gen4PokemonParser(MetadataFor());
 
             var mon = parser.Parse(Build(0x22225555, species: (ushort)species))!;
 

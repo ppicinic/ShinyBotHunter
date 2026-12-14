@@ -2,9 +2,9 @@
 
 namespace ShinyBotHunter.Games
 {
-    public class HgssBattlePokemonParser : IBattlePokemonParser
+    public class Gen4BattlePokemonParser : IBattlePokemonParser
     {
-        public HgssBattlePokemonParser() 
+        public Gen4BattlePokemonParser() 
         {
         }
 

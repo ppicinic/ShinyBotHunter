@@ -10,8 +10,6 @@ ShinyBotHunter/BotEvents/RsPickupTakeEvent.cs
 ShinyBotHunter/Milestones/HgssRates.cs
 ShinyBotHunter/Milestones/RsRates.cs
 ShinyBotHunter/Pokemon/Gen3PokemonParser.cs
-ShinyBotHunter/Pokemon/HgssPokemonParser.cs
-ShinyBotHunter/Service/BattlePokemonParser/HgssBattlePokemonParser.cs
 ShinyBotHunter/Service/DpptSaveFile.cs
 ShinyBotHunter/Service/Gen3SaveFile.cs
 ShinyBotHunter/Service/Pointers/HgssPointerService.cs

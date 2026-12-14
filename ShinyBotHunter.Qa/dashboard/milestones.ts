@@ -431,7 +431,7 @@ const ANCHOR_ADDR = 0x21d4158
 const LIVE_CLOCK = 0x021d1058
 // RoamerSaveData.repelSteps: the roamer section + 0x65, save data [[anchor] + 0x0C] + 0x6919 (research R4).
 const REPEL_OFFSET = 0x6919
-// The party extension (battle stats), encrypted with the PID as seed: level at + 4, current HP at + 6 (HgssPokemonParser).
+// The party extension (battle stats), encrypted with the PID as seed: level at + 4, current HP at + 6 (Gen4PokemonParser).
 const EXTENSION = 0x88
 const BLOCK_B = 32
 
