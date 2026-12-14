@@ -132,7 +132,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree; the measuring script of T0. No package, interface, project or config key.
+Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -140,3 +140,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: the plan session's review of `eb979aad`: yes to the shape and order; its conditions on the R19 relabel, the reviewer checks for renamed keys and stored documents, the T16 and T17 plan contents, the EF fallback, three added scenarios and the gap list written in. T19 held for the owner.
 - 2026-12-14: T6 (U8) moved behind T10, found at planning: before `IBot` sits in `Games/` the move would add a legacy line. A comment that moves with its method moves its R17 count by a named hand edit, sum unchanged.
 - 2026-12-14: U3 folded into T8, with the `GraphService` and `BoulderData` move, found at planning: alone it adds four legacy lines.
+- 2026-12-14: T0 done: `Measures_ArePrinted` prints the ten measures, run with `dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"`; the numbers before Phase 4 are in the plan.
