@@ -1,7 +1,5 @@
 R19 Gen3PokemonParser -> PokemonMetadata
 R19 Gen3PokemonParser -> PokemonMetadataService
-R19 HgssPokemonParser -> PokemonMetadata
-R19 HgssPokemonParser -> PokemonMetadataService
 R19 MongoHuntPlanDao -> Plan
 R19 legacy AdminController -> ApplicationSettings
 R19 legacy BattleOrchestratorEvent -> ApplicationSettings
@@ -176,9 +174,6 @@ R19 legacy GameState -> BotService
 R19 legacy GameState -> IBot
 R19 legacy HeadbuttEncounterEvent -> HgssPointerService
 R19 legacy HeadbuttEncounterEvent -> IBot
-R19 legacy HgssBattlePokemonParser -> BattlePokemon
-R19 legacy HgssBattlePokemonParser -> IBattlePokemonParser
-R19 legacy HgssBattlePokemonParser -> PokemonData
 R19 legacy HgssEasyChatInput -> HgssPointerService
 R19 legacy HgssEggHatch -> HgssPointerService
 R19 legacy HgssEggHatch -> IBot
@@ -192,7 +187,6 @@ R19 legacy HgssPrimoEggEvent -> BotService
 R19 legacy HgssPrimoEggEvent -> HgssPointerService
 R19 legacy HgssPrimoEggEvent -> IBot
 R19 legacy HgssPrimoEggEvent -> PokemonStateReader
-R19 legacy HgssProfile -> HgssBattlePokemonParser
 R19 legacy HgssProfile -> HgssPointerService
 R19 legacy HgssProfile -> IPointerService
 R19 legacy HgssProfile -> PokemonStateReader
