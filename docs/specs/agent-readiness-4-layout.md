@@ -60,7 +60,7 @@ The reviewer runs those two checks from the diff and does not need a build. The 
   - (d) on the tip, what remains in `R19.txt` and `R11.txt` is U9's references only, and the count is written into the plan beside the plan's 7.
 - **`R11.txt`, `R12.txt`** are type pairs without paths and do not change on a move. A reference from shared code to a flavor type that was an `R19 legacy` line becomes visible to R11 when the flavor type lands in `Games/<flavor>/`; it is added to `R11.txt` under the same rule as above (same pair, named in the plan comment), and belongs to U9.
 - **`R13.txt`** lists paths of flavor-named files outside `Games/<flavor>/`. Lines go as files move; it is empty after 4.5.
-- **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split moves comment lines from one key to new keys; the sum may not rise.
+- **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split, or a method that moves to another file with its comment, moves comment lines from one key to another: the receiving key is raised by hand by exactly the lines that left the other key, the plan comment names both, and the reviewer checks that the sum did not rise.
 - **`Scripts/warning-baseline.json`** keys R1, R2 and R5 by file path. A moved file's key is renamed by hand with its count unchanged; `-UpdateBaseline` cannot do that, since to it the new path is a file with a limit of 0. The plan comment lists each renamed key, and the reviewer checks from the diff that each renamed key carries the same count and that no other count changed.
 - **Stored documents (T5, T9c, T12).** The plan comment lists every moved or split document type, and the reviewer checks from the diff that each class's simple name is unchanged.
 - **IDE0130** (namespace matches folder) is at 0 and stays there; it is what proves commit 2 is complete.
@@ -77,7 +77,7 @@ In merge order. "Par" marks a task that may run beside the one above it.
 | T3 | U2: `RouteSearch` takes its two addresses and the hold macro | L1 | none | Behaviour-neutral, but on the navigation path: in the tip QA |
 | T4 | U4: three pure functions onto `MilestoneRows` | L1 | none | 9 files |
 | T5 | U5: the three starter state classes to `Persistence/MongoDb/` | L1 | none | Stored documents: class names unchanged, checked in review |
-| T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | none | On the RS battle and HGSS return paths: in the tip QA |
+| T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | T10 | On the RS battle and HGSS return paths: in the tip QA. After T10, not before: `PressConfirmedAsync` takes its private `PressAsync` along, which uses `IBot`, and until `IBot` is in `Games/` that would be a new `R19 legacy GameStateWait -> IBot` line. It closes no line today; it prevents two R10 lines when the flavors move |
 | T7 | 4.2: the bottom of the order | L2 | T1 to T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member |
 | T8 | 4.8: `Generators/` | L8 | T7 | After T7 because `GraphService` and `BoulderData` leave `Scripts/Maps/` there |
 | T9a to T9f | 4.3: one PR per target folder: `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/`, `Dashboard/` | L3 | T7, T5 | The splits of `BotDtos.cs`, `IElectronClient.cs`, `PhaseInfoService.cs` and `PokemonStateReader.cs` are in the PR of the folder that receives the split-off types |
@@ -138,3 +138,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 
 - 2026-12-14: first draft, after Phase 2 merged to `main` in PR 1042.
 - 2026-12-14: the plan session's review of `eb979aad`: yes to the shape and order; its conditions on the R19 relabel, the reviewer checks for renamed keys and stored documents, the T16 and T17 plan contents, the EF fallback, three added scenarios and the gap list written in. T19 held for the owner.
+- 2026-12-14: T6 (U8) moved behind T10, found at planning: before `IBot` sits in `Games/` the move would add a legacy line. A comment that moves with its method moves its R17 count by a named hand edit, sum unchanged.
