@@ -1,6 +1,5 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Persistence.MongoDb

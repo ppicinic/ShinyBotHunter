@@ -1,4 +1,3 @@
-R19 BaseGameState -> ShinyStarterGameState
 R19 GameProfile -> GameState
 R19 GameProfile -> IBotEvent
 R19 GameProfile -> StarterHuntConfig
