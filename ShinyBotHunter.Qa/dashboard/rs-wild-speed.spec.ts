@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, shotAll, step } from './driver'
+import { backendLog, settings, shotAll, step } from './driver'
 import {
   ADVANCE, battles, cancelEventAndBot, checkFlee, CONFIRM, ENCOUNTER, failOnStop, fps, installPristine, launchRs, type Mode, OVER,
   parseEncounter, psqlRows, removeCheats, RUN_FROM, seekBound, seekOf, SPIN_LINE, startWild, teardown, TO_RUN
 } from './rs-wild'
-import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 // Each mode hunts this long by the wall clock. The first encounter of a mode is left out, since it follows the launch and

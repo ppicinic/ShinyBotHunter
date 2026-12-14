@@ -3,11 +3,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, readU32, repoDir, runDir, sha256, shotAll,
-  sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, emuHawkRunning, launchDashboard, psql, readU32, runDir, settings, sha256,
+  shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, stageCopy, teardown } from './milestones'
-import { ACTION, psql, readTile, SAVED } from './static'
+import { ACTION, readTile, SAVED } from './static'
 
 // A throwaway HeartGold copy under its own handle (plan approval on #705, answer 3), staged here and removed by the teardown,
 // with hgss.qa-primo-outside: made by the orchestrator from hgss.qa-route32, Violet City (game map 73) at (469, 258), five
@@ -27,23 +27,6 @@ const CYCLE_BUDGET = 20 * MINUTE
 const failures = (): string[] => backendLines(/\[BotService\] Event '.*' crashed|stalled|stopped at/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
-// --- Postgres: the connection from the backend's user secrets, then appsettings.json; never logged ---
-function pgEnv(): NodeJS.ProcessEnv {
-  const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
-  const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
-  const key = 'ConnectionStrings:DefaultConnection'
-  const secret = secrets.split(/\r?\n/).find((l) => l.startsWith(`${key} = `))
-  const json = appsettings.match(/"DefaultConnection"\s*:\s*"([^"]+)"/)
-  const conn = secret ? secret.slice(key.length + 3).trim() : json?.[1]
-  if (!conn) throw new Error(`no ${key} in the backend user secrets or appsettings.json`)
-  const parts = Object.fromEntries(conn.split(';').filter((p) => p.includes('='))
-    .map((p) => [p.slice(0, p.indexOf('=')).trim().toLowerCase(), p.slice(p.indexOf('=') + 1).trim()]))
-  return {
-    ...process.env, PGTZ: 'UTC', PGHOST: parts.host ?? parts.server, PGPORT: parts.port ?? '5432', PGDATABASE: parts.database,
-    PGUSER: parts.username ?? parts['user id'], PGPASSWORD: parts.password
-  }
-}
-
 test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at Primo, two full not-shiny cycles, every gate, back on Primo\'s tile each time', async () => {
   test.setTimeout(55 * MINUTE)
   let backend: ChildProcess | null = null
@@ -51,7 +34,7 @@ test('Static Encounter Slugma (Primo\'s egg) through the dashboard: one save at 
   // Before the try, so the finally block never closes an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   assertLocalStores()
-  const pg = pgEnv()
+  const { pg } = settings()
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })

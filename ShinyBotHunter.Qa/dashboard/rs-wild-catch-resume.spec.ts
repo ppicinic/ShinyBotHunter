@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, dashboardState, readMemory, runMacro, shotAll, sleep, step } from './driver'
+import { backendEntries, backendLog, dashboardState, readMemory, runMacro, settings, shotAll, sleep, step } from './driver'
 import { partyCount, partySlot } from './jirachi-seed'
 import {
   ARM_AT, armAndWaitOnShiny, assertUnarmed, cancelBot, cancelEventAndBot, caughtCount, failOnStop, fieldBattleBit,
@@ -9,7 +9,7 @@ import {
   SPIN_LINE, startWild, teardown, throwBall, withCrashText
 } from './rs-wild'
 import { DISCORD_READY, discordMessages } from './rs-training'
-import { CRASHED, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { CRASHED, hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 const MENU = process.env.QA_START_MENU ?? 'closed'
@@ -57,7 +57,7 @@ async function menuPress(name: string, macro: string, gate: (r: MenuRead) => boo
   }
 }
 
-async function parkWithMenuOpen(card: Locator, mongoUri: string, caughtBefore: number, runStart: string): Promise<void> {
+async function parkWithMenuOpen(card: Locator, caughtBefore: number, runStart: string): Promise<void> {
   await menuPress('Start, the start menu', 'H.Start.2', (r) => r.lock === 0 && r.menu === -1, menuOpen)
   const open = await menuRead()
   const startMenuLines = backendLog().filter((l) => /\[StartMenu\]/.test(l)).length
@@ -83,7 +83,7 @@ async function parkWithMenuOpen(card: Locator, mongoUri: string, caughtBefore: n
   step(`the parked read: ${show(parked)}`)
   expect(show(parked), 'no press by the bot: the start menu read equals the one with the menu just open').toBe(show(open))
   expect(log.filter((l) => /\[StartMenu\]/.test(l)).length, 'no press by the bot: a [StartMenu] line').toBe(startMenuLines)
-  expect(caughtCount(mongoUri, ROM), 'no new CaughtPokemon document yet').toBe(caughtBefore)
+  expect(caughtCount(ROM), 'no new CaughtPokemon document yet').toBe(caughtBefore)
   expect(shinyRows(runStart), 'the encounter\'s own row alone').toBe(1)
   expect(log.some((l) => DISCORD_READY.test(l)), 'the backend is logged into Discord').toBe(true)
   await expect.poll(async () => (await discordMessages(since, `${ROM}: the save after the catch stopped`)).length,
@@ -97,13 +97,12 @@ test(`RS Wild Encounter catch and Resume${MENU === 'open' ? ', start menu open' 
   expect(['closed', 'open'], 'QA_START_MENU must be closed or open').toContain(MENU)
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { mongoUri } = settings()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
   step('SA-Wild.SaveRAM and .bak restored from the pristine copy before the run')
   try {
-    const caughtBefore = caughtCount(mongoUri, ROM)
+    const caughtBefore = caughtCount(ROM)
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
@@ -136,7 +135,7 @@ test(`RS Wild Encounter catch and Resume${MENU === 'open' ? ', start menu open' 
 
     // 4. Resume: the action's Run beside its "Resume" label. With QA_START_MENU=open, first the park with the menu open.
     if (MENU === 'open') {
-      await parkWithMenuOpen(card, mongoUri, caughtBefore, runStart)
+      await parkWithMenuOpen(card, caughtBefore, runStart)
       await shotAll('03b-parked-menu-closed', pages)
     }
     const seeksBefore = await resumeAndSave(card)
@@ -161,7 +160,7 @@ test(`RS Wild Encounter catch and Resume${MENU === 'open' ? ', start menu open' 
     await shotAll('04-resumed', pages)
 
     // 6. "one new CaughtPokemon with personality value CD631295". The insert is queued, so poll.
-    await expect.poll(() => caughtCount(mongoUri, ROM),
+    await expect.poll(() => caughtCount(ROM),
       { message: `"one new CaughtPokemon with personality value ${SHINY_PV}"`, timeout: MINUTE, intervals: [2000] }).toBe(caughtBefore + 1)
     step('one new CaughtPokemon document')
     if (MENU === 'open') expect(shinyRows(runStart), 'one encounters row with the catch\'s PID').toBe(1)

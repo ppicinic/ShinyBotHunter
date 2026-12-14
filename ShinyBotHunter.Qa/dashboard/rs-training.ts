@@ -6,13 +6,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, clearMacro, dashboardState, readMemory, repoDir, runMacro, shotAll, sleep, step, waitForLine } from './driver'
+import { backendEntries, backendLog, clearMacro, dashboardState, discordGet, readMemory, repoDir, runMacro, settings, shotAll, sleep, step, waitForLine } from './driver'
 import {
   ADVANCE, cancelBot, cancelEventAndBot, CONFIRM, ENCOUNTER, flashUnchanged, installPristine, launchRs, LOCK,
   OVER, PARTY, PARTY_COUNT, parseEncounter, psqlRows, readBattleBit, readTile, readU32, readU8, removeCheats, ROMS, ROUTE101, type Save,
   SLOT_SIZE, startWild, STOPPED, teardown, TO_RUN, type Tile, writeBytes
 } from './rs-wild'
-import { crashLine, hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { crashLine, hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 // --- the party record: pret include/pokemon.h (struct Pokemon, 100 bytes) and src/pokemon_2.c (GetSubstruct) ---------
 
@@ -372,13 +372,6 @@ export async function waitComplete(expectedStop: RegExp | undefined, ms: number)
 
 // --- Discord: the operator answers the new-move prompts, as in the HGSS scenarios -----------------------------------
 
-/** One GET of Discord's REST API with the bot token, read once by the caller and never logged. */
-async function discordGet(token: string, route: string): Promise<any> {
-  const res = await fetch(`https://discord.com/api/v10/${route}`, { headers: { Authorization: `Bot ${token}` } })
-  if (!res.ok) throw new Error(`Discord GET ${route.split('?')[0]}: HTTP ${res.status}`)
-  return res.json()
-}
-
 // ApplicationSettings:DiscordNewMoveChannelId, from appsettings.json: the user secrets do not set it (read 2026-11-17), and
 // settings() does not return it. As text: the id is above Number.MAX_SAFE_INTEGER.
 const newMoveChannel = (): string =>
@@ -399,8 +392,7 @@ export async function discordMode(): Promise<boolean> {
 
 /** The messages in ShinyLogChannel since `sinceIso` whose text contains `text` (the trainer stop's message). */
 export async function discordMessages(sinceIso: string, text: string): Promise<string[]> {
-  const { discordToken, channel } = settings()
-  const messages = (await discordGet(discordToken, `channels/${channel}/messages?limit=50`)) as DiscordMessage[]
+  const messages = (await discordGet(`channels/${settings().channel}/messages?limit=50`)) as DiscordMessage[]
   const found = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso)).map((m) => m.content ?? '').filter((c) => c.includes(text))
   step(`Discord: ${found.length} messages since ${sinceIso} containing "${text}": ${JSON.stringify(found)}`)
   return found
@@ -444,13 +436,12 @@ export async function answerPrompt(run: Run, expected: Prompt): Promise<string> 
   // The prompt's message: newer than the Run click (an earlier run's missed prompt keeps its buttons), with its title and
   // the buttons still on it (an answered one has none). The bot logs the asking line before it posts the message.
   const channel = newMoveChannel()
-  const { discordToken } = settings()
   const title = `${name} - New Move`
   let message: DiscordMessage | undefined
   const deadline = Date.now() + MINUTE
   while (!message) {
     if (Date.now() > deadline) throw new Error(`${criterion}: no "${title}" message with its buttons in the new-move channel within 60 s`)
-    const messages = (await discordGet(discordToken, `channels/${channel}/messages?limit=10`)) as DiscordMessage[]
+    const messages = (await discordGet(`channels/${channel}/messages?limit=10`)) as DiscordMessage[]
     message = messages.find((m) => Date.parse(m.timestamp) > Date.parse(run.runStart) && m.embeds?.[0]?.title === title &&
       (m.components ?? []).some((r) => r.components.some((b) => b.custom_id === 'do_not_learn')))
     if (!message) await sleep(2000)
@@ -472,7 +463,7 @@ export async function answerPrompt(run: Run, expected: Prompt): Promise<string> 
   let read = ''
   const readDeadline = Date.now() + MINUTE
   while (read !== description && Date.now() < readDeadline) {
-    read = ((await discordGet(discordToken, `channels/${channel}/messages/${message.id}`)) as DiscordMessage).embeds?.[0]?.description ?? ''
+    read = ((await discordGet(`channels/${channel}/messages/${message.id}`)) as DiscordMessage).embeds?.[0]?.description ?? ''
     if (read !== description) await sleep(2000)
   }
   step(`Discord: the "${title}" message reads "${read}"`)
