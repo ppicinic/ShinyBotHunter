@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Tests
 {

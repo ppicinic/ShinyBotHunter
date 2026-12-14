@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using System.Threading.Channels;

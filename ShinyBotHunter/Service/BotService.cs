@@ -5,6 +5,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
@@ -13,7 +14,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Service
 {

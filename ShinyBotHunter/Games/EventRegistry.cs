@@ -1,4 +1,4 @@
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games

@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 using MongoDB.Driver;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using System.Diagnostics;
 using System.Text.Json;

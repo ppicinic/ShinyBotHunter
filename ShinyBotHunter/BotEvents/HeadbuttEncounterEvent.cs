@@ -1,7 +1,7 @@
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.BotEvents
 {

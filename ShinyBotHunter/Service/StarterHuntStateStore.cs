@@ -1,6 +1,6 @@
 ﻿using MongoDB.Driver;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 
 namespace ShinyBotHunter.Service

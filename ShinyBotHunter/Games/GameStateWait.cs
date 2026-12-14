@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using ShinyBotHunter.Util;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Games
 {

@@ -1,5 +1,5 @@
 using System.Text;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Service
 {

@@ -1,5 +1,5 @@
 ﻿using PKHeX.Core;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Service
 {

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
 {

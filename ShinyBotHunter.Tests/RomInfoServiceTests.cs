@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Tests
 {

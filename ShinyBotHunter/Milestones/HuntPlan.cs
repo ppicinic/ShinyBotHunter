@@ -1,5 +1,5 @@
 using MongoDB.Bson.Serialization.Attributes;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones

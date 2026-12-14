@@ -478,7 +478,7 @@ export interface EmulatorState {
   gameFlavor: GameFlavor
 }
 
-// Matches C# GameFlavor enum in Macro/GameFlavor.cs
+// Matches C# GameFlavor enum in GameIdentity/GameFlavor.cs
 export type GameFlavor = 'HGSS' | 'RS' | 'DP' | 'Pt'
 
 // Bot dashboard state returned by GET /api/bot/getDashboardState,

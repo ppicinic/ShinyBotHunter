@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games.Dppt;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;

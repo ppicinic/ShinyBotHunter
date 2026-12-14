@@ -1,7 +1,6 @@
 using Discord;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Service
 {
@@ -35,7 +34,7 @@ namespace ShinyBotHunter.Service
             eb.WithColor(Color.Gold);
             eb.WithThumbnailUrl(attachment);
             eb.WithTitle($":sparkles: Shiny {pokemon.Name} {verb}! :sparkles:");
-            eb.AddField("Nature", Constant.NATURE_NAMES[pokemon.Nature]);
+            eb.AddField("Nature", PokemonData.NATURE_NAMES[pokemon.Nature]);
             eb.AddField("Shiny Value", pokemon.ShinyValue);
             eb.AddField($"IVs ({ivSum})", $"```╔═══╤═══╤═══╤═══╤═══╤═══╗\r\n║HP │ATK│DEF│SPA│SPD│SPE║\r\n╠═══╪═══╪═══╪═══╪═══╪═══╣\r\n║{PadIv(pokemon.IVHp)} │{PadIv(pokemon.IVAtk)} │{PadIv(pokemon.IVDef)} │{PadIv(pokemon.IVSpAtk)} │{PadIv(pokemon.IVSpDef)} │{PadIv(pokemon.IVSpe)} ║\r\n╚═══╧═══╧═══╧═══╧═══╧═══╝```");
 

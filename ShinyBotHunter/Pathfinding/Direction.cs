@@ -1,4 +1,4 @@
-namespace ShinyBotHunter.Games
+namespace ShinyBotHunter.Pathfinding
 {
     public enum Direction
     {

@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Options;
-using ShinyBotHunter.Context;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;

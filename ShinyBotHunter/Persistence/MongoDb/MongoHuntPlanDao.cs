@@ -1,5 +1,5 @@
 using MongoDB.Driver;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Persistence.MongoDb

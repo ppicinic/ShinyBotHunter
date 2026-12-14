@@ -72,6 +72,11 @@ Pairs added under condition (e). Empty on the tip.
 
 | Pair | Added by | Removed by |
 |---|---|---|
+| `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
+| `BotService -> RomInfoService` | T7 (#1054) | T14 |
+| `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
+| `GameFilter -> RomInfo` | T7 (#1054) | T14 |
+| `PhaseInfoService -> RomVersion` | T7 (#1054) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
 
 ## Tasks
 
@@ -141,7 +146,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 
 ## Added
 
-Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054). Expected: the folders `Pokedex/`, `Dashboard/`, `BotControl/`, `Generators/`, `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/`, `BotEvents/Plans/`, each from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -153,3 +158,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: condition (e) added by the plan session's ruling, found at planning of T7: a reference inside one legacy folder becomes a visible legacy line when one end moves out; the running table "Legacy lines made visible" added.
 - 2026-12-14: the owner's ruling on T19, relayed by the plan session: "allow the four lines, count can rise". T19 goes ahead with one provenance line per address; R17 rises by exactly four when it lands. He did not object to the R11 relabel reading or to condition (e).
 - 2026-12-14: two findings from T8's planning, ruled by the plan session. `Generators/` is exempt from R13 by name, as its own commit in T8's PR; the four generator lines leave `R13.txt` there, and L5 stands. The root files get the ranks the plan's order table states in words, in T15b after T14; the outcome "R19 holds no legacy line" stands and is reached by that task.
+- 2026-12-14: T7 (#1054) entered the five pairs its move of `RomInfo.cs` and `RomInfoService.cs` out of `Service/` made visible in "Legacy lines made visible".

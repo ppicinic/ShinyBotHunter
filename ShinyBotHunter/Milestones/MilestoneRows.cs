@@ -1,4 +1,4 @@
-using ShinyBotHunter.Games;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
 

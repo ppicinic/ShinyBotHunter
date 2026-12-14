@@ -1,10 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.GameIdentity
 {
     // Identity comes from the header alone, never the filename or a known-good hash: dumps that work vary in
     // secure-area handling and header patches without the game code differing.

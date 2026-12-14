@@ -1,4 +1,6 @@
-﻿namespace ShinyBotHunter.Macro
+﻿using ShinyBotHunter.GameIdentity;
+
+namespace ShinyBotHunter.Macro
 {
     public class IntermediateMacroDefinition
     {

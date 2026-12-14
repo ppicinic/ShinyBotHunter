@@ -1,8 +1,6 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Util;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO.Compression;

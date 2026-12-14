@@ -1,7 +1,7 @@
 ﻿using Microsoft.ClearScript;
 using Microsoft.ClearScript.V8;
 using Newtonsoft.Json;
-using ShinyBotHunter.Util;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Service
 {
@@ -144,7 +144,7 @@ namespace ShinyBotHunter.Service
                             attackerOpts = new
                             {
                                 level = attacker.Level,
-                                nature = Constant.NATURE_NAMES[attacker.Pokemon.Nature],
+                                nature = PokemonData.NATURE_NAMES[attacker.Pokemon.Nature],
                                 ivs = new
                                 {
                                     hp = attacker.Pokemon.IVHp,

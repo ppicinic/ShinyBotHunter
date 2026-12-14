@@ -2,9 +2,7 @@
 using MongoDB.Driver;
 using ShinyBotHunter.Bot;
 using ShinyBotHunter.BotEvents.Factories;
-using ShinyBotHunter.Context;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;

@@ -1,7 +1,4 @@
-using ShinyBotHunter.Context;
-using ShinyBotHunter.Macro;
-
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.GameIdentity
 {
     public enum RevisionSupport
     {
