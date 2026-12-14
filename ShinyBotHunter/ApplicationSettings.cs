@@ -7,7 +7,7 @@
 
         public int MaxEmulatorsFor(string console)
         {
-            if (!MaxEmulators.TryGetValue(console.ToString(), out int value))
+            if (!MaxEmulators.TryGetValue(console, out int value))
                 throw new InvalidOperationException(
                     $"appsettings has no MaxEmulators entry for console '{console}'.");
             return value;
