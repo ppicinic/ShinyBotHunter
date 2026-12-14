@@ -204,6 +204,13 @@ namespace ShinyBotHunter.BotEvents
             catch (GameStateTimeoutException ex)
             {
                 // Its message already names what was awaited and the state that stayed.
+                if (state.TargetPokemon is not null)
+                {
+                    bot.ClearMacro();
+                    logger.LogWarning(ex, "[Static] parked: {Stop}", ex.Message);
+                    state.SwapState(EventState.Waiting);
+                    return ex.Message;
+                }
                 return Stop(state, bot, ex.Message, logger);
             }
         }
@@ -403,11 +410,21 @@ namespace ShinyBotHunter.BotEvents
             Func<PersistPokemonData, Task> addCaught,
             TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
-            var (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, logger, CancellationToken.None);
+            string? stop;
+            Exception? transport = null;
+            try
+            {
+                (_, stop) = await HgssStaticStart.SaveAsync(bot, a, stale, writeStale, logger, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                transport = ex;
+                stop = $"The emulator did not answer during the save ({ex.GetType().Name}: {ex.Message}).";
+            }
             if (stop is not null)
             {
                 bot.ClearMacro();
-                logger.LogWarning("[Static] parked: {Stop}", stop);
+                logger.LogWarning(transport, "[Static] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
                 return stop;
             }
