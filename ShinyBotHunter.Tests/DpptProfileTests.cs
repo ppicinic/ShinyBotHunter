@@ -5,7 +5,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Pokemon;
 using System.Text.Json;
 
 namespace ShinyBotHunter.Tests

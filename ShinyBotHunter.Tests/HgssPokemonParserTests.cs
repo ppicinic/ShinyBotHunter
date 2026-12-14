@@ -1,5 +1,5 @@
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.Tests
 {

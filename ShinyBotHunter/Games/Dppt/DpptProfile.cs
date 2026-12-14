@@ -1,7 +1,6 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games.Dppt
 {

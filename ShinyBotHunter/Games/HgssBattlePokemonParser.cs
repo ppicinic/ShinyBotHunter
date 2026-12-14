@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Service.BattlePokemonParser
+namespace ShinyBotHunter.Games
 {
     public class HgssBattlePokemonParser : IBattlePokemonParser
     {
