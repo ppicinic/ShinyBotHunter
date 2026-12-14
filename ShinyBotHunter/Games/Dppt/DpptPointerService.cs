@@ -65,10 +65,10 @@ namespace ShinyBotHunter.Games.Dppt
         // Position y as 16.16, for the M action; no symbol; root; observed Diamond and Platinum
         public uint RunWatchY { get; private init; }
 
-        // The field system FS: + 0x00 the app slots, + 0x10 the field task; no symbol; static pointer
+        // The field system FS: + 0x00 app slots, + 0x10 field task; no symbol; static pointer; Pearl read the same
         public uint FieldSystem { get; private init; }
 
-        // 1 while the field map runs, from FS; no symbol; offset
+        // 1 while the field map runs, from FS; no symbol; offset; observed Diamond and Platinum
         public int MapRunningOffset { get; private init; }
 
         // The battle app's overlay id, at app + 0x0C; no symbol; value

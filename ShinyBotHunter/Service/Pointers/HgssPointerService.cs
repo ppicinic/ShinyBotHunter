@@ -375,7 +375,7 @@ namespace ShinyBotHunter.Service.Pointers
         // TouchSaveAppData *, save app block (task + 0x10); observed once, HeartGold only; QA: hgss-static-anchor-walk
         public int SaveAppDataOffset => 0x10;
 
-        // TouchSaveAppData.state (block + 0x0C); observed once, HeartGold only; QA: hgss-static-anchor-walk
+        // TouchSaveAppData.state (block + 0x0C); observed in one session, HeartGold only; QA: hgss-static-anchor-walk
         public int SaveAppStateOffset => 0x0C;
 
         // TouchSaveAppData.state at the save question, Yes/No up; observed HeartGold only; QA: hgss-static-anchor-walk
