@@ -138,7 +138,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else if (walked == SegmentOutcome.Completed)
             {
-                ClearNavigation(state, "arrived at pokemon center", logger);
+                OrchestratorEvent.ClearNavigation(state, "arrived at pokemon center", logger);
                 state.SwapState(EventState.HealAtPokemonCenter);
             }
         }
@@ -294,7 +294,7 @@ namespace ShinyBotHunter.BotEvents
                 // A zero-length route would fail or give an empty macro.
                 if (mapId == state.StartMapId && x == state.StartX && y == state.StartY)
                 {
-                    FinishReturn(state, "already at start", logger);
+                    OrchestratorEvent.FinishReturn(state, "already at start", logger);
                     return;
                 }
 
@@ -325,31 +325,8 @@ namespace ShinyBotHunter.BotEvents
             }
             else if (walked == SegmentOutcome.Completed)
             {
-                FinishReturn(state, "arrived back at start", logger);
+                OrchestratorEvent.FinishReturn(state, "arrived back at start", logger);
             }
-        }
-
-        // A run whose end condition is met finishes here, not where noticed, so the next event starts on the same tile.
-        internal static void FinishReturn(GameState state, string reason, ILogger logger)
-        {
-            ClearNavigation(state, reason, logger);
-            if (state.CompleteAfterReturn)
-            {
-                state.CompleteAfterReturn = false;
-                state.SwapState(EventState.Complete);
-            }
-            else
-            {
-                state.SwapState(EventState.DecideOverworldAction);
-            }
-        }
-
-        private static void ClearNavigation(GameState state, string reason, ILogger logger)
-        {
-            int segments = state.NavigationPath is null ? 0 : state.NavigationPath.Count - 1;
-            logger.LogInformation("[Navigator] Clearing navigation path ({Reason}) at segment {Index}/{Segments}", reason, state.NavigationPathIndex, segments);
-            state.NavigationPath = null;
-            state.NavigationPathIndex = 0;
         }
 
         // A battle mid-segment leaves NavigationPathIndex on that segment, so its A* is recomputed on resume.
@@ -517,7 +494,7 @@ namespace ShinyBotHunter.BotEvents
             (int x, int y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
             string sentence = $"A trainer battle started on {state.Bot.Profile.Maps!.GetMapLookup(mapId).InternalName}.";
             logger.LogWarning("[Navigator] stopped: {Sentence} ({X}, {Y}), {Seen}", sentence, x, y, seen);
-            ClearNavigation(state, "a trainer's challenge", logger);
+            OrchestratorEvent.ClearNavigation(state, "a trainer's challenge", logger);
             state.StoppedForTrainer = true;
             state.State.Push(EventState.Waiting);
             try

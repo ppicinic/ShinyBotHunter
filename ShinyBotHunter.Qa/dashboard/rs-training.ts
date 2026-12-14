@@ -158,7 +158,7 @@ export async function readParty(): Promise<Mon[]> {
 
 // --- log patterns: each matches one Console.WriteLine; the comment names the PR or the task that added it ------------
 
-// RsBattleEvent.PressConfirmedAsync (T1a, #446): every gated press of the training rules, T2's switch presses included.
+// GameStateWait.PressConfirmedAsync (T1a, #446): every gated press of the training rules, T2's switch presses included.
 // Its `what` is e.g. `BattleConfirm on FIGHT`, `Down on the move list 0 -> 2`, `BattleConfirm on move 1`,
 // `level-up box page 1 for slot 0: BattleConfirm`, `B at Delete a move?`, `BattleConfirm (Yes) at Delete a move?`,
 // `BattleConfirm (Yes) at Stop learning?`, `Down on the forget-a-move screen 0 -> 1`, `BattleConfirm on forget slot 1`;
@@ -203,7 +203,7 @@ export const NAV_STOPPED = /\[Navigator\] stopped: (.*)$/
 export const NURSE_PRESS = /\[Navigator\] nurse: (\w+) at (\(f \d+: .*?\)), confirmed by (\(f \d+: .*?\)) after (\d+) frames\s*$/
 export const NURSE_DONE = /\[Navigator\] nurse: (\d+) presses, (\d+) frames\s*$/
 export const NURSE_HP = /\[Navigator\] nurse: party HP (.*) \(full\)\s*$/
-// NavigatorEvent.ClearNavigation, through FinishReturn (N4a, #449).
+// OrchestratorEvent.ClearNavigation, through FinishReturn (N4a, #449).
 export const CLEARING = /\[Navigator\] Clearing navigation path \((arrived back at start|already at start)\) at segment/
 
 // OrchestratorEvent: each state on top, and Resume after a trainer stop that found the field not free (N5, #439).
@@ -225,7 +225,7 @@ export const DISCORD_OUT = /Discord is not logged in; (.+) will not learn (.+)\.
 
 // --- the press count -------------------------------------------------------------------------------------------
 
-// BattleCursorToRun's steps, as RsBattleEvent.PressAsync counts a macro.
+// BattleCursorToRun's steps, as GameStateWait.PressAsync counts a macro.
 const CURSOR_TO_RUN_STEPS = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'Macro', 'Configs', 'RS', 'battle_cursor_to_run.yaml'), 'utf8')
   .split(/\r?\n/).filter((l) => /^\s+- /.test(l)).length
 

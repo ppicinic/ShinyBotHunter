@@ -169,7 +169,7 @@ namespace ShinyBotHunter.BotEvents
             }
             else
             {
-                NavigatorEvent.FinishReturn(state, route.Segments.Count == 0 ? "already at start" : "arrived back at start", logger);
+                OrchestratorEvent.FinishReturn(state, route.Segments.Count == 0 ? "already at start" : "arrived back at start", logger);
             }
             return null;
         }
