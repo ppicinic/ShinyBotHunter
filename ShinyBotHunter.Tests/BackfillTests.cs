@@ -3,7 +3,6 @@ using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {

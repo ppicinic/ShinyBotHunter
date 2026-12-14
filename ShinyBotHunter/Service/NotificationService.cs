@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 
 namespace ShinyBotHunter.Service
