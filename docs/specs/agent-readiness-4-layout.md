@@ -98,7 +98,7 @@ In merge order. "Par" marks a task that may run beside the one above it.
 | T16 | L11a: `PokemonStateReader`'s two retry loops onto the wait primitive | L11 | T10 | Two R1 sites off the ratchet; rule 16 applies; emulator run before merge is not needed, it is in the tip QA |
 | T17 | L11b: `WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` | L11 | T11b | One R1 site (#973) |
 | T18 | L11c: the Gen 3 save gate beside `Gen3SaveFile`; the SaveRAM path rule in one place | L11 | T11b | Three callers today |
-| T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Open question 2 |
+| T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Four comment lines, by the owner's ruling |
 | T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file |
 | T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs only |
 
@@ -106,7 +106,7 @@ About 27 PRs. T1 to T6 are small and run at most two at a time, where their file
 
 **T16 and T17 change a wait (rule 16).** Each plan comment gives, before and after, the timeout, the poll interval and the number of attempts, and the stop sentence. A changed retry rate is a finding, not a detail.
 
-**T19 is held** for the owner's ruling on open question 2. It stays last and unstarted; nothing depends on it.
+**T19 goes ahead** by the owner's ruling on open question 2 (2026-12-14, his words: "allow the four lines, count can rise"). One provenance line per address, four lines: `HgssPointerService.cs` from 137 to 141 in `R17.txt` and the sum up by exactly four. A second line on any of them is not covered: the wording is cut to fit, or it goes back to the plan session. It stays last; nothing depends on it.
 
 ## QA
 
@@ -135,7 +135,7 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 ## Open questions
 
 1. **Relabelled baseline lines (answered: confirmed, with conditions (a) to (d) under "Baselines"; the plan session tells the owner the reading).** The plan says every PR "removes lines from the R19 baseline and adds none". Read literally, a `legacy` line cannot become a ranked line. This doc reads it as "no new type pair" and lets the same pair lose the word `legacy`, or move to `R11.txt`, by a named hand edit. Without that, every such reference would have to be fixed before its file moves, which pulls U9 (Phase 3 task 3.1) in front of Phase 4. For the plan session to confirm.
-2. **T19 and R17 (with the owner, through the plan session).** The four intro-gate addresses need a provenance comment once they are `HgssPointerService` members, which raises that file's R17 count by four or more lines. R17 only falls. Either the owner rules the rise, as he did for the RS tags, or T19 is dropped and the constants stay where they are. For the owner, through the plan session.
+2. **T19 and R17 (answered by the owner: "allow the four lines, count can rise"; T19 goes ahead with four lines).** The four intro-gate addresses need a provenance comment once they are `HgssPointerService` members, which raises that file's R17 count by four or more lines. R17 only falls. Either the owner rules the rise, as he did for the RS tags, or T19 is dropped and the constants stay where they are. For the owner, through the plan session.
 3. **QA spec renames (T20) and old docs (answered: confirmed).** The Implemented feature docs of Phases 1 and 2 name the old spec files. This doc treats them as history and leaves them; the guide and `qa-automation.md` are updated. For the plan session to confirm.
 
 ## Added
@@ -150,3 +150,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 - 2026-12-14: U3 folded into T8, with the `GraphService` and `BoulderData` move, found at planning: alone it adds four legacy lines.
 - 2026-12-14: T0 done: `Measures_ArePrinted` prints the ten measures, run with `dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"`; the numbers before Phase 4 are in the plan.
 - 2026-12-14: condition (e) added by the plan session's ruling, found at planning of T7: a reference inside one legacy folder becomes a visible legacy line when one end moves out; the running table "Legacy lines made visible" added.
+- 2026-12-14: the owner's ruling on T19, relayed by the plan session: "allow the four lines, count can rise". T19 goes ahead with one provenance line per address; R17 rises by exactly four when it lands. He did not object to the R11 relabel reading or to condition (e).
