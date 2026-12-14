@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { useAppContext } from '../context/AppContext'
-import * as api from '../services/apiClient'
-import type { BotDashboardState, LocationInfo } from '../types/api'
+import { useAppContext } from '../../context/AppContext'
+import * as api from '../../services/apiClient'
+import type { BotDashboardState, LocationInfo } from '../../types/api'
 
 /**
  * On-demand player-position readout for authoring navigation steps.

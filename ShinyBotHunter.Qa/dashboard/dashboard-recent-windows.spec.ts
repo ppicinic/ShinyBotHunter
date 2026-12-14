@@ -1,7 +1,7 @@
-// recent-windows (docs/specs/recent-encounter-windows.md, #764): an RS and an HGSS wild hunt at once, the default Recent
+// dashboard-recent-windows (docs/specs/recent-encounter-windows.md, #764): an RS and an HGSS wild hunt at once, the default Recent
 // Encounters window holding both game sets by the bot's running number, two named windows with one game set each, their
 // titles as Windows has them, a refused list, the titles and a moved window across a dashboard restart, and the default
-// window back once the list is empty. Run line: `npx playwright test recent-windows`.
+// window back once the list is empty. Run line: `npx playwright test dashboard-recent-windows`.
 //
 // What this relies on in the dashboard and the bot (a change there fails here naming the missing element):
 // - DashboardConfigTab.tsx: the heading `Recent Encounters Windows`; per entry an `li` with `aria-label="Window name"`, a

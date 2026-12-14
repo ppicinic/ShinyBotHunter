@@ -75,7 +75,7 @@ namespace ShinyBotHunter.Service.Pointers
         // sub0 paused (sub0 + 0x08); QA: hgss-route33
         public int PausedOffset => 0x08;
 
-        // task function, [taskman + 4]; +0x08 is its state; QA: hgss-navigate-heal-return
+        // task function, [taskman + 4]; +0x08 is its state; QA: hgss-nav-heal-return
         public int TaskFunctionOffset => 0x04;
 
         // app.ovyId, the sub-app's overlay id (app + 0x0C); QA: hgss-route33
@@ -132,75 +132,75 @@ namespace ShinyBotHunter.Service.Pointers
         // app.ovyId of the battle application (overlay 12); constant; QA: hgss-route33
         public uint BattleOverlayId => 12;
 
-        // task.env, the ScriptEnvironment under Task_RunScripts (taskman + 0x0C); observed; QA: hgss-heal-variants
+        // task.env, the ScriptEnvironment under Task_RunScripts (taskman + 0x0C); observed; QA: hgss-nav-heals
         public int ScriptEnvironmentOffset => 0x0C;
 
-        // env.check, the environment's magic (env + 0x00); observed; QA: hgss-heal-variants
+        // env.check, the environment's magic (env + 0x00); observed; QA: hgss-nav-heals
         public int ScriptEnvironmentCheckOffset => 0x00;
 
-        // env.check's value, 222271 (0x3643F); constant; observed; QA: hgss-heal-variants
+        // env.check's value, 222271 (0x3643F); constant; observed; QA: hgss-nav-heals
         public uint ScriptEnvironmentMagic => 222271;
 
-        // env.script (u16): 1 map NPC script, 2003 std_survive_poisoning (env + 0x0A); observed; QA: hgss-heal-variants
+        // env.script (u16): 1 map NPC script, 2003 std_survive_poisoning (env + 0x0A); observed; QA: hgss-nav-heals
         public int ScriptIdOffset => 0x0A;
 
-        // env.textPrinterNum (u8), printing native's slot, stale after (env + 0x05); observed; QA: hgss-heal-variants
+        // env.textPrinterNum (u8), printing native's slot, stale after (env + 0x05); observed; QA: hgss-nav-heals
         public int ScriptPrinterOffset => 0x05;
 
-        // env.ctx[0], first of 3 ScriptContext pointers, ctx[i] at + 4*i (env + 0x38); observed; QA: hgss-heal-variants
+        // env.ctx[0], first of 3 ScriptContext pointers, ctx[i] at + 4*i (env + 0x38); observed; QA: hgss-nav-heals
         public int ScriptContextsOffset => 0x38;
 
-        // ctx.mode (u8): 0 stopped, 1 bytecode, 2 waiting in a native (ctx + 0x01); observed; QA: hgss-heal-variants
+        // ctx.mode (u8): 0 stopped, 1 bytecode, 2 waiting in a native (ctx + 0x01); observed; QA: hgss-nav-heals
         public int ScriptContextModeOffset => 0x01;
 
-        // ctx.native, the native waited in at mode 2, Thumb bit set (ctx + 0x04); observed; QA: hgss-heal-variants
+        // ctx.native, the native waited in at mode 2, Thumb bit set (ctx + 0x04); observed; QA: hgss-nav-heals
         public int ScriptContextNativeOffset => 0x04;
 
-        // Task_RunScripts, task function while a field script runs; ARM9 root, rev 0; observed; QA: hgss-heal-variants
+        // Task_RunScripts, task function while a field script runs; ARM9 root, rev 0; observed; QA: hgss-nav-heals
         public uint RunScriptsTask => 0x0203FF45;
 
-        // Nurse's heal animation child task after Yes, no symbol; overlay root, rev 0; observed; QA: hgss-heal-variants
+        // Nurse's heal animation child task after Yes, no symbol; overlay root, rev 0; observed; QA: hgss-nav-heals
         public uint HealAnimationTask => 0x0224BB91;
 
-        // std_survive_poisoning, env.script of "survived the poisoning"; constant; observed; QA: hgss-poison-walk
+        // std_survive_poisoning, env.script of "survived the poisoning"; constant; observed; QA: hgss-nav-poison-walk
         public int SurvivePoisoningScript => 2003;
 
         // std_field_headbutt (std_script.h:646), a headbutt tree's env.script; constant; observed; QA: hgss-headbutt
         public int HeadbuttScript => 10014;
 
-        // ov01_021EF348 (ScrCmd_NPCMsg), printing or at its arrow; ov 1 root, rev 0; observed; QA: hgss-heal-variants
+        // ov01_021EF348 (ScrCmd_NPCMsg), printing or at its arrow; ov 1 root, rev 0; observed; QA: hgss-nav-heals
         public uint PrintingNative => 0x021EF349;
 
-        // sub_020477C0 (ScrCmd_GetMenuChoice), Yes/No or list menu; ARM9 root, rev 0; observed; QA: hgss-heal-variants
+        // sub_020477C0 (ScrCmd_GetMenuChoice), Yes/No or list menu; ARM9 root, rev 0; observed; QA: hgss-nav-heals
         public uint MenuChoiceNative => 0x020477C1;
 
-        // sub_02041074 (ScrCmd_WaitButton), waiting for A or B; ARM9 root, rev 0; observed; QA: hgss-heal-variants
+        // sub_02041074 (ScrCmd_WaitButton), waiting for A or B; ARM9 root, rev 0; observed; QA: hgss-nav-heals
         public uint WaitButtonNative => 0x02041075;
 
-        // WaitButtonOrDelay; ARM9 root, rev 0; decomp only; QA: hgss-heal-variants
+        // WaitButtonOrDelay; ARM9 root, rev 0; decomp only; QA: hgss-nav-heals
         public uint WaitButtonOrDelayNative => 0x02041041;
 
-        // WaitButtonOrDpad; ARM9 root, rev 0; decomp only; QA: hgss-heal-variants
+        // WaitButtonOrDpad; ARM9 root, rev 0; decomp only; QA: hgss-nav-heals
         public uint WaitButtonOrDpadNative => 0x020410F1;
 
-        // sub_020415E0 (ScrCmd_060), sign awaiting new A, B or d-pad; ARM9 root, rev 0; observed; QA: hgss-sign-walk
+        // sub_020415E0 (ScrCmd_060), sign awaiting new A, B or d-pad; ARM9 root, rev 0; observed; QA: hgss-nav-sign
         public uint SignWaitNative => 0x020415E1;
 
         // sub_02041520 (TrainerTips), a sign printing, A/B ignored till its arrow; ARM9 root, rev 0; observed;
-        // QA: hgss-sign-walk
+        // QA: hgss-nav-sign
         public uint SignPrintingNative => 0x02041521;
 
-        // sTextPrinterTasks (SysTask *[8]), NULL slot: no printer; ARM9 root, rev 0; observed; QA: hgss-heal-variants
+        // sTextPrinterTasks (SysTask *[8]), NULL slot: no printer; ARM9 root, rev 0; observed; QA: hgss-nav-heals
         public uint TextPrinterTasks => 0x021D1F74;
 
-        // SysTask.data, the task's TextPrinter (task + 0x10); observed; QA: hgss-heal-variants
+        // SysTask.data, the task's TextPrinter (task + 0x10); observed; QA: hgss-nav-heals
         public int TextPrinterTaskDataOffset => 0x10;
 
         // TextPrinter.template.currentChar (u16 *), next character, held at the arrow; observed; QA: hgss-static-dialga
         public int TextPrinterCurrentCharOffset => 0x00;
 
         // TextPrinter.state (u8): 0, 4, 5, 6 drawing; 2, 3, 7, 8 at the arrow (printer + 0x28); observed 0, 2, 6;
-        // QA: hgss-heal-variants
+        // QA: hgss-nav-heals
         public int TextPrinterStateOffset => 0x28;
 
         // FieldSystem.saveData, SaveData * (FS + 0x0C); observed; QA: hgss-primo-egg-password
