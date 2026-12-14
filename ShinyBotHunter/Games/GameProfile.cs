@@ -1,10 +1,8 @@
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games
 {

@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.Games;
+﻿using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using System.Diagnostics;

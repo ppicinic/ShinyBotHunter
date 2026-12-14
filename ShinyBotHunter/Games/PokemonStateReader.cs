@@ -1,11 +1,9 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
+﻿using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Games
 {
     public class PokemonStateReader
     {

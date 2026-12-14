@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.GameIdentity;
+﻿using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;

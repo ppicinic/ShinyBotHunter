@@ -1,4 +1,3 @@
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

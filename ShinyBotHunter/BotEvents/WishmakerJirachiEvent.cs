@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators.Dolphin;
 using ShinyBotHunter.GameIdentity;

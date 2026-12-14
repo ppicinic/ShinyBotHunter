@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Bot;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Service

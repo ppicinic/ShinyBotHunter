@@ -12,7 +12,7 @@ Architecture: [docs/architecture/system-overview.md](docs/architecture/system-ov
 
 | Path | What |
 |---|---|
-| `ShinyBotHunter/` | ASP.NET Core backend (net10): controllers, bot engine (`Bot/`, `BotEvents/`), emulator clients (`Emulators/`), persistence (`Persistence/`), services |
+| `ShinyBotHunter/` | ASP.NET Core backend (net10): controllers, bot engine (`Games/`, `BotEvents/`), emulator clients (`Emulators/`), persistence (`Persistence/`), services |
 | `ShinyBotHunter.Tests/` | xUnit, hermetic (no ROM, emulator, DB or network) |
 | `ApiHawk/` | net48 BizHawk external tool. Builds only against DLLs from the custom BizHawk fork in `ApiHawk/lib/` (gitignored, see `lib/.gitkeep`). Not in the solution or tests. |
 | `PokemonDashboard/` | Electron + React + TypeScript operator UI |

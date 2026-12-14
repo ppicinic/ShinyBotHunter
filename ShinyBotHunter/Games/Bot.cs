@@ -1,10 +1,8 @@
 ﻿using System.Text;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.Bot
+namespace ShinyBotHunter.Games
 {
     public class Bot : IBot
 

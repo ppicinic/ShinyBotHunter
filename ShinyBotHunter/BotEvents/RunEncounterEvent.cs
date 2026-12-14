@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.Bot;
-using ShinyBotHunter.BotEvents.Factories;
+﻿using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
