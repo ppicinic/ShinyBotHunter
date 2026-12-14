@@ -17,6 +17,7 @@ using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Generators;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence.PostgreSQL;

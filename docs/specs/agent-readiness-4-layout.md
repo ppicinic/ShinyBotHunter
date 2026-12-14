@@ -79,6 +79,8 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `AdminService -> RecentWindow` | T9c (#1064) | T9f |
 | `AdminService -> ThemeChoice` | T9c (#1064) | T9f |
 | `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
+| `BotService -> PhaseInfo` | T9e (#1066) | T14 |
+| `BotService -> PhaseInfoService` | T9e (#1066) | T14 |
 | `BotService -> PokemonMetadataService` | T9b (#1063) | T14 |
 | `BotService -> PokemonPersistenceService` | T9c (#1064) | T14 |
 | `BotService -> PokemonState` | T9a (#1062) | T14 |
@@ -96,11 +98,10 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `NotificationService -> EncounterNotification` | T9c (#1064) | T9f |
 | `NotificationService -> GameEncounterResponse` | T9c (#1064) | T9f |
 | `NotificationService -> INotify` | T9c (#1064) | T9f |
+| `NotificationService -> PhaseInfo` | T9e (#1066) | T9f |
+| `NotificationService -> PhaseInfoService` | T9e (#1066) | T9f |
+| `NotificationService -> PhasePokemonInfo` | T9e (#1066) | T9f |
 | `NotificationService -> PokemonPersistenceService` | T9c (#1064) | T9f |
-| `PhaseInfoService -> CacheLoadRequest` | T9c (#1064) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
-| `PhaseInfoService -> GamePhase` | T9c (#1064) | T9e |
-| `PhaseInfoService -> PokemonMetadataService` | T9b (#1063) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
-| `PhaseInfoService -> RomVersion` | T7 (#1054) | T9e (4.3, `PhaseInfoService` to `Milestones/`) |
 | `PokemonStateReader -> BattlePokemon` | T9a (#1062) | T10 (4.4, `PokemonStateReader` to `Games/`) |
 | `PokemonStateReader -> IBattlePokemonParser` | T9a (#1062) | T10 |
 | `PokemonStateReader -> PokemonBattleState` | T9a (#1062) | T10 |
@@ -193,3 +194,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T9b (#1063): the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService` moved to `Pokedex/`. R19 484 to 465, R11 9; three pairs entered under (e), the two parser pairs under (f), and T9a's two `SmogonDamageService` rows removed.
 - 2026-12-14: T9c (#1064): `PokemonPersistenceService.cs` and `INotify.cs` moved to `Persistence/`, the stored dashboard config types split out of `IElectronClient.cs` into `Persistence/DashboardConfig.cs`, and `GamePhase` split out of `PhaseInfoService.cs` into `Persistence/GamePhase.cs` as a top-level type. R19 465 to 427 (53 removed, 15 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19 and R13 19 unchanged; R17 `PhaseInfoService.cs` 35 to 34.
 - 2026-12-14: T9d (#1065): `DiscordBotService.cs` and `ShinyAlertService.cs` moved to `Discord/`, and the `.editorconfig` CA1031 section followed `DiscordBotService.cs` (R3 still 16). R19 427 to 405 (22 removed, none added), R11 9, R12 19 and R13 19 unchanged; T9b's `DiscordBotService -> PokemonMetadataService` row removed.
+- 2026-12-14: T9e (#1066): `PhaseInfoService.cs` moved to `Milestones/`, with `PhaseInfo` and `PhasePokemonInfo` under their simple names. R19 405 to 375 (35 removed, 5 made visible under (e) and entered in "Legacy lines made visible"), R11 9, R12 19, R13 19 and R17 unchanged; the four `PhaseInfoService` rows of T7, T9b and T9c removed.
