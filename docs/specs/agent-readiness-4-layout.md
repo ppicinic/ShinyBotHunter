@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 4: Layout Moves and One Dependency Direction
 
-Status: Draft, for the plan session's review; no code before its yes
+Status: In progress; shape and task order approved by the plan session on 2026-12-14
 Last updated: 2026-12-14
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 4, "Source layout", "How we will know it worked"), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Deferred to Phase 4 by R19"), [Phase 1 feature doc](agent-readiness-1-checks.md) (baseline mechanics), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -49,15 +49,20 @@ The reviewer runs those two checks from the diff and does not need a build. The 
 
 **What each move PR also updates** is the plan's list ("What a move PR must update"): the guide's `Derived from` headers, `system-overview.md`, the repo map in `AGENTS.md`, `engineering-principles.md`, the area globs in `qa-automation.md`, the path comments in the dashboard's `types/api.ts`. Decisions, research, reviews, finished plans and the Implemented feature docs of Phases 1 and 2 are history and keep the old paths.
 
-**EF.** `Persistence/PostgreSQL/` and `Migrations/` do not move. The per-PR check is from the diff: no file under either folder changes except `using` lines. `dotnet ef migrations has-pending-model-changes` runs once, on the feature tip, by the orchestrator, and only after confirming from the source that the design-time path opens no database connection (the production Mongo rule).
+**EF.** `Persistence/PostgreSQL/` and `Migrations/` do not move. The per-PR check is from the diff: no file under either folder changes except `using` lines. `dotnet ef migrations has-pending-model-changes` runs once, on the feature tip, by the orchestrator, and only if the source shows that the design-time path builds no host that touches Mongo (the production Mongo rule). If that cannot be shown, the command is not run and the check is the diff alone: no change under either folder beyond `using` lines, and the snapshot file byte-identical to `main`'s; the doc then records that as the check.
 
 ## Baselines when a file changes folder
 
-- **`R19.txt`** has 669 lines today: 644 `R19 legacy A -> B` and 25 ranked `R19 A -> B`. When a file leaves a legacy folder, each of its `legacy` lines either goes (the reference now points forward) or the same type pair is now a ranked backward reference. For the second case the line is rewritten without the word `legacy`: the same crossing under its true name, a hand edit, named pair by pair in the plan comment. No type pair that is not in the baseline today may appear. The line count falls in every move PR. When the last legacy folder is gone, no `legacy` line is left, and the ranked lines that remain are U9's.
+- **`R19.txt`** has 669 lines today: 644 `R19 legacy A -> B` and 25 ranked `R19 A -> B`. When a file leaves a legacy folder, each of its `legacy` lines either goes (the reference now points forward) or the same type pair is now a ranked backward reference. For the second case the line is rewritten without the word `legacy`: the same crossing under its true name, a hand edit, named pair by pair in the plan comment. No type pair that is not in the baseline today may appear. The conditions, set by the plan session on 2026-12-14:
+  - (a) the same type pair only, named pair by pair in the plan comment, each with the U change that closes it (U6, U7, U9 or U10);
+  - (b) a relabelled or R11 line that no U change covers stops the PR and is reported to the plan session; it is not added;
+  - (c) the total of `R19.txt` plus `R11.txt` lines falls in every move PR, and the reviewer checks (a) from the diff;
+  - (d) on the tip, what remains in `R19.txt` and `R11.txt` is U9's references only, and the count is written into the plan beside the plan's 7.
 - **`R11.txt`, `R12.txt`** are type pairs without paths and do not change on a move. A reference from shared code to a flavor type that was an `R19 legacy` line becomes visible to R11 when the flavor type lands in `Games/<flavor>/`; it is added to `R11.txt` under the same rule as above (same pair, named in the plan comment), and belongs to U9.
 - **`R13.txt`** lists paths of flavor-named files outside `Games/<flavor>/`. Lines go as files move; it is empty after 4.5.
 - **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split moves comment lines from one key to new keys; the sum may not rise.
-- **`Scripts/warning-baseline.json`** keys R1, R2 and R5 by file path. A moved file's key is renamed by hand with its count unchanged; `-UpdateBaseline` cannot do that, since to it the new path is a file with a limit of 0. The plan comment lists each renamed key.
+- **`Scripts/warning-baseline.json`** keys R1, R2 and R5 by file path. A moved file's key is renamed by hand with its count unchanged; `-UpdateBaseline` cannot do that, since to it the new path is a file with a limit of 0. The plan comment lists each renamed key, and the reviewer checks from the diff that each renamed key carries the same count and that no other count changed.
+- **Stored documents (T5, T9c, T12).** The plan comment lists every moved or split document type, and the reviewer checks from the diff that each class's simple name is unchanged.
 - **IDE0130** (namespace matches folder) is at 0 and stays there; it is what proves commit 2 is complete.
 
 ## Tasks
@@ -89,7 +94,11 @@ In merge order. "Par" marks a task that may run beside the one above it.
 | T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file |
 | T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs only |
 
-About 27 PRs. T1 to T6 are small and may run two at a time where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one at a time.
+About 27 PRs. T1 to T6 are small and run at most two at a time, where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one coder and one build at a time.
+
+**T16 and T17 change a wait (rule 16).** Each plan comment gives, before and after, the timeout, the poll interval and the number of attempts, and the stop sentence. A changed retry rate is a finding, not a detail.
+
+**T19 is held** for the owner's ruling on open question 2. It stays last and unstarted; nothing depends on it.
 
 ## QA
 
@@ -106,14 +115,20 @@ Proposed tip pass, on QA copies only, when the owner is not in a match:
 | `hgss-static-shiny`, `hgss-primo-egg-shiny` | Static and Primo after the flavor move, the intro gate addresses (T19) |
 | `rs-starter`, `dppt-starter-shiny` pt, `hgss-starter-fault` | Starter hunts on three flavors, the Gen 3 save gate, U5's documents |
 | `hgss-plan-weekday` hg | Plans after 4.6 and U10 |
+| `hgss-milestone-complete` | `IsPhaseComplete` and `FindMilestone` on `MilestoneRows` (T4) |
+| `hgss-pickup-take`, `rs-pickup-take` | The Pickup events after their move and the HGSS rename |
+
+Emulator runs happen only when the owner is not in a match.
+
+Gaps, not runs; argued again at the full regression: Headbutt after its move and rename (no staged save); Wishmaker after its move (no staged save, no Sapphire bonus-disc setup); `PartyFull` after U7 moves it to the Primo event, since `hgss-primo-egg-shiny` starts with room in the party and never reaches it, and Togepi does not call it (unit tests only).
 
 For T13 the run is watched for the card updating during the hunt, which is what U7 can break. One recording with the milestone card, the Admin UI and the emulator, as for Phase 2.
 
 ## Open questions
 
-1. **Relabelled baseline lines.** The plan says every PR "removes lines from the R19 baseline and adds none". Read literally, a `legacy` line cannot become a ranked line. This doc reads it as "no new type pair" and lets the same pair lose the word `legacy`, or move to `R11.txt`, by a named hand edit. Without that, every such reference would have to be fixed before its file moves, which pulls U9 (Phase 3 task 3.1) in front of Phase 4. For the plan session to confirm.
-2. **T19 and R17.** The four intro-gate addresses need a provenance comment once they are `HgssPointerService` members, which raises that file's R17 count by four or more lines. R17 only falls. Either the owner rules the rise, as he did for the RS tags, or T19 is dropped and the constants stay where they are. For the owner, through the plan session.
-3. **QA spec renames (T20) and old docs.** The Implemented feature docs of Phases 1 and 2 name the old spec files. This doc treats them as history and leaves them; the guide and `qa-automation.md` are updated. For the plan session to confirm.
+1. **Relabelled baseline lines (answered: confirmed, with conditions (a) to (d) under "Baselines"; the plan session tells the owner the reading).** The plan says every PR "removes lines from the R19 baseline and adds none". Read literally, a `legacy` line cannot become a ranked line. This doc reads it as "no new type pair" and lets the same pair lose the word `legacy`, or move to `R11.txt`, by a named hand edit. Without that, every such reference would have to be fixed before its file moves, which pulls U9 (Phase 3 task 3.1) in front of Phase 4. For the plan session to confirm.
+2. **T19 and R17 (with the owner, through the plan session).** The four intro-gate addresses need a provenance comment once they are `HgssPointerService` members, which raises that file's R17 count by four or more lines. R17 only falls. Either the owner rules the rise, as he did for the RS tags, or T19 is dropped and the constants stay where they are. For the owner, through the plan session.
+3. **QA spec renames (T20) and old docs (answered: confirmed).** The Implemented feature docs of Phases 1 and 2 name the old spec files. This doc treats them as history and leaves them; the guide and `qa-automation.md` are updated. For the plan session to confirm.
 
 ## Added
 
@@ -122,3 +137,4 @@ Nothing yet. Expected: the folders `GameIdentity/`, `Pokedex/`, `Dashboard/`, `B
 ## Changelog
 
 - 2026-12-14: first draft, after Phase 2 merged to `main` in PR 1042.
+- 2026-12-14: the plan session's review of `eb979aad`: yes to the shape and order; its conditions on the R19 relabel, the reviewer checks for renamed keys and stored documents, the T16 and T17 plan contents, the EF fallback, three added scenarios and the gap list written in. T19 held for the owner.
