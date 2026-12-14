@@ -119,7 +119,7 @@ Proposed tip pass, on QA copies only, when the owner is not in a match:
 | `hgss-route33` | Wild loop, dashboard refresh (T13), start |
 | `hgss-wild-catch-resume` hg, and with `QA_START_MENU=open` | Catch check and party reads (T16), park and Resume |
 | `rs-wild-catch-resume`, and with `QA_START_MENU=open` | RS battle presses (T6), start-menu wait (T17), Gen 3 save gate (T18) |
-| `hgss-navigate-heal-return`, `rs-nav-heal-return` | `RouteSearch` arguments (T3), `FinishReturn` (T6) |
+| `hgss-nav-heal-return`, `rs-nav-heal-return` | `RouteSearch` arguments (T3), `FinishReturn` (T6) |
 | `hgss-static-shiny`, `hgss-primo-egg-shiny` | Static and Primo after the flavor move, the intro gate addresses (T19) |
 | `rs-starter`, `dppt-starter-shiny` pt, `hgss-starter-fault` | Starter hunts on three flavors, the Gen 3 save gate, U5's documents |
 | `hgss-plan-weekday` hg | Plans after 4.6 and U10 |

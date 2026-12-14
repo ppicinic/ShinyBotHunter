@@ -4,11 +4,11 @@ import * as api from '../services/apiClient'
 import type { AdminMetadata } from '../types/api'
 import { BotControlTab } from './admin/BotControlTab'
 import { DashboardConfigTab } from './admin/DashboardConfigTab'
-import { PhaseEditorTab } from './admin/PhaseEditorTab'
+import { MilestoneEditorTab } from './admin/MilestoneEditorTab'
 import { PlanEditorTab } from './admin/PlanEditorTab'
 import { ConnectionStatus } from './ConnectionStatus'
-import { DevModeTab } from './DevModeTab'
-import { WindowLayoutTab } from './WindowLayoutTab'
+import { DevModeTab } from './admin/DevModeTab'
+import { WindowLayoutTab } from './admin/WindowLayoutTab'
 
 type TabId = 'config' | 'botControl' | 'phaseEditor' | 'planEditor' | 'windows' | 'macroRecord'
 
@@ -86,7 +86,7 @@ export function AdminCard(): JSX.Element {
         {activeTab === 'botControl' && (
           <BotControlTab key={refreshKey} />
         )}
-        {activeTab === 'phaseEditor' && <PhaseEditorTab />}
+        {activeTab === 'phaseEditor' && <MilestoneEditorTab />}
         {activeTab === 'planEditor' && <PlanEditorTab />}
         {activeTab === 'windows' && <WindowLayoutTab />}
         {activeTab === 'macroRecord' && macroRecordingEnabled && <DevModeTab />}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppContext } from '../context/AppContext'
-import * as api from '../services/apiClient'
-import type { BotDashboardState, MacroRecordResult, MacroRecordStatus } from '../types/api'
+import { useAppContext } from '../../context/AppContext'
+import * as api from '../../services/apiClient'
+import type { BotDashboardState, MacroRecordResult, MacroRecordStatus } from '../../types/api'
 
 const STATUS_POLL_MS = 1000
 

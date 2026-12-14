@@ -127,7 +127,7 @@ test('HGSS poison walk through the dashboard: survive-poisoning script cleared m
     expect(resumedAt, 'the walk did not resume after the poison message').toBeGreaterThan(poisonFreeAt)
     expect(resumedAt, 'the walk resumed only after the Center').toBeLessThan(centerAt)
 
-    // Then the heal, with one Yes and no A after it, as in hgss-heal-variants.
+    // Then the heal, with one Yes and no A after it, as in hgss-nav-heals.
     expect(backendLines(/the nurse's script: Yes at the menu native/).length, 'not exactly one Yes').toBe(1)
     const yesAt = log.findIndex((l) => l.includes("the nurse's script: Yes at the menu native"))
     expect(log.slice(yesAt + 1).filter((l) => l.includes("the nurse's script: T.A at native")), 'an A after the Yes').toEqual([])

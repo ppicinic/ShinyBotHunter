@@ -1,10 +1,10 @@
-// hgss-anchor-repel-walk (docs/specs/hunt-plans-and-milestone-builder.md, QA; #525 Q1b, plan scenario 10; #621 R8b1): C5
+// hgss-nav-anchor-repel-walk (docs/specs/hunt-plans-and-milestone-builder.md, QA; #525 Q1b, plan scenario 10; #621 R8b1): C5
 // (#562) and its expected result from the 2026-11-25 addition, on a plain Wild Encounter, since a plan step walks with the
 // same Init anchor walk (R6b). The saved milestone QA Route 30 at Route 30 - Grass, hunted from the save's tile on Route 32,
 // (474, 294), at noon, with the Repel counter written to 8 steps (QA_REPEL_STEPS overrides it) with the bot idle: "Repel's
 // effect wore off..." comes up during the walk to the generated anchor, is closed with one A, and the walk carries on to
 // Route 30's anchor (556, 376) with no park.
-// Run: `npx playwright test hgss-anchor-repel-walk`. A second run with QA_REPEL_STEPS set to segment 1's logged step count
+// Run: `npx playwright test hgss-nav-anchor-repel-walk`. A second run with QA_REPEL_STEPS set to segment 1's logged step count
 // tries the box on a segment's last tile; it is reported, not required.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
@@ -26,7 +26,7 @@ const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\
 const BATTLE = /, isShiny: (True|False)\s*$/
 const R30_MACRO = /^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/
 
-test('hgss-anchor-repel-walk: the Repel message on the walk to the anchor closed with one A, the walk carries on to the anchor', async () => {
+test('hgss-nav-anchor-repel-walk: the Repel message on the walk to the anchor closed with one A, the walk carries on to the anchor', async () => {
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()

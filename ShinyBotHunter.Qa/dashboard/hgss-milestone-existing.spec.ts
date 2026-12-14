@@ -1,7 +1,7 @@
-// hgss-existing-milestones (docs/specs/milestone-builder-rework.md, owner's answer 5 and defaults 1, 11; #621 R8a): the 20
+// hgss-milestone-existing (docs/specs/milestone-builder-rework.md, owner's answer 5 and defaults 1, 11; #621 R8a): the 20
 // existing milestones of production's export, imported into the local QA PhaseInfos and removed after, read and hunt as
 // before with no location; attach and detach change only the location; a hunt from a set anchor once attached. Then the
-// seeded 1-1 Starters ticked, archived and attached. Run line: `npx playwright test hgss-existing-milestones`.
+// seeded 1-1 Starters ticked, archived and attached. Run line: `npx playwright test hgss-milestone-existing`.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import { backendLog, shotAll, step } from './driver'
@@ -35,7 +35,7 @@ type Fixture = { GameName: 'HGSS' | 'RS'; Name: string; Pokemon: FixtureRow[] }
 // The export is extended JSON: a number is { "$numberInt": "1" }.
 const num = (v: unknown): number => (typeof v === 'object' && v !== null ? Number(Object.values(v)[0]) : Number(v))
 
-test('hgss-existing-milestones: the 20 read as before; attach and detach; a hunt with no location, then from a set anchor; Starters', async () => {
+test('hgss-milestone-existing: the 20 read as before; attach and detach; a hunt with no location, then from a set anchor; Starters', async () => {
   test.setTimeout(30 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()

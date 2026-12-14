@@ -268,7 +268,7 @@ function LocationSelect({ value, onChange, locations, suggested, placeholder }: 
   )
 }
 
-export function PhaseEditorTab(): JSX.Element {
+export function MilestoneEditorTab(): JSX.Element {
   const { config, signalR } = useAppContext()
   const apiUrl = config?.apiUrl ?? ''
 

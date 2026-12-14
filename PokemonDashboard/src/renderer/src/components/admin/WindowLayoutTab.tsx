@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { WindowBounds, WindowInfo } from '../../../shared/windowContracts'
+import type { WindowBounds, WindowInfo } from '../../../../shared/windowContracts'
 
 type BoundsField = 'x' | 'y' | 'width' | 'height'
 const FIELDS: { key: BoundsField; label: string }[] = [

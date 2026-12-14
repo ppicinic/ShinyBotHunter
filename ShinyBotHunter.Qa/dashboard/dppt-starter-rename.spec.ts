@@ -1,4 +1,4 @@
-// dp-starter-rename (docs/specs/dppt-starter-hunt.md FR-10, FR-11, QA; #783 T11b): Diamond, D-Rename1 holding
+// dppt-starter-rename (docs/specs/dppt-starter-hunt.md FR-10, FR-11, QA; #783 T11b): Diamond, D-Rename1 holding
 // dppt.d-lakefront (trainer Spike, boy, rival Barry, fast text), marked made, started with the entry Renamed / Boy / Barry,
 // Turtwig under `QA DP Turtwig`, recording name D-Rename, with its fixed card. The bot finds the save made with another
 // trainer name, wipes it (the SaveRAM and the .bak stageCopy installed) and makes it again. Asserts the differs line naming
@@ -6,7 +6,7 @@
 // with one creating line and no clash; the file read back: Renamed, boy, Barry, fast text, the logged trainer id; then the
 // first attempt's times and legality lines read Turtwig, and one row.
 // The clock: as dppt-starter-newsave, the real one (config.ini); one save on one copy.
-// Run line: `npx playwright test dp-starter-rename` (about 11 minutes).
+// Run line: `npx playwright test dppt-starter-rename` (about 11 minutes).
 import { expect, test, type Page } from '@playwright/test'
 import { backendLog, emuHawkRunning, shotAll, step } from './driver'
 import {
@@ -27,7 +27,7 @@ const DIFFERENCE = 'trainer name "Spike", the entry has "Renamed"'
 const SAVE_WAIT = 8 * MINUTE
 const FIRST_ATTEMPT = 4 * MINUTE
 
-test('dp-starter-rename: the staged save made as Spike is wiped and made again as Renamed, then hunted', async () => {
+test('dppt-starter-rename: the staged save made as Spike is wiped and made again as Renamed, then hunted', async () => {
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   let stopFollowing = async (): Promise<void> => undefined
