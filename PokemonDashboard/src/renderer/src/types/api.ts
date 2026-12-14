@@ -18,7 +18,7 @@ export interface AppConfig {
 
 // ============================================================
 // Dynamic Dashboard Config (received via SignalR ReceiveDashboardConfig)
-// Matches C# DashboardConfig in IElectronClient.cs
+// Matches C# DashboardConfig in DashboardConfig.cs
 // ============================================================
 
 export interface ActiveSubscription {

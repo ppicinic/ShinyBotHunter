@@ -4,6 +4,7 @@ using MongoDB.Driver;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Persistence;
 using System.Text.Json;
 using ShinyBotHunter.Pokedex;
 

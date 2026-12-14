@@ -1,8 +1,8 @@
 ﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.BotEvents

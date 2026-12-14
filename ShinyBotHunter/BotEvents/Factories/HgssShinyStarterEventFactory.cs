@@ -1,6 +1,6 @@
 ﻿﻿using ShinyBotHunter.Bot;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Persistence;
 
 namespace ShinyBotHunter.BotEvents.Factories
 {

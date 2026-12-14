@@ -3,7 +3,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Persistence
 {
     public class DashboardConfig
     {

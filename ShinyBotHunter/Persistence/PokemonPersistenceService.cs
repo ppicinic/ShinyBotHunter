@@ -1,12 +1,11 @@
 ﻿using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Persistence
 {
 
     public record EncounterNotification(GameFlavor game, string phase, string gameFileName);

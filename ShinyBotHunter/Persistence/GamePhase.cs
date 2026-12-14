@@ -1,7 +1,7 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Persistence
 {
     public record GamePhase(GameFlavor game, string phase, string? gameFileName)
     {

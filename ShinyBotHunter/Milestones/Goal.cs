@@ -1,6 +1,6 @@
 using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Persistence;
 
 namespace ShinyBotHunter.Milestones
 {
