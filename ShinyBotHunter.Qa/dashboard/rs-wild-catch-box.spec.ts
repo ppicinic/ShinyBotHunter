@@ -7,7 +7,7 @@ import {
   pollWhileWaiting, PRISTINE, readU8, removeCheats, resumeAndSave, saveOf, SHINY_PV, SLOT_SIZE, SPIN_LINE, startWild, teardown,
   throwBall, withCrashText, writeBytes
 } from './rs-wild'
-import { hex8, MINUTE, settings, shutdown, startFrame, type Frame } from './static'
+import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
 
@@ -23,13 +23,12 @@ test('RS Wild Encounter catch with a full party: the shiny sent to a PC box, fou
   expect(['menu', 'found'], 'QA_RS_ARM_AT must be menu or found').toContain(ARM_AT)
   test.setTimeout(25 * MINUTE)
   const frame: Frame = { backend: null, app: null }
-  const { mongoUri } = settings()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
   step('SA-Wild.SaveRAM and .bak restored from the pristine copy before the run')
   try {
-    const caughtBefore = caughtCount(mongoUri, ROM)
+    const caughtBefore = caughtCount(ROM)
     step(`${caughtBefore} matching CaughtPokemon documents before the run`)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
@@ -84,7 +83,7 @@ test('RS Wild Encounter catch with a full party: the shiny sent to a PC box, fou
     await shotAll('04-resumed', pages)
 
     // 6. "one new CaughtPokemon with personality value CD631295". The insert is queued, so poll.
-    await expect.poll(() => caughtCount(mongoUri, ROM),
+    await expect.poll(() => caughtCount(ROM),
       { message: `"one new CaughtPokemon with personality value ${SHINY_PV}"`, timeout: MINUTE, intervals: [2000] }).toBe(caughtBefore + 1)
     step('one new CaughtPokemon document')
 

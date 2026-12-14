@@ -28,7 +28,7 @@
 // Run: `npx playwright test hgss-plan-weekday`; `$env:QA_HGSS_VARIANT = "ss"` for SoulSilver.
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, sleep, step } from './driver'
+import { apiHawk, backendLog, dashboardState, emuHawkRunning, readMemory, readParty, readU32, runMacro, shotAll, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, DROPPED, launchHgss, PLAN_PICK, putMilestone, putPlan, readClock, rowsFor,
   RUN_FROM, saveOf, seen, setAnchorHere, shutdown, stageCopy, startFrame, START_TILE, startPlan, subscribe, teardown, variant, WILD,
@@ -135,7 +135,7 @@ async function chain(): Promise<Block[]> {
     b.writeUInt32LE(length, 5 + 4 * hops.length)
     parts.push(b)
   }
-  const res = Buffer.from(await (await fetch('http://127.0.0.1:20001/', { method: 'POST', body: Buffer.concat(parts) })).arrayBuffer())
+  const res = await apiHawk(Buffer.concat(parts))
   const out: Block[] = []
   let at = 0
   for (let i = 0; i < BLOCKS.length; i++) {
