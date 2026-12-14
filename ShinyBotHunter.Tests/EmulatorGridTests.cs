@@ -8,7 +8,7 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(8, 2, 4)]    // DS: four across, two deep
         [InlineData(36, 6, 6)]   // GBA: a six by six wall
-        [InlineData(36, 2, 18)]  // the old behaviour, if anyone configures it back
+        [InlineData(36, 2, 18)]  // GBA over two rows: eighteen across
         public void ColumnsAreTheBudgetSpreadAcrossTheRows(int maxEmulators, int rows, int expected)
         {
             Assert.Equal(expected, EmulatorGrid.ColumnsFor(maxEmulators, rows));

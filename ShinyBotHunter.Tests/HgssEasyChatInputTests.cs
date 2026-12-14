@@ -199,8 +199,8 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(app.Presses);
         }
 
-        // The easy-chat app over placed memory, the read count as its clock. An A writes its step (slots 4, grid 1,
-        // list 3; Confirm 1); the screen changes later; while the step is not 0, presses are ignored (counted).
+        // The easy-chat app over placed memory; its clock is the read count, a late list's wall time. An A writes its
+        // step (slots 4, grid 1, list 3; Confirm 1); a press is taken at step 0, + 0x2C empty, or at question step 1.
         private sealed class FakeEasyChatApp : ICommandClient, IMemoryClient
         {
             private const uint Fs = 0x02100000;

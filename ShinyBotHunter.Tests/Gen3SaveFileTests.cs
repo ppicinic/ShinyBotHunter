@@ -73,7 +73,6 @@ namespace ShinyBotHunter.Tests
             throw new InvalidOperationException($"No section {id} in block 0x{block:X4}.");
         }
 
-        // The Gen 3 checksum: the section's data words summed, the halves folded.
         private static ushort Checksum(byte[] save, int start)
         {
             int id = BitConverter.ToUInt16(save, start + FooterOffset);

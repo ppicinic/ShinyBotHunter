@@ -153,7 +153,7 @@ namespace ShinyBotHunter.Tests
         public void CorruptedBytesAreReportedRatherThanReturnedAsData()
         {
             byte[] block = Build(0x1111AAAA, 0x2222BBBB, 277);
-            block[0x21] ^= 0xFF;   // flip a bit inside the encrypted region
+            block[0x21] ^= 0xFF;   // flip a byte inside the encrypted region
 
             var mon = Gen3PokemonParser.Decode(block);
 

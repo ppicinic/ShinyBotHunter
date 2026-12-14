@@ -8,23 +8,17 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.BotEvents
 {
-    // The Ruby and Sapphire Pickup visit after every decision (docs/specs/rs-pickup.md FR-4 to FR-10, emulator rounds 1 and
-    // 2 on issue #485): from the field free, START, the start cursor walked to POKéMON, A; the party read with the list
-    // taking keys; per held slot Down to it, A, Down to ITEM, A, Down, A on TAKE and A at the message, with the party read
-    // again on the list; then B, B back to the field free and the party read again. Every press is a 2-frame hold sent on its
-    // gate snapshot and confirmed by RsBattleEvent.PressConfirmedAsync (AGENTS rule 16). Every stop clears the macro and
-    // parks in Waiting with the reason logged, as PickupTakeEvent parks.
+    // Readings: docs/research/rs-pickup.md. Every press is confirmed by RsBattleEvent.PressConfirmedAsync.
     public class RsPickupTakeEvent : AbstractBotEvent<bool>
     {
-        // The visit's single presses, each a 2-frame hold as RsBattleEvent's.
         internal const string Start = "H.Start.2";
         internal const string A = "H.A.2";
         internal const string B = "H.B.2";
         internal const string Down = "H.Down.2";
         internal const string Up = "H.Up.2";
 
-        // Every key's first change shows within 3 frames of the key being seen (round 2), so a snapshot equal to the gate
-        // a second after the hold is a dropped key; the longest wait is 58 frames, the full pocket's message.
+        // Every key's first change shows within 3 frames of the key being seen, so a snapshot equal to the gate a
+        // second after the hold is a dropped key; the longest wait is 58 frames, the full pocket's message.
         internal static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(1);
         internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(3);
         internal static readonly TimeSpan FieldFreeStale = TimeSpan.FromSeconds(5);
@@ -35,7 +29,7 @@ namespace ShinyBotHunter.BotEvents
         // The Pokémon submenu's action id for ITEM (pokeruby pokemon_menu.c, POKEMENU_ITEM).
         private const string ItemAction = "2";
 
-        // The menu window's state that waits for a button (round 1 item 6).
+        // The menu window's state that waits for a button.
         private const int MessageWaits = 5;
 
         private readonly IBot bot;
@@ -53,7 +47,7 @@ namespace ShinyBotHunter.BotEvents
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            // The profile's reader is the flee reader; the menus are read only with the training reads, as RsBattleEvent reads them.
+            // The profile's reader is the flee reader; the menus are read only with the training reads.
             RsPointerService addresses = (RsPointerService)bot.Addresses;
             RsStateReader game = new(bot, addresses, trainingReads: true);
             Func<Task<uint>> readFrame = async () =>
@@ -63,16 +57,14 @@ namespace ShinyBotHunter.BotEvents
             return park is null;
         }
 
-        // The visit. Returns null when every Pickup member is empty-handed afterwards, with the state stack untouched,
-        // otherwise the reason the event parked in Waiting. The party is read only on a gate snapshot with no press
-        // outstanding (round 2): at the list on cursor 0, on the list after each take message, and in the free field at the
-        // end, through readParty, the validated party read. The trip's frames and ms are counted from the field free.
+        // Null when every Pickup member is empty-handed afterwards, otherwise the park reason. The party is read only
+        // on a gate snapshot with no press outstanding.
         internal static async Task<string?> TakeAsync(
             GameState state, IBot bot, IGameStateReader game, RsPointerService addresses, Action clear, Func<Task<PokemonState>> readParty,
             Func<Task<uint>> readFrame, Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName,
             TimeSpan retryAfter, TimeSpan stale, TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
         {
-            // The start menu takes keys only once its input task's data[0] is 1, which the reader alone reports (round 1).
+            // The start menu takes keys only once its input task's data[0] is 1, which the reader alone reports.
             bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuInputTask && x.AppState == 0;
             bool List(GameSnapshot x, int cursor) => x.Screen == GameScreen.OtherApp && x.TaskFunction == addresses.FieldPartyMenuTask
                 && x.AppState == 0 && x.TextPrinter is null && x.PartyMonIndex == cursor;
@@ -93,7 +85,7 @@ namespace ShinyBotHunter.BotEvents
 
                 (s, _) = await Press(Start, "START", "the start menu taking keys", s, StartMenu);
 
-                // The game remembers the start cursor; it is walked to POKéMON one press at a time, never through the wrap (round 2).
+                // The game remembers the start cursor; it is walked to POKéMON one press at a time, never by the wrap.
                 int pokemon = Array.IndexOf(s.MenuEntries!.Split(','), PokemonAction);
                 while (s.Prompt != pokemon)
                 {
@@ -105,7 +97,6 @@ namespace ShinyBotHunter.BotEvents
 
                 (s, _) = await Press(A, "A on POKéMON", "the party list taking keys on cursor 0", s, x => List(x, 0));
 
-                // The list takes keys: the party is read here, not before (FR-5).
                 PokemonState party = await readParty();
                 List<int> slots = [];
                 int members = 0;
@@ -129,7 +120,7 @@ namespace ShinyBotHunter.BotEvents
                 {
                     PokemonData member = party.PartyPokemon[i]!;
                     int n = i + 1;
-                    // Mail is not visited (the spec's non-goal); left held, it is the still-holds stop below.
+                    // Mail is not visited; left held, it is the still-holds stop below.
                     if (ItemIdIsMail(member.HeldItem))
                     {
                         logger.LogInformation("[Pickup] slot {Slot} ({Name}) holds mail; not visited", n, member.Name);
@@ -145,7 +136,8 @@ namespace ShinyBotHunter.BotEvents
                         cursor++;
                     }
 
-                    // The menu shows 3 lag frames after the A (round 2), far inside the retry window; no party read until the list is back.
+                    // The menu shows 3 lag frames after the A, far inside the retry window. No party read until the
+                    // list is back.
                     (s, _) = await Press(A, $"A on cursor {i}", $"slot {n}'s Pokémon menu", s, x => PokemonMenu(x, 0) && x.MenuEntries is not null);
                     string entries = s.MenuEntries!;
                     // Field moves come first in this menu, so ITEM is found where it is.
@@ -165,13 +157,13 @@ namespace ShinyBotHunter.BotEvents
                     }
                     (s, _) = await Press(A, "A on ITEM", $"slot {n}'s ITEM submenu", s, x => ItemMenu(x, 0));
                     (s, _) = await Press(Down, "Down on GIVE", "the submenu cursor on TAKE", s, x => ItemMenu(x, 1));
-                    // A full pocket prints its own message through the same follow-up, so it waits the same way (up to 58 frames).
+                    // A full pocket prints its own message through the same follow-up: the same wait, up to 58 frames.
                     (s, _) = await Press(A, "A on TAKE", $"slot {n}'s take message waiting for a button", s,
                         x => x.Screen == GameScreen.OtherApp && x.TaskFunction is null && x.TextPrinter == MessageWaits);
                     (s, _) = await Press(A, $"A at slot {n}'s take message", $"the party list taking keys on cursor {i}", s, x => List(x, i));
 
-                    // A full pocket looks the same as a take to the snapshot: only the party tells them apart, so the take
-                    // is recorded once the slot reads empty, and a Resume after the stop does not count it twice.
+                    // A full pocket looks the same as a take to the snapshot: only the party tells them apart, so the
+                    // take is recorded once the slot reads empty, and a Resume after the stop does not count it twice.
                     PokemonData now = (await readParty()).PartyPokemon[i]!;
                     if (now.HeldItem == 0)
                     {

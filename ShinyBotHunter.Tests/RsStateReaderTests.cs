@@ -539,6 +539,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(BattleOutcome.Fled, snapshot.Outcome);
         }
 
+        // Ruby's pointer on Sapphire, Sapphire's on Ruby and with no per-game part (rs-navigation-and-training.md).
         [Theory]
         [InlineData("AXPE", 0x081D8CC6u)]
         [InlineData("AXVE", 0x081D8C56u)]
