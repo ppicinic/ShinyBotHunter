@@ -56,9 +56,20 @@ export function stopBackend(proc: ChildProcess): Promise<number | null> {
 }
 
 export interface BackendEntry { LogLevel: string; Category: string; Message: string; Exception?: string }
+const entryThenText = (line: string): (string | BackendEntry)[] => {
+  for (let end = line.lastIndexOf('}'); end > 0; end = line.lastIndexOf('}', end - 1)) {
+    try {
+      const entry = JSON.parse(line.slice(0, end + 1)) as BackendEntry
+      return end + 1 < line.length ? [entry, line.slice(end + 1)] : [entry]
+    } catch {
+      continue
+    }
+  }
+  return [line]
+}
 const backendRead = (): (string | BackendEntry)[] =>
   fs.readFileSync(path.join(runDir, 'backend.log'), 'utf8').split(/\r?\n/).slice(0, -1)
-    .map((line) => (line.startsWith('{"') ? (JSON.parse(line) as BackendEntry) : line))
+    .flatMap((line) => (line.startsWith('{"') ? entryThenText(line) : [line]))
 export const backendEntries = (): BackendEntry[] => backendRead().filter((e): e is BackendEntry => typeof e !== 'string')
 export const backendLog = (): string[] =>
   backendRead().flatMap((e) => (typeof e === 'string' ? [e] : (e.Exception === undefined ? e.Message : `${e.Message}\n${e.Exception}`).split(/\r?\n/)))
