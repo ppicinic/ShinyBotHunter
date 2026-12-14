@@ -160,7 +160,7 @@ namespace ShinyBotHunter.Service.Pointers
         // gPlayerAvatar.objectEventId (u8), 0x0202E858 + 5; root; observed; QA: none yet: rs-wild-sapphire
         public uint PlayerObjectId => 0x0202E85D;
 
-        // gObjectEvents[0] + 0x18, facing, low nibble: 1 down, 2 up, 3 left, 4 right; root; observed;
+        // gObjectEvents[0] + 0x18, facing in the low nibble: 1 down, 2 up, 3 left, 4 right; root; observed;
         // QA: none yet: rs-wild-sapphire
         public uint PlayerFacing => 0x030048B8;
 
@@ -175,7 +175,7 @@ namespace ShinyBotHunter.Service.Pointers
         // QA: none yet: W12 full-party catch
         public BoxLayout? BoxLayout { get; } = new(0x020300A4 - 0x03004350, 14, 30, 30 * 80);
 
-        // gSaveBlock1 + 0x1220, event flags: flag n is bit n & 7 of byte n >> 3; root; observed;
+        // gSaveBlock1 + 0x1220, the event flags: flag n is bit n & 7 of byte n >> 3; root; observed;
         // QA: none yet: rs-nav-heal-return
         public uint EventFlags => 0x02026954;
 
@@ -199,8 +199,8 @@ namespace ShinyBotHunter.Service.Pointers
         // observed Sapphire 1.2 and Ruby 1.2; QA: none yet: rs-nav-trainer
         public uint TrainerBattleOpponent => 0x0202FF5E;
 
-        // gFieldMessageBoxWindow + 0x16 (u16), as BattleWindowState: 8 waiting for a button; root; observed;
-        // QA: none yet: rs-nav-heal-return
+        // gFieldMessageBoxWindow + 0x16 (u16), as BattleWindowState: 8 waiting for a button (5, 9 decomp only); root;
+        // observed; QA: none yet: rs-nav-heal-return
         public uint FieldMessageWindowState => 0x0202E892;
 
         // sGlobalScriptContext + 4, nativePtr (u32) after three u8s and padding; root; observed;
@@ -249,7 +249,7 @@ namespace ShinyBotHunter.Service.Pointers
         // observed Sapphire 1.2 and Ruby 1.2; QA: none yet: rs-starter
         public uint IntroFrameCounter => 0x03005ED0;
 
-        // gMoveSelectionCursor[0] (u8), the move list cursor; root; QA: none yet: rs-train
+        // gMoveSelectionCursor[0] (u8), the move list cursor; root; decomp only; QA: none yet: rs-train
         public uint MoveSelectionCursor => 0x02024E64;
 
         // gBattleStruct->expGetterMonId (u8): gSharedMem (0x02000000) + 0x16018; root; observed;

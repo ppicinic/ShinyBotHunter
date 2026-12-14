@@ -186,7 +186,7 @@ namespace ShinyBotHunter.Service.Pointers
         // sub_020415E0 (ScrCmd_060), sign awaiting new A, B or d-pad; ARM9 root, rev 0; observed; QA: hgss-sign-walk
         public uint SignWaitNative => 0x020415E1;
 
-        // sub_02041520 (TrainerTips), sign printing, A/B ignored till its arrow; ARM9 root, rev 0; observed;
+        // sub_02041520 (TrainerTips), a sign printing, A/B ignored till its arrow; ARM9 root, rev 0; observed;
         // QA: hgss-sign-walk
         public uint SignPrintingNative => 0x02041521;
 
@@ -357,7 +357,7 @@ namespace ShinyBotHunter.Service.Pointers
         // Start menu saving: 6, 7 after Save touch, 3 after write; observed HeartGold only; QA: hgss-static-anchor-walk
         public int StartMenuSaving => 7;
 
-        // SaveData.saveCounter (u32), +1 per save (saveData + 0x23010); observed HeartGold only;
+        // SaveData.saveCounter (u32), one higher per save (saveData + 0x23010); observed HeartGold only;
         // QA: hgss-static-anchor-walk
         public int SaveCounterOffset => 0x23010;
 
@@ -388,10 +388,10 @@ namespace ShinyBotHunter.Service.Pointers
         // TouchSaveAppData.state at overwrite question, Yes/No up; observed HeartGold only; QA: hgss-static-anchor-walk
         public uint SaveAppAskOverwrite => 7;
 
-        // Party menu app's init (app + 0x00); ARM9 root, English HeartGold; observed; QA: none yet: hgss-static-dialga
+        // App's init (app + 0x00); no symbol; ARM9 root, English HeartGold; observed; QA: none yet: hgss-static-dialga
         public uint PartyMenuInit => 0x02078E31;
 
-        // Summary app's init (app + 0x00); ARM9 root, English HeartGold; observed; QA: none yet: hgss-static-dialga
+        // App's init (app + 0x00); no symbol; ARM9 root, English HeartGold; observed; QA: none yet: hgss-static-dialga
         public uint SummaryInit => 0x02088299;
 
         // Summary app.state once drawn; 0, 1 load (~1 s), ignore soft reset; observed; QA: none yet: hgss-static-dialga
