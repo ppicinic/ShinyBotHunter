@@ -469,3 +469,4 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: Phase 2 as built, for the plan session's review: "Gaps at the Phase 2 review" added; the PR 886 party-read 400 recorded as deliberate; #1002's reasoned exception shape and issue 1006 recorded; the `UntilCancelledAsync` line says it was never built; the wave D ledger ends on the final number (3,916 against 3,682, the owner's decision open); the 53 RS `QA: none yet` pointer lines and issue 1024 added under "Open".
 
 - 2026-12-13: the tip pass: ten scenarios pass on `ac34ecec`, PR 1026 merged as `71ececa2`, #996 closed; the log reader gap is closed.
+- 2026-12-13: #1029: `BotService`'s two party-read catch filters ask `PokemonStateReader.IsPartyReadFailure`; `R19 legacy BotService -> PartyReadUnavailableException` removed, no line added; R19 at 669.
