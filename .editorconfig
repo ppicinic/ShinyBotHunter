@@ -8,7 +8,7 @@ dotnet_diagnostic.IDE0005.severity = warning
 [ShinyBotHunter/Migrations/**.cs]
 dotnet_diagnostic.IDE0005.severity = none
 
-[ShinyBotHunter/Bot/Bot.cs]
+[ShinyBotHunter/Games/Bot.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs]
