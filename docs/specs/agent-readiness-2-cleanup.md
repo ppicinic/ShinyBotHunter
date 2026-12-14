@@ -480,3 +480,5 @@ Moving files (Phase 4), the game session surface and R2 (Phase 3), deleting timi
 - 2026-12-13: #1029: `BotService`'s two party-read catch filters ask `PokemonStateReader.IsPartyReadFailure`; `R19 legacy BotService -> PartyReadUnavailableException` removed, no line added; R19 at 669.
 
 - 2026-12-13: Phase 2 review, docs (#1031): the flush claim corrected to ApiHawk's 10 s wait window; Open gains the `FlushSave` callers, the timed resend in `TryPressUntilAsync` (also carried to Phase 3), the changed retry rates, `PokemonDataPending`'s unbounded waits, the `LogDirectory` stop, the untested console line and the exception filter's reach; the log-and-rethrow list is seven sites by method name.
+
+- 2026-12-13: #1030 (Phase 2 review B3, B4): "observed" restored on 83 `HgssPointerService` and 10 `DpptPointerService` members (5 HGSS members did not fit in 120 characters: 4 unchanged, `StartMenuTask` only its QA tag), 6 HGSS QA tags back to "none yet", one HGSS scenario corrected; `PressThroughScriptAsync` regains its no-press rules in its two lines; comments only, R17 unchanged. `RsPointerService.cs` is held for the owner: its tags do not fit one line per member.
