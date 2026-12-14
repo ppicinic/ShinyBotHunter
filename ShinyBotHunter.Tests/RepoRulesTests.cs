@@ -58,7 +58,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void FlavorNamedFilesLiveInTheirFlavorFolder()
         {
-            // Gen3 code is RS code: Gen3SaveFile and Gen3PokemonParser move to Games/Rs/.
+            // Gen3 code is RS code, so a Gen3 file belongs in Games/Rs/.
             var flavorName = new Regex(@"^(Hgss|Rs|Dppt|Gen3)[A-Z]");
             var found = Files("ShinyBotHunter", ".cs")
                 .Select(f => (File: f, Match: flavorName.Match(Path.GetFileName(f))))

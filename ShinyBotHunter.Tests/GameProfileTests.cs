@@ -248,7 +248,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("declares HasTraining but not HasOverworldNavigation", error.Message);
         }
 
-        // The T3a review's gap: a chained leg that trains must reach a navigator part.
+        // A chained leg that trains must reach a navigator part.
         [Fact]
         public void ChainedEncounterWithoutTrainingThrows()
         {
@@ -294,8 +294,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("DP declares HasSoftResetStarterHunt but has no starter hunt steps.", error.Message);
         }
 
-        // Navigation and training as RS will declare them (FR-18b): maps, an overworld reader and a navigator part, and no
-        // graph, pathfinding or battle parser.
+        // RS-shaped navigation and training: maps, an overworld reader and a navigator part, and no graph, pathfinding
+        // or battle parser.
         private static GameProfile RsShapedNavigatingProfile(bool navigator = true) => new(
             GameFlavor.RS,
             new GameCapabilities(
@@ -413,7 +413,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void HgssBattleEventIsBattleOrchestratorEvent()
         {
-            // The battle event's constructor only stores what it is given, so the services it never reaches here are null.
+            // The battle event's constructor only stores its arguments, so the services it never reaches are null.
             BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
                 new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<BattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();

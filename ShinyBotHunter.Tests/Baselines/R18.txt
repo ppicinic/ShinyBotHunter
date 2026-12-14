@@ -1,4 +1,0 @@
-EventRegistryTests.cs 1
-GameProfileTests.cs 1
-ServiceRegistrationTests.cs 1
-StaticEncounterConfigTests.cs 1

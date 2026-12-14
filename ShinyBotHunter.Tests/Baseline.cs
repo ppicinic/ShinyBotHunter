@@ -1,7 +1,7 @@
 namespace ShinyBotHunter.Tests
 {
-    // A baseline is ShinyBotHunter.Tests/Baselines/{name}.txt in the source tree, one known violation per line. New and stale
-    // lines both fail; UPDATE_BASELINES=1 removes stale lines and writes lowered counts, and refuses any other new line.
+    // ShinyBotHunter.Tests/Baselines/{name}.txt holds one known violation per line. New and stale lines both fail;
+    // UPDATE_BASELINES=1 removes stale lines and writes lowered counts, and refuses any other new line.
     public static class Baseline
     {
         public static void Check(string name, IEnumerable<(string Line, string Message)> found, IReadOnlySet<string>? lowered = null) =>
