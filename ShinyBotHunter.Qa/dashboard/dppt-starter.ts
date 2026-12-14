@@ -44,7 +44,7 @@ export const SHIPPED: Record<Flavor, Record<Starter, string>> = {
   DP: { Turtwig: 'Lake Verity - Turtwig', Chimchar: 'Lake Verity - Chimchar', Piplup: 'Lake Verity - Piplup' },
   Pt: { Turtwig: 'Route 201 - Turtwig', Chimchar: 'Route 201 - Chimchar', Piplup: 'Route 201 - Piplup' }
 }
-// GameFlavor's values (ShinyBotHunter/Macro/GameFlavor.cs), as PhaseStates stores Game.
+// GameFlavor's values (ShinyBotHunter/GameIdentity/GameFlavor.cs), as PhaseStates stores Game.
 const GAME_NUMBER: Record<'RS' | Flavor, number> = { RS: 1, DP: 2, Pt: 3 }
 // The staged saves (the plan's step 1, done by the orchestrator) and their sha256.
 const SAVE_SHA: Record<string, string> = {
