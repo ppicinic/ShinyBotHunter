@@ -1,4 +1,3 @@
-using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
@@ -10,7 +9,7 @@ namespace ShinyBotHunter.Milestones
         // A row whose species only another version has there is left out; with no location, version or data, all count.
         public static List<PhasePokemonInfo> Counted(PhaseInfo phase, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version)
         {
-            if (PhaseTarget.FindMilestone(milestones, version, phase.Location) is not { } here)
+            if (FindMilestone(milestones, version, phase.Location) is not { } here)
             {
                 return phase.Pokemon;
             }
@@ -23,6 +22,21 @@ namespace ShinyBotHunter.Milestones
 
         public static HashSet<int> Wanted(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught)
             => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
+
+        internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
+            => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
+                ? versionMilestones.SingleOrDefault(m => m.Id == id)
+                : null;
+
+        internal static bool IsPhaseComplete(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon)
+            => rows.All(r => !MilestoneRows.Short(r, caughtPokemon));
+
+        public static SlotCondition TimeOfDay(int hour) => hour switch
+        {
+            >= 4 and < 10 => SlotCondition.Morning,
+            >= 10 and < 20 => SlotCondition.Day,
+            _ => SlotCondition.Night
+        };
 
         // On headbutt the condition is the kind of the tree last hunted at this location;
         // null with none, and when never seen on a timed milestone.
@@ -37,7 +51,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return null;
             }
-            SlotCondition cond = kind ?? (seen?.Inputs.Hour is int h ? Plan.TimeOfDay(h) : SlotCondition.None);
+            SlotCondition cond = kind ?? (seen?.Inputs.Hour is int h ? TimeOfDay(h) : SlotCondition.None);
             RateInputs? live = seen is { Live: true } l ? l.Inputs : null;
             var (shares, survive) = live is null
                 ? rates(m, cond, null, 0, 1, false)

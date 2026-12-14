@@ -10,9 +10,6 @@ R19 MapConnection -> Direction
 R19 MapPoint -> Direction
 R19 MapWarp -> Direction
 R19 MilestoneAnchor -> Direction
-R19 MilestonePicker -> OrchestratorEvent
-R19 MilestonePicker -> PhaseTarget
-R19 MilestoneRows -> PhaseTarget
 R19 MilestoneRows -> RateInputs
 R19 MongoHuntPlanDao -> Plan
 R19 PathfindingService -> Direction
@@ -407,7 +404,6 @@ R19 legacy OrchestratorEvent -> HgssPointerService
 R19 legacy OrchestratorEvent -> IBot
 R19 legacy OrchestratorEvent -> PhaseInfo
 R19 legacy OrchestratorEvent -> PhaseInfoService
-R19 legacy OrchestratorEvent -> PhasePokemonInfo
 R19 legacy OrchestratorEvent -> PokemonMetadataService
 R19 legacy OrchestratorEvent -> PokemonPersistenceService
 R19 legacy OrchestratorEvent -> PokemonState
@@ -467,7 +463,6 @@ R19 legacy PhaseTarget -> PhasePokemonInfo
 R19 legacy PhaseTarget -> PokemonPersistenceService
 R19 legacy PhaseTarget -> RomInfo
 R19 legacy PhaseTarget -> RomInfoService
-R19 legacy PhaseTarget -> RomVersion
 R19 legacy PickupTakeEvent -> HgssPointerService
 R19 legacy PickupTakeEvent -> IBot
 R19 legacy PickupTakeEvent -> PickupTally

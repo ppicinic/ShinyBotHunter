@@ -86,7 +86,6 @@ HgssStaticEncounterEventTests.cs 41
 HgssStaticStart.cs 11
 HgssStaticStartTests.cs 12
 HgssTogepiEggEvent.cs 18
-HuntPlan.cs 3
 HuntPlanRunTests.cs 19
 HuntPlanTests.cs 5
 ICommandClient.cs 4

@@ -1,6 +1,5 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
@@ -96,7 +95,7 @@ namespace ShinyBotHunter.Tests
                         var caught = phase.Pokemon.SelectMany(p => Enumerable.Range(0, Math.Min(caughtCount, p.Amount)).Select(_ => Caught(p.Name, p.SpeciesId, p.FormCode))).ToList();
 
                         bool expected = MainIsComplete(phase, caught);
-                        Assert.Equal(expected, OrchestratorEvent.IsPhaseComplete(phase.Pokemon, caught));
+                        Assert.Equal(expected, MilestoneRows.IsPhaseComplete(phase.Pokemon, caught));
                         cases++;
                         complete += expected ? 1 : 0;
                     }

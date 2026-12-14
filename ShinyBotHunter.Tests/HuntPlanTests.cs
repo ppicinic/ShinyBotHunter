@@ -30,7 +30,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(0, SlotCondition.Night)]
         public void TimeOfDay_Boundaries(int hour, SlotCondition expected)
         {
-            Assert.Equal(expected, Plan.TimeOfDay(hour));
+            Assert.Equal(expected, MilestoneRows.TimeOfDay(hour));
         }
 
         private static NewEventArguments Wild(string milestone) => new()

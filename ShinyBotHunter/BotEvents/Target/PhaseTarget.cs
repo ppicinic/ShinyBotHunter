@@ -39,11 +39,6 @@ namespace ShinyBotHunter.BotEvents.Target
             return IsPhaseTarget(rows, caughtPokemon, pokemon);
         }
 
-        internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
-            => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
-                ? versionMilestones.SingleOrDefault(m => m.Id == id)
-                : null;
-
         // Rows matched by name, and caught counted without an IsShiny filter.
         internal static bool IsPhaseTarget(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon, PokemonData pokemon)
         {

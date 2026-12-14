@@ -95,10 +95,10 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void FindMilestone_ByLocationId()
         {
-            Assert.Equal("34-land", PhaseTarget.FindMilestone(Hgss, RomVersion.SoulSilver, "34-land")!.Id);
-            Assert.Null(PhaseTarget.FindMilestone(Hgss, null, "34-land"));
-            Assert.Null(PhaseTarget.FindMilestone(null, RomVersion.SoulSilver, "34-land"));
-            Assert.Null(PhaseTarget.FindMilestone(Hgss, RomVersion.SoulSilver, null));
+            Assert.Equal("34-land", MilestoneRows.FindMilestone(Hgss, RomVersion.SoulSilver, "34-land")!.Id);
+            Assert.Null(MilestoneRows.FindMilestone(Hgss, null, "34-land"));
+            Assert.Null(MilestoneRows.FindMilestone(null, RomVersion.SoulSilver, "34-land"));
+            Assert.Null(MilestoneRows.FindMilestone(Hgss, RomVersion.SoulSilver, null));
         }
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =

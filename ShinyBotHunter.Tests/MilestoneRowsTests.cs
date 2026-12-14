@@ -1,6 +1,5 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
@@ -122,8 +121,8 @@ namespace ShinyBotHunter.Tests
             var phase = new PhaseInfo { Name = "1-4 Route 30", Location = "34-land", Pokemon = [Row("Weedle", Weedle), Row("Pidgey", Pidgey)] };
             CaughtPokemon[] caught = [Caught("Pidgey", Pidgey, File)];
 
-            Assert.True(OrchestratorEvent.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.HeartGold), caught));
-            Assert.False(OrchestratorEvent.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught));
+            Assert.True(MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.HeartGold), caught));
+            Assert.False(MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught));
         }
 
         private const int Whismur = 293;
@@ -140,7 +139,7 @@ namespace ShinyBotHunter.Tests
             var counted = MilestoneRows.Counted(phase, Hgss, version);
 
             Assert.Equal(phase.Pokemon, counted);
-            Assert.False(OrchestratorEvent.IsPhaseComplete(counted, [Caught("Rattata", Rattata, File)]));
+            Assert.False(MilestoneRows.IsPhaseComplete(counted, [Caught("Rattata", Rattata, File)]));
             Assert.DoesNotContain(Whismur, MilestoneRows.Shares(route32, HgssRates.Compute, Seen(12))!.Value.Species.Keys);
             Assert.Empty(PhaseInfoService.Times([route32], Whismur));
             Assert.False(PhaseInfoService.HiddenNow(null, version, [], SlotCondition.Day));
