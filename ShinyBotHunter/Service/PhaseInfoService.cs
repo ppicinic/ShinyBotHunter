@@ -11,11 +11,6 @@ namespace ShinyBotHunter.Service
 {
     public class PhaseInfoService
     {
-        public record GamePhase(GameFlavor game, string phase, string? gameFileName)
-        {
-            // A stored subscription has no such element and loads as a fixed card; a fixed card is saved without it.
-            [BsonIgnoreIfDefault] public bool followsHunt { get; init; }
-        }
         // Set once in the constructor; thread-safe for concurrent use.
         private PokemonMetadataService metadataService;
         // Guards phaseInfos, gamePhases and rates; held only for dictionary access, never across an await.
