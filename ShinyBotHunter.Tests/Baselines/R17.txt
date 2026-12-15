@@ -120,7 +120,7 @@ PickupTakeEvent.cs 6
 PickupTakeEventTests.cs 12
 PickupTally.cs 7
 PlanEvent.cs 25
-PokeApiParser.cs 1029
+PokeApiParser.cs 3
 PokemonData.cs 5
 PokemonMetadataService.cs 6
 PokemonPersistenceService.cs 28
