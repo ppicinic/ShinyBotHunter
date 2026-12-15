@@ -214,7 +214,7 @@ Outcome: each module in "Module design" has the small surface that section gives
 
 Task 3.2's R2 inventory includes the four ungated presses in `RsBattleEvent` (BattleAdvance, BattleCursorToRun, the missing steps, BattleConfirm) that call `GameStateWait.PressAsync` since U8 (#1050). R2 counts only that helper's one `RunMacroString`, not its callers; when the four are gated, `PressAsync` goes back to `private` or is banned.
 
-Open: type cycle `HgssBattleOrchestratorEvent` and `LevelUpFlow` inside `Games/Hgss/`, existing before Phase 4, no task owns it (measures row 10).
+Closed: the type cycle `HgssBattleOrchestratorEvent` and `LevelUpFlow` inside `Games/Hgss/`, existing before Phase 4 (measures row 10), is broken by T2 (#1116), which moves `MoveShorthands` into `LevelUpFlow`.
 
 ### Phase 4: Layout moves and one dependency direction
 
@@ -406,7 +406,7 @@ Cause of each Phase 4 tip number, and the Phase 3 task that owns what is left:
 - Row 7: unchanged; U7 replaced `GameState.BotService` with `RefreshDashboard`, one for one (3.5).
 - Row 8 rose by 12: the moves' `using` changes and U7 gave 1,386, and T15 (U10) moved the plan-name patch into `BotService` (3.6).
 - Row 9: `BotService` moved to `BotControl/`, which is not below itself, and every folder now has a rank (3.7).
-- Row 10 rose from 0 to 2: the moves brought two cycles that existed before Phase 4 into `Games/` and added no edge. `GameProfile`, `GameState`, `IBot`, `IBotEvent` in the `Games/` root ran across `Games/`, `BotEvents/` and `Bot/` before; it is D1's with D2 (3.0, 3.1, 3.5). `HgssBattleOrchestratorEvent`, `LevelUpFlow` in `Games/Hgss/` were both in `BotEvents/` before, outside this measure; no task owns it (see the open item under Phase 3).
+- Row 10 rose from 0 to 2: the moves brought two cycles that existed before Phase 4 into `Games/` and added no edge. `GameProfile`, `GameState`, `IBot`, `IBotEvent` in the `Games/` root ran across `Games/`, `BotEvents/` and `Bot/` before; it is D1's with D2 (3.0, 3.1, 3.5). `HgssBattleOrchestratorEvent`, `LevelUpFlow` in `Games/Hgss/` were both in `BotEvents/` before, outside this measure; T2 (#1116) closes it by moving `MoveShorthands` into `LevelUpFlow` (see the closed item under Phase 3).
 
 How each row is counted. A flavor file is one under `Games/<flavor>/` or one whose name starts with `Hgss`, `Rs`, `Dppt` or `Gen3` and a capital (R13's test).
 
