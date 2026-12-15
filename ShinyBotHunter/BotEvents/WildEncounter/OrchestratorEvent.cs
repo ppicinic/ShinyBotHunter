@@ -281,7 +281,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 try
                 {
-                    return await reader.GetPokemonState(state.Bot);
+                    return await reader.GetPokemonState(state.Bot, ct);
                 }
                 catch (Exception ex) when (ex is PartyReadUnavailableException or HttpRequestException or IOException or TaskCanceledException)
                 {
