@@ -6,7 +6,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -382,7 +381,7 @@ namespace ShinyBotHunter.Games.Hgss
             // A plan's step reads the party when it begins; with no free slot it parks before anything is saved.
             if (inPlan && ParkOnFullParty(state, party.PartySize, logger))
             {
-                return BotService.PartyFull(party.PartySize);
+                return PartyFull(party.PartySize);
             }
             if (await HgssStaticStart.RunAsync(bot, a, location, walk, logger, ct) is { } startStop)
             {
@@ -391,13 +390,16 @@ namespace ShinyBotHunter.Games.Hgss
             return null;
         }
 
+        internal static string PartyFull(int count)
+            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
+
         internal static bool ParkOnFullParty(GameState state, int partySize, ILogger logger)
         {
             if (partySize < 6)
             {
                 return false;
             }
-            logger.LogWarning("[PrimoEgg] parked: {Stop}", BotService.PartyFull(partySize));
+            logger.LogWarning("[PrimoEgg] parked: {Stop}", PartyFull(partySize));
             state.SwapState(EventState.Waiting);
             return true;
         }

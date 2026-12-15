@@ -772,7 +772,8 @@ namespace ShinyBotHunter.Service
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
             var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
                 ?? throw new InvalidOperationException(NoPathToTheCircle);
-            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider, this);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider,
+                RefreshDashboardState, ct => StaticEncounterRefusalAsync(bot, location, ct));
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,
@@ -824,7 +825,7 @@ namespace ShinyBotHunter.Service
             }
             if (party.Count >= fullPartySize)
             {
-                throw new InvalidOperationException(PartyFull(party.Count));
+                throw new InvalidOperationException(HgssPrimoEggEvent.PartyFull(party.Count));
             }
         }
 
@@ -832,9 +833,6 @@ namespace ShinyBotHunter.Service
         // before the event reads the party. At Run none is: the event reads it before any press, stopping on a failure.
         internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
             => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
-
-        internal static string PartyFull(int count)
-            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
 
         private EventLeg ValidateAndBuildLeg(NewEventLegArguments args, string gameFileName, GameFlavor flavor)
         {

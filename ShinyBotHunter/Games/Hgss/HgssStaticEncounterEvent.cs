@@ -6,7 +6,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -40,11 +39,13 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistenceService;
         private readonly ShinyAlertService shinyAlertService;
-        private readonly BotService botService;
+        private readonly Func<Task> refreshDashboard;
+        private readonly Func<CancellationToken, Task<string?>> refusal;
         private readonly ILogger<HgssStaticEncounterEvent> logger;
 
         public HgssStaticEncounterEvent(IBot bot, StaticEncounterConfig config, StaticLocation location, StaticEncounterConfig.Entry encounter,
-            string anchorWalk, string circleWalk, IServiceProvider provider, BotService botService)
+            string anchorWalk, string circleWalk, IServiceProvider provider,
+            Func<Task> refreshDashboard, Func<CancellationToken, Task<string?>> refusal)
         {
             this.bot = bot;
             this.config = config;
@@ -52,7 +53,8 @@ namespace ShinyBotHunter.Games.Hgss
             this.encounter = encounter;
             this.anchorWalk = anchorWalk;
             this.circleWalk = circleWalk;
-            this.botService = botService;
+            this.refreshDashboard = refreshDashboard;
+            this.refusal = refusal;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
@@ -62,13 +64,13 @@ namespace ShinyBotHunter.Games.Hgss
         public override async Task<bool> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
         {
             PushRunningState(gameState);
-            await botService.RefreshDashboardState();
+            await refreshDashboard();
 
             bool complete = false;
             try
             {
                 complete = await HuntAsync(gameState, bot, config, location, encounter, anchorWalk, circleWalk,
-                    () => botService.StaticEncounterRefusalAsync(bot, location, cancellationToken),
+                    () => refusal(cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
                     p => shinyAlertService.NotifyTargetFoundAsync(p, "received"),

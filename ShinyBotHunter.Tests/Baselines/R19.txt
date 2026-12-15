@@ -113,8 +113,6 @@ R19 legacy GameFilter -> RevisionSupport
 R19 legacy GameFilter -> RomInfo
 R19 legacy HgssBattleOrchestratorEvent -> ApplicationSettings
 R19 legacy HgssCreateSaveEvent -> ApplicationSettings
-R19 legacy HgssPrimoEggEvent -> BotService
-R19 legacy HgssStaticEncounterEvent -> BotService
 R19 legacy IElectronClient -> EmulatorState
 R19 legacy LocationService -> ApplicationSettings
 R19 legacy LocationService -> Direction

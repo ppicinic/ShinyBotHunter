@@ -7,7 +7,6 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
@@ -449,7 +448,7 @@ namespace ShinyBotHunter.Tests
         public void PartyFull_IsStartsSentence()
         {
             Assert.Equal("Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.",
-                BotService.PartyFull(6));
+                HgssPrimoEggEvent.PartyFull(6));
         }
 
         // The fake parser reads the species from the first two bytes and the IV word, whose bit 30 is the egg flag,
