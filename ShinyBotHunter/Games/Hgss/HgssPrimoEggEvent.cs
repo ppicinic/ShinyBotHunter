@@ -22,6 +22,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const string StartScriptMacro = "T.A;W.20";
 
         private static readonly TimeSpan EasyChatOpenStale = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan HatchStale = TimeSpan.FromSeconds(30);
 
         private readonly IBot bot;
         private readonly string phase;
@@ -54,7 +55,7 @@ namespace ShinyBotHunter.Games.Hgss
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
             this.logger = provider.GetRequiredService<ILogger<HgssPrimoEggEvent>>();
             this.easyChat = new HgssEasyChatInput(bot, bot, addresses, provider.GetRequiredService<ILogger<HgssEasyChatInput>>());
-            this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs), provider.GetRequiredService<ILogger<HgssEggHatch>>());
+            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
             this.navigator = new HgssNavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<HgssNavigatorEvent>>());
         }
 

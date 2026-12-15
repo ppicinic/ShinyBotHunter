@@ -23,7 +23,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((73, 469, 258), (config.LineMapId, config.LineX, config.LineY));
             Assert.False(config.IsVerticalCorridor);
             Assert.Equal((458, 500), (config.HatchLow, config.HatchHigh));
-            Assert.Equal(30000, config.HatchStaleMs);
         }
 
         [Fact]
@@ -46,7 +45,6 @@ namespace ShinyBotHunter.Tests
                 ("hatchAxis", c => c.HatchAxis = "z"),
                 ("hatchLow", c => c.HatchLow = c.HatchHigh),
                 ("egg", c => c.Egg = 11),
-                ("hatchStaleMs", c => c.HatchStaleMs = 0),
             };
 
             foreach (var (key, set) in cases)
