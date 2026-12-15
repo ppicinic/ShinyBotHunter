@@ -3,10 +3,6 @@
   "softResetMacro": "SoftResetHeld",
   "continueMacro": "ContinueGameWithRandom",
 
-  // How long the cutscene may show no change before the hunt stops. The spike measured 131 to 133 s from Yes to the
-  // hand-over, about 127 s of it with no script native (docs/research/sinjoh-static.md).
-  "cutsceneStaleMs": 200000,
-
   // The Mystri Stage (map 522): one-tile coordinate events from files/fielddata/eventdata/zone_event/474_D51R0201.json.
   // The touches are the party menu route to the summary: POKéMON, slot 2, SUMMARY (docs/research/sinjoh-static.md).
   // Each entry is found by species from the location in Data/HGSS/static-encounters.json, which holds its name and map.
