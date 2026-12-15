@@ -1,4 +1,4 @@
-using ShinyBotHunter.Service;
+using ShinyBotHunter.BotEvents.StarterHunt;
 
 namespace ShinyBotHunter.Tests
 {

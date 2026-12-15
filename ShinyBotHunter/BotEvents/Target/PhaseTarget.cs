@@ -1,9 +1,9 @@
 ﻿using ShinyBotHunter.Games;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.BotEvents.Target
 {
@@ -38,11 +38,6 @@ namespace ShinyBotHunter.BotEvents.Target
             var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(game)).Where(x => x.GameFileName == gameFileName);
             return IsPhaseTarget(rows, caughtPokemon, pokemon);
         }
-
-        internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
-            => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
-                ? versionMilestones.SingleOrDefault(m => m.Id == id)
-                : null;
 
         // Rows matched by name, and caught counted without an IsShiny filter.
         internal static bool IsPhaseTarget(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon, PokemonData pokemon)

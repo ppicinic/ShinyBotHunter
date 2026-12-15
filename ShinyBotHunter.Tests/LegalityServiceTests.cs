@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using PKHeX.Core;
-using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests
 {

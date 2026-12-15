@@ -1,11 +1,13 @@
 using System.Diagnostics;
-using ShinyBotHunter.Util;
 
 namespace ShinyBotHunter.Games
 {
     // The bounded waits of docs/specs/hgss-state-reader.md ("Stale-timeouts").
     public static class GameStateWait
     {
+        // Close to the frame rate (~30 fps): memory reads go over concurrent HTTP.
+        public const int PollIntervalMs = 33;
+
         // Reads until until holds, the read is unchanged for stale, or deadline passes; unbounded, until cancelled.
         public static async Task<(bool Matched, T Last)> TryUntilAsync<T>(
             Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null,
@@ -24,7 +26,7 @@ namespace ShinyBotHunter.Games
                 {
                     return (false, last);
                 }
-                await Task.Delay(interval ?? TimeSpan.FromMilliseconds(Constant.PollIntervalMs), ct);
+                await Task.Delay(interval ?? TimeSpan.FromMilliseconds(PollIntervalMs), ct);
                 T next = await read();
                 if (!EqualityComparer<T>.Default.Equals(next, last))
                 {
@@ -85,7 +87,7 @@ namespace ShinyBotHunter.Games
                     {
                         break;
                     }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    await Task.Delay(PollIntervalMs, ct);
                 }
             }
             return (false, last);
@@ -97,6 +99,38 @@ namespace ShinyBotHunter.Games
         {
             var (matched, last) = await TryPressUntilAsync(() => reader.ReadAsync(ct), press, expect, confirm, attempts, ct);
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
+        }
+
+        // A snapshot still equal to at (screen and cursor) cursorWait after the press proves the key dropped, as each
+        // confirming byte changes on the frame the key is read: sent once more, never a third; a changed one gets none.
+        internal static async Task<(GameSnapshot Confirmed, int Presses)> PressConfirmedAsync(IBot bot, IGameStateReader reader,
+            string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed, TimeSpan cursorWait,
+            TimeSpan stale, ILogger logger, CancellationToken ct, string log = "RsBattle")
+        {
+            int presses = await PressAsync(bot, macro, ct);
+            Stopwatch since = Stopwatch.StartNew();
+            bool moved = false;
+            GameSnapshot s = await GameStateWait.UntilAsync(reader, $"{by} after {what}",
+                x => confirmed(x) || (moved |= x != at) || since.Elapsed >= cursorWait, stale, logger, ct);
+            string dropped = "";
+            if (!confirmed(s) && !moved)
+            {
+                presses += await PressAsync(bot, macro, ct);
+                dropped = "; dropped, sent again";
+            }
+            if (!confirmed(s))
+            {
+                s = await GameStateWait.UntilAsync(reader, $"{by} after {what}", confirmed, stale, logger, ct);
+            }
+            logger.Log(dropped.Length == 0 ? LogLevel.Information : LogLevel.Warning, "[{Log}] {What}, {Ms} ms: confirmed by {By} ({Snapshot}){Dropped}", log, what, since.ElapsedMilliseconds, by, s, dropped);
+            return (s, presses);
+        }
+
+        internal static async Task<int> PressAsync(IBot bot, string macro, CancellationToken ct)
+        {
+            bot.RunMacroString(macro);
+            await bot.WaitForMacroAsync(ct);
+            return macro.Split(';').Length;
         }
     }
 

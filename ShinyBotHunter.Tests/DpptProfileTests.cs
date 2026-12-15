@@ -1,14 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 using System.Text.Json;
 
 namespace ShinyBotHunter.Tests
@@ -54,8 +50,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(GameFlavor.Pt, pt.Flavor);
             Assert.Equal(starterHuntOnly, dp.Capabilities);
             Assert.Equal(starterHuntOnly, pt.Capabilities);
-            Assert.IsType<HgssPokemonParser>(dp.Parser);
-            Assert.IsType<HgssPokemonParser>(pt.Parser);
+            Assert.IsType<Gen4PokemonParser>(dp.Parser);
+            Assert.IsType<Gen4PokemonParser>(pt.Parser);
         }
 
         [Fact]
@@ -132,7 +128,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(1, row.Amount);
             foreach (var version in profile.Milestones!.Keys)
             {
-                var milestone = PhaseTarget.FindMilestone(profile.Milestones, version, phase.Location);
+                var milestone = MilestoneRows.FindMilestone(profile.Milestones, version, phase.Location);
 
                 Assert.NotNull(milestone);
                 Assert.Equal(phase.Name, milestone.Static!.Name);

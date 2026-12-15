@@ -1,17 +1,16 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Controllers;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {

@@ -1,18 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.BattlePokemonParser;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
@@ -54,7 +51,7 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance);
+            HgssNavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance);
             Assert.Same(navigator, profile.CreateNavigatorEvent!(new ServiceCollection().AddSingleton(navigator).BuildServiceProvider()));
             Assert.Null(profile.TrainingRefusal);
             Assert.True(profile.IsPickupMember!(new PokemonData { Ability = 53 }));
@@ -62,7 +59,7 @@ namespace ShinyBotHunter.Tests
             // The visit loads the shipped Pickup.json.
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
             var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
-            Assert.IsType<PickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
+            Assert.IsType<HgssPickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
         }
 
         [Fact]
@@ -115,15 +112,15 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(263, 0, false, true)]   // Zigzagoon
-        [InlineData(264, 0, false, true)]   // Linoone
-        [InlineData(52, 0, false, true)]    // Meowth
-        [InlineData(216, 0, false, true)]   // Teddiursa
-        [InlineData(231, 0, false, true)]   // Phanpy
-        [InlineData(190, 1, false, true)]   // Aipom, slot 1
-        [InlineData(190, 0, false, false)]  // Aipom, slot 0 is Run Away
-        [InlineData(263, 0, true, false)]   // a Zigzagoon egg
-        [InlineData(258, 0, false, false)]  // Mudkip
+        [InlineData(263, 0, false, true)]
+        [InlineData(264, 0, false, true)]
+        [InlineData(52, 0, false, true)]
+        [InlineData(216, 0, false, true)]
+        [InlineData(231, 0, false, true)]
+        [InlineData(190, 1, false, true)]
+        [InlineData(190, 0, false, false)]
+        [InlineData(263, 0, true, false)]
+        [InlineData(258, 0, false, false)]
         public void RsPickupMember_IsTheSpeciesInItsSlot(ushort species, byte slot, bool egg, bool expected)
         {
             GameProfile profile = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));
@@ -215,8 +212,8 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [0],
                 (_, _) => table,
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser(),
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser(),
                 createOverworldReader: (memory, t) => new HgssOverworldReader(memory, (HgssPointerService)t),
                 maps,
                 graph,
@@ -242,8 +239,8 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser()));
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser()));
 
             Assert.Contains("declares HasTraining but not HasOverworldNavigation", error.Message);
         }
@@ -266,8 +263,8 @@ namespace ShinyBotHunter.Tests
                     HasChainedEncounter: true),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser()));
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser()));
 
             Assert.Contains("declares HasChainedEncounter but not HasTraining", error.Message);
         }
@@ -288,7 +285,7 @@ namespace ShinyBotHunter.Tests
                     HasWishmakerJirachi: false),
                 [5],
                 (_, _) => DpptPointerService.Dp,
-                new HgssPokemonParser(Metadata()),
+                new Gen4PokemonParser(Metadata()),
                 battleParser: null));
 
             Assert.Equal("DP declares HasSoftResetStarterHunt but has no starter hunt steps.", error.Message);
@@ -361,8 +358,8 @@ namespace ShinyBotHunter.Tests
                     HasStaticEncounter: true),
                 [0],
                 (_, _) => new HgssPointerService(),
-                new HgssPokemonParser(Metadata()),
-                new HgssBattlePokemonParser(),
+                new Gen4PokemonParser(Metadata()),
+                new Gen4BattlePokemonParser(),
                 graph: withGraph ? new GraphService() : null));
 
             Assert.Contains($"declares HasStaticEncounter but has {missing}", error.Message);
@@ -414,8 +411,8 @@ namespace ShinyBotHunter.Tests
         public void HgssBattleEventIsBattleOrchestratorEvent()
         {
             // The battle event's constructor only stores its arguments, so the services it never reaches are null.
-            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
-                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<BattleOrchestratorEvent>.Instance);
+            HgssBattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
+                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<HgssBattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 

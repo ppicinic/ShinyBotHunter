@@ -1,12 +1,9 @@
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {

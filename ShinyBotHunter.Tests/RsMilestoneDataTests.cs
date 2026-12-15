@@ -1,15 +1,13 @@
 using Newtonsoft.Json.Linq;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
+using ShinyBotHunter.Games.Rs;
 
 namespace ShinyBotHunter.Tests
 {
     // The committed Data/RS/milestones.json.gz, as --generatemilestoners wrote it from pokeruby at 5784633.
-    // In the collection: MapService opens maps.bin without read sharing; RouteSearch reads RunHold from the registry.
+    // In the collection: MapService opens maps.bin without read sharing.
     [Collection("macro-registry")]
     public class RsMilestoneDataTests
     {
@@ -88,7 +86,8 @@ namespace ShinyBotHunter.Tests
         {
             var versions = Load();
             var maps = new MapService(DataDirectory, withElevationAndEvents: true);
-            var search = new RouteSearch(maps, new RsPointerService(), GameFlavor.RS);
+            RsPointerService addresses = new();
+            var search = new RouteSearch(maps, addresses.RunWatchX, addresses.RunWatchY, "");
             byte[] flags = new byte[0x120], vars = new byte[0x200];
             int Elevation(int map, int x, int y) => maps.GetMap(map, true).ElevationAt(y, x) is var e && e == 15 ? 0 : e;
 

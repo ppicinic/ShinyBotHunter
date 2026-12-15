@@ -1,4 +1,4 @@
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Dashboard;
 
 namespace ShinyBotHunter.Tests
 {

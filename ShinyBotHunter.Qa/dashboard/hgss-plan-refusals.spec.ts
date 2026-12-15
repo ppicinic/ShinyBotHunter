@@ -51,7 +51,7 @@ const STARTS: { name: string; rules: ReturnType<typeof ruleOf>[]; default: Recor
   },
   { name: 'QA Refuse Archived', rules: [ruleOf(step33({ phaseName: ARCHIVED }))], default: WAIT, sentence: `Rule 1: ${ARCHIVED} is archived.` },
   { name: 'QA Refuse Unticked', rules: [ruleOf(step33({ phaseName: UNTICKED }))], default: WAIT, sentence: `Rule 1: ${UNTICKED} is not ticked for ${HANDLE}.` },
-  // BotService.StaticStepAsync through RefusedAsStepAsync (FR-26): BotService.PartyFull from the free-slot check on the save's
+  // BotService.StaticStepAsync through RefusedAsStepAsync (FR-26): HgssPrimoEggEvent.PartyFull from the free-slot check on the save's
   // six Pokémon, which comes after the received-egg check (#723), so the six must hold no Slugma or Slugma egg; and
   // BotService.StaticChoiceRefusal for a milestone at another location.
   {
@@ -64,7 +64,7 @@ const STARTS: { name: string; rules: ReturnType<typeof ruleOf>[]; default: Recor
   }
 ]
 
-// Refused at the save: nothing stored. PhaseMetadataController.StepError: the "not yet" sentence over Plan.StepActions, and
+// Refused at the save: nothing stored. EventRegistry.StepError: the "not yet" sentence over Plan.StepActions, and
 // FR-25's for a static location that cannot be walked to (the milestone is not looked up at the save).
 const PUTS: { name: string; rule: Record<string, unknown>; sentence: string }[] = [
   {

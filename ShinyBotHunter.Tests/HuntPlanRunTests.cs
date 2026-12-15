@@ -1,22 +1,24 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
-    // A saved plan's run through PlanEvent's seam: each step's hunt is a scripted function, not an orchestrator,
+    // A saved plan's run through HgssPlanEvent's seam: each step's hunt is a scripted function, not an orchestrator,
     // which resolves services that open a database. The clock is the real HGSS read over the fake bot's chain blocks.
     public class HuntPlanRunTests
     {
@@ -138,7 +140,7 @@ namespace ShinyBotHunter.Tests
                 };
             };
 
-        private static PlanEvent Event(IServiceProvider provider, (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) plan,
+        private static HgssPlanEvent Event(IServiceProvider provider, (Plan Plan, (NewEventArguments, string, EventLeg?, MilestoneAnchor?, StaticLocation?)[] Steps) plan,
             Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt, TimeSpan? stale = null,
             Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>>? egg = null,
             IEnumerable<NewEventArguments>? doneAtStart = null)
@@ -152,7 +154,7 @@ namespace ShinyBotHunter.Tests
             List<string> pressed = [];
             GameState state = StartState(BotWith(clock, pressed));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, _, _, _) => EventState.Waiting));
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, _, _, _) => EventState.Waiting));
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
 
@@ -177,7 +179,7 @@ namespace ShinyBotHunter.Tests
             state.StartMapId = 29;
             List<Entry> made = [];
             bool? morningPickedAgain = null;
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, _) =>
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, _) =>
             {
                 if (leg == MorningLeg)
                 {
@@ -208,7 +210,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(BotWith(new Clock(9), []));
             List<Entry> made = [];
             EventState? decided = null;
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, endsHere, s, _) => (decided = DecideAt(s, endsHere, 9, EventState.Waiting)).Value));
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, endsHere, s, _) => (decided = DecideAt(s, endsHere, 9, EventState.Waiting)).Value));
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
 
@@ -224,7 +226,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(BotWith(new Clock(9), []));
             List<Entry> made = [];
             EventState? defaultDecided = null;
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, _) => leg == MorningLeg
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, _) => leg == MorningLeg
                 ? EventState.Complete
                 : (defaultDecided = DecideAt(s, endsHere, 9, EventState.Waiting)).Value));
 
@@ -241,7 +243,7 @@ namespace ShinyBotHunter.Tests
             var (provider, _) = await ProviderAsync();
             GameState state = StartState(BotWith(new Clock(12, 4, 10), []));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, call) =>
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, call) =>
             {
                 if (leg == MorningLeg)
                 {
@@ -270,7 +272,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(BotWith(clock, []));
             List<Entry> made = [];
             int morningCalls = 0;
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, call) =>
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (leg, endsHere, s, call) =>
             {
                 if (leg != MorningLeg)
                 {
@@ -305,7 +307,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(bot);
             List<Entry> made = [];
             List<(string, EventState)> atRead = [];
-            PlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting));
+            HgssPlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting));
             clock.OnRead = _ => atRead.Add((plan.StepName, state.State.Peek()));
 
             await plan.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -327,7 +329,7 @@ namespace ShinyBotHunter.Tests
             Clock clock = new(21);
             GameState state = StartState(BotWith(clock, []));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting), stale: TimeSpan.Zero);
+            HgssPlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting), stale: TimeSpan.Zero);
 
             EventState parked = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
 
@@ -352,7 +354,7 @@ namespace ShinyBotHunter.Tests
             Clock clock = new(21) { OnRead = _ => cts.Cancel() };
             GameState state = StartState(BotWith(clock, []));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting));
+            HgssPlanEvent plan = Event(provider, WaitAtNight(), Hunt(made, (_, _, _, _) => EventState.Waiting));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => plan.ExecuteWithResultAsync(state, cts.Token));
 
@@ -365,7 +367,7 @@ namespace ShinyBotHunter.Tests
             var (provider, _) = await ProviderAsync();
             GameState state = StartState(BotWith(new Clock(9), []));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, MorningOn30(endWhenComplete: true), Hunt(made, (_, _, _, _) => EventState.Complete));
+            HgssPlanEvent plan = Event(provider, MorningOn30(endWhenComplete: true), Hunt(made, (_, _, _, _) => EventState.Complete));
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
 
@@ -383,7 +385,7 @@ namespace ShinyBotHunter.Tests
             Clock clock = new(9) { OnRead = reads => { if (reads == 4) cts.Cancel(); } };
             GameState state = StartState(BotWith(clock, []));
             List<Entry> made = [];
-            PlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, _, _, _) => EventState.Complete));
+            HgssPlanEvent plan = Event(provider, MorningOn30(), Hunt(made, (_, _, _, _) => EventState.Complete));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => plan.ExecuteWithResultAsync(state, cts.Token));
 
@@ -434,7 +436,7 @@ namespace ShinyBotHunter.Tests
             EventState? walkHook = null;
             int huntsBeforeTheEgg = -1;
             string? stepAtTheEgg = null;
-            PlanEvent plan = null!;
+            HgssPlanEvent plan = null!;
             plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, endsHere, s, _) =>
                 leg == SlugmaWalk ? (walkHook = DecideAt(s, endsHere, 22, EventState.Waiting)).Value : EventState.Waiting),
                 egg: Egg(eggs, (_, s, _) => { huntsBeforeTheEgg = made.Count; stepAtTheEgg = plan.StepName; return EventState.Waiting; }));
@@ -468,7 +470,7 @@ namespace ShinyBotHunter.Tests
             List<Entry> made = [];
             List<EggEntry> eggs = [];
             int walkCalls = 0;
-            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, s, call) =>
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, s, call) =>
             {
                 walkCalls = call;
                 if (call == 1)
@@ -507,7 +509,7 @@ namespace ShinyBotHunter.Tests
             int walkCalls = 0, eggCalls = 0;
             PersistPokemonData? atSecondCall = null;
             PersistPokemonData hatched = Shiny();
-            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, call) => { walkCalls = call; return EventState.Complete; }),
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, call) => { walkCalls = call; return EventState.Complete; }),
                 egg: Egg(eggs, (_, s, call) =>
                 {
                     eggCalls = call;
@@ -539,7 +541,7 @@ namespace ShinyBotHunter.Tests
             List<Entry> made = [];
             List<EggEntry> eggs = [];
             bool? left = null;
-            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, endsHere, s, _) =>
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, endsHere, s, _) =>
                 leg == SlugmaWalk ? EventState.Complete : DecideAt(s, endsHere, 22, EventState.Waiting)),
                 egg: Egg(eggs, (endsAt, _, _) =>
                 {
@@ -567,7 +569,7 @@ namespace ShinyBotHunter.Tests
             List<Entry> made = [];
             List<EggEntry> eggs = [];
             bool? left = null;
-            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, _) => EventState.Complete),
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (_, _, _, _) => EventState.Complete),
                 egg: Egg(eggs, (endsAt, _, _) => { left = endsAt(DayOfWeek.Thursday, 23); return EventState.Waiting; }));
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -585,7 +587,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(BotWith(new Clock(22), []));
             List<Entry> made = [];
             List<EggEntry> eggs = [];
-            PlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, _, _, _) => leg == SlugmaWalk ? EventState.Complete : EventState.Waiting),
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(), Hunt(made, (leg, _, _, _) => leg == SlugmaWalk ? EventState.Complete : EventState.Waiting),
                 egg: Egg(eggs, (_, _, _) => EventState.Complete));
 
             await plan.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -603,7 +605,7 @@ namespace ShinyBotHunter.Tests
             List<Entry> made = [];
             List<EggEntry> eggs = [];
             var slugmaAtNight = SlugmaAtNight();
-            PlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
+            HgssPlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
                 doneAtStart: [slugmaAtNight.Plan.Rules[0].Arguments]);
 
             await plan.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -619,7 +621,7 @@ namespace ShinyBotHunter.Tests
             GameState state = StartState(BotWith(new Clock(22), []));
             List<Entry> made = [];
             List<EggEntry> eggs = [];
-            PlanEvent plan = Event(provider, SlugmaAtNight(endWhenComplete: true), Hunt(made, (_, _, _, _) => EventState.Complete),
+            HgssPlanEvent plan = Event(provider, SlugmaAtNight(endWhenComplete: true), Hunt(made, (_, _, _, _) => EventState.Complete),
                 egg: Egg(eggs, (_, _, _) => EventState.Complete));
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);
@@ -639,7 +641,7 @@ namespace ShinyBotHunter.Tests
             List<Entry> made = [];
             List<EggEntry> eggs = [];
             var slugmaAtNight = SlugmaAtNight(endWhenComplete: true);
-            PlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
+            HgssPlanEvent plan = Event(provider, slugmaAtNight, Hunt(made, (_, _, _, _) => EventState.Waiting), egg: Egg(eggs, (_, _, _) => EventState.Waiting),
                 doneAtStart: [slugmaAtNight.Plan.Rules[0].Arguments, slugmaAtNight.Plan.Default]);
 
             EventState result = await plan.ExecuteWithResultAsync(state, CancellationToken.None);

@@ -1,0 +1,167 @@
+import * as fs from 'fs'
+import { expect, test, type Page } from '@playwright/test'
+import {
+  backendLines, backendLog, emuHawkRunning, readParty, readU32, shotAll, shownSubscriptions, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+} from './driver'
+import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
+import { readTile } from './static'
+
+// A PKHeX copy of the Route 33 save (hgss.qa-poison): on the path tile, lead Slowpoke poisoned at 6 HP.
+// 6 is under a quarter of its max HP, so the first decision is the walk to the Azalea Pokémon Center, and
+// poison takes it to 1 HP on the way, where std_survive_poisoning (script 2003) starts.
+const HANDLE = 'HG-Poison'
+const SAVE = saveOf(HANDLE)
+const LEAD_NAME = 'Slowpoke'
+const Y_ADDR = 0x21da6fc
+const PHASE_TITLE = 'HGSS — Route 33'
+const TEN_MINUTES = 10 * 60 * 1000
+
+test('HGSS poison walk through the dashboard: survive-poisoning script cleared mid-walk, heal, walk back, cancel', async () => {
+  const frame: Frame = { backend: null, app: null }
+  assertLocalStores()
+  // Before the try, so a refused stage never runs a teardown that closes an emulator this run did not start.
+  stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-poison' })
+  try {
+    // 1.-4. Dashboard build, backend, dashboard and its windows.
+    const admin = await startFrame(frame)
+    const recent = await windowByTitle(frame.app!, 'Pokemon Dashboard — Recent Encounters', 60_000)
+    await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
+    if (!(await shownSubscriptions(admin)).some((t) => t.trim() === 'HGSSRoute 33Remove')) {
+      const add = admin.getByRole('heading', { name: 'Add Subscription' }).locator('..')
+      await add.locator('select').nth(0).selectOption('HGSS')
+      await add.locator('select').nth(1).selectOption('Route 33')
+      await add.locator('select').nth(2).selectOption('')
+      await add.getByRole('button', { name: 'Add', exact: true }).click()
+      step('subscribed HGSS / Route 33 through Dashboard Config')
+    }
+    let phase: Page
+    try {
+      phase = await windowByTitle(frame.app!, PHASE_TITLE, 60_000)
+    } catch {
+      throw new Error(`no "${PHASE_TITLE}" window; check that HGSS / Route 33 is subscribed in Dashboard Config`)
+    }
+    const pages = { admin, recent, phase }
+    step('windows attached')
+
+    // 5. Launch the bot through the top-level action.
+    await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+    const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
+    await launch.locator('select').selectOption(HANDLE)
+    await launch.getByRole('button', { name: 'Start', exact: true }).click()
+    const card = admin.getByTestId('emulator-card-0')
+    const wildPicker = card.getByRole('button', { name: 'Wild Encounter', exact: true })
+    const resume = card.getByText('Resume', { exact: true })
+    await expect(wildPicker).toBeVisible({ timeout: 5 * 60 * 1000 })
+    // The card appears before the Continue macro has run; the form's button reads "Starting..." until the launch request returns.
+    await expect(launch.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 5 * 60 * 1000 })
+    startEmulatorRecorder()
+    await shotAll('01-launched', pages)
+
+    // 6. The start tile, once the overworld has faded in (the position reads -1 until then).
+    await expect.poll(async () => toS16(await readU32(Y_ADDR)), { timeout: 60_000, intervals: [500] }).toBeGreaterThan(0)
+    const startTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
+    step(`start tile ${startTile}`)
+
+    // 7. The lead this save was made for. Poison is not in the API; the first party snapshot line is its evidence.
+    await expect.poll(async () => (await readParty()).length, { timeout: 60_000, intervals: [1000] }).toBeGreaterThan(0)
+    const party = await readParty()
+    step(`party: ${JSON.stringify(party)}`)
+    expect(`${party[0].name} HP ${party[0].hp}`, `${SAVE} does not hold the expected lead`).toBe(`${LEAD_NAME} HP 6`)
+    const targetLevel = party[0].level + 1
+
+    // 8. Wild Encounter in train mode with Spin, so after the return the bot turns in place on the start tile.
+    await wildPicker.click()
+    await card.getByTestId('param-PhaseName').locator('select').selectOption('Route 33')
+    await card.getByTestId('param-TargetType').locator('select').selectOption('NoTarget')
+    await card.getByTestId('param-EncounterType').locator('select').selectOption('Spin')
+    await card.getByTestId('param-TrainType').locator('select').selectOption('Standard')
+    await card.getByTestId('param-TargetLevel').locator('input').fill(String(targetLevel))
+    await card.getByRole('button', { name: 'Run', exact: true }).click()
+    step(`Wild Encounter started: Spin, train Standard to level ${targetLevel}`)
+    await shotAll('02-running', pages)
+    // The event is running; otherwise the wait below could pass on the idle card.
+    await expect(wildPicker).toHaveCount(0, { timeout: 30_000 })
+
+    // 9. The heal leg ends when the navigator is back on the start tile, or the event crashes or parks.
+    const ended = async (): Promise<boolean> =>
+      backendLines(/Clearing navigation path \(arrived back at start\)|crashed/).length > 0 || (await resume.isVisible())
+    try {
+      await expect.poll(ended, { timeout: TEN_MINUTES, intervals: [2000] }).toBe(true)
+    } catch (e) {
+      for (const line of backendLines(/\[Navigator\]|\[GameState\]|\[Orchestrator\] State:/).slice(-30)) step(`backend: ${line}`)
+      await shotAll('03-stuck', pages)
+      throw e
+    }
+    await shotAll('03-returned', pages)
+    const endTile = await readTile().then((t) => `map=${t.map} (${t.x},${t.y})`)
+    step(`end tile ${endTile}`)
+    const after = await readParty()
+    step(`party after: ${JSON.stringify(after)}`)
+
+    // 10. What the navigator did, then the asserts.
+    for (const line of backendLines(/\[Navigator\]|\[GameState\]|\[Spin\]|\[Orchestrator\]|crashed/)) step(`backend: ${line}`)
+    const log = backendLog()
+    const crashAt = log.findIndex((l) => l.includes('crashed'))
+    expect(crashAt, `event crashed: ${log[crashAt + 1]}`).toBe(-1)
+    expect(backendLines(/GameStateTimeoutException/), 'a stale-timeout fired').toEqual([])
+    expect(await resume.isVisible(), 'event parked in Waiting').toBe(false)
+    expect(backendLines(/\[Navigator\] Healing with/).length, 'not exactly one heal').toBe(1)
+    expect(backendLines(/Movement blocked|Sign seen|abandoning the route/), 'the stall or a sign fired').toEqual([])
+
+    // The poison message: the party diff saw it once, the reader saw script 2003 before the Center,
+    // the press loop pressed only A and ended on FieldFree, and the walk resumed after it.
+    expect(backendLines(/\[Navigator\] Party snapshot: .*poisoned: Slowpoke/).length, 'no poisoned lead in a party snapshot').toBeGreaterThan(0)
+    expect(backendLines(/\[Navigator\] Poison event confirmed/).length, 'not exactly one poison event').toBe(1)
+    expect(backendLines(/\[Navigator\] Poison event confirmed: Slowpoke .*\(poison cleared\)/).length, 'the poison event is not the lead surviving').toBe(1)
+    const scriptAt = log.findIndex((l) => l.includes('[GameState] the survive-poisoning script:') && l.includes('Script = 2003'))
+    const centerAt = log.findIndex((l) => l.includes('arrived at pokemon center'))
+    expect(scriptAt, 'no Script = 2003 line: the party diff missed the script or the walk was too short').toBeGreaterThan(-1)
+    expect(centerAt, 'no Script = 2003 line before arriving at the pokemon center').toBeGreaterThan(scriptAt)
+    const poisonPresses = backendLines(/the survive-poisoning script: T\.[AB] at native/)
+    step(`${poisonPresses.length} press lines in the survive-poisoning script`)
+    expect(poisonPresses.length, 'no press on the survive-poisoning script').toBeGreaterThan(0)
+    expect(poisonPresses.filter((l) => !l.includes('T.A at native')), 'a press other than A on the survive-poisoning script').toEqual([])
+    const poisonFreeAt = log.findIndex((l) => /\[GameState\] the survive-poisoning script: .*Screen = FieldFree/.test(l))
+    expect(poisonFreeAt, 'the survive-poisoning script never ended on FieldFree').toBeGreaterThan(scriptAt)
+    const resumedAt = log.findIndex((l, i) => i > poisonFreeAt && l.includes('[Navigator] Segment '))
+    expect(resumedAt, 'the walk did not resume after the poison message').toBeGreaterThan(poisonFreeAt)
+    expect(resumedAt, 'the walk resumed only after the Center').toBeLessThan(centerAt)
+
+    // Then the heal, with one Yes and no A after it, as in hgss-nav-heals.
+    expect(backendLines(/the nurse's script: Yes at the menu native/).length, 'not exactly one Yes').toBe(1)
+    const yesAt = log.findIndex((l) => l.includes("the nurse's script: Yes at the menu native"))
+    expect(log.slice(yesAt + 1).filter((l) => l.includes("the nurse's script: T.A at native")), 'an A after the Yes').toEqual([])
+
+    // Back on the tile the run started from, with the party healed.
+    const captured = backendLines(/\[Orchestrator\] Start tile captured:/)
+    expect(captured.length, 'no start tile captured').toBeGreaterThan(0)
+    expect(captured[0], 'captured start tile differs from the live start tile').toContain(startTile)
+    expect(endTile, 'not back on the start tile').toBe(startTile)
+    for (const p of after) expect(p.hp, `slot ${p.slot} ${p.name} not healed`).toBe(p.maxHp)
+
+    // 11. First cancel clears the event; the position stays and is idle again.
+    await card.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await card.getByRole('button', { name: 'Yes', exact: true }).click()
+    await expect(wildPicker).toBeVisible({ timeout: 60_000 })
+    step('event cancelled')
+    await shotAll('04-event-cancelled', pages)
+
+    // 12. Second cancel removes the bot and closes the emulator.
+    await card.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await card.getByRole('button', { name: 'Yes', exact: true }).click()
+    await expect(card).toHaveCount(0, { timeout: 60_000 })
+    await stopRecorder()
+    await expect.poll(emuHawkRunning, { timeout: 60_000 }).toBe(false)
+    step('bot cancelled; no EmuHawk running')
+    await shotAll('05-bot-cancelled', pages)
+
+    // 13. Nothing was saved in game.
+    expect(fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
+    step('SaveRAM equals .bak')
+
+    // 14.-15. Closing Electron finalises the videos; then the documented shutdown.
+    await shutdown(frame, admin)
+  } finally {
+    await teardown(frame)
+  }
+})

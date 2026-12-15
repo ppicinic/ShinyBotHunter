@@ -2,10 +2,11 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using System.Text.Json;
-using ShinyBotHunter.Games;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {

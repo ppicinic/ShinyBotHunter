@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {

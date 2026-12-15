@@ -1,13 +1,9 @@
-using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.BotEvents.WildEncounter;
+using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.BattlePokemonParser;
-using ShinyBotHunter.Service.Pointers;
-using ShinyBotHunter.Util;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -46,21 +42,21 @@ namespace ShinyBotHunter.Games.Hgss
                 HasHuntPlans: true),
             revisions: [0],
             Addresses,
-            new HgssPokemonParser(metadata),
-            new HgssBattlePokemonParser(),
+            new Gen4PokemonParser(metadata),
+            new Gen4BattlePokemonParser(),
             createOverworldReader: (memory, table) => new HgssOverworldReader(memory, (HgssPointerService)table),
             maps,
             graph,
             new PathfindingService(maps, graph, Table.TrainerX, Table.TrainerY, Table.Anchor, Table.MapIdOffset),
             createStateReader: (memory, table) => new HgssFieldSystemStateReader(memory, (HgssPointerService)table),
-            createBattleEvent: provider => provider.GetRequiredService<BattleOrchestratorEvent>(),
+            createBattleEvent: provider => provider.GetRequiredService<HgssBattleOrchestratorEvent>(),
             saveGame: async (provider, bot) =>
                 (await HgssStaticStart.SaveAsync(bot, Table, HgssStaticStart.Stale, HgssStaticStart.WriteStale, provider.GetRequiredService<ILogger<OrchestratorEvent>>(), CancellationToken.None)).Stop,
-            createNavigatorEvent: provider => provider.GetRequiredService<NavigatorEvent>(),
+            createNavigatorEvent: provider => provider.GetRequiredService<HgssNavigatorEvent>(),
             isPickupMember: member => member.Ability == AbilityPickup,
             // Loaded at the decision, as the Primo config is at its start, so a value can be corrected without a build.
-            createPickupVisit: (provider, bot) => new PickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
-                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<PickupTakeEvent>>()),
+            createPickupVisit: (provider, bot) => new HgssPickupTakeEvent(bot, provider.GetRequiredService<PokemonStateReader>(),
+                PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<HgssPickupTakeEvent>>()),
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,

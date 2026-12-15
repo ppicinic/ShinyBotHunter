@@ -1,4 +1,5 @@
-using ShinyBotHunter.Games;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -41,6 +42,21 @@ namespace ShinyBotHunter.Milestones
 
         // A stored choice can lose its stand when the data is regenerated.
         internal static bool HasStand(Milestone milestone, int tree) => milestone.Trees.ElementAtOrDefault(tree)?.Anchor is not null;
+
+        // The location is read on the game's first version, as SetAnchorAsync reads its modality.
+        internal static string? TreeError(string name, string? location, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, int tree)
+        {
+            if (location is null || milestones is null
+                || PhaseInfoService.At(milestones, location).Values.FirstOrDefault() is not { Modality: Modality.Headbutt } generated)
+            {
+                return $"{name} is not at a headbutt location.";
+            }
+            if (!HasStand(generated, tree))
+            {
+                return $"{generated.Name}: tree {tree + 1} has no stand.";
+            }
+            return null;
+        }
 
         internal static MilestoneAnchor Stand(Milestone milestone, int tree) => new(milestone.Trees[tree].Anchor!, milestone.Trees[tree].Facing);
 

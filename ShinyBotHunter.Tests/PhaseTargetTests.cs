@@ -1,10 +1,11 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {
@@ -90,15 +91,6 @@ namespace ShinyBotHunter.Tests
                 }
             }
             Assert.True(cases > 200 && targets > 0 && targets < cases, $"{targets} targets in {cases} cases");
-        }
-
-        [Fact]
-        public void FindMilestone_ByLocationId()
-        {
-            Assert.Equal("34-land", PhaseTarget.FindMilestone(Hgss, RomVersion.SoulSilver, "34-land")!.Id);
-            Assert.Null(PhaseTarget.FindMilestone(Hgss, null, "34-land"));
-            Assert.Null(PhaseTarget.FindMilestone(null, RomVersion.SoulSilver, "34-land"));
-            Assert.Null(PhaseTarget.FindMilestone(Hgss, RomVersion.SoulSilver, null));
         }
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =

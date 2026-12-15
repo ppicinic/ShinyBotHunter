@@ -1,7 +1,7 @@
 using Newtonsoft.Json.Linq;
-using ShinyBotHunter.Games;
+using ShinyBotHunter.Generators.Milestones;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Scripts.Milestones;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Tests
 {

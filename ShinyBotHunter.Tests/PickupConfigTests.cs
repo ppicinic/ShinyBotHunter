@@ -1,4 +1,4 @@
-using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Games.Hgss;
 
 namespace ShinyBotHunter.Tests
 {

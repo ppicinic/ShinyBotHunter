@@ -1,0 +1,421 @@
+﻿using ShinyBotHunter.Discord;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
+using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
+using System.Threading.Channels;
+
+namespace ShinyBotHunter.BotEvents.StarterHunt
+{
+    // A copy whose save is a shiny, parked or saved, is never allocated to a hunt again: reusing it would overwrite
+    // that save. Retired copies are persisted; parked ones are excluded while parked.
+    public class MultiStarterHuntEvent : AbstractBotEvent<PokemonData?>
+    {
+        private readonly BotFactory botFactory;
+        private readonly StarterHuntStateStore stateStore;
+        private readonly ShinyAlertService alerts;
+        private readonly IServiceProvider provider;
+        private readonly StarterHuntConfig config;
+        private readonly int emulatorsPerWave;
+        private readonly IReadOnlyList<StarterHuntEntry> queue;
+        private readonly int emulatorBudget;
+        private readonly GameFlavor flavor;
+        private readonly ILogger<MultiStarterHuntEvent> logger;
+
+        private sealed record ParkedShiny(
+            string Starter, string Milestone, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
+
+        private readonly object gate = new();
+        private readonly List<ParkedShiny> parked = new();
+        private readonly HashSet<int> positionsInUse = new();
+        // Written and read under gate.
+        private bool queueDone;
+
+        // Owned by this hunt, so it gates this wave's emulators and nothing else on the machine.
+        private readonly SemaphoreSlim launchGate;
+        private GameState? sharedState;
+        private TaskCompletionSource resumeHappened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int[] BotPositions
+        {
+            get { lock (gate) { return positionsInUse.Count == 0 ? new[] { 0 } : positionsInUse.ToArray(); } }
+        }
+
+        // Stays true once true: nothing parks after the queue loop and only Resume shrinks parked. A Resume while the
+        // last wave is still closing its losing emulators finds it false, and the hunt ends moments later.
+        public bool QueueFinished
+        {
+            get { lock (gate) { return queueDone && parked.Count == 0; } }
+        }
+
+        public PokemonData? Result { get; private set; }
+
+        public MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue,
+            int emulatorsPerWave, int emulatorBudget, GameFlavor flavor, StarterHuntConfig config, IServiceProvider provider)
+        {
+            this.queue = queue;
+            this.emulatorsPerWave = emulatorsPerWave;
+            this.emulatorBudget = emulatorBudget;
+            this.flavor = flavor;
+            this.config = config;
+            this.provider = provider;
+            this.botFactory = provider.GetRequiredService<BotFactory>();
+            this.stateStore = provider.GetRequiredService<StarterHuntStateStore>();
+            this.alerts = provider.GetRequiredService<ShinyAlertService>();
+            this.logger = provider.GetRequiredService<ILogger<MultiStarterHuntEvent>>();
+
+            config.Validate();
+            launchGate = new SemaphoreSlim(config.ConcurrentLaunches, config.ConcurrentLaunches);
+        }
+
+        public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
+        {
+            // Re-entered by Resume while the main run below still goes, so this call only settles one shiny.
+            if (state.State.Count > 0 && state.State.Peek() == EventState.Resume)
+            {
+                await ResumeOldestAsync();
+                return Result;
+            }
+
+            sharedState = state;
+            // Each entry's done record is kept under its own milestone; on Ruby and Sapphire each entry has the hunt's.
+            var progressByMilestone = new Dictionary<string, StarterHuntGameState>();
+            foreach (string milestone in queue.Select(e => e.PhaseName).Distinct())
+            {
+                StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
+                ReportAndClearStalePending(progress);
+                await stateStore.SaveAsync(progress);
+                progressByMilestone[milestone] = progress;
+            }
+
+            foreach (StarterHuntEntry entry in queue)
+            {
+                if (StarterHuntStateStore.IsDone(progressByMilestone[entry.PhaseName], entry.Starter))
+                {
+                    logger.LogInformation("[StarterHunt] {Starter} is already caught for '{Phase}'; skipping.", entry.Starter, entry.PhaseName);
+                    continue;
+                }
+
+                await HuntOneStarterAsync(entry, cancellationToken);
+                if (cancellationToken.IsCancellationRequested) break;
+            }
+            lock (gate) { queueDone = true; }
+
+            // The event stays alive until the last Resume, so the parked emulators stay owned.
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                Task waiter;
+                lock (gate)
+                {
+                    if (parked.Count == 0) break;
+                    waiter = resumeHappened.Task;
+                }
+                logger.LogInformation("[StarterHunt] {Parked} shiny battle(s) waiting to be played out and resumed.", CountParked());
+                await waiter.WaitAsync(cancellationToken);
+            }
+
+            SetDashboardState(EventState.Complete);
+            logger.LogInformation("[StarterHunt] Queue finished.");
+            return Result;
+        }
+
+        private async Task HuntOneStarterAsync(StarterHuntEntry entry, CancellationToken cancellationToken)
+        {
+            // Parked emulators keep their slots, so a deep queue narrows the waves rather than exceed the budget.
+            int waveSize;
+            while ((waveSize = Math.Min(emulatorsPerWave, emulatorBudget - CountParked())) < 1
+                   && !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogInformation("[StarterHunt] All emulator slots are held by parked shinies; resume one to continue.");
+                await WaitForAResumeAsync(cancellationToken);
+            }
+            if (cancellationToken.IsCancellationRequested) return;
+
+            IReadOnlyList<string> retired = await stateStore.GetRetiredCopiesAsync(flavor);
+            List<string> unavailable;
+            lock (gate) { unavailable = retired.Concat(parked.Select(p => p.CopyHandle)).ToList(); }
+            List<int> copyIds = StarterHuntStateStore.AllocateCopyIds(entry.RomHandle, waveSize, unavailable);
+
+            logger.LogInformation(
+                "[StarterHunt] Hunting {Starter} on {WaveSize} emulator(s) of {RomHandle}, copies [{Copies}].",
+                entry.Starter, waveSize, entry.RomHandle, string.Join(", ", copyIds.Select(id => entry.RomHandle + id)));
+
+            using var wave = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            // ConcurrentLaunches paces the boots; this delay only orders the runs, which do async work before the gate:
+            // started at once they reach it, and tile the screen, in any order. It need only outlast a database trip.
+            var runs = new List<Task<ParkedShiny?>>();
+            foreach (int id in copyIds)
+            {
+                if (runs.Count > 0)
+                {
+                    await Task.Delay(config.LaunchOrderDelayMs, wave.Token);
+                }
+                runs.Add(RunOneAsync(entry, id, wave.Token));
+            }
+
+            // The first find cancels the wave, but a second emulator can find in the same instant: a real shiny, so it
+            // parks too rather than being discarded or leaked as a paused emulator nothing tracks.
+            bool waveCancelled = false;
+            while (runs.Count > 0)
+            {
+                Task<ParkedShiny?> finished = await Task.WhenAny(runs);
+                runs.Remove(finished);
+
+                ParkedShiny? winner = null;
+                try { winner = await finished; }
+                catch (OperationCanceledException) { continue; }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "[StarterHunt] An emulator stopped with an error: ");
+                    continue;
+                }
+                if (winner is null) continue;
+
+                lock (gate) { parked.Add(winner); }
+                Result = winner.HuntState.TargetPokemon?.PokemonData;
+                SetDashboardState(EventState.Waiting);
+                logger.LogInformation(
+                    "[StarterHunt] Shiny {Starter} parked on {CopyHandle} (position {Position}). {Parked} waiting.",
+                    entry.Starter, winner.CopyHandle, winner.Position, CountParked());
+
+                if (!waveCancelled)
+                {
+                    waveCancelled = true;
+                    logger.LogInformation("[StarterHunt] Stopping the {Starter} wave and moving on.", entry.Starter);
+                    await wave.CancelAsync();
+                }
+
+                // After the park and the wave's stop, so a Discord failure or a slow send touches neither.
+                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alerts.NotifyTargetFoundAsync, logger);
+            }
+        }
+
+        // A failed alert is logged and the shiny stays parked.
+        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, string, Task> alert, ILogger logger)
+        {
+            try
+            {
+                await alert(shiny, $"found on {copyHandle}, waiting for its battle and Resume");
+            }
+            catch (ChannelClosedException ex)
+            {
+                logger.LogWarning(ex,
+                    "[StarterHunt] The Discord alert for the shiny {Name} on {CopyHandle} was not sent; it stays parked.",
+                    shiny.PokemonData.Name, copyHandle);
+            }
+        }
+
+        private async Task<ParkedShiny?> RunOneAsync(StarterHuntEntry entry, int copyId, CancellationToken cancellationToken)
+        {
+            int position = ClaimPosition();
+            IBot? bot = null;
+
+            try
+            {
+                GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
+                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
+                bot = botFactory.CreateBot(context);
+
+                var hunt = new StarterHuntEvent(bot, context, entry, config, launchGate, provider);
+                GameState huntState = new()
+                {
+                    Profile = bot.Profile,
+                    Bot = bot,
+                    Milestone = entry.PhaseName,
+                    Target = new Target.ShinyTarget(),
+                };
+
+                PokemonData? shiny = await hunt.ExecuteWithResultAsync(huntState, cancellationToken);
+                if (shiny is null)
+                {
+                    await bot.DisposeAsync();
+                    ReleasePosition(position);
+                    return null;
+                }
+
+                // The record reports the loss if the wait outlives the process. A failure is logged and swallowed: a
+                // throw would hand the parked emulator to the cleanup below, which closes a live shiny.
+                try
+                {
+                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, entry.PhaseName);
+                    progress.PendingShinies.Add(new PendingShiny
+                    {
+                        Starter = entry.Starter,
+                        RomHandle = context.GameName,
+                        RecordingName = entry.RecordingName,
+                        PID = shiny.PID,
+                        Species = shiny.Species,
+                        FoundUtc = DateTime.UtcNow,
+                        PokemonData = shiny,
+                    });
+                    await stateStore.SaveAsync(progress);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex,
+                        "[StarterHunt] Could not record the pending shiny on {GameName}. " +
+                        "The emulator stays parked; a restart before Resume will not know about this one.",
+                        context.GameName);
+                }
+
+                return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, context.GameName, position);
+            }
+            catch
+            {
+                // Cancelled or crashed, the emulator goes with its run: left open, it is frozen mid-battle with the
+                // starter on screen, looking like a find nothing collected.
+                if (bot is not null) await bot.DisposeAsync();
+                ReleasePosition(position);
+                throw;
+            }
+        }
+
+        // One parked shiny per Resume, oldest first: its battle has been played out by hand.
+        private async Task ResumeOldestAsync()
+        {
+            ParkedShiny? oldest;
+            lock (gate) { oldest = parked.FirstOrDefault(); }
+            if (oldest is null)
+            {
+                logger.LogInformation("[StarterHunt] Nothing is parked; nothing to resume.");
+                return;
+            }
+
+            logger.LogInformation("[StarterHunt] Resuming {Starter} on {CopyHandle}: saving.", oldest.Starter, oldest.CopyHandle);
+            oldest.HuntState.State.Push(EventState.Resume);
+            await oldest.Hunt.ExecuteWithResultAsync(oldest.HuntState, CancellationToken.None);
+
+            // The copy's save file is now the shiny, so it may never host a hunt again.
+            await stateStore.RetireCopyAsync(flavor, oldest.CopyHandle);
+            PokemonData? caught = oldest.HuntState.TargetPokemon?.PokemonData;
+            await stateStore.MarkStarterCompletedAsync(flavor, oldest.Milestone, new CompletedFind
+            {
+                Starter = oldest.Starter,
+                CopyHandle = oldest.CopyHandle,
+                RecordingName = oldest.HuntState.TargetPokemon?.GameFileName,
+                PID = caught?.PID ?? 0,
+                Species = caught?.Species ?? 0,
+                CaughtUtc = DateTime.UtcNow,
+            });
+            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, oldest.Milestone);
+            progress.PendingShinies.RemoveAll(p => string.Equals(p.RomHandle, oldest.CopyHandle, StringComparison.OrdinalIgnoreCase));
+            await stateStore.SaveAsync(progress);
+
+            await oldest.Bot.DisposeAsync();
+            int remaining;
+            lock (gate)
+            {
+                parked.Remove(oldest);
+                positionsInUse.Remove(oldest.Position);
+                remaining = parked.Count;
+                resumeHappened.TrySetResult();
+                resumeHappened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            logger.LogInformation("[StarterHunt] {Starter} saved on {CopyHandle}. {Remaining} still parked.", oldest.Starter, oldest.CopyHandle, remaining);
+            SetDashboardState(remaining > 0 ? EventState.Waiting : EventState.Running);
+        }
+
+        private void ReportAndClearStalePending(StarterHuntGameState progress)
+        {
+            foreach (PendingShiny lost in progress.PendingShinies)
+            {
+                logger.LogInformation(
+                    "[StarterHunt] Discarding a shiny {Starter} (PID {Pid:X8}) on {RomHandle} " +
+                    "left unsaved by an earlier run; its emulator is gone.",
+                    lost.Starter, lost.PID, lost.RomHandle);
+            }
+            progress.PendingShinies.Clear();
+        }
+
+        private async Task WaitForAResumeAsync(CancellationToken cancellationToken)
+        {
+            Task waiter;
+            lock (gate) { waiter = resumeHappened.Task; }
+            await waiter.WaitAsync(cancellationToken);
+        }
+
+        private int CountParked() { lock (gate) { return parked.Count; } }
+
+        private int ClaimPosition()
+        {
+            lock (gate)
+            {
+                int position = 0;
+                while (positionsInUse.Contains(position)) position++;
+                positionsInUse.Add(position);
+                return position;
+            }
+        }
+
+        private void ReleasePosition(int position) { lock (gate) { positionsInUse.Remove(position); } }
+
+        // Waiting is what surfaces the Resume button, so it is set exactly while at least one shiny is parked.
+        private void SetDashboardState(EventState newState)
+        {
+            GameState? shared = sharedState;
+            if (shared is null) return;
+            lock (gate)
+            {
+                if (shared.State.Count > 0) shared.State.Pop();
+                shared.State.Push(newState);
+            }
+
+            // The dashboard refetches its actions only when a state push arrives; without one the Resume button stays
+            // hidden until the user switches tabs.
+            _ = shared.RefreshDashboard!();
+        }
+
+        // Throws an ArgumentException with Start's refusal; the box's game and starter are already checked present.
+        internal static StarterHuntEntry From(NewEventLegArguments box, RomInfo rom, string? huntMilestone, StarterHuntConfig config,
+            Func<string, string?> locationOf, GameProfile profile, PokemonMetadataService metadata)
+        {
+            string gameName = box.GameName!;
+            string starter = box.Starter!;
+            if (!config.StarterMacros.ContainsKey(starter))
+            {
+                string[] starters = config.StarterMacros.Keys.ToArray();
+                string named = starters.Length == 1 ? starters[0] : $"{string.Join(", ", starters[..^1])} and {starters[^1]}";
+                throw new ArgumentException($"{rom.Version} has {named}.");
+            }
+            string recordingName = string.IsNullOrWhiteSpace(box.RecordingName) ? gameName : box.RecordingName;
+            bool requireFemale = box.RequireFemale ?? false;
+
+            if (rom.Flavor == GameFlavor.RS)
+            {
+                if (!string.IsNullOrWhiteSpace(box.PhaseName) || !string.IsNullOrWhiteSpace(box.TrainerName)
+                    || !string.IsNullOrWhiteSpace(box.TrainerGender) || !string.IsNullOrWhiteSpace(box.RivalName))
+                {
+                    throw new ArgumentException("Milestone per starter, trainer name, gender and rival name are for Diamond, Pearl and Platinum.");
+                }
+                if (string.IsNullOrWhiteSpace(huntMilestone)) throw new ArgumentException("A milestone must be chosen for the shiny starter hunt.");
+                return new StarterHuntEntry(gameName, starter, recordingName, requireFemale, huntMilestone);
+            }
+
+            if (string.IsNullOrWhiteSpace(box.TrainerName)) throw new ArgumentException("Every Diamond, Pearl or Platinum starter needs a trainer name.");
+            if (string.IsNullOrWhiteSpace(box.RivalName)) throw new ArgumentException("Every Diamond, Pearl or Platinum starter needs a rival name.");
+            if (string.IsNullOrWhiteSpace(box.PhaseName)) throw new ArgumentException("Every Diamond, Pearl or Platinum starter needs a milestone.");
+            if (!IsGameName(box.TrainerName)) throw new ArgumentException("TrainerName must be 1 to 7 letters or digits.");
+            if (!IsGameName(box.RivalName)) throw new ArgumentException("RivalName must be 1 to 7 letters or digits.");
+            string gender = string.IsNullOrEmpty(box.TrainerGender) ? "Boy" : box.TrainerGender;
+            if (gender is not ("Boy" or "Girl")) throw new ArgumentException("TrainerGender must be Boy or Girl.");
+
+            if (locationOf(box.PhaseName) is { } location)
+            {
+                StaticLocation place = MilestoneRows.FindMilestone(profile.Milestones, rom.Version, location)?.Static
+                    ?? throw new ArgumentException("That milestone is not at a Diamond, Pearl or Platinum starter's place.");
+                if (place.Species != metadata.GetPokemonMetadata(starter).Id)
+                {
+                    string species = metadata.GetPokemonMetadata(place.Species).PokemonName;
+                    throw new ArgumentException($"That milestone is for {species} at {place.Name.Split(" - ")[0]}.");
+                }
+            }
+
+            return new StarterHuntEntry(gameName, starter, recordingName, requireFemale, box.PhaseName, box.TrainerName, gender, box.RivalName);
+        }
+
+        private static bool IsGameName(string name) => name.Length is >= 1 and <= 7 && name.All(char.IsAsciiLetterOrDigit);
+    }
+}

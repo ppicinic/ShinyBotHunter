@@ -3,36 +3,22 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Controllers;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {
     public class HuntPlanTests
     {
-        [Theory]
-        [InlineData(3, SlotCondition.Night)]
-        [InlineData(4, SlotCondition.Morning)]
-        [InlineData(9, SlotCondition.Morning)]
-        [InlineData(10, SlotCondition.Day)]
-        [InlineData(19, SlotCondition.Day)]
-        [InlineData(20, SlotCondition.Night)]
-        [InlineData(23, SlotCondition.Night)]
-        [InlineData(0, SlotCondition.Night)]
-        public void TimeOfDay_Boundaries(int hour, SlotCondition expected)
-        {
-            Assert.Equal(expected, Plan.TimeOfDay(hour));
-        }
-
         private static NewEventArguments Wild(string milestone) => new()
         {
             EventName = "Wild Encounter", PhaseName = milestone, TargetType = "ShinyTarget", EncounterType = EncounterType.Run,
@@ -156,7 +142,7 @@ namespace ShinyBotHunter.Tests
         private static readonly StaticLocation[] Statics = [.. MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")).Values.First()
             .Select(m => m.Static).OfType<StaticLocation>()];
 
-        private static string? Error(Plan plan) => PhaseMetadataController.PlanError(plan, Hgss, new HashSet<string> { "1-4 Route 30" }, Statics);
+        private static string? Error(Plan plan) => EventRegistry.PlanError(plan, Hgss, new HashSet<string> { "1-4 Route 30" }, Statics);
 
         private static string? RuleError(NewEventArguments rule) => Error(Steps(WaitStep(), Step([], [], rule)));
 
@@ -328,7 +314,7 @@ namespace ShinyBotHunter.Tests
         {
             var rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).Capabilities;
 
-            Assert.Equal("RS has no in-game clock, so it has no plans.", PhaseMetadataController.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs, new HashSet<string>(), Statics));
+            Assert.Equal("RS has no in-game clock, so it has no plans.", EventRegistry.PlanError(Steps(WaitStep()) with { Game = GameFlavor.RS }, rs, new HashSet<string>(), Statics));
         }
 
         // The in-use check reads only the entry's event, bot and name, so the event never runs.

@@ -40,11 +40,11 @@ const ANCHOR: Tile = { map: 158, x: 12, y: 12, facing: 'up' }
 // windowContracts.ts phaseWindowTitle for a follows-the-hunt card.
 const FOLLOWS_TITLE = `HGSS — ${HANDLE}`
 
-// NavigatorEvent: FinishReturn's two reasons (ClearNavigation), and the return walk's start (ReturnToStart).
+// HgssNavigatorEvent: FinishReturn's two reasons (ClearNavigation), and the return walk's start (ReturnToStart).
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\)/
 const ALREADY = /\[Navigator\] Clearing navigation path \(already at start\)/
 const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) from map=(\d+) \((\d+),(\d+)\)\s*$/
-// BattleOrchestratorEvent, once a wild battle starts; OrchestratorEvent's state loop.
+// HgssBattleOrchestratorEvent, once a wild battle starts; OrchestratorEvent's state loop.
 const BATTLE = /, isShiny: (True|False)\s*$/
 const STATE = /\[Orchestrator\] State: (\w+)/
 // HgssPrimoEggEvent.ExecuteWithResultAsync, the walk the static start is given.
@@ -136,7 +136,7 @@ async function walkIn(pickN: number, c0: number, pages: Record<string, Page>): P
   const from = fields(RETURNING, returning!)
   expect(from.slice(0, 5), 'the walk to the anchor').toEqual(['158', '12', '12', '36', '474'])
   expect(['293', '294', '295'], `the walk to the anchor starts at y ${from[5]}`).toContain(from[5])
-  // NavigatorEvent.WaitForWarpAsync through the Center's door: a wait to map 158 that ended there with the field free.
+  // HgssNavigatorEvent.WaitForWarpAsync through the Center's door: a wait to map 158 that ended there with the field free.
   const door = walk.filter((l) => WARP.test(l)).some((l) => {
     const [dest, on, rest] = fields(WARP, l)
     return dest.split('/').includes('158') && on === '158' && /Screen = FieldFree/.test(rest)
@@ -212,7 +212,7 @@ test(`hgss-plan-primo ${which}: a plan's Static Encounter step on Primo's egg, t
       const before = atPick2.slice(0, atPick2.indexOf(pick2.line))
       expect(before.filter((l) => STATE.test(l)).at(-1), 'the last state before the switch').toMatch(/State: DecideOverworldAction/)
       expect(rowsFor(HANDLE, R32.name, runStart).length, `no encounter under ${R32.name} before 20:00; set QA_CLOCK_START earlier`).toBeGreaterThan(0)
-      // FR-27: the card follows the step's milestone, and Bot Control names it (PlanEvent.BeginPickedStepAsync, before the walk).
+      // FR-27: the card follows the step's milestone, and Bot Control names it (HgssPlanEvent.BeginPickedStepAsync, before the walk).
       await expect(heading(follows), 'the follows window on the static step').toHaveText(SLUGMA.name, { timeout: 30_000 })
       await expect.poll(entryName, { message: 'Bot Control\'s entry', timeout: 30_000, intervals: [1000] }).toBe(`Plan ${PLAN.name}: ${SLUGMA.name}`)
       await shotAll('03-static-step', pages)

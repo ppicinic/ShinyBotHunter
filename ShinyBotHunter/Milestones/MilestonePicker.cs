@@ -1,7 +1,5 @@
-using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -24,7 +22,7 @@ namespace ShinyBotHunter.Milestones
         private static PickerMilestone Entry(PhaseInfo phase, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version,
             string gameFileName, List<CaughtPokemon> fileCaught)
         {
-            Milestone? located = PhaseTarget.FindMilestone(milestones, version, phase.Location);
+            Milestone? located = MilestoneRows.FindMilestone(milestones, version, phase.Location);
             var rows = MilestoneRows.Counted(phase, milestones, version);
             TreeChoice? chosen = phase.Trees?.FirstOrDefault(t => t.GameFile == gameFileName);
             bool headbutt = located is { Modality: Modality.Headbutt };
@@ -32,7 +30,7 @@ namespace ShinyBotHunter.Milestones
                 ? null
                 : MilestoneAnchor.For(phase.Anchor, chosen, located);
             int? tree = headbutt ? chosen?.Tree : null;
-            return new(phase.Name, located?.Modality, located?.Huntable ?? true, OrchestratorEvent.IsPhaseComplete(rows, fileCaught),
+            return new(phase.Name, located?.Modality, located?.Huntable ?? true, MilestoneRows.IsPhaseComplete(rows, fileCaught),
                 anchor?.Anchor, headbutt ? chosen is not null : anchor is not null && ReferenceEquals(anchor, phase.Anchor), tree, located?.Static?.Choice);
         }
 

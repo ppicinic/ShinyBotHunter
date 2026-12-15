@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Options;
-using ShinyBotHunter.Context;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -48,7 +47,7 @@ namespace ShinyBotHunter.Emulators
             _height           = context.Height;
             _widthOffset      = context.WidthOffset;
             _rows             = context.Rows;
-            _maxEmulators     = appSettings.MaxEmulatorsFor(context.ConsoleType);
+            _maxEmulators     = appSettings.MaxEmulatorsFor(context.ConsoleType.ToString());
             _romDirectory     = appSettings.ROMBaseDirectory;
             _bizHawkDirectory = appSettings.BizHawkBaseDirectory;
             _locker           = provider.GetRequiredService<BizHawkReaderWriterLock>();

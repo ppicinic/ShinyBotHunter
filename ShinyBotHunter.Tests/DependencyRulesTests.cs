@@ -1,6 +1,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+using System.Text.RegularExpressions;
 using Xunit.Abstractions;
 
 namespace ShinyBotHunter.Tests
@@ -14,6 +16,7 @@ namespace ShinyBotHunter.Tests
         // The plan's "The design: one direction" table. A folder missing here is unranked (legacy).
         private static readonly Dictionary<string, int> Ranks = new()
         {
+            ["ApplicationSettings.cs"] = 0,
             ["GameIdentity"] = 1,
             ["Pokemon"] = 2,
             ["Macro"] = 3,
@@ -32,6 +35,9 @@ namespace ShinyBotHunter.Tests
             ["BotControl"] = 14,
             ["Controllers"] = 15,
             ["Generators"] = 16,
+            ["Startup.cs"] = 17,
+            ["Program.cs"] = 17,
+            ["FileLoggerProvider.cs"] = 17,
         };
 
         // The Web SDK's implicit usings; the backend has no other global usings.
@@ -147,22 +153,16 @@ namespace ShinyBotHunter.Tests
         private static string NameOf(INamedTypeSymbol type) =>
             type.ContainingType is null ? type.Name : NameOf(type.ContainingType) + "." + type.Name;
 
-        // Root files give "", Games/<flavor>/... gives Games/<flavor>, anything else its first segment.
+        // Games/<flavor>/... gives Games/<flavor>, anything else its first segment (a root file its own name).
         private static string FolderOf(string path)
         {
             var parts = path.Split('/');
-            if (parts.Length == 1)
-            {
-                return "";
-            }
             return parts[0] == "Games" && parts.Length > 2 ? "Games/" + parts[1] : parts[0];
         }
 
         private static string TopOf(string path) => path.Contains('/') ? path[..path.IndexOf('/')] : "";
 
         private static bool IsFlavor(string folder) => folder.StartsWith("Games/", StringComparison.Ordinal);
-
-        private static string Show(string folder) => folder == "" ? "(root)" : folder;
 
         private static List<(string Rule, string Line, string Message)> Judge(List<Reference> references)
         {
@@ -207,7 +207,7 @@ namespace ShinyBotHunter.Tests
                 else if (!Ranks.TryGetValue(a, out var rankA) || !Ranks.TryGetValue(b, out var rankB))
                 {
                     var legacy = Ranks.ContainsKey(a) ? b : a;
-                    findings.Add(("R19", "R19 legacy " + pair, $"{r.SourceFile} in {Show(a)} uses {type} from {Show(b)}. {Show(legacy)} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
+                    findings.Add(("R19", "R19 legacy " + pair, $"{r.SourceFile} in {a} uses {type} from {b}. {legacy} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
                 }
                 else if (rankB > rankA)
                 {
@@ -219,6 +219,122 @@ namespace ShinyBotHunter.Tests
 
         private static List<(string Rule, string Line, string Message)> JudgeSources(params (string Path, string Code)[] files) =>
             Judge(Walk(Compile(files)).References);
+
+        private static bool IsFlavorFile(string path) =>
+            IsFlavor(FolderOf(path)) || Regex.IsMatch(Path.GetFileName(path), "^(Hgss|Rs|Dppt|Gen3)[A-Z]");
+
+        private static bool IsFlavorType(ITypeSymbol? type) =>
+            type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
+
+        private static bool Implements(INamedTypeSymbol type, string name) =>
+            type.Name == name || type.AllInterfaces.Any(i => i.Name == name);
+
+        private static (int Shared, int All) FlavorDowncasts(CSharpCompilation compilation)
+        {
+            var sites = new List<string>();
+            foreach (var tree in compilation.SyntaxTrees)
+            {
+                var model = compilation.GetSemanticModel(tree);
+                foreach (var node in tree.GetRoot().DescendantNodes())
+                {
+                    var operation = model.GetOperation(node);
+                    if (operation is null || operation.Syntax != node)
+                    {
+                        continue;
+                    }
+                    var (from, to) = operation switch
+                    {
+                        IConversionOperation { IsImplicit: false, Conversion: { IsReference: true, IsImplicit: false } } c => (c.Operand.Type, c.Type),
+                        IIsTypeOperation i => (i.ValueOperand.Type, i.TypeOperand),
+                        IDeclarationPatternOperation or ITypePatternOperation or IRecursivePatternOperation => (((IPatternOperation)operation).InputType, ((IPatternOperation)operation).NarrowedType),
+                        _ => (null, null),
+                    };
+                    if (IsFlavorType(to) && !IsFlavorType(from))
+                    {
+                        sites.Add(tree.FilePath);
+                    }
+                }
+            }
+            return (sites.Count(s => !IsFlavorFile(s)), sites.Count);
+        }
+
+        private static List<(string File, INamedTypeSymbol Type)> Uses(CSharpCompilation compilation, Func<ISymbol, bool> isMember)
+        {
+            var sites = new List<(string File, INamedTypeSymbol Type)>();
+            foreach (var tree in compilation.SyntaxTrees)
+            {
+                var model = compilation.GetSemanticModel(tree);
+                foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+                {
+                    var info = model.GetSymbolInfo(name);
+                    var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+                    var declaration = name.Ancestors().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault();
+                    if (symbol is not null && declaration is not null && isMember(symbol))
+                    {
+                        sites.Add((tree.FilePath, model.GetDeclaredSymbol(declaration)!));
+                    }
+                }
+            }
+            return sites;
+        }
+
+        private static (int Outside, int All) FilesUsing(CSharpCompilation compilation, string contract, Func<ISymbol, bool> isMember, Func<string, bool> isOutside)
+        {
+            var files = Uses(compilation, s => isMember(s) && Implements(s.ContainingType, contract))
+                .Where(u => !Implements(u.Type, contract))
+                .Select(u => u.File)
+                .Distinct()
+                .ToList();
+            return (files.Count(isOutside), files.Count);
+        }
+
+        private static (int Below, int Unranked) GetRequiredServiceBelowBotControl(CSharpCompilation compilation)
+        {
+            var below = Uses(compilation, s => s is IMethodSymbol { Name: "GetRequiredService" } m
+                    && (m.ReducedFrom ?? m).ContainingType.Name == "ServiceProviderServiceExtensions")
+                .Where(u => TopOf(u.File) != "")
+                .Select(u => FolderOf(u.File))
+                .Where(f => (!Ranks.TryGetValue(f, out var rank) || rank < Ranks["BotControl"]))
+                .ToList();
+            return (below.Count, below.Count(f => !Ranks.ContainsKey(f)));
+        }
+
+        private static List<string> TypeCycles(List<Reference> references, Func<string, bool> inScope)
+        {
+            static string Outer(string type) => type.Split('.')[0];
+            var edges = references
+                .Where(r => r.TargetFile is not null && inScope(r.SourceFile) && inScope(r.TargetFile))
+                .Select(r => (From: Outer(r.SourceType), To: Outer(r.TargetType)))
+                .Where(e => e.From != e.To)
+                .ToHashSet();
+            var next = edges.ToLookup(e => e.From, e => e.To);
+
+            HashSet<string> Reachable(string from)
+            {
+                var seen = new HashSet<string>();
+                var queue = new Queue<string>([from]);
+                while (queue.Count > 0)
+                {
+                    foreach (var n in next[queue.Dequeue()])
+                    {
+                        if (seen.Add(n))
+                        {
+                            queue.Enqueue(n);
+                        }
+                    }
+                }
+                return seen;
+            }
+
+            var reach = edges.Select(e => e.From).Distinct().ToDictionary(t => t, Reachable);
+            return reach.Keys
+                .Select(t => reach[t].Where(o => reach.TryGetValue(o, out var back) && back.Contains(t)).Append(t).Distinct().Order(StringComparer.Ordinal))
+                .Where(c => c.Count() > 1)
+                .Select(c => string.Join(", ", c))
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+                .ToList();
+        }
 
         [Fact]
         public void Backend_CompilesWithoutErrors()
@@ -244,37 +360,43 @@ namespace ShinyBotHunter.Tests
             var (compilation, references, _, findings) = Backend.Value;
             Assert.NotEmpty(references);
 
-            var folders = compilation.SyntaxTrees.Select(t => TopOf(t.FilePath)).Where(f => f != "").ToHashSet();
-            var edges = references
-                .Where(r => r.TargetFile is not null)
-                .Select(r => (From: TopOf(r.SourceFile), To: TopOf(r.TargetFile!)))
-                .Where(e => e.From != "" && e.To != "" && e.From != e.To)
-                .ToHashSet();
-            var next = edges.ToLookup(e => e.From, e => e.To);
-
-            bool Reaches(string from, string to)
+            (List<string> InCycle, int Folders, int Mutual) FolderCycles(Func<string, string> node)
             {
-                var seen = new HashSet<string> { from };
-                var queue = new Queue<string>([from]);
-                while (queue.Count > 0)
+                var folders = compilation.SyntaxTrees.Select(t => t.FilePath).Where(f => TopOf(f) != "").Select(node).ToHashSet();
+                var edges = references
+                    .Where(r => r.TargetFile is not null && TopOf(r.SourceFile) != "" && TopOf(r.TargetFile) != "")
+                    .Select(r => (From: node(r.SourceFile), To: node(r.TargetFile!)))
+                    .Where(e => e.From != e.To)
+                    .ToHashSet();
+                var next = edges.ToLookup(e => e.From, e => e.To);
+
+                bool Reaches(string from, string to)
                 {
-                    foreach (var n in next[queue.Dequeue()])
+                    var seen = new HashSet<string> { from };
+                    var queue = new Queue<string>([from]);
+                    while (queue.Count > 0)
                     {
-                        if (n == to)
+                        foreach (var n in next[queue.Dequeue()])
                         {
-                            return true;
-                        }
-                        if (seen.Add(n))
-                        {
-                            queue.Enqueue(n);
+                            if (n == to)
+                            {
+                                return true;
+                            }
+                            if (seen.Add(n))
+                            {
+                                queue.Enqueue(n);
+                            }
                         }
                     }
+                    return false;
                 }
-                return false;
+
+                return (folders.Where(f => Reaches(f, f)).Order(StringComparer.Ordinal).ToList(), folders.Count,
+                    edges.Count(e => string.CompareOrdinal(e.From, e.To) < 0 && edges.Contains((e.To, e.From))));
             }
 
-            var inCycle = folders.Where(f => Reaches(f, f)).Order(StringComparer.Ordinal).ToList();
-            var mutual = edges.Count(e => string.CompareOrdinal(e.From, e.To) < 0 && edges.Contains((e.To, e.From)));
+            var top = FolderCycles(TopOf);
+            var flavors = FolderCycles(FolderOf);
             var backward = references
                 .Where(r => r.TargetFile is not null
                     && Ranks.TryGetValue(FolderOf(r.SourceFile), out var a)
@@ -284,9 +406,37 @@ namespace ShinyBotHunter.Tests
                 .Distinct()
                 .Count();
 
-            output.WriteLine($"Top-level folders in a dependency cycle: {inCycle.Count} of {folders.Count} ({string.Join(", ", inCycle)})");
-            output.WriteLine($"Folder pairs that use each other: {mutual}");
+            output.WriteLine($"Top-level folders in a dependency cycle: {top.InCycle.Count} of {top.Folders} ({string.Join(", ", top.InCycle)})");
+            output.WriteLine($"Folder pairs that use each other: {top.Mutual}");
+            output.WriteLine($"  with Games/<flavor> as its own folder: {flavors.InCycle.Count} of {flavors.Folders} in a cycle ({string.Join(", ", flavors.InCycle)}), {flavors.Mutual} pairs");
             output.WriteLine($"References that point backward in the order: {backward}");
+
+            var downcasts = FlavorDowncasts(compilation);
+            output.WriteLine($"Flavor downcasts in shared code: {downcasts.Shared} ({downcasts.All} in all code)");
+            var presses = FilesUsing(compilation, "ICommandClient", s => s is IMethodSymbol { Name: "Tap" or "Hold" or "HoldFrames" or "RunMacroString" },
+                f => TopOf(f) is not ("Games" or "Emulators"));
+            output.WriteLine($"Files outside Games/ and Emulators/ that send a raw press: {presses.Outside} ({presses.All} files in all code)");
+            var addresses = FilesUsing(compilation, "IBot", s => s is IPropertySymbol { Name: "Addresses" }, f => TopOf(f) != "Games");
+            output.WriteLine($"Files outside Games/ that read bot.Addresses: {addresses.Outside} ({addresses.All} files in all code)");
+            var gameState = compilation.GetSymbolsWithName("GameState", SymbolFilter.Type).OfType<INamedTypeSymbol>().Single();
+            var members = gameState.GetMembers().Count(m => m.DeclaredAccessibility == Accessibility.Public && !m.IsImplicitlyDeclared
+                && m is not IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.PropertyGet or MethodKind.PropertySet or MethodKind.EventAdd or MethodKind.EventRemove });
+            output.WriteLine($"Public members on the record every hunt receives: {members}");
+            var botServiceLines = compilation.GetSymbolsWithName("BotService", SymbolFilter.Type)
+                .SelectMany(t => t.DeclaringSyntaxReferences.Select(r => r.SyntaxTree.FilePath))
+                .Distinct()
+                .Sum(f => File.ReadAllLines(Path.Combine(RepoPaths.AppProject, f)).Length);
+            output.WriteLine($"BotService lines: {botServiceLines}");
+            var services = GetRequiredServiceBelowBotControl(compilation);
+            output.WriteLine($"GetRequiredService calls below BotControl/: {services.Below} ({services.Unranked} of them in unranked folders)");
+            var cycles = TypeCycles(references, f => TopOf(f) == "Games");
+            var rootCycles = TypeCycles(references, f => FolderOf(f) == "Games");
+            output.WriteLine($"Type-level cycles inside Games/: {cycles.Count} ({rootCycles.Count} in the Games/ root alone)");
+            foreach (var cycle in cycles)
+            {
+                output.WriteLine($"  {cycle}");
+            }
+
             foreach (var group in findings.GroupBy(f => f.Rule).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
                 output.WriteLine($"{group.Key}: {group.Select(f => f.Line).Distinct().Count()} baseline lines");
@@ -365,6 +515,28 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void RootFiles_SettingsAtTheBottom_StartupAtTheTop()
+        {
+            var findings = JudgeSources(
+                ("Pokemon/A.cs", "namespace ShinyBotHunter.Pokemon { public class A { public ShinyBotHunter.ApplicationSettings? Field; } }"),
+                ("Generators/G.cs", "namespace ShinyBotHunter.Generators { public class G { public ShinyBotHunter.Startup? Field; } }"),
+                ("ApplicationSettings.cs", "namespace ShinyBotHunter { public class ApplicationSettings { } }"),
+                ("Startup.cs", "namespace ShinyBotHunter { public class Startup { } }"));
+
+            Assert.Equal(["R19 G -> Startup"], findings.Select(f => f.Line));
+        }
+
+        [Fact]
+        public void EverySourceFile_HasARank()
+        {
+            var unranked = Backend.Value.Compilation.SyntaxTrees.Select(t => t.FilePath)
+                .Where(p => p != "(implicit usings)" && !Ranks.ContainsKey(FolderOf(p)))
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            Assert.True(unranked.Count == 0, $"{string.Join(", ", unranked)} has no place in the order. Add its folder, or the root file's name, to Ranks with its row from \"The design: one direction\" in docs/plans/2026-12-agent-readiness.md.");
+        }
+
+        [Fact]
         public void TargetTypedNew_IsAReference()
         {
             var findings = JudgeSources(
@@ -373,6 +545,32 @@ namespace ShinyBotHunter.Tests
                 ("Milestones/B.cs", "namespace ShinyBotHunter.Milestones { public class B { } }"));
 
             Assert.Contains("R19 A -> B", findings.Select(f => f.Line));
+        }
+
+        [Fact]
+        public void Downcast_ToFlavorType_IsCountedOnlyInSharedCode()
+        {
+            var compilation = Compile([
+                ("Games/IThing.cs", "namespace ShinyBotHunter.Games { public interface IThing { } }"),
+                ("Games/Hgss/HThing.cs", "namespace ShinyBotHunter.Games.Hgss { public class HThing : ShinyBotHunter.Games.IThing { } }"),
+                ("Games/Hgss/P.cs", "namespace ShinyBotHunter.Games.Hgss { public class P { public HThing Run(ShinyBotHunter.Games.IThing x) => (HThing)x; } }"),
+                ("BotEvents/E.cs", "using ShinyBotHunter.Games; using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(IThing x) { var a = (HThing)x; var b = x as HThing; return x is HThing h; } } }"),
+            ]);
+
+            Assert.Equal((3, 4), FlavorDowncasts(compilation));
+        }
+
+        [Fact]
+        public void TypeCycle_InsideGames_IsOneComponentPerCycle()
+        {
+            var references = Walk(Compile([
+                ("Games/A.cs", "namespace ShinyBotHunter.Games { public class A { public B? First; public ShinyBotHunter.BotEvents.D? Second; } }"),
+                ("Games/B.cs", "namespace ShinyBotHunter.Games { public class B { public A? Field; } }"),
+                ("Games/C.cs", "namespace ShinyBotHunter.Games { public class C { public A? Field; } }"),
+                ("BotEvents/D.cs", "namespace ShinyBotHunter.BotEvents { public class D { public ShinyBotHunter.Games.A? Field; } }"),
+            ])).References;
+
+            Assert.Equal(["A, B"], TypeCycles(references, f => TopOf(f) == "Games"));
         }
     }
 }

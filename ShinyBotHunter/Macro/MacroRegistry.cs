@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
+using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Macro
 {

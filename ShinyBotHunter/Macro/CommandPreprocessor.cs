@@ -1,5 +1,6 @@
-﻿using System.Text.RegularExpressions;
-using ShinyBotHunter.Context;
+﻿using ShinyBotHunter.GameIdentity;
+
+using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Macro
 {

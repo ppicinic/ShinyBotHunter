@@ -3,19 +3,17 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Controllers;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Context;
+using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.Controllers;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {
@@ -142,7 +140,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Wait_IsNotARegistryName()
         {
-            Assert.DoesNotContain(EventRegistry.All, e => e.Name == Milestones.Plan.Wait);
+            Assert.DoesNotContain(EventRegistry.All, e => e.Name == Plan.Wait);
         }
 
         [Fact]

@@ -1,7 +1,6 @@
-using ShinyBotHunter.Macro;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Games.Dppt
 {
@@ -29,7 +28,7 @@ namespace ShinyBotHunter.Games.Dppt
             (_, revision) => revision == testedRevision
                 ? table
                 : throw new NotSupportedException($"{flavor} revision {revision}: no address table. Hunts run on revision {testedRevision}."),
-            new HgssPokemonParser(metadata),
+            new Gen4PokemonParser(metadata),
             createStateReader: (memory, table) => new DpptStateReader(memory, (DpptPointerService)table),
             battleParser: null,
             milestones: milestones,

@@ -8,7 +8,7 @@ dotnet_diagnostic.IDE0005.severity = warning
 [ShinyBotHunter/Migrations/**.cs]
 dotnet_diagnostic.IDE0005.severity = none
 
-[ShinyBotHunter/Bot/Bot.cs]
+[ShinyBotHunter/Games/Bot.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs]
@@ -17,23 +17,23 @@ dotnet_diagnostic.CA1031.severity = warning
 [ShinyBotHunter/Emulators/BizHawkClientBase.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/BotEventRunner.cs]
+[ShinyBotHunter/BotControl/BotEventRunner.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs]
+[ShinyBotHunter/BotEvents/StarterHunt/MultiStarterHuntEvent.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/Persistence/BackgroundLoop.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/AdminService.cs]
+[ShinyBotHunter/Dashboard/AdminService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/PokemonPersistenceService.cs]
+[ShinyBotHunter/Persistence/PokemonPersistenceService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/DiscordBotService.cs]
+[ShinyBotHunter/Discord/DiscordBotService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/LegalityService.cs]
+[ShinyBotHunter/Pokemon/LegalityService.cs]
 dotnet_diagnostic.CA1031.severity = warning

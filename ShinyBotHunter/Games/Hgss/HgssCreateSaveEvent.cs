@@ -1,0 +1,37 @@
+﻿using Microsoft.Extensions.Options;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Macro;
+
+namespace ShinyBotHunter.Games.Hgss
+{
+    public class HgssCreateSaveEvent : IBotEvent
+    {
+
+        private string romDir;
+        private IBot bot;
+        private GameContext context;
+        public HgssCreateSaveEvent(IBot bot, GameContext context, IServiceProvider provider)
+        {
+            IOptions<ApplicationSettings> appSettings = provider.GetRequiredService<IOptions<ApplicationSettings>>();
+            romDir = appSettings.Value.ROMBaseDirectory;
+            this.bot = bot;
+            this.context = context;
+        }
+
+        public async Task ExecuteAsync(GameState state, CancellationToken cancellationToken = default)
+        {
+            string ext = context.RomExtension;
+            if (!File.Exists($"{romDir}{context.GameName}{ext}"))
+            {
+                File.Copy($"{romDir}{context.SourceGameName}{ext}", $"{romDir}{context.GameName}{ext}");
+            }
+            await bot.LaunchAsync();
+            await Task.Delay(10000);
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(context.GameFlavor, "CreateNewSave"));
+            await bot.WaitForMacroAsync(cancellationToken);
+            await bot.FlushSave();
+            await bot.DisposeAsync();
+        }
+
+    }
+}

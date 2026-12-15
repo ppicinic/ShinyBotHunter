@@ -1,18 +1,16 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {
     // Values from docs/research/rs-navigation-and-training.md, "The navigator: the walk and the nurse, read frame by
-    // frame". RouteSearch asks the registry for RunHold, so the working directory is the app project.
+    // frame". The event asks the registry for RunHold, so the working directory is the app project.
     [Collection("macro-registry")]
     public class RsNavigatorEventTests
     {

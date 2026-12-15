@@ -1,4 +1,4 @@
-﻿using ShinyBotHunter.Macro;
+﻿using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Persistence

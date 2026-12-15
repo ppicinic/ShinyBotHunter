@@ -17,11 +17,3 @@ R12 PhaseInfoService -> IMongoDatabase
 R12 PhaseInfoService -> UpdateDefinition
 R12 PhaseInfoService -> UpdateDefinitionBuilder
 R12 PhaseInfoService -> UpdateDefinitionExtensions
-R12 PokeApiParser -> Builders
-R12 PokeApiParser -> FilterDefinition
-R12 PokeApiParser -> FilterDefinitionBuilder
-R12 PokeApiParser -> IMongoCollection
-R12 PokeApiParser -> IMongoDatabase
-R12 PokeApiParser -> MongoClient
-R12 PokeApiParser -> ReplaceOneModel
-R12 PokeApiParser -> WriteModel

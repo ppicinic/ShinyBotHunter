@@ -1,21 +1,17 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.Bot;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Scripts.Maps;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
@@ -867,7 +863,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(line, OrchestratorEvent.HealTripLine(state, party, party.PartyPokemon[0]!, Moves().GetPokemonMoveMetadata));
         }
 
-        // A Pickup visit with a fixed result; one that stops parks the stack in Waiting, as PickupTakeEvent does.
+        // A Pickup visit with a fixed result; one that stops parks the stack in Waiting, as HgssPickupTakeEvent does.
         private sealed class FixedVisit(bool done) : IBotEvent<bool>
         {
             // Written and read by the test's one async flow; no lock.

@@ -1,4 +1,5 @@
-﻿using ShinyBotHunter.Pokemon;
+﻿using ShinyBotHunter.Games;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.BotEvents.Target
 {

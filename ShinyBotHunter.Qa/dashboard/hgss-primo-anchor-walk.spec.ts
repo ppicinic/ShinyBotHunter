@@ -33,9 +33,9 @@ const OUTSIDE = { map: 73, x: 469, y: 258 }
 // --- log lines: each matches one Console.WriteLine, named beside it ---
 // HgssPrimoEggEvent.ExecuteWithResultAsync, the walk it hands HgssStaticStart.RunAsync.
 const WALKING = /\[PrimoEgg\] walking to the anchor at map 158, tile \(12, 12\) through the navigator\s*$/
-// NavigatorEvent.ReturnToStartAsync, once the route from the save's tile is found.
+// HgssNavigatorEvent.ReturnToStartAsync, once the route from the save's tile is found.
 const RETURNING = /\[Navigator\] Returning to start map=158 \(12,12\) from map=73 \(469,258\)\s*$/
-// NavigatorEvent.ClearNavigation through FinishReturn, when the last segment is walked.
+// OrchestratorEvent.ClearNavigation through FinishReturn, when the last segment is walked.
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\) at segment \d+\/\d+\s*$/
 // HgssPrimoEggEvent.ExecuteWithResultAsync, after RunAsync returns.
 const TRAINER = /\[PrimoEgg\] trainer ID (\d+), password (\d+) (\d+) \/ (\d+) (\d+)\s*$/
@@ -46,8 +46,8 @@ const PROMPT_2 = /\[PrimoEgg\] after prompt 2: /
 const OUTCOME = /\[PrimoEgg\] outcome (\d+) \(party count\)\s*$/
 // HgssPrimoEggEvent.GetEggAsync, the egg found in the party.
 const EGG = /\[PrimoEgg\] egg in slot (\d), pid=([0-9A-F]{8})\s*$/
-// A battle on the walk: BattleOrchestratorEvent's "<name>, isShiny: <bool>", or the walk's stop sentence
-// (HgssStaticStart.RunAsync) naming the walker "the navigator in BattleStart" (HgssPrimoEggEvent, NavigatorEvent.ReturnToStartAsync).
+// A battle on the walk: HgssBattleOrchestratorEvent's "<name>, isShiny: <bool>", or the walk's stop sentence
+// (HgssStaticStart.RunAsync) naming the walker "the navigator in BattleStart" (HgssPrimoEggEvent, HgssNavigatorEvent.ReturnToStartAsync).
 const BATTLE = /isShiny: |the navigator in BattleStart/
 
 const same = (a: Tile, b: Tile): boolean => JSON.stringify(a) === JSON.stringify(b)

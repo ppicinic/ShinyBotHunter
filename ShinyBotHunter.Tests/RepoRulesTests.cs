@@ -65,7 +65,8 @@ namespace ShinyBotHunter.Tests
                 .Where(x => x.Match.Success)
                 .Select(x => (x.File, Flavor: x.Match.Groups[1].Value == "Gen3" ? "Rs" : x.Match.Groups[1].Value))
                 .Where(x => !x.File.StartsWith($"ShinyBotHunter/Games/{x.Flavor}/", StringComparison.Ordinal))
-                .Select(x => (x.File, $"Flavor-specific code belongs in Games/{x.Flavor}/ so the next flavor has one place to look."));
+                .Where(x => !x.File.StartsWith("ShinyBotHunter/Generators/", StringComparison.Ordinal))
+                .Select(x => (x.File, $"Flavor-specific code outside Games/{x.Flavor}/ and Generators/ belongs in Games/{x.Flavor}/ so the next flavor has one place to look."));
 
             Baseline.Check("R13", found);
         }

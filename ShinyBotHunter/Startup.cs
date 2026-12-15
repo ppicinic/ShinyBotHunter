@@ -5,20 +5,25 @@ using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.Bot;
-using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotControl;
+using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.Controllers;
+using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
+using ShinyBotHunter.Generators;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence.PostgreSQL;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Tools;
+using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -157,8 +162,8 @@ namespace ShinyBotHunter
                 .AddSingleton<LocationService>()
                 .AddSingleton<PokemonStateReader>()
                 .AddSingleton<SmogonDamageService>()
-                .AddTransient<BattleOrchestratorEvent>()
-                .AddTransient<NavigatorEvent>()
+                .AddTransient<HgssBattleOrchestratorEvent>()
+                .AddTransient<HgssNavigatorEvent>()
                 .AddSingleton<LegalityService>()
                 .AddSingleton<RsStartMenuService>()
                 .AddSingleton<StarterHuntStateStore>()

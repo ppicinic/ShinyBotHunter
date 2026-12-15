@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using ShinyBotHunter.Bot;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
 

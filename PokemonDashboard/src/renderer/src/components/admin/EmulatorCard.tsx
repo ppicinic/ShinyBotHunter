@@ -4,7 +4,7 @@ import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo
 import { requiredParamsFilled } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
-import { anchorHunt, staticEncounterLine } from './PhaseEditorTab'
+import { anchorHunt, staticEncounterLine } from './MilestoneEditorTab'
 
 // The Wild Encounter form's anchor line. At a headbutt location it names the file's tree chosen in the Milestone Editor, or
 // says the bot headbutts the tree it faces (E-13); a chosen tree with no stand any more has no anchor.

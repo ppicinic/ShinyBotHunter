@@ -431,7 +431,7 @@ const ANCHOR_ADDR = 0x21d4158
 const LIVE_CLOCK = 0x021d1058
 // RoamerSaveData.repelSteps: the roamer section + 0x65, save data [[anchor] + 0x0C] + 0x6919 (research R4).
 const REPEL_OFFSET = 0x6919
-// The party extension (battle stats), encrypted with the PID as seed: level at + 4, current HP at + 6 (HgssPokemonParser).
+// The party extension (battle stats), encrypted with the PID as seed: level at + 4, current HP at + 6 (Gen4PokemonParser).
 const EXTENSION = 0x88
 const BLOCK_B = 32
 
@@ -680,7 +680,7 @@ export const rowsFor = (handle: string, milestone: string, sinceIso: string): Ro
 
 // --- log lines the asserts rest on (code at 13a752c); the comment names where each is written ---------------------
 
-// PlanEvent: the step the clock picks (a milestone's name, or Wait) at Start, after each step's hunt ends, when a Wait begins
+// HgssPlanEvent: the step the clock picks (a milestone's name, or Wait) at Start, after each step's hunt ends, when a Wait begins
 // and when a Wait's poll picks a step; and the Wait parked when the clock has not moved.
 export const PLAN_PICK = /\[Plan\] (.+?): (\w+) (\d+)h picks (.+?)\s*$/
 export const PLAN_STALE = /\[Plan\] (.+?): the in-game clock stayed at (\w+) (\d+)h for (\d+) minutes; waiting for Resume\./
@@ -697,7 +697,7 @@ export const NO_PATH = /\[Orchestrator\] (.+?): no path to the anchor \((\d+), (
 export const REPEL_CLOSED = /\[Repel\] Repel's effect wore off: closed with (\d+) A, confirmed by (.*)$/
 export const RS_REPEL_CLOSED = /\[Run\] REPEL's effect wore off: closed with (\d+) A, confirmed by lock 0 \((.*)\)\s*$/
 export const REPEL_NOT_CLOSED = /\[Run\] The Repel message did not close\./
-// NavigatorEvent: the message on a walk, a warp wait, the nurse.
+// HgssNavigatorEvent: the message on a walk, a warp wait, the nurse.
 export const NAV_REPEL = /\[Navigator\] Repel message seen: (.*)$/
 // The first group is every destination id, joined by "/" (WaitForWarpAsync).
 export const WARP = /\[Navigator\] Warp to map (\d+(?:\/\d+)*): on map (\d+), (.*)$/
