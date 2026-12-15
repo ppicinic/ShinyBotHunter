@@ -57,6 +57,16 @@ namespace ShinyBotHunter.Emulators
             _ => throw new InvalidOperationException($"No ROM extension known for console {ConsoleType}.")
         };
 
+        public static string SaveRamDirectory(string bizHawkDirectory, ConsoleType console) => Path.Combine(bizHawkDirectory, console switch
+        {
+            ConsoleType.GBA => "GBA",
+            ConsoleType.DS => "NDS",
+            _ => throw new InvalidOperationException($"No BizHawk folder known for console {console}.")
+        }, "SaveRAM");
+
+        public static string SaveRamFile(string bizHawkDirectory, ConsoleType console, string romName)
+            => Path.Combine(SaveRamDirectory(bizHawkDirectory, console), $"{romName}.SaveRAM");
+
 
     }
 }

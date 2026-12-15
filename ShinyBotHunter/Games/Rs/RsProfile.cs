@@ -1,5 +1,6 @@
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -57,7 +58,7 @@ namespace ShinyBotHunter.Games.Rs
                 StarterHuntConfig config = StarterHuntConfig.Load();
                 await bot.FlushSave(CancellationToken.None);
                 return await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
-                    Path.Combine(bizHawkDirectory, "GBA", "SaveRAM", $"{bot.GameFileName}.SaveRAM"), RsStarterHuntSteps.FieldStale,
+                    GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, bot.GameFileName), RsStarterHuntSteps.FieldStale,
                     RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
             },
             // Above both wild lock-to-battle transitions, 1.4 s and 152 frames; a trainer's speech waits unpressed from
