@@ -73,37 +73,6 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 
 | Pair | Added by | Removed by |
 |---|---|---|
-| `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
-| `BotService -> AdminService` | T9f (#1067) | T14 |
-| `BotService -> ElectronHub` | T9f (#1067) | T14 |
-| `BotService -> HgssPlanEvent` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> HgssPointerService` | T11a (#1081), R11, made visible | T14 |
-| `BotService -> HgssPrimoEggEvent` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> HgssStaticEncounterEvent` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> HgssTogepiEggEvent` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> IElectronClient` | T9f (#1067) | T14 |
-| `BotService -> MultiShinyHunterEvent` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> NewEventArguments` | T12 (#1088) | T14 |
-| `BotService -> NewEventLegArguments` | T12 (#1088) | T14 |
-| `BotService -> PhaseInfo` | T9e (#1066) | T14 |
-| `BotService -> PhaseInfoService` | T9e (#1066) | T14 |
-| `BotService -> PokemonMetadataService` | T9b (#1063) | T14 |
-| `BotService -> PokemonPersistenceService` | T9c (#1064) | T14 |
-| `BotService -> PokemonState` | T9a (#1062) | T14 |
-| `BotService -> PokemonStateReader` | T10d (#1075) | T14 |
-| `BotService -> PrimoEggConfig` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
-| `BotService -> RomInfoService` | T7 (#1054) | T14 |
-| `BotService -> StaticEncounterConfig` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> StaticEncounterConfig.Entry` | T11a (#1081), R11 under (f) | T14 |
-| `BotService -> WishmakerJirachiConfig` | T11b (#1082), R11 under (f) | T14 |
-| `BotService -> WishmakerJirachiEvent` | T11b (#1082), R11 under (f) | T14 |
-| `EventRegistration -> NewEventArguments` | T12 (#1088), ranked backward under (f) | T14 (4.7, `EventRegistration.cs` to `BotControl/`) |
-| `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
-| `GameFilter -> RomInfo` | T7 (#1054) | T14 |
-| `IElectronClient -> EmulatorState` | T9f (#1067) | T14 (the view records split out of `BotDtos.cs` to `Dashboard/`) |
-
-`R11 BotService -> RsOverworldReader` is a pre-existing R11 line (before Phase 4) that T14 removes, so after T14 `R11.txt` holds U9's seven lines only.
 
 ## Tasks
 
@@ -177,7 +146,7 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. `Dashboard/` as of T9f (#1067), holding `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs`. `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/` and `BotEvents/Plans/` as of T12 (#1088), each from the plan's target tree, and the file `BotEvents/NewEventArguments.cs`, holding `NewEventArguments` and `NewEventLegArguments` split out of `Service/BotDtos.cs`; `BotEvents/Factories/` is gone. Expected: the folder `BotControl/`, from the plan's target tree. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. `Dashboard/` as of T9f (#1067), holding `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs`. `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/` and `BotEvents/Plans/` as of T12 (#1088), each from the plan's target tree, and the file `BotEvents/NewEventArguments.cs`, holding `NewEventArguments` and `NewEventLegArguments` split out of `Service/BotDtos.cs`; `BotEvents/Factories/` is gone. `BotControl/` as of T14 (#1097), from the plan's target tree, holding `BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, `BotDtos.cs` (the action schema), `EventRegistry.cs` and `EventRegistration.cs`; `Service/` is gone. The file `Dashboard/ViewRecords.cs` as of T14, holding the view records `EmulatorState`, `BotMilestones`, `PartySlotInfo` and `TargetType` split out of `BotDtos.cs`: a file of its own because a cut into an existing `Dashboard`-namespace file would not build in the move commit. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
 
 ## Changelog
 
@@ -212,3 +181,4 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 - 2026-12-14: T16 (#1091): `PokemonStateReader`'s two retry loops onto `GameStateWait.TryUntilAsync` at 100 ms. The foe loop keeps its 2 s and returns null, now with a Warning naming the last read; the box-slot re-read gains a 2 s bound per slot, then `PartyReadUnavailableException`, and takes the hunt's token (`OrchestratorEvent`'s catch check passes it). The R1 key `PokemonStateReader.cs: 2` leaves `warning-baseline.json`; R17 and the dependency baselines unchanged. Open question 6 added by the plan session's ruling.
 - 2026-12-14: T18 (#1093): the Gen 3 save gate `TryUntilSavedAsync` moved, text unchanged, from `RsStarterHuntSteps` to `Gen3SaveFile`; the SaveRAM path rule is `GameContext.SaveRamDirectory` and `SaveRamFile`, called by `StarterSaveFiles`, `RsProfile` and `WishmakerJirachiEvent.PathsFor`. R17 `StarterSaveFiles.cs` 16 to 14; no dependency baseline line changed.
 - 2026-12-14: T13 (#1096, U7): `GameState.BotService` became `RefreshDashboard`, the `Func<Task>` `BotEventRunner` already takes, called at the same points; `MultiStarterHuntEvent` calls its own state's callback instead of resolving `BotService` and the hub; `PartyFull` moved, body unchanged, to `HgssPrimoEggEvent`; by the plan session's ruling `StaticEncounterRefusalAsync` stays in `BotService` and the static event takes it as a delegate. R19 150 to 142 (the 8 event-to-`BotService` lines removed, none added), R11 19, R10 0, R12 19, R13 0, R17 and `warning-baseline.json` unchanged. Pinned namespace or log-category strings changed: none.
+- 2026-12-14: T14 (#1097): L7 is met and `Service/` is gone. `BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs` and `BotDtos.cs` (the action schema) moved from `Service/`, and `EventRegistry.cs` and `EventRegistration.cs` from `Games/`, to `BotControl/`; the view records split out of `BotDtos.cs` into `Dashboard/ViewRecords.cs`. No rename; wire names unchanged. R19 142 to 19 (123 removed, none added), R11 19 to 7 (12 removed: U9's seven remain), R10 0, R12 19, R13 0, R17 unchanged (sum 2,792); the `warning-baseline.json` R2 key and the `.editorconfig` CA1031 section followed `BotService.cs` and `BotEventRunner.cs` with their counts (R3 still 16). All 29 T14 rows left "Legacy lines made visible", which is empty. Pinned namespace strings changed: none; the log categories of `BotService`, `BotEventRunner`, `LocationService` and `MacroRecordingService` are now `ShinyBotHunter.BotControl.*`, and nothing pins them.

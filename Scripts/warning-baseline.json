@@ -49,7 +49,7 @@
     "backend R2 ShinyBotHunter/Games/Rs/RsStartMenuService.cs": 3,
     "backend R2 ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs": 2,
     "backend R2 ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs": 12,
-    "backend R2 ShinyBotHunter/Service/BotService.cs": 1,
+    "backend R2 ShinyBotHunter/BotControl/BotService.cs": 1,
     "backend R5 ShinyBotHunter/Generators/Maps/GraphProcessor.cs": 2,
     "backend R5 ShinyBotHunter/Generators/Maps/MapProcessor.cs": 1,
     "backend R5 ShinyBotHunter/Generators/Maps/MatrixProcessor.cs": 3,

@@ -188,7 +188,7 @@ qa-runs/20261020-030019-hgss-route33-shiny-park/
 ```yaml
 areas:
   persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Migrations/**]
-  bot-engine:   [ShinyBotHunter/Games/Bot.cs, ShinyBotHunter/Games/BotFactory.cs, ShinyBotHunter/Games/IBot.cs, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Emulators/**]
+  bot-engine:   [ShinyBotHunter/Games/Bot.cs, ShinyBotHunter/Games/BotFactory.cs, ShinyBotHunter/Games/IBot.cs, ShinyBotHunter/BotControl/BotService.cs, ShinyBotHunter/Emulators/**]
   encounter:    [ShinyBotHunter/BotEvents/WildEncounter/Orchestrator*.cs, ShinyBotHunter/BotEvents/WildEncounter/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs, ShinyBotHunter/Games/Hgss/*Encounter*.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs]
   navigation:   [ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
   starter-hunt: [ShinyBotHunter/BotEvents/StarterHunt/**, ShinyBotHunter/Games/StarterHunt*.cs, ShinyBotHunter/Games/IStarterHuntSteps.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/**, ShinyBotHunter/Games/Rs/Gen3SaveFile.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Macro/Configs/RS/**, ShinyBotHunter/Macro/Configs/DP/**, ShinyBotHunter/Macro/Configs/Pt/**, ShinyBotHunter/Data/DP/**, ShinyBotHunter/Data/Pt/**, ShinyBotHunter/Phases/DP/**, ShinyBotHunter/Phases/Pt/**]

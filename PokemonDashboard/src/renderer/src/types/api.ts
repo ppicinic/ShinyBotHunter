@@ -261,7 +261,7 @@ export interface AdminMetadata {
 
 // ============================================================
 // Milestone picker (GET /api/bot/milestones/{pos})
-// Matches C# PickerMilestone (MilestonePicker.cs) and BotMilestones (BotDtos.cs)
+// Matches C# PickerMilestone (MilestonePicker.cs) and BotMilestones (ViewRecords.cs)
 // ============================================================
 
 export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'Static'
@@ -460,7 +460,7 @@ export interface NewEventLegArguments {
   pickup?: boolean
 }
 
-// Matches C# PartySlotInfo record in BotService.cs (GET /api/bot/getParty/{pos})
+// Matches C# PartySlotInfo record in ViewRecords.cs (GET /api/bot/getParty/{pos})
 export interface PartySlotInfo {
   slot: number
   name: string
@@ -470,7 +470,7 @@ export interface PartySlotInfo {
   isShiny: boolean
 }
 
-// Matches C# EmulatorState record in BotService.cs
+// Matches C# EmulatorState record in ViewRecords.cs
 export interface EmulatorState {
   name: string
   // C# EventState name, e.g. 'Waiting'
