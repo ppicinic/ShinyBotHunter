@@ -224,7 +224,9 @@ namespace ShinyBotHunter.Tests
             IsFlavor(FolderOf(path)) || Regex.IsMatch(Path.GetFileName(path), "^(Hgss|Rs|Dppt|Gen3)[A-Z]");
 
         private static bool IsFlavorType(ITypeSymbol? type) =>
-            type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
+            type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                ? IsFlavorType(nullable.TypeArguments[0])
+                : type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
 
         private static bool Implements(INamedTypeSymbol type, string name) =>
             type.Name == name || type.AllInterfaces.Any(i => i.Name == name);
@@ -564,6 +566,18 @@ namespace ShinyBotHunter.Tests
             var (shared, all, sites) = FlavorDowncasts(compilation);
             Assert.Equal((3, 4), (shared, all));
             Assert.Equal(["Games/Hgss/P.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1"], sites);
+        }
+
+        [Fact]
+        public void Downcast_FromNullableFlavorStruct_IsNotCounted()
+        {
+            var compilation = Compile([
+                ("Games/Hgss/S.cs", "namespace ShinyBotHunter.Games.Hgss { public record struct S(int X); }"),
+                ("BotEvents/E.cs", "using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(S? x) => x is { } s; } }"),
+            ]);
+
+            var (shared, all, _) = FlavorDowncasts(compilation);
+            Assert.Equal((0, 0), (shared, all));
         }
 
         [Fact]
