@@ -1,11 +1,13 @@
 using System.Diagnostics;
-using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Games
 {
     // The bounded waits of docs/specs/hgss-state-reader.md ("Stale-timeouts").
     public static class GameStateWait
     {
+        // Close to the frame rate (~30 fps): memory reads go over concurrent HTTP.
+        public const int PollIntervalMs = 33;
+
         // Reads until until holds, the read is unchanged for stale, or deadline passes; unbounded, until cancelled.
         public static async Task<(bool Matched, T Last)> TryUntilAsync<T>(
             Func<Task<T>> read, Func<T, bool> until, TimeSpan? stale, Action<T>? changed, CancellationToken ct, TimeSpan? deadline = null,
@@ -24,7 +26,7 @@ namespace ShinyBotHunter.Games
                 {
                     return (false, last);
                 }
-                await Task.Delay(interval ?? TimeSpan.FromMilliseconds(Constant.PollIntervalMs), ct);
+                await Task.Delay(interval ?? TimeSpan.FromMilliseconds(PollIntervalMs), ct);
                 T next = await read();
                 if (!EqualityComparer<T>.Default.Equals(next, last))
                 {
@@ -85,7 +87,7 @@ namespace ShinyBotHunter.Games
                     {
                         break;
                     }
-                    await Task.Delay(Constant.PollIntervalMs, ct);
+                    await Task.Delay(PollIntervalMs, ct);
                 }
             }
             return (false, last);

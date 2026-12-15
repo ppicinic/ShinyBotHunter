@@ -210,7 +210,7 @@ namespace ShinyBotHunter.Games.Hgss
                         $"No species {config.EggSpecies} egg appeared in the party {config.EggWaitTimeoutMs}ms after the '{config.ReceiveEggMacro}' macro finished. " +
                         "The macro is most likely a placeholder, out of sync with the save file, or ended before the NPC handed the egg over.");
                 }
-                await Task.Delay(Constant.PollIntervalMs, cancellationToken);
+                await Task.Delay(GameStateWait.PollIntervalMs, cancellationToken);
             }
             return 0;
         }

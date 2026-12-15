@@ -2,9 +2,6 @@
 {
     public class Constant
     {
-        // Close to the frame rate (~30 fps): memory reads go over concurrent HTTP.
-        public const int PollIntervalMs = 33;
-
         public const byte MAP_Free = 0;
         public const byte MAP_Portal1 = 1;
         public const byte MAP_Portal2 = 2;

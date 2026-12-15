@@ -238,7 +238,7 @@ namespace ShinyBotHunter.Games.Hgss
                     logger.LogInformation("[Navigator] {WaitingFor}: {Key} at native 0x{Native:X8}{DecompOnly}", waitingFor, yesGiven ? "T.B" : "T.A", native,
                         decompOnly ? " (decomp-only)" : "");
                 }
-                await Task.Delay(Constant.PollIntervalMs, ct);
+                await Task.Delay(GameStateWait.PollIntervalMs, ct);
             }
         }
 
