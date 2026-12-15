@@ -230,7 +230,6 @@ namespace ShinyBotHunter.Controllers
             });
         }
 
-        // The location is read on the game's first version, as SetAnchorAsync reads its modality.
         [HttpPut("milestones/{game}/{name}/tree")]
         public async Task<ActionResult> PickTreeAsync(string game, string name, [FromQuery] string gameFile, [FromQuery] int tree)
         {
@@ -239,14 +238,9 @@ namespace ShinyBotHunter.Controllers
             {
                 return NotFound();
             }
-            if (phase.Location is not { } location || gameProfiles.Get(flavor).Milestones is not { } milestones
-                || PhaseInfoService.At(milestones, location).Values.FirstOrDefault() is not { Modality: Modality.Headbutt } generated)
+            if (HeadbuttTrees.TreeError(name, phase.Location, phase.Location is null ? null : gameProfiles.Get(flavor).Milestones, tree) is { } error)
             {
-                return BadRequest($"{name} is not at a headbutt location.");
-            }
-            if (!HeadbuttTrees.HasStand(generated, tree))
-            {
-                return BadRequest($"{generated.Name}: tree {tree + 1} has no stand.");
+                return BadRequest(error);
             }
             return await phaseInfoService.SetTreeAsync(flavor, name, gameFile, tree) ? NoContent() : NotFound();
         }
