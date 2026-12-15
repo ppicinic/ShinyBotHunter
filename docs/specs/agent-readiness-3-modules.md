@@ -1,0 +1,181 @@
+# Agent Readiness, Phase 3: Deepen the Modules
+
+Status: Draft, for the plan session's review; no task issue is open and no code is written
+Last updated: 2026-12-15
+Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 3, "Module design", "How we will know it worked"), [Phase 4 feature doc](agent-readiness-4-layout.md) (Open questions 4 and 7, L10), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Carried to Phase 3"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
+
+## Summary
+
+Phase 3 of the agent readiness plan, run after Phase 4. The plan is the design: the module table and the refactors D1 to D6 are in its "Module design" section and are not repeated here. This doc says how the phase is cut into tasks, what each task starts from in the code on the Phase 4 tip, and what is run on the emulator. Where the two disagree, fix the plan.
+
+Outcome: shared code asks a flavor a question and gets an answer; a hunt cannot send a raw press, read an address or reach for a service it did not declare. R2, R10, R11, R12 and R19 are errors. The measures table's targets are met, or the plan says why not.
+
+Branch: `feature/agent-readiness-3-modules`. It is cut from the Phase 4 tip while Phase 4 waits for its merge, and holds this doc only until Phase 4 is on `main`.
+
+Every number below was read on the Phase 4 tip (`2011dcd8`) from the source, the baselines and the measures table in the plan. Nothing was built or run for this draft.
+
+## Requirements
+
+| ID | Requirement | Plan task | Starts from |
+|---|---|---|---|
+| M0 | A spec for the game session surface (D1), reviewed by the owner before any 3.1 code: the gated operations every hunt gets, each flavor's session type and its questions, how a flavor event receives its flavor's type, how `FakeBot` and `FakeMemoryClient` stand in. It lists every downcast and every raw-press file with the operation that replaces it | 3.0 | "Downcasts" and "Raw presses" below |
+| M1 | U9: the seven lines of `R11.txt` are gone. Then task 4.11: R19, R10 and R11 are errors | 3.1, 4.11 | `R11.txt` 7, `R10.txt` 0, `R19.txt` 0 |
+| M2 | No flavor downcast anywhere: a flavor's events are given that flavor's session type | 3.1 | 47 in all code, 10 in shared code |
+| M3 | Hunts receive gated operations. Raw `Tap`, `Hold`, `HoldFrames`, `RunMacroString` and raw memory reads are callable only from `Games/` and `Emulators/`; `IBot` no longer exposes them to hunts. The press primitive presses again on evidence that the press was dropped, not on the wall clock. R2 is an error | 3.2 | R2 at 69 calls in 23 files; 2 files outside `Games/` and `Emulators/` |
+| M4 | Where a gate exists, its `...Ms` setting and JSON key are deleted and the guide page updated. Only poll intervals and deliberate display times remain as settings | 3.3 | "Timing settings" below |
+| M5 | The files outside `Persistence/` and `Pokedex/` that use the Mongo driver go through a store, after `StarterHuntStateStore`. R12 is an error | 3.4 | `R12.txt` 19 lines, 2 files |
+| M6 | D2: the record every hunt receives has about 6 members; the wild loop's fields are in a state owned by `BotEvents/WildEncounter/` | 3.5 | `GameState` 34 public members |
+| M7 | D3: `BotService` is about 300 lines and holds slot control; the registry's start delegate no longer takes a `BotService`; `PhaseMetadataController` holds routing and mapping only | 3.6 | `BotService` 1,397 lines; L10 carried from Phase 4 |
+| M8 | D4: no `IServiceProvider` and no `GetRequiredService` below `BotControl/` | 3.7 | 83 calls in 17 files |
+| M9 | D5 is decided from the measures after M8, and done only if still needed | 3.8 | 15 event files call an operator-output service |
+| M10 | The measures are taken on the feature tip and written into the plan; a module whose number did not move is reworked or the plan says why | 3.9 | plan, "How we will know it worked" |
+
+Not in this feature: any change to what a hunt does, other than a press that becomes gated on its byte; Phase 5 and Phase 6; closing menus then saving (#961).
+
+## What the code looks like today
+
+### Downcasts (M1, M2)
+
+The measure counts 47 sites, 10 in shared code. A read of the source found 46; the one not found is for the 3.0 spec to name, from the measures test's own output.
+
+Shared code, 10 sites, in four groups by the question asked:
+
+| Question | Sites | Rule line it holds |
+|---|---|---|
+| The rate inputs seen now (clock, Repel steps) | `OrchestratorEvent.cs:420, 422, 425` | `OrchestratorEvent -> HgssFieldSystemStateReader`, `-> HgssPointerService`, `-> RsPointerService` |
+| Is a Repel message showing, and close it | `RunEncounterEvent.cs:58, 105`, with four statics that take a flavor's address table; `HgssNavigatorEvent` calls two of them | `RunEncounterEvent -> HgssPointerService`, `-> RsPointerService` |
+| Where the foe's block is | `PokemonStateReader.cs:179` (the same question as `HgssBattleOrchestratorEvent.cs:363`) | `PokemonStateReader -> HgssPointerService` |
+| `BotService`: the Headbutt trainer ID (`:591`), the RS first-object refusal (`:1022`), "is a Wishmaker hunt running" (`:230`), the plan step's name for the dashboard (`:1376`) | 4 sites | none; `BotControl/` is exempt from R11 |
+
+The seventh R11 line, `OrchestratorEvent -> HgssHeadbuttEncounterEvent`, is not a downcast: `OrchestratorEvent.cs:168` builds the Headbutt event with `new`. The profile already hands out the battle, navigator and Pickup parts through factories; this is the one encounter part it does not.
+
+Flavor files, 36 or 37 sites. Almost all are one line, `(HgssPointerService)bot.Addresses` or `(RsPointerService)bot.Addresses`, at the top of an event that was handed a general `IBot`: `HgssNavigatorEvent` 12, the three profiles 6 (building their own readers from their own table), `RsNavigatorEvent` 3, and one or two in each of `HgssBattleOrchestratorEvent`, `HgssHeadbuttEncounterEvent`, `HgssPickupTakeEvent`, `HgssPlanEvent`, `HgssPrimoEggEvent`, `HgssStaticEncounterEvent`, `HgssTogepiEggEvent`, `ShinyStarterEvent`, `RsBattleEvent`, `RsPickupTakeEvent`, `RsStarterHuntSteps` and `WishmakerJirachiEvent`. Three are reader casts for the clock (`HgssPlanEvent.cs:191`, `HgssPrimoEggEvent.cs:409`) and the RS script state (`RsNavigatorEvent.cs:134`).
+
+How events get their bot today: some take `IBot` in the constructor and cast there; the DI-built ones (`HgssBattleOrchestratorEvent`, `HgssNavigatorEvent`, `RsBattleEvent`, `RsNavigatorEvent`) take none and read `state.Bot` at run time. `bot.Addresses` is read in 18 files, 4 outside `Games/` (`BotService`, `StarterHuntEvent`, `OrchestratorEvent`, `RunEncounterEvent`).
+
+### Raw presses (M3)
+
+`Scripts/warning-baseline.json` holds R2 at 69 calls in 23 files (the plan's rule table still says 70 in 24). `Bot.cs` is 4 of them, forwarding. Of the other 22 files:
+
+| Kind | Files | Note |
+|---|---|---|
+| Outside `Games/` and `Emulators/` | `BotService.cs:102` (the ContinueGame macro after launch), `RunEncounterEvent.cs:142, 178` (closing the Repel message; `:178` is a hand-rolled retry on the RS lock byte) | The measure's 2 |
+| The helper | `GameStateWait.cs:131`, `PressAsync` | Its four ungated callers are below |
+| A send inside a closure that is passed to `PressUntilAsync` or `TryPressUntilAsync` | `LevelUpFlow`, `HgssNavigatorEvent:176`, `HgssPrimoEggEvent:149`, `HgssHeadbuttEncounterEvent:39`, `HgssPickupTakeEvent:30`, `HgssStaticStart:180`, `HgssEggHatch:131`, `HgssEasyChatInput:150`, `HgssBattleOrchestratorEvent:264`, `DpptNewGame:228`, `DpptStarterHuntSteps:235` | Gated today, but R2 counts the call site, so each is a warning |
+| A walk or route macro | `HgssNavigatorEvent:515`, `RsNavigatorEvent:191`, `HgssStaticEncounterEvent:226, 238`, `DpptStarterHuntSteps:171`, `HgssTogepiEggEvent:150` | "Walk a route" in the module table |
+| A config macro followed by a wait on a byte | soft reset and continue in `HgssPrimoEggEvent`, `HgssStaticEncounterEvent`, `RsStarterHuntSteps`, `DpptStarterHuntSteps`; save in `RsStartMenuService`, `DpptStarterHuntSteps`; the switch in `HgssBattleOrchestratorEvent:295`; the nurse in `RsNavigatorEvent:302` | "Save" and "soft reset" in the module table |
+| Ungated, fixed delays | `HgssTogepiEggEvent` (7, with 8 `Task.Delay`), `ShinyStarterEvent` (5, with 6), `HgssCreateSaveEvent` (1, with 1), `WishmakerJirachiEvent` (12, with 13); `MultiShinyHunterEvent` has 13 `Task.Delay` | Open question 1 |
+
+The four ungated presses in `RsBattleEvent` that call `GameStateWait.PressAsync` (Phase 4 open question 4):
+
+| Site | Key, and when | What follows it today | The byte the macro file names |
+|---|---|---|---|
+| `:245` BattleAdvance | A at a battle message waiting for a button | A wait for the text printer to leave the window; no second press | Battle window state `0x03004226` leaving 8, 5 or 9 |
+| `:381` BattleCursorToRun | Right, Down at the action menu | A wait for the cursor at 3, or one second | Action cursor `0x02024E60` at 3 |
+| `:400` the missing steps | The steps the cursor read says are still owed | Sent only when the cursor is short of 3 after that second; then a wait for 3 | The same cursor byte |
+| `:413` BattleConfirm | A on RUN | A wait for the screen to leave the battle menu; no second press | Controller function `0x03004330` leaving `HandleInputChooseAction` |
+
+The press primitives, as they are:
+
+- `TryPressUntilAsync` and `PressUntilAsync` press again when `confirm` has passed on the wall clock and the read does not match, whatever the read shows (Phase 2 carry, rule 16). 19 call sites in 11 files, `confirm` 1 to 2 s, 2 to 20 attempts.
+- `PressConfirmedAsync` presses once more only when the whole snapshot still equals the one taken before the press. It is the evidence-based shape, with 17 call sites (`RsBattleEvent`, `DpptStarterHuntSteps`, `RsPickupTakeEvent`).
+- `RunRepeatMacro` and `RunMacros` are not banned and so not counted by R2 (6 call sites). Whether they are raw presses is for the 3.0 spec.
+
+### Timing settings (M4)
+
+| Setting | Read as | Proposal |
+|---|---|---|
+| `StarterHuntConfig.PartyRetryFrames`, `StarterReadPollIntervalMs` | Not read; only validated | Delete with their JSON keys, first task |
+| `EggHuntConfig.StartPositionSettleMs`, `SoftResetDelayMs`, `PostContinueDelayMs`, `PostSaveDelayMs` | Fixed sleeps in the Togepi egg hunt | Go when that hunt's presses are gated (open question 1) |
+| `StarterHuntConfig.LaunchOrderDelayMs` | A sleep between launches; orders the windows, not the game | Open question 3 |
+| `PickupConfig` four `...StaleMs`, `PrimoEggConfig.HatchStaleMs`, `StaticEncounterConfig.CutsceneStaleMs`, `EggHuntConfig.EggWaitTimeoutMs`, `StarterHuntConfig.BattleWaitTimeoutMs`, `LaunchReadyTimeoutMs`, `StarterReadTimeoutMs`, `WishmakerJirachiConfig` five `...TimeoutMs` | The deadline or stale time of a wait that exists | Open question 3: the plan's "only poll intervals and deliberate display times remain" reads as all of these becoming constants beside their gate |
+| `StarterHuntConfig.BattlePollIntervalMs` | A poll interval | Stays |
+| `WishmakerJirachiConfig.MinPlayMs`, `MaxPlayMs` | The play stretch, by design | Stays |
+
+The guide names `LaunchReadyTimeoutMs`, `BattleWaitTimeoutMs`, `SaveTimeoutMs` and `TransferTimeoutMs` on the RS starter, DPPt starter and Wishmaker pages.
+
+### Mongo outside the stores (M5)
+
+`R12.txt`'s 19 lines are two files. `Games/Hgss/MultiShinyHunterEvent.cs` loads and saves the HGSS starter document on `PhaseStates`. `Milestones/PhaseInfoService.cs` holds the `PhaseInfos` collection; it is also the three-in-one file of D6 (the saved-goal store, the live rate inputs per game file, the seeding helpers) and is not split: Phase 4 took only `GamePhase` out of it (open question 4).
+
+### `GameState` (M6)
+
+34 public members. Used by every hunt: the status stack `State` with `SwapState`, `Profile` with `GameFlavor`, and, by most, `Milestone`, `TargetPokemon` (the park and catch hand-off) and `RefreshDashboard`. `Bot` is read through the state only by the wild loop, its battle and navigation parts and the plan; the other events keep their own. The remaining 24 belong to the wild loop, the battle and navigation. `BattlePositions` has no user. `GameState` is not stored in Mongo; the stored `...GameState` classes only share the word.
+
+Resume after a parked shiny reads `State`, `TargetPokemon` and, in the wild loop, `StoppedForTrainer` and `Bot.State`. `Bot`, `Target` and `Milestone` still carry `= null!` (Phase 2 carry, #866).
+
+### `BotService` (M7)
+
+1,397 lines, 74 methods. By job, in lines of method bodies: refusals and validation 345, a start method per hunt 311, milestone anchors, trees and listings 187, slot control 133, the action catalogue 123, plan operations 67, other 79. Eleven registry entries point at a `BotService` method through `EventRegistration.Create`, a `Func<BotService, NewEventArguments, int, ...>`. The slot gate is one `SemaphoreSlim` in `EmulatorSlotRegistry`, not re-entrant; every start runs under it.
+
+Carried from Phase 4 (L10): `PhaseMetadataController` still holds `LocationRows` (43 lines, 6 parameters, 4 services), `WithFormMetadata`, `RowNames`, `IsLocation`, the `GetLocations` sort, the `GetSeed` version check and `PutPlanAsync`'s located set. `WithFormMetadata` writes onto cached rows outside `phasesLock` with no protection comment (rule 9; not a race).
+
+### Dependencies found at run time (M8)
+
+83 `GetRequiredService` calls below `BotControl/` in 17 files: the profiles (`RsProfile` 14, `HgssProfile` 6, `DpptProfile` 2), `StarterHuntEvent` 9, `OrchestratorEvent` 9, `HgssPrimoEggEvent` 7, `WishmakerJirachiEvent` 7, `HgssTogepiEggEvent` 5, and eleven more. 16 classes below `BotControl/` take an `IServiceProvider` in the constructor. Events are built four ways: `new` in `BotService`, from DI, by a profile factory taking the provider, and by another event.
+
+## Tasks
+
+A proposal, in merge order. No issue is open. Sizes follow rule 11: a task over about 10 files is split at planning. "Par" marks a task that may run beside the one above it.
+
+| # | Task | Requirement | Depends on | Notes |
+|---|---|---|---|---|
+| T0 | The session surface spec | M0 | Phase 4 on `main` | A doc under `docs/specs/`, written with the owner; no code. It also answers open questions 1, 2 and 5 |
+| T1 | Delete the two unread settings | M4 | none, Par | `PartyRetryFrames`, `StarterReadPollIntervalMs`, their JSON keys and validation |
+| T2 | Break the `LevelUpFlow` cycle | plan, open item | none, Par | Open question 6 |
+| T3 | U9: the rates question | M1 | T0 | `OrchestratorEvent`'s three sites become one question each flavor answers; `HgssPlanEvent` and `HgssPrimoEggEvent` ask for the clock the same way. Three R11 lines |
+| T4 | U9: the Repel message | M1 | T0 | `RunEncounterEvent`'s two sites and four statics move to the flavors; `HgssNavigatorEvent` calls its own. Two R11 lines. Takes `RunEncounterEvent`'s two raw presses with it |
+| T5 | U9: the foe block | M1 | T0 | `PokemonStateReader.cs:179` and `HgssBattleOrchestratorEvent.cs:363`. One R11 line |
+| T6 | U9: the Headbutt part through the profile | M1 | T0 | One R11 line. No emulator scenario exists for Headbutt (QA gaps) |
+| T7 | Task 4.11: R19, R10 and R11 are errors | M1 | T3 to T6 | The three baselines are empty; the checks stop reading them |
+| T8 | Flavor session, HGSS navigation | M2 | T7 | `HgssNavigatorEvent`, 12 sites, first as the plan says |
+| T9 | Flavor session, the other HGSS events | M2 | T8 | Split at planning: wild-loop parts (battle, Headbutt, Pickup), static and eggs, plan and starter |
+| T10 | Flavor session, RS and DPPt | M2 | T8 | `RsBattleEvent`, `RsNavigatorEvent`, `RsPickupTakeEvent`, `RsStarterHuntSteps`, `WishmakerJirachiEvent`, the three profiles |
+| T11 | The press primitive presses again on evidence | M3 | T10 | The 19 call sites of `TryPressUntilAsync` and `PressUntilAsync` keep their gates; the resend rule changes. A changed retry rate is a finding, as in Phase 4 |
+| T12 | The four `RsBattleEvent` presses gated; `PressAsync` private | M3 | T11 | The bytes are in the macro files' own notes; each is read on the emulator before the plan is approved (rule 16) |
+| T13 | Gated operations in place of raw presses | M3 | T11 | Split per event group at planning: walk, save, soft reset, press until. `BotService.cs:102` and the closures. Open question 1 decides the four ungated hunts |
+| T14 | `IBot` stops exposing the emulator clients to hunts; R2 is an error | M3 | T12, T13 | The measure's raw-press and `bot.Addresses` rows reach 0 |
+| T15 | Timing settings that have a gate | M4 | T13 | One PR per config class, each with its guide page |
+| T16 | Mongo behind stores | M5 | none, Par from T3 | `MultiShinyHunterEvent`'s document and `PhaseInfoService`'s collection; R12 an error. Needs the dev database |
+| T17 | Split `GameState` | M6 | T10 | `BattlePositions` deleted; the `= null!` carry closed |
+| T18 | Split `BotService`, one group per PR | M7 | T17 | Starts and refusals beside their hunts; plans to `Plans/`; anchors and trees to `Milestones/`; then the controller pieces of L10. The registry's delegate changes last |
+| T19 | Constructor dependencies | M8 | T17, T18 | Split by folder at planning; `ServiceRegistrationTests` catches a missing registration |
+| T20 | Operator output, decided | M9 | T19 | A ruling, and a task only if the ruling says so |
+| T21 | Measures on the tip into the plan; docs read against the tree | M10 | all | As Phase 4's T21 |
+
+## QA
+
+Per the decision "QA runs once, at the end of a feature": no emulator run per task. Unlike Phase 4's moves, nearly every task here changes a path a hunt runs, so the tip pass is the whole scenario list of Phase 4, on QA copies only.
+
+The check for a running match is made before every scenario, never only between groups (Phase 4, 2026-12-14). No emulator starts while the owner is in a match, and none without his word while a pass he stopped is still stopped.
+
+Rule 16 applies to T11, T12 and T13: a press gated in this phase is gated on a byte read on the real emulator and named in the research doc. Those readings are emulator runs before the task's plan is approved, not QA, and wait for the owner in the same way.
+
+Gaps that matter more here than in Phase 4, because this phase changes their code:
+
+- Headbutt: T6, T9 and T13 change it; none of its seven scenarios can be staged.
+- Wishmaker: T10 and T13 change it; no staged save, no bonus-disc setup.
+- The Togepi egg, the HGSS starter hunt on `MultiShinyHunterEvent`, and a Chained Encounter: changed by T9, T13, T16; no scenario.
+
+Open question 1 asks what to do about them before the tasks are cut.
+
+## Open questions
+
+1. **The four hunts with ungated presses and no scenario (for the owner).** The Togepi egg, the HGSS starter hunt (`MultiShinyHunterEvent`, `ShinyStarterEvent`, `HgssCreateSaveEvent`) and Wishmaker send 25 raw presses and sleep 41 times between them on fixed delays. "R2 is an error" needs each press gated on a byte found on the emulator, and none of the three has a staged save to find it on or to test it after. The choices: stage saves and gate them in this phase; leave them as counted, named exceptions with R2 an error everywhere else; or, for the HGSS starter hunt, delete it if the `Shiny Starter Hunt` entry has replaced it.
+2. **Do the profiles' own casts count (for the plan session).** Six of the flavor-file downcasts are a profile building its own readers from its own address table (`HgssProfile.cs:47, 51`, `RsProfile.cs:49, 51, 72`, `DpptProfile.cs:32`). They go only if the profile's factories stop taking the general table. For the 3.0 spec, but it sets whether M2's target is 0 or 6.
+3. **Which settings go (for the owner, through the plan session).** Read strictly, task 3.3 turns every deadline and stale time into a constant beside its gate, about 17 settings, and leaves `BattlePollIntervalMs` and the Wishmaker play stretch. `LaunchOrderDelayMs` gates nothing in the game. The plan's own risk line is "a machine that depended on a tuned value".
+4. **`PhaseInfoService`'s split (for the plan session).** D6 lists it as "already in the move map as splits", but the move map only took `GamePhase` out. This doc puts the store part under T16, since R12 needs it. Whether the live rate inputs and the seeding helpers also split is not owned by any task.
+5. **`RunRepeatMacro` and `RunMacros` (for the 3.0 spec).** Six call sites send input and R2 does not count them. The wild loop's seek uses one.
+6. **The `LevelUpFlow` cycle (for the plan session's ruling).** The only edge back is `LevelUpFlow` reading the static `HgssBattleOrchestratorEvent.MoveShorthands` at two places. Moving that dictionary into `LevelUpFlow`, which the orchestrator already uses, removes the cycle and adds no edge. Proposed as T2, a few lines.
+7. **`BotService`'s four type tests (for T18's plan).** `is WishmakerJirachiEvent`, `is HgssPlanEvent` and two `is MultiStarterHuntEvent`. They are how slot control asks an event what it is; D3 says the start moves beside the hunt, which removes the first, and the others need a question on the hunt contract.
+8. **The 47th downcast.** The source read found 46.
+
+Carried in unchanged from the earlier phases and not owned by a task here: the stored plan with `Legs` test gap, the two T16 review nits, the banned-IDs test (Phase 5).
+
+## Added
+
+Nothing yet. Each task's PR lists its own.
+
+## Changelog
+
+- 2026-12-15: draft for the plan session's review, written while the Phase 4 tip QA waits for the owner.
