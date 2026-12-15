@@ -110,7 +110,7 @@ MilestoneLocationTests.cs 13
 MilestonePickerTests.cs 8
 MilestoneRows.cs 6
 MilestoneRowsTests.cs 18
-MultiStarterHuntEvent.cs 25
+MultiStarterHuntEvent.cs 26
 NewEventArguments.cs 3
 OrchestratorEvent.cs 36
 OrchestratorEventTests.cs 31
@@ -171,7 +171,6 @@ SpinEncounterEvent.cs 10
 SpinEncounterEventTests.cs 10
 StarterHuntConfig.cs 8
 StarterHuntConfigTests.cs 3
-StarterHuntEntry.cs 3
 StarterHuntEntryTests.cs 3
 StarterHuntEvent.cs 30
 StarterHuntGameState.cs 8

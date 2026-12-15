@@ -175,7 +175,7 @@ namespace ShinyBotHunter.Service
             GameProfile huntProfile = profiles.Get(huntFlavor);
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(huntFlavor));
             PokemonMetadataService metadata = provider.GetRequiredService<PokemonMetadataService>();
-            List<StarterHuntEntry> entries = rawEntries.Select((raw, i) => StarterHuntEntry.From(raw, roms[i], args.PhaseName, config,
+            List<StarterHuntEntry> entries = rawEntries.Select((raw, i) => MultiStarterHuntEvent.From(raw, roms[i], args.PhaseName, config,
                 name => provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(huntFlavor, name)?.Location, huntProfile, metadata)).ToList();
 
             int budget = settings.MaxEmulatorsFor(firstRom.Console.ToString());

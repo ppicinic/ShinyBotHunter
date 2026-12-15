@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -55,7 +56,7 @@ namespace ShinyBotHunter.Tests
                 _ => null!,
             };
             box.GameName ??= rom.Handle;
-            return StarterHuntEntry.From(box, rom, huntMilestone, StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor)),
+            return MultiStarterHuntEvent.From(box, rom, huntMilestone, StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor)),
                 name => Locations.GetValueOrDefault(name), profile, Metadata);
         }
 

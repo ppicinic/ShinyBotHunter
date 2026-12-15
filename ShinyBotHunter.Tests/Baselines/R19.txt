@@ -1,5 +1,4 @@
 R19 EventRegistration -> NewEventArguments
-R19 StarterHuntEntry -> NewEventLegArguments
 R19 legacy AdminController -> ApplicationSettings
 R19 legacy BizHawkApiHawkLauncher -> ApplicationSettings
 R19 legacy BizHawkReaderWriterLock -> ApplicationSettings

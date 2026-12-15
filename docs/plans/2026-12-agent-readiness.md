@@ -351,8 +351,8 @@ Added 2026-12-10. The owner's direction: reorganisation is not only moving files
 | Hunt contract | `Games/` | `IBotEvent`, and a small run record: status stack, game session, target, milestone, a refresh callback | Nothing; it is deliberately small |
 | Wild encounter | `BotEvents/WildEncounter/` | Start a wild hunt from a request; the wild hunt's own state | The seek, battle, heal and Pickup loop; which flavor part runs each step |
 | Starter hunt | `BotEvents/StarterHunt/` | Start a starter hunt from a request; resume | Waves, copies, save files, its Mongo state |
-| Plans | `BotEvents/Plans/` | Plan store, validation, the rule that picks a step | The Mongo collection |
-| Hunt control | `BotControl/` | Start, cancel and resume what runs on a slot; the action catalogue | The slot gate and map, the runner, launch ordering |
+| Plans | `BotEvents/Plans/` | Plan store, the rule that picks a step | The Mongo collection |
+| Hunt control | `BotControl/` | Start, cancel and resume what runs on a slot; the action catalogue; plan validation | The slot gate and map, the runner, launch ordering |
 | Encounter log and counts | `Persistence/` | Record an encounter or a catch; counts for a game | Postgres, Mongo, the write queue, the cache, the counts table |
 | Pokedex | `Pokedex/` | Species, form, gender, move lookups; best move | Mongo documents, the damage calculator's script engine |
 | Maps | `Pathfinding/` | A route between two places as walkable steps | Map files, the graph, both searches |
