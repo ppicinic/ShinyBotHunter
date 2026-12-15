@@ -97,9 +97,6 @@ R19 legacy DevController -> MacroRecordResult
 R19 legacy DevController -> MacroRecordStatus
 R19 legacy DevController -> MacroRecordingService
 R19 legacy DiscordBotService -> ApplicationSettings
-R19 legacy DpptSaveFile -> GameFlavor
-R19 legacy DpptStarterHuntSteps -> DpptSaveFile
-R19 legacy DpptStarterHuntSteps -> DpptSaveFile.Save
 R19 legacy EmulatorState -> EventState
 R19 legacy EmulatorState -> GameFlavor
 R19 legacy EventRegistration -> BotService
