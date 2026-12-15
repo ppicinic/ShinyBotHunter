@@ -263,7 +263,7 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
+            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
@@ -291,7 +291,7 @@ namespace ShinyBotHunter.Games.Hgss
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
+            await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -312,7 +312,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
+                await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
                 await press("H.X.6");
                 GameSnapshot after = await GameStateWait.UntilAsync(game, "the start menu after X",
                     s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);

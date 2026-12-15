@@ -266,7 +266,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             await PressAtYesNoAsync(game, tap, "S.NewMove", ForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"prompt {ChooseMoveToForgetPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ChooseMoveToForgetPrompt, PromptStale, logger, ct);
-            await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{BattleOrchestratorEvent.MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
+            await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{HgssBattleOrchestratorEvent.MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
                 ForgetScreenPressConfirm, ForgetScreenPressAttempts, logger, ct);
             await GameStateWait.UntilAsync(game, "the learned messages", s => s is not { Screen: GameScreen.BattleScript, Script: 276 }, LearnedMessagesStale, logger, ct);
         }
@@ -303,7 +303,7 @@ namespace ShinyBotHunter.Games.Hgss
                 s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList }, PromptStale, logger, ct);
 
             // The row touch moves the app to the confirm in the same frame.
-            string row = $"{GameStateWait.MenuWait}S.Evo{BattleOrchestratorEvent.MoveShorthands[slot]}.5";
+            string row = $"{GameStateWait.MenuWait}S.Evo{HgssBattleOrchestratorEvent.MoveShorthands[slot]}.5";
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(row); },
                 $"summary state {SummaryConfirm}", s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryConfirm },

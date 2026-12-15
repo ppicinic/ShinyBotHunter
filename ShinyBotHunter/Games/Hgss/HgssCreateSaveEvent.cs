@@ -4,13 +4,13 @@ using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Games.Hgss
 {
-    public class CreateSaveEvent : IBotEvent
+    public class HgssCreateSaveEvent : IBotEvent
     {
 
         private string romDir;
         private IBot bot;
         private GameContext context;
-        public CreateSaveEvent(IBot bot, GameContext context, IServiceProvider provider)
+        public HgssCreateSaveEvent(IBot bot, GameContext context, IServiceProvider provider)
         {
             IOptions<ApplicationSettings> appSettings = provider.GetRequiredService<IOptions<ApplicationSettings>>();
             romDir = appSettings.Value.ROMBaseDirectory;

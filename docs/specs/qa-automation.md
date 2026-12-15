@@ -34,7 +34,7 @@ The October 2026 spike proved the whole loop with the real bot: see [Spike resul
 | FR-2 | The harness can make the next wild encounter, or the next starter, shiny for the bot at position N, by arming a BizHawk cheat with the Toggle All Cheats hotkey. | Must | The backend records the encounter with `IsShiny = true`, computed by the bot from the real TID/SID/PID, and the bot parks. |
 | FR-3 | The harness confirms a cheat is armed by reading the patched memory back through ApiHawk's existing read opcode. | Must | A run fails fast if the patch is active before arming or inactive after. |
 | FR-4 | The harness captures an emulator screenshot at any checkpoint and records the emulator window for the whole run, using capture from outside the emulator. | Must | PNGs and `run.mp4` in the run folder; frames show the game, not a blank window. |
-| FR-5 | `qa select --changed` lists the scenarios mapped to files changed versus `main`. | Must | Editing `PostgreSQLEncounterDao.cs` selects the counts scenarios; editing `NavigatorEvent.cs` selects the navigation scenario. |
+| FR-5 | `qa select --changed` lists the scenarios mapped to files changed versus `main`. | Must | Editing `PostgreSQLEncounterDao.cs` selects the counts scenarios; editing `HgssNavigatorEvent.cs` selects the navigation scenario. |
 | FR-6 | Each run writes `qa-runs/<timestamp>-<scenario>/` with `harness.log`, `backend.log`, screenshots, `run.mp4`, and `result.json`. | Must | |
 | FR-7 | The harness starts and tears down its own backend and emulators, so a crashed run leaves no process behind. | Must | After any exit, no `EmuHawk.exe` or backend from the run remains. |
 | NFR-1 | A scenario file is under 60 lines and readable without knowing the harness. | Must | |
@@ -734,7 +734,7 @@ Run on the dev PC with the real backend and bot, the QA install above, and the o
 | Seed search finds a shiny seed | TID/SID fixed | PID from the next two outputs has `ShinyValue < 8` |
 | Cheat file writer | wild-shiny definition | file loads in BizHawk with every line, disabled, with `Equal` guards |
 | Pre-armed guard | patch active at launch | run aborts before starting the hunt |
-| Area mapping | changed `NavigatorEvent.cs` | selects `hgss-nav-heal-return` only |
+| Area mapping | changed `HgssNavigatorEvent.cs` | selects `hgss-nav-heal-return` only |
 | Teardown on failure | step throws | no EmuHawk or backend from the run remains |
 
 ## QA save files

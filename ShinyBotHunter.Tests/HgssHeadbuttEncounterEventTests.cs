@@ -8,7 +8,7 @@ using ShinyBotHunter.Pathfinding;
 namespace ShinyBotHunter.Tests
 {
     // Values from research/headbutt.md: the tree in front of (426, 464) facing Down in Azalea.
-    public class HeadbuttEncounterEventTests
+    public class HgssHeadbuttEncounterEventTests
     {
         private static readonly HgssPointerService Table = new();
 
@@ -18,7 +18,7 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(EncounterType.Spin, typeof(SpinEncounterEvent))]
         [InlineData(EncounterType.Run, typeof(RunEncounterEvent))]
-        [InlineData(EncounterType.Headbutt, typeof(HeadbuttEncounterEvent))]
+        [InlineData(EncounterType.Headbutt, typeof(HgssHeadbuttEncounterEvent))]
         public void BuildEncounterPicksTheEventForTheType(EncounterType type, Type expected)
         {
             IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask), new EncounterParams(type), NullLoggerFactory.Instance);
@@ -87,7 +87,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task<(string Result, string? Stop)> Return(GameState state, FakeMemoryClient memory, Func<string, Task> run, Action? clear = null)
-            => HeadbuttEncounterEvent.ReturnToTreeAsync(state, new ScriptedReader(Free), new HgssOverworldReader(memory, Table), Table, run, clear ?? (() => { }), NullLogger.Instance, CancellationToken.None);
+            => HgssHeadbuttEncounterEvent.ReturnToTreeAsync(state, new ScriptedReader(Free), new HgssOverworldReader(memory, Table), Table, run, clear ?? (() => { }), NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task ReturnDoesNothingAtTheStartTileAndFacing()
@@ -222,7 +222,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task<string?> Cycle(GameState state, ScriptedReader reader, FakeMemoryClient memory, Func<string, Task> run)
-            => HeadbuttEncounterEvent.RunCycleAsync(state, reader, new HgssOverworldReader(memory, Table), Table, run, () => { }, NullLogger.Instance, CancellationToken.None);
+            => HgssHeadbuttEncounterEvent.RunCycleAsync(state, reader, new HgssOverworldReader(memory, Table), Table, run, () => { }, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task NothingInFrontParksInWaiting()

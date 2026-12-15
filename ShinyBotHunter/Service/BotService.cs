@@ -339,7 +339,7 @@ namespace ShinyBotHunter.Service
                 lead = await WildRefusalAsync(bot);
             }
             // A step with no type takes its location's or set anchor's values on a new leg, not the stored body
-            // PlanEvent keys on by reference; before the party check, so a headbutt location gets its Headbutt check.
+            // HgssPlanEvent keys on by reference; before the party check, so a headbutt location gets its Headbutt check.
             NewEventLegArguments asked = args.ToLeg();
             bool typeSent = asked.EncounterType is not null;
             MilestoneAnchor? SetOnTheMilestone() => args.PhaseName is { } name ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, name)?.Anchor : null;
@@ -400,7 +400,7 @@ namespace ShinyBotHunter.Service
             var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
             state.State.Push(EventState.Init);
             slots.Entries[pos].GameState = state;
-            runner.StartEvent(pos, slots.Entries[pos], new PlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], new HgssPlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();
         }
 
@@ -1363,7 +1363,7 @@ namespace ShinyBotHunter.Service
             {
                 GameState? gameState = x.Value.GameState;
                 EventState top = gameState is not null && gameState.State.TryPeek(out var peeked) ? peeked : EventState.None;
-                string name = x.Value.Event is PlanEvent { StepName.Length: > 0 } plan ? $"{x.Value.GetName(x.Key)}: {plan.StepName}" : x.Value.GetName(x.Key);
+                string name = x.Value.Event is HgssPlanEvent { StepName.Length: > 0 } plan ? $"{x.Value.GetName(x.Key)}: {plan.StepName}" : x.Value.GetName(x.Key);
                 return new KeyValuePair<int, EmulatorState>(x.Key, new EmulatorState(name, top, x.Value.Bot?.GameFlavor ?? gameState?.GameFlavor ?? GameFlavor.HGSS, gameState?.SpeedLines));
             }).ToDictionary();
         }

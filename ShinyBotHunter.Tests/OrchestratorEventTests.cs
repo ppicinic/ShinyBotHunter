@@ -864,7 +864,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(line, OrchestratorEvent.HealTripLine(state, party, party.PartyPokemon[0]!, Moves().GetPokemonMoveMetadata));
         }
 
-        // A Pickup visit with a fixed result; one that stops parks the stack in Waiting, as PickupTakeEvent does.
+        // A Pickup visit with a fixed result; one that stops parks the stack in Waiting, as HgssPickupTakeEvent does.
         private sealed class FixedVisit(bool done) : IBotEvent<bool>
         {
             // Written and read by the test's one async flow; no lock.

@@ -166,7 +166,7 @@ namespace ShinyBotHunter.BotEvents
         internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers) => encounterParams.type switch
         {
             EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
-            EncounterType.Headbutt => new HeadbuttEncounterEvent(bot, loggers.CreateLogger<HeadbuttEncounterEvent>()),
+            EncounterType.Headbutt => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
             _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 

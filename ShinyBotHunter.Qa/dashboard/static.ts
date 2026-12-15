@@ -65,7 +65,7 @@ export const MACROS: Record<string, string> = {
 export const PARTY_SENTENCE = 'The party must be one Arceus and nothing else.'
 export const MAP_SENTENCE = 'Stand on the Mystri Stage in the Sinjoh Ruins.'
 
-// --- log patterns: each matches one Console.WriteLine of HgssStaticEncounterEvent or NavigatorEvent ---
+// --- log patterns: each matches one Console.WriteLine of HgssStaticEncounterEvent or HgssNavigatorEvent ---
 
 // HgssStaticEncounterEvent.HuntAsync, once at Run (FR-12): the walk to the anchor ('' when Run stands on it,
 // BotService.StaticWalks), the anchor's facing and the walk from it to the circle.

@@ -1,4 +1,4 @@
-// The pieces the hgss-pickup scenarios share (#278, #289): the [Pickup] lines PickupTakeEvent.TakeAsync logs on every
+// The pieces the hgss-pickup scenarios share (#278, #289): the [Pickup] lines HgssPickupTakeEvent.TakeAsync logs on every
 // visit, the party read from RAM, the Wild Encounter form and the decision windows. The regexes change together with
 // those lines, so they live here once; the HGSS frame (launch, cancel, teardown) stays copied in
 // each spec, as the other specs do.

@@ -53,7 +53,7 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(profile.Pathfinding);
             Assert.NotNull(profile.CreateBattleEvent);
             Assert.NotNull(profile.SaveGame);
-            NavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance);
+            HgssNavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance);
             Assert.Same(navigator, profile.CreateNavigatorEvent!(new ServiceCollection().AddSingleton(navigator).BuildServiceProvider()));
             Assert.Null(profile.TrainingRefusal);
             Assert.True(profile.IsPickupMember!(new PokemonData { Ability = 53 }));
@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Tests
             // The visit loads the shipped Pickup.json.
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
             var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
-            Assert.IsType<PickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
+            Assert.IsType<HgssPickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
         }
 
         [Fact]
@@ -413,8 +413,8 @@ namespace ShinyBotHunter.Tests
         public void HgssBattleEventIsBattleOrchestratorEvent()
         {
             // The battle event's constructor only stores its arguments, so the services it never reaches are null.
-            BattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
-                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<BattleOrchestratorEvent>.Instance);
+            HgssBattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
+                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<HgssBattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 

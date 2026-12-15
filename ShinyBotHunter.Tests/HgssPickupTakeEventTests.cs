@@ -9,7 +9,7 @@ using ShinyBotHunter.Pokemon;
 namespace ShinyBotHunter.Tests
 {
     // The trip's touches and states from docs/research/pickup.md, "The loop, as the probe ran it".
-    public class PickupTakeEventTests
+    public class HgssPickupTakeEventTests
     {
         private static readonly HgssPointerService Table = new();
 
@@ -127,7 +127,7 @@ namespace ShinyBotHunter.Tests
             List<PickupItemsResponse> pushes = [];
             PickupTally tally = Tally(pushes);
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => calls.Add("clear"), readParty, HgssPickupMember, tally, "HG-Test", NullLogger.Instance, CancellationToken.None);
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => calls.Add("clear"), readParty, HgssPickupMember, tally, "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(park);
             PickupItemsResponse took = Assert.Single(tally.Read());
@@ -152,7 +152,7 @@ namespace ShinyBotHunter.Tests
             List<PickupItemsResponse> pushes = [];
             PickupTally tally = Tally(pushes);
 
-            string? park = await PickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(stepStaleMs: 50), game.Run, () => { },
+            string? park = await HgssPickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(stepStaleMs: 50), game.Run, () => { },
                 Reads(Party(Member("Typhlosion", 66, 0), Member("Aipom", 53, 17), Member("Aipom", 53, 0), Member("Aipom", 53, 26)), Empty()),
                 HgssPickupMember, tally, "HG-Test", NullLogger.Instance, CancellationToken.None);
 
@@ -168,7 +168,7 @@ namespace ShinyBotHunter.Tests
         {
             MenuGame game = new(Free,
                 [[StartMenu], [App(1, 0)], [App(2, 0)], [App(15, 0)], [App(17, 0, 0), App(17, 0, 0), App(17, 0, 0), App(17, 0, 2)], [App(1, 0)], [Free]]);
-            string? park = await PickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(), game.Run, () => { },
+            string? park = await HgssPickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(), game.Run, () => { },
                 Reads(Party(Member("Aipom", 53, 17)), Party(Member("Aipom", 53, 0))), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(park);
@@ -184,7 +184,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             List<EventState> topAtClear = [];
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(stepStaleMs: 50), game.Run, () => topAtClear.Add(state.State.Peek()),
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(stepStaleMs: 50), game.Run, () => topAtClear.Add(state.State.Peek()),
                 Reads(Party(Member("Typhlosion", 66, 0), Member("Aipom", 53, 17)), Empty()), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.NotNull(park);
@@ -203,7 +203,7 @@ namespace ShinyBotHunter.Tests
             List<string> calls = [];
             int reads = 0;
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(fieldFreeStaleMs: 50), game.Run, () => calls.Add("clear"),
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(fieldFreeStaleMs: 50), game.Run, () => calls.Add("clear"),
                 () => { reads++; return Task.FromResult(Party(Member("Aipom", 53, 17))); }, HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.NotNull(park);
@@ -221,7 +221,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             List<EventState> topAtClear = [];
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run,
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run,
                 () => topAtClear.Add(state.State.Peek()), Reads(Party(Member("Aipom", 53, 17))), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("Pickup: Aipom still holds item 17 after the take; check the Pokémon menu.", park);
@@ -237,7 +237,7 @@ namespace ShinyBotHunter.Tests
             PokemonState party = Party(Member("Typhlosion", 66, 0), Member("Aipom", 53, 137));
             GameState state = Deciding();
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => { }, Reads(party), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => { }, Reads(party), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal([X, Pokemon, Cancel], game.Macros);
             Assert.Equal("Pickup: Aipom still holds item 137 after the take; check the Pokémon menu.", park);
@@ -251,7 +251,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Deciding();
             List<string> calls = [];
 
-            string? park = await PickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => calls.Add("clear"), Reads(Empty()), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
+            string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), game.Run, () => calls.Add("clear"), Reads(Empty()), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(park);
             Assert.Equal([X, Pokemon, Cancel], game.Macros);
@@ -266,7 +266,7 @@ namespace ShinyBotHunter.Tests
             // A lead holding Leftovers (234) is neither a member nor a slot to visit.
             MenuGame game = new(Free, [[Free, StartMenu], [App(0), App(1, 0)], .. TakeSlot(1), [App(1, 1), App(32, 1), Free]]);
 
-            string? park = await PickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(), game.Run, () => { },
+            string? park = await HgssPickupTakeEvent.TakeAsync(Deciding(), game, Table, Config(), game.Run, () => { },
                 Reads(Party(Member("Typhlosion", 66, 234), Member("Aipom", 53, 17)), Party(Member("Typhlosion", 66, 234), Member("Aipom", 53, 0))),
                 HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 

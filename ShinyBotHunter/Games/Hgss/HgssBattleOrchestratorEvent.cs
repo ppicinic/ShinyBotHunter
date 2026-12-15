@@ -10,7 +10,7 @@ using System.Diagnostics;
 
 namespace ShinyBotHunter.Games.Hgss
 {
-    public class BattleOrchestratorEvent : AbstractBotEvent<GameState>
+    public class HgssBattleOrchestratorEvent : AbstractBotEvent<GameState>
     {
         internal static readonly Dictionary<int, string> MoveShorthands = new Dictionary<int, string>()
         {
@@ -37,7 +37,7 @@ namespace ShinyBotHunter.Games.Hgss
         private SmogonDamageService damageService;
         private ShinyAlertService shinyAlertService;
         private readonly LevelUpFlow levelUpFlow;
-        private readonly ILogger<BattleOrchestratorEvent> logger;
+        private readonly ILogger<HgssBattleOrchestratorEvent> logger;
 
         // Must outlast the switch animation plus the opponent's reply.
         private const int SwitchConfirmTimeoutMs = 4000;
@@ -55,9 +55,9 @@ namespace ShinyBotHunter.Games.Hgss
         // When this turn's battle menu was first seen. One instance serves one bot's battles in sequence, so a plain
         // field is enough.
         private Stopwatch? menuSince;
-        public BattleOrchestratorEvent(PokemonPersistenceService persistenceService, IOptions<ApplicationSettings> appSettings, DiscordBotService discordBotService, PokemonStateReader reader,
+        public HgssBattleOrchestratorEvent(PokemonPersistenceService persistenceService, IOptions<ApplicationSettings> appSettings, DiscordBotService discordBotService, PokemonStateReader reader,
                                         PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, IServiceProvider provider,
-                                        ILogger<BattleOrchestratorEvent> logger)
+                                        ILogger<HgssBattleOrchestratorEvent> logger)
         {
             this.persistenceService = persistenceService;
             this.appSettings = appSettings.Value;

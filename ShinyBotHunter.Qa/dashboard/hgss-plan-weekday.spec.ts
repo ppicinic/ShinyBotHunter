@@ -75,7 +75,7 @@ const fields = (pattern: RegExp, line: string): string[] => pattern.exec(line)!.
 // --- ss: Youngster Joey on Route 30 (#604; research "HeartGold and SoulSilver: a trainer's challenge during a navigator walk") ---
 
 const SENTENCE = 'A trainer battle started on R30.'
-// NavigatorEvent.StopForTrainerAsync, and its failed send; ReturnToStartAsync's plan line.
+// HgssNavigatorEvent.StopForTrainerAsync, and its failed send; ReturnToStartAsync's plan line.
 const TRAINER_STOP = /\[Navigator\] stopped: A trainer battle started on (\w+)\. \((\d+), (\d+)\), (.*)$/
 const STOP_NOT_SENT = /\[Navigator\] The trainer stop's message was not sent: /
 const RETURNING = /\[Navigator\] Returning to start map=(\d+) \((\d+),(\d+)\) from map=(\d+) \((\d+),(\d+)\)\s*$/

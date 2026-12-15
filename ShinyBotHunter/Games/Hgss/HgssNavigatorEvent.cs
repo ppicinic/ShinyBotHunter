@@ -8,11 +8,11 @@ using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
 {
-    public class NavigatorEvent : AbstractBotEvent<GameState>
+    public class HgssNavigatorEvent : AbstractBotEvent<GameState>
     {
         private readonly PokemonStateReader reader;
         private readonly Func<string, Task> notifyStop;
-        private readonly ILogger<NavigatorEvent> logger;
+        private readonly ILogger<HgssNavigatorEvent> logger;
 
         // Each poll is a party read plus decrypt, so this is far slower than the battle poll.
         private const int FaintPollIntervalMs = 1000;
@@ -70,12 +70,12 @@ namespace ShinyBotHunter.Games.Hgss
         // std_trainer_approach: a sight trainer has seen the player (milestone-builder.md, a trainer's challenge).
         private const int TrainerApproachScript = 3739;
 
-        public NavigatorEvent(PokemonStateReader reader, ShinyAlertService alerts, ILogger<NavigatorEvent> logger) : this(reader, alerts.NotifyStopAsync, logger)
+        public HgssNavigatorEvent(PokemonStateReader reader, ShinyAlertService alerts, ILogger<HgssNavigatorEvent> logger) : this(reader, alerts.NotifyStopAsync, logger)
         {
         }
 
         // The test seam for the Discord boundary (AGENTS rule 2's exception).
-        internal NavigatorEvent(PokemonStateReader reader, Func<string, Task> notifyStop, ILogger<NavigatorEvent> logger)
+        internal HgssNavigatorEvent(PokemonStateReader reader, Func<string, Task> notifyStop, ILogger<HgssNavigatorEvent> logger)
         {
             this.reader = reader;
             this.notifyStop = notifyStop;
