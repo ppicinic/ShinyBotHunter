@@ -16,6 +16,7 @@ namespace ShinyBotHunter.Tests
         // The plan's "The design: one direction" table. A folder missing here is unranked (legacy).
         private static readonly Dictionary<string, int> Ranks = new()
         {
+            ["ApplicationSettings.cs"] = 0,
             ["GameIdentity"] = 1,
             ["Pokemon"] = 2,
             ["Macro"] = 3,
@@ -34,6 +35,9 @@ namespace ShinyBotHunter.Tests
             ["BotControl"] = 14,
             ["Controllers"] = 15,
             ["Generators"] = 16,
+            ["Startup.cs"] = 17,
+            ["Program.cs"] = 17,
+            ["FileLoggerProvider.cs"] = 17,
         };
 
         // The Web SDK's implicit usings; the backend has no other global usings.
@@ -149,22 +153,16 @@ namespace ShinyBotHunter.Tests
         private static string NameOf(INamedTypeSymbol type) =>
             type.ContainingType is null ? type.Name : NameOf(type.ContainingType) + "." + type.Name;
 
-        // Root files give "", Games/<flavor>/... gives Games/<flavor>, anything else its first segment.
+        // Games/<flavor>/... gives Games/<flavor>, anything else its first segment (a root file its own name).
         private static string FolderOf(string path)
         {
             var parts = path.Split('/');
-            if (parts.Length == 1)
-            {
-                return "";
-            }
             return parts[0] == "Games" && parts.Length > 2 ? "Games/" + parts[1] : parts[0];
         }
 
         private static string TopOf(string path) => path.Contains('/') ? path[..path.IndexOf('/')] : "";
 
         private static bool IsFlavor(string folder) => folder.StartsWith("Games/", StringComparison.Ordinal);
-
-        private static string Show(string folder) => folder == "" ? "(root)" : folder;
 
         private static List<(string Rule, string Line, string Message)> Judge(List<Reference> references)
         {
@@ -209,7 +207,7 @@ namespace ShinyBotHunter.Tests
                 else if (!Ranks.TryGetValue(a, out var rankA) || !Ranks.TryGetValue(b, out var rankB))
                 {
                     var legacy = Ranks.ContainsKey(a) ? b : a;
-                    findings.Add(("R19", "R19 legacy " + pair, $"{r.SourceFile} in {Show(a)} uses {type} from {Show(b)}. {Show(legacy)} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
+                    findings.Add(("R19", "R19 legacy " + pair, $"{r.SourceFile} in {a} uses {type} from {b}. {legacy} is a legacy folder with no place in the order yet; no new reference may cross it. Move {type} down if it is plain data, pass it in as an argument, or move this code up. docs/architecture/system-overview.md has the order."));
                 }
                 else if (rankB > rankA)
                 {
@@ -294,8 +292,9 @@ namespace ShinyBotHunter.Tests
         {
             var below = Uses(compilation, s => s is IMethodSymbol { Name: "GetRequiredService" } m
                     && (m.ReducedFrom ?? m).ContainingType.Name == "ServiceProviderServiceExtensions")
+                .Where(u => TopOf(u.File) != "")
                 .Select(u => FolderOf(u.File))
-                .Where(f => f != "" && (!Ranks.TryGetValue(f, out var rank) || rank < Ranks["BotControl"]))
+                .Where(f => (!Ranks.TryGetValue(f, out var rank) || rank < Ranks["BotControl"]))
                 .ToList();
             return (below.Count, below.Count(f => !Ranks.ContainsKey(f)));
         }
@@ -506,6 +505,28 @@ namespace ShinyBotHunter.Tests
                 ("Startup.cs", "namespace ShinyBotHunter { public class Startup { public ShinyBotHunter.Service.S? Field; } }"));
 
             Assert.Equal(["R19 legacy S -> P", "R19 P -> M"], findings.Select(f => f.Line).Distinct());
+        }
+
+        [Fact]
+        public void RootFiles_SettingsAtTheBottom_StartupAtTheTop()
+        {
+            var findings = JudgeSources(
+                ("Pokemon/A.cs", "namespace ShinyBotHunter.Pokemon { public class A { public ShinyBotHunter.ApplicationSettings? Field; } }"),
+                ("Generators/G.cs", "namespace ShinyBotHunter.Generators { public class G { public ShinyBotHunter.Startup? Field; } }"),
+                ("ApplicationSettings.cs", "namespace ShinyBotHunter { public class ApplicationSettings { } }"),
+                ("Startup.cs", "namespace ShinyBotHunter { public class Startup { } }"));
+
+            Assert.Equal(["R19 G -> Startup"], findings.Select(f => f.Line));
+        }
+
+        [Fact]
+        public void EverySourceFile_HasARank()
+        {
+            var unranked = Backend.Value.Compilation.SyntaxTrees.Select(t => t.FilePath)
+                .Where(p => p != "(implicit usings)" && !Ranks.ContainsKey(FolderOf(p)))
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            Assert.True(unranked.Count == 0, $"{string.Join(", ", unranked)} has no place in the order. Add its folder, or the root file's name, to Ranks with its row from \"The design: one direction\" in docs/plans/2026-12-agent-readiness.md.");
         }
 
         [Fact]
