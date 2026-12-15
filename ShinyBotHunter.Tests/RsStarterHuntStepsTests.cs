@@ -25,10 +25,9 @@ namespace ShinyBotHunter.Tests
 
         public void Dispose() => File.Delete(file);
 
-        private static (RsStarterHuntSteps Steps, FakeBot Bot) Steps(int battleWaitTimeoutMs, Func<GameProfile, FakeBot>? makeBot = null)
+        private static (RsStarterHuntSteps Steps, FakeBot Bot) Steps(Func<GameProfile, FakeBot>? makeBot = null)
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
-            config.BattleWaitTimeoutMs = battleWaitTimeoutMs;
             var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
             var bot = makeBot?.Invoke(profile) ?? new FakeBot(Task.CompletedTask, profile);
             var entry = new StarterHuntEntry("copy", "Treecko", "copy", false, "phase");
@@ -38,9 +37,9 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task TakeStarter_StarterNeverOut_ReturnsFalseAtTheBound()
         {
-            var (steps, bot) = Steps(battleWaitTimeoutMs: 100);
+            var (steps, bot) = Steps();
 
-            bool starterOut = await steps.TakeStarterAsync(TreeckoDex, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+            bool starterOut = await steps.TakeStarterAsync(TreeckoDex, TimeSpan.FromMilliseconds(100), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.False(starterOut);
             Assert.Equal(["RP:" + MacroRegistry.Instance.GetMacro(GameFlavor.RS, "MashB"), "clear"], bot.Macros);
@@ -49,10 +48,10 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task TakeStarter_Cancelled_ThrowsInsteadOfReturning()
         {
-            var (steps, bot) = Steps(battleWaitTimeoutMs: 60000);
+            var (steps, bot) = Steps();
             using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.TakeStarterAsync(TreeckoDex, cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.TakeStarterAsync(TreeckoDex, TimeSpan.FromSeconds(60), cts.Token));
 
             Assert.Equal("clear", bot.Macros[^1]);
         }
@@ -126,7 +125,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -141,7 +140,7 @@ namespace ShinyBotHunter.Tests
         public async Task SaveAfterShiny_NoSaveFile_RefusesSayingTheShinyIsStillParkedAndPressesNothing()
         {
             var pressed = new List<string>();
-            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -157,7 +156,7 @@ namespace ShinyBotHunter.Tests
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             string saveGame = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame");
             var events = new List<string>();
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Memory = StartMenuOnSave(profile),
                 Pressed = events.Add,
@@ -218,16 +217,16 @@ namespace ShinyBotHunter.Tests
             Assert.Contains(saveGame, events);
         }
 
-        private static Task<string?> SaveAsync(FakeBot bot, StarterHuntConfig config, string saveRamFile) => RsStarterHuntSteps.SaveAsync(bot,
+        private static Task<string?> SaveAsync(FakeBot bot, StarterHuntConfig config, string saveRamFile, TimeSpan? menuWait = null) => RsStarterHuntSteps.SaveAsync(bot,
             new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), (RsPointerService)bot.Profile.Addresses(null, 1), config, saveRamFile,
-            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100), CancellationToken.None);
+            TimeSpan.FromMilliseconds(100), menuWait ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100), CancellationToken.None);
 
         [Fact]
         public async Task SaveAsync_NoNewerBlock_ReturnsTheStopWithTheCounters()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
@@ -252,7 +251,7 @@ namespace ShinyBotHunter.Tests
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
             int cursor = 3;
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Memory = StartMenuAt(profile, () => cursor),
                 Pressed = macro =>
@@ -278,7 +277,7 @@ namespace ShinyBotHunter.Tests
             var pressed = new List<string>();
             int cursor = 4;
             int downs = 0;
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Memory = StartMenuAt(profile, () => cursor),
                 Pressed = macro =>
@@ -302,7 +301,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuAt(profile, () => 0), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuAt(profile, () => 0), Pressed = pressed.Add, State = Free });
 
             string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
@@ -315,7 +314,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Memory = StartMenuOnSave(profile),
                 Pressed = pressed.Add,
@@ -333,7 +332,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
             string? stop;
             using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
@@ -349,7 +348,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, new byte[131072]);
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
@@ -362,7 +361,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, new byte[131072]);
             var pressed = new List<string>();
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -375,11 +374,10 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free });
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
-            config.BattleWaitTimeoutMs = 100;
 
-            string? stop = await SaveAsync(bot, config, file);
+            string? stop = await SaveAsync(bot, config, file, TimeSpan.FromMilliseconds(100));
 
             Assert.Contains("Start menu reports 0 entries", stop);
             Assert.Equal(["T.Start"], pressed);
@@ -411,7 +409,7 @@ namespace ShinyBotHunter.Tests
             int reads = 0;
             var anchors = new List<uint>();
             var pressed = new List<string>();
-            var (steps, bot) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Pressed = pressed.Add,
                 ChainBlocks = blocks =>
@@ -438,7 +436,7 @@ namespace ShinyBotHunter.Tests
         public async Task AfterLaunch_GateNeverReached_ThrowsNamingTheLastReadAndPressesNothing()
         {
             var pressed = new List<string>();
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Pressed = pressed.Add,
                 ChainBlocks = _ => Intro(CopyrightCallback2, 0x80, 0),
@@ -454,7 +452,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task AfterLaunch_Cancelled_ThrowsInsteadOfWaitingOutTheDeadline()
         {
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = _ => Intro(CopyrightCallback2, 0, 0) });
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = _ => Intro(CopyrightCallback2, 0, 0) });
             using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.AfterLaunchAsync(cts.Token)).WaitAsync(TimeSpan.FromSeconds(5));
@@ -466,7 +464,7 @@ namespace ShinyBotHunter.Tests
             int reads = 0;
             var pressed = new List<string>();
             var macroDone = new TaskCompletionSource();
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Pressed = pressed.Add,
                 MacroDone = () => macroDone.Task,
@@ -492,7 +490,7 @@ namespace ShinyBotHunter.Tests
         public async Task SoftReset_ResetNotTaken_ThrowsNamingTheBattleValueAndSendsNothingElse()
         {
             var pressed = new List<string>();
-            var (steps, _) = Steps(30000, profile => new FakeBot(Task.CompletedTask, profile)
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
                 Pressed = pressed.Add,
                 ChainBlocks = _ => Intro(0x0800F809, 0, 251),

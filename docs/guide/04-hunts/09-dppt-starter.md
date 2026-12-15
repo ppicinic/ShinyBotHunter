@@ -192,9 +192,8 @@ The hunt's settings are in `ShinyBotHunter/Configs/Events/DpStarterHunt.json` (D
 | `ConcurrentLaunches` | How many emulators may be starting at the same time. Raise it to open a wave faster; starting many at once can slow the PC down so badly that emulators fail to open. | 1 |
 | `LogLegalityForEveryEncounter` | Whether the legality check is logged for every starter, not only for shinies. Shinies are always checked. | true |
 | `SaveTrainerIdRetries` | How many saves the bot makes in all for a copy, when a new save's trainer ID belongs to another save or the save is not what the box asks for. With 10, a save is remade at most 9 times. | 10 |
-| `LaunchReadyTimeoutMs` | How long, in milliseconds, the bot waits for a new emulator to answer before it gives up. | 240000 |
 
-The other settings in the file name the recorded button presses and the waits for diagnosing problems, such as `BattleWaitTimeoutMs` (60000 on Diamond and Pearl, 90000 on Platinum). Leave them as they are.
+The other settings in the file name the recorded button presses and the waits for diagnosing problems. Leave them as they are.
 
 What the hunt was built to do is in the [Diamond, Pearl and Platinum starter hunt spec](../../specs/dppt-starter-hunt.md). How the bot reads these games, and where the times on this page come from, is in the [research notes](../../research/dppt-starter.md).
 
