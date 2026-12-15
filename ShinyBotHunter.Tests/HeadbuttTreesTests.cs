@@ -12,6 +12,8 @@ namespace ShinyBotHunter.Tests
         private const uint VisibleHalf = 15613;
         private const int Heracross = 214;
 
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
+
         private static Milestone Azalea()
             => MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"))[RomVersion.HeartGold].Single(m => m.Id == "74-headbutt");
 
@@ -141,6 +143,42 @@ namespace ShinyBotHunter.Tests
             Assert.Null(options[1].Kind);
             Assert.Empty(options[1].Species);
             Assert.False(options[1].Useful);
+        }
+
+        [Fact]
+        public void TreeError_NoLocation_NotAtAHeadbuttLocation()
+        {
+            Assert.Equal("2-3c Azalea Town Headbutt is not at a headbutt location.", HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", null, Hgss, 0));
+        }
+
+        [Fact]
+        public void TreeError_NoMilestones_NotAtAHeadbuttLocation()
+        {
+            Assert.Equal("2-3c Azalea Town Headbutt is not at a headbutt location.", HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", "74-headbutt", null, 0));
+        }
+
+        [Fact]
+        public void TreeError_NotAHeadbuttLocation_NotAtAHeadbuttLocation()
+        {
+            Assert.Equal("2-3c Azalea Town Headbutt is not at a headbutt location.", HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", "34-land", Hgss, 0));
+        }
+
+        [Fact]
+        public void TreeError_UnknownLocation_NotAtAHeadbuttLocation()
+        {
+            Assert.Equal("2-3c Azalea Town Headbutt is not at a headbutt location.", HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", "no-such-id", Hgss, 0));
+        }
+
+        [Fact]
+        public void TreeError_TreePastTheList_HasNoStand()
+        {
+            Assert.Equal($"{Azalea().Name}: tree {Azalea().Trees.Length + 1} has no stand.", HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", "74-headbutt", Hgss, Azalea().Trees.Length));
+        }
+
+        [Fact]
+        public void TreeError_TreeWithAStand_Null()
+        {
+            Assert.Null(HeadbuttTrees.TreeError("2-3c Azalea Town Headbutt", "74-headbutt", Hgss, 0));
         }
     }
 }

@@ -39,7 +39,7 @@ EggHuntConfig.cs 10
 EmulatorClientLifetimeTests.cs 5
 EmulatorGridTests.cs 10
 EmulatorSlotRegistry.cs 6
-EventRegistry.cs 6
+EventRegistry.cs 9
 EventRegistryTests.cs 9
 FakeBot.cs 8
 FakeMemoryClient.cs 8
@@ -62,7 +62,7 @@ Goal.cs 3
 GoalPresets.cs 3
 GoalPresetsTests.cs 3
 HeadbuttAvailabilityTests.cs 9
-HeadbuttTrees.cs 7
+HeadbuttTrees.cs 8
 HeadbuttTreesTests.cs 7
 HgssAnchorFinder.cs 9
 HgssBattleOrchestratorEvent.cs 22
@@ -118,7 +118,7 @@ PartyReadOptions.cs 3
 PathfindingService.cs 11
 PathfindingTests.cs 8
 PhaseInfoService.cs 34
-PhaseMetadataController.cs 10
+PhaseMetadataController.cs 6
 PhaseTargetTests.cs 5
 PickupTally.cs 7
 PokeApiParser.cs 3

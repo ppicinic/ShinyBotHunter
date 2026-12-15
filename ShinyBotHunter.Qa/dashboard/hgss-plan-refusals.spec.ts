@@ -64,7 +64,7 @@ const STARTS: { name: string; rules: ReturnType<typeof ruleOf>[]; default: Recor
   }
 ]
 
-// Refused at the save: nothing stored. PhaseMetadataController.StepError: the "not yet" sentence over Plan.StepActions, and
+// Refused at the save: nothing stored. EventRegistry.StepError: the "not yet" sentence over Plan.StepActions, and
 // FR-25's for a static location that cannot be walked to (the milestone is not looked up at the save).
 const PUTS: { name: string; rule: Record<string, unknown>; sentence: string }[] = [
   {
