@@ -4,19 +4,6 @@ using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Service
 {
-    public enum TargetType
-    {
-        PhaseTarget,
-        ShinyTarget,
-        NoTarget
-    }
-
-    public record BotMilestones(string GameFileName, IReadOnlyList<PickerMilestone> Milestones);
-
-    public record EmulatorState(string Name, EventState EventState, GameFlavor GameFlavor, IReadOnlyList<string>? SpeedLines);
-
-    public record PartySlotInfo(int Slot, string Name, int Level, int Hp, int MaxHp, bool IsShiny);
-
     public record EventArgumentOptions
     {
         public string Name { get; set; } = null!;

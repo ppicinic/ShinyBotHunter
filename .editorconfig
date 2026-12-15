@@ -17,7 +17,7 @@ dotnet_diagnostic.CA1031.severity = warning
 [ShinyBotHunter/Emulators/BizHawkClientBase.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Service/BotEventRunner.cs]
+[ShinyBotHunter/BotControl/BotEventRunner.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/BotEvents/StarterHunt/MultiStarterHuntEvent.cs]
