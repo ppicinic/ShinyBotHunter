@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 4: Layout Moves and One Dependency Direction
 
-Status: In progress: all tasks merged; tip QA and feature review pending
+Status: In progress: all tasks merged; tip QA passed (17 of 17); the plan session's feature review and the owner's merge are pending
 Last updated: 2026-12-14
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 4, "Source layout", "How we will know it worked"), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Deferred to Phase 4 by R19"), [Phase 1 feature doc](agent-readiness-1-checks.md) (baseline mechanics), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -134,6 +134,32 @@ Tip pass, on QA copies only, when the owner is not in a match:
 
 Emulator runs happen only when the owner is not in a match. The check for a running match is made before every scenario, never only between groups of scenarios, for this pass, Phase 3 and the full regression: on 2026-12-14 a group-level check let two scenarios run into a match that began mid-group, and the owner stopped the pass. The six scenarios not run then wait for his word.
 
+Results of the tip pass, 2026-12-14 and 2026-12-15: 17 of 17 passed. Run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/` on the dev PC and are not committed.
+
+| Scenario | On | Result | Time | Run folder |
+|---|---|---|---|---|
+| `hgss-route33` | `a21577d2` | passed | 2.2 min | `20261215-023635-hgss-route33-dashboard` |
+| `hgss-wild-catch-resume` hg | `a21577d2` | passed | 2.8 min | `20261215-023849-hgss-route33-dashboard` |
+| `hgss-wild-catch-resume` hg, `QA_START_MENU=open` | `a21577d2` | passed | 3.1 min | `20261215-024139-hgss-route33-dashboard` |
+| `rs-wild-catch-resume` | `a21577d2` | passed | 2 min | `20261215-024445-hgss-route33-dashboard` |
+| `rs-wild-catch-resume`, `QA_START_MENU=open` | `a21577d2` | passed | 2.2 min | `20261215-024645-hgss-route33-dashboard` |
+| `hgss-nav-heal-return` | `a21577d2` | passed | 1.5 min | `20261215-024859-hgss-route33-dashboard` |
+| `rs-nav-heal-return` | `a21577d2` | passed | 1.5 min | `20261215-025030-hgss-route33-dashboard` |
+| `hgss-static-shiny` | `a21577d2` | passed | 4.5 min | `20261215-025201-hgss-route33-dashboard` |
+| `hgss-primo-egg-shiny` | `a21577d2` | passed | 14 min | `20261215-025630-hgss-route33-dashboard` |
+| `rs-starter` | `a21577d2` | passed | 8.2 min | `20261215-032634-hgss-route33-dashboard` |
+| `dppt-starter-shiny` pt | `a21577d2` | passed | 5.9 min | `20261215-033446-hgss-route33-dashboard` |
+| `hgss-plan-weekday` hg | `2011dcd8` | passed | 14 min | `20261215-092301-hgss-route33-dashboard` |
+| `hgss-plan-refusals` | `2011dcd8` | passed | 0.8 min | `20261215-093702-hgss-route33-dashboard` |
+| `hgss-milestone-complete` | `2011dcd8` | passed | 1.7 min | `20261215-093748-hgss-route33-dashboard` |
+| `hgss-pickup-take` | `2011dcd8` | passed | 0.8 min | `20261215-093932-hgss-route33-dashboard` |
+| `rs-pickup-take` | `2011dcd8` | passed | 0.7 min | `20261215-094022-hgss-route33-dashboard` |
+| `hgss-starter-fault` | `2011dcd8` | passed | 12.1 min | `20261215-094248-hgss-route33-dashboard` |
+
+- The first eleven ran on `a21577d2`. Between it and `2011dcd8` are T22 (`PollIntervalMs` moved, value unchanged) and docs; the plan session ruled the eleven stand.
+- The pass was stopped by the owner on 2026-12-14 during `hgss-starter-fault` (frame drops in his game) and finished on 2026-12-15 on his word. The stopped run's clean-up had not run: its ten `0-HG-Starter` and `0-SS-Starter` ROM copies and one empty `1-1 Starters` document in the local QA Mongo made the next `hgss-starter-fault` refuse to start. Both were shown to be that run's (file creation times 22:40:43 to 22:41:32; the document at its first state with no Pokémon and no game IDs) and removed by the orchestrator; the scenario then passed.
+- The recording with every view on one time line is `combined.mp4` in the `hgss-milestone-complete` run folder: the emulator, the Admin UI's Bot Control tab and the milestone card. In it the Bot Control emulator row changes during the hunt (the Resume action appears when the shiny parks it) while the card's counts rise, which is what U7 could have broken.
+
 Gaps, not runs; argued again at the full regression:
 
 - Headbutt after its move and rename (no staged save), and T15's tree check now in `HeadbuttTrees.TreeError` (unit tests only).
@@ -201,3 +227,4 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 - 2026-12-14: T21 (#1106, PR #1110): all tasks merged. The measures on the tip are in the plan beside the numbers before Phase 4, with the folder cycle also printed with `Games/<flavor>` as its own folder (5 of 18, 3 pairs; its backward references are exactly `R11.txt`'s seven). Requirement status and evidence, each task's PR, the tip pass with `hgss-plan-refusals`, the gap list and the close-out of conditions (a) to (f) written in; L0 and T0 say test, not script. Tip QA and the feature review are pending.
 - 2026-12-15: T22 (#1111): `PollIntervalMs` moved from `Pathfinding/Constants.cs` to the top of `GameStateWait`, value 33 and its comment line unchanged, by the owner's ruling "Sure one line is ok."; its four uses follow and the unused `ShinyBotHunter.Pathfinding` using in `GameStateWait.cs` is deleted. R17 `GameStateWait.cs` 9 to 10, sum 2,796 to 2,797; dependency baselines and `warning-baseline.json` unchanged.
 - 2026-12-15: QA: the match check is made before every scenario (the 2026-12-14 pass was stopped by the owner after a group-level check ran two scenarios into a match); 11 of 17 scenarios passed on `a21577d2`, six wait for his word.
+- 2026-12-15: tip QA finished on the owner's word: 17 of 17 scenarios passed, results and run folders under "QA"; the stopped run's leftovers removed.
