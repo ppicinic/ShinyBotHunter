@@ -17,8 +17,6 @@ namespace ShinyBotHunter.Games.Rs
         internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
         internal static readonly TimeSpan LaunchDeadline = TimeSpan.FromSeconds(35);
         internal static readonly TimeSpan ResetDeadline = TimeSpan.FromSeconds(35);
-        private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
-        private const int FlashSize = 131072;
 
         public RsStarterHuntSteps(IBot bot, StarterHuntEntry entry, StarterHuntConfig config, RsStartMenuService startMenu, ILogger<RsStarterHuntSteps> logger)
         {
@@ -36,40 +34,13 @@ namespace ShinyBotHunter.Games.Rs
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));
             await bot.WaitForMacroAsync(cancellationToken);
-            var (saved, last) = await TryUntilSavedAsync(bot, saveRamFile, 0, SaveDeadline, cancellationToken);
+            var (saved, last) = await Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, 0, SaveDeadline, cancellationToken);
             if (!saved)
             {
                 throw new InvalidOperationException(
                     $"{bot.GameFileName}: the new save did not reach {saveRamFile}: no block with 14 valid sections above counter 0 within {SaveDeadline.TotalSeconds:0} s; last seen {last}.");
             }
         }
-
-        internal static async Task<(bool Matched, string Last)> TryUntilSavedAsync(
-            IBot bot, string saveRamFile, uint counterBefore, TimeSpan deadline, CancellationToken cancellationToken)
-        {
-            var (matched, last) = await GameStateWait.TryUntilAsync(async Task<(byte[]? Save, string Seen)> () =>
-            {
-                await bot.FlushSave(cancellationToken);
-                byte[] save;
-                try
-                {
-                    using var stream = new FileStream(saveRamFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    save = new byte[stream.Length];
-                    stream.ReadExactly(save);
-                }
-                catch (IOException ex)
-                {
-                    return ((byte[]?)null, ex.Message);
-                }
-                return save.Length < FlashSize ? (null, $"a {save.Length}-byte file") : (save, Counters(save));
-            }, s => s.Save is not null && Gen3SaveFile.HasCompleteBlockAfter(s.Save, counterBefore),
-                stale: null, changed: null, cancellationToken, deadline, SavePoll);
-            return (matched, last.Seen);
-        }
-
-        private static string Counters(byte[] save) =>
-            string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
-                $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
 
         public async Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
         {
@@ -190,7 +161,7 @@ namespace ShinyBotHunter.Games.Rs
             {
                 return ex.Message;
             }
-            var (saved, last) = await TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
+            var (saved, last) = await Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
             return saved
                 ? null
                 : $"{config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}.";

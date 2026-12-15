@@ -113,6 +113,36 @@ namespace ShinyBotHunter.Games.Rs
             return false;
         }
 
+        private static readonly TimeSpan SavePoll = TimeSpan.FromSeconds(1);
+        private const int FlashSize = 131072;
+
+        internal static async Task<(bool Matched, string Last)> TryUntilSavedAsync(
+            IBot bot, string saveRamFile, uint counterBefore, TimeSpan deadline, CancellationToken cancellationToken)
+        {
+            var (matched, last) = await GameStateWait.TryUntilAsync(async Task<(byte[]? Save, string Seen)> () =>
+            {
+                await bot.FlushSave(cancellationToken);
+                byte[] save;
+                try
+                {
+                    using var stream = new FileStream(saveRamFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    save = new byte[stream.Length];
+                    stream.ReadExactly(save);
+                }
+                catch (IOException ex)
+                {
+                    return ((byte[]?)null, ex.Message);
+                }
+                return save.Length < FlashSize ? (null, $"a {save.Length}-byte file") : (save, Counters(save));
+            }, s => s.Save is not null && Gen3SaveFile.HasCompleteBlockAfter(s.Save, counterBefore),
+                stale: null, changed: null, cancellationToken, deadline, SavePoll);
+            return (matched, last.Seen);
+        }
+
+        private static string Counters(byte[] save) =>
+            string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
+                $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
+
         // The Wishmaker seed is the stored checksum of section 0 in the block at 0x0000, whichever block is live.
         public static ushort ReadWishmakerSeed(ReadOnlySpan<byte> save)
         {
