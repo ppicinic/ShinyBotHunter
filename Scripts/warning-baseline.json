@@ -25,7 +25,6 @@
     "backend R1 ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs": 8,
     "backend R1 ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs": 13,
     "backend R1 ShinyBotHunter/Games/Hgss/ShinyStarterEvent.cs": 6,
-    "backend R1 ShinyBotHunter/Games/PokemonStateReader.cs": 2,
     "backend R1 ShinyBotHunter/Games/Rs/RsStartMenuService.cs": 1,
     "backend R1 ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs": 13,
     "backend R2 ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs": 2,
