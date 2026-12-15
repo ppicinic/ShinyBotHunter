@@ -1,6 +1,4 @@
-﻿using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
@@ -268,7 +266,7 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult<List<Plan>>> GetPlansAsync(string game) => Ok(await huntPlanDao.ListAsync(Enum.Parse<GameFlavor>(game)));
 
         [HttpGet("plans/steps")]
-        public ActionResult<EventArgumentOptions[]> GetPlanSteps() => Ok(Plan.StepActions.Select(StepSchema).ToArray());
+        public ActionResult<EventArgumentOptions[]> GetPlanSteps() => Ok(Plan.StepActions.Select(EventRegistry.StepSchema).ToArray());
 
         [HttpGet("plans/{game}/{name}")]
         public async Task<ActionResult<Plan>> GetPlanAsync(string game, string name)
@@ -282,7 +280,7 @@ namespace ShinyBotHunter.Controllers
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
-            if (PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
+            if (EventRegistry.PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
             {
                 return BadRequest(error);
             }
@@ -303,94 +301,6 @@ namespace ShinyBotHunter.Controllers
         {
             await botService.RenamePlanAsync(Enum.Parse<GameFlavor>(game), name, to);
             return NoContent();
-        }
-
-        private static EventArgumentOptions StepSchema(string action)
-            => action == Plan.Wait ? new EventArgumentOptions { Name = Plan.Wait } : EventRegistry.Get(action).Options;
-
-        private static readonly JsonSerializerOptions StepJson = new() { Converters = { new JsonStringEnumConverter() } };
-
-        // Rules first, then the default; the first refusal is returned. A step on a milestone in located (a location or
-        // an anchor set) may leave out EncounterType: Start then hunts it with the location's values.
-        internal static string? PlanError(Plan plan, GameCapabilities caps, IReadOnlySet<string> located, IReadOnlyList<StaticLocation> statics)
-        {
-            if (!caps.HasHuntPlans)
-            {
-                return $"{plan.Game} has no in-game clock, so it has no plans.";
-            }
-            if (plan.Rules is null || plan.Rules.Any(r => r?.Times is null || r.Weekdays is null))
-            {
-                return "The plan's rules are malformed: each rule needs its times and weekdays lists.";
-            }
-            for (int i = 0; i < plan.Rules.Count; i++)
-            {
-                if (StepError(plan.Rules[i].Arguments, $"Rule {i + 1}", located, statics) is { } error)
-                {
-                    return error;
-                }
-            }
-            return StepError(plan.Default, "The default", located, statics);
-        }
-
-        private static string? StepError(NewEventArguments? body, string step, IReadOnlySet<string> located, IReadOnlyList<StaticLocation> statics)
-        {
-            if (string.IsNullOrWhiteSpace(body?.EventName))
-            {
-                return $"{step} has no action.";
-            }
-            string action = body.EventName;
-            if (action != Plan.Wait && EventRegistry.All.All(e => e.Name != action))
-            {
-                return $"{step}: {action} is not an action.";
-            }
-            if (!Plan.StepActions.Contains(action))
-            {
-                return $"{step}: {action} cannot be a plan step yet; a step is {string.Join(" or ", Plan.StepActions)}.";
-            }
-            EventArgumentOptions schema = StepSchema(action);
-            var set = new Dictionary<string, string>();
-            foreach (JsonProperty p in JsonSerializer.SerializeToElement(body, StepJson).EnumerateObject())
-            {
-                if (p.Name == nameof(NewEventArguments.EventName) || p.Value.ValueKind == JsonValueKind.Null || p.Value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(p.Value.GetString()))
-                {
-                    continue;
-                }
-                set[p.Name] = p.Value.ValueKind switch
-                {
-                    JsonValueKind.String => p.Value.GetString()!,
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
-                    _ => p.Value.GetRawText()
-                };
-            }
-            string[] declared = [.. schema.RequiredParameters ?? [], .. schema.OptionalParameters ?? [], .. schema.ConditionalParameters.Select(c => c.Name)];
-            if (set.Keys.FirstOrDefault(name => !declared.Contains(name)) is { } undeclared)
-            {
-                return $"{step}: {undeclared} is not a parameter of {action}.";
-            }
-            foreach (ConditionalParameters cp in schema.ConditionalParameters.Where(c => set.ContainsKey(c.Name)))
-            {
-                bool equal = set.TryGetValue(cp.Condition.Name, out string? value) && value == cp.Condition.Value;
-                if (cp.Condition.ConditionType == ConditionType.Eq && !equal)
-                {
-                    return $"{step}: {cp.Name} applies only when {cp.Condition.Name} is {cp.Condition.Value}.";
-                }
-                if (cp.Condition.ConditionType == ConditionType.Neq && equal)
-                {
-                    return $"{step}: {cp.Name} applies only when {cp.Condition.Name} is not {cp.Condition.Value}.";
-                }
-            }
-            bool atALocation = body.PhaseName is { } phase && located.Contains(phase);
-            if ((schema.RequiredParameters ?? []).FirstOrDefault(name => !set.ContainsKey(name) && !(atALocation && name == nameof(NewEventArguments.EncounterType))) is { } missing)
-            {
-                return $"{step}: {action} needs {missing}.";
-            }
-            // A plan walks between its steps, so only a location that can be walked to can be one.
-            if (action == "Static Encounter" && statics.FirstOrDefault(l => l.Choice == body.StaticEncounter) is { Walkable: false } stage)
-            {
-                return $"{step}: {stage.Choice} cannot be a plan step: the Mystri Stage cannot be walked to.";
-            }
-            return null;
         }
     }
 }
