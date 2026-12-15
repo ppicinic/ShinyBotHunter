@@ -169,6 +169,8 @@ Per the decision "QA runs once, at the end of a feature": no emulator run per ta
 
 The check for a running match is made before every scenario, never only between groups (Phase 4, 2026-12-14). No emulator starts while the owner is in a match, and none without his word while a pass he stopped is still stopped.
 
+Harness notes from Phase 4's pass. A QA run that is stopped by hand does not run its teardown, so whoever stops it records what the run had staged (ROM copies, save files, documents, rows) at that moment, and the clean-up afterwards is that list, not an inference. `D:\ROMs` is the owner's folder even where a copy in it is the run's. When a scenario refuses to start because something might be the owner's, and he can be asked, he is asked. A stopped run's processes are stopped by their own ids, never by a name pattern.
+
 Rule 16 applies to T11, T12 and T13: each new check is on a byte read on the real emulator and named in the research doc. Those readings are emulator runs before the task's plan is approved, not QA. They need the owner's PC, so each reading session waits for his own word, with the match check before each run.
 
 A checkpoint after T10, on the owner's word and his to strike: when the reads are done and before any press changes, `hgss-route33`, `hgss-wild-catch-resume` hg, `rs-wild-catch-resume` and `hgss-nav-heal-return` run once, about ten minutes, in the same session as the first readings. A red tip pass over the press tasks with no earlier run is expensive to trace. This is the one planned exception to "QA runs once".
@@ -225,3 +227,4 @@ Nothing yet. Each task's PR lists its own.
 - 2026-12-15: the owner's words on rule 16 recorded under "Withdrawn with M3"; rule 16 and R2 unchanged; the scope question is open with him.
 - 2026-12-15: the press work reinstated by the owner: M3 back with the plan session's shape (macros primary, the gate between macros, two declared lists); T11, T12, T13 and both halves of T14 back; one spec for reads and presses; the readings and the checkpoint after T10 back, on his word; the withdrawn list retitled with his five sentences in order.
 - 2026-12-15: the plan session approved the reinstated version; T13's three-column plan, T14's one task with two bans, and Headbutt's list going to the owner at T13's planning written in.
+- 2026-12-15: QA harness notes from Phase 4's pass added (a stopped run's staged files are recorded; ask when a refusal names the owner; stop by id).
