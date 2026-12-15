@@ -201,7 +201,7 @@ Not work for this feature or any task in it; listed so nobody picks them up:
 - Phase 2's carry: `GameStateWait.TryPressUntilAsync` presses again once `confirm` has passed on the wall clock, which cannot tell "not yet changed" from "dropped".
 - Phase 4's open question 4: four ungated presses in `RsBattleEvent` call the `internal` helper `GameStateWait.PressAsync` and are invisible to R2. The standing reviewer check stays: a new caller of `GameStateWait.PressAsync` is a finding in any PR.
 - T11, T12, T13, and banning `RunRepeatMacro` and `RunMacros`.
-- Rule 16's text and the R2 ratchet: the owner has been asked whether to leave or reword them; until he answers neither is touched, and a new raw press is still a question for him.
+- Rule 16's text and the R2 ratchet stay as they are; nothing is reworded. The owner, relayed by the plan session on 2026-12-15, first: "I need to think on rule 16." Then, after looking at how the DPPt starter hunt checks its macros: "This is why its more reliable to make solid macros as a primary. But i think yes we can enact rule 16 and work on reducing the numbers." Scope question open with the owner: whether "work on reducing the numbers" puts press work back into this feature or means the count falls over time outside this plan. Until he answers, the scope of this doc does not change and a new raw press is still a question for him.
 
 Carried in unchanged from the earlier phases and not owned by a task here: the stored plan with `Legs` test gap, the two T16 review nits, the banned-IDs test (Phase 5).
 
@@ -217,3 +217,4 @@ Nothing yet. Each task's PR lists its own.
 - 2026-12-15: the owner's words on the three hunts with ungated presses written in under open question 1 with the plan session's reading: they stay as named exceptions, and the spec gains a declared "stable macro" category.
 - 2026-12-15: re-cut after the owner withdrew the press work: M3 withdrawn with his words; T11, T12 and T13 withdrawn; T14 is the memory-read ban only; T0's spec is the read side; T15 takes only settings whose wait exists; the mid-phase checkpoint dropped; R2 stays a ratchet at 69 in 23.
 - 2026-12-15: the plan session approved the re-cut; T15 is the nine, the six Togepi and Wishmaker deadlines stay settings; the count for T14 (8 raw memory reads in 4 files outside the two folders) and T10b for `StarterHuntEvent`'s five; "Withdrawn with M3" added.
+- 2026-12-15: the owner's words on rule 16 recorded under "Withdrawn with M3"; rule 16 and R2 unchanged; the scope question is open with him.
