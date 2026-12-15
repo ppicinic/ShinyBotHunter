@@ -12,7 +12,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {

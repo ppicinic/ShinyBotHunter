@@ -1,4 +1,3 @@
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
@@ -7,8 +6,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Games.Rs
 {

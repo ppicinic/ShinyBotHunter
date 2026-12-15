@@ -1,4 +1,4 @@
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Games.Rs
 {
     public static class Gen3SaveFile
     {

@@ -4,7 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Games.Rs;
 using System.Diagnostics;
 using RsScriptRead = (byte Lock, byte Depth, byte Mode, uint Native, uint Stack0);
 

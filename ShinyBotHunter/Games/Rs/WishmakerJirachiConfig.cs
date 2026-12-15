@@ -1,7 +1,6 @@
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Emulators.Dolphin;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Rs
 {
     // Validated when the event is built, so a bad value refuses the start instead of failing a cycle an hour in.
     public class WishmakerJirachiConfig

@@ -2,13 +2,12 @@ using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators.Dolphin;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.BotEvents;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Rs
 {
     // The Jirachi is a function of the save, so each cycle's PID is checked against the one the save predicts. The bot
     // never writes save bytes: the hunt save changes only by the game saving.
@@ -153,7 +152,7 @@ namespace ShinyBotHunter.BotEvents
             IBot bot = botFactory.CreateBot(botFactory.BuildGameContext(gameName, -1, position));
             try
             {
-                var pointers = (Service.Pointers.RsPointerService)bot.Addresses;
+                var pointers = (RsPointerService)bot.Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);
@@ -174,7 +173,7 @@ namespace ShinyBotHunter.BotEvents
             }
         }
 
-        private async Task WaitUntilReadyAsync(IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
+        private async Task WaitUntilReadyAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
         {
             DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.LaunchReadyTimeoutMs);
             string lastProblem = "no attempt completed";
@@ -197,7 +196,7 @@ namespace ShinyBotHunter.BotEvents
 
         // The field is confirmed by the start menu opening with SAVE in it, then closed with B. Until then A, never B:
         // B at the CONTINUE menu goes back to the title.
-        private async Task ReachFieldAsync(IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
+        private async Task ReachFieldAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
         {
             bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro));
             await bot.WaitForMacroAsync(ct);
@@ -223,7 +222,7 @@ namespace ShinyBotHunter.BotEvents
                 $"Not in the field after {FieldCheckAttempts} start-menu checks; last start menu {lastMenu}.");
         }
 
-        private async Task<byte[]> SaveAsync(IBot bot, Service.Pointers.RsPointerService pointers, uint previousMax)
+        private async Task<byte[]> SaveAsync(IBot bot, RsPointerService pointers, uint previousMax)
         {
             // Closes a text box first: the menu bytes keep their last values while one is open.
             bot.RunMacroString(CloseTextBoxesMacro);
@@ -284,7 +283,7 @@ namespace ShinyBotHunter.BotEvents
         }
 
         private async Task<RsStartMenuService.MenuState> OpenLiveStartMenuAsync(
-            IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
+            IBot bot, RsPointerService pointers, CancellationToken ct)
         {
             // The menu bytes keep their last values after the menu closes, so a Start press the game ate still reads
             // as "open with SAVE". Only a cursor that moves proves the menu live.
@@ -328,7 +327,7 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // One press at a time, each read back: a swallowed press costs a retry instead of A on the wrong entry.
-        private async Task MoveCursorToAsync(IBot bot, Service.Pointers.RsPointerService pointers, int target)
+        private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target)
         {
             const int MaxPresses = 24;
             for (int presses = 0; presses < MaxPresses; presses++)
@@ -349,7 +348,7 @@ namespace ShinyBotHunter.BotEvents
         }
 
         private async Task<RsStartMenuService.MenuState> WaitForStartMenuAsync(
-            IBot bot, Service.Pointers.RsPointerService pointers, CancellationToken ct)
+            IBot bot, RsPointerService pointers, CancellationToken ct)
         {
             DateTime deadline = DateTime.UtcNow.AddMilliseconds(FieldCheckMs);
             RsStartMenuService.MenuState menu = await startMenu.ReadAsync(bot, pointers);
@@ -396,7 +395,7 @@ namespace ShinyBotHunter.BotEvents
             IBot bot = botFactory.CreateBot(context);
             try
             {
-                var pointers = (Service.Pointers.RsPointerService)bot.Addresses;
+                var pointers = (RsPointerService)bot.Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);

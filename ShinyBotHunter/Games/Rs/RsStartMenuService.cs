@@ -1,10 +1,8 @@
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Games.Rs
 {
     // The menu grows as things are unlocked and its cursor remembers where it was left, so SAVE is found by reading the
     // entry list, count and cursor, never by a fixed key sequence.

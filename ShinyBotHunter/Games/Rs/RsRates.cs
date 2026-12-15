@@ -1,4 +1,6 @@
-namespace ShinyBotHunter.Milestones
+using ShinyBotHunter.Milestones;
+
+namespace ShinyBotHunter.Games.Rs
 {
     // As pokeruby's src/wild_encounter.c picks and cancels a wild Pokémon.
     public static class RsRates
