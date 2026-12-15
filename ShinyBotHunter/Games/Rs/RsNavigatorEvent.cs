@@ -2,15 +2,13 @@ using System.Diagnostics;
 using System.Numerics;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.BotEvents;
 using Route = ShinyBotHunter.Pathfinding.Route;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Rs
 {
     // Readings: rs-navigation-and-training.md, "The navigator: the walk and the nurse, read frame by frame". The walk
     // sends the segments' d-pad and B holds only, never a press of A or B.

@@ -9,7 +9,7 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Games.Rs;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents

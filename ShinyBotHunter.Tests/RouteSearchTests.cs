@@ -1,7 +1,7 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Games.Rs;
 
 namespace ShinyBotHunter.Tests
 {

@@ -1,6 +1,6 @@
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Games.Rs;
 
 namespace ShinyBotHunter.Tests
 {

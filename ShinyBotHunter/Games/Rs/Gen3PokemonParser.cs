@@ -1,6 +1,7 @@
 ﻿using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Pokemon
+namespace ShinyBotHunter.Games.Rs
 {
     // ApiHawk's Gen3PokemonValidator (net48) mirrors this crypto and cannot share the code: change both together.
     public class Gen3PokemonParser : IPokemonParser

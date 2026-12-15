@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.Games.Rs;
 
 namespace ShinyBotHunter.Tests
 {

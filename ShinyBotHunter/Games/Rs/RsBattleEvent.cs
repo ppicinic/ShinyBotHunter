@@ -2,16 +2,14 @@ using System.Diagnostics;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.BotEvents;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Rs
 {
     // The readings: docs/research/rs-wild-encounter.md (the flee) and rs-navigation-and-training.md (training).
     public class RsBattleEvent : AbstractBotEvent<GameState>

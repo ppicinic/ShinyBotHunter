@@ -1,4 +1,4 @@
-using ShinyBotHunter.Pokemon;
+using ShinyBotHunter.Games.Rs;
 
 namespace ShinyBotHunter.Tests
 {

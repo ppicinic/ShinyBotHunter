@@ -1,7 +1,6 @@
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Service.Pointers
+namespace ShinyBotHunter.Games.Rs
 {
     // The RAM table is the same for Ruby and Sapphire at every revision, as Gen 3 never moves the party; the per-game
     // ROM addresses differ between the games, picked by For (pret symbols 78b1990, rs-navigation-and-training.md).

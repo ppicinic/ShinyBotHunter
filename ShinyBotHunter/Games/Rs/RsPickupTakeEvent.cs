@@ -1,11 +1,9 @@
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
+using ShinyBotHunter.BotEvents;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Rs
 {
     // Readings: docs/research/rs-pickup.md. Every press is confirmed by GameStateWait.PressConfirmedAsync.
     public class RsPickupTakeEvent : AbstractBotEvent<bool>
