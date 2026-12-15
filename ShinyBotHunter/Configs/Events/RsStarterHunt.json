@@ -13,9 +13,6 @@
     "Mudkip": "SelectStarterMudkip"
   },
 
-  // Frames the emulator keeps retrying a party read before giving up.
-  "PartyRetryFrames": 120,
-
   // How long to keep pressing B for the starter to come out. B is held for this whole stretch, so it
   // covers the ball, the intro text and the throw; the ceiling only exists so a desync resets
   // instead of hanging.
@@ -51,7 +48,6 @@
   // before the pokemon is out of its ball, so early reads legitimately fail and are retried; this is
   // the budget for the game to settle, not an expected wait.
   "StarterReadTimeoutMs": 20000,
-  "StarterReadPollIntervalMs": 500,
 
   // Start-menu entry id for SAVE. Derived from the menu action order in the decompilation; kept
   // here because a wrong value must be correctable without a rebuild. The bot reads the live menu
