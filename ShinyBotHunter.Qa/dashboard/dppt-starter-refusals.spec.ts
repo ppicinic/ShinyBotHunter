@@ -1,5 +1,5 @@
 // dppt-starter-refusals (docs/specs/dppt-starter-hunt.md FR-7, QA; #783): no emulator. Each case POSTs startTopLevelAction
-// and must come back a 400 with exactly the sentence StarterHuntEntry.From throws (the sentences StarterHuntEntryTests
+// and must come back a 400 with exactly the sentence MultiStarterHuntEvent.From throws (the sentences StarterHuntEntryTests
 // checks); then, through the Admin UI, Start stays disabled on a Platinum box with no rival name. Afterwards no EmuHawk runs
 // and the PhaseStates collection has no new document. Needs Pt-Starter, D-Starter and SA-Wild in the ROM folder.
 // Run line: `npx playwright test dppt-starter-refusals` (about 3 minutes).
@@ -17,7 +17,7 @@ const BOX = { gameName: 'Pt-Starter', starter: 'Turtwig', phaseName: SHIPPED.Pt.
 const body = (mode: string, legs: Record<string, unknown>[], phaseName?: string): Record<string, unknown> =>
   ({ eventName: ACTION, mode, emulators: 1, legs, ...(phaseName ? { phaseName } : {}) })
 
-// StarterHuntEntry.cs:48, :49, :51, :63, :42 and :32.
+// The sentences of MultiStarterHuntEvent.From, in the order of CASES.
 const CASES: { name: string; body: Record<string, unknown>; sentence: string }[] = [
   {
     name: 'no trainer name (Diamond)', body: body('DP', [{ ...BOX, gameName: 'D-Starter', phaseName: SHIPPED.DP.Turtwig, trainerName: '' }]),
