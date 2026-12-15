@@ -214,7 +214,9 @@ Carried in unchanged from the earlier phases and not owned by a task here: the s
 
 ## Added
 
-Nothing yet. Each task's PR lists its own.
+Each task's PR lists its own.
+
+- T16 (#1121): `Persistence/MongoDb/ShinyStarterStateStore.cs`, the one owner of the HGSS starter hunt's `PhaseStates` document; `Milestones/PhaseInfoStore.cs`, the one owner of `PhaseInfos`, beside its caller because a `Persistence/` file naming `PhaseInfo` would be an R19 line; `ShinyBotHunter.Tests/StoreQueryShapeTests.cs`, the hermetic check of their filters, updates and the `_t` discriminator.
 
 ## Changelog
 
@@ -230,3 +232,4 @@ Nothing yet. Each task's PR lists its own.
 - 2026-12-15: QA harness notes from Phase 4's pass added (a stopped run's staged files are recorded; ask when a refusal names the owner; stop by id).
 - 2026-12-15: T1 (#1115): StarterHuntConfig.PartyRetryFrames and StarterReadPollIntervalMs deleted with their validation and their keys in the Rs, Dp and Pt starter hunt files; an older file that still has them loads, and the keys are ignored.
 - 2026-12-15: T2 (#1116): MoveShorthands moves into LevelUpFlow; the HgssBattleOrchestratorEvent/LevelUpFlow type cycle is gone, measures row 10 is 1 (the Games/ root's).
+- 2026-12-15: T16 (#1121): `MultiShinyHunterEvent`'s `PhaseStates` document goes through `ShinyStarterStateStore` and `PhaseInfoService`'s `PhaseInfos` through `PhaseInfoStore`, with collection names, filters, updates and the `_t` discriminator unchanged; `R12.txt` deleted, so R12 is an error.
