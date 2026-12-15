@@ -114,15 +114,15 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(263, 0, false, true)]   // Zigzagoon
-        [InlineData(264, 0, false, true)]   // Linoone
-        [InlineData(52, 0, false, true)]    // Meowth
-        [InlineData(216, 0, false, true)]   // Teddiursa
-        [InlineData(231, 0, false, true)]   // Phanpy
-        [InlineData(190, 1, false, true)]   // Aipom, slot 1
-        [InlineData(190, 0, false, false)]  // Aipom, slot 0 is Run Away
-        [InlineData(263, 0, true, false)]   // a Zigzagoon egg
-        [InlineData(258, 0, false, false)]  // Mudkip
+        [InlineData(263, 0, false, true)]
+        [InlineData(264, 0, false, true)]
+        [InlineData(52, 0, false, true)]
+        [InlineData(216, 0, false, true)]
+        [InlineData(231, 0, false, true)]
+        [InlineData(190, 1, false, true)]
+        [InlineData(190, 0, false, false)]
+        [InlineData(263, 0, true, false)]
+        [InlineData(258, 0, false, false)]
         public void RsPickupMember_IsTheSpeciesInItsSlot(ushort species, byte slot, bool egg, bool expected)
         {
             GameProfile profile = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));

@@ -184,141 +184,141 @@ namespace ShinyBotHunter.Tests
         [Theory]
         // Every Hoenn species, internal index to National Dex, from pokeruby's include/constants/species.h
         // (SPECIES_NAME paired with NATIONAL_DEX_NAME); a copy of the header, not read from the parser's table.
-        [InlineData(277, 252)] // Treecko
-        [InlineData(278, 253)] // Grovyle
-        [InlineData(279, 254)] // Sceptile
-        [InlineData(280, 255)] // Torchic
-        [InlineData(281, 256)] // Combusken
-        [InlineData(282, 257)] // Blaziken
-        [InlineData(283, 258)] // Mudkip
-        [InlineData(284, 259)] // Marshtomp
-        [InlineData(285, 260)] // Swampert
-        [InlineData(286, 261)] // Poochyena
-        [InlineData(287, 262)] // Mightyena
-        [InlineData(288, 263)] // Zigzagoon
-        [InlineData(289, 264)] // Linoone
-        [InlineData(290, 265)] // Wurmple
-        [InlineData(291, 266)] // Silcoon
-        [InlineData(292, 267)] // Beautifly
-        [InlineData(293, 268)] // Cascoon
-        [InlineData(294, 269)] // Dustox
-        [InlineData(295, 270)] // Lotad
-        [InlineData(296, 271)] // Lombre
-        [InlineData(297, 272)] // Ludicolo
-        [InlineData(298, 273)] // Seedot
-        [InlineData(299, 274)] // Nuzleaf
-        [InlineData(300, 275)] // Shiftry
-        [InlineData(301, 290)] // Nincada
-        [InlineData(302, 291)] // Ninjask
-        [InlineData(303, 292)] // Shedinja
-        [InlineData(304, 276)] // Taillow
-        [InlineData(305, 277)] // Swellow
-        [InlineData(306, 285)] // Shroomish
-        [InlineData(307, 286)] // Breloom
-        [InlineData(308, 327)] // Spinda
-        [InlineData(309, 278)] // Wingull
-        [InlineData(310, 279)] // Pelipper
-        [InlineData(311, 283)] // Surskit
-        [InlineData(312, 284)] // Masquerain
-        [InlineData(313, 320)] // Wailmer
-        [InlineData(314, 321)] // Wailord
-        [InlineData(315, 300)] // Skitty
-        [InlineData(316, 301)] // Delcatty
-        [InlineData(317, 352)] // Kecleon
-        [InlineData(318, 343)] // Baltoy
-        [InlineData(319, 344)] // Claydol
-        [InlineData(320, 299)] // Nosepass
-        [InlineData(321, 324)] // Torkoal
-        [InlineData(322, 302)] // Sableye
-        [InlineData(323, 339)] // Barboach
-        [InlineData(324, 340)] // Whiscash
-        [InlineData(325, 370)] // Luvdisc
-        [InlineData(326, 341)] // Corphish
-        [InlineData(327, 342)] // Crawdaunt
-        [InlineData(328, 349)] // Feebas
-        [InlineData(329, 350)] // Milotic
-        [InlineData(330, 318)] // Carvanha
-        [InlineData(331, 319)] // Sharpedo
-        [InlineData(332, 328)] // Trapinch
-        [InlineData(333, 329)] // Vibrava
-        [InlineData(334, 330)] // Flygon
-        [InlineData(335, 296)] // Makuhita
-        [InlineData(336, 297)] // Hariyama
-        [InlineData(337, 309)] // Electrike
-        [InlineData(338, 310)] // Manectric
-        [InlineData(339, 322)] // Numel
-        [InlineData(340, 323)] // Camerupt
-        [InlineData(341, 363)] // Spheal
-        [InlineData(342, 364)] // Sealeo
-        [InlineData(343, 365)] // Walrein
-        [InlineData(344, 331)] // Cacnea
-        [InlineData(345, 332)] // Cacturne
-        [InlineData(346, 361)] // Snorunt
-        [InlineData(347, 362)] // Glalie
-        [InlineData(348, 337)] // Lunatone
-        [InlineData(349, 338)] // Solrock
-        [InlineData(350, 298)] // Azurill
-        [InlineData(351, 325)] // Spoink
-        [InlineData(352, 326)] // Grumpig
-        [InlineData(353, 311)] // Plusle
-        [InlineData(354, 312)] // Minun
-        [InlineData(355, 303)] // Mawile
-        [InlineData(356, 307)] // Meditite
-        [InlineData(357, 308)] // Medicham
-        [InlineData(358, 333)] // Swablu
-        [InlineData(359, 334)] // Altaria
-        [InlineData(360, 360)] // Wynaut
-        [InlineData(361, 355)] // Duskull
-        [InlineData(362, 356)] // Dusclops
-        [InlineData(363, 315)] // Roselia
-        [InlineData(364, 287)] // Slakoth
-        [InlineData(365, 288)] // Vigoroth
-        [InlineData(366, 289)] // Slaking
-        [InlineData(367, 316)] // Gulpin
-        [InlineData(368, 317)] // Swalot
-        [InlineData(369, 357)] // Tropius
-        [InlineData(370, 293)] // Whismur
-        [InlineData(371, 294)] // Loudred
-        [InlineData(372, 295)] // Exploud
-        [InlineData(373, 366)] // Clamperl
-        [InlineData(374, 367)] // Huntail
-        [InlineData(375, 368)] // Gorebyss
-        [InlineData(376, 359)] // Absol
-        [InlineData(377, 353)] // Shuppet
-        [InlineData(378, 354)] // Banette
-        [InlineData(379, 336)] // Seviper
-        [InlineData(380, 335)] // Zangoose
-        [InlineData(381, 369)] // Relicanth
-        [InlineData(382, 304)] // Aron
-        [InlineData(383, 305)] // Lairon
-        [InlineData(384, 306)] // Aggron
-        [InlineData(385, 351)] // Castform
-        [InlineData(386, 313)] // Volbeat
-        [InlineData(387, 314)] // Illumise
-        [InlineData(388, 345)] // Lileep
-        [InlineData(389, 346)] // Cradily
-        [InlineData(390, 347)] // Anorith
-        [InlineData(391, 348)] // Armaldo
-        [InlineData(392, 280)] // Ralts
-        [InlineData(393, 281)] // Kirlia
-        [InlineData(394, 282)] // Gardevoir
-        [InlineData(395, 371)] // Bagon
-        [InlineData(396, 372)] // Shelgon
-        [InlineData(397, 373)] // Salamence
-        [InlineData(398, 374)] // Beldum
-        [InlineData(399, 375)] // Metang
-        [InlineData(400, 376)] // Metagross
-        [InlineData(401, 377)] // Regirock
-        [InlineData(402, 378)] // Regice
-        [InlineData(403, 379)] // Registeel
-        [InlineData(404, 382)] // Kyogre
-        [InlineData(405, 383)] // Groudon
-        [InlineData(406, 384)] // Rayquaza
-        [InlineData(407, 380)] // Latias
-        [InlineData(408, 381)] // Latios
-        [InlineData(409, 385)] // Jirachi
-        [InlineData(410, 386)] // Deoxys
-        [InlineData(411, 358)] // Chimecho
+        [InlineData(277, 252)]
+        [InlineData(278, 253)]
+        [InlineData(279, 254)]
+        [InlineData(280, 255)]
+        [InlineData(281, 256)]
+        [InlineData(282, 257)]
+        [InlineData(283, 258)]
+        [InlineData(284, 259)]
+        [InlineData(285, 260)]
+        [InlineData(286, 261)]
+        [InlineData(287, 262)]
+        [InlineData(288, 263)]
+        [InlineData(289, 264)]
+        [InlineData(290, 265)]
+        [InlineData(291, 266)]
+        [InlineData(292, 267)]
+        [InlineData(293, 268)]
+        [InlineData(294, 269)]
+        [InlineData(295, 270)]
+        [InlineData(296, 271)]
+        [InlineData(297, 272)]
+        [InlineData(298, 273)]
+        [InlineData(299, 274)]
+        [InlineData(300, 275)]
+        [InlineData(301, 290)]
+        [InlineData(302, 291)]
+        [InlineData(303, 292)]
+        [InlineData(304, 276)]
+        [InlineData(305, 277)]
+        [InlineData(306, 285)]
+        [InlineData(307, 286)]
+        [InlineData(308, 327)]
+        [InlineData(309, 278)]
+        [InlineData(310, 279)]
+        [InlineData(311, 283)]
+        [InlineData(312, 284)]
+        [InlineData(313, 320)]
+        [InlineData(314, 321)]
+        [InlineData(315, 300)]
+        [InlineData(316, 301)]
+        [InlineData(317, 352)]
+        [InlineData(318, 343)]
+        [InlineData(319, 344)]
+        [InlineData(320, 299)]
+        [InlineData(321, 324)]
+        [InlineData(322, 302)]
+        [InlineData(323, 339)]
+        [InlineData(324, 340)]
+        [InlineData(325, 370)]
+        [InlineData(326, 341)]
+        [InlineData(327, 342)]
+        [InlineData(328, 349)]
+        [InlineData(329, 350)]
+        [InlineData(330, 318)]
+        [InlineData(331, 319)]
+        [InlineData(332, 328)]
+        [InlineData(333, 329)]
+        [InlineData(334, 330)]
+        [InlineData(335, 296)]
+        [InlineData(336, 297)]
+        [InlineData(337, 309)]
+        [InlineData(338, 310)]
+        [InlineData(339, 322)]
+        [InlineData(340, 323)]
+        [InlineData(341, 363)]
+        [InlineData(342, 364)]
+        [InlineData(343, 365)]
+        [InlineData(344, 331)]
+        [InlineData(345, 332)]
+        [InlineData(346, 361)]
+        [InlineData(347, 362)]
+        [InlineData(348, 337)]
+        [InlineData(349, 338)]
+        [InlineData(350, 298)]
+        [InlineData(351, 325)]
+        [InlineData(352, 326)]
+        [InlineData(353, 311)]
+        [InlineData(354, 312)]
+        [InlineData(355, 303)]
+        [InlineData(356, 307)]
+        [InlineData(357, 308)]
+        [InlineData(358, 333)]
+        [InlineData(359, 334)]
+        [InlineData(360, 360)]
+        [InlineData(361, 355)]
+        [InlineData(362, 356)]
+        [InlineData(363, 315)]
+        [InlineData(364, 287)]
+        [InlineData(365, 288)]
+        [InlineData(366, 289)]
+        [InlineData(367, 316)]
+        [InlineData(368, 317)]
+        [InlineData(369, 357)]
+        [InlineData(370, 293)]
+        [InlineData(371, 294)]
+        [InlineData(372, 295)]
+        [InlineData(373, 366)]
+        [InlineData(374, 367)]
+        [InlineData(375, 368)]
+        [InlineData(376, 359)]
+        [InlineData(377, 353)]
+        [InlineData(378, 354)]
+        [InlineData(379, 336)]
+        [InlineData(380, 335)]
+        [InlineData(381, 369)]
+        [InlineData(382, 304)]
+        [InlineData(383, 305)]
+        [InlineData(384, 306)]
+        [InlineData(385, 351)]
+        [InlineData(386, 313)]
+        [InlineData(387, 314)]
+        [InlineData(388, 345)]
+        [InlineData(389, 346)]
+        [InlineData(390, 347)]
+        [InlineData(391, 348)]
+        [InlineData(392, 280)]
+        [InlineData(393, 281)]
+        [InlineData(394, 282)]
+        [InlineData(395, 371)]
+        [InlineData(396, 372)]
+        [InlineData(397, 373)]
+        [InlineData(398, 374)]
+        [InlineData(399, 375)]
+        [InlineData(400, 376)]
+        [InlineData(401, 377)]
+        [InlineData(402, 378)]
+        [InlineData(403, 379)]
+        [InlineData(404, 382)]
+        [InlineData(405, 383)]
+        [InlineData(406, 384)]
+        [InlineData(407, 380)]
+        [InlineData(408, 381)]
+        [InlineData(409, 385)]
+        [InlineData(410, 386)]
+        [InlineData(411, 358)]
         public void HoennInternalIndicesMapToNationalDex(int internalIndex, int expectedNational)
         {
             Assert.Equal(expectedNational, Gen3PokemonParser.ToNationalDex((ushort)internalIndex));
