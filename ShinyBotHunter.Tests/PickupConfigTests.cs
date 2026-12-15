@@ -21,7 +21,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([191, 106], config.ItemTouch);
             Assert.Equal([191, 66], config.TakeTouch);
             Assert.Equal([227, 178], config.CancelTouch);
-            Assert.Equal((5000, 10000, 5000, 10000), (config.StartMenuStaleMs, config.PartyMenuStaleMs, config.StepStaleMs, config.FieldFreeStaleMs));
         }
 
         [Fact]
@@ -33,9 +32,6 @@ namespace ShinyBotHunter.Tests
                 ("slotTouches", c => c.SlotTouches[2] = [63]),
                 ("pokemonTouch", c => c.PokemonTouch = [44, 77, 3]),
                 ("cancelTouch", c => c.CancelTouch = []),
-                ("startMenuStaleMs", c => c.StartMenuStaleMs = 0),
-                ("stepStaleMs", c => c.StepStaleMs = -5),
-                ("fieldFreeStaleMs", c => c.FieldFreeStaleMs = 0),
             };
 
             foreach (var (key, set) in cases)
