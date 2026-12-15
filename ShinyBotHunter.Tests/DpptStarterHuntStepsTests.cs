@@ -6,7 +6,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {

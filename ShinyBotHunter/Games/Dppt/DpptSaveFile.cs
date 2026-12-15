@@ -1,7 +1,7 @@
 using System.Text;
 using ShinyBotHunter.GameIdentity;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.Games.Dppt
 {
     public static class DpptSaveFile
     {

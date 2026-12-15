@@ -1,5 +1,5 @@
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Games.Dppt;
 
 namespace ShinyBotHunter.Tests
 {
