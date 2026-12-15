@@ -1,9 +1,1 @@
-ShinyBotHunter/BotEvents/RsBattleEvent.cs
-ShinyBotHunter/BotEvents/RsNavigatorEvent.cs
-ShinyBotHunter/BotEvents/RsPickupTakeEvent.cs
-ShinyBotHunter/Milestones/RsRates.cs
-ShinyBotHunter/Pokemon/Gen3PokemonParser.cs
 ShinyBotHunter/Service/DpptSaveFile.cs
-ShinyBotHunter/Service/Gen3SaveFile.cs
-ShinyBotHunter/Service/Pointers/RsPointerService.cs
-ShinyBotHunter/Service/RsStartMenuService.cs

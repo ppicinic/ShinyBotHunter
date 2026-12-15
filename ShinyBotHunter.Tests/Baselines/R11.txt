@@ -8,11 +8,12 @@ R11 BotService -> PrimoEggConfig
 R11 BotService -> RsOverworldReader
 R11 BotService -> StaticEncounterConfig
 R11 BotService -> StaticEncounterConfig.Entry
+R11 BotService -> WishmakerJirachiConfig
+R11 BotService -> WishmakerJirachiEvent
 R11 OrchestratorEvent -> HgssFieldSystemStateReader
 R11 OrchestratorEvent -> HgssHeadbuttEncounterEvent
 R11 OrchestratorEvent -> HgssPointerService
+R11 OrchestratorEvent -> RsPointerService
 R11 PokemonStateReader -> HgssPointerService
-R11 RsBattleEvent -> RsStateReader
-R11 RsNavigatorEvent -> RsOverworldReader
-R11 RsPickupTakeEvent -> RsStateReader
 R11 RunEncounterEvent -> HgssPointerService
+R11 RunEncounterEvent -> RsPointerService

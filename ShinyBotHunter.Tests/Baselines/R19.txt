@@ -1,5 +1,3 @@
-R19 Gen3PokemonParser -> PokemonMetadata
-R19 Gen3PokemonParser -> PokemonMetadataService
 R19 MongoHuntPlanDao -> Plan
 R19 legacy AdminController -> ApplicationSettings
 R19 legacy BizHawkApiHawkLauncher -> ApplicationSettings
@@ -92,8 +90,6 @@ R19 legacy BotService -> StaticLocation
 R19 legacy BotService -> TrainType
 R19 legacy BotService -> TreeChoice
 R19 legacy BotService -> TreeOption
-R19 legacy BotService -> WishmakerJirachiConfig
-R19 legacy BotService -> WishmakerJirachiEvent
 R19 legacy ChainedOrchestratorEvent -> BotService
 R19 legacy DevController -> LocationInfo
 R19 legacy DevController -> LocationService
@@ -149,7 +145,6 @@ R19 legacy NewEventArguments -> TrainType
 R19 legacy NewEventLegArguments -> EncounterType
 R19 legacy NewEventLegArguments -> TrainType
 R19 legacy OrchestratorEvent -> BotService
-R19 legacy OrchestratorEvent -> RsPointerService
 R19 legacy PhaseMetadataController -> BotService
 R19 legacy PhaseMetadataController -> Condition
 R19 legacy PhaseMetadataController -> ConditionType
@@ -160,27 +155,6 @@ R19 legacy Plan -> NewEventArguments
 R19 legacy PlanStep -> NewEventArguments
 R19 legacy PokeApiParser -> ApplicationSettings
 R19 legacy RomInfoService -> ApplicationSettings
-R19 legacy RsBattleEvent -> RsPointerService
-R19 legacy RsMilestoneProcessor -> RsPointerService
-R19 legacy RsNavigatorEvent -> RsPointerService
-R19 legacy RsOverworldReader -> RsPointerService
-R19 legacy RsPickupTakeEvent -> RsPointerService
-R19 legacy RsPointerService -> BoxLayout
-R19 legacy RsPointerService -> IPointerService
-R19 legacy RsPointerService -> PartyAddressing
-R19 legacy RsPointerService -> PokemonScheme
-R19 legacy RsProfile -> RsPointerService
-R19 legacy RsProfile -> RsStartMenuService
-R19 legacy RsStartMenuService -> GameFlavor
-R19 legacy RsStartMenuService -> IBot
-R19 legacy RsStartMenuService -> ICommandClient
-R19 legacy RsStartMenuService -> IMemoryClient
-R19 legacy RsStartMenuService -> MacroRegistry
-R19 legacy RsStarterHuntSteps -> Gen3SaveFile
-R19 legacy RsStarterHuntSteps -> RsPointerService
-R19 legacy RsStarterHuntSteps -> RsStartMenuService
-R19 legacy RsStateReader -> RsPointerService
-R19 legacy RunEncounterEvent -> RsPointerService
 R19 legacy SetupCommands -> ApplicationSettings
 R19 legacy SetupCommands -> Startup
 R19 legacy ShinyAlertService -> ApplicationSettings
@@ -194,7 +168,3 @@ R19 legacy StarterHuntStateStore -> MongoDbConnection
 R19 legacy StarterHuntStateStore -> StarterHuntGameState
 R19 legacy StarterSaveFiles -> StarterHuntStateStore
 R19 legacy WishmakerJirachiEvent -> ApplicationSettings
-R19 legacy WishmakerJirachiEvent -> Gen3SaveFile
-R19 legacy WishmakerJirachiEvent -> RsPointerService
-R19 legacy WishmakerJirachiEvent -> RsStartMenuService
-R19 legacy WishmakerJirachiEvent -> RsStartMenuService.MenuState
