@@ -1,5 +1,4 @@
 ﻿using ShinyBotHunter.Persistence;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Dashboard
 {

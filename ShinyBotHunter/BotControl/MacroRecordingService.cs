@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     public record MacroRecordResult(string Yaml, int FrameCount, int StepCount);
 

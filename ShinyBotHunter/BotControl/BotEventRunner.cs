@@ -1,6 +1,6 @@
 using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, ILogger<BotEventRunner> logger)
     {

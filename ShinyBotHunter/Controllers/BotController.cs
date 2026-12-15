@@ -1,9 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {

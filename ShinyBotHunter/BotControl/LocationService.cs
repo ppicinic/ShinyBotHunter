@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Pathfinding;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     // MapId is the raw game map id, as Pathfind takes and the M. warp guard compares; BotMapId is the internal layout
     // id many locations share, null when the raw id is not in the lookup table.

@@ -3,7 +3,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
 using System.Collections.Concurrent;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     public class EmulatorSlotRegistry(int maxEmulators)
     {
