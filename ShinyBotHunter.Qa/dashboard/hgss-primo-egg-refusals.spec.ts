@@ -11,7 +11,7 @@ const Y_ADDR = 0x21da6fc
 const PHASE = 'Primo Slugma'
 // Data/HGSS/static-encounters.json, Primo's Choice. Primo Slugma has no location, so picking it fills nothing (FR-13).
 const CHOICE = "Slugma (Primo's egg)"
-// BotService.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
+// HgssPrimoEggEvent.PartyFull(6), thrown by EnsurePartyHasRoomForEggAsync from StartPrimoEggAsync before the event starts. StartPrimoEggAsync
 // refuses a Slugma or a Slugma egg in the party first (#723), so the save's six must hold no Slugma.
 const FULL_SENTENCE = 'Party is full (6/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.'
 

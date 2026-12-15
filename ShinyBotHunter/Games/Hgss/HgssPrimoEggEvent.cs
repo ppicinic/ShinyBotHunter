@@ -6,7 +6,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -32,7 +31,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistenceService;
         private readonly ShinyAlertService shinyAlertService;
-        private readonly BotService botService;
+        private readonly Func<Task> refreshDashboard;
         // One per run, so its press cache lasts across cycles; touched only by this event's own task.
         private readonly HgssEasyChatInput easyChat;
         private readonly HgssEggHatch hatch;
@@ -40,7 +39,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly ILogger<HgssPrimoEggEvent> logger;
         private readonly Func<DayOfWeek, int, bool>? endsAt;
 
-        public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, BotService botService,
+        public HgssPrimoEggEvent(IBot bot, string phase, StaticLocation location, PrimoEggConfig config, IServiceProvider provider, Func<Task> refreshDashboard,
             Func<DayOfWeek, int, bool>? endsAt = null)
         {
             this.endsAt = endsAt;
@@ -48,7 +47,7 @@ namespace ShinyBotHunter.Games.Hgss
             this.phase = phase;
             this.location = location;
             this.config = config;
-            this.botService = botService;
+            this.refreshDashboard = refreshDashboard;
             this.addresses = (HgssPointerService)bot.Addresses;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
@@ -62,7 +61,7 @@ namespace ShinyBotHunter.Games.Hgss
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
         {
             PushRunningState(gameState);
-            await botService.RefreshDashboardState();
+            await refreshDashboard();
 
             bool complete = false;
             try
@@ -72,7 +71,7 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
                         HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is null;
-                    await botService.RefreshDashboardState();
+                    await refreshDashboard();
                     return complete ? unsaved.PokemonData : null;
                 }
                 await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
@@ -119,7 +118,7 @@ namespace ShinyBotHunter.Games.Hgss
                             return null;
                         }
                         complete = true;
-                        await botService.RefreshDashboardState();
+                        await refreshDashboard();
                         return hatched;
                     }
 
@@ -382,7 +381,7 @@ namespace ShinyBotHunter.Games.Hgss
             // A plan's step reads the party when it begins; with no free slot it parks before anything is saved.
             if (inPlan && ParkOnFullParty(state, party.PartySize, logger))
             {
-                return BotService.PartyFull(party.PartySize);
+                return PartyFull(party.PartySize);
             }
             if (await HgssStaticStart.RunAsync(bot, a, location, walk, logger, ct) is { } startStop)
             {
@@ -391,13 +390,16 @@ namespace ShinyBotHunter.Games.Hgss
             return null;
         }
 
+        internal static string PartyFull(int count)
+            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
+
         internal static bool ParkOnFullParty(GameState state, int partySize, ILogger logger)
         {
             if (partySize < 6)
             {
                 return false;
             }
-            logger.LogWarning("[PrimoEgg] parked: {Stop}", BotService.PartyFull(partySize));
+            logger.LogWarning("[PrimoEgg] parked: {Stop}", PartyFull(partySize));
             state.SwapState(EventState.Waiting);
             return true;
         }

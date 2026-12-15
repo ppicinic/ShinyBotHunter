@@ -3,7 +3,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games
 {
@@ -42,7 +41,7 @@ namespace ShinyBotHunter.Games
         public int StartX { get; set; } = -1;
         public Direction StartFacing { get; set; } = Direction.None;
         public bool MilestoneComplete { get; set; } = false;
-        public BotService? BotService { get; set; }
+        public Func<Task>? RefreshDashboard { get; init; }
         public List<NodePoint>? NavigationPath { get; set; } = null;
         public int NavigationPathIndex { get; set; } = 0;
         // A step Up onto the tile below a sign opens it and locks movement; the sign is not on the tile, so a cost, not

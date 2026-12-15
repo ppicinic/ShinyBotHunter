@@ -77,9 +77,9 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     // Complete -> Init hands the next orchestrator a stack it recognises.
                     state.SwapState(EventState.Init);
                 }
-                if (state.BotService is not null)
+                if (state.RefreshDashboard is not null)
                 {
-                    await state.BotService.RefreshDashboardState();
+                    await state.RefreshDashboard();
                 }
             }
             return last;

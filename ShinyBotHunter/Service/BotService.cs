@@ -188,7 +188,7 @@ namespace ShinyBotHunter.Service
             var hunt = new MultiStarterHuntEvent(entries, requested, budget, huntFlavor, config, provider);
 
             // The dashboard reads this state: the event holds it at Waiting while a shiny is parked, surfacing Resume.
-            var huntState = new GameState { Profile = huntProfile, BotService = this, Milestone = entries[0].PhaseName, Target = new ShinyTarget() };
+            var huntState = new GameState { Profile = huntProfile, RefreshDashboard = RefreshDashboardState, Milestone = entries[0].PhaseName, Target = new ShinyTarget() };
             huntState.State.Push(EventState.Running);
             var huntEvent = new BotAndOrEvent { GameState = huntState };
             slots.Entries[newPos] = huntEvent;
@@ -247,7 +247,7 @@ namespace ShinyBotHunter.Service
             // The constructor checks the save and the Dolphin files, so each refusal is a 400 before anything launches.
             var hunt = new WishmakerJirachiEvent(args.GameName, args.PhaseName, rom.Extension, newPos, WishmakerJirachiConfig.Load(), provider);
 
-            var huntState = new GameState { Profile = profiles.Get(GameFlavor.RS), BotService = this, Milestone = args.PhaseName, Target = new ShinyTarget() };
+            var huntState = new GameState { Profile = profiles.Get(GameFlavor.RS), RefreshDashboard = RefreshDashboardState, Milestone = args.PhaseName, Target = new ShinyTarget() };
             huntState.State.Push(EventState.Running);
             var huntEvent = new BotAndOrEvent { GameState = huntState };
             slots.Entries[newPos] = huntEvent;
@@ -398,7 +398,7 @@ namespace ShinyBotHunter.Service
                 var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body, planStep: true));
                 steps.Add((body, leg.PhaseName, leg, anchor, null));
             }
-            var state = new GameState { Profile = bot.Profile, BotService = this, Bot = bot };
+            var state = new GameState { Profile = bot.Profile, RefreshDashboard = RefreshDashboardState, Bot = bot };
             state.State.Push(EventState.Init);
             slots.Entries[pos].GameState = state;
             runner.StartEvent(pos, slots.Entries[pos], new HgssPlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
@@ -655,11 +655,11 @@ namespace ShinyBotHunter.Service
             }
             await EnsurePartyHasRoomForEggAsync(pos);
             // The constructor validates the config (facing, hatching corridor), so a bad one fails the start request.
-            var eggEvent = new HgssTogepiEggEvent(slots.Entries[pos].Bot!, slots.Entries[pos].Bot!.GameFlavor, args.PhaseName, provider, this);
+            var eggEvent = new HgssTogepiEggEvent(slots.Entries[pos].Bot!, slots.Entries[pos].Bot!.GameFlavor, args.PhaseName, provider, RefreshDashboardState);
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = slots.Entries[pos].Bot!.Profile,
-                BotService = this,
+                RefreshDashboard = RefreshDashboardState,
                 Bot = slots.Entries[pos].Bot!,
                 Milestone = args.PhaseName,
                 Target = new ShinyTarget(),
@@ -679,11 +679,11 @@ namespace ShinyBotHunter.Service
             }
             await EnsurePartyHasRoomForEggAsync(pos);
             PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
-            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, this);
+            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, RefreshDashboardState);
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,
-                BotService = this,
+                RefreshDashboard = RefreshDashboardState,
                 Bot = bot,
                 Milestone = phase,
                 Target = new ShinyTarget(),
@@ -772,11 +772,12 @@ namespace ShinyBotHunter.Service
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
             var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
                 ?? throw new InvalidOperationException(NoPathToTheCircle);
-            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider, this);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider,
+                RefreshDashboardState, ct => StaticEncounterRefusalAsync(bot, location, ct));
             slots.Entries[pos].GameState = new GameState()
             {
                 Profile = bot.Profile,
-                BotService = this,
+                RefreshDashboard = RefreshDashboardState,
                 Bot = bot,
                 Milestone = args.PhaseName,
                 Target = new ShinyTarget(),
@@ -792,7 +793,7 @@ namespace ShinyBotHunter.Service
             {
                 // Resume is a call into the running hunt, not a restart. Awaited under the gate, so a second Resume
                 // click settles the next parked shiny rather than the same one, and a fault fails this request.
-                var resumeState = new GameState { Profile = slots.Entries[pos].GameState!.Profile, BotService = this, Target = new ShinyTarget() };
+                var resumeState = new GameState { Profile = slots.Entries[pos].GameState!.Profile, RefreshDashboard = RefreshDashboardState, Target = new ShinyTarget() };
                 resumeState.State.Push(EventState.Resume);
                 await multiHunt.ExecuteWithResultAsync(resumeState, CancellationToken.None);
                 Dictionary<int, EmulatorState> state = GetBotDashboardState();
@@ -824,7 +825,7 @@ namespace ShinyBotHunter.Service
             }
             if (party.Count >= fullPartySize)
             {
-                throw new InvalidOperationException(PartyFull(party.Count));
+                throw new InvalidOperationException(HgssPrimoEggEvent.PartyFull(party.Count));
             }
         }
 
@@ -832,9 +833,6 @@ namespace ShinyBotHunter.Service
         // before the event reads the party. At Run none is: the event reads it before any press, stopping on a failure.
         internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
             => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
-
-        internal static string PartyFull(int count)
-            => $"Party is full ({count}/6). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.";
 
         private EventLeg ValidateAndBuildLeg(NewEventLegArguments args, string gameFileName, GameFlavor flavor)
         {
@@ -907,7 +905,7 @@ namespace ShinyBotHunter.Service
             {
                 OriginalBattleMode = leg.TrainType != TrainType.None ? BattleMode.Battle : BattleMode.Flee,
                 Profile = slots.Entries[pos].Bot!.Profile,
-                BotService = this,
+                RefreshDashboard = RefreshDashboardState,
                 Target = leg.Target,
                 Milestone = leg.PhaseName,
                 Bot = slots.Entries[pos].Bot!,

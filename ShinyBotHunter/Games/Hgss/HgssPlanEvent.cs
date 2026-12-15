@@ -40,7 +40,7 @@ namespace ShinyBotHunter.Games.Hgss
                 // Built per call: the Primo event keeps a parked shiny on the shared GameState, not on itself.
                 (location, milestone, endsAt) => async (s, ct) =>
                 {
-                    await new HgssPrimoEggEvent(s.Bot, milestone, location, PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), provider, s.BotService!, endsAt)
+                    await new HgssPrimoEggEvent(s.Bot, milestone, location, PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), provider, s.RefreshDashboard!, endsAt)
                         .ExecuteWithResultAsync(s, ct);
                     return s.State.Peek();
                 },
@@ -192,12 +192,12 @@ namespace ShinyBotHunter.Games.Hgss
             return ((DayOfWeek)weekday, hour);
         }
 
-        // BotService is absent when a test drives the plan.
+        // The refresh is absent when a test drives the plan.
         private static async Task RefreshDashboardAsync(GameState state)
         {
-            if (state.BotService is not null)
+            if (state.RefreshDashboard is not null)
             {
-                await state.BotService.RefreshDashboardState();
+                await state.RefreshDashboard();
             }
         }
     }

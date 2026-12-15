@@ -212,12 +212,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             logger.LogInformation("[Orchestrator] Start tile captured: map={MapId} ({X},{Y}) facing={Facing}", state.StartMapId, state.StartX, state.StartY, state.StartFacing);
         }
 
-        // BotService is absent when the Test harness, not the dashboard, drives the orchestrator.
+        // The refresh is absent when the Test harness, not the dashboard, drives the orchestrator.
         private static async Task RefreshDashboardAsync(GameState state)
         {
-            if (state.BotService is not null)
+            if (state.RefreshDashboard is not null)
             {
-                await state.BotService.RefreshDashboardState();
+                await state.RefreshDashboard();
             }
         }
 

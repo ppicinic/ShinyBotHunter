@@ -6,7 +6,6 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -33,7 +32,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly PathfindingService pathfindingService;
         private readonly PokemonPersistenceService persistenceService;
         private readonly ShinyAlertService shinyAlertService;
-        private readonly BotService botService;
+        private readonly Func<Task> refreshDashboard;
         private readonly EggHuntConfig config;
         private readonly HgssPointerService addresses;
         private readonly HgssEggHatch hatch;
@@ -41,13 +40,13 @@ namespace ShinyBotHunter.Games.Hgss
 
         private EggHuntState state = EggHuntState.NotStarted;
 
-        public HgssTogepiEggEvent(IBot bot, GameFlavor flavor, string phase, IServiceProvider provider, BotService botService)
+        public HgssTogepiEggEvent(IBot bot, GameFlavor flavor, string phase, IServiceProvider provider, Func<Task> refreshDashboard)
         {
             this.bot = bot;
             this.addresses = (HgssPointerService)bot.Addresses;
             this.flavor = flavor;
             this.phase = phase;
-            this.botService = botService;
+            this.refreshDashboard = refreshDashboard;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.pathfindingService = bot.Profile.Pathfinding!;
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
@@ -309,7 +308,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task RefreshDashboardAsync()
         {
-            await botService.RefreshDashboardState();
+            await refreshDashboard();
         }
     }
 }
