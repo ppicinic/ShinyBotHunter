@@ -179,7 +179,7 @@ Warning baselines (`Scripts/warning-baseline.json`), 2026-12-10:
 
 Outcome: each pattern in the ranked table is gone and its rule is switched from warning to error in the same PR. Any task that replaces a timed wait with a gate is checked on the emulator before merge.
 
-As built: not every pattern is gone and not every rule is an error. Errors: R3 (CA1031 is `error` in `.editorconfig`, its allowed files set back to `warning` and pinned at 16), R15 (ESLint `error`, at 0) and R18 (`R18.txt` is empty, so one new entry fails `ci-local`). Ratchets: R1 at 66 in 17 files, R5 at 67 in its 11 kept files (any other file has a limit of 0) and R17 at 3,972. RS0030, which reports R1, R2, R5 and R6, stays a warning carried by the ratchet until R2 is gone in Phase 3. Rows 2.3, 2.4, 2.9 and 2.10 say what was not met.
+As built: not every pattern is gone and not every rule is an error. Errors: R3 (CA1031 is `error` in `.editorconfig`, its allowed files set back to `warning` and pinned at 16), R15 (ESLint `error`, at 0) and R18 (`R18.txt` is empty, so one new entry fails `ci-local`). Ratchets: R1 at 66 in 17 files, R5 at 67 in its 11 kept files (any other file has a limit of 0) and R17 at 2,796 (3,972 at the Phase 2 merge). RS0030, which reports R1, R2, R5 and R6, stays a warning carried by the ratchet until R2 is gone in Phase 3. Rows 2.3, 2.4, 2.9 and 2.10 say what was not met.
 
 | # | Task | Details | Depends on | Size | Done when | What could break |
 |---|---|---|---|---|---|---|
