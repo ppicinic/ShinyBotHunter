@@ -1,5 +1,6 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
@@ -7,7 +8,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Tests
 {

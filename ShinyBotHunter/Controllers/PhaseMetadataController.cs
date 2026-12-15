@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.GameIdentity;
@@ -8,7 +9,6 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {

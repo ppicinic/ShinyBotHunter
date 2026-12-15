@@ -1,5 +1,5 @@
+using ShinyBotHunter.BotControl;
 using Microsoft.AspNetCore.Mvc;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
 {

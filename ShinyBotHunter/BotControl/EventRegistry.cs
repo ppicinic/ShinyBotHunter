@@ -1,7 +1,7 @@
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Games
+namespace ShinyBotHunter.BotControl
 {
     public static class EventRegistry
     {

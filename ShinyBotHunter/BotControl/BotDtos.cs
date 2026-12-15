@@ -1,8 +1,6 @@
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Milestones;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     public record EventArgumentOptions
     {

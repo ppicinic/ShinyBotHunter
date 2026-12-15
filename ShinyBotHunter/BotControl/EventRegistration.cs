@@ -1,7 +1,8 @@
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Games
+namespace ShinyBotHunter.BotControl
 {
     public sealed record EventRegistration(
         string Name,

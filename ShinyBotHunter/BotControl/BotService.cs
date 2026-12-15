@@ -18,7 +18,7 @@ using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotControl
 {
     public class BotService
     {
