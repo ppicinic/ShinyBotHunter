@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 3: Deepen the Modules
 
-Status: Draft; the re-cut of 2026-12-15 is approved by the plan session; T0's spec is written once Phase 4 is on `main`; the epic #1113 and T0 to T2 are open, no code is written
+Status: Draft; the press work (M3) was withdrawn and reinstated by the owner on 2026-12-15; this version is for the plan session's review; T0's spec is written once Phase 4 is on `main`; the epic #1113 and T0 to T2 are open, no code is written
 Last updated: 2026-12-15
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 3, "Module design", "How we will know it worked"), [Phase 4 feature doc](agent-readiness-4-layout.md) (Open questions 4 and 7, L10), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Carried to Phase 3"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -8,7 +8,7 @@ Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 3, "
 
 Phase 3 of the agent readiness plan, run after Phase 4. The plan is the design: the module table and the refactors D1 to D6 are in its "Module design" section and are not repeated here. This doc says how the phase is cut into tasks, what each task starts from in the code on the Phase 4 tip, and what is run on the emulator. Where the two disagree, fix the plan.
 
-Outcome: shared code asks a flavor a question and gets an answer; a hunt cannot read an address or reach for a service it did not declare. R10, R11, R12 and R19 are errors. Raw presses are out of this feature by the owner's ruling of 2026-12-15 (M3): everything gated today stays gated, nothing is un-gated, and R2 stays the ratchet it is, at 69 calls in 23 files. The measures table's targets are met, or the plan says why not.
+Outcome: shared code asks a flavor a question and gets an answer; a hunt cannot read an address or reach for a service it did not declare, and every raw press is inside a macro that is checked after it, or on one of two declared lists. R10, R11, R12 and R19 are errors. R2 is an error with the two lists as its allowed sites if the count gets there; otherwise it stays a ratchet at the new low number and the plan says which sites are left and why. The measures table's targets are met, or the plan says why not.
 
 Branch: `feature/agent-readiness-3-modules`. It is cut from the Phase 4 tip while Phase 4 waits for its merge, and holds this doc only until Phase 4 is on `main`.
 
@@ -18,11 +18,11 @@ Every number below was read on the Phase 4 tip (`2011dcd8`) from the source, the
 
 | ID | Requirement | Plan task | Starts from |
 |---|---|---|---|
-| M0 | A spec for the read side of the game session surface (D1), reviewed by the owner before any 3.1 code: each flavor's session type and its questions, the profile questions U9 needs, how a flavor event receives its flavor's type, how the test fakes stand in. It lists every downcast with the question that replaces it. It adds no gated operation to `IBot`; the raw-press inventory is kept in it as a record of what exists, with no task against it | 3.0 | "Downcasts" and "Raw presses" below |
+| M0 | A spec for the game session surface (D1), reads and presses as one surface, reviewed by the owner before any 3.1 code: each flavor's session type and its questions, the profile questions U9 needs, how a flavor event receives its flavor's type, the gated operations a hunt gets, the two declared lists, how the test fakes stand in. It lists every downcast and every raw-press site with what replaces it | 3.0 | "Downcasts" and "Raw presses" below |
 | M1 | U9: the seven lines of `R11.txt` are gone. Then task 4.11: R19, R10 and R11 are errors | 3.1, 4.11 | `R11.txt` 7, `R10.txt` 0, `R19.txt` 0 |
 | M2 | No flavor downcast in an event, a reader or a shared file: a flavor's events are given that flavor's session type. The six in the three profile files are composition, a profile building its own readers from its own table; the 3.0 spec states what removing them costs. If the cost is a new type parameter or a second record on `GameProfile`, they stay, the target reads "0 outside the three profile files, 6 inside, each naming its own flavor's type", and the measure prints both numbers. The profile composes; it is not bent to reach a zero | 3.1 | 47 in all code, 10 in shared code |
-| M3 | Withdrawn by the owner on 2026-12-15, neither met nor missed. It read: hunts receive gated operations, raw presses are callable only from `Games/` and `Emulators/`, the press primitive presses again on evidence, R2 is an error. His words, asked what gated presses and gated macros gain and lose: "No i dont think gates always is needed. This is not a coding improvement I don't think. For now raw presses is fine as long as the macros and well tested and stable." Kept from it: memory reads stay on `IBot` behind a build error outside `Games/` and `Emulators/` (his earlier choice, open question 10) | 3.2 | R2 at 69 calls in 23 files, unchanged by this feature |
-| M4 | Where a wait on a byte already exists, the `...Ms` setting that is its deadline or stale time and its JSON key are deleted and the guide page updated. A sleep that paces a raw macro stays a setting | 3.3 | "Timing settings" below |
+| M3 | Reinstated by the owner on 2026-12-15 after he withdrew it the same day ("Withdrawn 2026-12-15, reinstated the same day" below); the shape is the plan session's ruling from his words. Macros are primary: a predetermined macro is never split to insert gates. The gate goes between macros: after a macro, on the byte that shows it landed, before the next input. Per-press gates stay only where the game waits on a menu or a message and frames do not matter, which is where they are today. Two declared lists are the exceptions: "repeat until" at exactly three sites, and "stable macro", a whole predetermined macro with no check after it, listed by file and macro name with its evidence. Every other raw press gets its check in this phase. The press primitive presses again on evidence, not on the wall clock. `ICommandClient` comes off `IBot` for hunts; memory reads stay behind a build error outside `Games/` and `Emulators/` | 3.2 | R2 at 69 calls in 23 files; 2 files outside `Games/` and `Emulators/` |
+| M4 | Where a wait on a byte exists, the `...Ms` setting that is its deadline or stale time and its JSON key are deleted and the guide page updated. A sleep that paces a macro on the stable-macro list stays a setting | 3.3 | "Timing settings" below |
 | M5 | The files outside `Persistence/` and `Pokedex/` that use the Mongo driver go through a store, after `StarterHuntStateStore`. R12 is an error | 3.4 | `R12.txt` 19 lines, 2 files |
 | M6 | D2: the record every hunt receives has about 6 members; the wild loop's fields are in a state owned by `BotEvents/WildEncounter/` | 3.5 | `GameState` 34 public members |
 | M7 | D3: `BotService` is about 300 lines and holds slot control; the registry's start delegate no longer takes a `BotService`; `PhaseMetadataController` holds routing and mapping only | 3.6 | `BotService` 1,397 lines; L10 carried from Phase 4 |
@@ -30,7 +30,7 @@ Every number below was read on the Phase 4 tip (`2011dcd8`) from the source, the
 | M9 | D5 is decided from the measures after M8, and done only if still needed | 3.8 | 15 event files call an operator-output service |
 | M10 | The measures are taken on the feature tip and written into the plan; a module whose number did not move is reworked or the plan says why | 3.9 | plan, "How we will know it worked" |
 
-Not in this feature: any change to what a hunt does; any new gate on a press, and the resend rule of the press primitive (M3, withdrawn); Phase 5 and Phase 6; closing menus then saving (#961).
+Not in this feature: any change to what a hunt does, other than a macro that gains a check after it; splitting a macro to gate inside it; staging saves for the Togepi egg, the older HGSS starter hunt or Wishmaker; Phase 5 and Phase 6; closing menus then saving (#961).
 
 ## What the code looks like today
 
@@ -53,9 +53,7 @@ Flavor files, 36 or 37 sites. Almost all are one line, `(HgssPointerService)bot.
 
 How events get their bot today: some take `IBot` in the constructor and cast there; the DI-built ones (`HgssBattleOrchestratorEvent`, `HgssNavigatorEvent`, `RsBattleEvent`, `RsNavigatorEvent`) take none and read `state.Bot` at run time. `bot.Addresses` is read in 18 files, 4 outside `Games/` (`BotService`, `StarterHuntEvent`, `OrchestratorEvent`, `RunEncounterEvent`).
 
-### Raw presses (a record; no task in this feature)
-
-No task in this feature changes a press. This section records what exists, for the spec and for whoever takes the press work up again.
+### Raw presses (M3)
 
 `Scripts/warning-baseline.json` holds R2 at 69 calls in 23 files (the plan's rule table still says 70 in 24). `Bot.cs` is 4 of them, forwarding. Of the other 22 files:
 
@@ -66,7 +64,7 @@ No task in this feature changes a press. This section records what exists, for t
 | A send inside a closure that is passed to `PressUntilAsync` or `TryPressUntilAsync` | `LevelUpFlow`, `HgssNavigatorEvent:176`, `HgssPrimoEggEvent:149`, `HgssHeadbuttEncounterEvent:39`, `HgssPickupTakeEvent:30`, `HgssStaticStart:180`, `HgssEggHatch:131`, `HgssEasyChatInput:150`, `HgssBattleOrchestratorEvent:264`, `DpptNewGame:228`, `DpptStarterHuntSteps:235` | Gated today, but R2 counts the call site, so each is a warning |
 | A walk or route macro | `HgssNavigatorEvent:515`, `RsNavigatorEvent:191`, `HgssStaticEncounterEvent:226, 238`, `DpptStarterHuntSteps:171`, `HgssTogepiEggEvent:150` | "Walk a route" in the module table |
 | A config macro followed by a wait on a byte | soft reset and continue in `HgssPrimoEggEvent`, `HgssStaticEncounterEvent`, `RsStarterHuntSteps`, `DpptStarterHuntSteps`; save in `RsStartMenuService`, `DpptStarterHuntSteps`; the switch in `HgssBattleOrchestratorEvent:295`; the nurse in `RsNavigatorEvent:302` | "Save" and "soft reset" in the module table |
-| Ungated, fixed delays | `HgssTogepiEggEvent` (7, with 8 `Task.Delay`), `ShinyStarterEvent` (5, with 6), `HgssCreateSaveEvent` (1, with 1), `WishmakerJirachiEvent` (12, with 13); `MultiShinyHunterEvent` has 13 `Task.Delay` | Left as they are (open question 1) |
+| Ungated, fixed delays | `HgssTogepiEggEvent` (7, with 8 `Task.Delay`), `ShinyStarterEvent` (5, with 6), `HgssCreateSaveEvent` (1, with 1), `WishmakerJirachiEvent` (12, with 13); `MultiShinyHunterEvent` has 13 `Task.Delay` | The stable-macro list starts with these (open question 1); not gated, nothing deleted |
 
 The four ungated presses in `RsBattleEvent` that call `GameStateWait.PressAsync` (Phase 4 open question 4):
 
@@ -81,7 +79,7 @@ The press primitives, as they are:
 
 - `TryPressUntilAsync` and `PressUntilAsync` press again when `confirm` has passed on the wall clock and the read does not match, whatever the read shows (Phase 2 carry, rule 16). 19 call sites in 11 files, `confirm` 1 to 2 s, 2 to 20 attempts.
 - `PressConfirmedAsync` presses once more only when the whole snapshot still equals the one taken before the press. It is the evidence-based shape, with 17 call sites (`RsBattleEvent`, `DpptStarterHuntSteps`, `RsPickupTakeEvent`).
-- `RunRepeatMacro` and `RunMacros` are not banned and so not counted by R2 (6 call sites of the first; the second has no caller in product code).
+- `RunRepeatMacro` and `RunMacros` are not banned and so not counted by R2 (6 call sites of the first; the second has no caller in product code). They are raw presses, by the plan session's ruling. Three of the six are the declared "repeat until" sites (open question 9); the spec says what the other three become; T14 bans both. Banning them earlier would raise the R2 count, and that rise is the owner's to allow.
 
 ### Raw memory reads outside `Games/` and `Emulators/` (T14)
 
@@ -96,14 +94,14 @@ Calls of an `IMemoryClient` method by name, on the Phase 4 tip: 8 in 4 files.
 
 ### Timing settings (M4)
 
-By the plan session's reading of the owner's ruling: only a setting whose wait on a byte already exists becomes a constant.
+A setting becomes a constant only when the wait on a byte it bounds exists. A sleep that paces a macro on the stable-macro list stays.
 
 | Setting | Read as | Proposal |
 |---|---|---|
 | `StarterHuntConfig.PartyRetryFrames`, `StarterReadPollIntervalMs` | Not read; only validated | Deleted with their JSON keys (T1) |
 | `PickupConfig` four `...StaleMs`, `PrimoEggConfig.HatchStaleMs`, `StaticEncounterConfig.CutsceneStaleMs`, `StarterHuntConfig.BattleWaitTimeoutMs`, `LaunchReadyTimeoutMs`, `StarterReadTimeoutMs` | The deadline or stale time of a wait on a byte that exists, in hunts with a QA scenario | Become constants beside their wait (T15), 9 settings |
 | `EggHuntConfig.EggWaitTimeoutMs`, `WishmakerJirachiConfig` five `...TimeoutMs` | The deadline of a wait that exists, in the Togepi egg and Wishmaker hunts, which have no QA scenario | Stay settings, by the plan session's ruling: a constant nobody can show still works is not an improvement |
-| `EggHuntConfig.StartPositionSettleMs`, `SoftResetDelayMs`, `PostContinueDelayMs`, `PostSaveDelayMs` | Fixed sleeps that pace raw macros in the Togepi egg hunt | Stay |
+| `EggHuntConfig.StartPositionSettleMs`, `SoftResetDelayMs`, `PostContinueDelayMs`, `PostSaveDelayMs` | Fixed sleeps that pace the Togepi egg hunt's macros | Stay: that hunt is on the stable-macro list (open question 1) |
 | `StarterHuntConfig.LaunchOrderDelayMs` | A sleep between launches; orders the windows, not the game | Stays |
 | `StarterHuntConfig.BattlePollIntervalMs` | A poll interval | Stays |
 | `WishmakerJirachiConfig.MinPlayMs`, `MaxPlayMs` | The play stretch, by design | Stays |
@@ -140,11 +138,11 @@ A proposal, in merge order. No issue is open. T0, T1 and T2 may be planned now, 
 
 | # | Task | Requirement | Depends on | Notes |
 |---|---|---|---|---|
-| T0 | The session surface spec, read side | M0 | none to plan; its measures step waits for Phase 4 on `main` | A doc under `docs/specs/`, written with the owner after the plan session has seen this re-cut; no product code. The 47th downcast and the measure's `Nullable<T>` correction, the cost of removing the profiles' six casts, the raw-press inventory as a record. Its PR corrects the plan's D6 sentence, the rule table's R2 count and task 3.0's "Done when" figures |
+| T0 | The session surface spec | M0 | none to plan; its measures step waits for Phase 4 on `main` | A doc under `docs/specs/`, written with the owner; no product code. Reads and presses in one spec. The 47th downcast and the measure's `Nullable<T>` correction; the cost of removing the profiles' six casts; the rule "macros are primary, the gate goes between macros"; the two declared lists by site; the callers of each operation by count (rule 2). Its PR corrects the plan's D6 sentence, the rule table's R2 count and task 3.0's "Done when" figures, and carries the rule 16 wording for `docs/engineering-principles.md` for the owner to read |
 | T1 | Delete the two unread settings | M4 | none, Par | `PartyRetryFrames`, `StarterReadPollIntervalMs`, their JSON keys and validation |
 | T2 | Break the `LevelUpFlow` cycle | plan, open item | none, Par | `MoveShorthands` moves into `LevelUpFlow`. The reviewer checks the dictionary's contents are byte-identical and that measures row 10 drops by one |
 | T3 | U9: the rates question | M1 | T0 | `OrchestratorEvent`'s three sites become one question each flavor answers; `HgssPlanEvent` and `HgssPrimoEggEvent` ask for the clock the same way. Three R11 lines |
-| T4 | U9: the Repel message | M1 | T0 | `RunEncounterEvent`'s two sites and four statics move to the flavors; `HgssNavigatorEvent` calls its own. Two R11 lines. The two raw presses move with their code, unchanged; the R2 keys follow the files and the sum stays 69 |
+| T4 | U9: the Repel message | M1 | T0 | `RunEncounterEvent`'s two sites and four statics move to the flavors; `HgssNavigatorEvent` calls its own. Two R11 lines. The two raw presses move with their code, unchanged; the R2 keys follow the files and the sum stays 69. T13 gives them their check |
 | T5 | U9: the foe block | M1 | T0 | `PokemonStateReader.cs:179` and `HgssBattleOrchestratorEvent.cs:363`. One R11 line |
 | T6 | U9: the Headbutt part through the profile | M1 | T0 | One R11 line. No emulator scenario exists for Headbutt (QA gaps) |
 | T7 | Task 4.11: R19, R10 and R11 are errors | M1 | T3 to T6 | The three baseline files are deleted and the tests fail on any line; the rule messages and the plan's rules table say error |
@@ -152,11 +150,11 @@ A proposal, in merge order. No issue is open. T0, T1 and T2 may be planned now, 
 | T9 | Flavor session, the other HGSS events | M2 | T8 | Split at planning: wild-loop parts (battle, Headbutt, Pickup), static and eggs, plan and starter |
 | T10 | Flavor session, RS and DPPt | M2 | T8 | `RsBattleEvent`, `RsNavigatorEvent`, `RsPickupTakeEvent`, `RsStarterHuntSteps`, `WishmakerJirachiEvent`, the three profiles |
 | T10b | `StarterHuntEvent`'s own reads | M2 | T10 | Its five raw reads (`:220`, the launch-ready read of the anchor; `:297` to `:303`, the party count and head for the log) and its two `bot.Addresses` uses become questions the flavor's `IStarterHuntSteps` answers. Added after the count for T14 showed no task owned them |
-| T11 | Withdrawn with M3 (was: the press primitive presses again on evidence) | | | Phase 2's carry of the resend rule stays carried, owned by no task |
-| T12 | Withdrawn with M3 (was: the four `RsBattleEvent` presses gated, `PressAsync` private) | | | Phase 4's open question 4 stays open |
-| T13 | Withdrawn with M3 (was: gated operations in place of raw presses) | | | |
-| T14 | Memory reads banned outside `Games/` and `Emulators/` | M2, open question 10 | T3, T4, T10b, T18 | A build error, as R2's ban is built; `IBot` keeps both emulator client interfaces. Count on the Phase 4 tip: 8 calls in 4 files (below). An error if all 8 are gone by then; a ratchet with the remaining sites named, shown to the owner once as a new check, if any stay for a reason. `bot.Overworld` and `bot.State` are readers and are not on the list |
-| T15 | Timing settings whose wait exists | M4 | none, Par from T3 | The 9 settings in "Timing settings", one PR per config class, each with its guide page. Constants keep today's default values; a config file that still carries a deleted key loads, as T1's plan showed for `StarterHuntConfig` and each plan shows for its class (`StaticEncounterConfig` disallows unknown keys) |
+| T11 | The press primitive presses again on evidence | M3 | T10 | The 19 call sites of `TryPressUntilAsync` and `PressUntilAsync` keep their gates; the resend rule changes. The plan comment carries a row per site: the evidence that says "dropped" (the byte and the value it still holds), attempts and confirm before and after, and the emulator reading it rests on. A site with no evidence byte stays on the old rule as a counted, named exception and goes to the plan session; it is not given an invented one |
+| T12 | The four `RsBattleEvent` presses gated; `PressAsync` private | M3 | T11 | The bytes are in the macro files' own notes; each is read on the emulator before the plan is approved (rule 16) |
+| T13 | A check after every macro that has none | M3 | T11 | Split at planning, after the spec: per event group, each macro followed by a wait on the byte that shows it landed. No macro is split. `BotService.cs:102`, `RunEncounterEvent`'s Repel presses, the walk and config macros without a check. The sites that are already macro-then-check become the named operations. The Togepi egg, the older HGSS starter hunt and Wishmaker are not touched |
+| T14 | `ICommandClient` off `IBot` for hunts; R2 an error or a ratchet at its low; memory reads banned outside `Games/` and `Emulators/` | M2, M3, open question 10 | T3, T4, T10b, T12, T13, T18 | Two bans. Presses: `RunRepeatMacro` and `RunMacros` join the other four; the allowed sites are the two declared lists; if a site cannot be closed for a stated reason R2 stays a ratchet and the plan names the sites. Reads: 8 calls in 4 files on the Phase 4 tip (below), an error if all 8 are gone; `bot.Overworld` and `bot.State` are readers and are not on the list |
+| T15 | Timing settings whose wait exists | M4 | none for the nine, Par from T3; T13 for any more | The 9 settings in "Timing settings", one PR per config class, each with its guide page; then any setting whose check T13 adds. Constants keep today's default values; each plan shows that a config file still carrying a deleted key loads (`StaticEncounterConfig` disallows unknown keys) |
 | T16 | Mongo behind stores | M5 | none, Par from T3 | `MultiShinyHunterEvent`'s document and `PhaseInfoService`'s collection; R12 an error. Checked hermetically (the store behind a fake, query shapes asserted) and, at the tip pass, against the local QA Mongo only; never production |
 | T16b | Split `PhaseInfoService`'s live rate inputs and seeding helpers from the store | D6 | T16 | A pure split, no behaviour change, only if the planner shows the three parts do not need the one lock together. If they do, the task is dropped and the plan says why |
 | T17 | Split `GameState` | M6 | T10 | `BattlePositions` deleted; the `= null!` carry closed |
@@ -171,37 +169,44 @@ Per the decision "QA runs once, at the end of a feature": no emulator run per ta
 
 The check for a running match is made before every scenario, never only between groups (Phase 4, 2026-12-14). No emulator starts while the owner is in a match, and none without his word while a pass he stopped is still stopped.
 
-No checkpoint mid-phase. The plan session proposed one after T10 when rule 16's emulator readings for the press tasks needed the emulator at that point anyway; those tasks are withdrawn. What is left before T10 changes where a read is asked, not what is read or when: the same address through a typed member in place of a cast, checked by the compiler and by the hermetic tests. That does not earn an extra emulator session on the owner's PC; the tip pass covers it.
+Rule 16 applies to T11, T12 and T13: each new check is on a byte read on the real emulator and named in the research doc. Those readings are emulator runs before the task's plan is approved, not QA. They need the owner's PC, so each reading session waits for his own word, with the match check before each run.
+
+A checkpoint after T10, on the owner's word and his to strike: when the reads are done and before any press changes, `hgss-route33`, `hgss-wild-catch-resume` hg, `rs-wild-catch-resume` and `hgss-nav-heal-return` run once, about ten minutes, in the same session as the first readings. A red tip pass over the press tasks with no earlier run is expensive to trace. This is the one planned exception to "QA runs once".
 
 Gaps that matter more here than in Phase 4, because this phase changes their code:
 
-- Headbutt: T6 and T9 change it; none of its seven scenarios can be staged.
-- Wishmaker: T10 changes it; no staged save, no bonus-disc setup.
-- The Togepi egg, the HGSS starter hunt on `MultiShinyHunterEvent`, and a Chained Encounter: changed by T9 and T16; no scenario.
+- Headbutt: T6, T9 and T13 change it; none of its seven scenarios can be staged, so its checks cannot be read on the emulator either and its presses go to the plan session as a list.
+- Wishmaker: T10 changes it; no staged save, no bonus-disc setup. On the stable-macro list.
+- The Togepi egg and the HGSS starter hunt on `MultiShinyHunterEvent`: changed by T9 and T16; no scenario. On the stable-macro list. A Chained Encounter: no scenario.
 
 Each task that changes one of these says in its PR description that no scenario exists and what the reviewer read instead.
 
 ## Open questions
 
-1. **Raw presses (answered by the owner, relayed by the plan session, 2026-12-15; M3 withdrawn).** First, on the Togepi egg, the older HGSS starter hunt and Wishmaker, which send 25 raw presses on fixed delays and have no staged save, his words: "A raw button press maybe be fine if ghe macro is good. A predetermined macro may be fine if its known stable." Then, asked what gated presses and gated macros gain and lose, concerned about losing frame tightness, his words: "No i dont think gates always is needed. This is not a coding improvement I don't think. For now raw presses is fine as long as the macros and well tested and stable." The plan session's reading, labelled as its own: Phase 3 does no new gating work (T11, T12, T13 and the press half of T14 are out); the spec has no gated operations on `IBot` and no "repeat until" or "stable macro" categories, which were exceptions to a rule this phase no longer enforces; everything gated today stays gated; R2 stays a ratchet at 69 in 23, so the count cannot grow unnoticed; rule 16 and its text are his, the plan session is asking whether he wants the rule or the ratchet reworded, and until he answers neither is touched and a new raw press is still a question for him.
+1. **Raw presses (answered by the owner over 2026-12-15; his sentences in order are under "Withdrawn 2026-12-15, reinstated the same day").** The shape in M3 is the plan session's ruling from his words, labelled as its own. The Togepi egg, the older HGSS starter hunt and Wishmaker start the stable-macro list: 25 raw presses on fixed delays, no staged save, not gated, nothing deleted. "Known stable" is a claim with its evidence beside it (how long it has run in his hunts, or a QA scenario), not a label; a new site on either list needs his ruling; any other existing site a planner thinks qualifies goes to the plan session as a list with its evidence, and from there to him.
 2. **Do the profiles' own casts count (answered by the plan session).** They are composition. The target and the condition under which the six stay are in M2.
 3. **Which settings go (answered by the plan session, 2026-12-15).** T15 is the nine. The six deadlines in the Togepi egg and Wishmaker hunts stay settings. The owner was asked the wider question on the same day and did not answer it; his M3 ruling narrowed it to this.
 4. **`PhaseInfoService`'s split (answered by the plan session).** The store part is T16; the rest is T16b, conditional on the lock. The plan's D6 sentence is corrected in T0's PR.
-5. **`RunRepeatMacro` and `RunMacros` (closed with M3).** Recorded in the raw-press inventory; no ban in this feature.
+5. **`RunRepeatMacro` and `RunMacros` (answered by the plan session).** Raw presses; in the spec's inventory and banned in T14.
 6. **The `LevelUpFlow` cycle (answered by the plan session: yes).** T2 as proposed.
 7. **`BotService`'s four type tests (for T18's plan).** `is WishmakerJirachiEvent`, `is HgssPlanEvent` and two `is MultiStarterHuntEvent`. They are how slot control asks an event what it is; D3 says the start moves beside the hunt, which removes the first, and the others need a question on the hunt contract, under rule 2 as T18's row says.
 8. **The 47th downcast (named on reading; a run confirms it in T0).** `Games/Rs/RsNavigatorEvent.cs:207`, `lockedFrom is not { } from` on a `WalkRead?`: a null check on a nullable struct, which the measure counts because it tests `Nullable<T>` and not the struct. By the plan session's ruling the measure unwraps `Nullable<T>`, in T0's build step with a test case, and the count becomes 46.
-9. **The three "repeat until a screen" presses (closed with M3).** `HgssBattleOrchestratorEvent.cs:149, 378` and `RsStarterHuntSteps.cs:180`. On 2026-12-15 the owner chose "Declared 'repeat until'" for them; with M3 withdrawn no category is declared and the three stay as they are.
-10. **Memory reads on `IBot` (answered by the owner, relayed by the plan session, 2026-12-15).** He chose the option "Analyzer error": `IBot` keeps its memory-read methods and a build error blocks their use outside `Games/` and `Emulators/`, as raw presses are blocked. `IBot` keeps both client interfaces; the ban on reads is T14. T0's PR restates the plan's D1 wording to that.
+9. **The three "repeat until a screen" presses (answered by the owner, relayed by the plan session, 2026-12-15).** `HgssBattleOrchestratorEvent.cs:149, 378` and `RsStarterHuntSteps.cs:180`. Asked whether they stay a declared repeat or are gated press by press, he chose the option "Declared 'repeat until'": one named operation, allowed only where an extra press is harmless, listed as the exception to rule 16, with no emulator research. The spec names the operation, lists exactly these three sites and says why a surplus press is harmless at each; a fourth site needs his ruling.
+10. **Memory reads on `IBot` (answered by the owner, relayed by the plan session, 2026-12-15).** He chose the option "Analyzer error": `IBot` keeps its memory-read methods and a build error blocks their use outside `Games/` and `Emulators/`, as raw presses are blocked. `ICommandClient` comes off `IBot` for hunts with M3; `IMemoryClient` stays, banned outside the two folders; both in T14. T0's PR restates the plan's D1 wording to that.
 
-## Withdrawn with M3
+## Withdrawn 2026-12-15, reinstated the same day
 
-Not work for this feature or any task in it; listed so nobody picks them up:
+The press work, plan task 3.2 and M3 with T11, T12, T13 and the press half of T14, in the owner's words as the plan session relayed them, in order:
 
-- Phase 2's carry: `GameStateWait.TryPressUntilAsync` presses again once `confirm` has passed on the wall clock, which cannot tell "not yet changed" from "dropped".
-- Phase 4's open question 4: four ungated presses in `RsBattleEvent` call the `internal` helper `GameStateWait.PressAsync` and are invisible to R2. The standing reviewer check stays: a new caller of `GameStateWait.PressAsync` is a finding in any PR.
-- T11, T12, T13, and banning `RunRepeatMacro` and `RunMacros`.
-- Rule 16's text and the R2 ratchet stay as they are; nothing is reworded. The owner, relayed by the plan session on 2026-12-15, first: "I need to think on rule 16." Then, after looking at how the DPPt starter hunt checks its macros: "This is why its more reliable to make solid macros as a primary. But i think yes we can enact rule 16 and work on reducing the numbers." Scope question open with the owner: whether "work on reducing the numbers" puts press work back into this feature or means the count falls over time outside this plan. Until he answers, the scope of this doc does not change and a new raw press is still a question for him.
+1. On the three hunts with ungated presses and no staged save: "A raw button press maybe be fine if ghe macro is good. A predetermined macro may be fine if its known stable."
+2. Asked what gated presses and gated macros gain and lose, concerned about losing frame tightness: "No i dont think gates always is needed. This is not a coding improvement I don't think. For now raw presses is fine as long as the macros and well tested and stable." On this the press work was withdrawn and this doc re-cut without it.
+3. On rule 16: "I need to think on rule 16."
+4. After looking at how the DPPt starter hunt checks its macros: "This is why its more reliable to make solid macros as a primary. But i think yes we can enact rule 16 and work on reducing the numbers."
+5. Asked whether to reduce the raw-press count later outside this plan or put a lighter version back into Phase 3: "Go pretty hard on this in phase 3 or at least some phase now or after" On this the press work is back in Phase 3, after the read side, placed and shaped by the plan session as M3 says.
+
+Rule 16's text and the R2 ratchet were not reworded at any point. The wording that records the two declared lists goes into `docs/engineering-principles.md` in T0's PR, for him to read; `AGENTS.md` is his to change.
+
+Two older carries are owned again: Phase 2's resend rule by T11, and Phase 4's open question 4 (the four `RsBattleEvent` presses behind `GameStateWait.PressAsync`) by T12. The standing reviewer check stays until T12 merges: a new caller of `GameStateWait.PressAsync` is a finding in any PR.
 
 Carried in unchanged from the earlier phases and not owned by a task here: the stored plan with `Legs` test gap, the two T16 review nits, the banned-IDs test (Phase 5).
 
@@ -218,3 +223,4 @@ Nothing yet. Each task's PR lists its own.
 - 2026-12-15: re-cut after the owner withdrew the press work: M3 withdrawn with his words; T11, T12 and T13 withdrawn; T14 is the memory-read ban only; T0's spec is the read side; T15 takes only settings whose wait exists; the mid-phase checkpoint dropped; R2 stays a ratchet at 69 in 23.
 - 2026-12-15: the plan session approved the re-cut; T15 is the nine, the six Togepi and Wishmaker deadlines stay settings; the count for T14 (8 raw memory reads in 4 files outside the two folders) and T10b for `StarterHuntEvent`'s five; "Withdrawn with M3" added.
 - 2026-12-15: the owner's words on rule 16 recorded under "Withdrawn with M3"; rule 16 and R2 unchanged; the scope question is open with him.
+- 2026-12-15: the press work reinstated by the owner: M3 back with the plan session's shape (macros primary, the gate between macros, two declared lists); T11, T12, T13 and both halves of T14 back; one spec for reads and presses; the readings and the checkpoint after T10 back, on his word; the withdrawn list retitled with his five sentences in order.
