@@ -21,11 +21,6 @@
   // Polling interval while waiting for the battle to start.
   "BattlePollIntervalMs": 250,
 
-  // The run waits for a launched emulator to actually respond before sending a macro, rather than
-  // waiting a fixed time and hoping. This is the budget for that; several emulators starting at once
-  // take longer than one, and twenty of them take much longer than several.
-  "LaunchReadyTimeoutMs": 240000,
-
   // How many emulators may be booting at the same time. Booting is what costs -- a window, a display
   // surface, a ROM and an external tool each -- and a whole wave starting together lagged the machine
   // badly enough that emulators failed to finish appearing. 1 means the next waits for the last to
@@ -43,11 +38,6 @@
   // frames, and two saves sharing a trainer agree on exactly which pokemon are shiny -- so the
   // second one adds no coverage the first did not already have.
   "SaveTrainerIdRetries": 10,
-
-  // How long to keep trying to read the starter after the battle begins. The battle flag turns on
-  // before the pokemon is out of its ball, so early reads legitimately fail and are retried; this is
-  // the budget for the game to settle, not an expected wait.
-  "StarterReadTimeoutMs": 20000,
 
   // Start-menu entry id for SAVE. Derived from the menu action order in the decompilation; kept
   // here because a wrong value must be correctable without a rebuild. The bot reads the live menu

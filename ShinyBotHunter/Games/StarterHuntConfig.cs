@@ -27,8 +27,6 @@ namespace ShinyBotHunter.Games
 
         public int BattleWaitTimeoutMs { get; set; } = 30000;
         public int BattlePollIntervalMs { get; set; } = 250;
-        // A budget, not an expected wait: several emulators starting together take longer than one.
-        public int LaunchReadyTimeoutMs { get; set; } = 240000;
 
         // Booting is the expensive part (a window, a surface, a ROM and a tool each): a wave booted together lagged the
         // machine and left emulators that never finished appearing.
@@ -38,9 +36,6 @@ namespace ShinyBotHunter.Games
 
         // Times a new save is remade when its trainer ID already belongs to another save.
         public int SaveTrainerIdRetries { get; set; } = 10;
-
-        // A budget for the game to settle, not an expected wait: the battle flag turns on before the starter is out.
-        public int StarterReadTimeoutMs { get; set; } = 20000;
 
         public int SaveMenuActionId { get; set; } = 5;
 
@@ -89,14 +84,12 @@ namespace ShinyBotHunter.Games
 
             Positive(BattleWaitTimeoutMs, nameof(BattleWaitTimeoutMs));
             Positive(BattlePollIntervalMs, nameof(BattlePollIntervalMs));
-            Positive(LaunchReadyTimeoutMs, nameof(LaunchReadyTimeoutMs));
             Positive(ConcurrentLaunches, nameof(ConcurrentLaunches));
             Positive(LaunchOrderDelayMs, nameof(LaunchOrderDelayMs));
             if (SaveTrainerIdRetries < 0)
             {
                 throw new InvalidOperationException($"{path}: SaveTrainerIdRetries cannot be negative.");
             }
-            Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
 
             if (BattlePollIntervalMs > BattleWaitTimeoutMs)
             {

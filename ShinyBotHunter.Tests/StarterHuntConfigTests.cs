@@ -101,7 +101,7 @@ namespace ShinyBotHunter.Tests
             StarterHuntConfig config = new()
             {
                 StarterMacros = { ["Treecko"] = "SelectStarterTreecko" },
-                StarterReadTimeoutMs = 0,
+                BattlePollIntervalMs = 0,
             };
 
             Assert.Throws<InvalidOperationException>(() => config.Validate());
