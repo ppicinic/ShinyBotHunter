@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -90,6 +91,20 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0xEC, read.Blocks[1].Length);
             // Nothing reads through the heap coincidence at FS + 0x6930.
             Assert.DoesNotContain(memory.PointerReads, r => r.Hops.Contains(0x6930));
+        }
+
+        [Fact]
+        public async Task BattleRead_FoeNeverReadable_ReturnsNullAndWarnsNamingTheLastRead()
+        {
+            FakeMemoryClient memory = new(partySize: 1);
+            RecordingLogger<PokemonStateReaderTests> logger = new();
+
+            var state = await BuildReader().GetPokemonBattleState(memory, Profile, Addresses, logger);
+
+            Assert.Null(state);
+            var warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+            Assert.Contains("Foe block unreadable for 2 s: NullPointer at hop 0", warning.Message);
+            Assert.InRange(memory.ChainReads.Count, 2, 21);
         }
 
         [Fact]

@@ -1,7 +1,6 @@
 ﻿using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokemon;
-using System.Diagnostics;
 
 namespace ShinyBotHunter.Games
 {
@@ -182,23 +181,20 @@ namespace ShinyBotHunter.Games
                 new(addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)addresses.EnemyCount], 1),
                 new(addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)addresses.Enemy], PokemonBlockSize),
             ];
-            ChainBlockResult enemyBlock = (await bot.ReadChainBlocksAsync(foeBlocks, ct: ct))[1];
-            var enemyPokemon = enemyBlock.Status == ChainBlockStatus.Ok ? parser.Parse(enemyBlock.Bytes) : null;
-
-            var sw = new Stopwatch();
-            sw.Start();
-            while (enemyPokemon is null || enemyPokemon.IsCorrupt)
+            var (foeRead, foe) = await GameStateWait.TryUntilAsync(async () =>
             {
-                if(sw.ElapsedMilliseconds > 2000)
-                {
-                    sw.Stop();
-                    return null;
-                }
-                await Task.Delay(100, ct);
-                enemyBlock = (await bot.ReadChainBlocksAsync(foeBlocks, ct: ct))[1];
-                enemyPokemon = enemyBlock.Status == ChainBlockStatus.Ok ? parser.Parse(enemyBlock.Bytes) : null;
+                ChainBlockResult block = (await bot.ReadChainBlocksAsync(foeBlocks, ct: ct))[1];
+                return (Pokemon: block.Status == ChainBlockStatus.Ok ? parser.Parse(block.Bytes) : null, Block: block);
+            }, f => f.Pokemon is not null && !f.Pokemon.IsCorrupt, null, null, ct,
+                deadline: TimeSpan.FromSeconds(2), interval: TimeSpan.FromMilliseconds(100));
+            if (!foeRead)
+            {
+                string seen = foe.Block.Status != ChainBlockStatus.Ok ? $"{foe.Block.Status} at hop {foe.Block.Hop}"
+                    : foe.Pokemon is null ? "no Pokemon" : "parsed as corrupt";
+                logger.LogWarning("[PokemonStateReader] Foe block unreadable for 2 s: {Seen}; no battle state.", seen);
+                return null;
             }
-            sw.Stop();
+            PokemonData enemyPokemon = foe.Pokemon!;
             var battleEnemyPokemonData = await bot.ReadBytesViaPointerAsync(addresses.Anchor, BattlePokemonBlockSize, ct, (int)addresses.BattleEnemyPokemon);
             var battlePokemonData = await bot.ReadBytesViaPointerAsync(addresses.Anchor, BattlePokemonBlockSize, ct, (int)addresses.BattlePokemon);
             var activePokemon = battleParser.ParseBattlePokemon(battlePokemonData, partyPokemon);
