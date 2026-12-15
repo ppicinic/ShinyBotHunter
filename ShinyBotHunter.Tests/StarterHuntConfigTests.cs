@@ -81,21 +81,6 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void PollIntervalLongerThanTheTimeoutIsRejected()
-        {
-            // Would never poll, so the hunt would report the battle as never starting every time.
-            StarterHuntConfig config = new()
-            {
-                StarterMacros = { ["Treecko"] = "SelectStarterTreecko" },
-                BattleWaitTimeoutMs = 1000,
-                BattlePollIntervalMs = 5000,
-            };
-
-            var ex = Assert.Throws<InvalidOperationException>(() => config.Validate());
-            Assert.Contains("never be polled", ex.Message);
-        }
-
-        [Fact]
         public void NonPositiveTimingIsRejected()
         {
             StarterHuntConfig config = new()
@@ -108,15 +93,14 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, 60000)]
-        [InlineData(GameFlavor.Pt, 90000)]
-        public void ShippedFlavorConfigLoadsAndValidates(GameFlavor flavor, int battleWaitTimeoutMs)
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public void ShippedFlavorConfigLoadsAndValidates(GameFlavor flavor)
         {
             StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
 
             Assert.Equal(new[] { "Chimchar", "Piplup", "Turtwig" }, config.StarterMacros.Keys.Order());
             Assert.Equal(4, config.SaveMenuActionId);
-            Assert.Equal(battleWaitTimeoutMs, config.BattleWaitTimeoutMs);
         }
 
         [Theory]
@@ -146,7 +130,7 @@ namespace ShinyBotHunter.Tests
         {
             string path = Path.Combine(Path.GetTempPath(), $"PtStarterHunt-{Guid.NewGuid():N}.json");
             File.WriteAllText(path, File.ReadAllText(StarterHuntConfig.PathFor(GameFlavor.Pt))
-                .Replace("\"BattleWaitTimeoutMs\": 90000", "\"BattleWaitTimeoutMs\": 0"));
+                .Replace("\"BattlePollIntervalMs\": 250", "\"BattlePollIntervalMs\": 0"));
             try
             {
                 var ex = Assert.Throws<InvalidOperationException>(() => StarterHuntConfig.Load(path));

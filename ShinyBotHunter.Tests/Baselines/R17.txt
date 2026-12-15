@@ -170,7 +170,6 @@ SmogonDamageServiceTests.cs 5
 SpinEncounterEvent.cs 10
 SpinEncounterEventTests.cs 10
 StarterHuntConfig.cs 6
-StarterHuntConfigTests.cs 3
 StarterHuntEntryTests.cs 3
 StarterHuntEvent.cs 30
 StarterHuntGameState.cs 8

@@ -137,12 +137,7 @@ namespace ShinyBotHunter.Tests
 
         private static (int, GameSnapshot[]) Stage(int count, params GameSnapshot[] snapshots) => (count, snapshots);
 
-        private static StarterHuntConfig Config(GameFlavor flavor)
-        {
-            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
-            config.BattleWaitTimeoutMs = 50;
-            return config;
-        }
+        private static StarterHuntConfig Config(GameFlavor flavor) => StarterHuntConfig.Load(StarterHuntConfig.PathFor(flavor));
 
         private static string Macro(GameFlavor flavor, string name) => MacroRegistry.Instance.GetMacro(flavor, name);
 
@@ -187,7 +182,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, bot, pressed, _, _) = Attempt(GameFlavor.Pt, starter, Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
-            bool seen = await steps.TakeStarterAsync((ushort)species, Stale, CancellationToken.None);
+            bool seen = await steps.TakeStarterAsync((ushort)species, Stale, Stale, CancellationToken.None);
 
             Assert.True(seen);
             Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarter" + starter)], pressed);
@@ -200,7 +195,7 @@ namespace ShinyBotHunter.Tests
             GameSnapshot elsewhere = PtAnchor with { Tile = (342, 112, 854) };
             var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, elsewhere, PtAnchor), Stage(1, Opening, Menu));
 
-            await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
+            await steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None);
 
             Assert.Equal(2, pressed.Count);
             Assert.Equal(PtAnchor, pressedAt[1]);
@@ -211,7 +206,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, bot, _, _, countReads) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
-            await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
+            await steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None);
 
             Assert.Equal(0, bot.PartyReads);
             ChainBlockRequest count = Assert.Single(Assert.Single(countReads));
@@ -226,7 +221,7 @@ namespace ShinyBotHunter.Tests
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
                 Stage(0, Title), Stage(-1, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
-            bool seen = await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
+            bool seen = await steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None);
 
             Assert.True(seen);
             string c = Macro(GameFlavor.Pt, "ContinueGameWithRandom");
@@ -239,7 +234,7 @@ namespace ShinyBotHunter.Tests
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
                 Stage(0, Talking), Stage(-1, Title), Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
-            await steps.TakeStarterAsync(390, Stale, CancellationToken.None);
+            await steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None);
 
             Assert.Equal(4, pressed.Count);
             Assert.Equal(Macro(GameFlavor.Pt, "SoftReset"), pressed[1]);
@@ -251,7 +246,7 @@ namespace ShinyBotHunter.Tests
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar",
                 Stage(0, Title), Stage(-1, Title), Stage(0, Title), Stage(-1, Title), Stage(0, Title));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("3 times in a row", stop.Message);
             Assert.Contains("Transitioning", stop.Message);
@@ -265,7 +260,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(1, Menu));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("BattleMenu", stop.Message);
             Assert.Contains("Not resetting", stop.Message);
@@ -277,7 +272,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, PtAnchor), Stage(1, Talking));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("FieldTask", stop.Message);
             Assert.Contains("with 1 Pokémon in the party. Not resetting.", stop.Message);
@@ -289,7 +284,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, PtAnchor), Stage(0, Opening, Menu));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("BattleStarting", stop.Message);
             Assert.Contains("with 0 Pokémon in the party", stop.Message);
@@ -301,7 +296,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Chimchar", Stage(0, PtAnchor), Stage(1, Opening));
 
-            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, CancellationToken.None));
+            var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(390, Stale, Stale, CancellationToken.None));
 
             Assert.Contains("BattleStarting", stop.Message);
             Assert.Contains("has not been read", stop.Message);
@@ -314,7 +309,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, pressedAt, _) = Attempt(GameFlavor.DP, "Piplup", Stage(0, DpAnchor), Stage(1, Opening, Menu));
 
-            bool seen = await steps.TakeStarterAsync(393, Stale, CancellationToken.None);
+            bool seen = await steps.TakeStarterAsync(393, Stale, Stale, CancellationToken.None);
 
             Assert.True(seen);
             Assert.Equal(DpAnchor, pressedAt[1]);
@@ -333,7 +328,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, bot, pressed, _, _) = Attempt(GameFlavor.DP, starter, gender, Stage(0, DpAnchor), Stage(1, Opening, Menu));
 
-            await steps.TakeStarterAsync((ushort)species, Stale, CancellationToken.None);
+            await steps.TakeStarterAsync((ushort)species, Stale, Stale, CancellationToken.None);
 
             Assert.Equal([Macro(GameFlavor.DP, "ContinueGameWithRandom"),
                 Macro(GameFlavor.DP, "SceneToStarterPick" + gender) + ";" + Macro(GameFlavor.DP, "SelectStarter" + starter)], pressed);
@@ -345,7 +340,7 @@ namespace ShinyBotHunter.Tests
         {
             var (steps, _, pressed, _, _) = Attempt(GameFlavor.Pt, "Turtwig", "Girl", Stage(0, PtAnchor), Stage(1, Opening, Menu));
 
-            await steps.TakeStarterAsync(387, Stale, CancellationToken.None);
+            await steps.TakeStarterAsync(387, Stale, Stale, CancellationToken.None);
 
             Assert.Equal([Macro(GameFlavor.Pt, "ContinueGameWithRandom"), Macro(GameFlavor.Pt, "SelectStarterTurtwig")], pressed);
         }

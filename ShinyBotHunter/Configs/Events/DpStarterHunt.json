@@ -15,10 +15,6 @@
     "Piplup": "SelectStarterPiplup"
   },
 
-  // How long to wait for the battle menu with the starter out once the starter macro has run. Nothing
-  // is pressed in that wait; the ceiling only exists so a desync stops instead of hanging.
-  "BattleWaitTimeoutMs": 60000,
-
   // Polling interval for the readiness check and the state waits.
   "BattlePollIntervalMs": 250,
 

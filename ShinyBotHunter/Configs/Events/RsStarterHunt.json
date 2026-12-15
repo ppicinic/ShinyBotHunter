@@ -13,11 +13,6 @@
     "Mudkip": "SelectStarterMudkip"
   },
 
-  // How long to keep pressing B for the starter to come out. B is held for this whole stretch, so it
-  // covers the ball, the intro text and the throw; the ceiling only exists so a desync resets
-  // instead of hanging.
-  "BattleWaitTimeoutMs": 30000,
-
   // Polling interval while waiting for the battle to start.
   "BattlePollIntervalMs": 250,
 

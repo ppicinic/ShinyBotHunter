@@ -59,7 +59,7 @@ namespace ShinyBotHunter.Games.Rs
                 await bot.FlushSave(CancellationToken.None);
                 return await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
                     GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, bot.GameFileName), RsStarterHuntSteps.FieldStale,
-                    RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
+                    RsStarterHuntSteps.BattleWait, RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
             },
             // Above both wild lock-to-battle transitions, 1.4 s and 152 frames; a trainer's speech waits unpressed from
             // frame 148 to 180 on (rs-navigation-and-training.md, "A trainer's intro speech").

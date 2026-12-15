@@ -106,7 +106,7 @@ A setting becomes a constant only when the wait on a byte it bounds exists. A sl
 | `StarterHuntConfig.BattlePollIntervalMs` | A poll interval | Stays |
 | `WishmakerJirachiConfig.MinPlayMs`, `MaxPlayMs` | The play stretch, by design | Stays |
 
-The guide names `LaunchReadyTimeoutMs`, `BattleWaitTimeoutMs`, `SaveTimeoutMs` and `TransferTimeoutMs` on the RS starter, DPPt starter and Wishmaker pages.
+The guide names `LaunchReadyTimeoutMs`, `SaveTimeoutMs` and `TransferTimeoutMs` on the Wishmaker page.
 
 ### Mongo outside the stores (M5)
 
@@ -238,3 +238,4 @@ Each task's PR lists its own.
 - 2026-12-15: T15 (#1125) PR 1: the four Pickup stale-timeouts leave `PickupConfig` and `Pickup.json` and become constants in `HgssPickupTakeEvent` (start menu 5 s, party menu 10 s, step 5 s, field free 10 s); an older `Pickup.json` that still has the keys loads, and the keys are ignored.
 - 2026-12-15: T15 (#1125) PR 2: `PrimoEggConfig.HatchStaleMs` leaves the config and `PrimoEgg.json` and becomes the 30 s constant `HgssPrimoEggEvent.HatchStale`; an older `PrimoEgg.json` that still has `hatchStaleMs` loads, and the key is ignored.
 - 2026-12-15: T15 (#1125) PR 3: `StaticEncounterConfig.CutsceneStaleMs` leaves the config and `StaticEncounter.json` and becomes the 200 s constant `HgssStaticEncounterEvent.CutsceneStale`; the config still refuses unknown keys, so an older `StaticEncounter.json` that still has `cutsceneStaleMs` is refused at Run with a message naming the file and the key.
+- 2026-12-15: T15 (#1125) PR 4: `LaunchReadyTimeoutMs` and `StarterReadTimeoutMs` leave `StarterHuntConfig` and the three starter files and become the constants `StarterHuntEvent.LaunchReady` (240 s) and `StarterRead` (20 s); `BattleWaitTimeoutMs` becomes one constant per flavor, `RsStarterHuntSteps.BattleWait` (30 s, also the RS save's start-menu wait) and `DpptStarterHuntSteps.DpBattleStale` (60 s) and `PtBattleStale` (90 s); an older starter file that still has the keys loads, and the keys are ignored. T15's nine settings are done.
