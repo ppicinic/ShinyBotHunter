@@ -40,8 +40,8 @@ The spec lists every downcast and every raw-press site with what replaces it and
 | S1 | No flavor downcast outside the three profile files; the six inside stay | T3 to T10 |
 | S2 | Shared code asks the profile; it names no flavor type | T3 to T6 |
 | S3 | A flavor event receives its flavor's session; it does not cast `bot.Addresses` | T8 to T10 |
-| S4 | A hunt presses through `IBot`'s gated operations only; `ICommandClient` goes from `IBot` | T11 to T14 |
-| S5 | The press primitive presses again only on the evidence that the press was dropped | T11 |
+| S4 | A hunt presses through `IBot`'s gated operations only. `RepeatUntilAsync` and `RunStableMacroAsync` are R2-banned from the task that adds them (T13), with per-file counts as their allowed sites; `ICommandClient` goes from `IBot` | T11 to T14 |
+| S5 | The press primitive sends a single press again only on the evidence that it was dropped; a whole macro is sent once | T11 |
 | S6 | `RunRepeatMacro` and `RunMacros` are classified: three seeks, three declared "repeat until" sites, `RunMacros` deleted | T13, T14 |
 | S7 | `FakeBot` and `FakeMemoryClient` stand in; no new fake | every task |
 | S8 | Every row of both inventories names its task | this spec |
@@ -61,7 +61,7 @@ The operations `IBot` gains. Each count is from the inventories below (ruling 5)
 
 | Operation | What it does | Callers by count | Replaces |
 |---|---|---|---|
-| `PressUntilAsync` | Sends one press or one whole macro, waits for it to end, then waits on the byte that shows it landed. Sends it again only on the evidence that it was dropped (the rule below); with no evidence given, it is sent once and the wait ends in the awaited state or a stale-timeout naming what it saw | 36 gated calls today (19 of `TryPressUntilAsync` and `PressUntilAsync` in 11 files, 17 of `PressConfirmedAsync` in 3 files); the 21 macro-then-check R2 calls of the raw-press inventory, a helper counted once; the 4 `RsBattleEvent` presses (T12); the 3 sites that get a check in T13 | `GameStateWait.TryPressUntilAsync`, `PressUntilAsync`, `PressConfirmedAsync`, `PressAsync`; the hand-rolled loops at `RunEncounterEvent.cs:178`, `RsStartMenuService.cs:109` |
+| `PressUntilAsync` | Sends one press or one whole macro, waits for it to end, then waits on the byte that shows it landed. A single press is sent again only on the evidence that it was dropped (the rule below). A whole macro is sent once; the wait ends in the awaited state or a stale-timeout naming what it saw, and on a failed check the caller decides | 36 gated calls today (19 of `TryPressUntilAsync` and `PressUntilAsync` in 11 files, 17 of `PressConfirmedAsync` in 3 files); the 21 macro-then-check R2 calls of the raw-press inventory, a helper counted once; the 4 `RsBattleEvent` presses (T12); the 3 sites that get a check in T13 | `GameStateWait.TryPressUntilAsync`, `PressUntilAsync`, `PressConfirmedAsync`, `PressAsync`; the hand-rolled loops at `RunEncounterEvent.cs:178`, `RsStartMenuService.cs:109` |
 | `WaitUntilAsync` | Waits on a read with a stale-timeout; nothing is pressed | 69 calls of `GameStateWait.UntilAsync` in 15 files outside `GameStateWait.cs` | It is `GameStateWait.UntilAsync` over the bot's own `State` |
 | `WalkAsync` | Sends a route macro, races it against a stop predicate, then clears and waits the macro out | 6: `HgssNavigatorEvent.cs:515`, `RsNavigatorEvent.cs:191`, `HgssStaticEncounterEvent.cs:226` and `:238`, `DpptStarterHuntSteps.cs:171`, the Headbutt return walk (`HgssHeadbuttEncounterEvent.cs:156` through `run` at `:39`) | the six hand-rolled races |
 | `SeekAsync` | Repeats a movement macro until a battle or a stop, then clears | 3: `RunEncounterEvent.cs:62`, `SpinEncounterEvent.cs:62`, `HgssEggHatch.cs:34` | `RunRepeatMacro` with `SpinEncounterEvent.SeekAsync` and the egg pacing |
@@ -75,7 +75,9 @@ The operations `IBot` gains. Each count is from the inventories below (ruling 5)
 
 #### The one resend rule
 
-A press or macro is sent again only when a read after it shows the evidence that it was dropped: the byte it changes still holds the value it held before the press, past the window the research doc measured for that byte. A read that shows anything else gets no second press, and a wall clock alone never sends one.
+A single press is sent again only when a read after it shows the evidence that it was dropped: the byte it changes still holds the value it held before the press, past the window the research doc measured for that byte. A read that shows anything else gets no second press, and a wall clock alone never sends one.
+
+A whole macro of more than one press is sent once. An unchanged byte after it proves nothing, since earlier inputs in it may have landed. On a failed check its caller decides, as each does today: it resets and tries again by a reset it already owns (DPPt's continue, `DpptStarterHuntSteps.cs:273`, soft resets and continues again), or it stops with a message naming what it saw.
 
 A site with no evidence byte stays on today's rule (press again after `confirm` has passed on the wall clock) as a counted, named exception, and goes to the plan session with its row in T11's plan; it is not given an invented byte.
 
@@ -96,10 +98,12 @@ Per-press gates stay only where the game waits on a menu or a message and frames
 | Site | Macro | Repeats until | Why a surplus press is harmless, and where that comes from |
 |---|---|---|---|
 | `HgssBattleOrchestratorEvent.cs:141` (`Flee`) | `W.10;S.Run.3` (a touch on Run, every 13 frames) | the screen leaves `BattleMenu` | The code's comment: the menu takes input 10 frames to about 1 s after its first snapshot and nothing readable says when, one press at `W.10` was lost two times in three, and the repeat is "harmless on later screens". The repeat starts only after the menu's message was seen printed and cleared. Read from the code; not measured |
-| `HgssBattleOrchestratorEvent.cs:370` (`PokemonDataPending`) | `T.B;W.5` | the screen is `BattleMenu` | B advances the battle's opening messages; the repeat is cleared on the first `BattleMenu` snapshot, and the next input (Fight or Run) waits for the menu's message to print and clear (`WaitForPrinterSeenThenClearedAsync`). That a B landing on the battle menu itself does nothing is not stated in the code or the research doc; it is the claim this row rests on |
-| `RsStarterHuntSteps.cs:180` (`AdvanceUntilStarterIsOutAsync`) | `MashB` (`Macro/Configs/RS/mash_b.yaml`: `T.B`, `W.30`) | the starter's species is seen in battle and `gBattleCommunication[1]` is 4, the action menu | The macro file's own note: it is meant for `RunRepeatMacro`, stopped by `ClearMacro` once memory shows the battle far enough along, and a fixed-length mash "would desync" with load timing. B at the action menu of a single battle has no menu to back out of; that is the claim this row rests on |
+| `HgssBattleOrchestratorEvent.cs:370` (`PokemonDataPending`) | `T.B;W.5` | the screen is `BattleMenu` | B advances the battle's opening messages; the repeat is cleared on the first `BattleMenu` snapshot. Every next input the bot sends at the battle menu is an absolute touch, so a cursor a surplus B moved cannot matter: Fight is `S.MoveOne` to `S.MoveFour` (`:256`), Run is `S.Run.3` (`:141`), and the switch starts with `SwitchPokemonInit` (`W.30`, then `S.BattlePokemonMenu`); a shiny parks in `Waiting` with no input. Fight and Run also wait for the menu's message to print and clear first. What B itself does on the HGSS battle menu is not measured |
+| `RsStarterHuntSteps.cs:180` (`AdvanceUntilStarterIsOutAsync`) | `MashB` (`Macro/Configs/RS/mash_b.yaml`: `T.B`, `W.30`) | the starter's species is seen in battle and `gBattleCommunication[1]` is 4, the action menu | The macro file's own note: it is meant for `RunRepeatMacro`, stopped by `ClearMacro` once memory shows the battle far enough along, and a fixed-length mash "would desync" with load timing. The bot sends no later input at that menu: `StarterHuntEvent` (`:73` to `:94`) either soft resets (`steps.SoftResetAsync`, `:77`) or parks the shiny in `Waiting` for the operator to play out the battle. What B itself does at the RS action menu is not measured |
 
-**Stable macro.** A whole predetermined macro sent with no check after it, listed by file and macro name with its evidence. The owner's words on 2026-12-15: "A raw button press maybe be fine if ghe macro is good. A predetermined macro may be fine if its known stable." By the plan session's reading, the list starts with the Togepi egg, the older HGSS starter hunt and Wishmaker and nothing else; "known stable" is a claim with its evidence beside it (how long it has run in his hunts, or a QA scenario), not a label; a new site needs his ruling. None of these hunts has a QA scenario, so the evidence column is for him to fill; the dates are the macro files' git history and show only that the file has not changed.
+**Stable macro.** A whole predetermined macro sent with no check after it, listed by file and macro name with its evidence. The owner's words on 2026-12-15: "A raw button press maybe be fine if ghe macro is good. A predetermined macro may be fine if its known stable." By the plan session's reading, the list starts with the Togepi egg, the older HGSS starter hunt and Wishmaker and nothing else; "known stable" is a claim with its evidence beside it (how long it has run in his hunts, or a QA scenario), not a label; a new site needs his ruling. None of these hunts has a QA scenario, so the evidence column is his. The dates beside the macros are the files' last change in git: they show only that the file is unchanged since, and are not evidence of stability.
+
+**How the two lists are held.** `RepeatUntilAsync` and `RunStableMacroAsync` are banned symbols under R2 from the task that adds them (T13), with per-file counts in `Scripts/warning-baseline.json` as their allowed sites. The limit: the baseline is per file, so a macro swapped for another inside a listed file keeps the count, and catching it is the reviewer's check. If adding the ban raises an R2 key (`HgssBattleOrchestratorEvent.cs` and `RsStarterHuntSteps.cs` gain the repeat sites, which `RunRepeatMacro` never counted), T13's plan shows the sum does not rise as the old calls in those files go; if it would rise, the task goes to the plan session.
 
 | File | Sites | Macros | Evidence |
 |---|---|---|---|
@@ -225,7 +229,7 @@ R2 counts 69 calls in 23 files (`Scripts/warning-baseline.json`; the build's RS0
 | `Games/Hgss/HgssEasyChatInput.cs` (1) | `:150`: gated (through `ICommandClient`) | T11 |
 | `Games/Hgss/HgssEggHatch.cs` (1) | `:131`: gated | T11 |
 | `Games/Hgss/HgssHeadbuttEncounterEvent.cs` (1) | `:39` `run`: gated where `PressUntilAsync` (`:71`, `:80`) and `PressThroughScriptAsync` use it; walk where the return walk uses it (`:156`) | T11, T13 |
-| `Games/Hgss/HgssNavigatorEvent.cs` (2) | `:176` `Press`: gated in `PressUntilAsync` (`:167`), `CloseSignAsync` and two branches of `PressThroughScriptAsync`; **gets a check** in the third branch of `PressThroughScriptAsync` (`:237`), which presses at the wait-button natives with no gate and presses again on the next poll while the native has not moved; `WaitForWarpAsync` sends `W.60` through it, a wait with no key. `:515` the segment macro raced against battle, poison and stall: walk | T11, T13 |
+| `Games/Hgss/HgssNavigatorEvent.cs` (2) | `:176` `Press`: gated in `PressUntilAsync` (`:167`), `CloseSignAsync` and two branches of `PressThroughScriptAsync`; **gets a check** in the third branch of `PressThroughScriptAsync` (`:237`), which presses with no gate and presses again on the next poll while the native has not moved. That branch takes the wait-button natives, and also `MenuChoiceNative` once `yesGiven` is set, so it presses B at a Yes/No menu the same way. T13's reading covers both. `WaitButton` (`0x02041075`) was observed (hgss-state-reader.md, changelog 2026-10-24); `WaitButtonOrDelay` and `WaitButtonOrDpad` are decomp only, never observed, and if T13 cannot stage them they go to the plan session as named exceptions, not with an invented byte; `WaitForWarpAsync` sends `W.60` through it, a wait with no key. `:515` the segment macro raced against battle, poison and stall: walk | T11, T13 |
 | `Games/Hgss/HgssPickupTakeEvent.cs` (1) | `:30` `run`: macro, then check at each use (every touch or key is followed by a wait on the party menu's state) | T13 names it |
 | `Games/Hgss/HgssPrimoEggEvent.cs` (3) | `:149`: gated (`PressUntilAsync` `:152`, `PressThroughScriptAsync`); `:212` soft reset: macro, then check (the intro); `:219` continue: macro, then check (ready) | T11; T9 (`HgssSession` soft reset) |
 | `Games/Hgss/HgssStaticEncounterEvent.cs` (5) | `:138`: gated (`PressThroughScriptAsync`) and single presses each followed by a wait; `:226` `WalkToAnchorAsync`: walk (until the anchor tile); `:238` `WalkAsync`: walk raced against the script start; `:365` soft reset: macro, then check (the summary leaves, then the intro); `:373` continue: macro, then check (ready) | T11, T13; T9 |
@@ -235,12 +239,12 @@ R2 counts 69 calls in 23 files (`Scripts/warning-baseline.json`; the build's RS0
 | `Games/Hgss/ShinyStarterEvent.cs` (5) | `:41`, `:79`, `:90`, `:95`, `:98`: stable macro | none |
 | `Games/Rs/RsNavigatorEvent.cs` (2) | `:191` the walk macro with the lock hand-off: walk; `:302` the nurse press: macro, then check (`TryUntilAsync(p.Confirmed)`) | T13 |
 | `Games/Rs/RsStartMenuService.cs` (3) | `:81` Start: macro, then check (`WaitForStartMenuAsync`); `:92` save confirm: macro, then check (the caller's save-file wait, `RsStarterHuntSteps.cs:164`); `:109` the cursor step: gated by hand, re-read before each step | T11, T13 names them |
-| `Games/Rs/RsStarterHuntSteps.cs` (2) | `:35` `CreateSaveMacro`: macro, then check (`Gen3SaveFile.TryUntilSavedAsync`); `:232` `RunMacro`, used for continue (`:47`), starter (`:50`) and soft reset (`:96`). The soft reset is macro, then check (the intro); **continue and starter get a check**: the starter macro follows the continue with nothing read between, and `MashB` follows the starter macro the same way | T13 |
+| `Games/Rs/RsStarterHuntSteps.cs` (2) | `:35` `CreateSaveMacro`: macro, then check (`Gen3SaveFile.TryUntilSavedAsync`); `:232` `RunMacro`, used for continue (`:47`), starter (`:50`) and soft reset (`:96`). The soft reset is macro, then check (the intro); **continue and starter get a check**: the starter macro follows the continue with nothing read between, and `MashB` follows the starter macro the same way. By the macro files' own notes a check between them costs no variance: `continue_game_with_random.yaml` says the starter's PID "is a function of how many frames elapse before the save loads", and each `select_starter_*.yaml` says its leading wait "is idle time in front of the bag and does not affect the starter's PID". T13's plan says per site what a failed check does: stop, or soft reset and try again | T13 |
 | `Games/Rs/WishmakerJirachiEvent.cs` (12) | `:202`, `:208`, `:214`, `:219`, `:229`, `:236`, `:268`, `:295`, `:301`, `:316`, `:341`, `:459`: stable macro | none |
 
 The total is 69. Outside `Games/` and `Emulators/`: `BotService` and `RunEncounterEvent`, the measure's 2. By kind, each R2 call counted once by its main use: forwarding 5, stable macro 25, gated 13 (the Headbutt `run` and `RsStartMenuService.cs:109` among them), walk 5, macro then check 21 (the `HgssStaticStart.cs:180` and `HgssPickupTakeEvent.cs:30` helpers and `RsStarterHuntSteps.cs:232` once each).
 
-The three sites that get a check are `HgssNavigatorEvent.cs:237` (inside the `:176` closure, so R2 cannot see it), and `RsStarterHuntSteps.cs:47` and `:50` (through `:232`). Each needs a byte read on the emulator before its plan is approved (rule 16). Every other macro without a check is on a declared list.
+The three sites that get a check are `HgssNavigatorEvent.cs:237` (inside the `:176` closure, so R2 cannot see it), and `RsStarterHuntSteps.cs:47` and `:50` (through `:232`). Each needs a byte read on the emulator before its plan is approved (rule 16), and T13's plan says per site what a failed check does. Every other macro without a check is on a declared list.
 
 **The four `RsBattleEvent` presses** call `GameStateWait.PressAsync` and so are not R2 sites of their own: `:245` `BattleAdvance`, `:381` `BattleCursorToRun`, `:400` the missing steps, `:413` `BattleConfirm`. The bytes their macro files name are in the feature doc's table; gating them is T12.
 
@@ -278,13 +282,14 @@ As the feature doc orders the tasks:
 2. T8 to T10 (S1, S3): `HgssSession` with the navigator first, then the other HGSS events, then `RsSession`, `GameCode` and the RS events. T10b: `StarterHuntEvent`'s reads.
 3. T11 (S5): `PressUntilAsync` with the one resend rule on `IBot`; the 36 gated calls move onto it, each with its evidence row.
 4. T12: the four `RsBattleEvent` presses gated; `PressAsync` private.
-5. T13 (S6): `WalkAsync`, `SeekAsync`, `RepeatUntilAsync`, `RunStableMacroAsync`; the macro-then-check sites named; the three sites that get a check.
-6. T14 (S4): `ICommandClient` off `IBot`; `RunRepeatMacro` and `RunMacros` banned, `RunMacros` deleted; R2 an error with the two lists as its allowed sites, or a ratchet at its low with the sites named; the memory-read ban.
+5. T13 (S4, S6): `WalkAsync`, `SeekAsync`, `RepeatUntilAsync`, `RunStableMacroAsync`; the last two R2-banned as they are added, per-file counts as their allowed sites, the plan showing the R2 sum does not rise (or the task goes to the plan session); the macro-then-check sites named; the three sites that get a check, each with what a failed check does.
+6. T14 (S4): `ICommandClient` off `IBot`; `RunRepeatMacro` and `RunMacros` banned, `RunMacros` deleted; R2 an error with the two lists' per-file counts as its allowed sites, or a ratchet at its low with the remaining sites named; the memory-read ban.
 
 ## Test cases
 
 - T0: `Downcast_FromNullableFlavorStruct_IsNotCounted` (a shared `S? x; x is { } s` over a `Games/Hgss/` record struct counts 0); `Downcast_ToFlavorType_IsCountedOnlyInSharedCode` asserts the printed sites.
-- `PressUntilAsync`: a read that still shows the before-value past the window sends once more; a read that shows anything else sends no second press; with no evidence given, one send and a stale-timeout naming the last read.
+- `PressUntilAsync`, single press: a read that still shows the before-value past the window sends once more; a read that shows anything else sends no second press.
+- `PressUntilAsync`, whole macro: one send whatever the read shows; a check that fails ends in a stale-timeout naming the last read, and the caller's reset or stop follows.
 - `RepeatUntilAsync` and `SeekAsync`: `FakeBot.Macros` holds `"RP:"` then `"clear"`; the clear runs on a timeout and on cancellation.
 - Each session question: one test over `FakeMemoryClient` with the bytes the research doc names, as the readers' tests do today.
 - Each task keeps the existing tests of the code it moves green; a moved test keeps its asserts.
@@ -295,24 +300,25 @@ The feature doc's QA section: one tip pass, the checkpoint after T10 on the owne
 
 ## Risks
 
-- A wrong "harmless" claim on a repeat-until row lands a press the game acts on. The two rows marked "the claim this row rests on" are read from code and game knowledge, not measured; the owner chose no emulator research.
+- A wrong "harmless" claim on a repeat-until row lands a press the game acts on. What B does at the HGSS battle menu and at the RS action menu is not measured; the owner chose no emulator research. The rows rest on what the code shows: every next HGSS input there is an absolute touch, and the RS hunt sends nothing more at that menu.
+- The R2 per-file baseline cannot see a macro swapped inside a file on a declared list; that is the reviewer's check.
 - The stable-macro list has no QA scenario behind any row; its evidence is the owner's.
 - Line numbers drift as T3 onward land. Each task restates its rows from its own tip.
 - The second reader instance per bot becomes harmful the day a reader caches something a hunt changes; the reader that adds such a cache says so in its plan.
-- Banning `RunRepeatMacro` before T13 would raise the R2 count; the ban waits for T14, as ruled.
+- Banning `RunRepeatMacro` before T14 would raise the R2 count; its ban waits for T14, as ruled. `RepeatUntilAsync`'s ban in T13 adds keys only where the old calls go.
 
 ## Open questions
 
 For the owner, each with the recommendation:
 
 1. **How a flavor event receives its session.** Option 1 (the flavor builds its session from the bot; the six profile casts stay) or option 2 (a bot subclass per flavor). Recommended: option 1.
-2. **Where `RsSession` gets its table.** `IBot.GameCode` with one caller, or one cast of `bot.Addresses` in each session's constructor (two casts in flavor files, so M2 would read "0 outside the profiles and the two sessions"). Recommended: `GameCode`.
-3. **The trainer ID's shape.** One `uint?` read on `HgssSession`; the Headbutt start keeps the null as its refusal, Primo takes the low half and throws on null. Recommended: yes.
-4. **HGSS soft reset.** One operation on `HgssSession` (macro, intro wait, continue, ready wait), returning a stop string that Primo throws. Static's summary wait sits between the macro and the intro wait; T9's planner shows whether the intro wait already proves what it proves (the intro cannot start while the summary is up), and if not, the operation is two halves with Static's wait between. Recommended: as stated.
-5. **Repeat until and seek as two operations** over one implementation, so the declared list stays three sites. Recommended: two.
+2. **Where `RsSession` gets its table (agreed by the plan session and the orchestrator as recommended; open only if the owner objects).** `IBot.GameCode` with one caller, or one cast of `bot.Addresses` in each session's constructor (two casts in flavor files, so M2 would read "0 outside the profiles and the two sessions"). Recommended: `GameCode`.
+3. **The trainer ID's shape (agreed as recommended, as 2).** One `uint?` read on `HgssSession`; the Headbutt start keeps the null as its refusal, Primo takes the low half and throws on null. Recommended: yes.
+4. **HGSS soft reset (agreed as recommended, as 2).** One operation on `HgssSession` (macro, intro wait, continue, ready wait), returning a stop string that Primo throws. Static's summary wait sits between the macro and the intro wait; T9's planner shows whether the intro wait already proves what it proves (the intro cannot start while the summary is up), and if not, the operation is two halves with Static's wait between. Recommended: as stated.
+5. **Repeat until and seek as two operations (agreed as recommended, as 2)** over one implementation, so the declared list stays three sites. Recommended: two.
 6. **The stable-macro list and its evidence.** The four files above, whole, with the evidence column his to fill. Recommended: accept the list; Wishmaker's existing read-backs stay.
-7. **The two repeat-until rows that rest on a claim** (`:370`, B on the HGSS battle menu; `RsStarterHuntSteps.cs:180`, B at the RS action menu). Confirm the claim, or name the site for a reading. Recommended: confirm, as he ruled no research.
-8. **The rule 16 wording** proposed under 2.19 in `docs/engineering-principles.md`. `AGENTS.md` is his to change.
+7. **The two repeat-until rows** (`HgssBattleOrchestratorEvent.cs:370`, B onto the HGSS battle menu; `RsStarterHuntSteps.cs:180`, B at the RS action menu). What B does there is not measured. The code shows every next HGSS input at that menu is an absolute touch, and the RS hunt sends no later input at its menu (it soft resets or parks). Accept the rows on that, or name a site for a reading. Recommended: accept, as he ruled no research.
+8. **Rule 16.** Section 2.19 of `docs/engineering-principles.md` is rewritten in this PR as it would read in force; the PR body has the old and new text and a proposed line for `AGENTS.md` rule 16, which is his to change. Recommended: approve.
 
 ## Rulings recorded
 
@@ -326,3 +332,4 @@ For the owner, each with the recommendation:
 ## Changelog
 
 - 2026-12-15: first draft (T0, #1114), on `f0f094da`, for the owner to read.
+- 2026-12-15: orchestrator's review of PR 1120: the two lists' R2 ban in T13 and its per-file limit; a single press is resent on evidence, a whole macro is sent once; the `:237` branch also presses B at the Yes/No menu; the RS starter's two checks cite the macro files; the repeat-until rows rest on the next inputs, B itself not measured; open questions 2 to 5 agreed.
