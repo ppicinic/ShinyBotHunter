@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;

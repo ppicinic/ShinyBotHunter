@@ -7,7 +7,7 @@ using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.StarterHunt
 {
     // A copy whose save is a shiny, parked or saved, is never allocated to a hunt again: reusing it would overwrite
     // that save. Retired copies are persisted; parked ones are excluded while parked.

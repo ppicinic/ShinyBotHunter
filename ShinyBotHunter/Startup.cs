@@ -5,6 +5,8 @@ using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;

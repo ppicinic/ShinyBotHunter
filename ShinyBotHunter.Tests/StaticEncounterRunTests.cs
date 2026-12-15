@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PKHeX.Core;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;

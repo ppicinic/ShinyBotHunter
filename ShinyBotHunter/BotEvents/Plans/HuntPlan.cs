@@ -1,8 +1,8 @@
 using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Service;
+using ShinyBotHunter.Milestones;
 
-namespace ShinyBotHunter.Milestones
+namespace ShinyBotHunter.BotEvents.Plans
 {
     // One rule of a plan: at these times of day and weekdays (an empty list matches any), run this action's body.
     public record PlanStep(List<SlotCondition> Times, List<DayOfWeek> Weekdays, NewEventArguments Arguments);

@@ -1,8 +1,8 @@
 using MongoDB.Driver;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Persistence.MongoDb;
 
-namespace ShinyBotHunter.Persistence.MongoDb
+namespace ShinyBotHunter.BotEvents.Plans
 {
     public class MongoHuntPlanDao
     {

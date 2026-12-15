@@ -1,4 +1,5 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Pathfinding;

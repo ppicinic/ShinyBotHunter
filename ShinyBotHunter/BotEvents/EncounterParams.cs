@@ -1,6 +1,6 @@
 using ShinyBotHunter.Milestones;
 
-namespace ShinyBotHunter.BotEvents.Factories
+namespace ShinyBotHunter.BotEvents
 {
     public enum EncounterType
     {

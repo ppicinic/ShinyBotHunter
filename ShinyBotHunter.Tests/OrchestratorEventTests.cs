@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

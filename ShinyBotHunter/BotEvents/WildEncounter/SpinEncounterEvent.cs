@@ -3,7 +3,7 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.WildEncounter
 {
     public class SpinEncounterEvent : AbstractBotEvent<bool>
     {

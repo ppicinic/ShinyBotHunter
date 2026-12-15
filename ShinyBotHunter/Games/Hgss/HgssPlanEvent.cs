@@ -1,8 +1,9 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Hgss
 {

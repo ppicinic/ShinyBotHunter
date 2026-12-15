@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 

@@ -1,4 +1,5 @@
-R19 MongoHuntPlanDao -> Plan
+R19 EventRegistration -> NewEventArguments
+R19 StarterHuntEntry -> NewEventLegArguments
 R19 legacy AdminController -> ApplicationSettings
 R19 legacy BizHawkApiHawkLauncher -> ApplicationSettings
 R19 legacy BizHawkReaderWriterLock -> ApplicationSettings
@@ -11,7 +12,6 @@ R19 legacy BotController -> BotMilestones
 R19 legacy BotController -> BotService
 R19 legacy BotController -> EmulatorState
 R19 legacy BotController -> EventArgumentOptions
-R19 legacy BotController -> NewEventArguments
 R19 legacy BotController -> PartySlotInfo
 R19 legacy BotEventRunner -> EventState
 R19 legacy BotEventRunner -> GameState
@@ -64,6 +64,8 @@ R19 legacy BotService -> MilestoneRows
 R19 legacy BotService -> Modality
 R19 legacy BotService -> MongoHuntPlanDao
 R19 legacy BotService -> MultiStarterHuntEvent
+R19 legacy BotService -> NewEventArguments
+R19 legacy BotService -> NewEventLegArguments
 R19 legacy BotService -> NoTarget
 R19 legacy BotService -> OrchestratorEvent
 R19 legacy BotService -> Overworld
@@ -102,7 +104,6 @@ R19 legacy EmulatorState -> GameFlavor
 R19 legacy EventRegistration -> BotService
 R19 legacy EventRegistration -> EmulatorState
 R19 legacy EventRegistration -> EventArgumentOptions
-R19 legacy EventRegistration -> NewEventArguments
 R19 legacy EventRegistry -> BotService
 R19 legacy EventRegistry -> Condition
 R19 legacy EventRegistry -> ConditionType
@@ -116,7 +117,6 @@ R19 legacy GameState -> BotService
 R19 legacy HgssBattleOrchestratorEvent -> ApplicationSettings
 R19 legacy HgssCreateSaveEvent -> ApplicationSettings
 R19 legacy HgssPlanEvent -> BotService
-R19 legacy HgssPlanEvent -> NewEventArguments
 R19 legacy HgssPrimoEggEvent -> BotService
 R19 legacy HgssStaticEncounterEvent -> BotService
 R19 legacy HgssTogepiEggEvent -> BotService
@@ -136,32 +136,16 @@ R19 legacy MacroRecordingService -> RecordedMacroEncoder
 R19 legacy MongoDbConnection -> ApplicationSettings
 R19 legacy MultiShinyHunterEvent -> ApplicationSettings
 R19 legacy MultiStarterHuntEvent -> BotService
-R19 legacy MultiStarterHuntEvent -> StarterHuntStateStore
-R19 legacy NewEventArguments -> EncounterType
-R19 legacy NewEventArguments -> TrainType
-R19 legacy NewEventLegArguments -> EncounterType
-R19 legacy NewEventLegArguments -> TrainType
 R19 legacy OrchestratorEvent -> BotService
 R19 legacy PhaseMetadataController -> BotService
 R19 legacy PhaseMetadataController -> Condition
 R19 legacy PhaseMetadataController -> ConditionType
 R19 legacy PhaseMetadataController -> ConditionalParameters
 R19 legacy PhaseMetadataController -> EventArgumentOptions
-R19 legacy PhaseMetadataController -> NewEventArguments
-R19 legacy Plan -> NewEventArguments
-R19 legacy PlanStep -> NewEventArguments
 R19 legacy PokeApiParser -> ApplicationSettings
 R19 legacy RomInfoService -> ApplicationSettings
 R19 legacy SetupCommands -> ApplicationSettings
 R19 legacy SetupCommands -> Startup
 R19 legacy ShinyAlertService -> ApplicationSettings
-R19 legacy StarterHuntEntry -> NewEventLegArguments
 R19 legacy StarterHuntEvent -> ApplicationSettings
-R19 legacy StarterHuntEvent -> StarterHuntStateStore
-R19 legacy StarterHuntStateStore -> BaseGameState
-R19 legacy StarterHuntStateStore -> CompletedFind
-R19 legacy StarterHuntStateStore -> GameFlavor
-R19 legacy StarterHuntStateStore -> MongoDbConnection
-R19 legacy StarterHuntStateStore -> StarterHuntGameState
-R19 legacy StarterSaveFiles -> StarterHuntStateStore
 R19 legacy WishmakerJirachiEvent -> ApplicationSettings

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

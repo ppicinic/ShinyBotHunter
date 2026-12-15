@@ -1,12 +1,12 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Service;
 

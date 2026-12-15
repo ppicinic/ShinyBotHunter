@@ -3,7 +3,7 @@ using MongoDB.Bson.Serialization.Attributes;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.StarterHunt
 {
     // Kept in MongoDB so a restart does not hunt a starter that is already done.
     public class StarterHuntGameState : BaseGameState

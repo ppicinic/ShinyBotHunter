@@ -1,8 +1,7 @@
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.WildEncounter
 {
     // New per-leg options belong here rather than on GameState, which every leg in the chain shares.
     public record EventLeg(

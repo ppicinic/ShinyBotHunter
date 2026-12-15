@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.BotEvents.Factories;
-using ShinyBotHunter.Discord;
+﻿using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -12,7 +11,7 @@ using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Games.Rs;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.WildEncounter
 {
     public class OrchestratorEvent : AbstractBotEvent<EventState>
     {

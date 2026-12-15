@@ -1,7 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Controllers
