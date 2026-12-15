@@ -189,10 +189,10 @@ qa-runs/20261020-030019-hgss-route33-shiny-park/
 areas:
   persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Migrations/**]
   bot-engine:   [ShinyBotHunter/Games/Bot.cs, ShinyBotHunter/Games/BotFactory.cs, ShinyBotHunter/Games/IBot.cs, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Emulators/**]
-  encounter:    [ShinyBotHunter/BotEvents/Orchestrator*.cs, ShinyBotHunter/BotEvents/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs]
-  navigation:   [ShinyBotHunter/BotEvents/NavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
+  encounter:    [ShinyBotHunter/BotEvents/Orchestrator*.cs, ShinyBotHunter/BotEvents/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs, ShinyBotHunter/Games/Hgss/*Encounter*.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs]
+  navigation:   [ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
   starter-hunt: [ShinyBotHunter/BotEvents/*StarterHunt*.cs, ShinyBotHunter/Games/StarterHunt*.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/Games/IStarterHuntSteps.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/**, ShinyBotHunter/Service/DpptSaveFile.cs, ShinyBotHunter/Service/Gen3SaveFile.cs, ShinyBotHunter/Service/StarterHuntStateStore.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Macro/Configs/RS/**, ShinyBotHunter/Macro/Configs/DP/**, ShinyBotHunter/Macro/Configs/Pt/**, ShinyBotHunter/Data/DP/**, ShinyBotHunter/Data/Pt/**, ShinyBotHunter/Phases/DP/**, ShinyBotHunter/Phases/Pt/**]
-  egg:          [ShinyBotHunter/BotEvents/HgssTogepiEggEvent.cs, ShinyBotHunter/BotEvents/EggHuntConfig.cs, ShinyBotHunter/Configs/Events/TogepiEgg.json, ShinyBotHunter/BotEvents/HgssEggHatch.cs, ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs, ShinyBotHunter/BotEvents/PrimoEggConfig.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/PrimoPassword.cs]
+  egg:          [ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs, ShinyBotHunter/Games/Hgss/EggHuntConfig.cs, ShinyBotHunter/Configs/Events/TogepiEgg.json, ShinyBotHunter/Games/Hgss/HgssEggHatch.cs, ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs, ShinyBotHunter/Games/Hgss/PrimoEggConfig.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/PrimoPassword.cs]
   apihawk:      [ApiHawk/**]
   dashboard:    [PokemonDashboard/src/**]
   macros:       [ShinyBotHunter/Macro/**]

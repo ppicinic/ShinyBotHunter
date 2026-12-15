@@ -76,22 +76,28 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 | `BotAndOrEvent -> PokemonState` | T9a (#1062) | T14 (4.7, `EmulatorSlotRegistry.cs` to `BotControl/`) |
 | `BotService -> AdminService` | T9f (#1067) | T14 |
 | `BotService -> ElectronHub` | T9f (#1067) | T14 |
+| `BotService -> HgssPlanEvent` | T11a (#1081), R11 under (f) | T14 |
+| `BotService -> HgssPointerService` | T11a (#1081), R11, made visible | T14 |
+| `BotService -> HgssPrimoEggEvent` | T11a (#1081), R11 under (f) | T14 |
+| `BotService -> HgssStaticEncounterEvent` | T11a (#1081), R11 under (f) | T14 |
+| `BotService -> HgssTogepiEggEvent` | T11a (#1081), R11 under (f) | T14 |
 | `BotService -> IElectronClient` | T9f (#1067) | T14 |
+| `BotService -> MultiShinyHunterEvent` | T11a (#1081), R11 under (f) | T14 |
 | `BotService -> PhaseInfo` | T9e (#1066) | T14 |
 | `BotService -> PhaseInfoService` | T9e (#1066) | T14 |
 | `BotService -> PokemonMetadataService` | T9b (#1063) | T14 |
 | `BotService -> PokemonPersistenceService` | T9c (#1064) | T14 |
 | `BotService -> PokemonState` | T9a (#1062) | T14 |
 | `BotService -> PokemonStateReader` | T10d (#1075) | T14 |
+| `BotService -> PrimoEggConfig` | T11a (#1081), R11 under (f) | T14 |
 | `BotService -> RomInfo` | T7 (#1054) | T14 (4.7, `BotService` to `BotControl/`) |
 | `BotService -> RomInfoService` | T7 (#1054) | T14 |
+| `BotService -> StaticEncounterConfig` | T11a (#1081), R11 under (f) | T14 |
+| `BotService -> StaticEncounterConfig.Entry` | T11a (#1081), R11 under (f) | T14 |
 | `GameFilter -> RevisionSupport` | T7 (#1054) | T14 (the action schema left in `BotDtos.cs` to `BotControl/`) |
 | `GameFilter -> RomInfo` | T7 (#1054) | T14 |
 | `Gen3PokemonParser -> PokemonMetadataService` | T9b (#1063), ranked backward under (f) | T11b (4.5, `Gen3PokemonParser` to `Games/Rs/`) |
-| `HgssPointerService -> BoxLayout` | T10d (#1075) | T11a (4.5, `HgssPointerService` to `Games/Hgss/`) |
-| `HgssPointerService -> IPointerService` | T10d (#1075) | T11a |
 | `IElectronClient -> EmulatorState` | T9f (#1067) | T14 (the view records split out of `BotDtos.cs` to `Dashboard/`) |
-| `PokemonStateReader -> HgssPointerService` | T10d (#1075), under (a) | closed by U9 (Phase 3 task 3.1); becomes an R11 line at T11a, where it leaves this table |
 | `RsPointerService -> BoxLayout` | T10d (#1075) | T11b (4.5, `RsPointerService` to `Games/Rs/`) |
 | `RsPointerService -> IPointerService` | T10d (#1075) | T11b |
 
@@ -193,3 +199,4 @@ For T13 the run is watched for the card updating during the hunt, which is what 
 - 2026-12-14: T10d (#1075): `Bot.cs`, `BotFactory.cs`, `IBot.cs`, `IPointerService.cs` and `PokemonStateReader.cs` moved to `Games/`, and the `.editorconfig` CA1031 section followed `Bot.cs` (R3 still 16); `Bot/` is gone, `Service/Pointers/` keeps `HgssPointerService.cs` and `RsPointerService.cs` until T11a and T11b. R19 339 to 232 (113 removed, 6 added: five made visible under (e), and `PokemonStateReader -> HgssPointerService` under (a), closed by U9), R11 9, R12 19, R13 17 and R17 unchanged; three `warning-baseline.json` keys renamed with their counts; T9a's four `PokemonStateReader` rows removed. Pinned namespace strings changed: none.
 - 2026-12-14: T6 (#1050, U8): `PressConfirmedAsync` and its helper `PressAsync` moved from `RsBattleEvent` to `Games/GameStateWait.cs`, and `FinishReturn` and `ClearNavigation` from `NavigatorEvent` to `OrchestratorEvent`, bodies unchanged; `PressAsync` and `ClearNavigation` widened from `private` to `internal`. R19 232, R11 9, R12 19 and R13 17 unchanged; the R2 key `RsBattleEvent.cs: 1` became `GameStateWait.cs: 1`; R17 `RsBattleEvent.cs` 68 to 66, `GameStateWait.cs` 7 to 9, `NavigatorEvent.cs` 63 to 62, `OrchestratorEvent.cs` 35 to 36, sum 3,966. Open questions 4 and 5 added by the plan session's ruling. Pinned namespace strings changed: none.
 - 2026-12-14: #1059 (run between moves, not a move): the species and data labels removed from `PokemonNames.Names`, `HoennInternalIndicesMapToNationalDex` and `RsPickupMember_IsTheSpeciesInItsSlot`, comments only (DLLs byte-identical); R17 sum from 3,966 to 2,796.
+- 2026-12-14: T11a (#1081): `HgssPointerService.cs`, `HgssRates.cs`, the HGSS events and configs and `HgssShinyStarterEventFactory.cs` moved to `Games/Hgss/`, then `BattleOrchestratorEvent`, `NavigatorEvent`, `HeadbuttEncounterEvent`, `PickupTakeEvent`, `PlanEvent` and `CreateSaveEvent` renamed with the `Hgss` prefix (with four test classes) in a commit of their own; `Service/Pointers/` keeps `RsPointerService.cs` and `BotEvents/Factories/` keeps `EncounterParams.cs`. R19 232 to 200 (36 removed, the four lines of the renamed classes re-entered under their new names), R11 9 to 18 (4 removed, 13 added: `OrchestratorEvent -> HgssPointerService`, `RunEncounterEvent -> HgssPointerService`, `PokemonStateReader -> HgssPointerService` and `OrchestratorEvent -> HgssHeadbuttEncounterEvent` under (a), closed by U9; the nine `BotService ->` lines entered in "Legacy lines made visible" with T14 as remover), R13 17 to 9 (no HGSS line left), R10 0, R12 19; R17 and `warning-baseline.json` keys renamed with their counts (R17 sum 2,796); T10d's three `HgssPointerService` and `PokemonStateReader` rows removed. Pinned namespace strings changed: none.
