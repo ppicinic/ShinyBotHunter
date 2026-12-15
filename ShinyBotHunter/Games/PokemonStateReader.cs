@@ -61,9 +61,9 @@ namespace ShinyBotHunter.Games
             return pokemon;
         }
 
-        public Task<PokemonState> GetPokemonState(IBot bot) => GetPokemonState(bot, bot.Profile, bot.Addresses);
+        public Task<PokemonState> GetPokemonState(IBot bot, CancellationToken ct = default) => GetPokemonState(bot, bot.Profile, bot.Addresses, ct);
 
-        public async Task<PokemonState> GetPokemonState(IMemoryClient bot, GameProfile profile, IPointerService addresses)
+        public async Task<PokemonState> GetPokemonState(IMemoryClient bot, GameProfile profile, IPointerService addresses, CancellationToken ct = default)
         {
             if (!profile.Capabilities.CanReadBoxes) throw new InvalidOperationException($"{profile.Flavor} does not declare CanReadBoxes; read the party with GetPartyState instead.");
             IPokemonParser parser = profile.Parser;
@@ -124,13 +124,14 @@ namespace ShinyBotHunter.Games
                 {
                     if (!checkMap[box][slot])
                     {
-                        PokemonData? boxPokemon = null;
-                        do
+                        var (parsed, boxPokemon) = await GameStateWait.TryUntilAsync(async () =>
+                            parser.Parse(await bot.ReadBytesAsync(await BoxBaseAsync() + (box * (uint)boxStride) + (slot * (uint)boxSlotSize), boxSlotSize, ct)),
+                            p => p is not null && !p.IsCorrupt, null, null, ct,
+                            deadline: TimeSpan.FromSeconds(2), interval: TimeSpan.FromMilliseconds(100));
+                        if (!parsed)
                         {
-                            await Task.Delay(100);
-                            byte[] boxData = await bot.ReadBytesAsync(await BoxBaseAsync() + (box * (uint)boxStride) + (slot * (uint)boxSlotSize), boxSlotSize);
-                            boxPokemon = parser.Parse(boxData);
-                        } while (boxPokemon is null || boxPokemon.IsCorrupt);
+                            throw new PartyReadUnavailableException($"Box {box + 1}, slot {slot + 1} still read as {(boxPokemon is null ? "no Pokemon" : "corrupt")} after 2 s of re-reads.");
+                        }
                         state.BoxPokemon[box][slot] = boxPokemon;
                     }
                 }
