@@ -1,17 +1,9 @@
-ShinyBotHunter/BotEvents/Factories/HgssShinyStarterEventFactory.cs
-ShinyBotHunter/BotEvents/HgssEggHatch.cs
-ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs
-ShinyBotHunter/BotEvents/HgssStaticEncounterEvent.cs
-ShinyBotHunter/BotEvents/HgssStaticStart.cs
-ShinyBotHunter/BotEvents/HgssTogepiEggEvent.cs
 ShinyBotHunter/BotEvents/RsBattleEvent.cs
 ShinyBotHunter/BotEvents/RsNavigatorEvent.cs
 ShinyBotHunter/BotEvents/RsPickupTakeEvent.cs
-ShinyBotHunter/Milestones/HgssRates.cs
 ShinyBotHunter/Milestones/RsRates.cs
 ShinyBotHunter/Pokemon/Gen3PokemonParser.cs
 ShinyBotHunter/Service/DpptSaveFile.cs
 ShinyBotHunter/Service/Gen3SaveFile.cs
-ShinyBotHunter/Service/Pointers/HgssPointerService.cs
 ShinyBotHunter/Service/Pointers/RsPointerService.cs
 ShinyBotHunter/Service/RsStartMenuService.cs

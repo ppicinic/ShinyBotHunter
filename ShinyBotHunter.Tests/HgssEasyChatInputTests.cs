@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games.Hgss;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {

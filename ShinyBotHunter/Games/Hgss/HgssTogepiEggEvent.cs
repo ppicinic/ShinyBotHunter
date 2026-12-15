@@ -1,16 +1,15 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // An egg's contents are fixed when it is received, so the reset point is before the NPC hands it over.
     // The shiny call waits for the hatch animation, which plays the sparkle: no player can see the egg's PID.

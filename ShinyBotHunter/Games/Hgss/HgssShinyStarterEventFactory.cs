@@ -1,8 +1,7 @@
-﻿﻿using ShinyBotHunter.Games;
-using ShinyBotHunter.GameIdentity;
+﻿﻿using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 
-namespace ShinyBotHunter.BotEvents.Factories
+namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssShinyStarterEventFactory
     {

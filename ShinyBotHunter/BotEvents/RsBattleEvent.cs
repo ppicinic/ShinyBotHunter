@@ -325,7 +325,7 @@ namespace ShinyBotHunter.BotEvents
                     ushort leadHp = BitConverter.ToUInt16(menu[1].Bytes, training ? LeadHpOffset : 0);
                     if (toSwitch)
                     {
-                        // HGSS's order (BattleOrchestratorEvent.DecideAction); the checks below apply once switched.
+                        // HGSS's order (HgssBattleOrchestratorEvent.DecideAction); the checks below apply once switched.
                         string? flee = leadHp == 0 ? $"the battler in slot {switchSlot} has fainted"
                             : switchTries == MaxSwitchTries ? $"the switch to slot {switchSlot} failed {MaxSwitchTries} times"
                             : null;
@@ -344,7 +344,7 @@ namespace ShinyBotHunter.BotEvents
                     }
                     if (!fleeing)
                     {
-                        // HGSS's order (BattleOrchestratorEvent.DecideAction); the party record has the live HP and PP.
+                        // HGSS's order (HgssBattleOrchestratorEvent.DecideAction); the party record has the live HP and PP.
                         PokemonData fighter = state.Bot.Profile.Parser.Parse(menu[1].Bytes)!;
                         PokemonData enemy = state.Bot.Profile.Parser.Parse(menu[0].Bytes)!;
                         string? flee = BattleReadiness.IsTooHurtToFight(fighter.HP, fighter.MaxHP) ? $"lead HP {fighter.HP}/{fighter.MaxHP} is too low"

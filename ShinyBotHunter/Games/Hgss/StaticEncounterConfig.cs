@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
-using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Loaded from disk on every Run, so a bad file is a 400 and a fix needs no restart.
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

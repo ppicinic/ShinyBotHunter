@@ -1,13 +1,12 @@
 ﻿using Microsoft.Extensions.Options;
 using MongoDB.Driver;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class MultiShinyHunterEvent : AbstractBotEvent<List<StarterPokemonData>>
     {
@@ -88,7 +87,7 @@ namespace ShinyBotHunter.BotEvents
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot bot = botFactory.CreateBot(context);
-                CreateSaveEvent createSave = new CreateSaveEvent(bot, context, serviceProvider);
+                HgssCreateSaveEvent createSave = new HgssCreateSaveEvent(bot, context, serviceProvider);
                 tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
                 await Task.Delay(5000);
             }
@@ -268,7 +267,7 @@ namespace ShinyBotHunter.BotEvents
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot createBot = botFactory.CreateBot(context);
-                CreateSaveEvent saveEvent = new CreateSaveEvent(createBot, context, serviceProvider);
+                HgssCreateSaveEvent saveEvent = new HgssCreateSaveEvent(createBot, context, serviceProvider);
                 await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });
                 await Task.Delay(10000);
                 IBot shinyBot = botFactory.CreateBot(context);

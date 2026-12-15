@@ -1,10 +1,8 @@
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Each press is sent once and confirmed by the byte it writes; the bytes are reading 3 in
     // docs/research/static-encounter-milestones.md.

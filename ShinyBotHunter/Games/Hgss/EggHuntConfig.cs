@@ -1,7 +1,6 @@
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pathfinding;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class EggHuntConfig
     {

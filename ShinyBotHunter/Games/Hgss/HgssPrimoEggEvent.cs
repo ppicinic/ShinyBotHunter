@@ -1,16 +1,14 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssPrimoEggEvent : AbstractBotEvent<PokemonData?>
     {
@@ -38,7 +36,7 @@ namespace ShinyBotHunter.BotEvents
         // One per run, so its press cache lasts across cycles; touched only by this event's own task.
         private readonly HgssEasyChatInput easyChat;
         private readonly HgssEggHatch hatch;
-        private readonly NavigatorEvent navigator;
+        private readonly HgssNavigatorEvent navigator;
         private readonly ILogger<HgssPrimoEggEvent> logger;
         private readonly Func<DayOfWeek, int, bool>? endsAt;
 
@@ -58,7 +56,7 @@ namespace ShinyBotHunter.BotEvents
             this.logger = provider.GetRequiredService<ILogger<HgssPrimoEggEvent>>();
             this.easyChat = new HgssEasyChatInput(bot, bot, addresses, provider.GetRequiredService<ILogger<HgssEasyChatInput>>());
             this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs), provider.GetRequiredService<ILogger<HgssEggHatch>>());
-            this.navigator = new NavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<NavigatorEvent>>());
+            this.navigator = new HgssNavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<HgssNavigatorEvent>>());
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
@@ -162,7 +160,7 @@ namespace ShinyBotHunter.BotEvents
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
             logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, logger, ct);
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, logger, ct);
 
             PokemonState party = await reader.GetPartyState(bot);
             for (int i = 0; i < party.PartySize; i++)
@@ -178,13 +176,13 @@ namespace ShinyBotHunter.BotEvents
 
         private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, Func<string, Task> press, CancellationToken ct)
         {
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
             await WaitForEasyChatAsync(ct);
             int first = 2 * (prompt - 1);
             await easyChat.EnterAsync(0, password[first], ct);
             await easyChat.EnterAsync(1, password[first + 1], ct);
             await easyChat.ConfirmAsync(ct);
-            await NavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
             logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);
@@ -415,7 +413,7 @@ namespace ShinyBotHunter.BotEvents
             return true;
         }
 
-        internal static async Task WalkToLineAsync(IBot bot, NavigatorEvent navigator, PrimoEggConfig config, ILogger logger, CancellationToken ct)
+        internal static async Task WalkToLineAsync(IBot bot, HgssNavigatorEvent navigator, PrimoEggConfig config, ILogger logger, CancellationToken ct)
         {
             logger.LogInformation("[PrimoEgg] walking to the line at map {Map}, tile ({X}, {Y}) through the navigator", config.LineMapId, config.LineX, config.LineY);
             EventState navigatorState = await NavigateAsync(bot, navigator, config.LineMapId, config.LineX, config.LineY, ct);
@@ -424,7 +422,7 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // A walk to the player's own tile presses nothing.
-        internal static async Task<EventState> NavigateAsync(IBot bot, NavigatorEvent navigator, int map, int x, int y, CancellationToken ct)
+        internal static async Task<EventState> NavigateAsync(IBot bot, HgssNavigatorEvent navigator, int map, int x, int y, CancellationToken ct)
         {
             GameState walk = new() { Bot = bot, Profile = bot.Profile, StartMapId = map, StartX = x, StartY = y };
             walk.State.Push(EventState.ReturnToStart);

@@ -1,16 +1,15 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Saves once at Run, then each attempt replays Run's walk to the circle (docs/research/sinjoh-static.md).
     public class HgssStaticEncounterEvent : AbstractBotEvent<bool>
@@ -264,7 +263,7 @@ namespace ShinyBotHunter.BotEvents
         internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
+            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
@@ -292,7 +291,7 @@ namespace ShinyBotHunter.BotEvents
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
+            await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -313,7 +312,7 @@ namespace ShinyBotHunter.BotEvents
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await NavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
+                await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
                 await press("H.X.6");
                 GameSnapshot after = await GameStateWait.UntilAsync(game, "the start menu after X",
                     s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);

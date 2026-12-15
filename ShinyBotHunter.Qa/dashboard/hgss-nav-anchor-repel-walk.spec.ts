@@ -19,7 +19,7 @@ import { MINUTE } from './static'
 const HANDLE = 'HG-Walk'
 const MILESTONE = 'QA Route 30'
 const STEPS = Number(process.env.QA_REPEL_STEPS ?? 8)
-// NavigatorEvent: each segment as it starts, a warp wait, and FinishReturn after the walk.
+// HgssNavigatorEvent: each segment as it starts, a warp wait, and FinishReturn after the walk.
 const SEGMENT = /\[Navigator\] Segment (\d+): map=(\d+) \((\d+),(\d+)\) -> \((\d+),(\d+)\)/
 const WARP_ANY = /\[Navigator\] Warp to map (\d+(?:\/\d+)*): on map (\d+), (.*)$/
 const ARRIVED = /\[Navigator\] Clearing navigation path \(arrived back at start\)/

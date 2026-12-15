@@ -1,6 +1,6 @@
 ﻿using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
 namespace ShinyBotHunter.Games

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -8,7 +7,6 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
@@ -167,7 +165,7 @@ namespace ShinyBotHunter.Tests
                 Script(Printing, 0), Script(Printing, 2), Script(Printing), Script(MenuChoice), Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            await NavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, NullLogger.Instance, CancellationToken.None,
+            await HgssNavigatorEvent.PressThroughScriptAsync(reader, Table, Recording(presses), "the script", Long, NullLogger.Instance, CancellationToken.None,
                 pressA: HoldA, pressB: HoldB);
 
             Assert.Equal([HoldA, Yes, HoldB], presses);

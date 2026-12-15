@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -9,7 +8,6 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.Service;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Tests
 {
@@ -141,7 +139,7 @@ namespace ShinyBotHunter.Tests
                 new GameSnapshot(GameScreen.OtherApp, null, null, null, null));
             List<string> presses = [];
 
-            GameSnapshot end = await NavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
+            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
                 "Primo's script", TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, HgssPrimoEggEvent.EasyChatOpened);
 
             Assert.Equal(["T.A;W.20", "W.5;T.A;W.20"], presses);
@@ -157,7 +155,7 @@ namespace ShinyBotHunter.Tests
                 Primo(Fade), Primo(Printing, 0));
             List<string> presses = [];
 
-            GameSnapshot end = await NavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
+            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
                 "Primo's script after prompt 1", TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, HgssPrimoEggEvent.AtMessage(Table));
 
             Assert.Empty(presses);
@@ -214,7 +212,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(FieldFree), Overworld = new HgssOverworldReader(memory, Table), Pressed = presses.Add };
 
-            await HgssPrimoEggEvent.NavigateAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance),
+            await HgssPrimoEggEvent.NavigateAsync(bot, new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance),
                 Slugma.Anchor.Map, Slugma.Anchor.X, Slugma.Anchor.Y, CancellationToken.None);
 
             Assert.Empty(presses);
@@ -230,7 +228,7 @@ namespace ShinyBotHunter.Tests
             Stand(memory, 73, 469, 258, Direction.Up);
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(FieldFree), Overworld = new HgssOverworldReader(memory, Table) };
 
-            await HgssPrimoEggEvent.WalkToLineAsync(bot, new NavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<NavigatorEvent>.Instance), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), NullLogger.Instance,
+            await HgssPrimoEggEvent.WalkToLineAsync(bot, new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance), PrimoEggConfig.Load(PrimoEggConfig.DefaultPath), NullLogger.Instance,
                 CancellationToken.None);
 
             Assert.Empty(bot.Macros);

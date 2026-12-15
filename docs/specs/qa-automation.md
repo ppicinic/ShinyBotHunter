@@ -34,7 +34,7 @@ The October 2026 spike proved the whole loop with the real bot: see [Spike resul
 | FR-2 | The harness can make the next wild encounter, or the next starter, shiny for the bot at position N, by arming a BizHawk cheat with the Toggle All Cheats hotkey. | Must | The backend records the encounter with `IsShiny = true`, computed by the bot from the real TID/SID/PID, and the bot parks. |
 | FR-3 | The harness confirms a cheat is armed by reading the patched memory back through ApiHawk's existing read opcode. | Must | A run fails fast if the patch is active before arming or inactive after. |
 | FR-4 | The harness captures an emulator screenshot at any checkpoint and records the emulator window for the whole run, using capture from outside the emulator. | Must | PNGs and `run.mp4` in the run folder; frames show the game, not a blank window. |
-| FR-5 | `qa select --changed` lists the scenarios mapped to files changed versus `main`. | Must | Editing `PostgreSQLEncounterDao.cs` selects the counts scenarios; editing `NavigatorEvent.cs` selects the navigation scenario. |
+| FR-5 | `qa select --changed` lists the scenarios mapped to files changed versus `main`. | Must | Editing `PostgreSQLEncounterDao.cs` selects the counts scenarios; editing `HgssNavigatorEvent.cs` selects the navigation scenario. |
 | FR-6 | Each run writes `qa-runs/<timestamp>-<scenario>/` with `harness.log`, `backend.log`, screenshots, `run.mp4`, and `result.json`. | Must | |
 | FR-7 | The harness starts and tears down its own backend and emulators, so a crashed run leaves no process behind. | Must | After any exit, no `EmuHawk.exe` or backend from the run remains. |
 | NFR-1 | A scenario file is under 60 lines and readable without knowing the harness. | Must | |
@@ -189,10 +189,10 @@ qa-runs/20261020-030019-hgss-route33-shiny-park/
 areas:
   persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Migrations/**]
   bot-engine:   [ShinyBotHunter/Games/Bot.cs, ShinyBotHunter/Games/BotFactory.cs, ShinyBotHunter/Games/IBot.cs, ShinyBotHunter/Service/BotService.cs, ShinyBotHunter/Emulators/**]
-  encounter:    [ShinyBotHunter/BotEvents/Orchestrator*.cs, ShinyBotHunter/BotEvents/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs]
-  navigation:   [ShinyBotHunter/BotEvents/NavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
+  encounter:    [ShinyBotHunter/BotEvents/Orchestrator*.cs, ShinyBotHunter/BotEvents/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs, ShinyBotHunter/Games/Hgss/*Encounter*.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs]
+  navigation:   [ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
   starter-hunt: [ShinyBotHunter/BotEvents/*StarterHunt*.cs, ShinyBotHunter/Games/StarterHunt*.cs, ShinyBotHunter/BotEvents/StarterSaveFiles.cs, ShinyBotHunter/Games/IStarterHuntSteps.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/**, ShinyBotHunter/Service/DpptSaveFile.cs, ShinyBotHunter/Service/Gen3SaveFile.cs, ShinyBotHunter/Service/StarterHuntStateStore.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Macro/Configs/RS/**, ShinyBotHunter/Macro/Configs/DP/**, ShinyBotHunter/Macro/Configs/Pt/**, ShinyBotHunter/Data/DP/**, ShinyBotHunter/Data/Pt/**, ShinyBotHunter/Phases/DP/**, ShinyBotHunter/Phases/Pt/**]
-  egg:          [ShinyBotHunter/BotEvents/HgssTogepiEggEvent.cs, ShinyBotHunter/BotEvents/EggHuntConfig.cs, ShinyBotHunter/Configs/Events/TogepiEgg.json, ShinyBotHunter/BotEvents/HgssEggHatch.cs, ShinyBotHunter/BotEvents/HgssPrimoEggEvent.cs, ShinyBotHunter/BotEvents/PrimoEggConfig.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/PrimoPassword.cs]
+  egg:          [ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs, ShinyBotHunter/Games/Hgss/EggHuntConfig.cs, ShinyBotHunter/Configs/Events/TogepiEgg.json, ShinyBotHunter/Games/Hgss/HgssEggHatch.cs, ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs, ShinyBotHunter/Games/Hgss/PrimoEggConfig.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/PrimoPassword.cs]
   apihawk:      [ApiHawk/**]
   dashboard:    [PokemonDashboard/src/**]
   macros:       [ShinyBotHunter/Macro/**]
@@ -734,7 +734,7 @@ Run on the dev PC with the real backend and bot, the QA install above, and the o
 | Seed search finds a shiny seed | TID/SID fixed | PID from the next two outputs has `ShinyValue < 8` |
 | Cheat file writer | wild-shiny definition | file loads in BizHawk with every line, disabled, with `Equal` guards |
 | Pre-armed guard | patch active at launch | run aborts before starting the hunt |
-| Area mapping | changed `NavigatorEvent.cs` | selects `hgss-nav-heal-return` only |
+| Area mapping | changed `HgssNavigatorEvent.cs` | selects `hgss-nav-heal-return` only |
 | Teardown on failure | step throws | no EmuHawk or backend from the run remains |
 
 ## QA save files

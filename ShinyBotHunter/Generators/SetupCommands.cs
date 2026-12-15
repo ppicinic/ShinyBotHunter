@@ -3,7 +3,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Generators.Milestones;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Generators
 {

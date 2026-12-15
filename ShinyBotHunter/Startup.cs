@@ -5,8 +5,6 @@ using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
-using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;
@@ -162,8 +160,8 @@ namespace ShinyBotHunter
                 .AddSingleton<LocationService>()
                 .AddSingleton<PokemonStateReader>()
                 .AddSingleton<SmogonDamageService>()
-                .AddTransient<BattleOrchestratorEvent>()
-                .AddTransient<NavigatorEvent>()
+                .AddTransient<HgssBattleOrchestratorEvent>()
+                .AddTransient<HgssNavigatorEvent>()
                 .AddSingleton<LegalityService>()
                 .AddSingleton<RsStartMenuService>()
                 .AddSingleton<StarterHuntStateStore>()

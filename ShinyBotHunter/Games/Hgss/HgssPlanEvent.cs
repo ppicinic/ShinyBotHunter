@@ -1,15 +1,14 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // The step the in-game clock picks runs as one whole hunt over the shared GameState. Steps are told apart by
     // reference, one entry per step even when two steps have the same body.
-    public class PlanEvent : AbstractBotEvent<EventState>
+    public class HgssPlanEvent : AbstractBotEvent<EventState>
     {
         private static readonly TimeSpan WaitPoll = TimeSpan.FromSeconds(60);
         private static readonly TimeSpan WaitStale = TimeSpan.FromMinutes(65);
@@ -21,7 +20,7 @@ namespace ShinyBotHunter.BotEvents
         private readonly Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> egg;
         private readonly TimeSpan poll;
         private readonly TimeSpan stale;
-        private readonly ILogger<PlanEvent> logger;
+        private readonly ILogger<HgssPlanEvent> logger;
 
         // current, run, switching and done are written and read only by this event's one loop, in sequence (the
         // hook runs inside the step's hunt, on that loop); Resume restarts the loop only after it returns: no lock.
@@ -33,7 +32,7 @@ namespace ShinyBotHunter.BotEvents
         // grows, so a complete step is skipped until the next Start.
         private readonly HashSet<NewEventArguments> done = new(ReferenceEqualityComparer.Instance);
 
-        public PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
+        public HgssPlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
             IEnumerable<NewEventArguments> doneAtStart)
             : this(provider, plan, steps, doneAtStart,
                 (leg, anchor, endsHere) => new OrchestratorEvent(provider, leg.EncounterParams, anchor, endsHere).ExecuteWithResultAsync,
@@ -49,7 +48,7 @@ namespace ShinyBotHunter.BotEvents
         }
 
         // The test seam for the database boundary: the hunts' constructors resolve Mongo-backed services.
-        internal PlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
+        internal HgssPlanEvent(IServiceProvider provider, Plan plan, IReadOnlyList<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)> steps,
             IEnumerable<NewEventArguments> doneAtStart,
             Func<EventLeg, MilestoneAnchor?, Func<GameState, bool>, Func<GameState, CancellationToken, Task<EventState>>> hunt,
             Func<StaticLocation, string, Func<DayOfWeek, int, bool>, Func<GameState, CancellationToken, Task<EventState>>> egg, TimeSpan poll, TimeSpan stale)
@@ -61,7 +60,7 @@ namespace ShinyBotHunter.BotEvents
             this.egg = egg;
             this.poll = poll;
             this.stale = stale;
-            this.logger = provider.GetRequiredService<ILogger<PlanEvent>>();
+            this.logger = provider.GetRequiredService<ILogger<HgssPlanEvent>>();
             done.UnionWith(doneAtStart);
         }
 

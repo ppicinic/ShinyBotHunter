@@ -1,4 +1,4 @@
-using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
@@ -6,7 +6,7 @@ namespace ShinyBotHunter.Tests
 {
     // Every metadata here leaves IsDay and IsNight null, so the clock read inside WillEvolve
     // does not affect the result.
-    public class BattleOrchestratorEventTests
+    public class HgssBattleOrchestratorEventTests
     {
         [Fact]
         public void WillEvolve_BeautyRequirementUnmet_ReturnsFalse()

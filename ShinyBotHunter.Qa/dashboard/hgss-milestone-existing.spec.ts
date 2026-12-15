@@ -27,7 +27,7 @@ const SUGGESTED: Record<string, string> = {
 const NO_LOCATION = 'Location: none. No anchor, no shares, no markers.'
 // The save's tile (qa-automation.md, QA save files: hgss.qa-route32).
 const SAVE_TILE = [36, 474, 294]
-// BattleOrchestratorEvent, at every wild battle's start.
+// HgssBattleOrchestratorEvent, at every wild battle's start.
 const ENCOUNTER = /, isShiny: (True|False)\s*$/
 
 type FixtureRow = { Name: string; Amount: unknown; FormCode: string; RequireSpecificForm: boolean }

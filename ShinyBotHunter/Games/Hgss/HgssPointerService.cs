@@ -1,7 +1,6 @@
 ﻿using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Service.Pointers
+namespace ShinyBotHunter.Games.Hgss
 {
     // Roots (absolute addresses) are revision-dependent; offsets are revision-independent.
     public class HgssPointerService : IPointerService

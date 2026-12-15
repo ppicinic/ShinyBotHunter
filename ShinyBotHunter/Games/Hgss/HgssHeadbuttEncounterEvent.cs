@@ -1,11 +1,10 @@
-using ShinyBotHunter.Games;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Holds no state between cycles; the return macros are cached on GameState.EncounterMacros.
-    public class HeadbuttEncounterEvent : AbstractBotEvent<bool>
+    public class HgssHeadbuttEncounterEvent : AbstractBotEvent<bool>
     {
         // A script has to start within 3 s of the A.
         private static readonly TimeSpan PressConfirm = TimeSpan.FromSeconds(1);
@@ -24,9 +23,9 @@ namespace ShinyBotHunter.BotEvents
 
         private readonly IBot bot;
         private readonly HgssPointerService addresses;
-        private readonly ILogger<HeadbuttEncounterEvent> logger;
+        private readonly ILogger<HgssHeadbuttEncounterEvent> logger;
 
-        public HeadbuttEncounterEvent(IBot bot, ILogger<HeadbuttEncounterEvent> logger)
+        public HgssHeadbuttEncounterEvent(IBot bot, ILogger<HgssHeadbuttEncounterEvent> logger)
         {
             this.bot = bot;
             this.addresses = (HgssPointerService)bot.Addresses;
@@ -83,7 +82,7 @@ namespace ShinyBotHunter.BotEvents
                     return Park(state, $"The thing in front of you is not a headbutt tree (script {started.Script}).", logger);
                 }
 
-                GameSnapshot end = await NavigatorEvent.PressThroughScriptAsync(game, addresses, counted, "the headbutt script", ScriptStale, logger, ct, LeftTheScript);
+                GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, counted, "the headbutt script", ScriptStale, logger, ct, LeftTheScript);
                 bool battle = end.Screen != GameScreen.FieldFree;
                 logger.LogInformation("[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}", started.Script, presses, battle ? "battle" : "nothing", returned);
                 if (battle)
