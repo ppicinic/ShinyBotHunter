@@ -1,13 +1,12 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class NavigatorEvent : AbstractBotEvent<GameState>
     {

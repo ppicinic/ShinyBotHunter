@@ -1,5 +1,5 @@
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 using System.IO.Compression;
 
 namespace ShinyBotHunter.Tests

@@ -2,6 +2,7 @@
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;

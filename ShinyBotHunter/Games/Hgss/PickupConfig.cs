@@ -1,6 +1,5 @@
-using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // The Pickup trip's measured values (docs/research/pickup.md), loaded at the decision so a fix needs no build.
     public class PickupConfig

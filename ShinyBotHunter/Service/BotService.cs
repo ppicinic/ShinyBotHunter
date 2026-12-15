@@ -7,6 +7,7 @@ using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
@@ -15,7 +16,6 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 
 namespace ShinyBotHunter.Service
 {

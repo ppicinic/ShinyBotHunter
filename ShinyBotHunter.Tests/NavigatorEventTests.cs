@@ -6,7 +6,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 using System.Threading.Channels;
 

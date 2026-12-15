@@ -1,11 +1,10 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // The step the in-game clock picks runs as one whole hunt over the shared GameState. Steps are told apart by
     // reference, one entry per step even when two steps have the same body.

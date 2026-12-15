@@ -1,13 +1,12 @@
 ﻿using Microsoft.Extensions.Options;
 using MongoDB.Driver;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class MultiShinyHunterEvent : AbstractBotEvent<List<StarterPokemonData>>
     {

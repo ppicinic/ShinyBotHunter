@@ -1,15 +1,14 @@
 ﻿using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class BattleOrchestratorEvent : AbstractBotEvent<GameState>
     {

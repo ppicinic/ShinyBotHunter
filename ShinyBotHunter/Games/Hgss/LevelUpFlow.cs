@@ -1,9 +1,8 @@
 ﻿using ShinyBotHunter.Discord;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class LevelUpFlow
     {

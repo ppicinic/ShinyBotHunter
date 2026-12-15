@@ -1,6 +1,7 @@
 using PKHeX.Core;
+using ShinyBotHunter.Milestones;
 
-namespace ShinyBotHunter.Milestones
+namespace ShinyBotHunter.Games.Hgss
 {
     // As FieldSystem_GenerateRegularEncounter (pokeheartgold src/field/encounter_check.c) picks and cancels.
     public static class HgssRates

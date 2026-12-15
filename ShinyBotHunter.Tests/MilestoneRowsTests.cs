@@ -2,6 +2,7 @@ using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;

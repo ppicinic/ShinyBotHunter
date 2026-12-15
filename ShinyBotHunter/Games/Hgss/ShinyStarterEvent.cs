@@ -1,11 +1,10 @@
-﻿using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games;
+﻿using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssShinyStarterEvent : AbstractBotEvent<PokemonData?>
     {

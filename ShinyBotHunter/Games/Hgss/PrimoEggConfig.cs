@@ -1,6 +1,5 @@
-using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     public class PrimoEggConfig
     {

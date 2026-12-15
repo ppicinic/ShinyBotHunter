@@ -1,4 +1,4 @@
-using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 

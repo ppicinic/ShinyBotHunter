@@ -1,8 +1,7 @@
-using ShinyBotHunter.Games;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Pathfinding;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Holds no state between cycles; the return macros are cached on GameState.EncounterMacros.
     public class HeadbuttEncounterEvent : AbstractBotEvent<bool>

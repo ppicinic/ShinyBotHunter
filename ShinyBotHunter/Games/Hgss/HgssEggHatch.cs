@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Paces until the game starts the hatch script, then answers it from memory; every press is confirmed by the next
     // read (docs/research/primo-slugma-egg.md, "Counting to the hatch", "The hatch").

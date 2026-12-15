@@ -1,10 +1,9 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service.Pointers;
 using System.Diagnostics;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.Games.Hgss
 {
     // Every press is confirmed by the next snapshot on app.state, partyMonIndex or the printer; nothing is retried.
     public class PickupTakeEvent : AbstractBotEvent<bool>
