@@ -105,6 +105,7 @@ In merge order. "Par" marks a task that may run beside the one above it.
 | T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Four comment lines, by the owner's ruling | #1109 |
 | T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file | #1057 |
 | T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs, and the folder-cycle measure printed a second time in `Measures_ArePrinted` with `Games/<flavor>` as its own folder | #1110 |
+| T22 | 4.2: `PollIntervalMs` to `Games/GameStateWait.cs` (the move map's poll interval row, on the owner's allowance of one comment line) | L2 | none | Five files; R17 `GameStateWait.cs` up by one, sum 2,797 | #1112 |
 
 About 27 PRs; #1086 (#1059, the label comments) ran between moves and is not a task. T1 to T6 are small and run at most two at a time, where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one coder and one build at a time.
 
