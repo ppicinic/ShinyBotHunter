@@ -1,12 +1,10 @@
-﻿using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Discord;
+﻿using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents.StarterHunt
@@ -367,9 +365,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             // The dashboard refetches its actions only when a state push arrives; without one the Resume button stays
             // hidden until the user switches tabs.
-            var botService = provider.GetRequiredService<BotService>();
-            var hub = provider.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<ElectronHub, IElectronClient>>();
-            _ = hub.Clients.All.ReceiveDashboardState(botService.GetBotDashboardState());
+            _ = shared.RefreshDashboard!();
         }
 
         // Throws an ArgumentException with Start's refusal; the box's game and starter are already checked present.

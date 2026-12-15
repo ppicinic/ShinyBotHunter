@@ -91,7 +91,6 @@ R19 legacy BotService -> StaticLocation
 R19 legacy BotService -> TrainType
 R19 legacy BotService -> TreeChoice
 R19 legacy BotService -> TreeOption
-R19 legacy ChainedOrchestratorEvent -> BotService
 R19 legacy DevController -> LocationInfo
 R19 legacy DevController -> LocationService
 R19 legacy DevController -> MacroRecordResult
@@ -112,13 +111,10 @@ R19 legacy EventRegistry -> GameFilter
 R19 legacy GameFilter -> GameFlavor
 R19 legacy GameFilter -> RevisionSupport
 R19 legacy GameFilter -> RomInfo
-R19 legacy GameState -> BotService
 R19 legacy HgssBattleOrchestratorEvent -> ApplicationSettings
 R19 legacy HgssCreateSaveEvent -> ApplicationSettings
-R19 legacy HgssPlanEvent -> BotService
 R19 legacy HgssPrimoEggEvent -> BotService
 R19 legacy HgssStaticEncounterEvent -> BotService
-R19 legacy HgssTogepiEggEvent -> BotService
 R19 legacy IElectronClient -> EmulatorState
 R19 legacy LocationService -> ApplicationSettings
 R19 legacy LocationService -> Direction
@@ -134,8 +130,6 @@ R19 legacy MacroRecordingService -> RecordedInputRun
 R19 legacy MacroRecordingService -> RecordedMacroEncoder
 R19 legacy MongoDbConnection -> ApplicationSettings
 R19 legacy MultiShinyHunterEvent -> ApplicationSettings
-R19 legacy MultiStarterHuntEvent -> BotService
-R19 legacy OrchestratorEvent -> BotService
 R19 legacy PhaseMetadataController -> BotService
 R19 legacy PhaseMetadataController -> Condition
 R19 legacy PhaseMetadataController -> ConditionType
