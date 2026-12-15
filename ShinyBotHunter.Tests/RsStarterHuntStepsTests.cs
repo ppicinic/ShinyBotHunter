@@ -75,7 +75,7 @@ namespace ShinyBotHunter.Tests
                 },
             };
 
-            var (matched, _) = await RsStarterHuntSteps.TryUntilSavedAsync(bot, file, 0, TimeSpan.FromSeconds(10), CancellationToken.None);
+            var (matched, _) = await Gen3SaveFile.TryUntilSavedAsync(bot, file, 0, TimeSpan.FromSeconds(10), CancellationToken.None);
 
             Assert.True(matched);
             Assert.Equal(2, flushes);
@@ -87,7 +87,7 @@ namespace ShinyBotHunter.Tests
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var bot = new FakeBot(Task.CompletedTask);
 
-            var (matched, last) = await RsStarterHuntSteps.TryUntilSavedAsync(bot, file, 3, TimeSpan.FromMilliseconds(100), CancellationToken.None);
+            var (matched, last) = await Gen3SaveFile.TryUntilSavedAsync(bot, file, 3, TimeSpan.FromMilliseconds(100), CancellationToken.None);
 
             Assert.False(matched);
             Assert.Contains("block 0x0000 [2,", last);

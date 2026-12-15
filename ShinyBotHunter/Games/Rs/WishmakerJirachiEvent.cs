@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Emulators.Dolphin;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
@@ -492,10 +493,9 @@ namespace ShinyBotHunter.Games.Rs
         internal static (string HuntSave, string ResultSave, string HuntRom, string ResultRom) PathsFor(
             string romDirectory, string bizHawkDirectory, string gameName, string extension)
         {
-            string saveRam = Path.Combine(bizHawkDirectory, "GBA", "SaveRAM");
             return (
-                Path.Combine(saveRam, $"{gameName}.SaveRAM"),
-                Path.Combine(saveRam, $"{gameName}{ResultSuffix}.SaveRAM"),
+                GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, gameName),
+                GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, gameName + ResultSuffix),
                 $"{romDirectory}{gameName}{extension}",
                 $"{romDirectory}{gameName}{ResultSuffix}{extension}");
         }

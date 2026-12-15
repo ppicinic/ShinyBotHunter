@@ -1,5 +1,4 @@
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents.StarterHunt
@@ -122,19 +121,9 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             logger.LogInformation("[StarterHunt] {Recording}: save created on {GameName}.", entry.RecordingName, context.GameName);
         }
 
-        private string SaveRamDirectory
-            => Path.Combine(bizHawkDirectory, BizHawkSystemFolder(context.ConsoleType), "SaveRAM");
+        private string SaveRamDirectory => GameContext.SaveRamDirectory(bizHawkDirectory, context.ConsoleType);
 
-        // BizHawk's own per-system folder names under its install (GBA, NDS), not ours: DS is "NDS" there.
-        private static string BizHawkSystemFolder(ConsoleType console) => console switch
-        {
-            ConsoleType.GBA => "GBA",
-            ConsoleType.DS => "NDS",
-            _ => throw new InvalidOperationException($"No BizHawk folder known for console {console}.")
-        };
-
-        // The fork names SaveRAM after the ROM file, so the path is derived, not discovered.
-        public string SaveRamFile => Path.Combine(SaveRamDirectory, $"{context.GameName}.SaveRAM");
+        public string SaveRamFile => GameContext.SaveRamFile(bizHawkDirectory, context.ConsoleType, context.GameName);
 
         // Saves sharing a trainer agree on which PIDs are shiny whatever the game, so every save on this console the
         // reader can read is compared (DPPt read each other's); an HGSS save in the same folder reads as none.
