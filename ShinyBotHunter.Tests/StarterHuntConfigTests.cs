@@ -101,7 +101,7 @@ namespace ShinyBotHunter.Tests
             StarterHuntConfig config = new()
             {
                 StarterMacros = { ["Treecko"] = "SelectStarterTreecko" },
-                PartyRetryFrames = 0,
+                StarterReadTimeoutMs = 0,
             };
 
             Assert.Throws<InvalidOperationException>(() => config.Validate());
@@ -129,7 +129,7 @@ namespace ShinyBotHunter.Tests
             HashSet<string> keys = TopLevelKeys(StarterHuntConfig.PathFor(flavor));
 
             Assert.Subset(rsKeys, keys);
-            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "PartyRetryFrames", "LogBattleStateProbe" })
+            foreach (string dropped in new[] { "CreateSaveMacro", "BattleAdvanceMacro", "LogBattleStateProbe" })
             {
                 Assert.DoesNotContain(dropped, keys);
             }

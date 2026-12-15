@@ -42,7 +42,6 @@
   // How long to keep trying to read the starter once it is out. A budget for the game to settle,
   // not an expected wait.
   "StarterReadTimeoutMs": 20000,
-  "StarterReadPollIntervalMs": 500,
 
   // Start-menu entry id for SAVE. The bot reads the menu's live entries and moves the cursor to this
   // one, since the menu gains POKéMON after the first battle.

@@ -25,7 +25,6 @@ namespace ShinyBotHunter.Games
 
         public Dictionary<string, string> StarterMacros { get; set; } = new();
 
-        public int PartyRetryFrames { get; set; } = 120;
         public int BattleWaitTimeoutMs { get; set; } = 30000;
         public int BattlePollIntervalMs { get; set; } = 250;
         // A budget, not an expected wait: several emulators starting together take longer than one.
@@ -42,8 +41,6 @@ namespace ShinyBotHunter.Games
 
         // A budget for the game to settle, not an expected wait: the battle flag turns on before the starter is out.
         public int StarterReadTimeoutMs { get; set; } = 20000;
-
-        public int StarterReadPollIntervalMs { get; set; } = 500;
 
         public int SaveMenuActionId { get; set; } = 5;
 
@@ -90,7 +87,6 @@ namespace ShinyBotHunter.Games
                     throw new InvalidOperationException($"{path}: {name} must be greater than zero (was {value}).");
             }
 
-            Positive(PartyRetryFrames, nameof(PartyRetryFrames));
             Positive(BattleWaitTimeoutMs, nameof(BattleWaitTimeoutMs));
             Positive(BattlePollIntervalMs, nameof(BattlePollIntervalMs));
             Positive(LaunchReadyTimeoutMs, nameof(LaunchReadyTimeoutMs));
@@ -101,13 +97,6 @@ namespace ShinyBotHunter.Games
                 throw new InvalidOperationException($"{path}: SaveTrainerIdRetries cannot be negative.");
             }
             Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
-            Positive(StarterReadPollIntervalMs, nameof(StarterReadPollIntervalMs));
-            if (StarterReadPollIntervalMs > StarterReadTimeoutMs)
-            {
-                throw new InvalidOperationException(
-                    $"{path}: StarterReadPollIntervalMs ({StarterReadPollIntervalMs}) exceeds " +
-                    $"StarterReadTimeoutMs ({StarterReadTimeoutMs}), so the starter would be read once at most.");
-            }
 
             if (BattlePollIntervalMs > BattleWaitTimeoutMs)
             {
