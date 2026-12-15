@@ -13,14 +13,6 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssBattleOrchestratorEvent : AbstractBotEvent<GameState>
     {
-        internal static readonly Dictionary<int, string> MoveShorthands = new Dictionary<int, string>()
-        {
-            { 0, "MoveOne" },
-            { 1, "MoveTwo" },
-            { 2, "MoveThree" },
-            { 3, "MoveFour" },
-        };
-
         private static readonly Dictionary<int, string> SwitchSlotMacros = new Dictionary<int, string>()
         {
             { 1, "SwitchToPartySlotOne" },
@@ -256,7 +248,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             else
             {
-                string moveStr = MoveShorthands[move];
+                string moveStr = LevelUpFlow.MoveShorthands[move];
                 int presses = 0;
                 Func<Task> press = async () =>
                 {

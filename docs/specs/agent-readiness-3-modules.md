@@ -229,3 +229,4 @@ Nothing yet. Each task's PR lists its own.
 - 2026-12-15: the plan session approved the reinstated version; T13's three-column plan, T14's one task with two bans, and Headbutt's list going to the owner at T13's planning written in.
 - 2026-12-15: QA harness notes from Phase 4's pass added (a stopped run's staged files are recorded; ask when a refusal names the owner; stop by id).
 - 2026-12-15: T1 (#1115): StarterHuntConfig.PartyRetryFrames and StarterReadPollIntervalMs deleted with their validation and their keys in the Rs, Dp and Pt starter hunt files; an older file that still has them loads, and the keys are ignored.
+- 2026-12-15: T2 (#1116): MoveShorthands moves into LevelUpFlow; the HgssBattleOrchestratorEvent/LevelUpFlow type cycle is gone, measures row 10 is 1 (the Games/ root's).
