@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 4: Layout Moves and One Dependency Direction
 
-Status: In progress: all tasks merged; tip QA passed (17 of 17); the plan session's feature review and the owner's merge are pending
+Status: Implemented. All tasks merged; tip QA passed (17 of 17); the plan session's feature review said yes at `0f99bb82`; the owner said to merge to `main` on 2026-12-15
 Last updated: 2026-12-14
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 4, "Source layout", "How we will know it worked"), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Deferred to Phase 4 by R19"), [Phase 1 feature doc](agent-readiness-1-checks.md) (baseline mechanics), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
