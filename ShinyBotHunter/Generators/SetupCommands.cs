@@ -21,7 +21,7 @@ namespace ShinyBotHunter.Generators
                 case "--parsepokeapi":
                     var config = new ConfigurationBuilder()
                         .AddJsonFile("appsettings.json", optional: false)
-                        .AddUserSecrets<Startup>()
+                        .AddUserSecrets(typeof(SetupCommands).Assembly)
                         .Build();
                     var settings = config.GetSection("ApplicationSettings").Get<ApplicationSettings>()!;
                     var parser = new PokeApiParser(Options.Create(settings));
