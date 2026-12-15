@@ -171,7 +171,7 @@ async function parkWithMenuOpen(card: Locator, before: Read, pid: number): Promi
   const log = backendLog()
   const entry = backendEntries().find((e) => stop.test(e.Message))!
   step(`the stop, logged: ${entry.LogLevel} ${entry.Category} / ${entry.Message}`)
-  expect([entry.LogLevel, entry.Category], 'the stop is a warning of the orchestrator').toEqual(['Warning', 'ShinyBotHunter.BotEvents.OrchestratorEvent'])
+  expect([entry.LogLevel, entry.Category], 'the stop is a warning of the orchestrator').toEqual(['Warning', 'ShinyBotHunter.BotEvents.WildEncounter.OrchestratorEvent'])
   expect(log.filter((l) => FOUND_POKEMON.test(l))[found], 'the catch check\'s line before the stop').toMatch(/Found pokemon: True/)
   await expect.poll(async () => (await dashboardState())?.eventState, { message: 'parked in Waiting after the stop', timeout: 30_000, intervals: [1000] })
     .toBe('Waiting')

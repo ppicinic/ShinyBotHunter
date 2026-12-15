@@ -9,7 +9,7 @@ BizHawkReaderWriterLock.cs 4
 BonusDisc.cs 13
 BonusDiscTests.cs 3
 Bot.cs 4
-BotDtos.cs 12
+BotDtos.cs 9
 BotEventRunner.cs 9
 BotService.cs 56
 BotServiceConcurrencyTests.cs 6
@@ -111,6 +111,7 @@ MilestonePickerTests.cs 8
 MilestoneRows.cs 6
 MilestoneRowsTests.cs 18
 MultiStarterHuntEvent.cs 25
+NewEventArguments.cs 3
 OrchestratorEvent.cs 36
 OrchestratorEventTests.cs 31
 PartyReadOptions.cs 3

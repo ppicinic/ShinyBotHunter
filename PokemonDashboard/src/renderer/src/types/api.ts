@@ -394,7 +394,7 @@ export interface LocationInfo {
 
 // ============================================================
 // Bot control types (fetched from REST API GET /api/getTopLevelActions)
-// Matches C# EventArgumentOptions / NewEventArguments in BotService.cs
+// Matches C# EventArgumentOptions (BotDtos.cs) / NewEventArguments (NewEventArguments.cs)
 // Note: the API returns an array of EventArgumentOptions
 // ============================================================
 
@@ -445,7 +445,7 @@ export interface GameFilter {
   testedOnly: boolean
 }
 
-// Matches C# NewEventLegArguments in BotService.cs -- one leg of a chained action.
+// Matches C# NewEventLegArguments in NewEventArguments.cs -- one leg of a chained action.
 export interface NewEventLegArguments {
   phaseName?: string
   targetType?: string
@@ -496,7 +496,7 @@ export type GoalPreset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusiv
 
 // ============================================================
 // Saved plans: GET /api/plans/steps, GET /api/plans/{game}, and GET, PUT, DELETE and POST .../rename?to= on /api/plans/{game}/{name}
-// Matches C# PlanStep and Plan (Milestones/HuntPlan.cs)
+// Matches C# PlanStep and Plan (BotEvents/Plans/HuntPlan.cs)
 // ============================================================
 
 // The SlotCondition values a rule uses: morning 4 to 10, day 10 to 20, night 20 to 4.

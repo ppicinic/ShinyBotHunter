@@ -501,9 +501,9 @@ ShinyBotHunter/
     WildEncounter/   OrchestratorEvent  ChainedOrchestratorEvent  SpinEncounterEvent  RunEncounterEvent
     StarterHunt/     MultiStarterHuntEvent  StarterHuntEvent  StarterSaveFiles
                      StarterHuntGameState  StarterHuntStateStore
-    Plans/           Plan  MongoHuntPlanDao  plan validation
+    Plans/           Plan  MongoHuntPlanDao
   BotControl/    BotService  BotEventRunner  EmulatorSlotRegistry  EventRegistry  EventRegistration
-                 action schema  LocationService  MacroRecordingService
+                 action schema  plan validation  LocationService  MacroRecordingService
   Controllers/
   Generators/    PokeApiParser  Maps/  Milestones/  SetupCommands
 ```
@@ -536,7 +536,7 @@ ShinyBotHunter/
 | 4.5 | `Service/DpptSaveFile.cs` | `Games/Dppt/` |
 | 4.6 | `BotEvents/OrchestratorEvent.cs`, `ChainedOrchestratorEvent.cs`, `SpinEncounterEvent.cs`, `RunEncounterEvent.cs` | `BotEvents/WildEncounter/` |
 | 4.6 | `BotEvents/MultiStarterHuntEvent.cs`, `StarterHuntEvent.cs`, `StarterSaveFiles.cs`, `StarterHuntGameState.cs`, `Service/StarterHuntStateStore.cs` | `BotEvents/StarterHunt/` |
-| 4.6 | `Milestones/HuntPlan.cs`, `Persistence/MongoDb/MongoHuntPlanDao.cs`, the plan validation in `PhaseMetadataController.cs:380-459` | `BotEvents/Plans/` |
+| 4.6 | `Milestones/HuntPlan.cs`, `Persistence/MongoDb/MongoHuntPlanDao.cs` | `BotEvents/Plans/` |
 | 4.6 | `BotEvents/Factories/EncounterParams.cs`, the request records out of `BotDtos.cs` (`NewEventArguments`, `NewEventLegArguments`) | `BotEvents/` |
 | 4.7 | `Service/BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, the action schema left in `BotDtos.cs`, `Games/EventRegistry.cs`, `Games/EventRegistration.cs` | `BotControl/` |
 | 4.7 | The view records out of `BotDtos.cs` (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) | `Dashboard/` |
@@ -557,7 +557,7 @@ Moves alone leave 25 backward references in 14 files (graph result on the target
 | U7 | `GameState.BotService` becomes a refresh callback, which `BotEventRunner` already takes. `BotService.PartyFull` and `StaticEncounterRefusalAsync` move to the egg and static events that use them. `MultiStarterHuntEvent` stops resolving `BotService` from the service provider | Events using `BotService` (8) | About 10 files |
 | U8 | `PressConfirmedAsync` moves from `RsBattleEvent` to `Games/GameStateWait.cs`; `NavigatorEvent.FinishReturn` moves to the shared wild loop | `Games/Dppt` using `Games/Rs`, `Games/Rs` using `Games/Hgss` | 2 methods |
 | U9 | Already task 3.1: the flavor questions `OrchestratorEvent`, `RunEncounterEvent` and `PokemonStateReader` ask by naming flavor types go onto the flavor's reader or profile | Shared code using flavor folders (7) | In 3.1 |
-| U10 | Controller logic that belongs lower moves with its feature: the plan-name patch in `BotController.cs:56-62` to `BotService`; `LocationRows` and the tree validation in `PhaseMetadataController` to `Milestones/` | None; it keeps controllers thin once the folders exist | About 150 lines moved |
+| U10 | Controller logic that belongs lower moves with its feature: the plan-name patch in `BotController.cs:56-62` to `BotService`; `LocationRows` and the tree validation in `PhaseMetadataController` to `Milestones/`; the plan validation (`StepSchema`, `StepJson`, `PlanError`, `StepError`, `PhaseMetadataController.cs:308-394`) to `BotControl/`, beside the event registry and the action schema it reads | None; it keeps controllers thin once the folders exist | About 150 lines moved |
 
 ### How it is enforced
 
@@ -585,7 +585,7 @@ What must not change, and why it will not:
 | Postgres schema | No. Table, key and index names are explicit. `Persistence/PostgreSQL/` and `Migrations/` do not move, so the entity name written in the EF snapshot stays true and `/version-bump` sees no migration change |
 | Routes, the SignalR hub path, config section, JSON names | No. All are literals or member names |
 | Data folder paths | No. All 14 path literals are relative to the working folder, not to the code file. `Macro/Configs/` stays where it is |
-| Log categories | Yes, in log text only. Nothing filters or parses on them |
+| Log categories | Yes. A category is the type's full name, so a move changes it. Two QA specs assert the category of the wild loop's save-stop warning (`hgss-wild-catch-resume`, `rs-wild-catch-resume`), and two guide pages quote it; the PR that moves `OrchestratorEvent` updates them (T12). Nothing else filters or parses on them |
 
 Check after each move PR: `dotnet ef migrations has-pending-model-changes` reports none.
 
@@ -710,3 +710,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-14: Phase 4 T9f planning: the view-record split out of `BotDtos.cs` (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) moves from task 4.3 to 4.7, by the plan session's ruling. In 4.3 it would have turned two existing references into ranked backward lines, `EmulatorState -> EventState` (Dashboard to BotEvents) and `EventRegistration -> EmulatorState` (Games to Dashboard). They would have been backward only between T9f and T10 (which moves `EventState` to `Games/`) and T14 (which moves `EventRegistration` to `BotControl/`). In 4.7 both point forward. The target tree is unchanged.
 - 2026-12-14: Phase 4 T10 planning: U6 moves from task 4.4 to directly after 4.6, agreed by the plan session. Before 4.6 the move adds a pair by a code change (`MultiStarterHuntEvent -> NewEventLegArguments`), and 4.4 does not need it: U4 removed the `PhaseTarget` half, and `NewEventLegArguments` stays in `Service/` until 4.6.
 - 2026-12-14: Phase 4, #1059: row 2.9 records the owner's 2026-12-14 ruling on data labels; the labels on three lookup tables removed, R17 sum 2,796, so the 2.9 measure (at most 3,682) is met.
+- 2026-12-14: Phase 4 T12 (#1088), by the plan session's ruling: the plan validation (`StepSchema`, `StepJson`, `PlanError`, `StepError`) goes to `BotControl/` in 4.10 (U10), not to `BotEvents/Plans/` in 4.6, because it reads the event registry and the action schema, which rank above `Plans/`; the target tree, move-map row 4.6 and U10 say so. The "Log categories" row corrected: two QA specs and two guide pages pin the wild loop's category, updated by T12.
