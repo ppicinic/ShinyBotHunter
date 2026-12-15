@@ -51,7 +51,7 @@ GameProfile.cs 14
 GameProfileTests.cs 8
 GameSnapshot.cs 4
 GameState.cs 11
-GameStateWait.cs 9
+GameStateWait.cs 10
 GameStateWaitTests.cs 5
 Gen3PokemonParser.cs 144
 Gen3PokemonParserTests.cs 23
