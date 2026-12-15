@@ -15,8 +15,5 @@
 
   // Macros are looked up by name in Macro/Configs/HGSS.
   "softResetMacro": "SoftReset",
-  "continueMacro": "ContinueGameWithRandom",
-
-  // How long the day care step counter while pacing, or a hatch wait, may see nothing change.
-  "hatchStaleMs": 30000
+  "continueMacro": "ContinueGameWithRandom"
 }

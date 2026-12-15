@@ -56,7 +56,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 | The milestone the hatched Pokémon are filed under. The hunt does not check the milestone's list: any shiny Slugma ends it. A milestone made at one of the other static places is refused. | Milestone |
 | Which of the four static encounters to hunt: `Slugma (Primo's egg)` for this one. | Static Encounter |
 
-Primo's tile comes from the game data that comes with the bot. Where the walk ends, the pacing line and the timings are in a file that comes with the bot. They are not settings for you to change.
+Primo's tile comes from the game data that comes with the bot. Where the walk ends and the pacing line are in a file that comes with the bot. They are not settings for you to change.
 
 ## What happens in each attempt?
 
