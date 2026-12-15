@@ -487,9 +487,11 @@ Three points that are not obvious from the table:
 
 ### Target tree
 
+As built on the Phase 4 tip (T21). A lowercase entry stands for several files.
+
 ```
 ShinyBotHunter/
-  Startup.cs  Program.cs  ApplicationSettings.cs
+  Startup.cs  Program.cs  ApplicationSettings.cs  FileLoggerProvider.cs
   GameIdentity/  GameFlavor  ConsoleType  RomInfo  RomInfoService
   Pokemon/       PokemonData  PersistPokemonData  IPokemonParser  IBattlePokemonParser
                  BattlePokemon  PokemonState  LegalityService  nature names
@@ -497,7 +499,8 @@ ShinyBotHunter/
   Emulators/     BizHawk clients and launcher  GameContext  Dolphin/
   Persistence/   MongoDb/  PostgreSQL/  AppearanceFile  SubscriptionsFile
                  PokemonPersistenceService  dashboard config documents
-  Pokedex/       PokemonMetadata  MongoDbMetadataDao  PokemonMetadataService  SmogonDamageService
+                 GamePhase  INotify  BackgroundLoop  CountRows  IEncounterDao
+  Pokedex/       PokemonMetadata  PokemonFormMetadata  MongoDbMetadataDao  PokemonMetadataService  SmogonDamageService
   Discord/       DiscordBotService  ShinyAlertService  Interactions/
   Pathfinding/   MapService  PathfindingService  RouteSearch  GraphService  Direction  tile constants
   Milestones/    Milestone  MilestoneFile  HeadbuttTrees  Backfill  RateInputs
@@ -506,14 +509,14 @@ ShinyBotHunter/
                  IGameStateReader  IOverworldReader  IPointerService  GameSnapshot  GameScreen
                  GameStateWait  PokemonStateReader  BattleOutcome
                  GameState  IBotEvent  EventState  ITarget  IStarterHuntSteps
-                 StarterHuntEntry  StarterHuntConfig  Gen 4 parsers
+                 StarterHuntEntry  StarterHuntConfig  Gen 4 parsers  Overworld  EventConfigFile
     Hgss/        pointer table, readers, rates, profile, easy-chat input, Primo password
                  battle, level-up, navigator, headbutt, Pickup, plan, static, egg and legacy starter events
     Rs/          pointer table, readers, rates, profile, save file, start menu, Gen 3 parser
                  battle, navigator, Pickup and Wishmaker events
     Dppt/        pointer table, reader, profile, save file, new game, starter steps
-  Dashboard/     ElectronHub  IElectronClient  AdminService  NotificationService  PickupTally
-  BotEvents/     AbstractBotEvent  BattleReadiness  EncounterParams  request records
+  Dashboard/     ElectronHub  IElectronClient  AdminService  NotificationService  PickupTally  ViewRecords
+  BotEvents/     AbstractBotEvent  BattleReadiness  EncounterParams  NewEventArguments (request records)
                  Target/ (ShinyTarget, NoTarget, PhaseTarget)
     WildEncounter/   OrchestratorEvent  ChainedOrchestratorEvent  SpinEncounterEvent  RunEncounterEvent
     StarterHunt/     MultiStarterHuntEvent  StarterHuntEvent  StarterSaveFiles
@@ -525,7 +528,7 @@ ShinyBotHunter/
   Generators/    PokeApiParser  Maps/  Milestones/  SetupCommands
 ```
 
-93 of the 190 backend files change folder. The data folders (`Configs/Events/`, `Macro/Configs/`, `Phases/`, `Data/`) do not move.
+93 of the 190 backend files change folder. The data folders (`Configs/Events/`, `Macro/Configs/`, `Phases/`, `Data/`) do not move; `Migrations/` (EF, excluded from the checker) and `Properties/` (`launchSettings.json`) stay at the project root and hold no ranked code.
 
 ### Move map
 
@@ -558,6 +561,8 @@ ShinyBotHunter/
 | 4.7 | `Service/BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, the action schema left in `BotDtos.cs`, `Games/EventRegistry.cs`, `Games/EventRegistration.cs` | `BotControl/` |
 | 4.7 | The view records out of `BotDtos.cs` (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) | `Dashboard/` |
 | 4.8 | `Scripts/PokeApiParser.cs`, `Scripts/Maps/*`, `Scripts/Milestones/*`, `Tools/SetupCommands.cs`, `Pathfinding/CustomLoadZoneMappings.cs` | `Generators/` |
+
+As built: U3 was done in 4.8 (T8). The view records moved in 4.7 (T14). `CustomLoadZoneMappings` is in `Generators/Maps/`. The poll interval did not move: `Constant.PollIntervalMs` is still in `Pathfinding/Constants.cs`, and T7 split off only the nature names, onto `PokemonData`.
 
 ### Code changes the order needs
 
