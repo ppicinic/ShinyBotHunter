@@ -132,7 +132,7 @@ Tip pass, on QA copies only, when the owner is not in a match:
 | `hgss-milestone-complete` | `IsPhaseComplete` and `FindMilestone` on `MilestoneRows` (T4) |
 | `hgss-pickup-take`, `rs-pickup-take` | The Pickup events after their move and the HGSS rename |
 
-Emulator runs happen only when the owner is not in a match.
+Emulator runs happen only when the owner is not in a match. The check for a running match is made before every scenario, never only between groups of scenarios, for this pass, Phase 3 and the full regression: on 2026-12-14 a group-level check let two scenarios run into a match that began mid-group, and the owner stopped the pass. The six scenarios not run then wait for his word.
 
 Gaps, not runs; argued again at the full regression:
 
@@ -200,3 +200,4 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 - 2026-12-14: T19 (#1094): the HGSS intro gate's four addresses (`MainOverlayManager`, `OverlayExecOffset`, `IntroMovieMain`, `IntroSkipAllowedOffset`) moved from `private const`s in `HgssStaticStart.cs` to `HgssPointerService` members after `SummaryShown`, values unchanged, one provenance line each (static-encounter-milestones 7a), by the owner's ruling "allow the four lines, count can rise". `WaitForIntroAsync` reads the same addresses in the same order with the same deadline and poll; `IPointerService` unchanged. R17 `HgssPointerService.cs` 137 to 141, sum 2,792 to 2,796; dependency baselines and `warning-baseline.json` unchanged.
 - 2026-12-14: T21 (#1106, PR #1110): all tasks merged. The measures on the tip are in the plan beside the numbers before Phase 4, with the folder cycle also printed with `Games/<flavor>` as its own folder (5 of 18, 3 pairs; its backward references are exactly `R11.txt`'s seven). Requirement status and evidence, each task's PR, the tip pass with `hgss-plan-refusals`, the gap list and the close-out of conditions (a) to (f) written in; L0 and T0 say test, not script. Tip QA and the feature review are pending.
 - 2026-12-15: T22 (#1111): `PollIntervalMs` moved from `Pathfinding/Constants.cs` to the top of `GameStateWait`, value 33 and its comment line unchanged, by the owner's ruling "Sure one line is ok."; its four uses follow and the unused `ShinyBotHunter.Pathfinding` using in `GameStateWait.cs` is deleted. R17 `GameStateWait.cs` 9 to 10, sum 2,796 to 2,797; dependency baselines and `warning-baseline.json` unchanged.
+- 2026-12-15: QA: the match check is made before every scenario (the 2026-12-14 pass was stopped by the owner after a group-level check ran two scenarios into a match); 11 of 17 scenarios passed on `a21577d2`, six wait for his word.
