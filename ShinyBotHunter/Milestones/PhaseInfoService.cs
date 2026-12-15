@@ -1,8 +1,6 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence;
 using System.Text.Json;
 using ShinyBotHunter.Pokedex;
@@ -24,19 +22,19 @@ namespace ShinyBotHunter.Milestones
         // requests, only under phasesLock. Memory only: empty after a restart.
         private readonly Dictionary<string, (RateInputs Inputs, bool Live)> rates = new();
         // Set once in the constructor; thread-safe for concurrent use.
-        private IMongoCollection<PhaseInfo> phaseInfoCollection;
+        private readonly PhaseInfoStore store;
 
-        public PhaseInfoService(PokemonMetadataService metadataService, MongoDbConnection mongoDbConnection)
+        public PhaseInfoService(PokemonMetadataService metadataService, PhaseInfoStore store)
         {
             this.metadataService = metadataService;
-            phaseInfoCollection = mongoDbConnection.GetDatabase().GetCollection<PhaseInfo>("PhaseInfos");
+            this.store = store;
         }
 
         public async Task InitAsync()
         {
             IEnumerable<string> files = Directory.EnumerateFiles("./Phases/", "*.*", SearchOption.AllDirectories);
             List<PhaseInfo> phaseInfosToAdd = new List<PhaseInfo>();
-            var phaseInfosDb = await phaseInfoCollection.Find(Builders<PhaseInfo>.Filter.Empty).ToListAsync();
+            var phaseInfosDb = await store.LoadAllAsync();
             foreach (var file in files)
             {
                 string json = File.ReadAllText(file);
@@ -50,9 +48,9 @@ namespace ShinyBotHunter.Milestones
             }
             if (phaseInfosToAdd.Count() > 0)
             {
-                await phaseInfoCollection.InsertManyAsync(phaseInfosToAdd);
+                await store.InsertManyAsync(phaseInfosToAdd);
             }
-            phaseInfosDb = await phaseInfoCollection.Find(Builders<PhaseInfo>.Filter.Empty).ToListAsync();
+            phaseInfosDb = await store.LoadAllAsync();
             foreach (var phaseInfo in phaseInfosDb)
             {
                 
@@ -71,9 +69,7 @@ namespace ShinyBotHunter.Milestones
 
         public async Task<PhaseInfo> AddOrUpdatePhaseInfoAsync(PhaseInfo phaseInfo)
         {
-            var builder = Builders<PhaseInfo>.Filter;
-            var filter = builder.Eq(x => x.Name, phaseInfo.Name) & builder.Eq(x => x.GameName, phaseInfo.GameName);
-            var phaseInfosDb = await phaseInfoCollection.Find(filter).FirstOrDefaultAsync();
+            var phaseInfosDb = await store.FindAsync(phaseInfo.GameName, phaseInfo.Name);
             // Only the anchor and tree routes write the anchor and the trees, so a Save keeps the stored ones and a new
             // milestone has neither.
             phaseInfo.Anchor = phaseInfosDb?.Anchor;
@@ -81,12 +77,12 @@ namespace ShinyBotHunter.Milestones
             if (phaseInfosDb is null)
             {
                 phaseInfo.Id = Guid.NewGuid();
-                await phaseInfoCollection.InsertOneAsync(phaseInfo);
+                await store.InsertAsync(phaseInfo);
             }
             else
             {
                 phaseInfo.Id = phaseInfosDb.Id;
-                await phaseInfoCollection.ReplaceOneAsync(Builders<PhaseInfo>.Filter.Eq(x => x.Id, phaseInfo.Id), phaseInfo);
+                await store.ReplaceAsync(phaseInfo);
             }
             Normalize(phaseInfo, metadataService);
             lock (phasesLock)
@@ -126,10 +122,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return false;
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            var update = Builders<PhaseInfo>.Update.Set(x => x.Location, location);
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                KeptTrees(phase, location) is null ? update.Unset(x => x.Trees) : update);
+            await store.SetLocationAsync(game.ToString(), name, location, dropTrees: KeptTrees(phase, location) is null);
             lock (phasesLock)
             {
                 // Re-read under the lock, so a save that landed during the write keeps its rows.
@@ -146,9 +139,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return false;
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                anchor is null ? Builders<PhaseInfo>.Update.Unset(x => x.Anchor) : Builders<PhaseInfo>.Update.Set(x => x.Anchor, anchor));
+            await store.SetAnchorAsync(game.ToString(), name, anchor);
             lock (phasesLock)
             {
                 // Re-read under the lock, as SetLocationAsync does.
@@ -169,9 +160,7 @@ namespace ShinyBotHunter.Milestones
             {
                 trees.Add(new TreeChoice(gameFile, index));
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                trees.Count == 0 ? Builders<PhaseInfo>.Update.Unset(x => x.Trees) : Builders<PhaseInfo>.Update.Set(x => x.Trees, trees));
+            await store.SetTreesAsync(game.ToString(), name, trees.Count == 0 ? null : trees);
             lock (phasesLock)
             {
                 // Re-read under the lock, as SetLocationAsync does.
