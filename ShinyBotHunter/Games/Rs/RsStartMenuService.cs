@@ -119,18 +119,9 @@ namespace ShinyBotHunter.Games.Rs
         // Polls, not a fixed wait: read before it is populated, the menu looks identical to one without SAVE.
         private async Task<MenuState> WaitForStartMenuAsync(IBot bot, RsPointerService pointers, int menuWaitTimeoutMs, int pollIntervalMs, CancellationToken cancellationToken)
         {
-            DateTime deadline = DateTime.UtcNow.AddMilliseconds(menuWaitTimeoutMs);
-            MenuState menu = await ReadAsync(bot, pointers);
-
-            while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
-            {
-                if (menu.Count > 0 && menu.Count <= 10 && menu.CursorPos < menu.Count)
-                {
-                    return menu;
-                }
-                await Task.Delay(pollIntervalMs, cancellationToken);
-                menu = await ReadAsync(bot, pointers);
-            }
+            var (_, menu) = await GameStateWait.TryUntilAsync(() => ReadAsync(bot, pointers),
+                m => m.Count > 0 && m.Count <= 10 && m.CursorPos < m.Count, stale: null, changed: null, cancellationToken,
+                TimeSpan.FromMilliseconds(menuWaitTimeoutMs), TimeSpan.FromMilliseconds(pollIntervalMs));
 
             // Returned, not thrown, so StepsTo produces the failure with the menu contents in its message.
             return menu;
