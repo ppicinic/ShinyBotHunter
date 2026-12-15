@@ -49,13 +49,13 @@ GameContext.cs 4
 GameContextTests.cs 3
 GameEncounterCacheBuilderTests.cs 11
 GameProfile.cs 14
-GameProfileTests.cs 17
+GameProfileTests.cs 8
 GameSnapshot.cs 4
 GameState.cs 11
 GameStateWait.cs 9
 GameStateWaitTests.cs 5
 Gen3PokemonParser.cs 144
-Gen3PokemonParserTests.cs 158
+Gen3PokemonParserTests.cs 23
 Gen3SaveFile.cs 11
 Gen3SaveFileTests.cs 18
 Gen4PokemonParserTests.cs 19
