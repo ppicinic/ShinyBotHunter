@@ -167,6 +167,7 @@ namespace ShinyBotHunter
                 .AddSingleton<LegalityService>()
                 .AddSingleton<RsStartMenuService>()
                 .AddSingleton<StarterHuntStateStore>()
+                .AddSingleton<ShinyStarterStateStore>()
                 .AddSingleton<PickupTally>()
                 .AddSingleton(new DiscordSocketConfig
                 {
