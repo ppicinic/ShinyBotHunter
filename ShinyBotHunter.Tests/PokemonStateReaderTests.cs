@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokemon;
+using System.Diagnostics;
 
 namespace ShinyBotHunter.Tests
 {
@@ -14,6 +16,11 @@ namespace ShinyBotHunter.Tests
         private sealed class StubParser : IPokemonParser
         {
             public PokemonData? Parse(byte[] raw) => new PokemonData();
+        }
+
+        private sealed class NullParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => null;
         }
 
         private sealed class StubBattleParser : IBattlePokemonParser
@@ -93,6 +100,20 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task BattleRead_FoeNeverReadable_ReturnsNullAndWarnsNamingTheLastRead()
+        {
+            FakeMemoryClient memory = new(partySize: 1);
+            RecordingLogger<PokemonStateReaderTests> logger = new();
+
+            var state = await BuildReader().GetPokemonBattleState(memory, Profile, Addresses, logger);
+
+            Assert.Null(state);
+            var warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+            Assert.Contains("Foe block unreadable for 2 s: NullPointer at hop 0", warning.Message);
+            Assert.InRange(memory.ChainReads.Count, 2, 21);
+        }
+
+        [Fact]
         public async Task BoxRead_DumpsEveryBoxInOneRead()
         {
             FakeMemoryClient memory = new(partySize: 0);
@@ -104,6 +125,39 @@ namespace ShinyBotHunter.Tests
             // The box base is the dereferenced anchor less 0x148D8; the fake anchor reads as 0.
             Assert.Contains(memory.ByteReads, r => r.Address == unchecked((uint)(0 - 0x148D8)));
             Assert.Contains(0x21D4158u, memory.UIntReads);
+        }
+
+        private static readonly GameProfile NeverParses = new(
+            GameFlavor.HGSS,
+            new GameCapabilities(false, false, false, false, true, false, false, false),
+            [0],
+            (_, _) => Addresses,
+            new NullParser(),
+            battleParser: new StubBattleParser());
+
+        [Fact]
+        public async Task BoxRead_SlotNeverParses_ThrowsPartyReadUnavailableNamingTheSlot()
+        {
+            FakeMemoryClient memory = new(partySize: 0);
+            memory.Place(unchecked((uint)(0 - 0x148D8)), [1, 0, 0, 0]);
+
+            var ex = await Assert.ThrowsAsync<PartyReadUnavailableException>(() => BuildReader().GetPokemonState(memory, NeverParses, Addresses));
+
+            Assert.Equal("Box 1, slot 1 still read as no Pokemon after 2 s of re-reads.", ex.Message);
+            Assert.InRange(memory.ByteReads.Count(r => r.Length == Addresses.BoxPokemonSize), 2, 21);
+        }
+
+        [Fact]
+        public async Task BoxRead_CancelledDuringTheReRead_ThrowsOperationCanceled()
+        {
+            FakeMemoryClient memory = new(partySize: 0);
+            memory.Place(unchecked((uint)(0 - 0x148D8)), [1, 0, 0, 0]);
+            using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(200));
+            Stopwatch elapsed = Stopwatch.StartNew();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BuildReader().GetPokemonState(memory, NeverParses, Addresses, cts.Token));
+
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(1.5), $"took {elapsed.Elapsed}");
         }
 
         [Fact]
