@@ -22,11 +22,6 @@ namespace ShinyBotHunter.Games.Hgss
         // The turn's presses in all, the first included, each sent only after the one before is read as dropped.
         internal const int TurnPresses = 3;
 
-        private const uint MainOverlayManager = 0x0211186C;
-        private const int OverlayExecOffset = 0x04;
-        private const uint IntroMovieMain = 0x021E6C09;
-        private const int IntroSkipAllowedOffset = 0x628;
-
         internal static readonly TimeSpan IntroDeadline = TimeSpan.FromSeconds(35);
 
         internal static async Task<string?> WaitForIntroAsync(IBot bot, HgssPointerService a, TimeSpan deadline, CancellationToken ct)
@@ -35,8 +30,8 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 ChainBlockResult[] read = await bot.ReadChainBlocksAsync(new[]
                 {
-                    new ChainBlockRequest(MainOverlayManager, new[] { OverlayExecOffset }, 4),
-                    new ChainBlockRequest(MainOverlayManager, new[] { a.AppDataOffset, IntroSkipAllowedOffset }, 1),
+                    new ChainBlockRequest(a.MainOverlayManager, new[] { a.OverlayExecOffset }, 4),
+                    new ChainBlockRequest(a.MainOverlayManager, new[] { a.AppDataOffset, a.IntroSkipAllowedOffset }, 1),
                 }, ct: ct);
                 if (read[0].Status != ChainBlockStatus.Ok)
                 {
@@ -48,7 +43,7 @@ namespace ShinyBotHunter.Games.Hgss
                     return (false, $"exec 0x{exec:X8}, skipAllowed {Fault(read[1])}");
                 }
                 byte skipAllowed = read[1].Bytes[0];
-                return (exec == IntroMovieMain && skipAllowed == 1, $"exec 0x{exec:X8}, skipAllowed {skipAllowed}");
+                return (exec == a.IntroMovieMain && skipAllowed == 1, $"exec 0x{exec:X8}, skipAllowed {skipAllowed}");
             }, v => v.Gate, stale: null, changed: null, ct, deadline);
             return matched ? null
                 : $"{bot.GameFileName}: the intro did not start taking keys within {deadline.TotalSeconds:0.#} s; last seen {last.Seen}. Nothing was pressed.";
