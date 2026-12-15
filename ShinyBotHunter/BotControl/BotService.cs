@@ -1293,6 +1293,17 @@ namespace ShinyBotHunter.BotControl
             }).ToList();
         }
 
+        public async Task<List<EventArgumentOptions>> GetBotActionsWithSavedPlansAsync(int pos, MongoHuntPlanDao plans)
+        {
+            var actions = await GetBotActionsAsync(pos);
+            int i = actions.FindIndex(a => a.Name == "Plan");
+            if (i >= 0 && GetBotAt(pos) is { } bot)
+            {
+                actions[i] = EventRegistry.PlanChoices((await plans.ListAsync(bot.GameFlavor)).Select(p => p.Name));
+            }
+            return actions;
+        }
+
         // Separate from GetPartyAsync, which is also called under the gate, and the gate is not re-entrant.
         public async Task<List<PartySlotInfo>> ReloadPartyAsync(int pos)
         {

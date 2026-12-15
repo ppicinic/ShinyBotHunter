@@ -41,16 +41,7 @@ namespace ShinyBotHunter.Controllers
 
         [HttpGet("bot/getBotActions/{pos}")]
         public async Task<ActionResult<EventArgumentOptions>> GetBotActions(int pos, [FromServices] MongoHuntPlanDao plans)
-        {
-            var actions = await botService.GetBotActionsAsync(pos);
-            // Read per listing, as the static encounters are, so a plan saved in the editor shows without a restart.
-            int i = actions.FindIndex(a => a.Name == "Plan");
-            if (i >= 0 && botService.GetBotAt(pos) is { } bot)
-            {
-                actions[i] = EventRegistry.PlanChoices((await plans.ListAsync(bot.GameFlavor)).Select(p => p.Name));
-            }
-            return Ok(actions.ToArray());
-        }
+            => Ok((await botService.GetBotActionsWithSavedPlansAsync(pos, plans)).ToArray());
 
         [HttpGet("bot/milestones/{pos}")]
         public async Task<ActionResult<BotMilestones>> GetMilestones(int pos)
