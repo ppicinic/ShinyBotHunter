@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 4: Layout Moves and One Dependency Direction
 
-Status: In progress; shape and task order approved by the plan session on 2026-12-14
+Status: In progress: all tasks merged; tip QA and feature review pending
 Last updated: 2026-12-14
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 4, "Source layout", "How we will know it worked"), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Deferred to Phase 4 by R19"), [Phase 1 feature doc](agent-readiness-1-checks.md) (baseline mechanics), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -14,21 +14,21 @@ Branch: `feature/agent-readiness-4-layout`, from `main` at `b22358f0`.
 
 ## Requirements
 
-| ID | Requirement | Plan task |
-|---|---|---|
-| L0 | One script prints every row of the plan's "How we will know it worked" table from the compiled code; today's numbers are written into the plan before any move | 4.0 |
-| L1 | U1, U2, U3, U4, U5 and U8 are done, each in its own PR, before the move that needs it | 4.1 |
-| L2 | `GameIdentity/` exists; `Context/` and `Util/` are gone; `Direction`, `GraphService`, `BoulderData` are in `Pathfinding/`; `RateInputs` is in `Milestones/` | 4.2 |
-| L3 | The low half of `Service/` is in `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/` and `Dashboard/`, with the file splits the move map names | 4.3 |
-| L4 | `Bot/` is gone; `Games/` holds the running game and the hunt contracts and uses nothing in `BotEvents/` except `StarterHuntEntry -> NewEventLegArguments`, which U6 closes after T12; the two Gen 4 parsers are renamed | 4.4 |
-| L5 | Each flavor's files are in `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/`; the six unprefixed HGSS events carry the `Hgss` prefix; `R13.txt` is empty | 4.5 |
-| L6 | `BotEvents/` holds `WildEncounter/`, `StarterHunt/`, `Plans/`, the shared targets and the request records; `BotEvents/Factories/` is gone; U6 is done | 4.6 |
-| L7 | U7 is done; `Service/` is gone; `BotControl/` exists and nothing below it uses it | 4.7 |
-| L8 | `Scripts/` and `Tools/` are merged into `Generators/`; `R9.txt` stays empty | 4.8 |
-| L9 | The four admin tab files are in `components/admin/`; `PhaseEditorTab` is `MilestoneEditorTab`; the QA specs that break their prefix are renamed | 4.9 |
-| L10 | U10 moved the plan-name patch, the tree validation and the plan validation; `PhaseMetadataController` still holds `LocationRows`, `WithFormMetadata`, `RowNames`, `IsLocation`, the `GetLocations` sort, the `GetSeed` version check and `PutPlanAsync`'s located set, which are D3's in Phase 3. `BotController` holds routing and mapping only; for `PhaseMetadataController` 'Routing and mapping only' is not met in Phase 4 and is carried (`PhaseMetadataController.cs` 396 to 300 lines, `BotController.cs` 77 to 68) | 4.10 |
-| L11 | The four placements "Deferred to Phase 4 by R19" in the Phase 2 feature doc are made, each in its own PR after the move that gives its folder a rank | Phase 2 carry |
-| L12 | The measures are taken again on the feature tip and written into the plan beside the first numbers | plan, "Sequence" |
+| ID | Requirement | Plan task | Status and evidence |
+|---|---|---|---|
+| L0 | One test, `DependencyRulesTests.Measures_ArePrinted`, prints every row of the plan's "How we will know it worked" table from the compiled code; today's numbers are written into the plan before any move | 4.0 | Met, restated (a test, not a script): #1053 |
+| L1 | U1, U2, U3, U4, U5 and U8 are done, each in its own PR, before the move that needs it | 4.1 | Met, restated: U1 #1051, U2 #1056, U4 #1060, U5 #1052; U3 a commit of T8 #1068; U8 after T10, #1085 |
+| L2 | `GameIdentity/` exists; `Context/` and `Util/` are gone; `Direction`, `GraphService`, `BoulderData` are in `Pathfinding/`; `RateInputs` is in `Milestones/` | 4.2 | Met: #1061, #1068 |
+| L3 | The low half of `Service/` is in `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/` and `Dashboard/`, with the file splits the move map names | 4.3 | Met, restated: #1069, #1070, #1071, #1072, #1073, #1076; the view records split in T14, #1104 |
+| L4 | `Bot/` is gone; `Games/` holds the running game and the hunt contracts and uses nothing in `BotEvents/` except `StarterHuntEntry -> NewEventLegArguments`, which U6 closes after T12; the two Gen 4 parsers are renamed | 4.4 | Met, restated: U6 closed `StarterHuntEntry -> NewEventLegArguments` (#1100); the `Games/` root uses nothing in `BotEvents/` (`R19.txt` empty): #1079, #1080, #1084, #1104 |
+| L5 | Each flavor's files are in `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/`; the six unprefixed HGSS events carry the `Hgss` prefix; `R13.txt` is empty | 4.5 | Met: #1087, #1089, #1090; `R13.txt` empty |
+| L6 | `BotEvents/` holds `WildEncounter/`, `StarterHunt/`, `Plans/`, the shared targets and the request records; `BotEvents/Factories/` is gone; U6 is done | 4.6 | Met: #1095, #1100 |
+| L7 | U7 is done; `Service/` is gone; `BotControl/` exists and nothing below it uses it | 4.7 | Met: #1103, #1104; nothing below `BotControl/` uses it (`R19.txt` empty) |
+| L8 | `Scripts/` and `Tools/` are merged into `Generators/`; `R9.txt` stays empty | 4.8 | Met: #1068; `R9.txt` empty |
+| L9 | The four admin tab files are in `components/admin/`; `PhaseEditorTab` is `MilestoneEditorTab`; the QA specs that break their prefix are renamed | 4.9 | Met: #1057 |
+| L10 | U10 moved the plan-name patch, the tree validation and the plan validation; `PhaseMetadataController` still holds `LocationRows`, `WithFormMetadata`, `RowNames`, `IsLocation`, the `GetLocations` sort, the `GetSeed` version check and `PutPlanAsync`'s located set, which are D3's in Phase 3. `BotController` holds routing and mapping only; for `PhaseMetadataController` 'Routing and mapping only' is not met in Phase 4 and is carried (`PhaseMetadataController.cs` 396 to 300 lines, `BotController.cs` 77 to 68) | 4.10 | Restated, and "routing and mapping only" carried to D3 as ruled: #1107 |
+| L11 | The four placements "Deferred to Phase 4 by R19" in the Phase 2 feature doc are made, each in its own PR after the move that gives its folder a rank | Phase 2 carry | Met: #1101, #1108, #1102, #1109 |
+| L12 | The measures are taken again on the feature tip and written into the plan beside the first numbers | plan, "Sequence" | Met: #1105 ranked the root files (`R19.txt` empty); T21 (#1106) took the measures on the tip |
 
 Not in this feature: task 4.11 and U9 (they need Phase 3 task 3.1), every Phase 3 refactor, and any change to what a hunt does other than L11's three wait conversions.
 
@@ -60,6 +60,7 @@ The reviewer runs those two checks from the diff and does not need a build. The 
   - (d) on the tip, what remains in `R19.txt` and `R11.txt` is U9's references only, and the count is written into the plan beside the plan's 7.
   - (e) a new `R19 legacy A -> B` line is allowed only for a reference that already exists in the code and that R19 could not see because both ends shared a legacy folder: one of A, B leaves that folder in this PR and the other still sits in it. The pair must point forward in the final order; a newly visible pair that is backward there is a real crossing, stops the PR and goes to the plan session with the U change that would close it, or the fact that none does. The plan comment names each pair and the later task whose move removes it, and the pair is entered in "Legacy lines made visible" below. The reviewer's check that commit 2 changes only `namespace`, `using` and listed qualified names is what proves the PR added no reference, and the review says so. When the removing task merges, its reviewer checks the listed pairs are gone. (Plan session, 2026-12-14.)
   - (f) a `legacy` line may become a ranked backward line for the same type pair when a named later move PR in this feature closes it. It is entered in the table below (pair, the PR that relabelled it, the task that removes it); the removing task's reviewer checks it is gone; the table is empty on the tip. A pair that only a code change could close is still under (a) and (b).
+- **Closed out on the tip (T21):** "Legacy lines made visible" is empty; `R19.txt` has 0 lines and `R11.txt` U9's seven, condition (d), written into the plan beside its 7.
 - **`R11.txt`, `R12.txt`** are type pairs without paths and do not change on a move. A reference from shared code to a flavor type that was an `R19 legacy` line becomes visible to R11 when the flavor type lands in `Games/<flavor>/`; it is added to `R11.txt` under the same rule as above (same pair, named in the plan comment), and belongs to U9.
 - **`R13.txt`** lists paths of flavor-named files outside `Games/<flavor>/` and `Generators/`. Lines go as files move; it is empty after 4.5.
 - **`R17.txt`** is keyed by file name without a path, so a move does not touch it. A split, or a method that moves to another file with its comment, moves comment lines from one key to another: the receiving key is raised by hand by exactly the lines that left the other key, the plan comment names both, and the reviewer checks that the sum did not rise.
@@ -78,34 +79,34 @@ Pairs added under condition (e), and pairs relabelled backward under condition (
 
 In merge order. "Par" marks a task that may run beside the one above it.
 
-| # | Task | Requirement | Depends on | Notes |
-|---|---|---|---|---|
-| T0 | Measuring script, baseline numbers into the plan | L0 | none | Extends `Measures_ArePrinted` or a script beside it; no product code |
-| T1 | U1: `MaxEmulatorsFor` to its caller | L1 | none | |
-| T2 | U3: delete the duplicate `MapLookup` | L1 | in T8 | Folded into T8 at planning (issue 1046 closed). Alone it removes no line and adds four `R19 legacy ... -> MapLookup` pairs, because the four generator files in `Scripts/Maps/` would then use `Pathfinding.MapLookup` across a legacy folder |
-| T3 | U2: `RouteSearch` takes its two addresses and the hold macro | L1 | none | Behaviour-neutral, but on the navigation path: in the tip QA |
-| T4 | U4: three pure functions onto `MilestoneRows` | L1 | none | 9 files |
-| T5 | U5: the three starter state classes to `Persistence/MongoDb/` | L1 | none | Stored documents: class names unchanged, checked in review |
-| T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | T10 | On the RS battle and HGSS return paths: in the tip QA. After T10, not before: `PressConfirmedAsync` takes its private `PressAsync` along, which uses `IBot`, and until `IBot` is in `Games/` that would be a new `R19 legacy GameStateWait -> IBot` line. It closes no line today; it prevents two R10 lines when the flavors move |
-| T7 | 4.2: the bottom of the order, without `GraphService` and `BoulderData` | L2 | T1, T3, T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member |
-| T8 | 4.8: `Generators/`, with `GraphService` and `BoulderData` to `Pathfinding/` and U3 | L8, L2, L1 | T7 | Once `Scripts/` is `Generators/` (rank 16), the generator files use `Pathfinding.MapLookup` forward, so deleting the duplicate adds no line. U3 is its own commit |
-| T9a to T9f | 4.3: one PR per target folder: `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/`, `Dashboard/` | L3 | T7, T5 | The splits of `IElectronClient.cs`, `PhaseInfoService.cs` and `PokemonStateReader.cs` are in the PR of the folder that receives the split-off types; the view records leave `BotDtos.cs` in T14 |
-| T10b, T10c, T10d | 4.4: `Games/` becomes the running game, in three PRs: the hunt contracts (#1077); the Gen 4 parsers with the rename as its own commit (#1078); `Bot/`, `IPointerService` and `PokemonStateReader` (#1075) | L4 | T9 | T10d adds `R19 legacy PokemonStateReader -> HgssPointerService`: an (a) line closed by U9 (Phase 3 task 3.1); it becomes an R11 line at T11a and leaves the legacy table there |
-| T11a to T11c | 4.5: one PR per flavor: HGSS, RS, DPPt | L5 | T10, T6 | HGSS event rename as its own commit; docs and guide pages that name the six classes |
-| T12 | 4.6: shared hunts grouped | L6 | T11 | `Plan` is a stored document, name unchanged. Relabels `StarterHuntEntry -> NewEventLegArguments` under (a) with U6 as closer. Updates the two QA specs that pin the log category `ShinyBotHunter.BotEvents.OrchestratorEvent` (`hgss-wild-catch-resume.spec.ts:174`, `rs-wild-catch-resume.spec.ts:77`) and corrects the plan's log-category row |
-| T12b | U6: `StarterHuntEntry.From` to `MultiStarterHuntEvent` (#1074), directly after T12 and before T13 | L6 | T12 | The method keeps its name |
-| T13 | U7: `GameState.BotService` becomes a refresh callback | L7 | T12 | About 10 files; behaviour: the dashboard refresh. In the tip QA with the card watched |
-| T14 | 4.7: `BotControl/` | L7 | T13 | `Service/` is deleted in this PR. The view records (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) split out of `BotDtos.cs` to `Dashboard/` |
-| T15 | 4.10: U10, thin controllers | L10 | T14 | Three pieces: the plan-name patch to `BotService.GetBotActionsWithSavedPlansAsync`, the tree check to `HeadbuttTrees.TreeError`, and the plan validation (`StepSchema`, `StepJson`, `PlanError`, `StepError`) onto `EventRegistry` in `BotControl/`. `LocationRows` stays in the controller (D3). The moved validation keeps its tests |
-| T15b | Root files ranked in the checker: `ApplicationSettings` at the bottom, `Startup` and `Program` at the top | L12 | T14 | The 19 `R19 legacy X -> ApplicationSettings` and `X -> Startup` lines can go only once the two have a rank. Every line that turns backward is listed for the plan session before a coder starts. Done (#1099): `ApplicationSettings.cs` 0, `Startup.cs`, `Program.cs`, `FileLoggerProvider.cs` 17; `R19.txt` empty |
-| T16 | L11a: `PokemonStateReader`'s two retry loops onto the wait primitive | L11 | T10 | Two R1 sites off the ratchet; rule 16 applies; emulator run before merge is not needed, it is in the tip QA |
-| T17 | L11b: `WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` | L11 | T11b | One R1 site (#973) |
-| T18 | L11c: the Gen 3 save gate beside `Gen3SaveFile`; the SaveRAM path rule in one place | L11 | T11b | Three callers today |
-| T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Four comment lines, by the owner's ruling |
-| T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file |
-| T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs only |
+| # | Task | Requirement | Depends on | Notes | PR |
+|---|---|---|---|---|---|
+| T0 | Measures test, baseline numbers into the plan | L0 | none | Extends `Measures_ArePrinted`; no product code | #1053 |
+| T1 | U1: `MaxEmulatorsFor` to its caller | L1 | none | | #1051 |
+| T2 | U3: delete the duplicate `MapLookup` | L1 | in T8 | Folded into T8 at planning (issue 1046 closed). Alone it removes no line and adds four `R19 legacy ... -> MapLookup` pairs, because the four generator files in `Scripts/Maps/` would then use `Pathfinding.MapLookup` across a legacy folder | in #1068 |
+| T3 | U2: `RouteSearch` takes its two addresses and the hold macro | L1 | none | Behaviour-neutral, but on the navigation path: in the tip QA | #1056 |
+| T4 | U4: three pure functions onto `MilestoneRows` | L1 | none | 9 files | #1060 |
+| T5 | U5: the three starter state classes to `Persistence/MongoDb/` | L1 | none | Stored documents: class names unchanged, checked in review | #1052 |
+| T6 | U8: `PressConfirmedAsync` to `GameStateWait`, `FinishReturn` to the wild loop | L1 | T10 | On the RS battle and HGSS return paths: in the tip QA. After T10, not before: `PressConfirmedAsync` takes its private `PressAsync` along, which uses `IBot`, and until `IBot` is in `Games/` that would be a new `R19 legacy GameStateWait -> IBot` line. It closes no line today; it prevents two R10 lines when the flavors move | #1085 |
+| T7 | 4.2: the bottom of the order, without `GraphService` and `BoulderData` | L2 | T1, T3, T4 | Widest `using` change (`GameFlavor`); `Constants.cs` split by member | #1061 |
+| T8 | 4.8: `Generators/`, with `GraphService` and `BoulderData` to `Pathfinding/` and U3 | L8, L2, L1 | T7 | Once `Scripts/` is `Generators/` (rank 16), the generator files use `Pathfinding.MapLookup` forward, so deleting the duplicate adds no line. U3 is its own commit | #1068 |
+| T9a to T9f | 4.3: one PR per target folder: `Pokemon/`, `Pokedex/`, `Persistence/`, `Discord/`, `Milestones/`, `Dashboard/` | L3 | T7, T5 | The splits of `IElectronClient.cs`, `PhaseInfoService.cs` and `PokemonStateReader.cs` are in the PR of the folder that receives the split-off types; the view records leave `BotDtos.cs` in T14 | #1069, #1070, #1071, #1072, #1073, #1076 |
+| T10b, T10c, T10d | 4.4: `Games/` becomes the running game, in three PRs: the hunt contracts (#1077); the Gen 4 parsers with the rename as its own commit (#1078); `Bot/`, `IPointerService` and `PokemonStateReader` (#1075) | L4 | T9 | T10d adds `R19 legacy PokemonStateReader -> HgssPointerService`: an (a) line closed by U9 (Phase 3 task 3.1); it becomes an R11 line at T11a and leaves the legacy table there | #1079, #1080, #1084 |
+| T11a to T11c | 4.5: one PR per flavor: HGSS, RS, DPPt | L5 | T10, T6 | HGSS event rename as its own commit; docs and guide pages that name the six classes | #1087, #1089, #1090 |
+| T12 | 4.6: shared hunts grouped | L6 | T11 | `Plan` is a stored document, name unchanged. Relabels `StarterHuntEntry -> NewEventLegArguments` under (a) with U6 as closer. Updates the two QA specs that pin the log category `ShinyBotHunter.BotEvents.OrchestratorEvent` (`hgss-wild-catch-resume.spec.ts:174`, `rs-wild-catch-resume.spec.ts:77`) and corrects the plan's log-category row | #1095 |
+| T12b | U6: `StarterHuntEntry.From` to `MultiStarterHuntEvent` (#1074), directly after T12 and before T13 | L6 | T12 | The method keeps its name | #1100 |
+| T13 | U7: `GameState.BotService` becomes a refresh callback | L7 | T12 | About 10 files; behaviour: the dashboard refresh. In the tip QA with the card watched | #1103 |
+| T14 | 4.7: `BotControl/` | L7 | T13 | `Service/` is deleted in this PR. The view records (`EmulatorState`, `BotMilestones`, `PartySlotInfo`, `TargetType`) split out of `BotDtos.cs` to `Dashboard/` | #1104 |
+| T15 | 4.10: U10, thin controllers | L10 | T14 | Three pieces: the plan-name patch to `BotService.GetBotActionsWithSavedPlansAsync`, the tree check to `HeadbuttTrees.TreeError`, and the plan validation (`StepSchema`, `StepJson`, `PlanError`, `StepError`) onto `EventRegistry` in `BotControl/`. `LocationRows` stays in the controller (D3). The moved validation keeps its tests | #1107 |
+| T15b | Root files ranked in the checker: `ApplicationSettings` at the bottom, `Startup` and `Program` at the top | L12 | T14 | The 19 `R19 legacy X -> ApplicationSettings` and `X -> Startup` lines can go only once the two have a rank. Every line that turns backward is listed for the plan session before a coder starts. Done (#1099): `ApplicationSettings.cs` 0, `Startup.cs`, `Program.cs`, `FileLoggerProvider.cs` 17; `R19.txt` empty | #1105 |
+| T16 | L11a: `PokemonStateReader`'s two retry loops onto the wait primitive | L11 | T10 | Two R1 sites off the ratchet; rule 16 applies; emulator run before merge is not needed, it is in the tip QA | #1101 |
+| T17 | L11b: `WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` | L11 | T11b | One R1 site (#973) | #1108 |
+| T18 | L11c: the Gen 3 save gate beside `Gen3SaveFile`; the SaveRAM path rule in one place | L11 | T11b | Three callers today | #1102 |
+| T19 | L11d: the HGSS intro gate's four addresses into `HgssPointerService` | L11 | T11a | Four comment lines, by the owner's ruling | #1109 |
+| T20 | 4.9: dashboard admin tabs and QA spec names | L9 | none | Par with any backend task: no backend file | #1057 |
+| T21 | Measures on the tip into the plan; architecture doc and repo map read once against the tree | L12 | all | Docs, and the folder-cycle measure printed a second time in `Measures_ArePrinted` with `Games/<flavor>` as its own folder | this PR |
 
-About 27 PRs. T1 to T6 are small and run at most two at a time, where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one coder and one build at a time.
+About 27 PRs; #1086 (#1059, the label comments) ran between moves and is not a task. T1 to T6 are small and run at most two at a time, where their files are disjoint (T1 with T2; T4 with T5). From T7 on, one coder and one build at a time.
 
 **T16 and T17 change a wait (rule 16).** Each plan comment gives, before and after, the timeout, the poll interval and the number of attempts, and the stop sentence. A changed retry rate is a finding, not a detail.
 
@@ -115,7 +116,7 @@ About 27 PRs. T1 to T6 are small and run at most two at a time, where their file
 
 Per the decision "QA runs once, at the end of a feature": no emulator run per task. A pure move cannot change behaviour, and `ServiceRegistrationTests` catches a registration a move broke. The tasks that touch a path a hunt runs are T3, T6, T13, T16, T17 and T18.
 
-Proposed tip pass, on QA copies only, when the owner is not in a match:
+Tip pass, on QA copies only, when the owner is not in a match:
 
 | Scenario | Covers |
 |---|---|
@@ -126,14 +127,21 @@ Proposed tip pass, on QA copies only, when the owner is not in a match:
 | `hgss-static-shiny`, `hgss-primo-egg-shiny` | Static and Primo after the flavor move, the intro gate addresses (T19) |
 | `rs-starter`, `dppt-starter-shiny` pt, `hgss-starter-fault` | Starter hunts on three flavors, the Gen 3 save gate, U5's documents |
 | `hgss-plan-weekday` hg | Plans after 4.6 and U10 |
+| `hgss-plan-refusals` | Plan refusals after T15 moved `PlanError` and `StepError` onto `EventRegistry`; `PartyFull` through the free-slot check on a plan's Primo step |
 | `hgss-milestone-complete` | `IsPhaseComplete` and `FindMilestone` on `MilestoneRows` (T4) |
 | `hgss-pickup-take`, `rs-pickup-take` | The Pickup events after their move and the HGSS rename |
 
 Emulator runs happen only when the owner is not in a match.
 
-Gaps, not runs; argued again at the full regression: Headbutt after its move and rename (no staged save); Wishmaker after its move (no staged save, no Sapphire bonus-disc setup); `PartyFull` after U7 moves it to the Primo event, since `hgss-primo-egg-shiny` starts with room in the party and never reaches it, and Togepi does not call it (unit tests only); the refresh after each leg of a Chained Encounter, since no scenario above runs one.
+Gaps, not runs; argued again at the full regression:
 
-For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardState`) updating during the hunt, which is what U7 can break. One recording with the milestone card, the Admin UI and the emulator, as for Phase 2.
+- Headbutt after its move and rename (no staged save), and T15's tree check now in `HeadbuttTrees.TreeError` (unit tests only).
+- Wishmaker after its move (no staged save, no Sapphire bonus-disc setup).
+- The Togepi egg's start, if the run does not reach `PartyFull`'s caller: U7 moved `PartyFull` to `HgssPrimoEggEvent`, and `BotService.EnsurePartyHasRoomForEggAsync` calls it for the Togepi egg, the Primo egg and a plan's Primo step. `hgss-primo-egg-shiny` starts with room in the party and never reaches it.
+- The refresh after each leg of a Chained Encounter; no scenario above runs one.
+- No stored plan with `Legs` (open question 6).
+
+For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardState`) updating during the hunt, which is what U7 can break, in the same recording as the milestone card, the Admin UI and the emulator, as for Phase 2.
 
 ## Open questions
 
@@ -149,7 +157,7 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 
 ## Added
 
-`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. `Dashboard/` as of T9f (#1067), holding `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs`. `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/` and `BotEvents/Plans/` as of T12 (#1088), each from the plan's target tree, and the file `BotEvents/NewEventArguments.cs`, holding `NewEventArguments` and `NewEventLegArguments` split out of `Service/BotDtos.cs`; `BotEvents/Factories/` is gone. `BotControl/` as of T14 (#1097), from the plan's target tree, holding `BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, `BotDtos.cs` (the action schema), `EventRegistry.cs` and `EventRegistration.cs`; `Service/` is gone. The file `Dashboard/ViewRecords.cs` as of T14, holding the view records `EmulatorState`, `BotMilestones`, `PartySlotInfo` and `TargetType` split out of `BotDtos.cs`: a file of its own because a cut into an existing `Dashboard`-namespace file would not build in the move commit. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key.
+`GameIdentity/` exists as of T7 (#1054); `Generators/`, `Generators/Maps/` and `Generators/Milestones/` as of T8 (#1058), replacing `Scripts/` and `Tools/`. The file `Pokemon/PokemonState.cs` as of T9a (#1062), holding `PokemonState` and `PokemonBattleState` split out of `Service/PokemonStateReader.cs`, as the target tree places them. `Pokedex/` as of T9b (#1063), holding the metadata documents, `MongoDbMetadataDao`, `PokemonMetadataService` and `SmogonDamageService`. The files `Persistence/DashboardConfig.cs` and `Persistence/GamePhase.cs` as of T9c (#1064): the stored dashboard config types split out of `Service/IElectronClient.cs`, and `GamePhase` split out of `Service/PhaseInfoService.cs` as a top-level type; each is its own file so that no R17 key rises. `Dashboard/` as of T9f (#1067), holding `ElectronHub.cs`, `IElectronClient.cs`, `AdminService.cs`, `NotificationService.cs` and `PickupTally.cs`. `BotEvents/WildEncounter/`, `BotEvents/StarterHunt/` and `BotEvents/Plans/` as of T12 (#1088), each from the plan's target tree, and the file `BotEvents/NewEventArguments.cs`, holding `NewEventArguments` and `NewEventLegArguments` split out of `Service/BotDtos.cs`; `BotEvents/Factories/` is gone. `BotControl/` as of T14 (#1097), from the plan's target tree, holding `BotService.cs`, `BotEventRunner.cs`, `EmulatorSlotRegistry.cs`, `LocationService.cs`, `MacroRecordingService.cs`, `BotDtos.cs` (the action schema), `EventRegistry.cs` and `EventRegistration.cs`; `Service/` is gone. The file `Dashboard/ViewRecords.cs` as of T14, holding the view records `EmulatorState`, `BotMilestones`, `PartySlotInfo` and `TargetType` split out of `BotDtos.cs`: a file of its own because a cut into an existing `Dashboard`-namespace file would not build in the move commit. T0 added no script: the measures are test output, and the one command is named in the plan's "How we will know it worked". No package, interface, project or config key. T21 added no file, folder, package, interface or key.
 
 ## Changelog
 
@@ -189,3 +197,4 @@ For T13 the run is watched for the Bot Control emulator card (`ReceiveDashboardS
 - 2026-12-14: T15 (#1098, U10): the plan-name patch moved from `BotController` to `BotService.GetBotActionsWithSavedPlansAsync`, the tree check from `PhaseMetadataController.PickTreeAsync` to `HeadbuttTrees.TreeError` (with its own tests), and `StepSchema`, `StepJson`, `PlanError` and `StepError` from `PhaseMetadataController` onto `EventRegistry`, text unchanged (`StepSchema` private to internal). By the plan session's ruling `LocationRows` stays in the controller and joins D3; L10 restated, "routing and mapping only" carried to Phase 3 (`PhaseMetadataController.cs` 396 to 300 lines, `BotController.cs` 77 to 68). HTTP statuses and bodies unchanged. R19 0, R11 7, R10, R12 and R13 unchanged; R17 `EventRegistry.cs` 6 to 9, `HeadbuttTrees.cs` 7 to 8, `PhaseMetadataController.cs` 10 to 6, sum 2,792; `warning-baseline.json` unchanged. Open questions 7 to 9 added. Pinned namespace or log-category strings changed: none.
 - 2026-12-14: T17 (#1092): `RsStartMenuService.WaitForStartMenuAsync` onto `GameStateWait.TryUntilAsync` at the same 250 ms poll (`BattlePollIntervalMs`) and deadline (`BattleWaitTimeoutMs`), same reads and predicate, the last menu still returned for `StepsTo`'s stop; a cancel during a read now ends as a cancel. The R1 key `RsStartMenuService.cs: 1` leaves `warning-baseline.json`; R17 and the dependency baselines unchanged.
 - 2026-12-14: T19 (#1094): the HGSS intro gate's four addresses (`MainOverlayManager`, `OverlayExecOffset`, `IntroMovieMain`, `IntroSkipAllowedOffset`) moved from `private const`s in `HgssStaticStart.cs` to `HgssPointerService` members after `SummaryShown`, values unchanged, one provenance line each (static-encounter-milestones 7a), by the owner's ruling "allow the four lines, count can rise". `WaitForIntroAsync` reads the same addresses in the same order with the same deadline and poll; `IPointerService` unchanged. R17 `HgssPointerService.cs` 137 to 141, sum 2,792 to 2,796; dependency baselines and `warning-baseline.json` unchanged.
+- 2026-12-14: T21 (#1106): all tasks merged. The measures on the tip are in the plan beside the numbers before Phase 4, with the folder cycle also printed with `Games/<flavor>` as its own folder (5 of 18, 3 pairs; its backward references are exactly `R11.txt`'s seven). Requirement status and evidence, each task's PR, the tip pass with `hgss-plan-refusals`, the gap list and the close-out of conditions (a) to (f) written in; L0 and T0 say test, not script. Tip QA and the feature review are pending.
