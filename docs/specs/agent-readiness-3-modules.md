@@ -106,7 +106,7 @@ A setting becomes a constant only when the wait on a byte it bounds exists. A sl
 | `StarterHuntConfig.BattlePollIntervalMs` | A poll interval | Stays |
 | `WishmakerJirachiConfig.MinPlayMs`, `MaxPlayMs` | The play stretch, by design | Stays |
 
-The guide names `LaunchReadyTimeoutMs`, `BattleWaitTimeoutMs`, `SaveTimeoutMs` and `TransferTimeoutMs` on the RS starter, DPPt starter and Wishmaker pages.
+The guide names `LaunchReadyTimeoutMs`, `SaveTimeoutMs` and `TransferTimeoutMs` on the Wishmaker page.
 
 ### Mongo outside the stores (M5)
 
@@ -156,7 +156,7 @@ A proposal, in merge order. No issue is open. T0, T1 and T2 may be planned now, 
 | T14 | `ICommandClient` off `IBot` for hunts; R2 an error or a ratchet at its low; memory reads banned outside `Games/` and `Emulators/` | M2, M3, open question 10 | T3, T4, T10b, T12, T13, T18 | Two bans. Presses: `RunRepeatMacro` and `RunMacros` join the other four; the allowed sites are the two declared lists' per-file counts, banned since T13; if a site cannot be closed for a stated reason R2 stays a ratchet and the plan names the sites; if the press ban ends as a ratchet and the read ban as an error, the plan says so and the task is not split. Reads: 8 calls in 4 files on the Phase 4 tip (below), an error if all 8 are gone; `bot.Overworld` and `bot.State` are readers and are not on the list |
 | T15 | Timing settings whose wait exists | M4 | none for the nine, Par from T3; T13 for any more | The 9 settings in "Timing settings", one PR per config class, each with its guide page; then any setting whose check T13 adds. Constants keep today's default values; each plan shows that a config file still carrying a deleted key loads (`StaticEncounterConfig` disallows unknown keys) |
 | T16 | Mongo behind stores | M5 | none, Par from T3 | `MultiShinyHunterEvent`'s document and `PhaseInfoService`'s collection; R12 an error. Checked hermetically (the store behind a fake, query shapes asserted) and, at the tip pass, against the local QA Mongo only; never production |
-| T16b | Split `PhaseInfoService`'s live rate inputs and seeding helpers from the store | D6 | T16 | A pure split, no behaviour change, only if the planner shows the three parts do not need the one lock together. If they do, the task is dropped and the plan says why |
+| T16b | Split `PhaseInfoService`'s live rate inputs and seeding helpers from the store | D6 | T16 | A pure split, no behaviour change, only if the planner shows the three parts do not need the one lock together. If they do, the task is dropped and the plan says why. Done for the live rates only (#1123): they move to `LiveRates` with their own lock, since no caller reads them with the milestones under one lock. The seeding half is dropped: `At`, `OnlyVersion`, `Times`, `HiddenNow` and `Seed` are static, pure and take no lock, so moving them would only rename call sites |
 | T17 | Split `GameState` | M6 | T10 | `BattlePositions` deleted; the `= null!` carry closed |
 | T18 | Split `BotService`, one group per PR | M7 | T17 | Starts and refusals beside their hunts; plans to `Plans/`; anchors and trees to `Milestones/`; then the controller pieces of L10. The registry's delegate changes last. Standing check on every group PR: each moved start still runs under the one slot gate, shown by naming the acquire site in the plan comment. A question added to the hunt contract for the type tests needs three callers or two real implementations (rule 2); with one, it goes to the plan session |
 | T19 | Constructor dependencies | M8 | T17, T18 | Split by folder at planning; `ServiceRegistrationTests` catches a missing registration |
@@ -217,6 +217,7 @@ Carried in unchanged from the earlier phases and not owned by a task here: the s
 Each task's PR lists its own.
 
 - T16 (#1121): `Persistence/MongoDb/ShinyStarterStateStore.cs`, the one owner of the HGSS starter hunt's `PhaseStates` document; `Milestones/PhaseInfoStore.cs`, the one owner of `PhaseInfos`, beside its caller because a `Persistence/` file naming `PhaseInfo` would be an R19 line; `ShinyBotHunter.Tests/StoreQueryShapeTests.cs`, the hermetic check of their filters, updates and the `_t` discriminator.
+- T16b (#1123): `Milestones/LiveRates.cs`, each game file's last rate inputs and whether its loop is live, under its own lock instead of the milestone cache's.
 
 ## Changelog
 
@@ -235,3 +236,8 @@ Each task's PR lists its own.
 - 2026-12-15: T0 (#1114): open question 8 answered from the printed sites (47, then 46 after the nullable correction); M2's cost and starting count as ruled; the spec is [game-session.md](game-session.md), a draft for the owner.
 - 2026-12-15: T0 (#1114), after the orchestrator's review: the "Downcasts" paragraph restated to the printed count; T13 bans the two lists' operations with per-file counts and says what a failed check does; T14's allowed sites follow.
 - 2026-12-15: T16 (#1121): `MultiShinyHunterEvent`'s `PhaseStates` document goes through `ShinyStarterStateStore` and `PhaseInfoService`'s `PhaseInfos` through `PhaseInfoStore`, with collection names, filters, updates and the `_t` discriminator unchanged; `R12.txt` deleted, so R12 is an error.
+- 2026-12-15: T16b (#1123): `PhaseInfoService`'s live rate inputs (`RecordLive`, `EndLive`, `Seen`) move to `LiveRates` with their own lock, bodies unchanged; the seeding half is dropped because the helpers are static, pure and lock-free, so moving them would only rename call sites.
+- 2026-12-15: T15 (#1125) PR 1: the four Pickup stale-timeouts leave `PickupConfig` and `Pickup.json` and become constants in `HgssPickupTakeEvent` (start menu 5 s, party menu 10 s, step 5 s, field free 10 s); an older `Pickup.json` that still has the keys loads, and the keys are ignored.
+- 2026-12-15: T15 (#1125) PR 2: `PrimoEggConfig.HatchStaleMs` leaves the config and `PrimoEgg.json` and becomes the 30 s constant `HgssPrimoEggEvent.HatchStale`; an older `PrimoEgg.json` that still has `hatchStaleMs` loads, and the key is ignored.
+- 2026-12-15: T15 (#1125) PR 3: `StaticEncounterConfig.CutsceneStaleMs` leaves the config and `StaticEncounter.json` and becomes the 200 s constant `HgssStaticEncounterEvent.CutsceneStale`; the config still refuses unknown keys, so an older `StaticEncounter.json` that still has `cutsceneStaleMs` is refused at Run with a message naming the file and the key.
+- 2026-12-15: T15 (#1125) PR 4: `LaunchReadyTimeoutMs` and `StarterReadTimeoutMs` leave `StarterHuntConfig` and the three starter files and become the constants `StarterHuntEvent.LaunchReady` (240 s) and `StarterRead` (20 s); `BattleWaitTimeoutMs` becomes one constant per flavor, `RsStarterHuntSteps.BattleWait` (30 s, also the RS save's start-menu wait) and `DpptStarterHuntSteps.DpBattleStale` (60 s) and `PtBattleStale` (90 s); an older starter file that still has the keys loads, and the keys are ignored. T15's nine settings are done.

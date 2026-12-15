@@ -25,8 +25,6 @@ namespace ShinyBotHunter.Games.Hgss
         // Randomized rather than plain ContinueGame, so each attempt starts from a different seed.
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
 
-        public int HatchStaleMs { get; set; } = 30000;
-
         public static PrimoEggConfig Load(string path)
         {
             var config = EventConfigFile.Read<PrimoEggConfig>(path,
@@ -49,10 +47,6 @@ namespace ShinyBotHunter.Games.Hgss
             if (Egg is < 8 or > 10)
             {
                 throw new InvalidOperationException($"{path}: egg must be 8 (Mareep), 9 (Wooper) or 10 (Slugma), got {Egg}.");
-            }
-            if (HatchStaleMs <= 0)
-            {
-                throw new InvalidOperationException($"{path}: hatchStaleMs must be above 0, got {HatchStaleMs}.");
             }
         }
 

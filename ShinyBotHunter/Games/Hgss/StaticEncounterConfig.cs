@@ -10,7 +10,6 @@ namespace ShinyBotHunter.Games.Hgss
 
         public string SoftResetMacro { get; set; } = "SoftReset";
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
-        public int CutsceneStaleMs { get; set; } = 200000;
         public List<Entry> Encounters { get; set; } = [];
 
         [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -60,10 +59,6 @@ namespace ShinyBotHunter.Games.Hgss
                         throw new InvalidOperationException($"{path}: {key} of species {entry.Species} must be two numbers, x and y, got {point.Length}.");
                     }
                 }
-            }
-            if (CutsceneStaleMs <= 0)
-            {
-                throw new InvalidOperationException($"{path}: cutsceneStaleMs must be above 0, got {CutsceneStaleMs}.");
             }
         }
 

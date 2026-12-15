@@ -12,6 +12,9 @@ namespace ShinyBotHunter.Games.Dppt
         // 10 s of nothing new means the continue missed.
         private static readonly TimeSpan AnchorStale = TimeSpan.FromSeconds(10);
 
+        private static readonly TimeSpan DpBattleStale = TimeSpan.FromSeconds(60);
+        private static readonly TimeSpan PtBattleStale = TimeSpan.FromSeconds(90);
+
         private const int MissedContinues = 3;
 
         // [Anchor] does not read for 140 to 161 frames of a reset, for 3 only on a title restart ("Gates in place of
@@ -245,11 +248,11 @@ namespace ShinyBotHunter.Games.Dppt
         }
 
         public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
-            => TakeStarterAsync(species, AnchorStale, cancellationToken);
+            => TakeStarterAsync(species, AnchorStale, bot.GameFlavor == GameFlavor.Pt ? PtBattleStale : DpBattleStale, cancellationToken);
 
         // Never returns false: every wait that runs out with a Pokémon in the party throws, and only a missed continue
         // (an empty party at the anchor wait) resets. Nothing is pressed after the entry's macro.
-        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan anchorStale, CancellationToken cancellationToken)
+        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan anchorStale, TimeSpan battleStale, CancellationToken cancellationToken)
         {
             Anchor anchor = bot.Profile.Milestones!.Values.SelectMany(m => m).First(m => m.Static?.Species == species).Static!.Anchor;
             (int Map, int X, int Y) anchorTile = (anchor.Map, anchor.X, anchor.Y);
@@ -265,7 +268,6 @@ namespace ShinyBotHunter.Games.Dppt
                 starterPresses = MacroRegistry.Instance.GetMacro(GameFlavor.DP, scene) + ";" + starterPresses;
                 starterMacro = $"{scene} + {starterMacro}";
             }
-            TimeSpan battleStale = TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs);
 
             Stopwatch sinceContinue = new();
             for (int miss = 1; ; miss++)

@@ -22,6 +22,8 @@ namespace ShinyBotHunter.Games.Hgss
         private static readonly TimeSpan MenuStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
 
+        private static readonly TimeSpan CutsceneStale = TimeSpan.FromSeconds(200);
+
         internal const int StartMenuRounds = 3;
 
         // The field reads 6-frame holds; one-frame taps were missed in the spike.
@@ -69,7 +71,7 @@ namespace ShinyBotHunter.Games.Hgss
             bool complete = false;
             try
             {
-                complete = await HuntAsync(gameState, bot, config, location, encounter, anchorWalk, circleWalk,
+                complete = await HuntAsync(gameState, bot, config, CutsceneStale, location, encounter, anchorWalk, circleWalk,
                     () => refusal(cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
@@ -122,7 +124,7 @@ namespace ShinyBotHunter.Games.Hgss
             return sentence;
         }
 
-        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, StaticLocation location,
+        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, TimeSpan cutsceneStale, StaticLocation location,
             StaticEncounterConfig.Entry encounter, string anchorWalk, string circleWalk, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
             ILogger logger, CancellationToken ct)
@@ -162,7 +164,7 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         return Stop(state, bot, promptStop, logger);
                     }
-                    if (await CutsceneAsync(bot.State, bot, addresses, press, TimeSpan.FromMilliseconds(config.CutsceneStaleMs), MenuStale, logger, ct) is { } cutsceneStop)
+                    if (await CutsceneAsync(bot.State, bot, addresses, press, cutsceneStale, MenuStale, logger, ct) is { } cutsceneStop)
                     {
                         return Stop(state, bot, cutsceneStop, logger);
                     }

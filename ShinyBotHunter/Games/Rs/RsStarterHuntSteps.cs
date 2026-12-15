@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Games.Rs
 
         internal static readonly TimeSpan SaveDeadline = TimeSpan.FromSeconds(40);
         internal static readonly TimeSpan FieldStale = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan BattleWait = TimeSpan.FromSeconds(30);
         internal static readonly TimeSpan LaunchDeadline = TimeSpan.FromSeconds(35);
         internal static readonly TimeSpan ResetDeadline = TimeSpan.FromSeconds(35);
 
@@ -42,7 +43,10 @@ namespace ShinyBotHunter.Games.Rs
             }
         }
 
-        public async Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken)
+        public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken) =>
+            TakeStarterAsync(species, BattleWait, cancellationToken);
+
+        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan battleWait, CancellationToken cancellationToken)
         {
             RunMacro(config.ContinueMacro);
             await bot.WaitForMacroAsync(cancellationToken);
@@ -51,7 +55,7 @@ namespace ShinyBotHunter.Games.Rs
             await bot.WaitForMacroAsync(cancellationToken);
 
             // The in-battle structures store internal indices rather than dex numbers.
-            return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), cancellationToken);
+            return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), battleWait, cancellationToken);
         }
 
         public Task AfterLaunchAsync(CancellationToken cancellationToken) => AfterLaunchAsync(LaunchDeadline, cancellationToken);
@@ -110,7 +114,7 @@ namespace ShinyBotHunter.Games.Rs
         internal async Task SaveAfterShinyAsync(string saveRamFile, TimeSpan deadline, CancellationToken cancellationToken)
         {
             await bot.FlushSave(cancellationToken);
-            if (await SaveAsync(bot, startMenu, pointers, config, saveRamFile, FieldStale, deadline, cancellationToken) is { } stop)
+            if (await SaveAsync(bot, startMenu, pointers, config, saveRamFile, FieldStale, BattleWait, deadline, cancellationToken) is { } stop)
             {
                 throw new InvalidOperationException(
                     $"{bot.GameFileName}: {stop} The game is still on the emulator unsaved; save it by hand before closing anything.");
@@ -118,7 +122,7 @@ namespace ShinyBotHunter.Games.Rs
         }
 
         internal static async Task<string?> SaveAsync(IBot bot, RsStartMenuService startMenu, RsPointerService pointers, StarterHuntConfig config,
-            string saveRamFile, TimeSpan fieldStale, TimeSpan deadline, CancellationToken cancellationToken)
+            string saveRamFile, TimeSpan fieldStale, TimeSpan menuWait, TimeSpan deadline, CancellationToken cancellationToken)
         {
             if (!File.Exists(saveRamFile))
             {
@@ -153,7 +157,7 @@ namespace ShinyBotHunter.Games.Rs
                     pointers,
                     saveMenuActionId: config.SaveMenuActionId,
                     saveConfirmMacro: config.SaveConfirmMacro,
-                    menuWaitTimeoutMs: config.BattleWaitTimeoutMs,
+                    menuWaitTimeoutMs: (int)menuWait.TotalMilliseconds,
                     pollIntervalMs: config.BattlePollIntervalMs,
                     cancellationToken: cancellationToken);
             }
@@ -175,7 +179,7 @@ namespace ShinyBotHunter.Games.Rs
         // gBattleCommunication[1] at the action menu; values in rs-wild-encounter.md, "Memory read by the spike".
         private const byte ActionMenuCommValue = 4;
 
-        private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, CancellationToken cancellationToken)
+        private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, TimeSpan battleWait, CancellationToken cancellationToken)
         {
             bot.RunRepeatMacro(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro));
             try
@@ -210,7 +214,7 @@ namespace ShinyBotHunter.Games.Rs
                         logger.LogWarning(ex, "[StarterHunt] {Recording}: battle state check failed.", entry.RecordingName);
                         return false;
                     }
-                }, up => up, stale: null, changed: null, cancellationToken, TimeSpan.FromMilliseconds(config.BattleWaitTimeoutMs));
+                }, up => up, stale: null, changed: null, cancellationToken, battleWait);
 
                 if (menuUp)
                 {

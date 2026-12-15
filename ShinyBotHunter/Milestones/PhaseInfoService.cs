@@ -11,16 +11,13 @@ namespace ShinyBotHunter.Milestones
     {
         // Set once in the constructor; thread-safe for concurrent use.
         private PokemonMetadataService metadataService;
-        // Guards phaseInfos, gamePhases and rates; held only for dictionary access, never across an await.
+        // Guards phaseInfos and gamePhases; held only for dictionary access, never across an await.
         private readonly object phasesLock = new();
         // Filled by InitAsync before the host starts, then read and written only under phasesLock. The editor sends no
         // Set, Pick or Clear during a Save, nor two Picks or Clears at once: both read, await Mongo, then write.
         private readonly Dictionary<GamePhase, PhaseInfo> phaseInfos = new Dictionary<GamePhase, PhaseInfo>();
         // As phaseInfos; a name is added only in the critical section that adds its phaseInfos entry.
         private readonly Dictionary<GameFlavor, List<string>> gamePhases = new Dictionary<GameFlavor, List<string>>();
-        // Each game file's last rate inputs and whether its loop still runs: written by the bot loops, read by Seen on
-        // requests, only under phasesLock. Memory only: empty after a restart.
-        private readonly Dictionary<string, (RateInputs Inputs, bool Live)> rates = new();
         // Set once in the constructor; thread-safe for concurrent use.
         private readonly PhaseInfoStore store;
 
@@ -225,33 +222,6 @@ namespace ShinyBotHunter.Milestones
                 }
             }
             return result;
-        }
-
-        public void RecordLive(string gameFileName, RateInputs inputs)
-        {
-            lock (phasesLock)
-            {
-                rates[gameFileName] = (inputs, true);
-            }
-        }
-
-        public void EndLive(string gameFileName)
-        {
-            lock (phasesLock)
-            {
-                if (rates.TryGetValue(gameFileName, out var seen))
-                {
-                    rates[gameFileName] = (seen.Inputs, false);
-                }
-            }
-        }
-
-        public (RateInputs Inputs, bool Live)? Seen(string gameFileName)
-        {
-            lock (phasesLock)
-            {
-                return rates.TryGetValue(gameFileName, out var seen) ? seen : null;
-            }
         }
 
         private static readonly SlotCondition[] DayTimes = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night];
