@@ -1,7 +1,7 @@
 # System Architecture Overview
 
 Status: Draft
-Last updated: 2026-12-10
+Last updated: 2026-12-14
 Related: [Engineering principles](../engineering-principles.md), [Code review 2026-10](../reviews/2026-10-code-review.md), [Improvement plan](../plans/2026-10-cleanup-and-hardening.md)
 
 ## 1. What the system does
@@ -73,6 +73,33 @@ Ports: REST on 5000 and SignalR on 5001, enforced per endpoint by `RouteExtensio
 | `Dolphin/`, `Scripts/deploy-dolphin.ps1` | ini files | Dolphin config as files, installed by the script into `{DolphinBaseDirectory}\User-ShinyBotHunter`, the user folder the bot launches Dolphin with (`-u`). |
 | Dolphin 2609a (external) | C++ | Mainline Dolphin, no fork, used only by the Wishmaker Jirachi hunt; see section 8. |
 | `PokemonDashboard/` | Electron + React + TS | Operator UI. Multi-window (admin, phase cards, recent encounters, and one Pickup items window per game while its switch is on). |
+
+### Backend folders
+
+The backend's folders in one order. A folder may use the folders above it and nothing below it; `DependencyRulesTests` holds the order as `Ranks` and fails on a reference that points down the table (rule R19).
+
+| Rank | Folder | Holds |
+|---|---|---|
+| 0 | `ApplicationSettings.cs` | Settings bound from appsettings.json; names no project type |
+| 1 | `GameIdentity/` | Which game a file is: `GameFlavor`, `ConsoleType`, `RomInfo`, `RomVersion`, `RomInfoService` |
+| 2 | `Pokemon/` | Decoded Pokémon records and the parser contracts, battle and party state records, legality check, nature names |
+| 3 | `Macro/` | The macro YAML library, the command preprocessor, the recorder's encoder |
+| 4 | `Emulators/` | BizHawk and Dolphin transport and process control, `GameContext` |
+| 5 | `Persistence/` | Postgres, Mongo connection, the per-PC JSON files, the documents they store, the encounter write queue and counts cache |
+| 6 | `Pokedex/` | Species and move metadata: its documents, its store, `PokemonMetadataService`, the damage calculator |
+| 7 | `Discord/` | The Discord client and the shiny alert |
+| 8 | `Pathfinding/` | Map data, the route graph, both searches, `Direction`, the tile-kind constants |
+| 9 | `Milestones/` | Encounter data, rate inputs, saved goals and the picker, `PhaseInfoService` |
+| 10 | `Games/` | What a running game is and what a hunt must implement: `IBot`, `Bot`, `BotFactory`, `GameProfile`, the reader and address contracts, `PokemonStateReader`, `GameStateWait`, `GameState`, `IBotEvent`, `EventState`, `ITarget`, `IStarterHuntSteps`, the Gen 4 parsers shared by HGSS and DPPt |
+| 11 | `Dashboard/` | What is pushed to the dashboard: the SignalR hub and its client contract, dashboard config, encounter notifications, the Pickup tally, the view records |
+| 12 | `BotEvents/` | Hunts that run on more than one flavor, in `WildEncounter/`, `StarterHunt/` and `Plans/`, with the shared targets and request records at the root |
+| 13 | `Games/Hgss/`, `Games/Rs/`, `Games/Dppt/` | Everything for one flavor: address table, readers, save files, rates, profile, and that flavor's events. Flavors do not use each other |
+| 14 | `BotControl/` | What the Bot Control tab talks to: `BotService`, the event runner, the slot registry, the event registry, the action schema and plan validation, the two dev tools |
+| 15 | `Controllers/` | HTTP boundary |
+| 16 | `Generators/` | Offline data generators and their command-line switches |
+| 17 | `Startup.cs`, `Program.cs`, `FileLoggerProvider.cs` | Composition. May use everything; nothing uses them |
+
+Not ranked, because they hold no ranked code: `Configs/Events/`, `Data/`, `Phases/` and `Macro/Configs/` (data), `Migrations/` (EF, excluded from the checker), `Properties/` (`launchSettings.json`).
 
 ## 4. Backend startup and composition
 
@@ -165,7 +192,7 @@ flowchart TD
 `GameState` is the shared bag the events pass around: the profile (set where `BotService` constructs the state; `GameFlavor` derives from it, with no default), bot, milestone, target, train settings, tile penalties, `SpeedLines` (what slows a wild hunt's battles, FR-15 of the [RS wild encounter spec](../specs/rs-wild-encounter.md); replaced, never mutated), which `EmulatorState` carries to the emulator card, `RatesSeen` (the `RateInputs` the last `DecideOverworldAction` read: on HGSS the clock, the Repel counter and the lead, the first two in one chain request of their own beside the party read, since the snapshot's request is at ApiHawk's 16 blocks; on RS, which has no clock, the Repel counter as one block in a request of its own and the lead; the orchestrator's loop copies it into `PhaseInfoService` after each decision and marks it not live when the loop ends), and `State`, a `Stack<EventState>` (`Init`, `Running`, `Waiting`, `Resume`, `Complete` ...) that both the event loop and the dashboard read. `ITarget` decides whether an encounter parks the run (`Waiting`) for the operator to catch it; `Resume` re-enters and `CheckForCatchAsync` records the catch and flushes the save.
 
 ### Macros and memory
-Inputs are macro strings authored as YAML under `Macro/Configs/{flavor}/`, expanded by `CommandPreprocessor` and cached by `MacroRegistry` (a static singleton loaded from the working directory). Shared events ask the registry by flavor and name (`GetMacro`, or `TryGetMacro` for an optional one): `SpinUp`, `SpinLeft`, `SpinDown` and `SpinRight` exist for HGSS and RS; `RunHold`, `BattleAdvance`, `BattleCursorToRun`, `BattleConfirm` and `FieldAdvance` are RS only. Memory reads go through `IMemoryClient`; the frame-coherent primitives (`ReadBytesViaPointerAsync`, `ReadValidatedPartyAsync`, `ReadChainBlocksAsync`) push multi-hop reads and validation into ApiHawk so a party read or a game-state snapshot is consistent within one frame. `PokemonStateReader` turns raw bytes into `PokemonState` via the bot's `Addresses` and its profile's `Parser` and `BattleParser`; the box read checks `CanReadBoxes` first. Every HGSS address and struct offset is a commented member of `HgssPointerService` (decomp symbol where known, root or offset, the QA scenario that exercises it); the three battle magic values live only in `HgssLegacyStateReader`. The rule for any new read: add the member with that comment and read it through `bot.Addresses`; `grep -rnE "0x0?2[0-9A-F]{6}\b" ShinyBotHunter --include=*.cs` must match only the pointer services (`HgssPointerService`, `RsPointerService`, `DpptPointerService`), `RomInfoService` and `Gen3SaveFile`.
+Inputs are macro strings authored as YAML under `Macro/Configs/{flavor}/`, expanded by `CommandPreprocessor` and cached by `MacroRegistry` (a static singleton loaded from the working directory). Shared events ask the registry by flavor and name (`GetMacro`, or `TryGetMacro` for an optional one): `SpinUp`, `SpinLeft`, `SpinDown` and `SpinRight` exist for HGSS and RS; `RunHold`, `BattleAdvance`, `BattleCursorToRun`, `BattleConfirm` and `FieldAdvance` are RS only. Memory reads go through `IMemoryClient`; the frame-coherent primitives (`ReadBytesViaPointerAsync`, `ReadValidatedPartyAsync`, `ReadChainBlocksAsync`) push multi-hop reads and validation into ApiHawk so a party read or a game-state snapshot is consistent within one frame. `PokemonStateReader` turns raw bytes into `PokemonState` via the bot's `Addresses` and its profile's `Parser` and `BattleParser`; the box read checks `CanReadBoxes` first. Every HGSS address and struct offset is a commented member of `HgssPointerService` (decomp symbol where known, root or offset, the QA scenario that exercises it). The rule for any new read: add the member with that comment and read it through `bot.Addresses`; `grep -rnE "0x0?2[0-9A-F]{6}\b" ShinyBotHunter --include=*.cs` matches only the pointer services (`HgssPointerService`, `RsPointerService`, `DpptPointerService`) and `RomInfoService`, and in `RsBattleEvent` two comments and two log messages that name `0x02024A6A`; they are text, not reads.
 
 ### Patterns worth keeping
 - The game profile as the one composition point per flavor, with `GameProfileTests` asserting both real profiles are consistent and `ServiceRegistrationTests` that every playable flavor has one.
@@ -317,3 +344,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-01: subscriptions and the recent count saved per PC in `subscriptions.json`; the bot no longer writes `DashboardConfig` (#729).
 - 2026-12-09: Diamond, Pearl and Platinum (epic #772): the `DP` and `Pt` rows in section 1, `DpptProfile` in section 4 and axis 1 (address tables, parser, state reader, no overworld reader, `HasSoftResetStarterHunt` only, `LandTileKind` and `Rates` null), and the soft-reset starter hunt on RS, DP and Pt in section 7 and axis 2 (#784).
 - 2026-12-10: DPPt where it was missing: `DpptStateReader` in the section 7 diagram, the Spin macros on HGSS and RS only, `DpptPointerService` in the address grep rule, no map data on DP and Pt (#840).
+- 2026-12-14: the backend folder order in section 3, as `DependencyRulesTests` ranks it; the address grep rule in section 7 as it matches after Phase 4, without `HgssLegacyStateReader` (deleted) and `Gen3SaveFile` (no longer matches) (#1106, epic #1043).
