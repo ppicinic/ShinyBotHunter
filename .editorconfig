@@ -20,7 +20,7 @@ dotnet_diagnostic.CA1031.severity = warning
 [ShinyBotHunter/Service/BotEventRunner.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/BotEvents/MultiStarterHuntEvent.cs]
+[ShinyBotHunter/BotEvents/StarterHunt/MultiStarterHuntEvent.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
 [ShinyBotHunter/Persistence/BackgroundLoop.cs]
