@@ -1,8 +1,7 @@
 using MongoDB.Bson.Serialization.Attributes;
-using ShinyBotHunter.BotEvents.Factories;
 using ShinyBotHunter.Games;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotEvents
 {
     public class NewEventLegArguments
     {

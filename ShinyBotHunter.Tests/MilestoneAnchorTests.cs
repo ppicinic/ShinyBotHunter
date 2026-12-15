@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.BotEvents.Factories;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;

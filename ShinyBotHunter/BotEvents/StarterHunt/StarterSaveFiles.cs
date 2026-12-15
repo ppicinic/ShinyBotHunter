@@ -1,9 +1,8 @@
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Service;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.StarterHunt
 {
     public class StarterSaveFiles
     {

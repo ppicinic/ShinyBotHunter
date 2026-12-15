@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.BotEvents.Factories;
-using ShinyBotHunter.Emulators;
+﻿using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -8,7 +7,7 @@ using ShinyBotHunter.Games.Rs;
 using System.Diagnostics;
 using RsScriptRead = (byte Lock, byte Depth, byte Mode, uint Native, uint Stack0);
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.WildEncounter
 {
     public class RunEncounterEvent : AbstractBotEvent<GameState>
     {

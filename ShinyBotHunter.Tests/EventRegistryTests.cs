@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -138,7 +140,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Wait_IsNotARegistryName()
         {
-            Assert.DoesNotContain(EventRegistry.All, e => e.Name == Milestones.Plan.Wait);
+            Assert.DoesNotContain(EventRegistry.All, e => e.Name == Plan.Wait);
         }
 
         [Fact]

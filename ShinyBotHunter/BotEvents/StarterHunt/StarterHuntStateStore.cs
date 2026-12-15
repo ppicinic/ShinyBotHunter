@@ -1,9 +1,8 @@
 ﻿using MongoDB.Driver;
-using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 
-namespace ShinyBotHunter.Service
+namespace ShinyBotHunter.BotEvents.StarterHunt
 {
     // Same PhaseStates collection and (name, game) key as the HGSS hunt, so both hunts' states sit together.
     public class StarterHuntStateStore

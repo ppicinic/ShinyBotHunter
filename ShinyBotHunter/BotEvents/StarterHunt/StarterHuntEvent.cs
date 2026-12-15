@@ -6,10 +6,9 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Service;
 using System.Threading.Channels;
 
-namespace ShinyBotHunter.BotEvents
+namespace ShinyBotHunter.BotEvents.StarterHunt
 {
     // A shiny parks the hunt and hands the emulator back for the battle to be played by hand; Resume saves and ends it.
     public class StarterHuntEvent : AbstractBotEvent<PokemonData?>

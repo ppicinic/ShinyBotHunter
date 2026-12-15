@@ -1,3 +1,4 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games
