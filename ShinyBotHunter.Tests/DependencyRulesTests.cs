@@ -360,37 +360,43 @@ namespace ShinyBotHunter.Tests
             var (compilation, references, _, findings) = Backend.Value;
             Assert.NotEmpty(references);
 
-            var folders = compilation.SyntaxTrees.Select(t => TopOf(t.FilePath)).Where(f => f != "").ToHashSet();
-            var edges = references
-                .Where(r => r.TargetFile is not null)
-                .Select(r => (From: TopOf(r.SourceFile), To: TopOf(r.TargetFile!)))
-                .Where(e => e.From != "" && e.To != "" && e.From != e.To)
-                .ToHashSet();
-            var next = edges.ToLookup(e => e.From, e => e.To);
-
-            bool Reaches(string from, string to)
+            (List<string> InCycle, int Folders, int Mutual) FolderCycles(Func<string, string> node)
             {
-                var seen = new HashSet<string> { from };
-                var queue = new Queue<string>([from]);
-                while (queue.Count > 0)
+                var folders = compilation.SyntaxTrees.Select(t => t.FilePath).Where(f => TopOf(f) != "").Select(node).ToHashSet();
+                var edges = references
+                    .Where(r => r.TargetFile is not null && TopOf(r.SourceFile) != "" && TopOf(r.TargetFile) != "")
+                    .Select(r => (From: node(r.SourceFile), To: node(r.TargetFile!)))
+                    .Where(e => e.From != e.To)
+                    .ToHashSet();
+                var next = edges.ToLookup(e => e.From, e => e.To);
+
+                bool Reaches(string from, string to)
                 {
-                    foreach (var n in next[queue.Dequeue()])
+                    var seen = new HashSet<string> { from };
+                    var queue = new Queue<string>([from]);
+                    while (queue.Count > 0)
                     {
-                        if (n == to)
+                        foreach (var n in next[queue.Dequeue()])
                         {
-                            return true;
-                        }
-                        if (seen.Add(n))
-                        {
-                            queue.Enqueue(n);
+                            if (n == to)
+                            {
+                                return true;
+                            }
+                            if (seen.Add(n))
+                            {
+                                queue.Enqueue(n);
+                            }
                         }
                     }
+                    return false;
                 }
-                return false;
+
+                return (folders.Where(f => Reaches(f, f)).Order(StringComparer.Ordinal).ToList(), folders.Count,
+                    edges.Count(e => string.CompareOrdinal(e.From, e.To) < 0 && edges.Contains((e.To, e.From))));
             }
 
-            var inCycle = folders.Where(f => Reaches(f, f)).Order(StringComparer.Ordinal).ToList();
-            var mutual = edges.Count(e => string.CompareOrdinal(e.From, e.To) < 0 && edges.Contains((e.To, e.From)));
+            var top = FolderCycles(TopOf);
+            var flavors = FolderCycles(FolderOf);
             var backward = references
                 .Where(r => r.TargetFile is not null
                     && Ranks.TryGetValue(FolderOf(r.SourceFile), out var a)
@@ -400,8 +406,9 @@ namespace ShinyBotHunter.Tests
                 .Distinct()
                 .Count();
 
-            output.WriteLine($"Top-level folders in a dependency cycle: {inCycle.Count} of {folders.Count} ({string.Join(", ", inCycle)})");
-            output.WriteLine($"Folder pairs that use each other: {mutual}");
+            output.WriteLine($"Top-level folders in a dependency cycle: {top.InCycle.Count} of {top.Folders} ({string.Join(", ", top.InCycle)})");
+            output.WriteLine($"Folder pairs that use each other: {top.Mutual}");
+            output.WriteLine($"  with Games/<flavor> as its own folder: {flavors.InCycle.Count} of {flavors.Folders} in a cycle ({string.Join(", ", flavors.InCycle)}), {flavors.Mutual} pairs");
             output.WriteLine($"References that point backward in the order: {backward}");
 
             var downcasts = FlavorDowncasts(compilation);
