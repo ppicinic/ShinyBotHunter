@@ -367,7 +367,7 @@ export function encountersSince(sinceIso: string): Row[] {
 
 // --- the save file -----------------------------------------------------------------------------------------------
 
-// DpptSaveFile's layouts (ShinyBotHunter/Service/DpptSaveFile.cs): the general block's size, and in it the options byte, the
+// DpptSaveFile's layouts (ShinyBotHunter/Games/Dppt/DpptSaveFile.cs): the general block's size, and in it the options byte, the
 // trainer name, the trainer ID, the gender and the rival name. The two copies of the save are at 0 and 0x40000.
 const SAVE_LAYOUT: Record<Flavor, { block: number; options: number; name: number; tid: number; gender: number; rival: number }> = {
   DP: { block: 0xc100, options: 0x60, name: 0x64, tid: 0x74, gender: 0x7c, rival: 0x25a8 },

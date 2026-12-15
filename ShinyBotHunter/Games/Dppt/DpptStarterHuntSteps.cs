@@ -3,7 +3,6 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Service;
 
 namespace ShinyBotHunter.Games.Dppt
 {
