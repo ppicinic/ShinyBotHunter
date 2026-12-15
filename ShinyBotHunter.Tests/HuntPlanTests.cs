@@ -216,7 +216,7 @@ namespace ShinyBotHunter.Tests
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
                 MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
             // The action reads only the game profiles.
-            var controller = new PhaseMetadataController(null!, null!, null!, null!, null!, new GameProfiles(hgss), null!, null!);
+            var controller = new PhaseMetadataController(null!, null!, null!, null!, null!, null!, new GameProfiles(hgss), null!, null!);
 
             var locations = Assert.IsAssignableFrom<IEnumerable<object>>(Assert.IsType<OkObjectResult>(controller.GetLocations("HGSS")).Value);
 

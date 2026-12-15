@@ -117,7 +117,7 @@ OrchestratorEventTests.cs 31
 PartyReadOptions.cs 3
 PathfindingService.cs 11
 PathfindingTests.cs 8
-PhaseInfoService.cs 34
+PhaseInfoService.cs 32
 PhaseMetadataController.cs 6
 PhaseTargetTests.cs 5
 PickupTally.cs 7

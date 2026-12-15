@@ -156,6 +156,7 @@ namespace ShinyBotHunter
                 .AddSingleton<SubscriptionsFile>()
                 .AddSingleton<PhaseInfoStore>()
                 .AddSingleton<PhaseInfoService>()
+                .AddSingleton<LiveRates>()
                 .AddSingleton<RomInfoService>()
                 .AddSingleton<AdminService>()
                 .AddSingleton<BotService>()

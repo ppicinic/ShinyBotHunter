@@ -32,6 +32,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         private PokemonMetadataService metadataService;
         private PokemonPersistenceService persistenceService;
         private PhaseInfoService phaseInfoService;
+        private readonly LiveRates liveRates;
         private readonly ILogger<OrchestratorEvent> logger;
         private readonly MilestoneAnchor? anchor;
         // True from the Init that walks to the anchor until that walk ends; one bot loop in sequence, no lock.
@@ -51,6 +52,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             this.metadataService = provider.GetRequiredService<PokemonMetadataService>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.phaseInfoService = provider.GetRequiredService<PhaseInfoService>();
+            this.liveRates = provider.GetRequiredService<LiveRates>();
             this.logger = provider.GetRequiredService<ILogger<OrchestratorEvent>>();
         }
 
@@ -91,7 +93,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                         await DecideOverworldAction(state, reader, metadataService.GetPokemonMoveMetadata, provider, logger, cancellationToken, endsHere);
                         if (state.RatesSeen is { } seen)
                         {
-                            phaseInfoService.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
+                            liveRates.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
                         }
                     }
                     else if(topState == EventState.Encountering)
@@ -124,7 +126,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             finally
             {
-                phaseInfoService.EndLive(state.Bot.GameFileName);
+                liveRates.EndLive(state.Bot.GameFileName);
             }
             return state.State.Count == 0 ? EventState.NotStarted : state.State.Peek();
         }

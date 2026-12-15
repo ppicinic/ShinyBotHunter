@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Controllers
     public class PhaseMetadataController : ControllerBase
     {
         private PhaseInfoService phaseInfoService;
+        private readonly LiveRates liveRates;
         private PokemonPersistenceService pokemonPersistenceService;
         private IEncounterDao encounterDao;
         private PokemonMetadataService pokemonMetadataService;
@@ -22,10 +23,11 @@ namespace ShinyBotHunter.Controllers
         private readonly GameProfiles gameProfiles;
         private readonly RomInfoService romInfoService;
         private readonly BotService botService;
-        public PhaseMetadataController(PhaseInfoService phaseInfoService, PokemonPersistenceService pokemonPersistenceService, IEncounterDao encounterDao, PokemonMetadataService pokemonMetadataService,
+        public PhaseMetadataController(PhaseInfoService phaseInfoService, LiveRates liveRates, PokemonPersistenceService pokemonPersistenceService, IEncounterDao encounterDao, PokemonMetadataService pokemonMetadataService,
             MongoHuntPlanDao huntPlanDao, GameProfiles gameProfiles, RomInfoService romInfoService, BotService botService)
         {
             this.phaseInfoService = phaseInfoService;
+            this.liveRates = liveRates;
             this.pokemonPersistenceService = pokemonPersistenceService;
             this.encounterDao = encounterDao;
             this.pokemonMetadataService = pokemonMetadataService;
@@ -63,7 +65,7 @@ namespace ShinyBotHunter.Controllers
             }
             var rsp = await pokemonPersistenceService.DashboardLoadRequestAsync(new CacheLoadRequest(gameFlavor, phaseInfo.Pokemon.Select(Key).ToList(),
                 [phase], gameFileName is null ? [] : [gameFileName]));
-            var seen = gameFileName is null ? null : phaseInfoService.Seen(gameFileName);
+            var seen = gameFileName is null ? null : liveRates.Seen(gameFileName);
             SlotCondition? timeOfDay = seen?.Inputs.Hour is int h ? MilestoneRows.TimeOfDay(h) : null;
             return Ok(new
             {
