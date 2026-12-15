@@ -81,7 +81,7 @@ HgssNavigatorEventTests.cs 26
 HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12
 HgssPlanEvent.cs 25
-HgssPointerService.cs 137
+HgssPointerService.cs 141
 HgssPrimoEggEvent.cs 24
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3

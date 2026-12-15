@@ -397,6 +397,18 @@ namespace ShinyBotHunter.Games.Hgss
         // Summary app.state once drawn; 0, 1 load (~1 s), ignore soft reset; observed; QA: none yet: hgss-static-dialga
         public int SummaryShown => 2;
 
+        // _02111868.overlayManager, OverlayManager *; ARM9 root; static-encounter-milestones 7a; QA: hgss-static-shiny
+        public uint MainOverlayManager => 0x0211186C;
+
+        // OverlayManager.exec, the app's main (+ 0x04); observed; static-encounter-milestones 7a; QA: hgss-static-shiny
+        public int OverlayExecOffset => 0x04;
+
+        // IntroMovie_Main, exec in the intro; ov 60 root; static-encounter-milestones 7a; QA: hgss-static-shiny
+        public uint IntroMovieMain => 0x021E6C09;
+
+        // skipAllowed (u8), 1: intro takes A (data + 0x628); static-encounter-milestones 7a; QA: hgss-static-shiny
+        public int IntroSkipAllowedOffset => 0x628;
+
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
