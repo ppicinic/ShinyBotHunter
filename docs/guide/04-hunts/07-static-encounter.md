@@ -57,7 +57,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 | The milestone the Pokémon are filed under. The hunt does not check the milestone's list: any shiny of the chosen Pokémon ends it. A milestone made at another place, static or wild, is refused. | Milestone |
 | Which circle the bot walks onto, and so which Pokémon it hunts. | Static Encounter |
 
-The tile in front of the circles comes from the game data that comes with the bot. Where the circles are, the macros and the timings are in a file that comes with the bot. They are not settings for you to change.
+The tile in front of the circles comes from the game data that comes with the bot. Where the circles are and the macros are in a file that comes with the bot. They are not settings for you to change.
 
 ## What happens in each attempt?
 
