@@ -174,13 +174,20 @@ The emulator readings for the press work are in [agent-readiness-3b-presses.md](
 
 The checkpoint after T10 folds into the tip pass (plan session, 2026-12-16): the phase goes to `main` without the press work, so the first emulator session, when the owner brings it up, is the whole scenario list on the frozen tip. He answered "Not yet" on 2026-12-16.
 
+The tip pass also writes and reads through `PhaseInfoStore` on the local QA Mongo, never 192.168.1.4: save a milestone, set and clear an anchor, and choose a tree if one can be staged. The store has run only hermetically so far.
+
 Gaps that matter more here than in Phase 4, because this phase changes their code:
 
 - Headbutt: T6, T9 and T13 change it; none of its seven scenarios can be staged, so a new check for it cannot be read on the emulator. When T13 is planned, the list of its presses and what each has after it today goes to the owner through the plan session; the inventory says its sends are already inside press-until closures plus one return walk, so there may be little to ask. It is not on the stable-macro list.
 - Wishmaker: T10 changes it; no staged save, no bonus-disc setup. On the stable-macro list.
-- The Togepi egg and the HGSS starter hunt on `MultiShinyHunterEvent`: changed by T9 and T16; no scenario. On the stable-macro list. A Chained Encounter: no scenario.
+- The Togepi egg: changed by T9 and T18; no scenario, on the stable-macro list. A Chained Encounter: no scenario.
+- The older HGSS starter hunt (`MultiShinyHunterEvent`): its start (T18), its state document (`ShinyStarterStateStore`, T16) and `HgssCreateSaveEvent`'s constructor (T19) changed; no scenario, on the stable-macro list.
 
 Each task that changes one of these says in its PR description that no scenario exists and what the reviewer read instead.
+
+## For the next version's row and notes
+
+`/version-bump` reads this for "What to do": a copy of `Configs/Events/StaticEncounter.json` that was edited and still has `cutsceneStaleMs` is refused at Run, naming the key; take the new file or delete the line. Nine timing settings are fixed in the bot at their shipped values (T15), and an older file that still has the others loads with them ignored. On HGSS the first encounter after a launch knows the Repel steps. No database migration.
 
 ## Open questions
 
@@ -262,3 +269,4 @@ Each task's PR lists its own.
 - 2026-12-15: T19 (#1156) group G1 only: the types the container builds stop taking `IServiceProvider`; `BotFactory` takes `ILoggerFactory` and the shared `BizHawkReaderWriterLock` and passes settings, lock and logger to `BizHawkApiHawkLauncher`; `HgssBattleOrchestratorEvent` takes `ILogger<LevelUpFlow>`; `MultiShinyHunterEvent` drops the provider and passes the ROM folder to `HgssCreateSaveEvent`; logger categories unchanged; GetRequiredService below `BotControl/` 111 to 103. G2 to G4 and D5 wait for the plan session's ruling.
 - 2026-12-16: T14 split by the plan session's ruling: T14a (#1157), the read ban, is rule R20, an error at 0, and T14b, the press half, follows T11 to T13. M8 restated as ruled (103 by decision, G2 to G4 dropped, the registration test covers the lookups); M9 closed as no (20 calls in 15 files, at most three per hunt).
 - 2026-12-16: split by the plan session's ruling: M3 with T11, T12, T13, T13b (#1024) and T14b is its own feature, agent-readiness-3b-presses.md, off `main` after this one; the checkpoint folds into the tip pass; the measures on `17546e96` are in the plan (T21).
+- 2026-12-16: the plan session's review at `28771569`: yes as code. `GameProfile` refuses a flavor with wild encounters but no rate inputs or Repel close, or with headbutt trees but no headbutt encounter or trainer ID read; the RS held-B reason is stated in milestone-builder.md; the release notes, the older HGSS starter hunt's gap and the `PhaseInfoStore` check written in.

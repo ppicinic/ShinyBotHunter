@@ -64,7 +64,7 @@ namespace ShinyBotHunter.Tests
             var profile = new GameProfile(rs.Flavor, capabilities ?? rs.Capabilities, [0], (_, _) => table ?? new RsPointerService(), new HpLevelPidParser(),
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
                 createNavigatorEvent: rs.CreateNavigatorEvent, trainingRefusal: rs.TrainingRefusal, isPickupMember: rs.IsPickupMember, createStarterHuntSteps: rs.CreateStarterHuntSteps,
-                wildStartRefusal: rs.WildStartRefusal);
+                wildStartRefusal: rs.WildStartRefusal, rateInputs: rs.RateInputs, closeRepelMessage: rs.CloseRepelMessage);
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
