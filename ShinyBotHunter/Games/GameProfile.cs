@@ -59,6 +59,8 @@ namespace ShinyBotHunter.Games
 
         public Func<IBot, CancellationToken, Task<string?>>? WaitForIntro { get; }
 
+        public Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? RateInputs { get; }
+
         public GameProfile(
             GameFlavor flavor,
             GameCapabilities capabilities,
@@ -82,7 +84,8 @@ namespace ShinyBotHunter.Games
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null,
             Func<Milestone, byte>? landTileKind = null,
             Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? createStarterHuntSteps = null,
-            Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null)
+            Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null,
+            Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? rateInputs = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -171,6 +174,7 @@ namespace ShinyBotHunter.Games
             LandTileKind = landTileKind;
             CreateStarterHuntSteps = createStarterHuntSteps;
             WaitForIntro = waitForIntro;
+            RateInputs = rateInputs;
         }
     }
 }

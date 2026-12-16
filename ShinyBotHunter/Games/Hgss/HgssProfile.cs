@@ -61,6 +61,7 @@ namespace ShinyBotHunter.Games.Hgss
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,
             milestones: milestones,
-            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct));
+            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct),
+            rateInputs: async (bot, ct) => await HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct));
     }
 }

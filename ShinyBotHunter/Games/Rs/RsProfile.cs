@@ -78,7 +78,12 @@ namespace ShinyBotHunter.Games.Rs
             rates: RsRates.Compute,
             milestones: milestones,
             createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>(), provider.GetRequiredService<ILogger<RsStarterHuntSteps>>()),
-            waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct));
+            waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct),
+            rateInputs: async (bot, ct) =>
+            {
+                ChainBlockResult[] repel = await bot.ReadChainBlocksAsync([new(Table.RepelStepCount, [], 2)], ct: ct);
+                return (null, null, BitConverter.ToUInt16(repel[0].Bytes, 0));
+            });
 
         // The species with Pickup and the slot holding it (docs/research/rs-pickup.md); Ability is the ability slot.
         private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch
