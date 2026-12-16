@@ -356,7 +356,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
         {
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => BotService.RefusedAsStepAsync<int>("Rule 1",
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPlanEvent.RefusedAsStepAsync<int>("Rule 1",
                 () => HgssPrimoEggEvent.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
                     ? throw new InvalidOperationException(refusal)
                     : Task.FromResult(0)));

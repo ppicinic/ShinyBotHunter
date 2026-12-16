@@ -329,7 +329,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PlanInUse_RunningHunt_RefusedWithTheSentence()
         {
-            var running = Hunt(2, BotService.PlanEventName("Johto"));
+            var running = Hunt(2, Plan.EventName("Johto"));
             running.Value.EventTask = new TaskCompletionSource().Task;
 
             Assert.Equal("Johto is in use by the hunt on bot #2; cancel that hunt first.",
@@ -339,7 +339,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PlanInUse_ParkedHunt_Refused()
         {
-            var parked = Hunt(2, BotService.PlanEventName("Johto"));
+            var parked = Hunt(2, Plan.EventName("Johto"));
             parked.Value.GameState = new GameState { Profile = FakeBot.DefaultProfile() };
             parked.Value.GameState.State.Push(EventState.Waiting);
 
@@ -353,10 +353,10 @@ namespace ShinyBotHunter.Tests
             var rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
             // A finished hunt keeps its name but not its event.
-            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, BotService.PlanEventName("Johto"), hasEvent: false)], GameFlavor.HGSS, "Johto"));
-            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, BotService.PlanEventName("Kanto"))], GameFlavor.HGSS, "Johto"));
+            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, Plan.EventName("Johto"), hasEvent: false)], GameFlavor.HGSS, "Johto"));
+            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, Plan.EventName("Kanto"))], GameFlavor.HGSS, "Johto"));
             Assert.Null(BotService.PlanInUseRefusal([Hunt(0, "Johto")], GameFlavor.HGSS, "Johto"));
-            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, BotService.PlanEventName("Johto"), profile: rs)], GameFlavor.HGSS, "Johto"));
+            Assert.Null(BotService.PlanInUseRefusal([Hunt(0, Plan.EventName("Johto"), profile: rs)], GameFlavor.HGSS, "Johto"));
         }
 
         [Fact]
@@ -374,7 +374,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void PlanEventName_IsWhatStartNames()
         {
-            Assert.Equal("Plan Johto", BotService.PlanEventName("Johto"));
+            Assert.Equal("Plan Johto", Plan.EventName("Johto"));
         }
     }
 }

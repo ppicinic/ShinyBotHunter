@@ -94,7 +94,7 @@ namespace ShinyBotHunter.BotControl
             new("Plan",
                 new EventArgumentOptions() { Name = "Plan", RequiredParameters = ["HuntPlan"] },
                 (nameof(GameCapabilities.HasHuntPlans), c => c.HasHuntPlans), OwnsEmulators: false,
-                (s, args, pos) => s.StartPlanAsync(args, pos)),
+                (s, args, pos) => s.StartAsync(HgssPlanEvent.StartPlanAsync, args, pos)),
             new("Resume",
                 new EventArgumentOptions() { Name = "Resume" },
                 null, OwnsEmulators: false, (s, args, pos) => s.ResumeAsync(args, pos)),
