@@ -4,7 +4,9 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, killTree, mongo, ownEmulators, psql, readMemory, readU32, repoDir, rest, runDir, shotAll, step, writeU8 } from './driver'
+import {
+  backendLog, dropStaged, emuHawkRunning, killTree, mongo, ownEmulators, psql, readMemory, readU32, recordStaged, repoDir, rest, runDir, shotAll, step, writeU8
+} from './driver'
 import { cancelHunt, followEmulator } from './dppt-starter'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow } from './egg-pid'
 import { assertLocalStores, config, stageCopy } from './milestones'
@@ -30,6 +32,9 @@ const stateDoc = (): { State: number } | null => mongo(`db.PhaseStates.findOne($
 const caughtCount = (): number => mongo(`db.CaughtPokemon.countDocuments({ GameFileName: /^0-(HG|SS)-Starter/ })`)
 const OWN_ROWS = `FROM encounters WHERE "GameFileName" LIKE '${HG}%' OR "GameFileName" LIKE '${SS}%'`
 const rowCount = (): number => Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS}`)[0])
+const STATE_LINE = ['named', 'mongo', `PhaseStates ${STATE}`]
+const CAUGHT_LINE = ['named', 'mongo', 'CaughtPokemon { GameFileName: /^0-(HG|SS)-Starter/ }']
+const ROWS_LINE = ['named', 'postgres', OWN_ROWS]
 const spidLines = (from: number): string[] => backendLog().slice(from).filter((l) => SPID.test(l))
 
 function ownEmuHawks(): { pid: number; rom: string }[] {
@@ -155,6 +160,9 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
 
     step(`staging: ${HG}.nds from ${SOURCES[HG]} and ${SS}.nds from ${SOURCES[SS]} (read only), before the backend scans the ROM folder`)
     mine = true
+    recordStaged(...STATE_LINE)
+    recordStaged(...CAUGHT_LINE)
+    recordStaged(...ROWS_LINE)
     stageCopy(HG, { rom: SOURCES[HG], save: null })
     stageCopy(SS, { rom: SOURCES[SS], save: null })
     const admin = await startFrame(frame)
@@ -288,8 +296,11 @@ async function cleanUp(frame: Frame): Promise<void> {
   }
   try {
     const states = mongo(`db.PhaseStates.deleteMany(${STATE}).deletedCount`)
+    dropStaged(...STATE_LINE)
     const caught = mongo(`db.CaughtPokemon.deleteMany({ GameFileName: /^0-(HG|SS)-Starter/ }).deletedCount`)
+    dropStaged(...CAUGHT_LINE)
     const rows = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1) SELECT count(*) FROM d`)[0]
+    dropStaged(...ROWS_LINE)
     step(`teardown: deleted ${states} PhaseStates, ${caught} CaughtPokemon, ${rows} encounters rows`)
   } catch (e) {
     left.push(`database cleanup: ${(e as Error).message}`)

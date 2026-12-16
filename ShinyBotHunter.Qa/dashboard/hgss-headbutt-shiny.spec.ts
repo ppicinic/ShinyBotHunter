@@ -1,10 +1,11 @@
 import { spawnSync, type ChildProcess } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, discordGet, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, repoDir, rest, runDir,
-  sendCheatHotkey, settings, sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
+  backendLines, backendLog, dashboardDir, discordGet, dropStaged, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU16, readU32, recordStaged, repoDir,
+  rest, runDir, sendCheatHotkey, settings, sha256, shotAll, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
   builtFromTile, CRASHED, encounterRows, HEADBUTT_NAMES, HEADBUTT_SPECIES, headbuttMilestone, Y_ADDR
@@ -15,6 +16,8 @@ const BIZHAWK = 'C:\\BizHawk-2.11'
 const SAVE = path.join(BIZHAWK, 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const CHEAT_SOURCE = path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'hgss-usa-rev0', 'wild-shiny.cht')
 const CHEAT_TARGET = path.join(BIZHAWK, 'NDS', 'Cheats', `${ROM}.cht`)
+const CHEAT = fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n')
+const CHEAT_LINE = ['file', CHEAT_TARGET, createHash('sha256').update(CHEAT).digest('hex')]
 // [address, original, patched] for the two halfwords of the wild-shiny cheat, as hgss-route33.spec.ts has them.
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 const START = '(426,464,Down)'
@@ -38,7 +41,8 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
     expect(fs.existsSync(SAVE + '.bak'), `missing ${SAVE}.bak`).toBe(true)
     step(`SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')}`)
     // The cheat file is loaded disabled; BizHawk reads it when the ROM opens.
-    fs.writeFileSync(CHEAT_TARGET, fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
+    recordStaged(...CHEAT_LINE)
+    fs.writeFileSync(CHEAT_TARGET, CHEAT)
     step(`cheat copied to ${CHEAT_TARGET}`)
 
     // 3. Backend.
@@ -210,6 +214,7 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
     if (emuHawkRunning()) killEmuHawk()
     if (fs.existsSync(CHEAT_TARGET)) {
       fs.rmSync(CHEAT_TARGET)
+      dropStaged(...CHEAT_LINE)
       step(`cheat removed: ${CHEAT_TARGET}`)
     }
     // On every outcome: a forced kill must not have changed the save either.

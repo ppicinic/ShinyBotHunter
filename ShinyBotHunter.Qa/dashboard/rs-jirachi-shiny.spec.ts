@@ -1,10 +1,11 @@
 import { spawnSync, type ChildProcess } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, discordGet, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32, repoDir, rest,
-  runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32,
+  recordStaged, repoDir, rest, runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
 
@@ -55,6 +56,7 @@ const show = (f: Frozen | null): string => JSON.stringify(f)
 test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real shiny; the event parks in Waiting', async () => {
   test.setTimeout(30 * MINUTE)
   let backend: ChildProcess | null = null
+  let cheatLine: string[] = []
   // Before the try, so the finally block never kills an emulator or restores over a save this run did not touch.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
@@ -77,7 +79,10 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     fs.writeFileSync(HUNT_SAVE, crafted.save)
     step(`crafted hunt save installed: fields ${show(crafted.fields)}, sha256 ${sha256(HUNT_SAVE)}`)
     fs.mkdirSync(path.dirname(CHEAT), { recursive: true })
-    fs.writeFileSync(CHEAT, cheatFile(crafted.fields))
+    const cheat = cheatFile(crafted.fields)
+    cheatLine = ['file', CHEAT, createHash('sha256').update(cheat).digest('hex')]
+    recordStaged(...cheatLine)
+    fs.writeFileSync(CHEAT, cheat)
     fs.copyFileSync(CHEAT, path.join(runDir, path.basename(CHEAT)))
     step(`cheat installed at ${CHEAT}`)
 
@@ -242,6 +247,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     if (dolphinRunning()) killDolphin()
     if (fs.existsSync(CHEAT)) {
       fs.rmSync(CHEAT)
+      dropStaged(...cheatLine)
       step(`cheat removed: ${CHEAT}`)
     }
     for (const file of [HUNT_SAVE, BACKUP, RESULT_SAVE, RESULT_SAVE_BAK]) {

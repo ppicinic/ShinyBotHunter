@@ -1,8 +1,9 @@
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
 import {
-  emuHawkRunning, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, shownSubscriptions, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
+  dropStaged, emuHawkRunning, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, shotAll, shownSubscriptions, startEmulatorRecorder, step, stopRecorder, toS16, windowByTitle
 } from './driver'
 import { assertLocalStores, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 
@@ -10,6 +11,8 @@ const HANDLE = 'HG-Route33'
 const SAVE = saveOf(HANDLE)
 const CHEAT_SOURCE = path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'hgss-usa-rev0', 'wild-shiny.cht')
 const CHEAT_TARGET = path.join(path.dirname(path.dirname(SAVE)), 'Cheats', `${HANDLE}.cht`)
+const CHEAT = fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n')
+const CHEAT_LINE = ['file', CHEAT_TARGET, createHash('sha256').update(CHEAT).digest('hex')]
 // [address, original, patched] for the two halfwords of the wild-shiny cheat.
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 const Y_ADDR = 0x21da6fc
@@ -23,7 +26,8 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
   stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-route33' })
   try {
     // 1. The cheat file is loaded disabled; BizHawk reads it when the ROM opens.
-    fs.writeFileSync(CHEAT_TARGET, fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
+    recordStaged(...CHEAT_LINE)
+    fs.writeFileSync(CHEAT_TARGET, CHEAT)
     step(`cheat copied to ${CHEAT_TARGET}`)
 
     // 2.-4. Dashboard build, backend, dashboard and its windows.
@@ -136,6 +140,7 @@ test('HGSS Route 33 through the dashboard: hunt, forced shiny, Resume, cancel', 
     await teardown(frame, () => {
       if (fs.existsSync(CHEAT_TARGET)) {
         fs.rmSync(CHEAT_TARGET)
+        dropStaged(...CHEAT_LINE)
         step(`cheat removed: ${CHEAT_TARGET}`)
       }
     })
