@@ -1,5 +1,4 @@
-﻿using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Milestones;
+﻿using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
@@ -24,16 +23,15 @@ namespace ShinyBotHunter.Games
     {
         public ITarget Target { get; set; } = null!;
         public IBot Bot { get; set; } = null!;
-        public BattleMode BattleMode { get; set; }
-        public BattleMode OriginalBattleMode { get; set; }
         public Stack<EventState> State { get; private set; } = new Stack<EventState>();
         public required GameProfile Profile { get; set; }
-        public GameFlavor GameFlavor => Profile.Flavor;
         public string Milestone { get; set; } = null!;
-
-        public PokemonBattleState? BattleState { get; set; } = null;
-        public List<int> BattlePositions { get; set; } = [];
         public PersistPokemonData? TargetPokemon { get; set; } = null;
+        public Func<Task>? RefreshDashboard { get; init; }
+
+        public BattleMode BattleMode { get; set; }
+        public BattleMode OriginalBattleMode { get; set; }
+        public PokemonBattleState? BattleState { get; set; } = null;
         public Dictionary<string, string> EncounterMacros { get; set; } = new Dictionary<string, string>();
         public Dictionary<(uint, ushort), EvolutionMetadata> PendingEvolutions { get; set; } = new Dictionary<(uint, ushort), EvolutionMetadata>();
         public int StartY { get; set; } = -1;
@@ -41,7 +39,6 @@ namespace ShinyBotHunter.Games
         public int StartX { get; set; } = -1;
         public Direction StartFacing { get; set; } = Direction.None;
         public bool MilestoneComplete { get; set; } = false;
-        public Func<Task>? RefreshDashboard { get; init; }
         public List<NodePoint>? NavigationPath { get; set; } = null;
         public int NavigationPathIndex { get; set; } = 0;
         // A step Up onto the tile below a sign opens it and locks movement; the sign is not on the tile, so a cost, not

@@ -52,7 +52,7 @@ namespace ShinyBotHunter.BotControl
             entry.EventName = name;
             entry.CancellationTokenSource = cts;
             entry.PartyRead = null;
-            using (logger.BeginScope("{event} on {emulator} ({flavor})", name, emulator, state.GameFlavor))
+            using (logger.BeginScope("{event} on {emulator} ({flavor})", name, emulator, state.Profile.Flavor))
             {
                 entry.EventTask = RunEventAsync(key, entry, ev.ExecuteAsync(state, cts.Token), cts, state, name, removeWhenDone);
             }

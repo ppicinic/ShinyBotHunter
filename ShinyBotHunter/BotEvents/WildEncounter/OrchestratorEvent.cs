@@ -65,7 +65,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState,
                         s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), logger, cancellationToken)) return false;
                     // Queued after the check, so it runs behind any catch the check queued.
-                    await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
+                    await persistenceService.EndWaitAsync(state.Profile.Flavor, state.Bot.GameFileName, state.Milestone);
                     return true;
                 }, TrainerResumeStale, logger, cancellationToken);
             }
@@ -309,12 +309,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         private async Task<bool> IsCompleteAsync(GameState state, string milestone)
         {
-            var phaseInfo = phaseInfoService.GetPhaseInfo(state.GameFlavor, milestone);
+            var phaseInfo = phaseInfoService.GetPhaseInfo(state.Profile.Flavor, milestone);
             if (phaseInfo is null)
             {
                 return true;
             }
-            var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.GameFlavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
+            var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.Profile.Flavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
             return MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phaseInfo, state.Bot.Profile.Milestones,
                 provider.GetRequiredService<RomInfoService>().GetByHandle(state.Bot.GameFileName)?.Version), caughtPokemon);
         }
@@ -385,7 +385,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             var persistPokemon = new PersistPokemonData()
             {
-                Game = state.GameFlavor,
+                Game = state.Profile.Flavor,
                 Phase = state.Milestone,
                 PokemonData = pokemon,
                 DateTime = DateTime.UtcNow,
