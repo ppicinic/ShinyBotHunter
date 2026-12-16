@@ -59,7 +59,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly ChainBlockRequest[] blocks;
 
         // The roamer section's offset past the sections' start (an offset: the save data moves across a soft reset).
-        // Only ReadClockAndRepelAsync touches it, called by the decision on the bot loop's thread, one call at a time.
+        // Only ReadClockAndRepelAsync touches it, called by the decision or a session on the bot loop's thread, one at a time.
         private int? roamerSectionOffset;
 
         public HgssFieldSystemStateReader(IMemoryClient memory, HgssPointerService addresses)
@@ -93,7 +93,7 @@ namespace ShinyBotHunter.Games.Hgss
             => Classify(await memory.ReadChainBlocksAsync(blocks, ct: ct));
 
         // Its own request: the snapshot's is at ApiHawk's 16 blocks. Until the roamer offset is known the second block
-        // is the section table and RepelSteps is null; a table unread or without the roamer is read again.
+        // is the section table, and the call that learns the offset reads the steps in one more request.
         internal static Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(IBot bot, CancellationToken ct)
             => ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
 
@@ -104,9 +104,7 @@ namespace ShinyBotHunter.Games.Hgss
             ChainBlockRequest[] request =
             [
                 new(a.LiveClock + (uint)a.LiveClockWeekdayOffset, [], 8),
-                section is int offset
-                    ? new(a.Anchor, [a.SaveDataOffset, a.SaveSectionDataOffset + offset + a.RepelStepsOffset], a.RepelStepsSize)
-                    : new(a.Anchor, [a.SaveDataOffset, a.SaveSectionTableOffset], a.SaveSectionCount * a.SaveSectionEntrySize),
+                section is int offset ? RepelSteps(offset) : new(a.Anchor, [a.SaveDataOffset, a.SaveSectionTableOffset], a.SaveSectionCount * a.SaveSectionEntrySize),
             ];
             ChainBlockResult[] r = await memory.ReadChainBlocksAsync(request, ct: ct);
             if (!Ok(r[0])) throw new InvalidOperationException($"The live clock at 0x{request[0].Anchor:X8} did not read: {r[0].Status}.");
@@ -121,8 +119,13 @@ namespace ShinyBotHunter.Games.Hgss
                     if (U32(r[1].Bytes, at) == a.RoamerSection) roamerSectionOffset = (int)U32(r[1].Bytes, at + a.SaveSectionOffsetField);
                 }
             }
-            return (weekday, hour, null);
+            if (roamerSectionOffset is not int learned) return (weekday, hour, null);
+            ChainBlockResult steps = (await memory.ReadChainBlocksAsync([RepelSteps(learned)], ct: ct))[0];
+            return (weekday, hour, Ok(steps) ? steps.Bytes[0] : null);
         }
+
+        private ChainBlockRequest RepelSteps(int section)
+            => new(addresses.Anchor, [addresses.SaveDataOffset, addresses.SaveSectionDataOffset + section + addresses.RepelStepsOffset], addresses.RepelStepsSize);
 
         private GameSnapshot Classify(ChainBlockResult[] r)
         {

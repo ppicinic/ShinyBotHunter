@@ -726,22 +726,25 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(5, weekday);
             Assert.Equal(20, hour);
-            ChainBlockRequest clock = Assert.Single(memory.ChainReads).Blocks[0];
+            ChainBlockRequest clock = memory.ChainReads[0].Blocks[0];
             Assert.Equal(0x021D1058u + 0x0C, clock.Anchor);
             Assert.Empty(clock.Hops);
             Assert.Equal(8, clock.Length);
         }
 
         [Fact]
-        public async Task DecisionRead_RepelThroughTheSectionTable()
+        public async Task DecisionRead_RepelOnTheFirstRead()
         {
-            HgssFieldSystemStateReader reader = new(DecisionMemory(repelSteps: 150), Table);
+            FakeMemoryClient memory = DecisionMemory(repelSteps: 150);
 
-            (_, _, int? first) = await reader.ReadClockAndRepelAsync(CancellationToken.None);
-            (_, _, int? second) = await reader.ReadClockAndRepelAsync(CancellationToken.None);
+            (_, _, int? first) = await new HgssFieldSystemStateReader(memory, Table).ReadClockAndRepelAsync(CancellationToken.None);
 
-            Assert.Null(first);
-            Assert.Equal(150, second);
+            Assert.Equal(150, first);
+            Assert.Equal(2, memory.ChainReads.Count);
+            Assert.Equal(42 * 16, memory.ChainReads[0].Blocks[1].Length);
+            ChainBlockRequest repel = Assert.Single(memory.ChainReads[1].Blocks);
+            Assert.Equal((0x021D4158u, 1), (repel.Anchor, repel.Length));
+            Assert.Equal([0x0C, 0x10 + (int)RoamerOffset + 0x65], repel.Hops);
         }
 
         [Fact]
@@ -755,23 +758,24 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, steps);
         }
 
-        // One read of the table per launch: the reader is made once per Bot.
+        // One read of the table per reader: the bot's reader is made once per Bot.
         [Fact]
-        public async Task DecisionRead_SectionTableReadOncePerLaunch()
+        public async Task DecisionRead_SectionTableReadOncePerReader()
         {
             FakeMemoryClient memory = DecisionMemory();
             HgssFieldSystemStateReader reader = new(memory, Table);
 
             for (int i = 0; i < 5; i++) await reader.ReadClockAndRepelAsync(CancellationToken.None);
 
-            Assert.Equal(5, memory.ChainReads.Count);
-            Assert.All(memory.ChainReads, read => Assert.InRange(read.Blocks.Count, 2, ApiHawkMaxChainBlocks));
+            Assert.Equal(6, memory.ChainReads.Count);
+            Assert.All(memory.ChainReads.Skip(2), read => Assert.Equal(2, read.Blocks.Count));
             ChainBlockRequest table = memory.ChainReads[0].Blocks[1];
             Assert.Equal((0x021D4158u, 42 * 16), (table.Anchor, table.Length));
             Assert.Equal([0x0C, 0x23014], table.Hops);
+            Assert.Single(memory.ChainReads[1].Blocks);
             Assert.All(memory.ChainReads.Skip(1), read =>
             {
-                ChainBlockRequest repel = read.Blocks[1];
+                ChainBlockRequest repel = read.Blocks[^1];
                 Assert.Equal((0x021D4158u, 1), (repel.Anchor, repel.Length));
                 Assert.Equal([0x0C, 0x10 + (int)RoamerOffset + 0x65], repel.Hops);
             });
