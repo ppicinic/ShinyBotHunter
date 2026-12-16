@@ -1,6 +1,6 @@
 # Spec: game session surface (D1)
 
-Status: Draft for the owner to read (T0, #1114, epic #1113); nothing here is built; the open questions are his
+Status: Approved by the owner on 2026-12-15 (T0, #1114, epic #1113); nothing here is built yet
 Last updated: 2026-12-15
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) ("Module design", D1, tasks 3.0 to 3.2), [Phase 3 feature doc](agent-readiness-3-modules.md) (M0 to M3, open questions 1, 8, 9, 10, "Withdrawn 2026-12-15, reinstated the same day"), [game profile spec](game-profile.md), [HGSS state reader spec](hgss-state-reader.md), [engineering principles](../engineering-principles.md) (2.19, rule 16)
 
@@ -309,7 +309,7 @@ The feature doc's QA section: one tip pass, the checkpoint after T10 on the owne
 
 ## Open questions
 
-For the owner, each with the recommendation:
+Put to the owner, each with the recommendation. Closed: asked by the plan session to approve the design and the rule 16 text, he answered "Yes on rule 16" and then "Yes to both" (2026-12-15), so each stands as recommended.
 
 1. **How a flavor event receives its session.** Option 1 (the flavor builds its session from the bot; the six profile casts stay) or option 2 (a bot subclass per flavor). Recommended: option 1.
 2. **Where `RsSession` gets its table (agreed by the plan session and the orchestrator as recommended; open only if the owner objects).** `IBot.GameCode` with one caller, or one cast of `bot.Addresses` in each session's constructor (two casts in flavor files, so M2 would read "0 outside the profiles and the two sessions"). Recommended: `GameCode`.
@@ -334,3 +334,4 @@ For the owner, each with the recommendation:
 - 2026-12-15: first draft (T0, #1114), on `f0f094da`, for the owner to read.
 - 2026-12-15: orchestrator's review of PR 1120: the two lists' R2 ban in T13 and its per-file limit; a single press is resent on evidence, a whole macro is sent once; the `:237` branch also presses B at the Yes/No menu; the RS starter's two checks cite the macro files; the repeat-until rows rest on the next inputs, B itself not measured; open questions 2 to 5 agreed.
 - 2026-12-15: the owner's word on the stable macros recorded as the list's evidence.
+- 2026-12-15: approved by the owner; the open questions are closed as recommended.

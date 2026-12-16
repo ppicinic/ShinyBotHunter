@@ -137,4 +137,4 @@ Edit this file in the PR that needs the exception, with a one-line reason in the
 ## Changelog
 - 2026-10-17: first draft from the 2026-10 code review.
 - 2026-11-02: 2.19 (every press gated on the byte it writes, never doubled; from #260) and 2.20 (Elm's call is not an obstacle), owner.
-- 2026-12-15: 2.19 rewritten: macros primary, the check between macros, a single press resent only on evidence and a whole macro sent once, walks and seeks ended by a read, the two declared lists (T0, #1114). Awaits the owner's approval in PR 1120.
+- 2026-12-15: 2.19 rewritten: macros primary, the check between macros, a single press resent only on evidence and a whole macro sent once, walks and seeks ended by a read, the two declared lists (T0, #1114). Approved by the owner on 2026-12-15, to the plan session: "Yes on rule 16".
