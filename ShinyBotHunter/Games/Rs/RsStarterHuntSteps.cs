@@ -26,7 +26,7 @@ namespace ShinyBotHunter.Games.Rs
             this.config = config;
             this.startMenu = startMenu;
             this.logger = logger;
-            pointers = (RsPointerService)bot.Addresses;
+            pointers = new RsSession(bot).Addresses;
         }
 
         public string ParkInstruction => "Play out the battle, then Resume to save.";
@@ -70,7 +70,7 @@ namespace ShinyBotHunter.Games.Rs
 
         internal static async Task<string?> WaitForIntroAsync(IBot bot, TimeSpan deadline, CancellationToken cancellationToken)
         {
-            var pointers = (RsPointerService)bot.Addresses;
+            var pointers = new RsSession(bot).Addresses;
             var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(bot, pointers, cancellationToken),
                 intro => IntroTakesKeys(pointers, intro), stale: null, changed: null, cancellationToken, deadline);
             return ready ? null

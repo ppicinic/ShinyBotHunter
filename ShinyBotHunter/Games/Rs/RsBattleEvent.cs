@@ -87,7 +87,7 @@ namespace ShinyBotHunter.Games.Rs
         {
             // The seek hands over a lock that has lasted SeekLockHandOff, so a lock that is not a trainer waits for the
             // battle bit only for what is left of 15 s from the lock.
-            RsPointerService addresses = (RsPointerService)state.Bot.Addresses;
+            RsPointerService addresses = new RsSession(state.Bot).Addresses;
             IGameStateReader? trainingReader = state.BattleMode == BattleMode.Battle ? new RsStateReader(state.Bot, addresses, trainingReads: true) : null;
             await RunAsync(state, addresses, trainingReader, persistence.AddEncounterAsync, p => alerts.NotifyTargetFoundAsync(p),
                 s => alerts.NotifyStopAsync(s),
