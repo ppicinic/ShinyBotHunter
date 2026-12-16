@@ -132,7 +132,7 @@ namespace ShinyBotHunter
 
         internal static (int Postgres, int Mongo)? SmokePorts(string[] args)
         {
-            if (!args.Any(a => a.TrimStart('-', '/').StartsWith("smoke", StringComparison.OrdinalIgnoreCase)))
+            if (args is [] or ["--applicationName", _])
             {
                 return null;
             }
@@ -141,7 +141,7 @@ namespace ShinyBotHunter
             {
                 return (postgresPort, mongoPort);
             }
-            throw new InvalidOperationException("The smoke run takes exactly: --smoke <postgresPort> <mongoPort>.");
+            throw new InvalidOperationException($"Unknown arguments '{string.Join(' ', args)}'. The bot starts with none; the smoke run takes exactly: --smoke <postgresPort> <mongoPort>.");
         }
 
         private static int? Port(string text) =>

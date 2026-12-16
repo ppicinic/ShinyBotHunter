@@ -81,6 +81,12 @@ namespace ShinyBotHunter.Tests
 
         [Theory]
         [InlineData("--smokee", "15432", "37017")]
+        [InlineData("--smok", "15432", "37017")]
+        [InlineData("smoke", "15432", "37017")]
+        [InlineData("15432", "37017")]
+        [InlineData("--parsepokeap")]
+        [InlineData("--applicationName")]
+        [InlineData("--applicationName", "ShinyBotHunter", "--smok")]
         [InlineData("-smoke", "15432", "37017")]
         [InlineData("--Smoke", "15432", "37017")]
         [InlineData("--smoke=15432", "37017")]
@@ -93,7 +99,7 @@ namespace ShinyBotHunter.Tests
         [InlineData("--smoke", "15432", "37017", "27017")]
         [InlineData("--smoke", "15432", "37017", "--applicationName")]
         [InlineData("--applicationName", "ShinyBotHunter", "--smoke", "15432", "37017")]
-        public void SmokePorts_RefusesEveryMalformedSmokeForm(params string[] args)
+        public void SmokePorts_RefusesEveryUnknownArgument(params string[] args)
         {
             var ex = Assert.Throws<InvalidOperationException>(() => Startup.SmokePorts(args));
 
@@ -103,8 +109,7 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData]
         [InlineData("--applicationName", "ShinyBotHunter")]
-        [InlineData("--parsepokeapi")]
-        public void SmokePorts_LeavesEveryOtherStartAsToday(params string[] args)
+        public void SmokePorts_LeavesTheBotsOwnStartAsToday(params string[] args)
         {
             Assert.Null(Startup.SmokePorts(args));
         }
