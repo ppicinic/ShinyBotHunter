@@ -130,7 +130,6 @@ namespace ShinyBotHunter
             return config;
         }
 
-        // A mistyped --smoke must not start the bot on its real stores. dotnet ef appends --applicationName.
         internal static (int Postgres, int Mongo)? SmokePorts(string[] args)
         {
             if (args is [] or ["--applicationName", _])
