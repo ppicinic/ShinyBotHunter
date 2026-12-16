@@ -4,7 +4,7 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, killTree, mongo, psql, readMemory, readU32, repoDir, rest, runDir, shotAll, step, writeU8 } from './driver'
+import { backendLog, emuHawkRunning, killTree, mongo, ownEmulators, psql, readMemory, readU32, repoDir, rest, runDir, shotAll, step, writeU8 } from './driver'
 import { cancelHunt, followEmulator } from './dppt-starter'
 import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow } from './egg-pid'
 import { assertLocalStores, config, stageCopy } from './milestones'
@@ -33,10 +33,8 @@ const rowCount = (): number => Number(psql(config().pg, `SELECT count(*) ${OWN_R
 const spidLines = (from: number): string[] => backendLog().slice(from).filter((l) => SPID.test(l))
 
 function ownEmuHawks(): { pid: number; rom: string }[] {
-  const script = `Get-CimInstance Win32_Process -Filter "Name='EmuHawk.exe'" | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine)" }`
-  const out = spawnSync('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8' }).stdout
-  return out.split(/\r?\n/).flatMap((l) => {
-    const m = OWN_ROM.exec(l.trim())
+  return ownEmulators('EmuHawk.exe').own.flatMap((e) => {
+    const m = OWN_ROM.exec(`${e.pid}|${e.cmd}`)
     return m ? [{ pid: Number(m[1]), rom: m[2] }] : []
   })
 }
