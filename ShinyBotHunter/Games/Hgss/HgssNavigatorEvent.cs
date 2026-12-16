@@ -251,6 +251,25 @@ namespace ShinyBotHunter.Games.Hgss
         internal static bool IsTrainerChallenge(GameSnapshot s, HgssPointerService addresses)
             => s.Screen == GameScreen.FieldTask && s.TaskFunction == addresses.RunScriptsTask && s.Script == TrainerApproachScript;
 
+        internal static bool IsRepelMessage(GameSnapshot s, HgssPointerService hgss)
+            => s.Screen == GameScreen.FieldTask && s.Script == hgss.RepelMessageScript;
+
+        internal static async Task CloseRepelMessageAsync(IBot bot, HgssPointerService hgss, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
+        {
+            IGameStateReader game = bot.State;
+            Func<GameSnapshot, bool> waitingForA = s => IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative;
+            await GameStateWait.UntilAsync(game, "the Repel message to wait for A", waitingForA, stale, logger, ct);
+            int presses = 0;
+            GameSnapshot taken = await GameStateWait.PressUntilAsync(game, async () =>
+            {
+                presses++;
+                bot.RunMacroString(PressA);
+                await bot.WaitForMacroAsync(ct);
+            }, "the Repel message to take the A", s => !waitingForA(s), pressConfirm, ScriptPressAttempts, ct);
+            await GameStateWait.UntilAsync(game, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
+            logger.LogInformation("[Repel] Repel's effect wore off: closed with {Presses} A, confirmed by {Taken}", presses, taken);
+        }
+
         internal static Task<GameSnapshot> WaitForFieldFreeOrSignAsync(IGameStateReader game, HgssPointerService addresses, ILogger logger, CancellationToken ct)
             => GameStateWait.UntilAsync(game, "the overworld ready",
                 s => s.Screen == GameScreen.FieldFree || IsSign(s, addresses) || RunEncounterEvent.IsRepelMessage(s, addresses)

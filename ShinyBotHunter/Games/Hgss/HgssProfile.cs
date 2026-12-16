@@ -62,6 +62,16 @@ namespace ShinyBotHunter.Games.Hgss
             rates: HgssRates.Compute,
             milestones: milestones,
             waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct),
-            rateInputs: async (bot, ct) => await HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct));
+            rateInputs: async (bot, ct) => await HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct),
+            isRepelMessage: s => HgssNavigatorEvent.IsRepelMessage(s, Table),
+            closeRepelMessage: async (bot, at, stale, pressConfirm, logger, ct) =>
+            {
+                if (!HgssNavigatorEvent.IsRepelMessage(at, Table))
+                {
+                    return (false, null);
+                }
+                await HgssNavigatorEvent.CloseRepelMessageAsync(bot, Table, stale, pressConfirm, logger, ct);
+                return (true, null);
+            });
     }
 }
