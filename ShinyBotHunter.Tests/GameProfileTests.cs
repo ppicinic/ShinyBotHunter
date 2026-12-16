@@ -431,7 +431,7 @@ namespace ShinyBotHunter.Tests
         {
             // The battle event's constructor only stores its arguments, so the services it never reaches are null.
             HgssBattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
-                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<HgssBattleOrchestratorEvent>.Instance);
+                NullLogger<LevelUpFlow>.Instance, NullLogger<HgssBattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 

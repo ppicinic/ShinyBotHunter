@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Options;
-using ShinyBotHunter.Emulators;
+﻿using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -10,10 +9,9 @@ namespace ShinyBotHunter.Games.Hgss
         private string romDir;
         private IBot bot;
         private GameContext context;
-        public HgssCreateSaveEvent(IBot bot, GameContext context, IServiceProvider provider)
+        public HgssCreateSaveEvent(IBot bot, GameContext context, string romDir)
         {
-            IOptions<ApplicationSettings> appSettings = provider.GetRequiredService<IOptions<ApplicationSettings>>();
-            romDir = appSettings.Value.ROMBaseDirectory;
+            this.romDir = romDir;
             this.bot = bot;
             this.context = context;
         }
