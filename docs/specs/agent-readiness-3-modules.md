@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 3: Deepen the Modules
 
-Status: In progress: every task here is merged; the plan session's review, the emulator QA on the frozen tip and the owner's merge to `main` are pending. The press work is its own feature, [agent-readiness-3b-presses.md](agent-readiness-3b-presses.md)
+Status: In progress: every task here is merged; the plan session's review said yes as code and the emulator QA on the tip passed (25 of 25, one after its spec was corrected); the owner's word for `main` is pending. The press work is its own feature, [agent-readiness-3b-presses.md](agent-readiness-3b-presses.md)
 Last updated: 2026-12-16
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 3, "Module design", "How we will know it worked"), [Phase 4 feature doc](agent-readiness-4-layout.md) (Open questions 4 and 7, L10), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Carried to Phase 3"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
@@ -176,12 +176,50 @@ The checkpoint after T10 folds into the tip pass (plan session, 2026-12-16): the
 
 The tip pass also writes and reads through `PhaseInfoStore` on the local QA Mongo, never 192.168.1.4: save a milestone, set and clear an anchor, and choose a tree if one can be staged. The store has run only hermetically so far.
 
+### Results of the tip pass, 2026-12-16
+
+On `a6379093`, whose product code is `cf0b7735`'s (`git diff` empty under `ShinyBotHunter/` and `PokemonDashboard/`), on QA copies and the local QA databases, on the owner's word ("You may run emulators"). 25 scenarios, all green; one needed its spec corrected.
+
+| Scenario | Result | Time | Run folder |
+|---|---|---|---|
+| `hgss-route33` | passed | 2.2 min | `20261216-202505-hgss-route33-dashboard` |
+| `hgss-wild-catch-resume` hg | passed | 2.8 min | `20261216-202718-hgss-route33-dashboard` |
+| `rs-wild-catch-resume` | passed | 2 min | `20261216-203004-hgss-route33-dashboard` |
+| `hgss-nav-heal-return` | passed | 1.5 min | `20261216-203204-hgss-route33-dashboard` |
+| `rs-nav-heal-return` | passed | 1.6 min | `20261216-203334-hgss-route33-dashboard` |
+| `hgss-rates-repel` | failed, then passed | 0.6 min; rerun 4.3 min | `20261216-203510-hgss-route33-dashboard` |
+| `rs-rates-repel` | passed | 1.1 min | `20261216-203546-hgss-route33-dashboard` |
+| `rs-nav-trainer` | passed | 3.7 min | `20261216-203653-hgss-route33-dashboard` |
+| `hgss-nav-poison-walk` | passed | 1.4 min | `20261216-204038-hgss-route33-dashboard` |
+| `hgss-milestone-anchor` | passed | 5.3 min | `20261216-204205-hgss-route33-dashboard` |
+| `hgss-milestone-complete` | passed | 1.7 min | `20261216-204725-hgss-route33-dashboard` |
+| `hgss-pickup-take` | passed | 0.8 min | `20261216-204909-hgss-route33-dashboard` |
+| `rs-pickup-take` | passed | 0.7 min | `20261216-204957-hgss-route33-dashboard` |
+| `hgss-plan-refusals` | passed | 0.7 min | `20261216-205040-hgss-route33-dashboard` |
+| `hgss-plan-wait` | passed | 5.5 min | `20261216-205123-hgss-route33-dashboard` |
+| `hgss-static-shiny` | passed | 4.4 min | `20261216-205655-hgss-route33-dashboard` |
+| `hgss-wild-catch-resume` hg, `QA_START_MENU=open` | passed | 3.2 min | `20261216-210119-hgss-route33-dashboard` |
+| `rs-wild-catch-resume`, `QA_START_MENU=open` | passed | 2.2 min | `20261216-210431-hgss-route33-dashboard` |
+| `rs-starter` | passed | 8 min | `20261216-210641-hgss-route33-dashboard` |
+| `dppt-starter-shiny` pt | passed | 4.3 min | `20261216-211439-hgss-route33-dashboard` |
+| `hgss-primo-egg-shiny` | passed | 14.9 min | `20261216-211855-hgss-route33-dashboard` |
+| `hgss-plan-weekday` hg | passed | 12.8 min | `20261216-213349-hgss-route33-dashboard` |
+| `hgss-starter-fault` | passed | 11.9 min | `20261216-214639-hgss-route33-dashboard` |
+| `hgss-milestone-existing` | passed | 2.7 min | `20261216-220351-hgss-route33-dashboard` |
+| `hgss-milestone-refusals` | passed | 0.9 min | `20261216-220636-hgss-route33-dashboard` |
+
+- `hgss-rates-repel` failed at "the first decision: the survive share", expected 1, received 0.65: the spec pinned the old behaviour, where the first decision after a launch knew no Repel. 0.65 is the right share with the Repel, and the change is T8b's intended one. The spec now expects it and the rerun passed in 4.3 min. No product code changed.
+- `PhaseInfoStore` against the local QA Mongo: milestones saved and deleted (every milestone scenario), an anchor set (`hgss-rates-repel`, `hgss-milestone-existing`) and cleared (`hgss-milestone-existing` through the endpoint, `hgss-milestone-refusals` through the editor), a location attached and detached (`hgss-milestone-existing`). A tree was not chosen: no Headbutt save can be staged.
+- `ShinyStarterStateStore` ran in `hgss-starter-fault`, which drives the older HGSS starter hunt, so that hunt is covered up to its fault handling; its shiny path is not.
+- The recording with the emulator, the Admin UI and the milestone card together is `combined.mp4` in the `hgss-milestone-complete` run folder.
+- The stops by recorded id (#1166) closed every emulator of every scenario; none was left.
+
 Gaps that matter more here than in Phase 4, because this phase changes their code:
 
 - Headbutt: T6, T9 and T13 change it; none of its seven scenarios can be staged, so a new check for it cannot be read on the emulator. When T13 is planned, the list of its presses and what each has after it today goes to the owner through the plan session; the inventory says its sends are already inside press-until closures plus one return walk, so there may be little to ask. It is not on the stable-macro list.
 - Wishmaker: T10 changes it; no staged save, no bonus-disc setup. On the stable-macro list.
 - The Togepi egg: changed by T9 and T18; no scenario, on the stable-macro list. A Chained Encounter: no scenario.
-- The older HGSS starter hunt (`MultiShinyHunterEvent`): its start (T18), its state document (`ShinyStarterStateStore`, T16) and `HgssCreateSaveEvent`'s constructor (T19) changed; no scenario, on the stable-macro list.
+- The older HGSS starter hunt (`MultiShinyHunterEvent`): its start (T18), its state document (`ShinyStarterStateStore`, T16) and `HgssCreateSaveEvent`'s constructor (T19) changed. `hgss-starter-fault` drives it through its starts, saves and fault handling; its shiny path has no scenario. On the stable-macro list.
 
 Each task that changes one of these says in its PR description that no scenario exists and what the reviewer read instead.
 
@@ -270,3 +308,4 @@ Each task's PR lists its own.
 - 2026-12-16: T14 split by the plan session's ruling: T14a (#1157), the read ban, is rule R20, an error at 0, and T14b, the press half, follows T11 to T13. M8 restated as ruled (103 by decision, G2 to G4 dropped, the registration test covers the lookups); M9 closed as no (20 calls in 15 files, at most three per hunt).
 - 2026-12-16: split by the plan session's ruling: M3 with T11, T12, T13, T13b (#1024) and T14b is its own feature, agent-readiness-3b-presses.md, off `main` after this one; the checkpoint folds into the tip pass; the measures on `17546e96` are in the plan (T21).
 - 2026-12-16: the plan session's review at `28771569`: yes as code. `GameProfile` refuses a flavor with wild encounters but no rate inputs or Repel close, or with headbutt trees but no headbutt encounter or trainer ID read; the RS held-B reason is stated in milestone-builder.md; the release notes, the older HGSS starter hunt's gap and the `PhaseInfoStore` check written in.
+- 2026-12-16: the tip pass on `a6379093`, 25 scenarios green; `hgss-rates-repel`'s spec corrected to T8b's behaviour.
