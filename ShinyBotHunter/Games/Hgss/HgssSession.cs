@@ -13,6 +13,15 @@ namespace ShinyBotHunter.Games.Hgss
 
         public Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(CancellationToken ct) => reader.ReadClockAndRepelAsync(ct);
 
+        // profile->id, 4 bytes at [[FieldSystem + 0x0C] + 0x84]: visible ID in the low half (observed), secret ID in
+        // the high half (from the source, not observed). Null when the chain does not read, as at the title screen.
+        internal static async Task<uint?> ReadTrainerIdAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
+                new[] { new ChainBlockRequest(Table.Anchor, new[] { Table.SaveDataOffset, Table.TrainerIdOffset }, 4) }, ct: ct))[0];
+            return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
+        }
+
         private const int BattlePokemonBlockSize = 108;
 
         private static int MillisecondsToFrames(int milliseconds)

@@ -412,7 +412,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(SaveData + 0x84, BitConverter.GetBytes((ushort)15613));
             memory.Place(SaveData + 0x86, BitConverter.GetBytes((ushort)35374));
 
-            uint? id = await BotService.ReadTrainerIdAsync(memory, Table, CancellationToken.None);
+            uint? id = await HgssSession.ReadTrainerIdAsync(memory, CancellationToken.None);
 
             Assert.Equal(OwnersId, id);
             var (blocks, _) = Assert.Single(memory.ChainReads);
@@ -429,7 +429,7 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new();
             memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
 
-            Assert.Null(await BotService.ReadTrainerIdAsync(memory, Table, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadTrainerIdAsync(memory, CancellationToken.None));
         }
 
         private static PokemonState Party(params uint[] otIds)

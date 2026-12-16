@@ -123,9 +123,9 @@ namespace ShinyBotHunter.Games.Hgss
             state.SwapState(EventState.EnemyFainted);
         }
 
-        public async Task ProcessLevelUp(GameState state, CancellationToken ct)
+        public async Task ProcessLevelUp(GameState state, HgssSession session, CancellationToken ct)
         {
-            var newState = await new HgssSession(state.Bot).GetPokemonBattleState(logger, ct: ct);
+            var newState = await session.GetPokemonBattleState(logger, ct: ct);
             logger.LogInformation("[LevelUp] fresh read: {Fresh}, prev party={PrevParty}", newState is null ? "null" : $"party={newState.PartyPokemon.Count}", state.BattleState!.PartyPokemon.Count);
             var levelUp = GetLevelUp(state.BattleState!, newState);
             state.BattleState = newState;
@@ -139,18 +139,17 @@ namespace ShinyBotHunter.Games.Hgss
                 newMoves.RemoveAll(m => levelUp.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
                 logger.LogInformation("[LevelUp] moves to learn: {Moves}", newMoves.Count == 0 ? "none" : string.Join(", ", newMoves.Select(m => m.Name)));
-                levelUp = await ProcessMoveLearning(state, levelUp, newMoves, ct);
+                levelUp = await ProcessMoveLearning(state, session, levelUp, newMoves, ct);
                 logger.LogInformation("[LevelUp] move learning done, checking evolutions");
                 ProcessEvolutions(levelUp, metadata, state, state.BattleState!);
             }
             state.SwapState(EventState.EnemyFainted);
         }
 
-        private async Task<PokemonData> ProcessMoveLearning(GameState state, PokemonData pokemon, List<PokemonLevelUpMoveMetadata> newMoves, CancellationToken ct)
+        private async Task<PokemonData> ProcessMoveLearning(GameState state, HgssSession session, PokemonData pokemon, List<PokemonLevelUpMoveMetadata> newMoves, CancellationToken ct)
         {
             // Reads are safe in the battle's learn flow, unlike the evolution flow. pokemon is the object in
             // state.BattleState.PartyPokemon, so EvolutionInit sees what ApplyLearnedMove records on it.
-            HgssSession session = new(state.Bot);
             foreach(var newMove in newMoves)
             {
                 // In battle the game works on the battle copy of the party; the field party is not synced until the

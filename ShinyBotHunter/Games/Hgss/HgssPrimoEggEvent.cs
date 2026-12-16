@@ -28,6 +28,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly string phase;
         private readonly StaticLocation location;
         private readonly PrimoEggConfig config;
+        private readonly HgssSession session;
         private readonly HgssPointerService addresses;
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistenceService;
@@ -49,7 +50,8 @@ namespace ShinyBotHunter.Games.Hgss
             this.location = location;
             this.config = config;
             this.refreshDashboard = refreshDashboard;
-            this.addresses = (HgssPointerService)bot.Addresses;
+            this.session = new HgssSession(bot);
+            this.addresses = session.Addresses;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
@@ -84,7 +86,8 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     return null;
                 }
-                ushort trainerId = await ReadTrainerIdAsync(bot, addresses, cancellationToken);
+                ushort trainerId = (ushort)(await HgssSession.ReadTrainerIdAsync(bot, cancellationToken)
+                    ?? throw new InvalidOperationException("[PrimoEgg] the trainer ID's pointer chain did not read; the save data may be absent"));
                 ushort[] password = PrimoPassword.Encode(trainerId, config.Egg);
                 logger.LogInformation("[PrimoEgg] trainer ID {TrainerId}, password {Word1} {Word2} / {Word3} {Word4}", trainerId, password[0], password[1], password[2], password[3]);
 
@@ -125,7 +128,7 @@ namespace ShinyBotHunter.Games.Hgss
 
                     await SoftResetAsync(cancellationToken);
                     // The plan is asked only here, back on the anchor after the reset and before Primo is talked to.
-                    if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, logger, cancellationToken))
+                    if (endsAt is not null && await PlanLeavesAsync(session, endsAt, logger, cancellationToken))
                     {
                         CompleteState(gameState);
                         return null;
@@ -264,16 +267,6 @@ namespace ShinyBotHunter.Games.Hgss
             }
         }
 
-        // The visible trainer ID, [[FieldSystem + 0x0C] + 0x84] (read table R31).
-        internal static async Task<ushort> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
-        {
-            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
-                new[] { new ChainBlockRequest(addresses.Anchor, new[] { addresses.SaveDataOffset, addresses.TrainerIdOffset }, 2) }, ct: ct))[0];
-            if (read.Status != ChainBlockStatus.Ok)
-                throw new InvalidOperationException($"[PrimoEgg] the trainer ID read failed: {read.Status} at hop {read.Hop}");
-            return BitConverter.ToUInt16(read.Bytes, 0);
-        }
-
         // The script's special variables 0x8000 to 0x800D, from the running script's environment (read table R33).
         internal static async Task<ushort[]> ReadSpecialVarsAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
         {
@@ -405,9 +398,9 @@ namespace ShinyBotHunter.Games.Hgss
             return true;
         }
 
-        internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
+        internal static async Task<bool> PlanLeavesAsync(HgssSession session, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
         {
-            var (weekday, hour, _) = await new HgssSession(bot).ReadClockAndRepelAsync(ct);
+            var (weekday, hour, _) = await session.ReadClockAndRepelAsync(ct);
             if (!endsAt((DayOfWeek)weekday, hour))
             {
                 return false;

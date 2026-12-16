@@ -43,7 +43,7 @@ namespace ShinyBotHunter.Games.Hgss
         public HgssTogepiEggEvent(IBot bot, GameFlavor flavor, string phase, IServiceProvider provider, Func<Task> refreshDashboard)
         {
             this.bot = bot;
-            this.addresses = (HgssPointerService)bot.Addresses;
+            this.addresses = new HgssSession(bot).Addresses;
             this.flavor = flavor;
             this.phase = phase;
             this.refreshDashboard = refreshDashboard;

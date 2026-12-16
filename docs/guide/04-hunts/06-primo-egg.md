@@ -207,7 +207,11 @@ The safe way back: with the bot idle, click **Cancel** on its entry once more. T
 **It means** after the soft reset the game's opening movie did not reach the point where it takes buttons within 35 seconds, so the bot did not continue the game. If your character is still in the field, the reset was not taken. Otherwise the emulator may be running far below full speed, or the game is not an English HeartGold or SoulSilver.
 **Do** look at the emulator to see where the game is. If no egg was taken since the last save, load it and press **Run** again; otherwise see the warning above first.
 
-**You see** "[PrimoEgg] the trainer ID read failed", "[PrimoEgg] the script's special variables read failed" or "[EggHatch] the day care step counter read failed", followed by where the read stopped.
+**You see** "[PrimoEgg] the trainer ID's pointer chain did not read; the save data may be absent".
+**It means** the bot could not read your trainer ID from the game's memory, which happens when no save is loaded.
+**Do** see [When something goes wrong](../07-when-something-goes-wrong.md).
+
+**You see** "[PrimoEgg] the script's special variables read failed" or "[EggHatch] the day care step counter read failed", followed by where the read stopped.
 **It means** the bot could not read a value it needs from the game's memory.
 **Do** see [When something goes wrong](../07-when-something-goes-wrong.md).
 

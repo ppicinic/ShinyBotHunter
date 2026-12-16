@@ -11,7 +11,7 @@ BonusDiscTests.cs 3
 Bot.cs 4
 BotDtos.cs 9
 BotEventRunner.cs 9
-BotService.cs 56
+BotService.cs 54
 BotServiceConcurrencyTests.cs 6
 ChainBlock.cs 7
 ChainedOrchestratorEvent.cs 8
@@ -82,7 +82,7 @@ HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12
 HgssPlanEvent.cs 25
 HgssPointerService.cs 141
-HgssPrimoEggEvent.cs 24
+HgssPrimoEggEvent.cs 23
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3
 HgssRates.cs 12

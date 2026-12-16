@@ -35,7 +35,7 @@ namespace ShinyBotHunter.Games.Hgss
                 bot.RunMacroString(macro);
                 await bot.WaitForMacroAsync(cancellationToken);
             };
-            string? park = await TakeAsync(state, bot.State, (HgssPointerService)bot.Addresses, config, StepStale, FieldFreeStale, run, bot.ClearMacro,
+            string? park = await TakeAsync(state, bot.State, new HgssSession(bot).Addresses, config, StepStale, FieldFreeStale, run, bot.ClearMacro,
                 () => reader.GetPartyState(bot), bot.Profile.IsPickupMember!, tally, bot.GameFileName, logger, cancellationToken);
             return park is null;
         }

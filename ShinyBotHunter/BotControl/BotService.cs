@@ -6,7 +6,6 @@ using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Dashboard;
-using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -588,7 +587,7 @@ namespace ShinyBotHunter.BotControl
 
         private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
         {
-            uint trainerId = await ReadTrainerIdAsync(bot, (HgssPointerService)bot.Addresses, CancellationToken.None)
+            uint trainerId = await HgssSession.ReadTrainerIdAsync(bot, CancellationToken.None)
                 ?? throw new InvalidOperationException(TrainerIdUnreadable);
             var (compared, refusal) = CrossCheckTrainerId(trainerId, party);
             if (refusal is not null)
@@ -598,15 +597,6 @@ namespace ShinyBotHunter.BotControl
             logger.LogInformation("[BotService] Trainer ID {TrainerId} (visible {VisibleId}), {CrossCheck}", trainerId, (ushort)trainerId,
                 compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID");
             return trainerId;
-        }
-
-        // profile->id, 4 bytes at [[FieldSystem + 0x0C] + 0x84]: visible ID in the low half (observed), secret ID in
-        // the high half (from the source, not observed). Null when the chain does not read, as at the title screen.
-        internal static async Task<uint?> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
-        {
-            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
-                new[] { new ChainBlockRequest(addresses.Anchor, new[] { addresses.SaveDataOffset, addresses.TrainerIdOffset }, 4) }, ct: ct))[0];
-            return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
         }
 
         // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
