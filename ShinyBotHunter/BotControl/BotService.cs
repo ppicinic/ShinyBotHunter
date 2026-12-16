@@ -30,6 +30,7 @@ namespace ShinyBotHunter.BotControl
         private RomInfoService romInfoService;
         private GameProfiles profiles;
         private readonly ILogger<BotService> logger;
+        private readonly WildStart wild;
         public BotService(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider provider, IHubContext<ElectronHub, IElectronClient> hubContext, RomInfoService romInfoService, GameProfiles profiles,
             ILogger<BotService> logger, ILogger<BotEventRunner> runnerLogger)
         {
@@ -43,6 +44,7 @@ namespace ShinyBotHunter.BotControl
             this.botFactory = botFactory;
             this.provider = provider;
             this.hubContext = hubContext;
+            wild = new WildStart(provider, logger);
         }
 
         public async Task<Dictionary<int, EmulatorState>> ExecuteNewBotOrSpecialEvent(NewEventArguments args)
@@ -287,84 +289,12 @@ namespace ShinyBotHunter.BotControl
             return started;
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartWildEncounter(NewEventArguments args, int pos)
+        internal async Task<Dictionary<int, EmulatorState>> StartAsync(Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>> start, NewEventArguments args, int pos)
         {
-            var (leg, anchor, lead) = await BuildWildLegAsync(slots.Entries[pos].Bot!, args, planStep: false);
-            var wildPokemonEvent = new OrchestratorEvent(provider, leg.EncounterParams, anchor);
-            slots.Entries[pos].GameState = NewGameStateForLeg(pos, leg);
-            if (lead is not null)
-            {
-                IReadOnlyList<string> lines = SpeedLinesAtRun(lead);
-                foreach (string line in lines)
-                {
-                    logger.LogInformation("[BotService] {Line}", line);
-                }
-                slots.Entries[pos].GameState!.SpeedLines = lines;
-                slots.Entries[pos].GameState!.LeadLevel = lead.Level;
-            }
-            slots.Entries[pos].GameState!.State.Push(EventState.Init);
-            runner.StartEvent(pos, slots.Entries[pos], wildPokemonEvent, slots.Entries[pos].GameState!, leg.PhaseName, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-
+            var (ev, state, name) = await start(new HuntStart(args, slots.Entries[pos].Bot, provider, RefreshDashboardState, logger));
+            slots.Entries[pos].GameState = state;
+            runner.StartEvent(pos, slots.Entries[pos], ev, state, name, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();
-        }
-
-        private async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
-        {
-            GameCapabilities caps = bot.Profile.Capabilities;
-            var ruledOut = DisabledByCapabilities(caps);
-            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
-            {
-                if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
-                {
-                    throw new ArgumentException(reason);
-                }
-            }
-            Milestone? generated = RefuseMilestone(bot, args.PhaseName, args.EncounterType);
-            if (args.PhaseName is { } phaseName && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is not null
-                && PhaseInfoService.OffFileRefusal(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName), bot.GameFileName) is { } offFile)
-            {
-                throw new ArgumentException(offFile);
-            }
-            if ((args.TrainType ?? TrainType.None) != TrainType.None && bot.Profile.TrainingRefusal?.Invoke(bot.Addresses) is { } refusal)
-            {
-                throw new ArgumentException(refusal);
-            }
-            if (args.Pickup == true && (args.TrainType ?? TrainType.None) == TrainType.None)
-            {
-                throw new ArgumentException(PickupNeedsTrainMode);
-            }
-            PokemonData? lead = null;
-            if (caps.HasWildRunChecks)
-            {
-                lead = await WildRefusalAsync(bot);
-            }
-            // A step with no type takes its location's or set anchor's values on a new leg, not the stored body
-            // HgssPlanEvent keys on by reference; before the party check, so a headbutt location gets its Headbutt check.
-            NewEventLegArguments asked = args.ToLeg();
-            bool typeSent = asked.EncounterType is not null;
-            MilestoneAnchor? SetOnTheMilestone() => args.PhaseName is { } name ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, name)?.Anchor : null;
-            MilestoneAnchor? set = typeSent ? null : SetOnTheMilestone();
-            if (!typeSent && (generated is not null || set is not null))
-            {
-                (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
-            }
-            PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
-            EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
-            if (typeSent)
-            {
-                set = SetOnTheMilestone();
-            }
-            // After the anchor, so a chosen tree without a stand is refused before the trainer ID is read.
-            TreeChoice? chosen = args.PhaseName is { } named
-                ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
-                : null;
-            (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
-            if (generated is { Modality: Modality.Headbutt })
-            {
-                SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep, logger);
-                leg = leg with { EncounterParams = leg.EncounterParams with { TreeKind = kind, TreeLocation = kind is null ? null : generated.Id } };
-            }
-            return (leg, anchor, lead);
         }
 
         internal async Task<Dictionary<int, EmulatorState>> StartPlanAsync(NewEventArguments args, int pos)
@@ -394,7 +324,7 @@ namespace ShinyBotHunter.BotControl
                     }
                     continue;
                 }
-                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => BuildWildLegAsync(bot, body, planStep: true));
+                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => wild.BuildWildLegAsync(bot, body, planStep: true));
                 steps.Add((body, leg.PhaseName, leg, anchor, null));
             }
             var state = new GameState { Profile = bot.Profile, RefreshDashboard = RefreshDashboardState, Bot = bot };
@@ -408,7 +338,7 @@ namespace ShinyBotHunter.BotControl
         private async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(IBot bot, NewEventArguments body, int pos)
         {
             StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, body.StaticEncounter);
-            if (Milestone.StaticChoiceRefusal(body.PhaseName!, Located(bot, body.PhaseName), location) is { } wrongChoice)
+            if (Milestone.StaticChoiceRefusal(body.PhaseName!, wild.Located(bot, body.PhaseName), location) is { } wrongChoice)
             {
                 throw new ArgumentException(wrongChoice);
             }
@@ -422,7 +352,7 @@ namespace ShinyBotHunter.BotControl
             if (!complete)
             {
                 // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
-                if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: true) is { } refusal)
+                if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: true) is { } refusal)
                 {
                     throw new InvalidOperationException(refusal);
                 }
@@ -523,104 +453,6 @@ namespace ShinyBotHunter.BotControl
             }
         }
 
-        private Milestone? RefuseMilestone(IBot bot, string? phaseName, EncounterType? type)
-        {
-            RefuseNoHuntYet(bot, phaseName);
-            Milestone? generated = Located(bot, phaseName);
-            if (EncounterTypeRefusal(generated, type) is { } wrongType)
-            {
-                throw new ArgumentException(wrongType);
-            }
-            return generated;
-        }
-
-        private Milestone? Located(IBot bot, string? phaseName)
-            => phaseName is not null && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is { } version
-                ? MilestoneRows.FindMilestone(bot.Profile.Milestones, version, provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName)?.Location)
-                : null;
-
-        private (EventLeg Leg, MilestoneAnchor? Anchor) AnchoredLeg(IBot bot, EventLeg leg, Milestone? generated, MilestoneAnchor? set,
-            TreeChoice? chosen)
-        {
-            MilestoneAnchor? anchor = MilestoneAnchor.For(set, chosen, generated);
-            // Checked at Start, before any walk: no memory read gives a tile's kind, so a later check reads the same data.
-            if (anchor is not null && generated is { Modality: Modality.Land }
-                && MilestoneFile.AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
-            {
-                throw new InvalidOperationException(notOfTheKind);
-            }
-            if (anchor is not null)
-            {
-                logger.LogInformation("[BotService] {Milestone}: hunting from the anchor map {Map} ({X}, {Y}), {HowHunted} ({Source})", generated?.Name ?? leg.PhaseName, anchor.Anchor.Map, anchor.Anchor.X, anchor.Anchor.Y,
-                    HowHunted(leg.EncounterParams), ReferenceEquals(anchor, set) ? "set on this milestone" : generated is { Modality: Modality.Headbutt } && chosen is not null ? "chosen for this file" : "generated");
-            }
-            return (leg, anchor);
-        }
-
-        internal static async Task<SlotCondition?> HuntedTreeKindAsync(IBot bot, Milestone generated, TreeChoice? chosen, PokemonState party, bool planStep, ILogger logger)
-        {
-            int tree;
-            if (chosen is not null)
-            {
-                tree = chosen.Tree;
-            }
-            else
-            {
-                if (planStep) throw new InvalidOperationException(HeadbuttTrees.PlanStepNeedsTree(generated.Name, bot.GameFileName));
-                int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
-                var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-                tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
-                    ?? throw new InvalidOperationException(HeadbuttTrees.NoTreeFaced(generated.Name, bot.GameFileName));
-                logger.LogInformation("[BotService] {Milestone}: no tree chosen for this file; headbutting tree {Tree}, which the bot faces from map {Map} ({X}, {Y})", generated.Name, tree + 1, map, x, y);
-            }
-            SlotCondition? kind = HeadbuttTrees.Kind(generated, tree, await HeadbuttTrainerIdAsync(bot, party, logger));
-            logger.LogInformation("[BotService] {Milestone}: tree {Tree} {Kind} on this file", generated.Name, tree + 1, kind is { } k ? $"is a {k}" : "gives nothing");
-            return kind;
-        }
-
-        private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
-        {
-            uint trainerId = await bot.Profile.ReadTrainerId!(bot, CancellationToken.None)
-                ?? throw new InvalidOperationException(HeadbuttTrees.TrainerIdUnreadable);
-            // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
-            // ID (decoded by the party parser, which shiny detection relies on) must be the read ID.
-            var (compared, refusal) = HeadbuttTrees.CrossCheckTrainerId(trainerId, party);
-            if (refusal is not null)
-            {
-                throw new InvalidOperationException(refusal);
-            }
-            logger.LogInformation("[BotService] Trainer ID {TrainerId} (visible {VisibleId}), {CrossCheck}", trainerId, (ushort)trainerId,
-                compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID");
-            return trainerId;
-        }
-
-        internal async Task<Dictionary<int, EmulatorState>> StartChainedEncounter(NewEventArguments args, int pos)
-        {
-            if (args.Legs is null || args.Legs.Count == 0)
-            {
-                throw new ArgumentException("At least one leg must be supplied for Chained Encounter.");
-            }
-            if (args.Legs.Any(l => l.Pickup == true && (l.TrainType ?? TrainType.None) == TrainType.None))
-            {
-                throw new ArgumentException(PickupNeedsTrainMode);
-            }
-            foreach (var leg in args.Legs)
-            {
-                RefuseNoHuntYet(slots.Entries[pos].Bot!, leg.PhaseName);
-            }
-            await RefuseFromFreshPartyAsync(slots.Entries[pos].Bot!, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
-            var legs = args.Legs.Select(x => ValidateAndBuildLeg(x, slots.Entries[pos].Bot!.GameFileName, slots.Entries[pos].Bot!.GameFlavor)).ToList();
-
-            var chainedEvent = new ChainedOrchestratorEvent(provider, legs);
-            // One GameState for all legs keeps the start tile; ChainedOrchestratorEvent re-applies each leg's fields.
-            slots.Entries[pos].GameState = NewGameStateForLeg(pos, legs[0]);
-            slots.Entries[pos].GameState!.State.Push(EventState.Init);
-            string name = $"Chain ({legs.Count}): {string.Join(" -> ", legs.Select(x => x.PhaseName))}";
-            runner.StartEvent(pos, slots.Entries[pos], chainedEvent, slots.Entries[pos].GameState!, name, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-
-            return GetBotDashboardState();
-        }
-
         internal async Task<Dictionary<int, EmulatorState>> StartTogepiEggAsync(NewEventArguments args, int pos)
         {
             if (args.PhaseName is null)
@@ -647,7 +479,7 @@ namespace ShinyBotHunter.BotControl
         {
             IBot bot = slots.Entries[pos].Bot!;
             // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
-            if (ReceivedEggRefusal(await ReadPartyAsync(bot), location, planStart: false) is { } refusal)
+            if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: false) is { } refusal)
             {
                 throw new InvalidOperationException(refusal);
             }
@@ -686,10 +518,10 @@ namespace ShinyBotHunter.BotControl
             {
                 return FieldNotFree;
             }
-            PokemonState? party = await ReadPartyAsync(bot);
+            PokemonState? party = await wild.ReadPartyAsync(bot);
             if (party is null)
             {
-                return PartyUnreadable;
+                return WildStart.PartyUnreadable;
             }
             if (party.PartySize != 1 || party.PartyPokemon[0]!.Species != SpeciesArceus || party.PartyPokemon[0]!.IsEgg)
             {
@@ -728,7 +560,7 @@ namespace ShinyBotHunter.BotControl
             }
             IBot bot = slots.Entries[pos].Bot!;
             StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, args.StaticEncounter);
-            if (Milestone.StaticChoiceRefusal(args.PhaseName, Located(bot, args.PhaseName), location) is { } wrongChoice)
+            if (Milestone.StaticChoiceRefusal(args.PhaseName, wild.Located(bot, args.PhaseName), location) is { } wrongChoice)
             {
                 throw new ArgumentException(wrongChoice);
             }
@@ -806,89 +638,7 @@ namespace ShinyBotHunter.BotControl
         // At a plan's Start a failed or empty read is refused: a wild step, or the walk to Primo, saves on a shiny
         // before the event reads the party. At Run none is: the event reads it before any press, stopping on a failure.
         internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
-            => party is null ? (planStart ? PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
-
-        private EventLeg ValidateAndBuildLeg(NewEventLegArguments args, string gameFileName, GameFlavor flavor)
-        {
-            if (args.PhaseName is null || args.TargetType is null)
-            {
-                throw new ArgumentException($"PhaseName cannot be null for Wild Pokemon Encounter Event.");
-            }
-            if (args.EncounterType is null)
-            {
-                throw new ArgumentException($"EncounterType must be supplied for Wild Pokemon Encounter Event");
-            }
-            var targetType = Enum.Parse<TargetType>(args.TargetType);
-            ITarget target = targetType switch
-            {
-                TargetType.PhaseTarget => new PhaseTarget(provider, flavor, args.PhaseName, gameFileName),
-                TargetType.NoTarget => new NoTarget(),
-                _ => new ShinyTarget(),
-            };
-            int xRange = args.xRange ?? 0;
-            int yRange = args.yRange ?? 0;
-
-            if (args.EncounterType == EncounterType.Run)
-            {
-                if (yRange < 0 || xRange < 0)
-                {
-                    throw new ArgumentException($"X and Y range must be non-negative values");
-                }
-                if (yRange == 0 && xRange == 0)
-                {
-                    throw new ArgumentException($"A x or y range must be supplied for Run Encounter Event");
-                }
-                if (yRange > 0 && xRange > 0)
-                {
-                    throw new ArgumentException($"Only x or y range must be supplied, not both.");
-                }
-            }
-            TrainType trainType = args.TrainType ?? TrainType.None;
-            if (trainType != TrainType.None && (args.TargetLevel is null || args.TargetLevel <= 0))
-            {
-                throw new ArgumentException("TargetLevel must be a positive value when a train mode is enabled.");
-            }
-            if (targetType == TargetType.NoTarget && trainType == TrainType.None)
-            {
-                throw new ArgumentException("A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.");
-            }
-            int? switchSlot = null;
-            if (trainType == TrainType.Switch)
-            {
-                // Slot 1 holds the pokemon being trained, so it can never also be the battler.
-                switchSlot = args.SwitchSlot ?? 2;
-                if (switchSlot < 2 || switchSlot > 6)
-                {
-                    throw new ArgumentException("SwitchSlot must be between 2 and 6 for Switch train mode.");
-                }
-            }
-
-            return new EventLeg(
-                target,
-                args.PhaseName,
-                new EncounterParams(args.EncounterType.Value, yRange, xRange),
-                trainType,
-                trainType != TrainType.None ? args.TargetLevel : null,
-                switchSlot,
-                args.Pickup ?? false);
-        }
-
-        private GameState NewGameStateForLeg(int pos, EventLeg leg)
-        {
-            return new GameState()
-            {
-                OriginalBattleMode = leg.TrainType != TrainType.None ? BattleMode.Battle : BattleMode.Flee,
-                Profile = slots.Entries[pos].Bot!.Profile,
-                RefreshDashboard = RefreshDashboardState,
-                Target = leg.Target,
-                Milestone = leg.PhaseName,
-                Bot = slots.Entries[pos].Bot!,
-                TrainType = leg.TrainType,
-                Pickup = leg.Pickup,
-                TargetLevel = leg.TargetLevel,
-                SwitchSlot = leg.SwitchSlot,
-            };
-        }
+            => party is null ? (planStart ? WildStart.PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
 
         // Party only: not GetPokemonState, which also pulls all 18 boxes and is too slow for a dashboard dropdown.
         public async Task<List<PartySlotInfo>> GetPartyAsync(int pos)
@@ -911,161 +661,6 @@ namespace ShinyBotHunter.BotControl
             }
             return result;
         }
-
-        // MOVE_HEADBUTT, include/constants/moves.h:33
-        private const ushort MoveHeadbutt = 29;
-
-        private const string PartyUnreadable = "The party could not be read; try again once the game is in the field.";
-        private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
-        private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
-        internal const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
-
-        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameCapabilities c)
-        {
-            var disabled = new Dictionary<string, Dictionary<string, string>>();
-            if (!c.HasHeadbuttTrees)
-            {
-                disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = NoHeadbuttTrees };
-            }
-            return disabled;
-        }
-
-        // Null when the read failed or the party is empty. A failed emulator read is logged; a parser mismatch faults.
-        private async Task<PokemonState?> ReadPartyAsync(IBot bot)
-        {
-            PokemonState party;
-            try
-            {
-                party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
-            }
-            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex) || ex is ObjectDisposedException)
-            {
-                logger.LogWarning(ex, "[BotService] Could not read the party for the Run checks: ");
-                return null;
-            }
-            // A game in the field always has a party member; none means the title screen.
-            return party.PartySize == 0 ? null : party;
-        }
-
-        private static string? HeadbuttRefusal(PokemonState? party)
-        {
-            if (party is null)
-            {
-                return PartyUnreadable;
-            }
-            for (int i = 0; i < party.PartySize; i++)
-            {
-                var pokemon = party.PartyPokemon[i]!;
-                if (pokemon.Move1 == MoveHeadbutt || pokemon.Move2 == MoveHeadbutt || pokemon.Move3 == MoveHeadbutt || pokemon.Move4 == MoveHeadbutt)
-                {
-                    return null;
-                }
-            }
-            return "No Pokémon in your party knows Headbutt.";
-        }
-
-        private static string? PickupRefusal(PokemonState? party, Func<PokemonData, bool> isPickupMember)
-        {
-            if (party is null)
-            {
-                return PartyUnreadable;
-            }
-            for (int i = 0; i < party.PartySize; i++)
-            {
-                if (isPickupMember(party.PartyPokemon[i]!))
-                {
-                    return null;
-                }
-            }
-            return NoPickupMember;
-        }
-
-        internal const string StandInTheField = "Close any menu or message and stand in the field.";
-        internal const string LeadFainted = "The first Pokémon in the party has fainted.";
-        internal const string ShinyLeadLine = "A shiny first Pokémon adds about 1.2 s to every battle.";
-
-        internal static IReadOnlyList<string> SpeedLinesAtRun(PokemonData lead) => lead.IsShiny ? [ShinyLeadLine] : [];
-
-        private async Task<PokemonData> WildRefusalAsync(IBot bot)
-        {
-            if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
-            {
-                throw new InvalidOperationException(StandInTheField);
-            }
-            if (bot.Profile.WildStartRefusal is { } wildStartRefusal && await wildStartRefusal(bot, CancellationToken.None) is { } refusal)
-            {
-                throw new InvalidOperationException(refusal);
-            }
-            // Not ReadPartyAsync, which folds an empty party into an unreadable one; empty has its own sentence.
-            PokemonState party;
-            try
-            {
-                party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "[BotService] Could not read the party for the Run checks: ");
-                throw new InvalidOperationException(PartyUnreadable, ex);
-            }
-            if (party.PartySize == 0 || party.PartyPokemon[0]!.HP == 0)
-            {
-                throw new InvalidOperationException(LeadFainted);
-            }
-            return party.PartyPokemon[0]!;
-        }
-
-        // A fresh read, not the cached one, which may predate a party change. Never null once either check passed.
-        private async Task<PokemonState?> RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
-        {
-            if (!headbutt && !pickup)
-            {
-                return null;
-            }
-            PokemonState? party = await ReadPartyAsync(bot);
-            if (headbutt && HeadbuttRefusal(party) is { } headbuttReason)
-            {
-                throw new ArgumentException(headbuttReason);
-            }
-            if (pickup && PickupRefusal(party, bot.Profile.IsPickupMember!) is { } pickupReason)
-            {
-                throw new ArgumentException(pickupReason);
-            }
-            return party;
-        }
-
-        private void RefuseNoHuntYet(IBot bot, string? phaseName)
-        {
-            if (Milestone.NoHuntYet(Located(bot, phaseName)) is { } refusal)
-            {
-                throw new ArgumentException(refusal);
-            }
-        }
-
-        internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
-        {
-            (Modality.Static, _) => $"{generated!.Name} is hunted with Static Encounter.",
-            (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
-            _ => null,
-        };
-
-        internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
-        {
-            if (generated is { Modality: Modality.Headbutt })
-            {
-                return (EncounterType.Headbutt, 0, 0);
-            }
-            Anchor anchor = MilestoneAnchor.For(set, null, generated)?.Anchor
-                ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
-            return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
-        }
-
-        private static string HowHunted(EncounterParams encounter) => encounter switch
-        {
-            { type: EncounterType.Run, xRange: > 0 } => $"run left-right ±{encounter.xRange}",
-            { type: EncounterType.Run } => $"run up-down ±{encounter.yRange}",
-            { type: EncounterType.Spin } => "spin",
-            _ => "headbutt",
-        };
 
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
@@ -1099,7 +694,7 @@ namespace ShinyBotHunter.BotControl
             }
             if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
             {
-                throw new InvalidOperationException(StandInTheField);
+                throw new InvalidOperationException(WildStart.StandInTheField);
             }
             int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
@@ -1122,12 +717,12 @@ namespace ShinyBotHunter.BotControl
             {
                 throw new ArgumentException($"Bot #{pos} plays {bot.GameFlavor}; {name} is a {game} milestone.");
             }
-            if (Located(bot, name) is not { Modality: Modality.Headbutt } generated)
+            if (wild.Located(bot, name) is not { Modality: Modality.Headbutt } generated)
             {
                 throw new ArgumentException($"{name} is not at a headbutt location.");
             }
-            PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
-            uint trainerId = await HeadbuttTrainerIdAsync(bot, party!, logger);
+            PokemonState? party = await wild.RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
+            uint trainerId = await WildStart.HeadbuttTrainerIdAsync(bot, party!, logger);
             var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
             var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
                 caught.Where(c => c.GameFileName == bot.GameFileName));
@@ -1189,7 +784,7 @@ namespace ShinyBotHunter.BotControl
                 await slots.Gate.WaitAsync();
                 try
                 {
-                    read = entry.PartyRead ??= ReadPartyAsync(entry.Bot!);
+                    read = entry.PartyRead ??= wild.ReadPartyAsync(entry.Bot!);
                 }
                 finally
                 {
@@ -1215,13 +810,13 @@ namespace ShinyBotHunter.BotControl
                 }
             }
             // A capability reason wins over the party's for the same choice.
-            var disabled = DisabledByCapabilities(entry.Bot!.Profile.Capabilities);
-            if (HeadbuttRefusal(party) is { } headbutt)
+            var disabled = WildStart.DisabledByCapabilities(entry.Bot!.Profile.Capabilities);
+            if (WildStart.HeadbuttRefusal(party) is { } headbutt)
             {
                 disabled.TryAdd("EncounterType", new());
                 disabled["EncounterType"].TryAdd(nameof(EncounterType.Headbutt), headbutt);
             }
-            if (PickupRefusal(party, entry.Bot!.Profile.IsPickupMember!) is { } pickup)
+            if (WildStart.PickupRefusal(party, entry.Bot!.Profile.IsPickupMember!) is { } pickup)
             {
                 disabled.TryAdd("Pickup", new());
                 disabled["Pickup"].TryAdd("true", pickup);

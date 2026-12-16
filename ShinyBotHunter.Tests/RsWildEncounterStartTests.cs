@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -128,7 +129,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
-            var disabled = BotService.DisabledByCapabilities(rs.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(rs.Capabilities);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
@@ -139,7 +140,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
-            Assert.Empty(BotService.DisabledByCapabilities(hgss.Capabilities));
+            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Capabilities));
         }
 
         [Fact]
@@ -156,7 +157,7 @@ namespace ShinyBotHunter.Tests
                 HasWishmakerJirachi: true,
                 HasWildRunChecks: true);
 
-            var disabled = BotService.DisabledByCapabilities(caps);
+            var disabled = WildStart.DisabledByCapabilities(caps);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);
@@ -355,13 +356,13 @@ namespace ShinyBotHunter.Tests
         public void SpeedLinesAtRun_ShinyLeadGivesTheShinyLine()
         {
             // PID, TID and SID all zero: shiny.
-            Assert.Equal(["A shiny first Pokémon adds about 1.2 s to every battle."], BotService.SpeedLinesAtRun(new PokemonData()));
+            Assert.Equal(["A shiny first Pokémon adds about 1.2 s to every battle."], WildStart.SpeedLinesAtRun(new PokemonData()));
         }
 
         [Fact]
         public void SpeedLinesAtRun_PlainLeadGivesNone()
         {
-            Assert.Empty(BotService.SpeedLinesAtRun(new PokemonData { PID = 0x12345678 }));
+            Assert.Empty(WildStart.SpeedLinesAtRun(new PokemonData { PID = 0x12345678 }));
         }
     }
 }

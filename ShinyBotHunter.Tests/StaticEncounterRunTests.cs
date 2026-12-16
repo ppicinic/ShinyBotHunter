@@ -93,15 +93,17 @@ namespace ShinyBotHunter.Tests
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
             GameProfile profile = Profile();
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
+            var roms = new RomInfoService(settings, NullLogger<RomInfoService>.Instance);
             // The hunt's event resolves these when Run builds it; the test cancels it before it reaches them.
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonStateReader())
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
                 .AddSingleton(new ShinyAlertService(null!, settings, NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(admin)
+                .AddSingleton(roms)
                 .AddLogging()
                 .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+            var service = new BotService(settings, factory, provider, null!, roms, new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
             FakeBot bot = factory.Bots[0];
             FakeMemoryClient memory = new();

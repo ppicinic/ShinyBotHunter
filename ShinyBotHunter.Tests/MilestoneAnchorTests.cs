@@ -124,7 +124,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void LocationValues_GeneratedRun()
         {
-            Assert.Equal((EncounterType.Run, 4, 0), BotService.LocationValues(Route30, null));
+            Assert.Equal((EncounterType.Run, 4, 0), WildStart.LocationValues(Route30, null));
         }
 
         [Fact]
@@ -132,14 +132,14 @@ namespace ShinyBotHunter.Tests
         {
             var set = new MilestoneAnchor(new Anchor(34, 474, 294, 0, 1), Direction.Up);
 
-            Assert.Equal((EncounterType.Run, 0, 1), BotService.LocationValues(Route30, set));
+            Assert.Equal((EncounterType.Run, 0, 1), WildStart.LocationValues(Route30, set));
         }
 
         [Fact]
         public void LocationValues_NoLocation_SetAnchor()
         {
-            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 0, 0), Direction.Up)));
-            Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 3, 0), Direction.Up)));
+            Assert.Equal((EncounterType.Spin, 0, 0), WildStart.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 0, 0), Direction.Up)));
+            Assert.Equal((EncounterType.Run, 3, 0), WildStart.LocationValues(null, new MilestoneAnchor(new Anchor(34, 474, 294, 3, 0), Direction.Up)));
         }
 
         [Fact]
@@ -147,7 +147,7 @@ namespace ShinyBotHunter.Tests
         {
             var spinSpot = Sapphire.Single(m => m.Id == "16-land");
 
-            Assert.Equal((EncounterType.Spin, 0, 0), BotService.LocationValues(spinSpot, null));
+            Assert.Equal((EncounterType.Spin, 0, 0), WildStart.LocationValues(spinSpot, null));
         }
 
         [Fact]
@@ -155,8 +155,8 @@ namespace ShinyBotHunter.Tests
         {
             var headbutt = SoulSilver.Single(m => m.Id == "34-headbutt");
 
-            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, null));
-            Assert.Equal((EncounterType.Headbutt, 0, 0), BotService.LocationValues(headbutt, new MilestoneAnchor(new Anchor(34, 1, 2, 3, 0), Direction.Up)));
+            Assert.Equal((EncounterType.Headbutt, 0, 0), WildStart.LocationValues(headbutt, null));
+            Assert.Equal((EncounterType.Headbutt, 0, 0), WildStart.LocationValues(headbutt, new MilestoneAnchor(new Anchor(34, 1, 2, 3, 0), Direction.Up)));
         }
 
         [Fact]
@@ -164,7 +164,7 @@ namespace ShinyBotHunter.Tests
         {
             var noSpot = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
 
-            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, null));
+            var ex = Assert.Throws<ArgumentException>(() => WildStart.LocationValues(noSpot, null));
 
             Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
@@ -177,13 +177,13 @@ namespace ShinyBotHunter.Tests
             var set = new MilestoneAnchor(new Anchor(36, 460, 340, 0, 2), Direction.Up);
             var noSpot = SoulSilver.First(m => m.Sound == SlotCondition.HoennSound && m.Anchor is null);
 
-            Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(sound, null));
-            Assert.Equal(BotService.LocationValues(route32, null), BotService.LocationValues(sound, null));
+            Assert.Equal((EncounterType.Run, 3, 0), WildStart.LocationValues(sound, null));
+            Assert.Equal(WildStart.LocationValues(route32, null), WildStart.LocationValues(sound, null));
             Assert.Equal(set, MilestoneAnchor.For(set, null, sound));
             Assert.Null(Milestone.NoHuntYet(sound));
-            Assert.NotNull(BotService.EncounterTypeRefusal(sound, EncounterType.Headbutt));
+            Assert.NotNull(WildStart.EncounterTypeRefusal(sound, EncounterType.Headbutt));
             Assert.Null(MilestoneFile.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
-            var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, null));
+            var ex = Assert.Throws<ArgumentException>(() => WildStart.LocationValues(noSpot, null));
             Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
 
@@ -192,13 +192,13 @@ namespace ShinyBotHunter.Tests
         {
             var headbutt = SoulSilver.Single(m => m.Id == "34-headbutt");
 
-            Assert.Equal("Route 30 - Grass is not hunted with Headbutt.", BotService.EncounterTypeRefusal(Route30, EncounterType.Headbutt));
-            Assert.Equal("Route 30 - Headbutt is not hunted with Run.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Run));
-            Assert.Equal("Route 30 - Headbutt is not hunted with Spin.", BotService.EncounterTypeRefusal(headbutt, EncounterType.Spin));
-            Assert.Null(BotService.EncounterTypeRefusal(Route30, EncounterType.Run));
-            Assert.Null(BotService.EncounterTypeRefusal(headbutt, EncounterType.Headbutt));
+            Assert.Equal("Route 30 - Grass is not hunted with Headbutt.", WildStart.EncounterTypeRefusal(Route30, EncounterType.Headbutt));
+            Assert.Equal("Route 30 - Headbutt is not hunted with Run.", WildStart.EncounterTypeRefusal(headbutt, EncounterType.Run));
+            Assert.Equal("Route 30 - Headbutt is not hunted with Spin.", WildStart.EncounterTypeRefusal(headbutt, EncounterType.Spin));
+            Assert.Null(WildStart.EncounterTypeRefusal(Route30, EncounterType.Run));
+            Assert.Null(WildStart.EncounterTypeRefusal(headbutt, EncounterType.Headbutt));
             // A custom phase has no kind, so any type hunts it.
-            Assert.Null(BotService.EncounterTypeRefusal(null, EncounterType.Headbutt));
+            Assert.Null(WildStart.EncounterTypeRefusal(null, EncounterType.Headbutt));
         }
 
         // Any type or none (a plan step) is refused; this is the sentence Start reaches, as NoHuntYet lets it through.
@@ -209,7 +209,7 @@ namespace ShinyBotHunter.Tests
 
             foreach (var type in new EncounterType?[] { null, EncounterType.Run, EncounterType.Spin, EncounterType.Headbutt })
             {
-                Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", BotService.EncounterTypeRefusal(dialga, type));
+                Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", WildStart.EncounterTypeRefusal(dialga, type));
             }
             Assert.Null(Milestone.NoHuntYet(dialga));
         }
@@ -482,7 +482,7 @@ namespace ShinyBotHunter.Tests
         {
             int[] reads = [0];
 
-            var kind = await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance);
+            var kind = await WildStart.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance);
 
             Assert.Equal(SlotCondition.CommonTree, kind);
             Assert.Equal(1, reads[0]);
@@ -501,7 +501,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes(464u << 16));
             bot.Overworld = new HgssOverworldReader(memory, Table);
 
-            var kind = await BotService.HuntedTreeKindAsync(bot, AzaleaTown, null, Party(OwnersId), planStep: false, NullLogger.Instance);
+            var kind = await WildStart.HuntedTreeKindAsync(bot, AzaleaTown, null, Party(OwnersId), planStep: false, NullLogger.Instance);
 
             Assert.Equal(SlotCondition.CommonTree, kind);
             Assert.Equal(1, reads[0]);
@@ -513,7 +513,7 @@ namespace ShinyBotHunter.Tests
         {
             int[] reads = [0];
 
-            Assert.Null(await BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 2), Party(OwnersId), planStep: false, NullLogger.Instance));
+            Assert.Null(await WildStart.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, new TreeChoice("fake.nds", 2), Party(OwnersId), planStep: false, NullLogger.Instance));
             Assert.Equal(1, reads[0]);
         }
 
@@ -523,7 +523,7 @@ namespace ShinyBotHunter.Tests
             int[] reads = [0];
 
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => BotService.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance));
+                () => WildStart.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance));
 
             Assert.Equal(HeadbuttTrees.TrainerIdUnreadable, refused.Message);
         }
@@ -534,7 +534,7 @@ namespace ShinyBotHunter.Tests
             int[] reads = [0];
 
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true, NullLogger.Instance));
+                () => WildStart.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true, NullLogger.Instance));
 
             Assert.Equal(HeadbuttTrees.PlanStepNeedsTree(AzaleaTown.Name, "fake.nds"), refused.Message);
             Assert.Equal(0, reads[0]);

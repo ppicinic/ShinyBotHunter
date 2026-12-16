@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
@@ -74,11 +75,11 @@ namespace ShinyBotHunter.BotControl
             new("Wild Encounter",
                 EncounterParameters("Wild Encounter"),
                 (nameof(GameCapabilities.HasWildEncounters), c => c.HasWildEncounters), OwnsEmulators: false,
-                (s, args, pos) => s.StartWildEncounter(args, pos)),
+                (s, args, pos) => s.StartAsync(WildStart.StartWildEncounter, args, pos)),
             new("Chained Encounter",
                 new EventArgumentOptions() { Name = "Chained Encounter", LegParameters = EncounterParameters("Leg") },
                 (nameof(GameCapabilities.HasChainedEncounter), c => c.HasChainedEncounter), OwnsEmulators: false,
-                (s, args, pos) => s.StartChainedEncounter(args, pos)),
+                (s, args, pos) => s.StartAsync(WildStart.StartChainedEncounter, args, pos)),
             new("HGSS Togepi Egg",
                 new EventArgumentOptions() { Name = "HGSS Togepi Egg", RequiredParameters = ["PhaseName"] },
                 (nameof(GameCapabilities.HasEggs), c => c.HasEggs), OwnsEmulators: false,
