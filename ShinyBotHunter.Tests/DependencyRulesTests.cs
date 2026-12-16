@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 
 namespace ShinyBotHunter.Tests
 {
-    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md. A baseline line is "{rule} {source} -> {target}",
+    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md are errors with no baseline. A finding is "{rule} {source} -> {target}",
     // types without namespace so a move does not rewrite it; a crossing of an unranked folder is "R19 legacy ...".
     public class DependencyRulesTests
     {
@@ -351,9 +351,12 @@ namespace ShinyBotHunter.Tests
         [InlineData("R11")]
         [InlineData("R12")]
         [InlineData("R19")]
-        public void Rule_MatchesBaseline(string rule)
+        public void Rule_IsAnError(string rule)
         {
-            Baseline.Check(rule, Backend.Value.Findings.Where(f => f.Rule == rule).Select(f => (f.Line, f.Message)));
+            var file = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Baselines", rule + ".txt");
+            Assert.False(File.Exists(file), $"Baselines/{rule}.txt exists. {rule} is an error and takes no baseline: delete the file and fix the reference.");
+            var findings = Backend.Value.Findings.Where(f => f.Rule == rule).Select(f => $"{rule} is an error. {f.Line}: {f.Message}").ToList();
+            Assert.True(findings.Count == 0, string.Join("\n", findings));
         }
 
         [Fact]
