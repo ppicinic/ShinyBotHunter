@@ -277,7 +277,7 @@ Calls of an `IMemoryClient` method by name, on `f0f094da`: 8 in 4 files, unchang
 | `BotControl/BotService.cs:607` | The HGSS trainer ID chain, for the Headbutt tree | T18 (`HgssSession`'s trainer ID) |
 | `BotEvents/WildEncounter/OrchestratorEvent.cs:427` | RS Repel steps, for the rate inputs | T3 |
 | `BotEvents/WildEncounter/RunEncounterEvent.cs:153` | The RS lock byte and script context, for the Repel message | T4 |
-| `BotEvents/StarterHunt/StarterHuntEvent.cs:220, 297, 298, 302, 303` | The anchor, for launch-ready; the party count and head, for the log | T10b |
+| `BotEvents/StarterHunt/StarterHuntEvent.cs:220, 297, 298, 302, 303` | The anchor, for launch-ready; the party count and head, for the log | T10b: the anchor is `IStarterHuntSteps.ProbeMemoryAsync`; the party is `PokemonStateReader.DescribePartyMemoryAsync(bot)`, asked as `GetPartyState(bot)` is |
 
 ## Migration order
 
