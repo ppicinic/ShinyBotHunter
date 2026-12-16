@@ -10,7 +10,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, settle, sleep,
+  backendLines, backendLog, closeOwnEmuHawks, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, settle, sleep,
   startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
@@ -323,7 +323,7 @@ async function cancelLeftovers(app: ElectronApplication): Promise<void> {
 
 /** Asks EmuHawk to close (CloseMainWindow, which flushes SaveRAM), never kills it, and waits 60 s for it to exit. */
 async function closeEmuHawk(): Promise<void> {
-  spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+  closeOwnEmuHawks()
   const deadline = Date.now() + MINUTE
   while (emuHawkRunning() && Date.now() < deadline) await sleep(1000)
   step(`EmuHawk asked to close: ${emuHawkRunning() ? 'still running after 60 s' : 'exited'}`)

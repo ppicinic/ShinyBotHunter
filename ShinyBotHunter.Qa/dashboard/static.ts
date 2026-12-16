@@ -6,7 +6,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendEntries, backendLog, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, sleep, startBackend,
+  backendEntries, backendLog, closeOwnEmuHawks, dashboardDir, emuHawkRunning, killTree, launchDashboard, readMemory, readU16, readU32, repoDir, runDir, sha256, sleep, startBackend,
   startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, waitForLine as waitForLogLine, windowByTitle
 } from './driver'
 import { MON_SIZE } from './egg-pid'
@@ -162,7 +162,7 @@ export function keepAndRestore(): void {
 
 /** Asks EmuHawk to close (CloseMainWindow, which flushes SaveRAM), never kills it, and waits 60 s for it to exit. */
 async function closeEmuHawk(): Promise<void> {
-  spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+  closeOwnEmuHawks()
   const deadline = Date.now() + MINUTE
   while (emuHawkRunning() && Date.now() < deadline) await sleep(1000)
   step(`EmuHawk asked to close: ${emuHawkRunning() ? 'still running after 60 s' : 'exited'}`)

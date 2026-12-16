@@ -7,7 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
+  backendLog, closeOwnEmuHawks, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
   shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
@@ -401,7 +401,7 @@ export async function cancelBot(card: Locator): Promise<void> {
 
 /** Asks EmuHawk to close (CloseMainWindow, which flushes SaveRAM), never kills it, and waits 60 s for it to exit. */
 async function closeEmuHawk(): Promise<void> {
-  spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+  closeOwnEmuHawks()
   const deadline = Date.now() + MINUTE
   while (emuHawkRunning() && Date.now() < deadline) await sleep(1000)
   step(`EmuHawk asked to close: ${emuHawkRunning() ? 'still running after 60 s' : 'exited'}`)
