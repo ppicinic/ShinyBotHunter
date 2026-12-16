@@ -15,7 +15,7 @@ namespace ShinyBotHunter.Tests
         private readonly Task launch;
         private readonly GameProfile? profile;
 
-        public FakeBotFactory(IOptions<ApplicationSettings> settings, Task launch, GameProfile? profile) : base(settings, null!, null!, null!)
+        public FakeBotFactory(IOptions<ApplicationSettings> settings, Task launch, GameProfile? profile) : base(settings, null!, null!, null!, null!)
         {
             this.launch = launch;
             this.profile = profile;
