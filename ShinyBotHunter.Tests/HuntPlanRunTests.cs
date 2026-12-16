@@ -412,7 +412,7 @@ namespace ShinyBotHunter.Tests
         private const string Slugma = "Slugma";
         private static readonly GameProfile HgssData = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
-        private static readonly StaticLocation Primo = BotService.StaticLocationFor(HgssData, "Slugma (Primo's egg)");
+        private static readonly StaticLocation Primo = Milestone.StaticLocationFor(HgssData.Milestones, "Slugma (Primo's egg)");
 
         private static readonly EventLeg SlugmaWalk = new(new ShinyTarget(), Slugma, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
         private static readonly MilestoneAnchor PrimoAnchor = new(Primo.Anchor, Primo.Facing);
@@ -657,7 +657,7 @@ namespace ShinyBotHunter.Tests
         public async Task StaticLocationFor_UnknownChoice_RefusedWithTheStepsLabel()
         {
             var ex = await Assert.ThrowsAsync<ArgumentException>(() => BotService.RefusedAsStepAsync("Rule 2",
-                () => Task.FromResult(BotService.StaticLocationFor(HgssData, "Ho-Oh"))));
+                () => Task.FromResult(Milestone.StaticLocationFor(HgssData.Milestones, "Ho-Oh"))));
 
             Assert.Equal("Rule 2: 'Ho-Oh' is not a static encounter. Choose one of: Dialga (Sinjoh Ruins), Palkia (Sinjoh Ruins), Giratina (Sinjoh Ruins), Slugma (Primo's egg).",
                 ex.Message);

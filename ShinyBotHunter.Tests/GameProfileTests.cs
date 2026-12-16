@@ -169,6 +169,23 @@ namespace ShinyBotHunter.Tests
             Assert.Null(DpptProfile.CreatePt(Metadata()).WaitForIntro);
         }
 
+        [Fact]
+        public void WildStartRefusalOnRsOnly_ReadTrainerIdOnHgssOnly()
+        {
+            var hgss = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
+            var rs = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));
+
+            Assert.Null(hgss.WildStartRefusal);
+            Assert.NotNull(hgss.ReadTrainerId);
+            Assert.NotNull(rs.WildStartRefusal);
+            Assert.Null(rs.ReadTrainerId);
+            Assert.All([DpptProfile.CreateDp(Metadata()), DpptProfile.CreatePt(Metadata())], dppt =>
+            {
+                Assert.Null(dppt.WildStartRefusal);
+                Assert.Null(dppt.ReadTrainerId);
+            });
+        }
+
         [Theory]
         [InlineData(true, false)]
         [InlineData(false, true)]

@@ -321,7 +321,7 @@ namespace ShinyBotHunter.BotControl
             }
             Milestone? generated = RefuseMilestone(bot, args.PhaseName, args.EncounterType);
             if (args.PhaseName is { } phaseName && bot.Profile.Milestones is not null && romInfoService.GetByHandle(bot.GameFileName)?.Version is not null
-                && OffFileRefusal(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName), bot.GameFileName) is { } offFile)
+                && PhaseInfoService.OffFileRefusal(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, phaseName), bot.GameFileName) is { } offFile)
             {
                 throw new ArgumentException(offFile);
             }
@@ -407,8 +407,8 @@ namespace ShinyBotHunter.BotControl
         // A complete step skips the free-slot check, so a full party after its shiny never blocks the plan.
         private async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(IBot bot, NewEventArguments body, int pos)
         {
-            StaticLocation location = StaticLocationFor(bot.Profile, body.StaticEncounter);
-            if (StaticChoiceRefusal(body.PhaseName!, Located(bot, body.PhaseName), location) is { } wrongChoice)
+            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, body.StaticEncounter);
+            if (Milestone.StaticChoiceRefusal(body.PhaseName!, Located(bot, body.PhaseName), location) is { } wrongChoice)
             {
                 throw new ArgumentException(wrongChoice);
             }
@@ -543,8 +543,9 @@ namespace ShinyBotHunter.BotControl
             TreeChoice? chosen)
         {
             MilestoneAnchor? anchor = MilestoneAnchor.For(set, chosen, generated);
+            // Checked at Start, before any walk: no memory read gives a tile's kind, so a later check reads the same data.
             if (anchor is not null && generated is { Modality: Modality.Land }
-                && AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
+                && MilestoneFile.AnchorTileStop(generated, anchor.Anchor, bot.Profile.Maps!, bot.Profile.LandTileKind!(generated)) is { } notOfTheKind)
             {
                 throw new InvalidOperationException(notOfTheKind);
             }
@@ -556,14 +557,6 @@ namespace ShinyBotHunter.BotControl
             return (leg, anchor);
         }
 
-        internal const string TrainerIdUnreadable = "The trainer ID could not be read; list the trees once the game is in the field.";
-
-        internal static string NoTreeFaced(string milestone, string gameFile)
-            => $"{milestone}: no tree is chosen for {gameFile} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.";
-
-        internal static string PlanStepNeedsTree(string milestone, string gameFile)
-            => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
-
         internal static async Task<SlotCondition?> HuntedTreeKindAsync(IBot bot, Milestone generated, TreeChoice? chosen, PokemonState party, bool planStep, ILogger logger)
         {
             int tree;
@@ -573,11 +566,11 @@ namespace ShinyBotHunter.BotControl
             }
             else
             {
-                if (planStep) throw new InvalidOperationException(PlanStepNeedsTree(generated.Name, bot.GameFileName));
+                if (planStep) throw new InvalidOperationException(HeadbuttTrees.PlanStepNeedsTree(generated.Name, bot.GameFileName));
                 int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
                 var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
                 tree = HeadbuttTrees.Faced(generated, map, x, y, await bot.Overworld.GetFacingAsync(CancellationToken.None))
-                    ?? throw new InvalidOperationException(NoTreeFaced(generated.Name, bot.GameFileName));
+                    ?? throw new InvalidOperationException(HeadbuttTrees.NoTreeFaced(generated.Name, bot.GameFileName));
                 logger.LogInformation("[BotService] {Milestone}: no tree chosen for this file; headbutting tree {Tree}, which the bot faces from map {Map} ({X}, {Y})", generated.Name, tree + 1, map, x, y);
             }
             SlotCondition? kind = HeadbuttTrees.Kind(generated, tree, await HeadbuttTrainerIdAsync(bot, party, logger));
@@ -587,9 +580,11 @@ namespace ShinyBotHunter.BotControl
 
         private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
         {
-            uint trainerId = await HgssSession.ReadTrainerIdAsync(bot, CancellationToken.None)
-                ?? throw new InvalidOperationException(TrainerIdUnreadable);
-            var (compared, refusal) = CrossCheckTrainerId(trainerId, party);
+            uint trainerId = await bot.Profile.ReadTrainerId!(bot, CancellationToken.None)
+                ?? throw new InvalidOperationException(HeadbuttTrees.TrainerIdUnreadable);
+            // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
+            // ID (decoded by the party parser, which shiny detection relies on) must be the read ID.
+            var (compared, refusal) = HeadbuttTrees.CrossCheckTrainerId(trainerId, party);
             if (refusal is not null)
             {
                 throw new InvalidOperationException(refusal);
@@ -597,17 +592,6 @@ namespace ShinyBotHunter.BotControl
             logger.LogInformation("[BotService] Trainer ID {TrainerId} (visible {VisibleId}), {CrossCheck}", trainerId, (ushort)trainerId,
                 compared ? "matching the party's own Pokémon" : "not cross-checked: no party Pokémon has the visible ID");
             return trainerId;
-        }
-
-        // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
-        // ID (decoded by the party parser, which shiny detection relies on) must be the read ID.
-        internal static (bool Compared, string? Refusal) CrossCheckTrainerId(uint trainerId, PokemonState party)
-        {
-            var own = party.PartyPokemon.Take(party.PartySize).Select(p => p!.OTId).Where(ot => (ushort)ot == (ushort)trainerId).ToList();
-            uint? differing = own.Where(ot => ot != trainerId).Select(ot => (uint?)ot).FirstOrDefault();
-            return (own.Count > 0, differing is { } ot
-                ? $"The trainer ID read as {trainerId}, but a party Pokémon with the visible ID {(ushort)trainerId} has the full ID {ot}; no headbutt tree can be chosen until the read is fixed."
-                : null);
         }
 
         internal async Task<Dictionary<int, EmulatorState>> StartChainedEncounter(NewEventArguments args, int pos)
@@ -743,8 +727,8 @@ namespace ShinyBotHunter.BotControl
                 throw new ArgumentException("PhaseName cannot be null for the static encounter hunt.");
             }
             IBot bot = slots.Entries[pos].Bot!;
-            StaticLocation location = StaticLocationFor(bot.Profile, args.StaticEncounter);
-            if (StaticChoiceRefusal(args.PhaseName, Located(bot, args.PhaseName), location) is { } wrongChoice)
+            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, args.StaticEncounter);
+            if (Milestone.StaticChoiceRefusal(args.PhaseName, Located(bot, args.PhaseName), location) is { } wrongChoice)
             {
                 throw new ArgumentException(wrongChoice);
             }
@@ -997,7 +981,6 @@ namespace ShinyBotHunter.BotControl
         }
 
         internal const string StandInTheField = "Close any menu or message and stand in the field.";
-        internal const string NotTheFirstObject = "The player is not the first object on this map, which the bot watches as it turns.";
         internal const string LeadFainted = "The first Pokémon in the party has fainted.";
         internal const string ShinyLeadLine = "A shiny first Pokémon adds about 1.2 s to every battle.";
 
@@ -1009,9 +992,9 @@ namespace ShinyBotHunter.BotControl
             {
                 throw new InvalidOperationException(StandInTheField);
             }
-            if (bot.Overworld is RsOverworldReader rs && await rs.GetPlayerObjectIdAsync(CancellationToken.None) != 0)
+            if (bot.Profile.WildStartRefusal is { } wildStartRefusal && await wildStartRefusal(bot, CancellationToken.None) is { } refusal)
             {
-                throw new InvalidOperationException(NotTheFirstObject);
+                throw new InvalidOperationException(refusal);
             }
             // Not ReadPartyAsync, which folds an empty party into an unreadable one; empty has its own sentence.
             PokemonState party;
@@ -1052,7 +1035,7 @@ namespace ShinyBotHunter.BotControl
 
         private void RefuseNoHuntYet(IBot bot, string? phaseName)
         {
-            if (NoHuntYet(Located(bot, phaseName)) is { } refusal)
+            if (Milestone.NoHuntYet(Located(bot, phaseName)) is { } refusal)
             {
                 throw new ArgumentException(refusal);
             }
@@ -1064,24 +1047,6 @@ namespace ShinyBotHunter.BotControl
             (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
             _ => null,
         };
-
-        internal static string? StaticChoiceRefusal(string milestone, Milestone? generated, StaticLocation chosen)
-            => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
-
-        // The game data's static locations in file order; every version's list holds the same ones.
-        internal static IEnumerable<StaticLocation> StaticLocations(GameProfile profile)
-            => profile.Milestones?.Values.First().Select(m => m.Static).OfType<StaticLocation>() ?? [];
-
-        internal static StaticLocation StaticLocationFor(GameProfile profile, string? choice)
-        {
-            StaticLocation[] locations = [.. StaticLocations(profile)];
-            return locations.FirstOrDefault(l => l.Choice == choice)
-                ?? throw new ArgumentException($"'{choice}' is not a static encounter. Choose one of: {string.Join(", ", locations.Select(l => l.Choice))}.");
-        }
-
-        // Checked at Start, before any walk: no memory read gives a tile's kind, so a later check reads the same data.
-        internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
-            => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {MilestoneFile.Word(milestone)}.";
 
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {
@@ -1101,15 +1066,6 @@ namespace ShinyBotHunter.BotControl
             { type: EncounterType.Spin } => "spin",
             _ => "headbutt",
         };
-
-        internal static string? OffFileRefusal(PhaseInfo? phase, string gameFileName) => phase switch
-        {
-            { Archived: true } => $"{phase.Name} is archived.",
-            { GameFiles.Count: > 0 } when !phase.GameFiles.Contains(gameFileName) => $"{phase.Name} is not ticked for {gameFileName}.",
-            _ => null,
-        };
-
-        internal static string? NoHuntYet(Milestone? generated) => generated is { Huntable: false } ? $"{generated.Name}: no hunt yet." : null;
 
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
@@ -1220,7 +1176,7 @@ namespace ShinyBotHunter.BotControl
             int staticIndex = actions.FindIndex(a => a.Name == "Static Encounter");
             if (staticIndex >= 0)
             {
-                actions[staticIndex] = actions[staticIndex] with { Choices = new() { ["StaticEncounter"] = StaticLocations(GetBotAt(pos)!.Profile).Select(l => l.Choice).ToArray() } };
+                actions[staticIndex] = actions[staticIndex] with { Choices = new() { ["StaticEncounter"] = Milestone.StaticLocations(GetBotAt(pos)!.Profile.Milestones).Select(l => l.Choice).ToArray() } };
             }
             // Only an idle bot is offered these, so the entry has a bot. It can still be closed between the two reads.
             if (!actions.Any(a => a.Name is "Wild Encounter" or "Chained Encounter") || !slots.Entries.TryGetValue(pos, out var entry))

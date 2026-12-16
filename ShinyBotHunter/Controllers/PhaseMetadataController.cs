@@ -37,15 +37,6 @@ namespace ShinyBotHunter.Controllers
             this.botService = botService;
         }
 
-        private PhaseInfo WithFormMetadata(PhaseInfo phaseInfo)
-        {
-            foreach (var pokemon in phaseInfo.Pokemon)
-            {
-                pokemon.HasFemaleForm = pokemonMetadataService.GetPokemonMetadata(pokemon.SpeciesId).HasFemaleForm;
-            }
-            return phaseInfo;
-        }
-
         private static string Key(PhasePokemonInfo pokemon) => pokemon.RequireSpecificForm ? pokemon.FormCode : CacheLoadRequest.SpeciesKey(pokemon.SpeciesId);
 
         internal static List<string> RowNames(PhaseInfo phaseInfo, PokemonMetadataService metadata)
@@ -69,7 +60,7 @@ namespace ShinyBotHunter.Controllers
             SlotCondition? timeOfDay = seen?.Inputs.Hour is int h ? MilestoneRows.TimeOfDay(h) : null;
             return Ok(new
             {
-                PhaseInfo = WithFormMetadata(phaseInfo),
+                PhaseInfo = phaseInfoService.WithFormMetadata(phaseInfo),
                 RowNames = RowNames(phaseInfo, pokemonMetadataService),
                 Data = rsp,
                 Live = seen?.Live ?? false,
@@ -276,7 +267,7 @@ namespace ShinyBotHunter.Controllers
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
-            if (EventRegistry.PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
+            if (EventRegistry.PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. Milestone.StaticLocations(gameProfiles.Get(flavor).Milestones)]) is { } error)
             {
                 return BadRequest(error);
             }

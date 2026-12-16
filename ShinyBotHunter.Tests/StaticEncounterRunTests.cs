@@ -394,16 +394,16 @@ namespace ShinyBotHunter.Tests
         public void ChoiceRefusal_AnotherStaticLocationIsRefused()
         {
             Assert.Equal("Sinjoh Dialga is at Sinjoh Ruins - Dialga, not Palkia (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Palkia (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Palkia (Sinjoh Ruins)")));
             Assert.Equal("Primo is at Violet City - Primo's Slugma Egg, not Giratina (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Giratina (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Giratina (Sinjoh Ruins)")));
         }
 
         [Fact]
         public void ChoiceRefusal_ItsOwnLocationIsTaken()
         {
-            Assert.Null(BotService.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Dialga (Sinjoh Ruins)")));
-            Assert.Null(BotService.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Slugma (Primo's egg)")));
+            Assert.Null(Milestone.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Dialga (Sinjoh Ruins)")));
+            Assert.Null(Milestone.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Slugma (Primo's egg)")));
         }
 
         [Theory]
@@ -413,7 +413,7 @@ namespace ShinyBotHunter.Tests
         [InlineData("Slugma (Primo's egg)")]
         public void ChoiceRefusal_NoLocationTakesAnyChoice(string choice)
         {
-            Assert.Null(BotService.StaticChoiceRefusal("Anything", null, Location(choice)));
+            Assert.Null(Milestone.StaticChoiceRefusal("Anything", null, Location(choice)));
         }
 
         [Fact]
@@ -422,7 +422,7 @@ namespace ShinyBotHunter.Tests
             Milestone route32 = GameData.Values.First().First(m => m.Name.StartsWith("Route 32 - ") && m.Modality == Modality.Land);
 
             Assert.Equal($"Route 32 grass is at {route32.Name}, not Dialga (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Route 32 grass", route32, Location("Dialga (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Route 32 grass", route32, Location("Dialga (Sinjoh Ruins)")));
         }
 
         [Fact]

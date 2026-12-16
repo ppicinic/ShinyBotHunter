@@ -108,7 +108,7 @@ namespace ShinyBotHunter.Tests
             return new ChainBlockResult(ChainBlockStatus.Ok, (byte)block.Hops.Length, PlacedBytes(address, block.Length));
         }
 
-        private byte[] PlacedBytes(uint address, int length)
+        internal byte[] PlacedBytes(uint address, int length)
         {
             byte[] bytes = new byte[length];
             for (int i = 0; i < length; i++) bytes[i] = placed.TryGetValue((uint)(address + i), out byte b) ? b : (byte)0;
