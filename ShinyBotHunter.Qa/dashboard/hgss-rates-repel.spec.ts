@@ -88,8 +88,8 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       const hunt = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 1, MINUTE)).line)!
       expect(hunt.slice(2, 7), 'the anchor line').toEqual(['36', '474', '294', 'run up-down ±1', 'set on this milestone'])
 
-      // 2. B4a: the first decision after a launch reads no Repel (the save's section offset is not known yet), so the
-      // rows are the plain night shares, live, until the next decision.
+      // 2. The first decision after a launch reads the Repel counter too (#1138: the call that learns the save's section
+      // offset reads the steps), so Rattata and Zubat are blocked and the rest rescaled before any encounter.
       await seen(DECIDE, decided + 1, MINUTE)
       let first: Shares | null = null
       const firstDeadline = Date.now() + MINUTE
@@ -97,16 +97,16 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
         const before = count(DECIDE)
         const s = await shares()
         if (count(DECIDE) !== decided + 1 || before !== decided + 1) {
-          throw new Error('the second decision came before the rows of the first were read: B4a not observed this run (a rerun)')
+          throw new Error('the second decision came before the rows of the first were read: the first read not observed this run (a rerun)')
         }
         if (s.live) first = s
         else if (Date.now() > firstDeadline) throw new Error('the rows never went live after the first decision')
         else await sleep(500)
       }
-      expectShares(first, NIGHT, 1, 'the first decision')
+      expectShares(first, BLOCKED, 0.65, 'the first decision')
 
-      // 3. From the second decision (after encounter 1) the counter is read: Rattata and Zubat blocked by Repel, the rest
-      // rescaled, 65 % survive; on the endpoint within a poll, on the card within its interval.
+      // 3. The second decision (after encounter 1) reads the same, on the endpoint within a poll and on the card within
+      // its interval.
       await seen(DECIDE, decided + 2, 10 * MINUTE)
       await expect.poll(async () => (await shares()).survive, { timeout: 5000, intervals: [1000] }).toBeCloseTo(0.65, 3)
       const blocked = await shares()
