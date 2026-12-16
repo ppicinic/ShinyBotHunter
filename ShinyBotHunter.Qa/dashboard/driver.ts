@@ -38,7 +38,12 @@ export async function startBackend(): Promise<ChildProcess> {
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) throw new Error(`backend exited with ${proc.exitCode}; see backend.log`)
     try {
-      if (backendLines(/Now listening on: \S+:5000$/).length > 0 && (await fetch(`${API}/getAllGames`)).ok) return proc
+      if (backendLines(/Now listening on: \S+:5000$/).length > 0 && (await fetch(`${API}/getAllGames`)).ok) {
+        const procs = processes()
+        const dotnet = procs.find((p) => p.pid === proc.pid)!
+        backends.push(...procs.filter((p) => p === dotnet || (p.parent === dotnet.pid && p.created >= dotnet.created)))
+        return proc
+      }
     } catch {
       // not listening yet
     }
@@ -354,8 +359,46 @@ export function killTree(pid: number): void {
   spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)])
 }
 
+interface Proc { pid: number; parent: number; created: number; name: string; cmd: string }
+// Not locked: specs run on one worker, one test at a time. The dotnet process and the app it runs, recorded while they are
+// alive: the emulators the app launches are its children and keep its pid as their parent after it exits.
+const backends: Proc[] = []
+
+function processes(): Proc[] {
+  return powershell('Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId)|$($_.ParentProcessId)|$([long]($_.CreationDate.ToFileTimeUtc() / 10000))|$($_.Name)|$($_.CommandLine)" }')
+    .split(/\r?\n/).map((line) => {
+      const [pid, parent, created, name, ...cmd] = line.split('|')
+      return { pid: Number(pid), parent: Number(parent), created: Number(created), name, cmd: cmd.join('|') }
+    })
+}
+
+/** Own: its parent pid is a recorded backend's, older than it, and no other process that took that pid since is older than it. */
+function sortEmulators(procs: Proc[], image: string, recorded: Proc[]): { own: Proc[]; foreign: Proc[] } {
+  const isOwn = (e: Proc): boolean => recorded.some((b) => b.pid === e.parent && b.created < e.created &&
+    procs.every((p) => p.pid !== b.pid || p.created === b.created || p.created > e.created))
+  const emulators = procs.filter((p) => p.name === image)
+  return { own: emulators.filter(isOwn), foreign: emulators.filter((e) => !isOwn(e)) }
+}
+
+export function ownEmulators(image: string): { own: Proc[]; foreign: Proc[] } {
+  return sortEmulators(processes(), image, backends)
+}
+
+function ownOnly(image: string): Proc[] {
+  const { own, foreign } = ownEmulators(image)
+  for (const e of foreign) step(`${image} ${e.pid} (parent ${e.parent}) was not started by this run; left open: ${e.cmd}`)
+  expect.soft(foreign.map((e) => e.pid), `${image} this run did not start is running; left open`).toEqual([])
+  return own
+}
+
 export function killEmuHawk(): void {
-  spawnSync('taskkill', ['/F', '/IM', 'EmuHawk.exe'])
+  for (const e of ownOnly('EmuHawk.exe')) killTree(e.pid)
+}
+
+/** Asks this run's EmuHawks to close (CloseMainWindow, which flushes SaveRAM). */
+export function closeOwnEmuHawks(): void {
+  const own = ownOnly('EmuHawk.exe')
+  if (own.length > 0) powershell(own.map((e) => `[void](Get-Process -Id ${e.pid}).CloseMainWindow()`).join('; '))
 }
 
 export function dolphinRunning(): boolean {
@@ -363,5 +406,5 @@ export function dolphinRunning(): boolean {
 }
 
 export function killDolphin(): void {
-  spawnSync('taskkill', ['/F', '/IM', 'Dolphin.exe'])
+  for (const e of ownOnly('Dolphin.exe')) killTree(e.pid)
 }
