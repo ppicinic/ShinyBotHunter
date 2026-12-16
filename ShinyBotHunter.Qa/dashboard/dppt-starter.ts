@@ -8,7 +8,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, emuHawkRunning, mongo, psql, readMemory, readU32, runDir, runMacro, sha256, sleep, startEmulatorRecorder, step, stopRecorder, writeU8 } from './driver'
+import {
+  backendLog, dropStaged, emuHawkRunning, mongo, psql, readMemory, readU32, recordStaged, runDir, runMacro, sha256, sleep, startEmulatorRecorder, step, stopRecorder, writeU8
+} from './driver'
 import { decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { config, putMilestone, stageCopy } from './milestones'
 import { CRASHED, hex8, MINUTE, saveOf } from './static'
@@ -158,6 +160,16 @@ const run = {
 }
 
 const lower = (names: string[]): string[] => names.map((n) => n.toLowerCase())
+
+function cleanupLines(): { saves: string[]; created: string[]; pending: string[] } {
+  const all = [...run.copies, ...run.botCopies.map((c) => c.handle)]
+  const created = run.milestones.filter((m) => !run.existing.includes(m))
+  return {
+    saves: ['named', 'mongo', `PhaseStates ${JSON.stringify({ Game: run.game, Name: 'Created Saves' })} with ${JSON.stringify(all)} in SavesCreated or RetiredCopies`],
+    created: ['named', 'mongo', `PhaseStates ${JSON.stringify({ Game: run.game, Name: { $in: created } })}`],
+    pending: ['named', 'mongo', `PhaseStates ${JSON.stringify({ Game: run.game, Name: { $in: run.existing } })} with PendingShinies on RomHandle ${JSON.stringify(all)}`]
+  }
+}
 const saveRamDir = (console: 'GBA' | 'NDS'): string => path.join(config().bizHawkDir, console, 'SaveRAM')
 
 /**
@@ -188,6 +200,10 @@ export function assertNoLeftovers(game: 'RS' | Flavor, milestones: string[], cop
   run.existing = docs.map((d) => d.Name)
   run.copies = copies
   run.botCopies = botCopies
+  const lines = cleanupLines()
+  recordStaged(...lines.saves)
+  if (run.existing.length < milestones.length) recordStaged(...lines.created)
+  if (run.existing.length > 0) recordStaged(...lines.pending)
   step(`no leftovers for ${game}: milestones ${JSON.stringify(milestones)} (documents already there: ${JSON.stringify(run.existing)}), copies ${JSON.stringify(copies)}`)
 }
 
@@ -229,12 +245,16 @@ export function starterCleanup(): void {
     }
   }
   if (run.game === null) return
+  const lines = cleanupLines()
   const all = [...run.copies, ...run.botCopies.map((c) => c.handle)]
   const pulled = mongo(`db.PhaseStates.updateOne({ Game: ${run.game}, Name: 'Created Saves' }, { $pull: { SavesCreated: { $in: ${JSON.stringify(all)} }, RetiredCopies: { $in: ${JSON.stringify(all)} } } }).modifiedCount`)
+  dropStaged(...lines.saves)
   const created = run.milestones.filter((m) => !run.existing.includes(m))
   const deleted = mongo(`db.PhaseStates.deleteMany({ Game: ${run.game}, Name: { $in: ${JSON.stringify(created)} } }).deletedCount`)
+  dropStaged(...lines.created)
   // A document that was there before is kept, but not the pending shiny a park on this run's copies added to it.
   const pending = mongo(`db.PhaseStates.updateMany({ Game: ${run.game}, Name: { $in: ${JSON.stringify(run.existing)} } }, { $pull: { PendingShinies: { RomHandle: { $in: ${JSON.stringify(all)} } } } }).modifiedCount`)
+  dropStaged(...lines.pending)
   step(`cleanup: ${JSON.stringify(all)} pulled from "Created Saves" (${pulled} modified); PhaseStates of ${JSON.stringify(created)} deleted (${deleted}); ` +
     `their pending shinies pulled from ${JSON.stringify(run.existing)} (${pending} modified)`)
 }
