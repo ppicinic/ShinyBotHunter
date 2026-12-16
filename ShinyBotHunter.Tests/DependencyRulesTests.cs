@@ -224,12 +224,14 @@ namespace ShinyBotHunter.Tests
             IsFlavor(FolderOf(path)) || Regex.IsMatch(Path.GetFileName(path), "^(Hgss|Rs|Dppt|Gen3)[A-Z]");
 
         private static bool IsFlavorType(ITypeSymbol? type) =>
-            type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
+            type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                ? IsFlavorType(nullable.TypeArguments[0])
+                : type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
 
         private static bool Implements(INamedTypeSymbol type, string name) =>
             type.Name == name || type.AllInterfaces.Any(i => i.Name == name);
 
-        private static (int Shared, int All) FlavorDowncasts(CSharpCompilation compilation)
+        private static (int Shared, int All, List<string> Sites) FlavorDowncasts(CSharpCompilation compilation)
         {
             var sites = new List<string>();
             foreach (var tree in compilation.SyntaxTrees)
@@ -251,11 +253,11 @@ namespace ShinyBotHunter.Tests
                     };
                     if (IsFlavorType(to) && !IsFlavorType(from))
                     {
-                        sites.Add(tree.FilePath);
+                        sites.Add($"{tree.FilePath}:{node.GetLocation().GetLineSpan().StartLinePosition.Line + 1}");
                     }
                 }
             }
-            return (sites.Count(s => !IsFlavorFile(s)), sites.Count);
+            return (sites.Count(s => !IsFlavorFile(s[..s.LastIndexOf(':')])), sites.Count, sites);
         }
 
         private static List<(string File, INamedTypeSymbol Type)> Uses(CSharpCompilation compilation, Func<ISymbol, bool> isMember)
@@ -413,6 +415,10 @@ namespace ShinyBotHunter.Tests
 
             var downcasts = FlavorDowncasts(compilation);
             output.WriteLine($"Flavor downcasts in shared code: {downcasts.Shared} ({downcasts.All} in all code)");
+            foreach (var site in downcasts.Sites)
+            {
+                output.WriteLine($"  {site}");
+            }
             var presses = FilesUsing(compilation, "ICommandClient", s => s is IMethodSymbol { Name: "Tap" or "Hold" or "HoldFrames" or "RunMacroString" },
                 f => TopOf(f) is not ("Games" or "Emulators"));
             output.WriteLine($"Files outside Games/ and Emulators/ that send a raw press: {presses.Outside} ({presses.All} files in all code)");
@@ -557,7 +563,21 @@ namespace ShinyBotHunter.Tests
                 ("BotEvents/E.cs", "using ShinyBotHunter.Games; using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(IThing x) { var a = (HThing)x; var b = x as HThing; return x is HThing h; } } }"),
             ]);
 
-            Assert.Equal((3, 4), FlavorDowncasts(compilation));
+            var (shared, all, sites) = FlavorDowncasts(compilation);
+            Assert.Equal((3, 4), (shared, all));
+            Assert.Equal(["Games/Hgss/P.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1"], sites);
+        }
+
+        [Fact]
+        public void Downcast_FromNullableFlavorStruct_IsNotCounted()
+        {
+            var compilation = Compile([
+                ("Games/Hgss/S.cs", "namespace ShinyBotHunter.Games.Hgss { public record struct S(int X); }"),
+                ("BotEvents/E.cs", "using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(S? x) => x is { } s; } }"),
+            ]);
+
+            var (shared, all, _) = FlavorDowncasts(compilation);
+            Assert.Equal((0, 0), (shared, all));
         }
 
         [Fact]
