@@ -12,7 +12,6 @@ using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
@@ -297,91 +296,9 @@ namespace ShinyBotHunter.BotControl
             return GetBotDashboardState();
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartPlanAsync(NewEventArguments args, int pos)
-        {
-            IBot bot = slots.Entries[pos].Bot!;
-            Plan plan = await provider.GetRequiredService<MongoHuntPlanDao>().LoadAsync(bot.GameFlavor, args.HuntPlan!)
-                ?? throw new ArgumentException($"No hunt plan named {args.HuntPlan}.");
-            var steps = new List<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)>();
-            var doneAtStart = new List<NewEventArguments>();
-            foreach (var (body, label) in plan.Rules.Select((r, i) => (r.Arguments, $"Rule {i + 1}")).Append((plan.Default, "The default")))
-            {
-                if (body.EventName == Plan.Wait)
-                {
-                    steps.Add((body, Plan.Wait, null, null, null));
-                    continue;
-                }
-                if (body.EventName == "Static Encounter")
-                {
-                    var (location, complete) = await RefusedAsStepAsync(label, () => StaticStepAsync(bot, body, pos));
-                    // Never encounters: the plan ends it on the anchor. ShinyTarget stops it on a shiny met on the way.
-                    EventLeg walk = new(new ShinyTarget(), body.PhaseName!, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
-                    steps.Add((body, body.PhaseName!, walk, new MilestoneAnchor(location.Anchor, location.Facing), location));
-                    if (complete)
-                    {
-                        doneAtStart.Add(body);
-                        logger.LogInformation("[Plan] {Plan}: {Label}, {Phase}, is complete on {Handle}; it is never begun", plan.Name, label, body.PhaseName, bot.GameFileName);
-                    }
-                    continue;
-                }
-                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => wild.BuildWildLegAsync(bot, body, planStep: true));
-                steps.Add((body, leg.PhaseName, leg, anchor, null));
-            }
-            var state = new GameState { Profile = bot.Profile, RefreshDashboard = RefreshDashboardState, Bot = bot };
-            state.State.Push(EventState.Init);
-            slots.Entries[pos].GameState = state;
-            runner.StartEvent(pos, slots.Entries[pos], new HgssPlanEvent(provider, plan, steps, doneAtStart), state, PlanEventName(plan.Name), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-            return GetBotDashboardState();
-        }
-
-        // A complete step skips the free-slot check, so a full party after its shiny never blocks the plan.
-        private async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(IBot bot, NewEventArguments body, int pos)
-        {
-            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, body.StaticEncounter);
-            if (Milestone.StaticChoiceRefusal(body.PhaseName!, wild.Located(bot, body.PhaseName), location) is { } wrongChoice)
-            {
-                throw new ArgumentException(wrongChoice);
-            }
-            // A name that is no saved milestone counts as complete, as OrchestratorEvent.IsCompleteAsync has it.
-            bool complete = true;
-            if (provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, body.PhaseName!) is { } phase)
-            {
-                var caught = (await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor)).Where(c => c.GameFileName == bot.GameFileName);
-                complete = MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version), caught);
-            }
-            if (!complete)
-            {
-                // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
-                if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: true) is { } refusal)
-                {
-                    throw new InvalidOperationException(refusal);
-                }
-                await EnsurePartyHasRoomForEggAsync(pos);
-            }
-            return (location, complete);
-        }
-
-        internal static async Task<T> RefusedAsStepAsync<T>(string label, Func<Task<T>> build)
-        {
-            try
-            {
-                return await build();
-            }
-            catch (ArgumentException ex)
-            {
-                throw new ArgumentException($"{label}: {ex.Message}", ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                throw new InvalidOperationException($"{label}: {ex.Message}", ex);
-            }
-        }
-
-        internal static string PlanEventName(string plan) => "Plan " + plan;
-
         // A plan is in use while a hunt of it holds its event, running or parked in Waiting, which resumes that plan.
         internal static string? PlanInUseRefusal(IEnumerable<KeyValuePair<int, BotAndOrEvent>> entries, GameFlavor game, string name)
-            => entries.FirstOrDefault(e => e.Value.Event is not null && e.Value.Bot?.GameFlavor == game && e.Value.EventName == PlanEventName(name)) is { Value: not null } inUse
+            => entries.FirstOrDefault(e => e.Value.Event is not null && e.Value.Bot?.GameFlavor == game && e.Value.EventName == Plan.EventName(name)) is { Value: not null } inUse
                 ? $"{name} is in use by the hunt on bot #{inUse.Key}; cancel that hunt first."
                 : null;
 
@@ -453,146 +370,6 @@ namespace ShinyBotHunter.BotControl
             }
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartTogepiEggAsync(NewEventArguments args, int pos)
-        {
-            if (args.PhaseName is null)
-            {
-                throw new ArgumentException("PhaseName cannot be null for the Togepi egg hunt.");
-            }
-            await EnsurePartyHasRoomForEggAsync(pos);
-            // The constructor validates the config (facing, hatching corridor), so a bad one fails the start request.
-            var eggEvent = new HgssTogepiEggEvent(slots.Entries[pos].Bot!, slots.Entries[pos].Bot!.GameFlavor, args.PhaseName, provider, RefreshDashboardState);
-            slots.Entries[pos].GameState = new GameState()
-            {
-                Profile = slots.Entries[pos].Bot!.Profile,
-                RefreshDashboard = RefreshDashboardState,
-                Bot = slots.Entries[pos].Bot!,
-                Milestone = args.PhaseName,
-                Target = new ShinyTarget(),
-            };
-            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Togepi Egg: {args.PhaseName}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-
-            return GetBotDashboardState();
-        }
-
-        private async Task<Dictionary<int, EmulatorState>> StartPrimoEggAsync(string phase, StaticLocation location, int pos)
-        {
-            IBot bot = slots.Entries[pos].Bot!;
-            // Before the free slot: five and the egg make six; the full-party advice would send the egg to the PC.
-            if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: false) is { } refusal)
-            {
-                throw new InvalidOperationException(refusal);
-            }
-            await EnsurePartyHasRoomForEggAsync(pos);
-            PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
-            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, provider, RefreshDashboardState);
-            slots.Entries[pos].GameState = new GameState()
-            {
-                Profile = bot.Profile,
-                RefreshDashboard = RefreshDashboardState,
-                Bot = bot,
-                Milestone = phase,
-                Target = new ShinyTarget(),
-            };
-            runner.StartEvent(pos, slots.Entries[pos], eggEvent, slots.Entries[pos].GameState!, $"Primo Egg: {phase}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-
-            return GetBotDashboardState();
-        }
-
-        private const int SpeciesArceus = 493;
-        private const string OffTheStage = "Stand on the Mystri Stage in the Sinjoh Ruins.";
-        private const string FieldNotFree = "Close any menu or text first: the player must be free to walk on the stage.";
-        private const string NotOneArceus = "The party must be one Arceus and nothing else.";
-        private const string NotTheEventArceus = "This Arceus is not the event Arceus or the Hall of Origin one.";
-        // MAPSEC_HALL_OF_ORIGIN as a Gen 4 met location; the rule is MonMetadataMatchesEvent's, src/trainer_memo.c.
-        private const int MetLocationHallOfOrigin = 86;
-        private const string NoPathToTheCircle = "No path from here to the circle. Stand on the stage in front of the circles.";
-
-        internal async Task<string?> StaticEncounterRefusalAsync(IBot bot, StaticLocation location, CancellationToken ct)
-        {
-            if (await bot.Overworld.GetMapIdAsync(ct) != location.Anchor.Map)
-            {
-                return OffTheStage;
-            }
-            if ((await bot.State.ReadAsync(ct)).Screen != GameScreen.FieldFree)
-            {
-                return FieldNotFree;
-            }
-            PokemonState? party = await wild.ReadPartyAsync(bot);
-            if (party is null)
-            {
-                return WildStart.PartyUnreadable;
-            }
-            if (party.PartySize != 1 || party.PartyPokemon[0]!.Species != SpeciesArceus || party.PartyPokemon[0]!.IsEgg)
-            {
-                return NotOneArceus;
-            }
-            // A copy, because PK4 decrypts the block it is given in place.
-            var arceus = new PKHeX.Core.PK4(party.PartyPokemon[0]!.RawBytes!.ToArray());
-            bool hallOfOrigin = arceus.Version is PKHeX.Core.GameVersion.D or PKHeX.Core.GameVersion.P or PKHeX.Core.GameVersion.Pt
-                && arceus.MetLocation == MetLocationHallOfOrigin;
-            if (!arceus.FatefulEncounter && !hallOfOrigin)
-            {
-                return NotTheEventArceus;
-            }
-            return null;
-        }
-
-        internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
-            short x, short y, Direction facing)
-        {
-            // Pathfind returns null for a walk of no steps, so standing on the anchor is the empty walk.
-            string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
-                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
-            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
-            if (toAnchor is null || toCircle is null)
-            {
-                return null;
-            }
-            return (toAnchor, toCircle);
-        }
-
-        internal async Task<Dictionary<int, EmulatorState>> StartStaticEncounterAsync(NewEventArguments args, int pos)
-        {
-            if (args.PhaseName is null)
-            {
-                throw new ArgumentException("PhaseName cannot be null for the static encounter hunt.");
-            }
-            IBot bot = slots.Entries[pos].Bot!;
-            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, args.StaticEncounter);
-            if (Milestone.StaticChoiceRefusal(args.PhaseName, wild.Located(bot, args.PhaseName), location) is { } wrongChoice)
-            {
-                throw new ArgumentException(wrongChoice);
-            }
-            if (location.Kind == StaticKind.Egg)
-            {
-                return await StartPrimoEggAsync(args.PhaseName, location, pos);
-            }
-            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
-            StaticEncounterConfig.Entry encounter = config.Find(location.Species);
-            if (await StaticEncounterRefusalAsync(bot, location, CancellationToken.None) is { } refusal)
-            {
-                throw new InvalidOperationException(refusal);
-            }
-            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-            Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
-            var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
-                ?? throw new InvalidOperationException(NoPathToTheCircle);
-            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, provider,
-                RefreshDashboardState, ct => StaticEncounterRefusalAsync(bot, location, ct));
-            slots.Entries[pos].GameState = new GameState()
-            {
-                Profile = bot.Profile,
-                RefreshDashboard = RefreshDashboardState,
-                Bot = bot,
-                Milestone = args.PhaseName,
-                Target = new ShinyTarget(),
-            };
-            runner.StartEvent(pos, slots.Entries[pos], staticEvent, slots.Entries[pos].GameState!, $"Static: {location.Name}", slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
-
-            return GetBotDashboardState();
-        }
-
         internal async Task<Dictionary<int, EmulatorState>> ResumeAsync(NewEventArguments args, int pos)
         {
             if (slots.Entries[pos].Event is MultiStarterHuntEvent multiHunt)
@@ -613,32 +390,6 @@ namespace ShinyBotHunter.BotControl
             runner.StartEvent(pos, slots.Entries[pos], slots.Entries[pos].Event!, slots.Entries[pos].GameState!, slots.Entries[pos].GetName(pos), slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();
         }
-
-        // Checked at Start so the operator gets a plain error; an event that throws only faults its own task.
-        private async Task EnsurePartyHasRoomForEggAsync(int pos)
-        {
-            const int fullPartySize = 6;
-            List<PartySlotInfo> party;
-            try
-            {
-                party = await GetPartyAsync(pos);
-            }
-            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
-            {
-                // A transient bad read does not refuse the start: the event polls the party and reports a real failure.
-                logger.LogWarning(ex, "[BotService] Could not read the party to check for a free egg slot.");
-                return;
-            }
-            if (party.Count >= fullPartySize)
-            {
-                throw new InvalidOperationException(HgssPrimoEggEvent.PartyFull(party.Count));
-            }
-        }
-
-        // At a plan's Start a failed or empty read is refused: a wild step, or the walk to Primo, saves on a shiny
-        // before the event reads the party. At Run none is: the event reads it before any press, stopping on a failure.
-        internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
-            => party is null ? (planStart ? WildStart.PartyUnreadable : null) : HgssPrimoEggEvent.AlreadyReceived(party, location.Species);
 
         // Party only: not GetPokemonState, which also pulls all 18 boxes and is too slow for a dashboard dropdown.
         public async Task<List<PartySlotInfo>> GetPartyAsync(int pos)

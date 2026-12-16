@@ -1,4 +1,6 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Milestones;
@@ -350,6 +352,50 @@ namespace ShinyBotHunter.Games.Hgss
 
         internal static string? AlreadyReceived(PokemonState party, int species)
             => Enumerable.Range(0, party.PartySize).Any(i => party.PartyPokemon[i]!.Species == species) ? Received : null;
+
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartPrimoEggAsync(HuntStart start, WildStart wild, string phase, StaticLocation location)
+        {
+            IBot bot = start.Bot!;
+            if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: false) is { } refusal)
+            {
+                throw new InvalidOperationException(refusal);
+            }
+            await EnsurePartyHasRoomForEggAsync(bot, start.Provider, start.Logger);
+            PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
+            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, start.Provider, start.Refresh);
+            var state = new GameState()
+            {
+                Profile = bot.Profile,
+                RefreshDashboard = start.Refresh,
+                Bot = bot,
+                Milestone = phase,
+                Target = new ShinyTarget(),
+            };
+            return (eggEvent, state, $"Primo Egg: {phase}");
+        }
+
+        internal static async Task EnsurePartyHasRoomForEggAsync(IBot bot, IServiceProvider provider, ILogger logger)
+        {
+            const int fullPartySize = 6;
+            int count;
+            try
+            {
+                PokemonState party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
+                count = Enumerable.Range(0, party.PartySize).Count(i => party.PartyPokemon[i] is not null);
+            }
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
+            {
+                logger.LogWarning(ex, "[BotService] Could not read the party to check for a free egg slot.");
+                return;
+            }
+            if (count >= fullPartySize)
+            {
+                throw new InvalidOperationException(PartyFull(count));
+            }
+        }
+
+        internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
+            => party is null ? (planStart ? WildStart.PartyUnreadable : null) : AlreadyReceived(party, location.Species);
 
         // Nothing is pressed before the walk, and there is no reset before the first cycle.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,

@@ -15,6 +15,8 @@ namespace ShinyBotHunter.BotEvents.Plans
 
         public static readonly string[] StepActions = ["Wild Encounter", "Static Encounter", Wait];
 
+        public static string EventName(string plan) => "Plan " + plan;
+
         public NewEventArguments? Pick(DayOfWeek weekday, int hour, IReadOnlySet<NewEventArguments> done)
         {
             var time = MilestoneRows.TimeOfDay(hour);

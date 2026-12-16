@@ -233,7 +233,7 @@ namespace ShinyBotHunter.Tests
             StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
             StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
 
-            var walks = BotService.StaticWalks(p, dialga, entry, 14, 13, Direction.Left);
+            var walks = HgssStaticEncounterEvent.StaticWalks(p, dialga, entry, 14, 13, Direction.Left);
 
             Assert.NotNull(walks);
             Assert.NotEqual("", walks.Value.ToAnchor);
@@ -247,7 +247,7 @@ namespace ShinyBotHunter.Tests
             StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
             StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
 
-            var walks = BotService.StaticWalks(Profile().Pathfinding!, dialga, entry, 16, 14, Direction.Up);
+            var walks = HgssStaticEncounterEvent.StaticWalks(Profile().Pathfinding!, dialga, entry, 16, 14, Direction.Up);
 
             Assert.Equal("", walks!.Value.ToAnchor);
         }
@@ -356,8 +356,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
         {
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => BotService.RefusedAsStepAsync<int>("Rule 1",
-                () => BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPlanEvent.RefusedAsStepAsync<int>("Rule 1",
+                () => HgssPrimoEggEvent.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
                     ? throw new InvalidOperationException(refusal)
                     : Task.FromResult(0)));
 
@@ -367,7 +367,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ReceivedEggRefusal_UnreadAtRunRefusesNothing()
         {
-            Assert.Null(BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: false));
+            Assert.Null(HgssPrimoEggEvent.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: false));
         }
 
         [Theory]
@@ -378,8 +378,8 @@ namespace ShinyBotHunter.Tests
             PokemonState slugma = new() { PartySize = 2, PartyPokemon = [new PokemonData { Species = 25 }, new PokemonData { Species = 218 }, null, null, null, null] };
             PokemonState none = new() { PartySize = 1, PartyPokemon = [new PokemonData { Species = 25 }, null, null, null, null, null] };
 
-            Assert.Equal(HgssPrimoEggEvent.Received, BotService.ReceivedEggRefusal(slugma, Location("Slugma (Primo's egg)"), planStart));
-            Assert.Null(BotService.ReceivedEggRefusal(none, Location("Slugma (Primo's egg)"), planStart));
+            Assert.Equal(HgssPrimoEggEvent.Received, HgssPrimoEggEvent.ReceivedEggRefusal(slugma, Location("Slugma (Primo's egg)"), planStart));
+            Assert.Null(HgssPrimoEggEvent.ReceivedEggRefusal(none, Location("Slugma (Primo's egg)"), planStart));
         }
 
         [Fact]

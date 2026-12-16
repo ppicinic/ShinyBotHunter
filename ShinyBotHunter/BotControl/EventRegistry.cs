@@ -5,6 +5,7 @@ using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.BotControl
@@ -83,17 +84,17 @@ namespace ShinyBotHunter.BotControl
             new("HGSS Togepi Egg",
                 new EventArgumentOptions() { Name = "HGSS Togepi Egg", RequiredParameters = ["PhaseName"] },
                 (nameof(GameCapabilities.HasEggs), c => c.HasEggs), OwnsEmulators: false,
-                (s, args, pos) => s.StartTogepiEggAsync(args, pos)),
+                (s, args, pos) => s.StartAsync(HgssTogepiEggEvent.StartTogepiEggAsync, args, pos)),
             // The choices are the game data's static locations, filled per listing by BotService.
             new("Static Encounter",
                 new EventArgumentOptions() { Name = "Static Encounter", RequiredParameters = ["PhaseName", "StaticEncounter"] },
                 (nameof(GameCapabilities.HasStaticEncounter), c => c.HasStaticEncounter), OwnsEmulators: false,
-                (s, args, pos) => s.StartStaticEncounterAsync(args, pos)),
+                (s, args, pos) => s.StartAsync(HgssStaticEncounterEvent.StartStaticEncounterAsync, args, pos)),
             // A saved plan by name; its choices are the game's saved plans, filled per listing by BotService.
             new("Plan",
                 new EventArgumentOptions() { Name = "Plan", RequiredParameters = ["HuntPlan"] },
                 (nameof(GameCapabilities.HasHuntPlans), c => c.HasHuntPlans), OwnsEmulators: false,
-                (s, args, pos) => s.StartPlanAsync(args, pos)),
+                (s, args, pos) => s.StartAsync(HgssPlanEvent.StartPlanAsync, args, pos)),
             new("Resume",
                 new EventArgumentOptions() { Name = "Resume" },
                 null, OwnsEmulators: false, (s, args, pos) => s.ResumeAsync(args, pos)),

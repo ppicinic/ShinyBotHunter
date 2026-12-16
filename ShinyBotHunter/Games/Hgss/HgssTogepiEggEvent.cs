@@ -1,4 +1,5 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -56,6 +57,27 @@ namespace ShinyBotHunter.Games.Hgss
             // unmeasured, so it runs at construction, before the dashboard reports the event as started.
             this.config = EggHuntConfig.Load(EggHuntConfig.DefaultPath);
             this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
+        }
+
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartTogepiEggAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            IBot bot = start.Bot!;
+            if (args.PhaseName is null)
+            {
+                throw new ArgumentException("PhaseName cannot be null for the Togepi egg hunt.");
+            }
+            await HgssPrimoEggEvent.EnsurePartyHasRoomForEggAsync(bot, start.Provider, start.Logger);
+            var eggEvent = new HgssTogepiEggEvent(bot, bot.GameFlavor, args.PhaseName, start.Provider, start.Refresh);
+            var state = new GameState()
+            {
+                Profile = bot.Profile,
+                RefreshDashboard = start.Refresh,
+                Bot = bot,
+                Milestone = args.PhaseName,
+                Target = new ShinyTarget(),
+            };
+            return (eggEvent, state, $"Togepi Egg: {args.PhaseName}");
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
