@@ -460,7 +460,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
             Stopwatch elapsed = Stopwatch.StartNew();
 
-            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(end);
             Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");

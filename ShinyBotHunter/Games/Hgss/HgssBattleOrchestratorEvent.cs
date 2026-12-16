@@ -167,7 +167,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 menuSince = Stopwatch.StartNew();
             }
-            var battleState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var battleState = await new HgssSession(state.Bot).GetPokemonBattleState(logger, ct: ct);
             if (end.Screen == GameScreen.BattleMenu)
             {
                 if (battleState is null)
@@ -328,13 +328,14 @@ namespace ShinyBotHunter.Games.Hgss
         // show the trainee.
         private async Task<SwitchOutcome> WaitForSwitchAsync(GameState state, uint expectedPid, CancellationToken ct)
         {
+            HgssSession session = new(state.Bot);
             var (_, outcome) = await GameStateWait.TryUntilAsync(async () =>
             {
                 if ((await state.Bot.State.ReadAsync(ct)).Screen is GameScreen.FieldFree or GameScreen.FieldTask)
                 {
                     return SwitchOutcome.BattleOver;
                 }
-                var battleState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+                var battleState = await session.GetPokemonBattleState(logger, ct: ct);
                 if (battleState is not null && battleState.ActivePokemon.PID == expectedPid)
                 {
                     state.BattleState = battleState;
@@ -350,8 +351,8 @@ namespace ShinyBotHunter.Games.Hgss
             IBot bot = state.Bot;
             // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
             // app yet, or mid-write) is polled like a zero count.
-            var hgss = (HgssPointerService)bot.Addresses;
-            ChainBlockRequest[] foeBlocks = HgssFieldSystemStateReader.FoeBlocks(hgss);
+            HgssSession session = new(bot);
+            ChainBlockRequest[] foeBlocks = HgssSession.FoeBlocks(session.Addresses);
             await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
                 f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
             var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
@@ -374,7 +375,7 @@ namespace ShinyBotHunter.Games.Hgss
             try
             {
                 await bot.WaitForMacroAsync(ct);
-                state.BattleState = await HgssFieldSystemStateReader.GetPokemonBattleState(bot, logger, ct: ct);
+                state.BattleState = await session.GetPokemonBattleState(logger, ct: ct);
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
                 // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;

@@ -9,7 +9,7 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public static class HgssProfile
     {
-        private static readonly HgssPointerService Table = new();
+        private static readonly HgssPointerService Table = HgssSession.Table;
 
         private static IPointerService Addresses(string? gameCode, int revision) => revision == 0
             ? Table
