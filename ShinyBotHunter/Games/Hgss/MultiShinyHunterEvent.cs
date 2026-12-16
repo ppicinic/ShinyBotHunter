@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Games.Hgss
     {
         private ShinyStarterGameState gameState = new ShinyStarterGameState() { Name = "Blank"};
         private int maxEmulators;
-        private IServiceProvider serviceProvider;
+        private string romDir;
         private BotFactory botFactory;
         private RomInfoService romInfoService;
         private HgssShinyStarterEventFactory shinyStarterEventFactory;
@@ -32,11 +32,11 @@ namespace ShinyBotHunter.Games.Hgss
             } 
         }
 
-        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, IServiceProvider serviceProvider, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
+        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
         {
             this.maxEmulators = appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString());
+            this.romDir = appSettings.Value.ROMBaseDirectory;
             this.romInfoService = romInfoService;
-            this.serviceProvider = serviceProvider;
             this.botFactory = botFactory;
             this.shinyStarterEventFactory = shinyStarterEventFactory;
             this.logger = logger;
@@ -99,7 +99,7 @@ namespace ShinyBotHunter.Games.Hgss
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot bot = botFactory.CreateBot(context);
-                HgssCreateSaveEvent createSave = new HgssCreateSaveEvent(bot, context, serviceProvider);
+                HgssCreateSaveEvent createSave = new HgssCreateSaveEvent(bot, context, romDir);
                 tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
                 await Task.Delay(5000);
             }
@@ -279,7 +279,7 @@ namespace ShinyBotHunter.Games.Hgss
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot createBot = botFactory.CreateBot(context);
-                HgssCreateSaveEvent saveEvent = new HgssCreateSaveEvent(createBot, context, serviceProvider);
+                HgssCreateSaveEvent saveEvent = new HgssCreateSaveEvent(createBot, context, romDir);
                 await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });
                 await Task.Delay(10000);
                 IBot shinyBot = botFactory.CreateBot(context);

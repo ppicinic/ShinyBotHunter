@@ -48,7 +48,7 @@ namespace ShinyBotHunter.Games.Hgss
         // field is enough.
         private Stopwatch? menuSince;
         public HgssBattleOrchestratorEvent(PokemonPersistenceService persistenceService, IOptions<ApplicationSettings> appSettings, DiscordBotService discordBotService, PokemonStateReader reader,
-                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, IServiceProvider provider,
+                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, ILogger<LevelUpFlow> levelUpLogger,
                                         ILogger<HgssBattleOrchestratorEvent> logger)
         {
             this.persistenceService = persistenceService;
@@ -57,7 +57,7 @@ namespace ShinyBotHunter.Games.Hgss
             this.damageService = damageService;
             this.shinyAlertService = shinyAlertService;
             this.logger = logger;
-            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, provider.GetRequiredService<ILogger<LevelUpFlow>>());
+            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, levelUpLogger);
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)

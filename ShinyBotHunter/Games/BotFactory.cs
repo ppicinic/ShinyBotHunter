@@ -7,13 +7,15 @@ namespace ShinyBotHunter.Games
     public class BotFactory
     {
         private ApplicationSettings applicationSettings;
-        private IServiceProvider serviceProvider;
+        private ILoggerFactory loggerFactory;
+        private BizHawkReaderWriterLock bizHawkLock;
         private RomInfoService romInfoService;
         private GameProfiles profiles;
-        public BotFactory(IOptions<ApplicationSettings> appSettings, IServiceProvider provider, RomInfoService romInfoService, GameProfiles profiles)
+        public BotFactory(IOptions<ApplicationSettings> appSettings, ILoggerFactory loggerFactory, BizHawkReaderWriterLock bizHawkLock, RomInfoService romInfoService, GameProfiles profiles)
         {
             applicationSettings = appSettings.Value;
-            serviceProvider = provider;
+            this.loggerFactory = loggerFactory;
+            this.bizHawkLock = bizHawkLock;
             this.romInfoService = romInfoService;
             this.profiles = profiles;
         }
@@ -21,10 +23,10 @@ namespace ShinyBotHunter.Games
         {
             GameProfile profile = profiles.Get(context.GameFlavor);
             IPointerService addresses = profile.Addresses(context.Rom?.GameCode, context.Revision);
-            var apiHawkLauncher = new BizHawkApiHawkLauncher(context, serviceProvider);
-            ICommandClient commandClient = new BizHawkCommandClient(serviceProvider.GetRequiredService<ILogger<BizHawkCommandClient>>(), port: apiHawkLauncher.CommandPort, console: context.ConsoleType);
-            IMemoryClient memoryClient = new BizHawkMemoryClient(serviceProvider.GetRequiredService<ILogger<BizHawkMemoryClient>>(), port: apiHawkLauncher.MemoryPort);
-            return new Bot(apiHawkLauncher, commandClient, memoryClient, profile, addresses, serviceProvider.GetRequiredService<ILogger<Bot>>(), context);
+            var apiHawkLauncher = new BizHawkApiHawkLauncher(context, applicationSettings, bizHawkLock, loggerFactory.CreateLogger<BizHawkApiHawkLauncher>());
+            ICommandClient commandClient = new BizHawkCommandClient(loggerFactory.CreateLogger<BizHawkCommandClient>(), port: apiHawkLauncher.CommandPort, console: context.ConsoleType);
+            IMemoryClient memoryClient = new BizHawkMemoryClient(loggerFactory.CreateLogger<BizHawkMemoryClient>(), port: apiHawkLauncher.MemoryPort);
+            return new Bot(apiHawkLauncher, commandClient, memoryClient, profile, addresses, loggerFactory.CreateLogger<Bot>(), context);
         }
 
         public virtual GameContext BuildGameContext(string sourceGame, int gameId, int displayPosition, bool? soundOn = null)
