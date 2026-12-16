@@ -32,6 +32,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 clean
 
 ## Safety rules
 
+- **Several emulators wait for a match to end.** Before a scenario that runs more than one emulator (`$SeveralEmulators` in the script), `run` waits while League of Legends runs, checking every 60 s. The others do not check.
 - **One scenario at a time.** Before every scenario `run` refuses while an EmuHawk, Dolphin or ShinyBotHunter process runs, naming their ids, and while `qa-runs/qa-manifest.json` exists.
 - **The emulator only on the owner's word.** `run` opens emulators and the backend. An agent runs it only when the owner has said so in that session. He says when to stop, and then everything stops at once: stop the run, then `clean`.
 - **`clean` after a stop.** `run` writes the manifest before each scenario: the scenario, its variables, the process id it started and the files in the ROM folder and the BizHawk `SaveRAM` folders. It deletes the manifest when the scenario ends with nothing left over; a leftover process or ROM-folder file keeps it and stops the set. `clean` then stops the recorded process tree by its id only, never by name, and names any EmuHawk, Dolphin or ShinyBotHunter still running without stopping it. It deletes a new ROM-folder file only when it is byte for byte a file that was there before the run, printing both, and moves that copy's new `SaveRAM` and `.bak` into the run folder. It prints every other new file and touches none of them. The manifest goes only when nothing is left to decide.

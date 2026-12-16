@@ -8,7 +8,7 @@
 # entry naming a missing spec, or an area path matching no tracked file; ci-local runs it.
 #
 # run opens emulators and the backend: use it only when the owner has said so in that session. Before each
-# scenario it refuses while qa-runs/qa-manifest.json exists (a stopped run, not
+# scenario that runs several emulators it waits out a League match. Before each one it refuses while qa-runs/qa-manifest.json exists (a stopped run, not
 # cleaned) or while an EmuHawk, Dolphin or ShinyBotHunter runs. clean undoes a stopped run from the manifest.
 
 param(
@@ -27,6 +27,8 @@ $manifestPath = Join-Path $runsDir 'qa-manifest.json'
 $logPath = Join-Path $runsDir 'qa.log'
 $stagedPath = Join-Path $runsDir 'qa-staged.txt'
 $watched = @('EmuHawk', 'Dolphin', 'ShinyBotHunter')
+# Specs that run several emulators at once: only these wait for a League match to end (the owner, 2026-12-16).
+$SeveralEmulators = @('hgss-starter-fault', 'dppt-starter-queue', 'rs-jirachi-*')
 
 # Variants, and notes on a spec's defaults (a key without ':').
 $Scenarios = [ordered]@{
@@ -250,6 +252,11 @@ function Invoke-Run {
 function Invoke-Set($set) {
     $paths = $null
     foreach ($s in $set) {
+        $waiting = $false
+        while (@($SeveralEmulators | Where-Object { $s.spec -like $_ }).Count -gt 0 -and (Get-Process -Name 'League of Legends' -ErrorAction SilentlyContinue)) {
+            if (-not $waiting) { Write-Host "qa run: $($s.name) runs several emulators and a League match is on; checking again every 60 s."; $waiting = $true }
+            Start-Sleep -Seconds 60
+        }
         if (Test-Path $manifestPath) { Write-Host "qa run: $manifestPath exists: a stopped run was not cleaned. Run qa.ps1 clean first." -ForegroundColor Red; exit 1 }
         $running = Get-Watched
         if ($running.Count -gt 0) { Write-Host "qa run: close these first: $(($running | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" -ForegroundColor Red; exit 1 }
