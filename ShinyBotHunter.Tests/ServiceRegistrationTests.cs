@@ -41,7 +41,7 @@ namespace ShinyBotHunter.Tests
         public void EveryRegisteredServiceCanBeConstructed()
         {
             ServiceCollection services = HostServices();
-            new Startup().CreateServices(services);
+            new Startup().CreateServices(services, Startup.ReadConfiguration([]));
 
             using var provider = services.BuildServiceProvider(new ServiceProviderOptions
             {
@@ -67,7 +67,7 @@ namespace ShinyBotHunter.Tests
         public void EveryServiceLookedUpAtRunTimeIsRegistered()
         {
             ServiceCollection services = HostServices();
-            new Startup().CreateServices(services);
+            new Startup().CreateServices(services, Startup.ReadConfiguration([]));
             using var provider = services.BuildServiceProvider();
             var registered = provider.GetRequiredService<IServiceProviderIsService>();
 
@@ -94,7 +94,7 @@ namespace ShinyBotHunter.Tests
         public void EveryPlayableFlavorHasAGameProfile(GameFlavor flavor)
         {
             ServiceCollection services = HostServices();
-            new Startup().CreateServices(services);
+            new Startup().CreateServices(services, Startup.ReadConfiguration([]));
             using var provider = services.BuildServiceProvider();
 
             // A flavor the dashboard will offer but that has no memory map or parser would fail at
