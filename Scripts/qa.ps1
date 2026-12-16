@@ -25,6 +25,7 @@ $qaDir = Join-Path $repoDir 'ShinyBotHunter.Qa\dashboard'
 $runsDir = Join-Path $qaDir 'qa-runs'
 $manifestPath = Join-Path $runsDir 'qa-manifest.json'
 $logPath = Join-Path $runsDir 'qa.log'
+$stagedPath = Join-Path $runsDir 'qa-staged.txt'
 $watched = @('EmuHawk', 'Dolphin', 'ShinyBotHunter')
 
 # Variants, and notes on a spec's defaults (a key without ':').
@@ -201,6 +202,30 @@ function Save-Manifest($manifest) {
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $manifestPath -Encoding UTF8
 }
 
+# The QA games live in the ROM folder's qa subfolder, which the backend does not scan, and stay out of its lists between
+# sets. Each path is written to qa-staged.txt before its copy starts; a file already in the ROM folder is left alone.
+function Add-QaRoms([string]$romDir) {
+    foreach ($rom in @(Get-ChildItem -Path (Join-Path $romDir 'qa') -File -ErrorAction SilentlyContinue)) {
+        $copy = Join-Path $romDir $rom.Name
+        if (Test-Path -LiteralPath $copy) { continue }
+        Add-Content -Path $stagedPath -Value $copy -Encoding UTF8
+        Copy-Item -LiteralPath $rom.FullName -Destination $copy
+    }
+}
+
+# True when nothing is left. A copy is removed only while it is byte for byte the file in qa.
+function Remove-QaRoms {
+    if (-not (Test-Path $stagedPath)) { return $true }
+    $kept = @(foreach ($copy in @(Get-Content $stagedPath -Encoding UTF8 | Where-Object { Test-Path -LiteralPath $_ })) {
+        $source = Join-Path (Join-Path (Split-Path $copy -Parent) 'qa') (Split-Path $copy -Leaf)
+        if ((Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $copy).Hash -eq (Get-FileHash -LiteralPath $source).Hash) { Remove-Item -LiteralPath $copy }
+        else { $copy }
+    })
+    foreach ($copy in $kept) { Write-Host "qa: left alone, not the same file as in qa any more: $copy" -ForegroundColor Red }
+    if ($kept.Count -eq 0) { Remove-Item $stagedPath } else { Set-Content -Path $stagedPath -Value $kept -Encoding UTF8 }
+    return $kept.Count -eq 0
+}
+
 function Invoke-Run {
     $all = @(Get-ScenarioList)
     if ($Changed) {
@@ -217,8 +242,13 @@ function Invoke-Run {
         }
     }
     New-Item -ItemType Directory -Path $runsDir -Force | Out-Null
-    $paths = $null
 
+    try { Invoke-Set $set }
+    finally { if (-not (Test-Path $manifestPath)) { $null = Remove-QaRoms } }
+}
+
+function Invoke-Set($set) {
+    $paths = $null
     foreach ($s in $set) {
         $waiting = $false
         while (Get-Process -Name 'League of Legends' -ErrorAction SilentlyContinue) {
@@ -228,7 +258,7 @@ function Invoke-Run {
         if (Test-Path $manifestPath) { Write-Host "qa run: $manifestPath exists: a stopped run was not cleaned. Run qa.ps1 clean first." -ForegroundColor Red; exit 1 }
         $running = Get-Watched
         if ($running.Count -gt 0) { Write-Host "qa run: close these first: $(($running | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" -ForegroundColor Red; exit 1 }
-        if (-not $paths) { $paths = Get-MachinePaths }
+        if (-not $paths) { $paths = Get-MachinePaths; Add-QaRoms $paths.romDir }
 
         $manifest = [ordered]@{
             scenario = $s.name; env = $s.env; started = (Get-Date).ToString('o')
@@ -266,7 +296,11 @@ function Invoke-Run {
 }
 
 function Invoke-Clean {
-    if (-not (Test-Path $manifestPath)) { Write-Output 'qa clean: no manifest, nothing to clean.'; return }
+    if (-not (Test-Path $manifestPath)) {
+        if (-not (Remove-QaRoms)) { exit 1 }
+        Write-Output 'qa clean: no manifest, nothing more to clean.'
+        return
+    }
     $m = Get-Content $manifestPath -Raw | ConvertFrom-Json
     $left = $false
 
@@ -307,6 +341,7 @@ function Invoke-Clean {
 
     if ($left) { Write-Output "qa clean: the manifest stays: decide on the lines above, then run qa.ps1 clean again."; exit 1 }
     Remove-Item $manifestPath
+    if (-not (Remove-QaRoms)) { exit 1 }
     Write-Output 'qa clean: done.'
 }
 
