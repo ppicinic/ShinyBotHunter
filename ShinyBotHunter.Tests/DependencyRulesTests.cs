@@ -79,6 +79,8 @@ namespace ShinyBotHunter.Tests
             return (compilation, references, errors, Judge(references).Concat(MemoryReads(compilation)).ToList());
         });
 
+        internal static CSharpCompilation BackendCompilation => Backend.Value.Compilation;
+
         private readonly ITestOutputHelper output;
 
         public DependencyRulesTests(ITestOutputHelper output)
