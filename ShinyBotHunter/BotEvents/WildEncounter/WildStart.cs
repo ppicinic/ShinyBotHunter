@@ -3,6 +3,7 @@ using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.BotEvents.WildEncounter
@@ -140,7 +141,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return kind;
         }
 
-        internal static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
+        private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
         {
             uint trainerId = await bot.Profile.ReadTrainerId!(bot, CancellationToken.None)
                 ?? throw new InvalidOperationException(HeadbuttTrees.TrainerIdUnreadable);
@@ -360,7 +361,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return party.PartyPokemon[0]!;
         }
 
-        internal async Task<PokemonState?> RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
+        private async Task<PokemonState?> RefuseFromFreshPartyAsync(IBot bot, bool headbutt, bool pickup)
         {
             if (!headbutt && !pickup)
             {
@@ -411,5 +412,86 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             { type: EncounterType.Spin } => "spin",
             _ => "headbutt",
         };
+
+        internal async Task<MilestoneAnchor?> SetAnchorAsync(int pos, IBot bot, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
+        {
+            var phaseInfos = provider.GetRequiredService<PhaseInfoService>();
+            if (phaseInfos.GetPhaseInfo(game, name) is not { } phase)
+            {
+                return null;
+            }
+            Modality? modality = phase.Location is { } location && provider.GetRequiredService<GameProfiles>().Get(game).Milestones is { } milestones
+                ? PhaseInfoService.At(milestones, location).Values.FirstOrDefault()?.Modality
+                : null;
+            if (AnchorRefusal(pos, bot.GameFlavor, bot.Profile.Capabilities, game, name, modality, type, xRange, yRange) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+            if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
+            {
+                throw new InvalidOperationException(StandInTheField);
+            }
+            int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            bool spin = type == EncounterType.Spin;
+            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
+            return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
+        }
+
+        internal async Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, IBot bot, GameFlavor game, string name)
+        {
+            if (provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, name) is not { } phase)
+            {
+                return null;
+            }
+            if (bot.GameFlavor != game)
+            {
+                throw new ArgumentException($"Bot #{pos} plays {bot.GameFlavor}; {name} is a {game} milestone.");
+            }
+            if (Located(bot, name) is not { Modality: Modality.Headbutt } generated)
+            {
+                throw new ArgumentException($"{name} is not at a headbutt location.");
+            }
+            PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
+            uint trainerId = await HeadbuttTrainerIdAsync(bot, party!, logger);
+            var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
+            var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version),
+                caught.Where(c => c.GameFileName == bot.GameFileName));
+            return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
+        }
+
+        internal static string? AnchorRefusal(int pos, GameFlavor botGame, GameCapabilities caps, GameFlavor game, string name, Modality? modality,
+            EncounterType type, int xRange, int yRange)
+        {
+            if (botGame != game)
+            {
+                return $"Bot #{pos} plays {botGame}; {name} is a {game} milestone.";
+            }
+            if (modality == Modality.Headbutt)
+            {
+                return $"{name} is at a headbutt location; pick a tree instead.";
+            }
+            if (modality == Modality.Static)
+            {
+                return $"{name} is at a static location; its anchor is the game data's.";
+            }
+            if (!caps.HasOverworldNavigation)
+            {
+                return $"{botGame} cannot walk to an anchor.";
+            }
+            if (type == EncounterType.Spin)
+            {
+                return null;
+            }
+            if (xRange < 0 || yRange < 0)
+            {
+                return "X and Y range must be non-negative values";
+            }
+            if (xRange == 0 && yRange == 0)
+            {
+                return "A x or y range must be supplied for Run Encounter Event";
+            }
+            return xRange > 0 && yRange > 0 ? "Only x or y range must be supplied, not both." : null;
+        }
     }
 }

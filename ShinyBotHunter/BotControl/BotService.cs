@@ -674,93 +674,22 @@ namespace ShinyBotHunter.BotControl
             return new BotMilestones(bot.GameFileName, list);
         }
 
-        public async Task<MilestoneAnchor?> SetAnchorAsync(int pos, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
+        public Task<MilestoneAnchor?> SetAnchorAsync(int pos, GameFlavor game, string name, EncounterType type, int xRange, int yRange)
         {
             if (GetBotAt(pos) is not { } bot)
             {
                 throw new ArgumentException($"There is no bot at position: {pos}");
             }
-            var phaseInfos = provider.GetRequiredService<PhaseInfoService>();
-            if (phaseInfos.GetPhaseInfo(game, name) is not { } phase)
-            {
-                return null;
-            }
-            Modality? modality = phase.Location is { } location && profiles.Get(game).Milestones is { } milestones
-                ? PhaseInfoService.At(milestones, location).Values.FirstOrDefault()?.Modality
-                : null;
-            if (AnchorRefusal(pos, bot.GameFlavor, bot.Profile.Capabilities, game, name, modality, type, xRange, yRange) is { } refusal)
-            {
-                throw new ArgumentException(refusal);
-            }
-            if ((await bot.State.ReadAsync(CancellationToken.None)).Screen != GameScreen.FieldFree)
-            {
-                throw new InvalidOperationException(WildStart.StandInTheField);
-            }
-            int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
-            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-            bool spin = type == EncounterType.Spin;
-            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
-            return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
+            return wild.SetAnchorAsync(pos, bot, game, name, type, xRange, yRange);
         }
 
-        public async Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, GameFlavor game, string name)
+        public Task<(string GameFileName, List<TreeOption> Trees)?> TreeOptionsAsync(int pos, GameFlavor game, string name)
         {
             if (GetBotAt(pos) is not { } bot)
             {
                 throw new ArgumentException($"There is no bot at position: {pos}");
             }
-            if (provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, name) is not { } phase)
-            {
-                return null;
-            }
-            if (bot.GameFlavor != game)
-            {
-                throw new ArgumentException($"Bot #{pos} plays {bot.GameFlavor}; {name} is a {game} milestone.");
-            }
-            if (wild.Located(bot, name) is not { Modality: Modality.Headbutt } generated)
-            {
-                throw new ArgumentException($"{name} is not at a headbutt location.");
-            }
-            PokemonState? party = await wild.RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
-            uint trainerId = await WildStart.HeadbuttTrainerIdAsync(bot, party!, logger);
-            var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
-            var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version),
-                caught.Where(c => c.GameFileName == bot.GameFileName));
-            return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
-        }
-
-        internal static string? AnchorRefusal(int pos, GameFlavor botGame, GameCapabilities caps, GameFlavor game, string name, Modality? modality,
-            EncounterType type, int xRange, int yRange)
-        {
-            if (botGame != game)
-            {
-                return $"Bot #{pos} plays {botGame}; {name} is a {game} milestone.";
-            }
-            if (modality == Modality.Headbutt)
-            {
-                return $"{name} is at a headbutt location; pick a tree instead.";
-            }
-            if (modality == Modality.Static)
-            {
-                return $"{name} is at a static location; its anchor is the game data's.";
-            }
-            if (!caps.HasOverworldNavigation)
-            {
-                return $"{botGame} cannot walk to an anchor.";
-            }
-            if (type == EncounterType.Spin)
-            {
-                return null;
-            }
-            if (xRange < 0 || yRange < 0)
-            {
-                return "X and Y range must be non-negative values";
-            }
-            if (xRange == 0 && yRange == 0)
-            {
-                return "A x or y range must be supplied for Run Encounter Event";
-            }
-            return xRange > 0 && yRange > 0 ? "Only x or y range must be supplied, not both." : null;
+            return wild.TreeOptionsAsync(pos, bot, game, name);
         }
 
         // Headbutt and Pickup come from the cached party read, made once per idle period, or again on the next call

@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
-using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
@@ -350,53 +349,53 @@ namespace ShinyBotHunter.Tests
         public void AnchorRefusal_OtherGame()
         {
             Assert.Equal("Bot #2 plays RS; Route 30 is a HGSS milestone.",
-                BotService.AnchorRefusal(2, GameFlavor.RS, Rs.Capabilities, GameFlavor.HGSS, "Route 30", Modality.Headbutt, EncounterType.Run, 0, 0));
+                WildStart.AnchorRefusal(2, GameFlavor.RS, Rs.Capabilities, GameFlavor.HGSS, "Route 30", Modality.Headbutt, EncounterType.Run, 0, 0));
         }
 
         [Fact]
         public void AnchorRefusal_Headbutt()
         {
             Assert.Equal("Azalea is at a headbutt location; pick a tree instead.",
-                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "Azalea", Modality.Headbutt, EncounterType.Spin, 0, 0));
+                WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "Azalea", Modality.Headbutt, EncounterType.Spin, 0, 0));
         }
 
         [Fact]
         public void AnchorRefusal_Static()
         {
             Assert.Equal("Violet City - Primo's Slugma Egg is at a static location; its anchor is the game data's.",
-                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "Violet City - Primo's Slugma Egg", Modality.Static, EncounterType.Spin, 0, 0));
+                WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "Violet City - Primo's Slugma Egg", Modality.Static, EncounterType.Spin, 0, 0));
         }
 
         [Fact]
         public void AnchorRefusal_CannotWalk()
         {
             Assert.Equal("HGSS cannot walk to an anchor.",
-                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 0));
+                WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities with { HasOverworldNavigation = false }, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 0));
         }
 
         [Fact]
         public void AnchorRefusal_RunWithNoRange()
         {
             Assert.Equal("A x or y range must be supplied for Run Encounter Event",
-                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 0, 0));
+                WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 0, 0));
         }
 
         [Fact]
         public void AnchorRefusal_NegativeOrBothRanges()
         {
             Assert.Equal("X and Y range must be non-negative values",
-                BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 2));
+                WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Run, -1, 2));
             Assert.Equal("Only x or y range must be supplied, not both.",
-                BotService.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 1, 2));
+                WildStart.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 1, 2));
         }
 
         // Spin stores ranges 0 and 0, so its ranges are not checked.
         [Fact]
         public void AnchorRefusal_SpinOrOneRange_Null()
         {
-            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Spin, -1, 2));
-            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 3, 0));
-            Assert.Null(BotService.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 0, 1));
+            Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Spin, -1, 2));
+            Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 3, 0));
+            Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 0, 1));
         }
 
         private static readonly HgssPointerService Table = new();
