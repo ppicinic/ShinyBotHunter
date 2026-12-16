@@ -60,6 +60,8 @@ namespace ShinyBotHunter.Games.Rs
 
         public Task AfterLaunchAsync(CancellationToken cancellationToken) => AfterLaunchAsync(LaunchDeadline, cancellationToken);
 
+        public Task ProbeMemoryAsync() => bot.ReadUShortAsync(pointers.Anchor);
+
         internal async Task AfterLaunchAsync(TimeSpan deadline, CancellationToken cancellationToken)
         {
             if (await WaitForIntroAsync(bot, deadline, cancellationToken) is { } stop)

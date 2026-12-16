@@ -171,7 +171,7 @@ SpinEncounterEvent.cs 10
 SpinEncounterEventTests.cs 10
 StarterHuntConfig.cs 6
 StarterHuntEntryTests.cs 3
-StarterHuntEvent.cs 30
+StarterHuntEvent.cs 28
 StarterHuntGameState.cs 8
 StarterHuntStateStore.cs 12
 StarterSaveFiles.cs 14

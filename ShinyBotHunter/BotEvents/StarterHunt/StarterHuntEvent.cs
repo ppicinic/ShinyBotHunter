@@ -220,7 +220,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             {
                 try
                 {
-                    await bot.ReadUShortAsync(bot.Addresses.Anchor);
+                    await steps.ProbeMemoryAsync();
                     return true;
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
@@ -280,37 +280,11 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             cancellationToken.ThrowIfCancellationRequested();
 
             // Never reset on this: the unread Pokemon could be the shiny, and a reset would destroy it with no record.
-            string diagnostic = await DescribePartyMemoryAsync(bot, bot.Addresses);
+            string diagnostic = await reader.DescribePartyMemoryAsync(bot);
             throw new InvalidOperationException(
                 $"Could not read the starter on {entry.RecordingName} within {StarterRead.TotalMilliseconds}ms " +
                 $"({lastProblem}). Refusing to reset, because the pokemon on screen may be a shiny and " +
                 $"resetting would lose it. Party memory at the time: {diagnostic}");
-        }
-
-        internal static async Task<string> DescribePartyMemoryAsync(IMemoryClient memory, IPointerService addresses)
-        {
-            try
-            {
-                // Anchor addressing (Diamond, Pearl, Platinum) points at the block the party sits in; absolute (Ruby,
-                // Sapphire) is the party's own address.
-                byte count;
-                byte[] head;
-                if (addresses.PartyAddressing == PartyAddressing.Anchor)
-                {
-                    count = await memory.ReadByteViaPointerAsync(addresses.Anchor, addresses.PartySize);
-                    head = await memory.ReadBytesViaPointerAsync(addresses.Anchor, 32, CancellationToken.None, addresses.PartySlots);
-                }
-                else
-                {
-                    count = await memory.ReadByteAsync((uint)(addresses.Anchor + addresses.PartySize));
-                    head = await memory.ReadBytesAsync((uint)(addresses.Anchor + addresses.PartySlots), 32);
-                }
-                return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
-            }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
-            {
-                return $"unavailable ({ex.Message})";
-            }
         }
 
         private async Task FinishShinyAsync(GameState state, CancellationToken cancellationToken)

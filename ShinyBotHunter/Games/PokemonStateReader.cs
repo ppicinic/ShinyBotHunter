@@ -37,6 +37,32 @@ namespace ShinyBotHunter.Games
             return state;
         }
 
+        public Task<string> DescribePartyMemoryAsync(IBot bot) => DescribePartyMemoryAsync(bot, bot.Addresses);
+
+        internal static async Task<string> DescribePartyMemoryAsync(IMemoryClient memory, IPointerService addresses)
+        {
+            try
+            {
+                byte count;
+                byte[] head;
+                if (addresses.PartyAddressing == PartyAddressing.Anchor)
+                {
+                    count = await memory.ReadByteViaPointerAsync(addresses.Anchor, addresses.PartySize);
+                    head = await memory.ReadBytesViaPointerAsync(addresses.Anchor, 32, CancellationToken.None, addresses.PartySlots);
+                }
+                else
+                {
+                    count = await memory.ReadByteAsync((uint)(addresses.Anchor + addresses.PartySize));
+                    head = await memory.ReadBytesAsync((uint)(addresses.Anchor + addresses.PartySlots), 32);
+                }
+                return $"count={count} slot0[0..31]={Convert.ToHexString(head)}";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                return $"unavailable ({ex.Message})";
+            }
+        }
+
         // The emulator checked what the parser reports as IsCorrupt, so a failure means the two disagree, likely the
         // validator's crypto copy drifting from the parser's; surfaced, not retried.
         internal static PokemonData ParseValidated(byte[] block, string what, GameProfile profile)

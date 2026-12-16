@@ -378,6 +378,8 @@ namespace ShinyBotHunter.Games.Dppt
         // continue's first wait of 564 or 544 frames from the read that answers ("Gates in place of the settles").
         public Task AfterLaunchAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+        public Task ProbeMemoryAsync() => bot.ReadUShortAsync(addresses.Anchor);
+
         public Task SaveAfterShinyAsync(string saveRamFile, CancellationToken cancellationToken)
             => SaveAfterShinyAsync(saveRamFile, DropWindow, SaveStale, cancellationToken);
 
