@@ -71,6 +71,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         public override async Task<EventState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
+            HgssSession session = new(state.Bot);
             if (run is null && state.State.Peek() == EventState.Resume)
             {
                 // Parked by a stale Wait: Resume re-enters the plan, not a bare step.
@@ -88,7 +89,7 @@ namespace ShinyBotHunter.Games.Hgss
                         state.SwapState(EventState.Complete);
                         return EventState.Complete;
                     }
-                    if (!await BeginPickedStepAsync(state, cancellationToken))
+                    if (!await BeginPickedStepAsync(state, session, cancellationToken))
                     {
                         return EventState.Waiting;
                     }
@@ -108,13 +109,13 @@ namespace ShinyBotHunter.Games.Hgss
             return state.State.Peek();
         }
 
-        private async Task<bool> BeginPickedStepAsync(GameState state, CancellationToken ct)
+        private async Task<bool> BeginPickedStepAsync(GameState state, HgssSession session, CancellationToken ct)
         {
-            var (weekday, hour) = await ReadClockAsync(state, ct);
+            var (weekday, hour) = await ReadClockAsync(session, ct);
             NewEventArguments? pick = plan.Pick(weekday, hour, done);
             if (pick is null || pick.EventName == Plan.Wait)
             {
-                (pick, weekday, hour) = await WaitAsync(state, weekday, hour, ct);
+                (pick, weekday, hour) = await WaitAsync(state, session, weekday, hour, ct);
                 if (pick is null)
                 {
                     return false;
@@ -168,14 +169,14 @@ namespace ShinyBotHunter.Games.Hgss
 
         private bool EndsAt(DayOfWeek weekday, int hour) => switching = !ReferenceEquals(plan.Pick(weekday, hour, done), current.Body);
 
-        private async Task<(NewEventArguments? Pick, DayOfWeek Weekday, int Hour)> WaitAsync(GameState state, DayOfWeek weekday, int hour, CancellationToken ct)
+        private async Task<(NewEventArguments? Pick, DayOfWeek Weekday, int Hour)> WaitAsync(GameState state, HgssSession session, DayOfWeek weekday, int hour, CancellationToken ct)
         {
             StepName = Plan.Wait;
             // Running, not the Init or Complete under it: Bot Control offers actions on Complete; nothing is parked.
             state.SwapState(EventState.Running);
             await RefreshDashboardAsync(state);
             logger.LogInformation("[Plan] {Plan}: {Weekday} {Hour}h picks {Pick}", plan.Name, weekday, hour, Plan.Wait);
-            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(state, ct),
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(session, ct),
                 c => plan.Pick(c.Weekday, c.Hour, done) is { } p && p.EventName != Plan.Wait, stale, null, ct, interval: poll);
             if (matched)
             {
@@ -186,9 +187,9 @@ namespace ShinyBotHunter.Games.Hgss
             return (null, last.Weekday, last.Hour);
         }
 
-        private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(GameState state, CancellationToken ct)
+        private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(HgssSession session, CancellationToken ct)
         {
-            var (weekday, hour, _) = await new HgssSession(state.Bot).ReadClockAndRepelAsync(ct);
+            var (weekday, hour, _) = await session.ReadClockAndRepelAsync(ct);
             return ((DayOfWeek)weekday, hour);
         }
 
