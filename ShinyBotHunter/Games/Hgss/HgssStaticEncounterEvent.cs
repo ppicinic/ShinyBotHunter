@@ -1,7 +1,6 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
@@ -129,7 +128,8 @@ namespace ShinyBotHunter.Games.Hgss
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
             ILogger logger, CancellationToken ct)
         {
-            var addresses = (HgssPointerService)bot.Addresses;
+            var session = new HgssSession(bot);
+            var addresses = session.Addresses;
             // Resume after a parked shiny: the save alone, from the free field the operator left.
             if (state.TargetPokemon is not null)
             {
@@ -199,7 +199,7 @@ namespace ShinyBotHunter.Games.Hgss
                         await FinishAsync(bot, addresses, press, persist, alert, MenuStale, logger, ct);
                         return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
                     }
-                    if (await ResetAsync(bot, addresses, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
+                    if (await ResetAsync(bot, session, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
                     {
                         return Stop(state, bot, resetStop, logger);
                     }
@@ -360,21 +360,17 @@ namespace ShinyBotHunter.Games.Hgss
 
         // The reset is confirmed by the summary leaving before the continue is pressed; the tile and facing are
         // checked so the next attempt replays the walk from where it fits.
-        internal static async Task<string?> ResetAsync(IBot bot, HgssPointerService addresses, StaticEncounterConfig config,
+        internal static async Task<string?> ResetAsync(IBot bot, HgssSession session, StaticEncounterConfig config,
             (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Stopwatch reset = Stopwatch.StartNew();
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(ct);
+            await session.SoftResetAsync(config.SoftResetMacro, ct);
             await GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
-                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit), stale, logger, ct);
-            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == session.Addresses.SummaryInit), stale, logger, ct);
+            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
             {
                 return introStop;
             }
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
             logger.LogInformation("[Static] reset {Ms} ms to the free field", reset.ElapsedMilliseconds);
 
             if (await checks() is { } refusal)

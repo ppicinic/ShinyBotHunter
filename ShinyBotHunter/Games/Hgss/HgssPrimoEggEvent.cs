@@ -1,7 +1,6 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
@@ -213,16 +212,11 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task SoftResetAsync(CancellationToken ct)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(ct);
-            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+            await session.SoftResetAsync(config.SoftResetMacro, ct);
+            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
             {
                 throw new InvalidOperationException(introStop);
             }
-
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
             if (where is not null)

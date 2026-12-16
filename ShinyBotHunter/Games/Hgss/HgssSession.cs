@@ -1,4 +1,5 @@
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -20,6 +21,24 @@ namespace ShinyBotHunter.Games.Hgss
             ChainBlockResult read = (await memory.ReadChainBlocksAsync(
                 new[] { new ChainBlockRequest(Table.Anchor, new[] { Table.SaveDataOffset, Table.TrainerIdOffset }, 4) }, ct: ct))[0];
             return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
+        }
+
+        public async Task SoftResetAsync(string macro, CancellationToken ct)
+        {
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
+            await bot.WaitForMacroAsync(ct);
+        }
+
+        public async Task<string?> ContinueFromIntroAsync(string macro, ILogger logger, CancellationToken ct)
+        {
+            if (await HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+            {
+                return introStop;
+            }
+            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
+            await bot.WaitForMacroAsync(ct);
+            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
+            return null;
         }
 
         private const int BattlePokemonBlockSize = 108;
