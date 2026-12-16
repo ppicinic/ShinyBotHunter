@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 3b: Checked Presses
 
-Status: Waiting. The emulator readings come first, on the owner's own word; he answered "Not yet" on 2026-12-16. No issue but the readings' (#1148) is open and no code is written
+Status: Readings taken on 2026-12-16 on the owner's word ([press-readings.md](../research/press-readings.md)), except the egg hatch; the task plans are next, no code is written
 Last updated: 2026-12-16
 Related: [Phase 3 feature doc](agent-readiness-3-modules.md) ("Raw presses", "Withdrawn 2026-12-15, reinstated the same day"), [Game session spec](game-session.md) (the operations, the two declared lists, the raw-press inventory), [Engineering principles](../engineering-principles.md) (2.19), [Agent readiness plan](../plans/2026-12-agent-readiness.md) (task 3.2)
 
@@ -28,7 +28,7 @@ Branch: its own, off `main` once Phase 3 is there. The spec is approved ([game-s
 
 ## Emulator readings
 
-Issue #1148 has the list, the rulings on it and the gaps. Thirteen sites are already measured in the research docs; five probe runs cover the rest, in the order E (#1024), B, A, D, C. They are separate from Phase 3's QA pass and need their own word. C waits for a hatch save, which is the owner's to allow. A League match is checked for before every run, and only QA copies are used.
+Issue #1148 has the list, the rulings on it and the gaps; the results are in [press-readings.md](../research/press-readings.md). Runs E, B, A and D are done, with two short ones added: arrivals by direction, and the forget pair checked on the party's moves. C, the egg hatch, waits for a new QA save, which is the owner's to allow. Only QA copies were used.
 
 Named exceptions so far: the forget-move pair, `WaitButtonOrDelay` and `WaitButtonOrDpad`, and Headbutt's A. Headbutt's B, up to 20 times, is "repeat until" in shape and goes to the owner with the Headbutt list when T13 is planned.
 
@@ -43,3 +43,4 @@ None. The owner's answers on the two lists and rule 16 are in the spec.
 ## Changelog
 
 - 2026-12-16: split out of the Phase 3 feature doc by the plan session's ruling; the rows are moved unchanged.
+- 2026-12-16: the readings taken, all but the egg hatch; #1024's cause observed.
