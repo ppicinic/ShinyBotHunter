@@ -60,6 +60,7 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
             var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
             Assert.IsType<HgssPickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
+            Assert.IsType<HgssHeadbuttEncounterEvent>(profile.CreateHeadbuttEncounter!(new FakeBot(Task.CompletedTask), NullLoggerFactory.Instance));
         }
 
         [Fact]
@@ -101,6 +102,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXVE")));
             Assert.Equal(RsProfile.NoTrainingAddresses, profile.TrainingRefusal!(RsPointerService.For(null)));
             Assert.Equal(RsProfile.NoTrainingAddresses, profile.TrainingRefusal!(RsPointerService.For("AXPJ")));
+            Assert.Null(profile.CreateHeadbuttEncounter);
         }
 
         [Fact]
