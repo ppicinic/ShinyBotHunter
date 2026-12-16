@@ -43,6 +43,19 @@ namespace ShinyBotHunter.Games.Hgss
             this.store = store;
         }
 
+        internal static Task<(IBotEvent Event, GameState State, string Name)> StartHgssStarterHuntAsync(HuntStart start)
+        {
+            GameProfiles profiles = start.Provider.GetRequiredService<GameProfiles>();
+            start.RequireCapability(profiles.Get(GameFlavor.HGSS));
+            if (start.Slots.Count != 0)
+            {
+                throw new InvalidOperationException("Multi shiny hunting in HGSS can be the only active bot[s].");
+            }
+
+            var ev = start.Provider.GetRequiredService<MultiShinyHunterEvent>();
+            return Task.FromResult<(IBotEvent Event, GameState State, string Name)>((ev, new GameState { Profile = profiles.Get(GameFlavor.HGSS) }, "HGSS Shiny Starter Hunt"));
+        }
+
         // Asks what the ROMs are, not a filename: a renamed ROM works, and a missing one fails here by name.
         private string RomHandleFor(string gameName)
         {

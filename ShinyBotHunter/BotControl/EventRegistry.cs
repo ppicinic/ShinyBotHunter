@@ -63,7 +63,7 @@ namespace ShinyBotHunter.BotControl
             new("HGSS Shiny Starter Hunt",
                 new EventArgumentOptions { Name = "HGSS Shiny Starter Hunt" },
                 (nameof(GameCapabilities.HasShinyStarterHunt), c => c.HasShinyStarterHunt), OwnsEmulators: true,
-                (s, _, pos) => s.StartHgssStarterHunt(pos)),
+                (s, args, pos) => s.StartHgssStarterHunt(args, pos)),
             new("Wishmaker Jirachi Hunt",
                 new EventArgumentOptions
                 {

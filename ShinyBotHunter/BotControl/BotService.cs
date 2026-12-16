@@ -13,7 +13,6 @@ using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
-using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.BotControl
@@ -25,7 +24,6 @@ namespace ShinyBotHunter.BotControl
         private BotFactory botFactory;
         private IServiceProvider provider;
         private IHubContext<ElectronHub, IElectronClient> hubContext;
-        private ApplicationSettings settings;
         private RomInfoService romInfoService;
         private GameProfiles profiles;
         private readonly ILogger<BotService> logger;
@@ -35,7 +33,6 @@ namespace ShinyBotHunter.BotControl
         {
             this.logger = logger;
             this.profiles = profiles;
-            this.settings = appSettings.Value;
             this.romInfoService = romInfoService;
             // Display slots and ports are one pool for all consoles: the ceiling is the sum of the per-console budgets.
             slots = new EmulatorSlotRegistry(appSettings.Value.TotalMaxEmulators);
@@ -127,73 +124,9 @@ namespace ShinyBotHunter.BotControl
         {
             if (StarterHuntMode(args.Mode) == GameFlavor.HGSS)
             {
-                return StartHgssStarterHunt(newPos);
+                return StartHgssStarterHunt(args, newPos);
             }
-            if (!slots.Entries.IsEmpty)
-            {
-                throw new InvalidOperationException("The shiny starter hunt manages its own emulators, so it has to be the only thing running.");
-            }
-
-            List<NewEventLegArguments> rawEntries;
-            if (args.Legs is { Count: > 0 })
-            {
-                rawEntries = args.Legs;
-            }
-            else if (!string.IsNullOrWhiteSpace(args.GameName) && !string.IsNullOrWhiteSpace(args.Starter))
-            {
-                rawEntries = [new NewEventLegArguments { GameName = args.GameName, Starter = args.Starter, RecordingName = args.RecordingName }];
-            }
-            else
-            {
-                throw new ArgumentException("At least one starter entry (game + starter) is required for the shiny starter hunt.");
-            }
-
-            // The ROMs first: a queue that mixes games is refused before any entry is read against one game's settings.
-            var roms = new List<RomInfo>();
-            foreach (NewEventLegArguments raw in rawEntries)
-            {
-                if (string.IsNullOrWhiteSpace(raw.GameName)) throw new ArgumentException("Every starter entry must pick a game.");
-                if (string.IsNullOrWhiteSpace(raw.Starter)) throw new ArgumentException("Every starter entry must pick a starter.");
-
-                RomInfo rom = romInfoService.GetByHandle(raw.GameName)
-                    ?? throw new ArgumentException($"No ROM named '{raw.GameName}' was found.");
-                if (rom.Flavor is not { } flavor)
-                {
-                    throw new ArgumentException(
-                        $"Shiny Starter Hunt needs {nameof(GameCapabilities.HasSoftResetStarterHunt)}; '{raw.GameName}' is {rom.DisplayName}, which has no game profile.");
-                }
-                RequireCapability(EventRegistry.Get("Shiny Starter Hunt"), profiles.Get(flavor));
-                roms.Add(rom);
-            }
-            if (roms.Select(r => r.Flavor).Distinct().Count() > 1)
-            {
-                throw new ArgumentException("One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum.");
-            }
-
-            RomInfo firstRom = roms[0];
-            GameFlavor huntFlavor = firstRom.Flavor!.Value;
-            GameProfile huntProfile = profiles.Get(huntFlavor);
-            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(huntFlavor));
-            PokemonMetadataService metadata = provider.GetRequiredService<PokemonMetadataService>();
-            List<StarterHuntEntry> entries = rawEntries.Select((raw, i) => MultiStarterHuntEvent.From(raw, roms[i], args.PhaseName, config,
-                name => provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(huntFlavor, name)?.Location, huntProfile, metadata)).ToList();
-
-            int budget = settings.MaxEmulatorsFor(firstRom.Console.ToString());
-            int requested = args.Emulators ?? 1;
-            if (requested < 1 || requested > budget)
-            {
-                throw new ArgumentException($"Emulators must be between 1 and {budget} for {firstRom.Console}.");
-            }
-
-            var hunt = new MultiStarterHuntEvent(entries, requested, budget, huntFlavor, config, provider);
-
-            // The dashboard reads this state: the event holds it at Waiting while a shiny is parked, surfacing Resume.
-            var huntState = new GameState { Profile = huntProfile, RefreshDashboard = RefreshDashboardState, Milestone = entries[0].PhaseName, Target = new ShinyTarget() };
-            huntState.State.Push(EventState.Running);
-            var huntEvent = new BotAndOrEvent { GameState = huntState };
-            slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Shiny hunt: {string.Join(", ", entries.Select(e => e.Starter))}", huntEvent.Bot?.GameFileName, removeWhenDone: true);
-            return Task.FromResult(GetBotDashboardState());
+            return StartOwningAsync(MultiStarterHuntEvent.StartShinyStarterHuntAsync, EventRegistry.Get("Shiny Starter Hunt"), args, newPos);
         }
 
         private static GameFlavor StarterHuntMode(string? mode)
@@ -210,20 +143,8 @@ namespace ShinyBotHunter.BotControl
             return flavor;
         }
 
-        internal Task<Dictionary<int, EmulatorState>> StartHgssStarterHunt(int newPos)
-        {
-            RequireCapability(EventRegistry.Get("HGSS Shiny Starter Hunt"), profiles.Get(GameFlavor.HGSS));
-            if (!slots.Entries.IsEmpty)
-            {
-                throw new InvalidOperationException("Multi shiny hunting in HGSS can be the only active bot[s].");
-            }
-
-            var ev = provider.GetRequiredService<MultiShinyHunterEvent>();
-            var botEvent = new BotAndOrEvent();
-            slots.Entries[newPos] = botEvent;
-            runner.StartEvent(newPos, botEvent, ev, new GameState { Profile = profiles.Get(GameFlavor.HGSS) }, "HGSS Shiny Starter Hunt", botEvent.Bot?.GameFileName, removeWhenDone: true);
-            return Task.FromResult(GetBotDashboardState());
-        }
+        internal Task<Dictionary<int, EmulatorState>> StartHgssStarterHunt(NewEventArguments args, int newPos)
+            => StartOwningAsync(MultiShinyHunterEvent.StartHgssStarterHuntAsync, EventRegistry.Get("HGSS Shiny Starter Hunt"), args, newPos);
 
         internal Task<Dictionary<int, EmulatorState>> StartWishmakerJirachiAsync(NewEventArguments args, int newPos)
         {
