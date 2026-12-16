@@ -231,28 +231,16 @@ namespace ShinyBotHunter.BotControl
             {
                 throw new ArgumentException("A Wishmaker Jirachi Hunt is already running.");
             }
-            if (string.IsNullOrWhiteSpace(args.GameName)) throw new ArgumentException("A game must be chosen for the Wishmaker Jirachi Hunt.");
-            if (string.IsNullOrWhiteSpace(args.PhaseName)) throw new ArgumentException("A milestone must be chosen for the Wishmaker Jirachi Hunt.");
+            return StartOwningAsync(WishmakerJirachiEvent.StartWishmakerJirachiAsync, EventRegistry.Get("Wishmaker Jirachi Hunt"), args, newPos);
+        }
 
-            RomInfo rom = romInfoService.GetByHandle(args.GameName)
-                ?? throw new ArgumentException($"No ROM named '{args.GameName}' was found.");
-            EventRegistration entry = EventRegistry.Get("Wishmaker Jirachi Hunt");
-            if (!entry.Options.GameFilter!.Matches(rom))
-            {
-                throw new ArgumentException(
-                    $"Wishmaker Jirachi Hunt runs only on a tested Ruby or Sapphire ROM (revision 2); {args.GameName} is {rom.DisplayName}.");
-            }
-            RequireCapability(entry, profiles.Get(GameFlavor.RS));
-
-            // The constructor checks the save and the Dolphin files, so each refusal is a 400 before anything launches.
-            var hunt = new WishmakerJirachiEvent(args.GameName, args.PhaseName, rom.Extension, newPos, WishmakerJirachiConfig.Load(), provider);
-
-            var huntState = new GameState { Profile = profiles.Get(GameFlavor.RS), RefreshDashboard = RefreshDashboardState, Milestone = args.PhaseName, Target = new ShinyTarget() };
-            huntState.State.Push(EventState.Running);
-            var huntEvent = new BotAndOrEvent { GameState = huntState };
+        private async Task<Dictionary<int, EmulatorState>> StartOwningAsync(Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>> start, EventRegistration entry, NewEventArguments args, int newPos)
+        {
+            var (ev, state, name) = await start(new HuntStart(args, null, newPos, [.. slots.Entries.Values.Select(e => e.EventName)], profile => RequireCapability(entry, profile), provider, RefreshDashboardState, logger));
+            var huntEvent = new BotAndOrEvent { GameState = state };
             slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, hunt, huntState, $"Wishmaker Jirachi: {args.GameName}", args.GameName, removeWhenDone: true);
-            return Task.FromResult(GetBotDashboardState());
+            runner.StartEvent(newPos, huntEvent, ev, state, name, args.GameName, removeWhenDone: true);
+            return GetBotDashboardState();
         }
 
         public async Task<Dictionary<int, EmulatorState>> ExecuteEvent(int pos, NewEventArguments args)
@@ -290,7 +278,7 @@ namespace ShinyBotHunter.BotControl
 
         internal async Task<Dictionary<int, EmulatorState>> StartAsync(Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>> start, NewEventArguments args, int pos)
         {
-            var (ev, state, name) = await start(new HuntStart(args, slots.Entries[pos].Bot, provider, RefreshDashboardState, logger));
+            var (ev, state, name) = await start(new HuntStart(args, slots.Entries[pos].Bot, pos, [.. slots.Entries.Values.Select(e => e.EventName)], profile => RequireCapability(EventRegistry.Get(args.EventName), profile), provider, RefreshDashboardState, logger));
             slots.Entries[pos].GameState = state;
             runner.StartEvent(pos, slots.Entries[pos], ev, state, name, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
             return GetBotDashboardState();

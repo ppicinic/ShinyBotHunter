@@ -39,4 +39,13 @@ namespace ShinyBotHunter.GameIdentity
 
         public string DisplayName => $"{GameName} ({Language}, rev{Revision})";
     }
+
+    public class GameFilter
+    {
+        public GameFlavor Flavor { get; set; }
+        public bool TestedOnly { get; set; }
+
+        public bool Matches(RomInfo rom)
+            => rom.Flavor == Flavor && (!TestedOnly || rom.RevisionSupport == RevisionSupport.Tested);
+    }
 }

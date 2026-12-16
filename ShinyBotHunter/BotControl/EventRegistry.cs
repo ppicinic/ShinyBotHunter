@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.BotEvents.WildEncounter;
-using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.BotControl
@@ -69,7 +69,7 @@ namespace ShinyBotHunter.BotControl
                 {
                     Name = "Wishmaker Jirachi Hunt",
                     RequiredParameters = ["GameName", "PhaseName"],
-                    GameFilter = new() { Flavor = GameFlavor.RS, TestedOnly = true },
+                    GameFilter = WishmakerJirachiEvent.Roms,
                 },
                 (nameof(GameCapabilities.HasWishmakerJirachi), c => c.HasWishmakerJirachi), OwnsEmulators: true,
                 (s, args, pos) => s.StartWishmakerJirachiAsync(args, pos)),

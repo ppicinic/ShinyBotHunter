@@ -3,7 +3,7 @@ using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotEvents
 {
-    public sealed record HuntStart(NewEventArguments Args, IBot? Bot, IServiceProvider Provider, Func<Task> Refresh, ILogger Logger);
+    public sealed record HuntStart(NewEventArguments Args, IBot? Bot, int Position, IReadOnlyCollection<string?> Slots, Action<GameProfile> RequireCapability, IServiceProvider Provider, Func<Task> Refresh, ILogger Logger);
 
     public class NewEventLegArguments
     {
