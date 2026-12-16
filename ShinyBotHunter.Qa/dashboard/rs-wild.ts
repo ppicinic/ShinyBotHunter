@@ -3,12 +3,13 @@
 // writes (docs/specs/rs-wild-encounter.md, QA). static.ts's frame is tied to HG-Static, so only its generic pieces are used.
 // The memory port is touched only at the quiet moments each scenario names, one awaited request at a time.
 import { spawnSync } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLog, closeOwnEmuHawks, dashboardState, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, repoDir, runDir, runMacro, sendCheatHotkey, settings, sha256,
-  shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
+  backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runDir, runMacro,
+  sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
 import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
@@ -253,10 +254,14 @@ export function keepAndRestore(rom: string): void {
 
 // --- the cheat: installed under the game's name, loaded disabled, armed and disarmed only during a battle ----------
 
+const cheatText = (): string => fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n')
+const cheatLine = (rom: string): string[] => ['file', cheatOf(rom), createHash('sha256').update(cheatText()).digest('hex')]
+
 export function removeCheats(): void {
   for (const rom of Object.keys(ROMS)) {
     if (fs.existsSync(cheatOf(rom))) {
       fs.rmSync(cheatOf(rom))
+      dropStaged(...cheatLine(rom))
       step(`deleted ${cheatOf(rom)}`)
     }
   }
@@ -265,7 +270,8 @@ export function removeCheats(): void {
 /** Writes wild-shiny.cht with LF line ends (the checkout may have CRLF) under the ROM's game name. */
 export function installCheat(rom: string): void {
   fs.mkdirSync(path.dirname(cheatOf(rom)), { recursive: true })
-  fs.writeFileSync(cheatOf(rom), fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
+  recordStaged(...cheatLine(rom))
+  fs.writeFileSync(cheatOf(rom), cheatText())
   step(`cheat installed as ${cheatOf(rom)}`)
 }
 

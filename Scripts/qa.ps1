@@ -9,7 +9,7 @@
 #
 # run opens emulators and the backend: use it only when the owner has said so in that session. Before each
 # scenario that runs several emulators it waits out a League match. Before each one it refuses while qa-runs/qa-manifest.json exists (a stopped run, not
-# cleaned) or while an EmuHawk, Dolphin or ShinyBotHunter runs. clean undoes a stopped run from the manifest.
+# cleaned) or while an EmuHawk, Dolphin or ShinyBotHunter runs. clean undoes a stopped run from the manifest, then qa-staged.txt.
 
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'select', 'run', 'clean')][string]$Verb,
@@ -215,15 +215,37 @@ function Add-QaRoms([string]$romDir) {
     }
 }
 
-# True when nothing is left. A copy is removed only while it is byte for byte the file in qa.
-function Remove-QaRoms {
+# True when nothing is left. A line names a QA ROM copy, a file the run created, a file it replaced (moved to an aside), or
+# a store entry to remove by hand. A file goes only while it has the bytes it was staged with.
+function Remove-Staged {
     if (-not (Test-Path $stagedPath)) { return $true }
-    $kept = @(foreach ($copy in @(Get-Content $stagedPath -Encoding UTF8 | Where-Object { Test-Path -LiteralPath $_ })) {
-        $source = Join-Path (Join-Path (Split-Path $copy -Parent) 'qa') (Split-Path $copy -Leaf)
-        if ((Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $copy).Hash -eq (Get-FileHash -LiteralPath $source).Hash) { Remove-Item -LiteralPath $copy }
-        else { $copy }
-    })
-    foreach ($copy in $kept) { Write-Host "qa: left alone, not the same file as in qa any more: $copy" -ForegroundColor Red }
+    $kept = @(foreach ($line in @(Get-Content $stagedPath -Encoding UTF8)) {
+            $f = $line -split "`t"
+            if ($f[0] -eq 'file') {
+                if (Test-Path -LiteralPath $f[1]) {
+                    if ((Get-FileHash -LiteralPath $f[1]).Hash -eq $f[2]) { Remove-Item -LiteralPath $f[1]; Write-Host "qa: deleted $($f[1])" }
+                    else { Write-Host "qa: left alone, not the file the run staged any more: $($f[1])" -ForegroundColor Red; $line }
+                }
+            }
+            elseif ($f[0] -eq 'replaced') {
+                if (Test-Path -LiteralPath $f[3]) {
+                    $asideSame = (Get-FileHash -LiteralPath $f[3]).Hash -eq $f[4]
+                    $pathSame = -not (Test-Path -LiteralPath $f[1]) -or (Get-FileHash -LiteralPath $f[1]).Hash -eq $f[2]
+                    if ($asideSame -and $pathSame) {
+                        if (Test-Path -LiteralPath $f[1]) { Remove-Item -LiteralPath $f[1] }
+                        Move-Item -LiteralPath $f[3] -Destination $f[1]
+                        Write-Host "qa: put back $($f[1]) from $($f[3])"
+                    }
+                    else { Write-Host "qa: left alone, not the files the run staged any more: $($f[1]) and its backup $($f[3])" -ForegroundColor Red; $line }
+                }
+            }
+            elseif ($f[0] -eq 'named') { Write-Host "qa: left, remove by hand: $($f[1]) $($f[2])" -ForegroundColor Red; $line }
+            elseif (Test-Path -LiteralPath $line) {
+                $source = Join-Path (Join-Path (Split-Path $line -Parent) 'qa') (Split-Path $line -Leaf)
+                if ((Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $line).Hash -eq (Get-FileHash -LiteralPath $source).Hash) { Remove-Item -LiteralPath $line }
+                else { Write-Host "qa: left alone, not the same file as in qa any more: $line" -ForegroundColor Red; $line }
+            }
+        })
     if ($kept.Count -eq 0) { Remove-Item $stagedPath } else { Set-Content -Path $stagedPath -Value $kept -Encoding UTF8 }
     return $kept.Count -eq 0
 }
@@ -246,7 +268,7 @@ function Invoke-Run {
     New-Item -ItemType Directory -Path $runsDir -Force | Out-Null
 
     try { Invoke-Set $set }
-    finally { if (-not (Test-Path $manifestPath)) { $null = Remove-QaRoms } }
+    finally { if (-not (Test-Path $manifestPath)) { $null = Remove-Staged } }
 }
 
 function Invoke-Set($set) {
@@ -299,7 +321,7 @@ function Invoke-Set($set) {
 
 function Invoke-Clean {
     if (-not (Test-Path $manifestPath)) {
-        if (-not (Remove-QaRoms)) { exit 1 }
+        if (-not (Remove-Staged)) { exit 1 }
         Write-Output 'qa clean: no manifest, nothing more to clean.'
         return
     }
@@ -343,7 +365,7 @@ function Invoke-Clean {
 
     if ($left) { Write-Output "qa clean: the manifest stays: decide on the lines above, then run qa.ps1 clean again."; exit 1 }
     Remove-Item $manifestPath
-    if (-not (Remove-QaRoms)) { exit 1 }
+    if (-not (Remove-Staged)) { exit 1 }
     Write-Output 'qa clean: done.'
 }
 

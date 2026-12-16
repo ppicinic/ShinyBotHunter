@@ -25,6 +25,20 @@ export function settle(ms: number, reason: string): Promise<void> {
 }
 export const sha256 = (file: string): string => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
+const STAGED = path.join(__dirname, 'qa-runs', 'qa-staged.txt')
+export function recordStaged(...fields: string[]): void {
+  fs.appendFileSync(STAGED, fields.join('\t') + '\r\n')
+}
+export function dropStaged(...fields: string[]): void {
+  if (!fs.existsSync(STAGED)) return
+  const lines = fs.readFileSync(STAGED, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l !== '')
+  const at = lines.indexOf(fields.join('\t'))
+  if (at === -1) return
+  lines.splice(at, 1)
+  if (lines.length === 0) fs.rmSync(STAGED)
+  else fs.writeFileSync(STAGED, lines.map((l) => l + '\r\n').join(''))
+}
+
 const API = 'http://localhost:5000/api'
 
 export async function startBackend(): Promise<ChildProcess> {

@@ -6,11 +6,13 @@
 // scenario of those features calls them, so they live here once. Every RAM call runs with the bot idle or Waiting, one
 // awaited request at a time; nothing touches ApiHawk while the bot hunts.
 import { spawnSync } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, closeOwnEmuHawks, dashboardState, emuHawkRunning, killTree, mongo, readMemory, readU32, repoDir, rest, runDir, settings, sha256, settle, sleep,
+  backendLines, backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, readMemory, readU32, recordStaged, repoDir, rest, runDir, settings,
+  sha256, settle, sleep,
   startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
@@ -43,6 +45,7 @@ const made = {
   subscriptions: [] as Subscription[],
   phaseIds: [] as string[],
   clock: null as { config: string; aside: string; asideSha: string | null } | null,
+  lines: [] as string[][],
   // The card window's video, saved by cardWindow once the dashboard closes; awaited by the teardown.
   cardVideo: null as Promise<void> | null
 }
@@ -78,6 +81,25 @@ function requireLocal(): void {
   if (!made.local) throw new Error('assertLocalStores() was not called before the first write')
 }
 
+function record(...fields: string[]): void {
+  recordStaged(...fields)
+  made.lines.push(fields)
+}
+function drop(...lead: string[]): void {
+  for (const line of made.lines.filter((l) => lead.every((f, i) => l[i] === f))) {
+    dropStaged(...line)
+    made.lines.splice(made.lines.indexOf(line), 1)
+  }
+}
+const textSha = (text: string): string => createHash('sha256').update(text).digest('hex')
+const planText = (game: Game, name: string): string => `Plans ${JSON.stringify({ Game: game === 'HGSS' ? 0 : 1, Name: name })}`
+const milestoneText = (game: Game, name: string): string => `PhaseInfos ${JSON.stringify({ GameName: game, Name: name })}`
+const keptText = ({ game, name, fields }: { game: Game; name: string; fields: Record<string, unknown> }): string =>
+  `${milestoneText(game, name)} back to ${JSON.stringify(fields)}, unsetting any of ${Object.keys(fields).join(', ')} not listed`
+const phaseText = (id: string): string => `PhaseInfos {"_id":BinData(4,"${id}")}`
+const subscriptionText = (s: Subscription): string =>
+  [s.game, s.phase, s.gameName, s.followsHunt ? '(follows the hunt)' : null].filter((v) => v).join(' ')
+
 // --- staging: a throwaway ROM copy per scenario, made before the backend starts (RomInfoService scans at start-up) --------
 
 /**
@@ -99,10 +121,12 @@ export function stageCopy(handle: string, { rom, save }: { rom: string; save: st
   } else {
     const pristine = path.join(QA_SAVES, ...save.split('.', 2)) + '.SaveRAM'
     expect(fs.existsSync(pristine), `missing ${pristine}`).toBe(true)
+    for (const file of [saveOf(handle), saveOf(handle) + '.bak']) record('file', file, sha256(pristine))
     fs.copyFileSync(pristine, saveOf(handle))
     fs.copyFileSync(pristine, saveOf(handle) + '.bak')
     step(`${handle}: ${save} installed: SaveRAM sha256 ${sha256(saveOf(handle))}, .bak sha256 ${sha256(saveOf(handle) + '.bak')}`)
   }
+  record('file', copy, sha256(path.join(romDir, rom)))
   fs.copyFileSync(path.join(romDir, rom), copy)
   step(`${handle}: ${rom} copied to ${copy}`)
 }
@@ -115,9 +139,11 @@ export function unstage(handle: string): void {
       fs.copyFileSync(file, path.join(runDir, path.basename(file)))
       fs.rmSync(file)
     }
+    drop('file', file)
   }
   const copy = made.staged.find((c) => path.parse(c).name === handle)!
   fs.rmSync(copy, { force: true })
+  drop('file', copy)
   made.staged.splice(made.staged.indexOf(copy), 1)
   step(`${handle}: unstaged (end-state SaveRAM kept in the run folder)`)
 }
@@ -142,18 +168,6 @@ export function clockConfig(initialTime: string): void {
     const from = text.indexOf('NDS+NDSSyncSettings')
     return [from, text.indexOf('}', from)]
   }
-  let asideSha: string | null = null
-  if (fs.existsSync(target)) {
-    const existing = fs.readFileSync(target, 'utf8')
-    const [from, to] = section(existing)
-    if (from !== -1 && existing.slice(from, to).includes('"UseRealTime": false')) {
-      throw new Error(`${target} has a fixed clock ("UseRealTime": false): a leftover of a killed run? Delete it by hand`)
-    }
-    asideSha = sha256(target)
-    fs.renameSync(target, aside)
-    step(`clock: the existing ${target} moved aside (sha256 ${asideSha})`)
-  }
-  made.clock = { config: target, aside, asideSha }
   const src = fs.readFileSync(path.join(dir, 'config.ini'), 'utf8')
   const [from, to] = section(src)
   expect(from, 'config.ini has no NDS+NDSSyncSettings section').toBeGreaterThan(-1)
@@ -162,7 +176,23 @@ export function clockConfig(initialTime: string): void {
     expect(body.match(pattern)?.length ?? 0, `config.ini's NDS sync settings: ${pattern} not found exactly once`).toBe(1)
     body = body.replace(pattern, replacement)
   }
-  fs.writeFileSync(target, src.slice(0, from) + body + src.slice(to))
+  const text = src.slice(0, from) + body + src.slice(to)
+  let asideSha: string | null = null
+  if (fs.existsSync(target)) {
+    const existing = fs.readFileSync(target, 'utf8')
+    const [at, end] = section(existing)
+    if (at !== -1 && existing.slice(at, end).includes('"UseRealTime": false')) {
+      throw new Error(`${target} has a fixed clock ("UseRealTime": false): a leftover of a killed run? Delete it by hand`)
+    }
+    asideSha = sha256(target)
+    record('replaced', target, textSha(text), aside, asideSha)
+    fs.renameSync(target, aside)
+    step(`clock: the existing ${target} moved aside (sha256 ${asideSha})`)
+  } else {
+    record('file', target, textSha(text))
+  }
+  made.clock = { config: target, aside, asideSha }
+  fs.writeFileSync(target, text)
   step(`clock: ${target} written with InitialTime ${time}${process.env.QA_CLOCK_START ? ' (QA_CLOCK_START)' : ''}`)
 }
 
@@ -175,6 +205,7 @@ export function removeClockConfig(): void {
     fs.renameSync(aside, target)
     expect(sha256(target), `${target} restored with other bytes`).toBe(asideSha)
   }
+  drop(asideSha === null ? 'file' : 'replaced', target)
   made.clock = null
   step(`clock: config_sound_on.ini ${asideSha === null ? 'deleted' : 'restored'}`)
 }
@@ -370,19 +401,24 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
   }
   if (made.plans.length > 0) {
     await attempt('the plans', () => {
-      for (const { game, name } of made.plans) mongo(`db.Plans.deleteMany({ Game: ${game === 'HGSS' ? 0 : 1}, Name: ${JSON.stringify(name)} }).deletedCount`)
+      for (const { game, name } of made.plans) {
+        mongo(`db.Plans.deleteMany({ Game: ${game === 'HGSS' ? 0 : 1}, Name: ${JSON.stringify(name)} }).deletedCount`)
+        drop('named', 'mongo', planText(game, name))
+      }
       step(`teardown: plans deleted: ${made.plans.map((p) => p.name).join(', ')}`)
       made.plans = []
     })
   }
   if (made.kept.length > 0) {
     await attempt('the existing milestones', () => {
-      for (const { game, name, fields } of made.kept) {
+      for (const kept of made.kept) {
+        const { game, name, fields } = kept
         // A field the document did not have is unset again, so it reads as it did.
         const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
         const unset = Object.fromEntries(Object.keys(fields).filter((k) => fields[k] === undefined).map((k) => [k, '']))
         const update = { ...(Object.keys(set).length > 0 ? { $set: set } : {}), ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}) }
         mongo(`db.PhaseInfos.updateOne({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }, ${JSON.stringify(update)}).matchedCount`)
+        drop('named', 'mongo', keptText(kept))
       }
       step(`teardown: existing milestones put back: ${JSON.stringify(made.kept)}`)
       made.kept = []
@@ -390,7 +426,10 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
   }
   if (made.milestones.length > 0) {
     await attempt('the milestones', () => {
-      for (const { game, name } of made.milestones) mongo(`db.PhaseInfos.deleteMany({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }).deletedCount`)
+      for (const { game, name } of made.milestones) {
+        mongo(`db.PhaseInfos.deleteMany({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }).deletedCount`)
+        drop('named', 'mongo', milestoneText(game, name))
+      }
       step(`teardown: milestones deleted: ${made.milestones.map((m) => m.name).join(', ')}`)
       made.milestones = []
     })
@@ -402,6 +441,7 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
         return
       }
       const saved: { gamePhases: { game: Game; phase: string; gameFileName: string | null; followsHunt: boolean }[] } = JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8'))
+      const removed: Subscription[] = []
       for (const s of made.subscriptions) {
         // A follows-the-hunt card is moved by the hunt, so it is matched by its game file whatever milestone it holds now,
         // as unsubscribe does; only on this run's throwaway copies, so no other card is ever removed.
@@ -414,9 +454,11 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
           ? p.followsHunt && p.game === s.game && p.gameFileName === s.gameName
           : !p.followsHunt && p.game === s.game && p.phase === s.phase && (p.gameFileName ?? null) === (s.gameName ?? null)))
         if (saved.gamePhases.length === before) step(`teardown: warning: subscription ${JSON.stringify(s)} not found in subscriptions.json`)
+        removed.push(s)
       }
       // The whole object goes back, so the recent count is kept.
       fs.writeFileSync(SUBSCRIPTIONS, JSON.stringify(saved, null, 2))
+      for (const s of removed) drop('named', 'subscriptions.json', subscriptionText(s))
       step(`teardown: subscriptions removed: ${JSON.stringify(made.subscriptions)}`)
       made.subscriptions = []
     })
@@ -561,6 +603,7 @@ export function claimMilestone(game: Game, name: string): void {
   if (made.milestones.some((m) => m.game === game && m.name === name)) return
   const count = mongo(`db.PhaseInfos.countDocuments({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} })`)
   if (count !== 0) throw new Error(`a ${game} milestone named "${name}" exists and this run did not make it; rename the fixture or delete it by hand`)
+  record('named', 'mongo', milestoneText(game, name))
   made.milestones.push({ game, name })
   step(`milestone ${game} "${name}" claimed for this run`)
 }
@@ -590,6 +633,7 @@ export function keepExisting(game: Game, name: string): void {
   const doc = milestoneDoc(game, name)
   if (doc === null) throw new Error(`keepExisting: no ${game} milestone named "${name}"`)
   const fields = { Location: doc.Location, GameFiles: doc.GameFiles, Archived: doc.Archived, Anchor: doc.Anchor, Trees: doc.Trees }
+  record('named', 'mongo', keptText({ game, name, fields }))
   made.kept.push({ game, name, fields })
   step(`milestone ${game} "${name}" kept: ${JSON.stringify(fields)}`)
 }
@@ -606,6 +650,7 @@ export async function putPlan(game: Game, plan: Plan): Promise<Res> {
   if (!made.plans.some((p) => p.game === game && p.name === name)) {
     const existing = await rest('GET', `plans/${game}/${q(name)}`)
     if (existing.status !== 404) throw new Error(`a ${game} plan named "${name}" exists and this run did not make it; rename the fixture or delete it by hand`)
+    record('named', 'mongo', planText(game, name))
     made.plans.push({ game, name })
   }
   // The body is the whole Plan record, as the dashboard's Save sends it: without Name (non-nullable) MVC answers 400 before the action.
@@ -613,12 +658,17 @@ export async function putPlan(game: Game, plan: Plan): Promise<Res> {
 }
 export async function deletePlan(game: Game, name: string): Promise<Res> {
   const res = await rest('DELETE', `plans/${game}/${q(name)}`)
-  if (res.status === 204) made.plans = made.plans.filter((p) => !(p.game === game && p.name === name))
+  if (res.status === 204) {
+    made.plans = made.plans.filter((p) => !(p.game === game && p.name === name))
+    drop('named', 'mongo', planText(game, name))
+  }
   return res
 }
 export async function renamePlan(game: Game, name: string, to: string): Promise<Res> {
+  record('named', 'mongo', planText(game, to))
   const res = await rest('POST', `plans/${game}/${q(name)}/rename?to=${q(to)}`)
   if (res.status === 204) made.plans = made.plans.map((p) => (p.game === game && p.name === name ? { game, name: to } : p))
+  drop('named', 'mongo', planText(game, res.status === 204 ? name : to))
   return res
 }
 /** Set anchor here: the bot's tile and facing become the milestone's anchor, for every game file (E-3); a Spin with no range. */
@@ -628,12 +678,14 @@ export const clearAnchor = (game: Game, milestone: string): Promise<Res> => rest
 /** GET bot/milestones/{pos}: the picker's milestones for the bot's file. */
 export const picker = (pos: number): Promise<Res> => rest('GET', `bot/milestones/${pos}`)
 export async function subscribe(sub: Subscription): Promise<Res> {
+  record('named', 'subscriptions.json', subscriptionText(sub))
   made.subscriptions.push(sub)
   return rest('POST', 'subcribeGamePhase', sub)
 }
 export async function unsubscribe(sub: Subscription): Promise<Res> {
   const res = await rest('POST', 'unsubcribeGamePhase', sub)
   made.subscriptions = made.subscriptions.filter((s) => JSON.stringify(s) !== JSON.stringify(sub))
+  if (res.status < 300) drop('named', 'subscriptions.json', subscriptionText(sub))
   return res
 }
 /** POST bot/startAction/{pos}, for the refusal Starts: `args` as NewEventArguments (EventName, PhaseName, HuntPlan, ...). */
@@ -653,13 +705,10 @@ export function milestoneDoc(game: Game, name: string): any {
  * reads phases once at start-up). Returns their ids (the UUIDs' base64), which the teardown removes if removePhases does not.
  */
 export function importPhases(file: string): string[] {
-  const added: { $binary: { base64: string } }[] = mongo(`(() => {
-    const added = []
-    for (const d of EJSON.parse(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))) {
-      if (db.PhaseInfos.countDocuments({ GameName: d.GameName, Name: d.Name }) === 0) { db.PhaseInfos.insertOne(d); added.push(d._id) }
-    }
-    return added
-  })()`)
+  const absent = `EJSON.parse(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8')).filter((d) => db.PhaseInfos.countDocuments({ GameName: d.GameName, Name: d.Name }) === 0)`
+  const toAdd: { $binary: { base64: string } }[] = mongo(`${absent}.map((d) => d._id)`)
+  for (const id of toAdd) record('named', 'mongo', phaseText(id.$binary.base64))
+  const added: { $binary: { base64: string } }[] = mongo(`${absent}.map((d) => db.PhaseInfos.insertOne(d).insertedId)`)
   const ids = added.map((id) => id.$binary.base64)
   made.phaseIds.push(...ids)
   step(`phases imported from ${file}: ${ids.length}`)
@@ -671,6 +720,7 @@ export function removePhases(ids: string[]): void {
   made.phaseIds = made.phaseIds.filter((id) => !ids.includes(id))
   step(`phases removed: ${deleted} of ${ids.length}`)
   expect(deleted, 'phases removed').toBe(ids.length)
+  for (const id of ids) drop('named', 'mongo', phaseText(id))
 }
 
 // --- Postgres -------------------------------------------------------------------------------------------------
