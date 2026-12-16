@@ -12,7 +12,7 @@
 # cleaned) or while an EmuHawk, Dolphin or ShinyBotHunter runs. clean undoes a stopped run from the manifest.
 
 param(
-    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'select')][string]$Verb,
+    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'select', 'run')][string]$Verb,
     [Parameter(Position = 1)][string[]]$Name,
     [switch]$Changed,
     [string]$Base = 'main'
@@ -167,7 +167,106 @@ function Get-Selected {
     Get-ScenarioList | Where-Object { $spec = $_.spec; @($hit | Where-Object { @($Areas[$_].specs | Where-Object { $spec -like $_ }).Count -gt 0 }).Count -gt 0 }
 }
 
+function Get-Watched {
+    @(Get-Process -Name $watched -ErrorAction SilentlyContinue)
+}
+
+# ROMBaseDirectory and BizHawkBaseDirectory as milestones.ts config() reads them: the user secrets, then appsettings.json.
+# The secrets stay in this function and are never printed.
+function Get-MachinePaths {
+    $secrets = @(dotnet user-secrets list --project (Join-Path $repoDir 'ShinyBotHunter'))
+    $appsettings = Get-Content (Join-Path $repoDir 'ShinyBotHunter\appsettings.json') -Raw
+    $value = {
+        param($key)
+        $line = $secrets | Where-Object { $_.StartsWith("ApplicationSettings:$key = ") } | Select-Object -First 1
+        if ($line) { return $line.Substring("ApplicationSettings:$key = ".Length).Trim() }
+        if ($appsettings -match ('"' + $key + '"\s*:\s*"([^"]+)"')) { return $Matches[1] }
+        throw "qa: no $key in the backend user secrets or appsettings.json"
+    }
+    $romDir = & $value 'ROMBaseDirectory'
+    $bizHawkDir = & $value 'BizHawkBaseDirectory'
+    $saveRamDirs = @(Get-ChildItem -Path $bizHawkDir -Directory | ForEach-Object { Join-Path $_.FullName 'SaveRAM' } | Where-Object { Test-Path $_ })
+    @{ romDir = $romDir; saveRamDirs = $saveRamDirs }
+}
+
+function Get-FileList([string[]]$dirs) {
+    @(foreach ($dir in $dirs) { Get-ChildItem -LiteralPath $dir -File | ForEach-Object { [pscustomobject]@{ path = $_.FullName; length = $_.Length } } })
+}
+
+function Get-RunFolders {
+    @(Get-ChildItem -Path $runsDir -Directory | Where-Object { $_.Name -ne 'playwright-output' } | ForEach-Object { $_.Name })
+}
+
+function Save-Manifest($manifest) {
+    $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $manifestPath -Encoding UTF8
+}
+
+function Invoke-Run {
+    $all = @(Get-ScenarioList)
+    if ($Changed) {
+        $set = @(Get-Selected)
+        if ($set.Count -eq 0) { Write-Output 'qa run: the changes select no scenario.'; return }
+    }
+    else {
+        $names = @($Name | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+        if ($names.Count -eq 0) { throw 'qa run: name a scenario (qa.ps1 list), or pass -Changed.' }
+        $set = foreach ($n in $names) {
+            $s = $all | Where-Object { $_.name -eq $n }
+            if (-not $s) { throw "qa run: no scenario $n (qa.ps1 list)." }
+            $s
+        }
+    }
+    New-Item -ItemType Directory -Path $runsDir -Force | Out-Null
+    $paths = $null
+
+    foreach ($s in $set) {
+        $waiting = $false
+        while (Get-Process -Name 'League of Legends' -ErrorAction SilentlyContinue) {
+            if (-not $waiting) { Write-Host 'qa run: a League match is running; checking again every 60 s.'; $waiting = $true }
+            Start-Sleep -Seconds 60
+        }
+        if (Test-Path $manifestPath) { Write-Host "qa run: $manifestPath exists: a stopped run was not cleaned. Run qa.ps1 clean first." -ForegroundColor Red; exit 1 }
+        $running = Get-Watched
+        if ($running.Count -gt 0) { Write-Host "qa run: close these first: $(($running | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" -ForegroundColor Red; exit 1 }
+        if (-not $paths) { $paths = Get-MachinePaths }
+
+        $manifest = [ordered]@{
+            scenario = $s.name; env = $s.env; started = (Get-Date).ToString('o')
+            romDir = $paths.romDir; saveRamDirs = $paths.saveRamDirs
+            romFiles = Get-FileList @($paths.romDir); saveFiles = Get-FileList $paths.saveRamDirs; runFolders = Get-RunFolders
+            pid = $null; pidStarted = $null
+        }
+        Save-Manifest $manifest
+        Write-Host "qa run: $($s.name)" -ForegroundColor Cyan
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            foreach ($k in $s.env.Keys) { Set-Item -Path "Env:$k" -Value $s.env[$k] }
+            $p = Start-Process -FilePath 'npx.cmd' -ArgumentList 'playwright', 'test', "$($s.spec).spec.ts" -WorkingDirectory $qaDir -NoNewWindow -PassThru
+            $null = $p.Handle  # keeps the exit code readable after the wait in Windows PowerShell
+            $manifest.pid = $p.Id
+            $manifest.pidStarted = $p.StartTime.Ticks
+            Save-Manifest $manifest
+            $p.WaitForExit()
+            $code = $p.ExitCode
+        }
+        finally {
+            foreach ($k in $s.env.Keys) { Remove-Item -Path "Env:$k" -ErrorAction SilentlyContinue }
+        }
+
+        $before = @($manifest.romFiles | ForEach-Object { $_.path })
+        $leftovers = @(Get-Watched | ForEach-Object { "$($_.Name) $($_.Id)" })
+        $leftovers += @(Get-FileList @($paths.romDir) | Where-Object { $before -notcontains $_.path } | ForEach-Object { $_.path })
+        $newRuns = @(Get-RunFolders | Where-Object { $manifest.runFolders -notcontains $_ })
+        $line = '{0:yyyy-MM-dd HH:mm:ss} {1} exit {2} {3:N1} min run {4} leftovers {5}' -f (Get-Date), $s.name, $code, $clock.Elapsed.TotalMinutes, ($newRuns -join ','), ($leftovers -join ', ')
+        Add-Content -Path $logPath -Value $line
+        Write-Host $line
+        if ($leftovers.Count -gt 0) { Write-Host 'qa run: stopped the set on the leftovers above; the manifest stays for qa.ps1 clean.' -ForegroundColor Red; exit 1 }
+        Remove-Item $manifestPath
+    }
+}
+
 switch ($Verb) {
     'list' { Invoke-List }
     'select' { Get-Selected | ForEach-Object { Write-Output $_.name } }
+    'run' { Invoke-Run }
 }
