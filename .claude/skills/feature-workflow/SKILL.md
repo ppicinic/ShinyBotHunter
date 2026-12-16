@@ -1,6 +1,6 @@
 ---
 name: feature-workflow
-description: The orchestrator's loop for a ShinyBotHunter feature: feature doc and epic, task issues, launching task-planner, reviewing the plan, task-coder, pr-reviewer, merging task PRs, closing the feature. Use when starting, resuming or running a feature or one of its tasks.
+description: The orchestrator's loop for a ShinyBotHunter feature, from the feature doc and epic, task issues, launching task-planner, reviewing the plan, task-coder, pr-reviewer, merging task PRs, closing the feature. Use when starting, resuming or running a feature or one of its tasks.
 ---
 
 # Run a feature
