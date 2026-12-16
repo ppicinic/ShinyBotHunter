@@ -362,7 +362,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Measures_ArePrinted()
         {
-            var (compilation, references, _, findings) = Backend.Value;
+            var (compilation, references, _, _) = Backend.Value;
             Assert.NotEmpty(references);
 
             (List<string> InCycle, int Folders, int Mutual) FolderCycles(Func<string, string> node)
@@ -444,11 +444,6 @@ namespace ShinyBotHunter.Tests
             foreach (var cycle in cycles)
             {
                 output.WriteLine($"  {cycle}");
-            }
-
-            foreach (var group in findings.GroupBy(f => f.Rule).OrderBy(g => g.Key, StringComparer.Ordinal))
-            {
-                output.WriteLine($"{group.Key}: {group.Select(f => f.Line).Distinct().Count()} baseline lines");
             }
         }
 
