@@ -253,6 +253,19 @@ if ($Smoke) {
         if ([int]$applied -ne $expected) { throw "__EFMigrationsHistory has $applied rows; Migrations/ has $expected migrations" }
         Write-Host "$applied migrations applied"
 
+        # A start needs a Pokedex, which --parsepokeapi scrapes from the network on an install. Stand-ins are enough here:
+        # ids 1 to 493 for the milestone data, and the names the Phases files use, under ids of their own.
+        $names = @(Get-ChildItem (Join-Path $backendDir "Phases") -Recurse -File | ForEach-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).Pokemon } |
+            ForEach-Object { $_.Name } | Where-Object { $_ } | Sort-Object -Unique)
+        $seed = "const doc = (id, name) => ({ _id: id, PokemonName: name, PokeApiName: name, PokeApiSpeciesName: name, Forms: [], LevelUpMoves: [], EvolutionDetails: [], HasFemaleForm: false });" +
+            "db.PokemonMetadata.insertMany([...Array(493).keys()].map(i => doc(i + 1, 'Species ' + (i + 1))).concat($(ConvertTo-Json $names -Compress).map((n, i) => doc(1001 + i, n))));" +
+            "print(db.PokemonMetadata.countDocuments({}));"
+        $seedFile = Join-Path $runDir "seed.js"
+        [IO.File]::WriteAllText($seedFile, $seed)
+        Invoke-Docker "copying seed.js" @("cp", $seedFile, "${mongoName}:/tmp/seed.js") | Out-Null
+        $seeded = Invoke-Docker "seeding the Pokedex stand-ins" @("exec", $mongoName, "mongosh", "--quiet", "smoke", "/tmp/seed.js")
+        Write-Host "$seeded Pokedex stand-ins seeded"
+
         Write-Host "=== ci-local smoke: backend ===" -ForegroundColor Cyan
         $psi = New-Object System.Diagnostics.ProcessStartInfo (Join-Path $backendDir "bin\Release\net10.0\ShinyBotHunter.exe"), "--smoke $pgPort $mongoPort"
         $psi.WorkingDirectory = $backendDir
