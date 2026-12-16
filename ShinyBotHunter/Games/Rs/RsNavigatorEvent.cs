@@ -120,7 +120,8 @@ namespace ShinyBotHunter.Games.Rs
         private async Task<string?> WalkToAsync(GameState state, bool toCenter, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            RsPointerService addresses = (RsPointerService)bot.Addresses;
+            RsSession session = new(bot);
+            RsPointerService addresses = session.Addresses;
             MapService maps = bot.Profile.Maps!;
 
             try
@@ -135,7 +136,7 @@ namespace ShinyBotHunter.Games.Rs
             // The flags and variables once per plan; nothing about a route is kept between entries.
             WalkRead at = await ReadAsync(bot, addresses, ct);
             Stopwatch watch = Stopwatch.StartNew();
-            (byte[] flags, byte[] vars) = await ((RsOverworldReader)bot.Overworld).ReadScriptStateAsync(ct);
+            (byte[] flags, byte[] vars) = await session.ReadScriptStateAsync(ct);
             long scriptMs = watch.ElapsedMilliseconds;
             byte tileElevation = maps.GetMap(at.Map, true).ElevationAt(at.Y, at.X);
             int elevation = tileElevation == AnyElevation ? 0 : tileElevation;
@@ -254,7 +255,7 @@ namespace ShinyBotHunter.Games.Rs
         private async Task<string?> HealAsync(GameState state, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            RsPointerService addresses = (RsPointerService)bot.Addresses;
+            RsPointerService addresses = new RsSession(bot).Addresses;
             NurseRead at = await ReadNurseAsync(bot, addresses, ct);
             uint start = at.Frame;
             string waitingFor = "the player at rest on the counter tile";
@@ -404,7 +405,7 @@ namespace ShinyBotHunter.Games.Rs
 
         internal static async Task<(bool Shown, string? Stop)> CloseRepelMessageAsync(IBot bot, GameSnapshot at, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
         {
-            if (at.Screen == GameScreen.FieldTask && bot.Addresses is RsPointerService { WaitForAorBPress: not null, RepelWoreOffReturn: not null } rs)
+            if (at.Screen == GameScreen.FieldTask && new RsSession(bot).Addresses is { WaitForAorBPress: not null, RepelWoreOffReturn: not null } rs)
             {
                 RsScriptRead script = await ReadRsScriptAsync(bot, rs, ct);
                 if (IsRsRepelMessage(script, rs))

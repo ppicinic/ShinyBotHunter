@@ -291,12 +291,12 @@ namespace ShinyBotHunter.Tests
         // An RS Run hunt from (14, 4). The seek sees the free field, then a lock; once a read has shown lock 0, the
         // field is free, then a battle. Events records each script read, each press and that free read.
         private static (FakeBot Bot, List<(string Event, int Macros)> Events) RsBot(
-            Func<int, int, (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0)> script, RsPointerService? table = null)
+            Func<int, int, (byte Lock, byte Mode, uint Native, byte Depth, uint Stack0)> script, string? gameCode = "AXPE")
         {
             FakeMemoryClient memory = new();
             memory.Place(0x02025734, [.. BitConverter.GetBytes((short)14), .. BitConverter.GetBytes((short)4)]);
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
-            RsPointerService addresses = table ?? RsPointerService.For("AXPE");
+            RsPointerService addresses = RsPointerService.For(gameCode);
             List<(string, int)> events = [];
             int reads = 0;
             int presses = 0;
@@ -308,6 +308,7 @@ namespace ShinyBotHunter.Tests
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
                 createNavigatorEvent: rs.CreateNavigatorEvent, createStarterHuntSteps: rs.CreateStarterHuntSteps, closeRepelMessage: rs.CloseRepelMessage))
             {
+                GameCode = gameCode,
                 Overworld = new RsOverworldReader(memory, addresses),
                 Pressed = macro =>
                 {
@@ -474,7 +475,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task Rs_NoPerGamePart_NoReadNoPress()
         {
-            (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting, RsPointerService.For(null));
+            (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting, gameCode: null);
             GameState state = Encountering(14, 4);
 
             await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
