@@ -114,6 +114,7 @@ export async function readParty(): Promise<PartySlot[]> {
 export type Res = { status: number; text: string; json: any }
 // Not locked: specs run on one worker, one test at a time.
 let storesLocal = false
+const backends: Proc[] = []
 export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
   if (method !== 'GET' && !storesLocal) {
     localStoreHosts()
@@ -360,9 +361,6 @@ export function killTree(pid: number): void {
 }
 
 interface Proc { pid: number; parent: number; created: number; name: string; cmd: string }
-// Not locked: specs run on one worker, one test at a time. The dotnet process and the app it runs, recorded while they are
-// alive: the emulators the app launches are its children and keep its pid as their parent after it exits.
-const backends: Proc[] = []
 
 function processes(): Proc[] {
   return powershell('Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId)|$($_.ParentProcessId)|$([long]($_.CreationDate.ToFileTimeUtc() / 10000))|$($_.Name)|$($_.CommandLine)" }')
@@ -372,10 +370,9 @@ function processes(): Proc[] {
     })
 }
 
-/** Own: its parent pid is a recorded backend's, older than it, and no other process that took that pid since is older than it. */
 function sortEmulators(procs: Proc[], image: string, recorded: Proc[]): { own: Proc[]; foreign: Proc[] } {
-  const isOwn = (e: Proc): boolean => recorded.some((b) => b.pid === e.parent && b.created < e.created &&
-    procs.every((p) => p.pid !== b.pid || p.created === b.created || p.created > e.created))
+  const parentTookPidFirst = (b: Proc, e: Proc): boolean => procs.every((p) => p.pid !== b.pid || p.created === b.created || p.created > e.created)
+  const isOwn = (e: Proc): boolean => recorded.some((b) => b.pid === e.parent && b.created < e.created && parentTookPidFirst(b, e))
   const emulators = procs.filter((p) => p.name === image)
   return { own: emulators.filter(isOwn), foreign: emulators.filter((e) => !isOwn(e)) }
 }
@@ -395,7 +392,6 @@ export function killEmuHawk(): void {
   for (const e of ownOnly('EmuHawk.exe')) killTree(e.pid)
 }
 
-/** Asks this run's EmuHawks to close (CloseMainWindow, which flushes SaveRAM). */
 export function closeOwnEmuHawks(): void {
   const own = ownOnly('EmuHawk.exe')
   if (own.length > 0) powershell(own.map((e) => `[void](Get-Process -Id ${e.pid}).CloseMainWindow()`).join('; '))
