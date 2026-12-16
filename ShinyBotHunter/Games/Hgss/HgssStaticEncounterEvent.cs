@@ -1,4 +1,6 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Milestones;
@@ -60,6 +62,98 @@ namespace ShinyBotHunter.Games.Hgss
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
             this.logger = provider.GetRequiredService<ILogger<HgssStaticEncounterEvent>>();
+        }
+
+        private const int SpeciesArceus = 493;
+        private const string OffTheStage = "Stand on the Mystri Stage in the Sinjoh Ruins.";
+        private const string FieldNotFree = "Close any menu or text first: the player must be free to walk on the stage.";
+        private const string NotOneArceus = "The party must be one Arceus and nothing else.";
+        private const string NotTheEventArceus = "This Arceus is not the event Arceus or the Hall of Origin one.";
+        private const int MetLocationHallOfOrigin = 86;
+        private const string NoPathToTheCircle = "No path from here to the circle. Stand on the stage in front of the circles.";
+
+        internal static async Task<string?> StaticEncounterRefusalAsync(WildStart wild, IBot bot, StaticLocation location, CancellationToken ct)
+        {
+            if (await bot.Overworld.GetMapIdAsync(ct) != location.Anchor.Map)
+            {
+                return OffTheStage;
+            }
+            if ((await bot.State.ReadAsync(ct)).Screen != GameScreen.FieldFree)
+            {
+                return FieldNotFree;
+            }
+            PokemonState? party = await wild.ReadPartyAsync(bot);
+            if (party is null)
+            {
+                return WildStart.PartyUnreadable;
+            }
+            if (party.PartySize != 1 || party.PartyPokemon[0]!.Species != SpeciesArceus || party.PartyPokemon[0]!.IsEgg)
+            {
+                return NotOneArceus;
+            }
+            byte[] copyThatPk4Decrypts = party.PartyPokemon[0]!.RawBytes!.ToArray();
+            var arceus = new PKHeX.Core.PK4(copyThatPk4Decrypts);
+            bool hallOfOrigin = arceus.Version is PKHeX.Core.GameVersion.D or PKHeX.Core.GameVersion.P or PKHeX.Core.GameVersion.Pt
+                && arceus.MetLocation == MetLocationHallOfOrigin;
+            if (!arceus.FatefulEncounter && !hallOfOrigin)
+            {
+                return NotTheEventArceus;
+            }
+            return null;
+        }
+
+        internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
+            short x, short y, Direction facing)
+        {
+            string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
+                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
+            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
+            if (toAnchor is null || toCircle is null)
+            {
+                return null;
+            }
+            return (toAnchor, toCircle);
+        }
+
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartStaticEncounterAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            IBot bot = start.Bot!;
+            var wild = new WildStart(start.Provider, start.Logger);
+            if (args.PhaseName is null)
+            {
+                throw new ArgumentException("PhaseName cannot be null for the static encounter hunt.");
+            }
+            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, args.StaticEncounter);
+            if (Milestone.StaticChoiceRefusal(args.PhaseName, wild.Located(bot, args.PhaseName), location) is { } wrongChoice)
+            {
+                throw new ArgumentException(wrongChoice);
+            }
+            if (location.Kind == StaticKind.Egg)
+            {
+                return await HgssPrimoEggEvent.StartPrimoEggAsync(start, wild, args.PhaseName, location);
+            }
+            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
+            StaticEncounterConfig.Entry encounter = config.Find(location.Species);
+            if (await StaticEncounterRefusalAsync(wild, bot, location, CancellationToken.None) is { } refusal)
+            {
+                throw new InvalidOperationException(refusal);
+            }
+            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
+            var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
+                ?? throw new InvalidOperationException(NoPathToTheCircle);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, start.Provider,
+                start.Refresh, ct => StaticEncounterRefusalAsync(wild, bot, location, ct));
+            var state = new GameState()
+            {
+                Profile = bot.Profile,
+                RefreshDashboard = start.Refresh,
+                Bot = bot,
+                Milestone = args.PhaseName,
+                Target = new ShinyTarget(),
+            };
+            return (staticEvent, state, $"Static: {location.Name}");
         }
 
         public override async Task<bool> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
