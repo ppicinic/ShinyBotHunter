@@ -281,7 +281,7 @@ namespace ShinyBotHunter.Games.Hgss
             uint expectedPid = state.BattleState!.PartyPokemon[battlerIndex].PID;
             string battlerName = state.BattleState.PartyPokemon[battlerIndex].Name;
 
-            string macro = MacroRegistry.Instance.GetMacro(state.GameFlavor, SwitchSlotMacros[state.SwitchSlot!.Value]);
+            string macro = MacroRegistry.Instance.GetMacro(state.Profile.Flavor, SwitchSlotMacros[state.SwitchSlot!.Value]);
             menuSince = null;
             state.Bot.RunMacroString(macro);
             await state.Bot.WaitForMacroAsync(ct);

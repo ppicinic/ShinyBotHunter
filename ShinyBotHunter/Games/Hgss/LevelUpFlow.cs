@@ -96,7 +96,7 @@ namespace ShinyBotHunter.Games.Hgss
 
                 // Evolution keeps the level and moves, so evo.Pokemon is still right for the first move check.
                 var metadata = metadataService.GetPokemonMetadata(evo.EvolutionDetails.EvolveToId);
-                var newMoves = metadata.LevelUpMoves[state.GameFlavor]
+                var newMoves = metadata.LevelUpMoves[state.Profile.Flavor]
                     .Where(x => x.Level == evo.Pokemon.Level || x.Level == 0).ToList();
                 newMoves.RemoveAll(m => evo.Pokemon.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
@@ -134,7 +134,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 logger.LogInformation("[LevelUp] {Name} reached level {Level}", levelUp.Name, levelUp.Level);
                 var metadata = metadataService.GetPokemonMetadata(levelUp.Species);
-                var newMoves = metadata.LevelUpMoves[state.GameFlavor].Where(x => x.Level == levelUp.Level).ToList();
+                var newMoves = metadata.LevelUpMoves[state.Profile.Flavor].Where(x => x.Level == levelUp.Level).ToList();
                 // A move already known gives no prompt in game, so it must not reach the learn flow's macros.
                 newMoves.RemoveAll(m => levelUp.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
@@ -416,7 +416,7 @@ namespace ShinyBotHunter.Games.Hgss
         private void ProcessEvolutions(PokemonData levelUp, PokemonMetadata metadata, GameState state, PokemonBattleState battleState)
         {
             // The parser creates this key only for a pre-evolution, so a fully evolved Pokemon has none.
-            if (!metadata.EvolutionDetails.TryGetValue(state.GameFlavor, out var evolutionDetails))
+            if (!metadata.EvolutionDetails.TryGetValue(state.Profile.Flavor, out var evolutionDetails))
             {
                 return;
             }

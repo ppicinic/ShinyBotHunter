@@ -250,8 +250,8 @@ namespace ShinyBotHunter.Tests
             var values = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(scope).ToDictionary(p => p.Key, p => p.Value);
             Assert.Equal("Route 33", values["event"]);
             Assert.Equal("fake.nds", values["emulator"]);
-            Assert.Equal(state.GameFlavor, values["flavor"]);
-            Assert.Equal($"Route 33 on fake.nds ({state.GameFlavor})", scope.ToString());
+            Assert.Equal(state.Profile.Flavor, values["flavor"]);
+            Assert.Equal($"Route 33 on fake.nds ({state.Profile.Flavor})", scope.ToString());
         }
 
         [Fact]
