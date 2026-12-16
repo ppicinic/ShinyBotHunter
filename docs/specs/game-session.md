@@ -141,6 +141,8 @@ As built in T8 (#1138, first PR): `HgssSession(IBot bot)` holds the one `Table`,
 | The script state | `RsNavigatorEvent.cs:134`, `((RsOverworldReader)bot.Overworld).ReadScriptStateAsync` |
 | The player's object ID | `BotService.cs:1022`, `bot.Overworld is RsOverworldReader rs` |
 
+As built in T10 (#1141): `RsSession(IBot bot)` has two members, `Addresses` (`RsPointerService.For(bot.GameCode)`) and `ReadScriptStateAsync` (over a new `RsOverworldReader` on the bot). The other three rows stay where they are, since moving them removes no cast: the Repel step count stays the profile's `RateInputs` over its own table (T3), the Repel message stays `RsNavigatorEvent` statics given `session.Addresses` (T4), and the player's object ID stays in `BotService` for T18's `WildStartRefusal`. The navigator builds a session per method from `state.Bot`, and `CloseRepelMessageAsync` builds one from its bot argument. The battle event, the Pickup visit, the starter steps (in their constructor and in `WaitForIntroAsync`) and Wishmaker (per bot it launches) take their table from `new RsSession(bot).Addresses`.
+
 **DPPt: none.** `DpptStarterHuntSteps` and `DpptNewGame` take `DpptPointerService` from the profile's closure (`DpptProfile.cs:35`), and nothing in DPPt casts outside the profile.
 
 ### How a flavor event receives its session
@@ -186,7 +188,7 @@ New delegates on `GameProfile`, along axis 1, where R11's message says they go:
 
 ### How `FakeBot` and `FakeMemoryClient` stand in
 
-- `FakeBot` stays the `IBot` fake. It gains `GameCode` (null). Its gated operations run the same `GameStateWait` code as `Bot`, with `Pressed` as the send, so tests keep asserting on `Pressed` and `Macros`; `RunRepeatMacro`'s `"RP:"` record becomes the seek's and the repeat-until's.
+- `FakeBot` stays the `IBot` fake. It gains `GameCode`, null unless a test sets it (`init`): the two test helpers that put a per-game RS table on the bot set the code they use. Its gated operations run the same `GameStateWait` code as `Bot`, with `Pressed` as the send, so tests keep asserting on `Pressed` and `Macros`; `RunRepeatMacro`'s `"RP:"` record becomes the seek's and the repeat-until's.
 - Flavor-event tests build `new HgssSession(fakeBot)` or `new RsSession(fakeBot)`.
 - `FakeMemoryClient` is unchanged and stays the reader tests' memory.
 - `RunMacros` has two test fakes: `FakeBot` (`FakeBot.cs:68`) and the private `FakeEasyChatApp` in `HgssEasyChatInputTests.cs:407`, which implements `ICommandClient` and `IMemoryClient`. `HgssEasyChatInput` takes an `ICommandClient` today (`HgssPrimoEggEvent` passes the bot); when `ICommandClient` leaves `IBot` it takes the bot and presses through `PressUntilAsync`, and its test fake moves onto `FakeBot`'s hooks. That is T9's or T14's plan; no new fake.

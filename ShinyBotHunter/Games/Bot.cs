@@ -31,6 +31,8 @@ namespace ShinyBotHunter.Games
 
         public IPointerService Addresses { get; }
 
+        public string? GameCode => context?.Rom?.GameCode;
+
         public IOverworldReader Overworld => overworld ?? throw new InvalidOperationException($"{Profile.Flavor} has no overworld reader.");
 
         public IGameStateReader State => state ?? throw new InvalidOperationException($"{Profile.Flavor} has no state reader.");

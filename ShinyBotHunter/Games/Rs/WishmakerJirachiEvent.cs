@@ -153,7 +153,7 @@ namespace ShinyBotHunter.Games.Rs
             IBot bot = botFactory.CreateBot(botFactory.BuildGameContext(gameName, -1, position));
             try
             {
-                var pointers = (RsPointerService)bot.Addresses;
+                var pointers = new RsSession(bot).Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);
@@ -396,7 +396,7 @@ namespace ShinyBotHunter.Games.Rs
             IBot bot = botFactory.CreateBot(context);
             try
             {
-                var pointers = (RsPointerService)bot.Addresses;
+                var pointers = new RsSession(bot).Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);

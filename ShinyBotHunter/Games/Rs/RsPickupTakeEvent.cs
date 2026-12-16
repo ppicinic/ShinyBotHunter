@@ -45,7 +45,7 @@ namespace ShinyBotHunter.Games.Rs
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
             // The profile's reader is the flee reader; the menus are read only with the training reads.
-            RsPointerService addresses = (RsPointerService)bot.Addresses;
+            RsPointerService addresses = new RsSession(bot).Addresses;
             RsStateReader game = new(bot, addresses, trainingReads: true);
             Func<Task<uint>> readFrame = async () =>
                 BitConverter.ToUInt32((await bot.ReadChainBlocksAsync([new(addresses.VBlankCounter, [], 4)], ct: cancellationToken))[0].Bytes, 0);
