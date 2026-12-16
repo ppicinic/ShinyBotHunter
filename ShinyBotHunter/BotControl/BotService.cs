@@ -61,10 +61,17 @@ namespace ShinyBotHunter.BotControl
             var entry = EventRegistry.Get(args.EventName);
             if (!entry.OwnsEmulators) throw new ArgumentException($"{args.EventName} is not a top-level action.");
             var (_, newPos) = slots.AllocatePosition();
-            return await entry.Create(this, args, newPos);
+            return args.EventName switch
+            {
+                "Launch Bot" => await StartLaunchBotAsync(args, newPos),
+                "Launch Bot + Continue" => await StartLaunchBotAndContinueAsync(args, newPos),
+                "Shiny Starter Hunt" when StarterHuntMode(args.Mode) == GameFlavor.HGSS => await StartAsync(EventRegistry.Get("HGSS Shiny Starter Hunt"), args, newPos),
+                "Wishmaker Jirachi Hunt" when slots.Entries.Values.Any(e => e.Event is WishmakerJirachiEvent) => throw new ArgumentException("A Wishmaker Jirachi Hunt is already running."),
+                _ => await StartAsync(entry, args, newPos),
+            };
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartLaunchBotAsync(NewEventArguments args, int newPos)
+        private async Task<Dictionary<int, EmulatorState>> StartLaunchBotAsync(NewEventArguments args, int newPos)
         {
             if(args is not null && args.GameName is not null)
             {
@@ -83,7 +90,7 @@ namespace ShinyBotHunter.BotControl
             }
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartLaunchBotAndContinueAsync(NewEventArguments args, int newPos)
+        private async Task<Dictionary<int, EmulatorState>> StartLaunchBotAndContinueAsync(NewEventArguments args, int newPos)
         {
             if (args is not null && args.GameName is not null)
             {
@@ -120,15 +127,6 @@ namespace ShinyBotHunter.BotControl
             }
         }
 
-        internal Task<Dictionary<int, EmulatorState>> StartShinyStarterHuntAsync(NewEventArguments args, int newPos)
-        {
-            if (StarterHuntMode(args.Mode) == GameFlavor.HGSS)
-            {
-                return StartHgssStarterHunt(args, newPos);
-            }
-            return StartOwningAsync(MultiStarterHuntEvent.StartShinyStarterHuntAsync, EventRegistry.Get("Shiny Starter Hunt"), args, newPos);
-        }
-
         private static GameFlavor StarterHuntMode(string? mode)
         {
             if (string.IsNullOrWhiteSpace(mode))
@@ -141,27 +139,6 @@ namespace ShinyBotHunter.BotControl
                     $"'{mode}' is not a starter hunt mode. Available: {string.Join(", ", Enum.GetNames<GameFlavor>())}.");
             }
             return flavor;
-        }
-
-        internal Task<Dictionary<int, EmulatorState>> StartHgssStarterHunt(NewEventArguments args, int newPos)
-            => StartOwningAsync(MultiShinyHunterEvent.StartHgssStarterHuntAsync, EventRegistry.Get("HGSS Shiny Starter Hunt"), args, newPos);
-
-        internal Task<Dictionary<int, EmulatorState>> StartWishmakerJirachiAsync(NewEventArguments args, int newPos)
-        {
-            if (slots.Entries.Values.Any(e => e.Event is WishmakerJirachiEvent))
-            {
-                throw new ArgumentException("A Wishmaker Jirachi Hunt is already running.");
-            }
-            return StartOwningAsync(WishmakerJirachiEvent.StartWishmakerJirachiAsync, EventRegistry.Get("Wishmaker Jirachi Hunt"), args, newPos);
-        }
-
-        private async Task<Dictionary<int, EmulatorState>> StartOwningAsync(Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>> start, EventRegistration entry, NewEventArguments args, int newPos)
-        {
-            var (ev, state, name) = await start(new HuntStart(args, null, newPos, [.. slots.Entries.Values.Select(e => e.EventName)], profile => RequireCapability(entry, profile), provider, RefreshDashboardState, logger));
-            var huntEvent = new BotAndOrEvent { GameState = state };
-            slots.Entries[newPos] = huntEvent;
-            runner.StartEvent(newPos, huntEvent, ev, state, name, args.GameName, removeWhenDone: true);
-            return GetBotDashboardState();
         }
 
         public async Task<Dictionary<int, EmulatorState>> ExecuteEvent(int pos, NewEventArguments args)
@@ -191,17 +168,22 @@ namespace ShinyBotHunter.BotControl
             {
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
             }
-            var started = await entry.Create(this, args, pos);
+            var started = args.EventName == "Resume" ? await ResumeAsync(args, pos) : await StartAsync(entry, args, pos);
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
             if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> StartAsync(Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>> start, NewEventArguments args, int pos)
+        private async Task<Dictionary<int, EmulatorState>> StartAsync(EventRegistration entry, NewEventArguments args, int pos)
         {
-            var (ev, state, name) = await start(new HuntStart(args, slots.Entries[pos].Bot, pos, [.. slots.Entries.Values.Select(e => e.EventName)], profile => RequireCapability(EventRegistry.Get(args.EventName), profile), provider, RefreshDashboardState, logger));
+            IBot? bot = GetBotAt(pos);
+            var (ev, state, name) = await entry.Start!(new HuntStart(args, bot, pos, [.. slots.Entries.Values.Select(e => e.EventName)], profile => RequireCapability(entry, profile), provider, RefreshDashboardState, logger));
+            if (entry.OwnsEmulators)
+            {
+                slots.Entries[pos] = new BotAndOrEvent();
+            }
             slots.Entries[pos].GameState = state;
-            runner.StartEvent(pos, slots.Entries[pos], ev, state, name, slots.Entries[pos].Bot?.GameFileName, removeWhenDone: false);
+            runner.StartEvent(pos, slots.Entries[pos], ev, state, name, bot?.GameFileName ?? args.GameName, removeWhenDone: entry.OwnsEmulators);
             return GetBotDashboardState();
         }
 
@@ -279,7 +261,7 @@ namespace ShinyBotHunter.BotControl
             }
         }
 
-        internal async Task<Dictionary<int, EmulatorState>> ResumeAsync(NewEventArguments args, int pos)
+        private async Task<Dictionary<int, EmulatorState>> ResumeAsync(NewEventArguments args, int pos)
         {
             if (slots.Entries[pos].Event is MultiStarterHuntEvent multiHunt)
             {

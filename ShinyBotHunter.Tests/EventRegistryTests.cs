@@ -384,6 +384,12 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void OnlySlotControlEntriesHaveNoStart()
+        {
+            Assert.Equal(["Launch Bot", "Launch Bot + Continue", "Resume"], EventRegistry.All.Where(e => e.Start is null).Select(e => e.Name));
+        }
+
+        [Fact]
         public void JirachiFilterTakesOnlyTestedRs()
         {
             GameFilter filter = EventRegistry.Get("Wishmaker Jirachi Hunt").Options.GameFilter!;
