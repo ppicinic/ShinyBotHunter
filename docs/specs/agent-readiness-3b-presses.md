@@ -28,7 +28,7 @@ Branch: its own, off `main` once Phase 3 is there. The spec is approved ([game-s
 
 ## Emulator readings
 
-Issue #1148 has the list, the rulings on it and the gaps. Thirteen sites are already measured in the research docs; five probe runs cover the rest, in the order E (#1024), B, A, D, C. They are separate from Phase 3's QA pass and need their own word. C waits for a hatch save, which is the owner's to allow. A League match is checked for before every run, and only QA copies are used.
+Issue #1148 has the list, the rulings on it and the gaps. Thirteen sites are already measured in the research docs; five probe runs cover the rest, in the order E (#1024), B, A, D, C. They are separate from Phase 3's QA pass and need their own word. C waits for a hatch save, which is the owner's to allow. Only QA copies are used, and a run stops at once when he says so.
 
 Named exceptions so far: the forget-move pair, `WaitButtonOrDelay` and `WaitButtonOrDpad`, and Headbutt's A. Headbutt's B, up to 20 times, is "repeat until" in shape and goes to the owner with the Headbutt list when T13 is planned.
 
