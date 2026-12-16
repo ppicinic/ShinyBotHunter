@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Milestones
     {
         // Set once in the constructor; thread-safe for concurrent use.
         private PokemonMetadataService metadataService;
-        // Guards phaseInfos and gamePhases; held only for dictionary access, never across an await.
+        // Guards phaseInfos, gamePhases and WithFormMetadata's writes onto the cached rows; never held across an await.
         private readonly object phasesLock = new();
         // Filled by InitAsync before the host starts, then read and written only under phasesLock. The editor sends no
         // Set, Pick or Clear during a Save, nor two Picks or Clears at once: both read, await Mongo, then write.
@@ -111,6 +111,25 @@ namespace ShinyBotHunter.Milestones
             }
             return info;
         }
+
+        public PhaseInfo WithFormMetadata(PhaseInfo phaseInfo)
+        {
+            lock (phasesLock)
+            {
+                foreach (var pokemon in phaseInfo.Pokemon)
+                {
+                    pokemon.HasFemaleForm = metadataService.GetPokemonMetadata(pokemon.SpeciesId).HasFemaleForm;
+                }
+            }
+            return phaseInfo;
+        }
+
+        internal static string? OffFileRefusal(PhaseInfo? phase, string gameFileName) => phase switch
+        {
+            { Archived: true } => $"{phase.Name} is archived.",
+            { GameFiles.Count: > 0 } when !phase.GameFiles.Contains(gameFileName) => $"{phase.Name} is not ticked for {gameFileName}.",
+            _ => null,
+        };
 
         public async Task<bool> SetLocationAsync(GameFlavor game, string name, string? location)
         {

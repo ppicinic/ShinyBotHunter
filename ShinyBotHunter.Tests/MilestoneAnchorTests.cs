@@ -92,7 +92,7 @@ namespace ShinyBotHunter.Tests
         public void AnchorTileStop_NotOfTheKind_StopsWithSentence()
         {
             Assert.Equal("Route 30 - Grass: the anchor (550, 304) is not Grass.",
-                BotService.AnchorTileStop(Route30, new Anchor(34, 550, 304, 0, 6), HgssMaps, Hgss.LandTileKind!(Route30)));
+                MilestoneFile.AnchorTileStop(Route30, new Anchor(34, 550, 304, 0, 6), HgssMaps, Hgss.LandTileKind!(Route30)));
         }
 
         // Also shows GetMap(anchor.Map) reads the right map on both games; RS's reverse lookup maps every id to itself.
@@ -104,8 +104,8 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(71, hgss.Count);
             Assert.Equal(24, rs.Count);
-            Assert.All(hgss, m => Assert.Null(BotService.AnchorTileStop(m, m.Anchor!, HgssMaps, Hgss.LandTileKind!(m))));
-            Assert.All(rs, m => Assert.Null(BotService.AnchorTileStop(m, m.Anchor!, RsMaps, Rs.LandTileKind!(m))));
+            Assert.All(hgss, m => Assert.Null(MilestoneFile.AnchorTileStop(m, m.Anchor!, HgssMaps, Hgss.LandTileKind!(m))));
+            Assert.All(rs, m => Assert.Null(MilestoneFile.AnchorTileStop(m, m.Anchor!, RsMaps, Rs.LandTileKind!(m))));
         }
 
         // An RS cave's encounter tiles are kind 3, so HGSS's rule (a cave's floor, kind 0) is not RS's.
@@ -115,9 +115,9 @@ namespace ShinyBotHunter.Tests
             var meteorFalls = Sapphire.Single(m => m.Id == "6144-land");
 
             Assert.False(meteorFalls.HasGrass);
-            Assert.Null(BotService.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Rs.LandTileKind!(meteorFalls)));
+            Assert.Null(MilestoneFile.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Rs.LandTileKind!(meteorFalls)));
             Assert.Equal("Meteor Falls 1F 1R - Cave: the anchor (27, 17) is not Cave.",
-                BotService.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Hgss.LandTileKind!(meteorFalls)));
+                MilestoneFile.AnchorTileStop(meteorFalls, meteorFalls.Anchor!, RsMaps, Hgss.LandTileKind!(meteorFalls)));
             Assert.Equal(Constant.MAP_Grass, Rs.LandTileKind!(meteorFalls));
         }
 
@@ -180,9 +180,9 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Run, 3, 0), BotService.LocationValues(sound, null));
             Assert.Equal(BotService.LocationValues(route32, null), BotService.LocationValues(sound, null));
             Assert.Equal(set, MilestoneAnchor.For(set, null, sound));
-            Assert.Null(BotService.NoHuntYet(sound));
+            Assert.Null(Milestone.NoHuntYet(sound));
             Assert.NotNull(BotService.EncounterTypeRefusal(sound, EncounterType.Headbutt));
-            Assert.Null(BotService.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
+            Assert.Null(MilestoneFile.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
             var ex = Assert.Throws<ArgumentException>(() => BotService.LocationValues(noSpot, null));
             Assert.Equal($"{noSpot.Name}: no hunting spot; choose Run or Spin.", ex.Message);
         }
@@ -211,7 +211,7 @@ namespace ShinyBotHunter.Tests
             {
                 Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", BotService.EncounterTypeRefusal(dialga, type));
             }
-            Assert.Null(BotService.NoHuntYet(dialga));
+            Assert.Null(Milestone.NoHuntYet(dialga));
         }
 
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
@@ -341,9 +341,9 @@ namespace ShinyBotHunter.Tests
         public void HeadbuttStartRefusals_Sentences()
         {
             Assert.Equal("Violet City - Headbutt: no tree is chosen for HG-Headbutt2 and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.",
-                BotService.NoTreeFaced("Violet City - Headbutt", "HG-Headbutt2"));
+                HeadbuttTrees.NoTreeFaced("Violet City - Headbutt", "HG-Headbutt2"));
             Assert.Equal("Violet City - Headbutt: no tree is chosen for HG-Headbutt2, and a plan walks between its steps; choose a tree in the Milestone Editor.",
-                BotService.PlanStepNeedsTree("Violet City - Headbutt", "HG-Headbutt2"));
+                HeadbuttTrees.PlanStepNeedsTree("Violet City - Headbutt", "HG-Headbutt2"));
         }
 
         [Fact]
@@ -442,7 +442,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void CrossCheckTrainerId_OwnPokemonMatches_Compared()
         {
-            Assert.Equal((true, (string?)null), BotService.CrossCheckTrainerId(OwnersId, Party(12345u << 16 | 999, OwnersId)));
+            Assert.Equal((true, (string?)null), HeadbuttTrees.CrossCheckTrainerId(OwnersId, Party(12345u << 16 | 999, OwnersId)));
         }
 
         // A wrong high half: the party's own Pokémon has the visible ID but another full ID.
@@ -452,14 +452,14 @@ namespace ShinyBotHunter.Tests
             uint party = 1u << 16 | 15613;
 
             Assert.Equal((true, "The trainer ID read as 2318286077, but a party Pokémon with the visible ID 15613 has the full ID 81149; "
-                + "no headbutt tree can be chosen until the read is fixed."), BotService.CrossCheckTrainerId(OwnersId, Party(OwnersId, party)));
+                + "no headbutt tree can be chosen until the read is fixed."), HeadbuttTrees.CrossCheckTrainerId(OwnersId, Party(OwnersId, party)));
         }
 
         // Only traded Pokémon (another visible ID): nothing to compare, so Start goes on and logs it.
         [Fact]
         public void CrossCheckTrainerId_NoOwnPokemon_NotCompared()
         {
-            Assert.Equal((false, (string?)null), BotService.CrossCheckTrainerId(OwnersId, Party(35374u << 16 | 15614, 7)));
+            Assert.Equal((false, (string?)null), HeadbuttTrees.CrossCheckTrainerId(OwnersId, Party(35374u << 16 | 15614, 7)));
         }
 
         private static Milestone AzaleaTown => SoulSilver.Single(m => m.Id == "74-headbutt");
@@ -525,7 +525,7 @@ namespace ShinyBotHunter.Tests
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => BotService.HuntedTreeKindAsync(IdBot(reads, readable: false), AzaleaTown, new TreeChoice("fake.nds", 0), Party(OwnersId), planStep: false, NullLogger.Instance));
 
-            Assert.Equal(BotService.TrainerIdUnreadable, refused.Message);
+            Assert.Equal(HeadbuttTrees.TrainerIdUnreadable, refused.Message);
         }
 
         [Fact]
@@ -536,7 +536,7 @@ namespace ShinyBotHunter.Tests
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => BotService.HuntedTreeKindAsync(IdBot(reads), AzaleaTown, null, Party(OwnersId), planStep: true, NullLogger.Instance));
 
-            Assert.Equal(BotService.PlanStepNeedsTree(AzaleaTown.Name, "fake.nds"), refused.Message);
+            Assert.Equal(HeadbuttTrees.PlanStepNeedsTree(AzaleaTown.Name, "fake.nds"), refused.Message);
             Assert.Equal(0, reads[0]);
         }
     }

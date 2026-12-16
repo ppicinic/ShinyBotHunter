@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Milestones
@@ -70,5 +71,20 @@ namespace ShinyBotHunter.Milestones
 
         [JsonIgnore]
         public bool Huntable => Modality is Modality.Land or Modality.Headbutt or Modality.Static;
+
+        internal static string? NoHuntYet(Milestone? generated) => generated is { Huntable: false } ? $"{generated.Name}: no hunt yet." : null;
+
+        internal static string? StaticChoiceRefusal(string milestone, Milestone? generated, StaticLocation chosen)
+            => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
+
+        internal static IEnumerable<StaticLocation> StaticLocations(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones)
+            => milestones?.Values.First().Select(m => m.Static).OfType<StaticLocation>() ?? [];
+
+        internal static StaticLocation StaticLocationFor(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, string? choice)
+        {
+            StaticLocation[] locations = [.. StaticLocations(milestones)];
+            return locations.FirstOrDefault(l => l.Choice == choice)
+                ?? throw new ArgumentException($"'{choice}' is not a static encounter. Choose one of: {string.Join(", ", locations.Select(l => l.Choice))}.");
+        }
     }
 }

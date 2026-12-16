@@ -1,6 +1,5 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
-using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
@@ -277,7 +276,7 @@ namespace ShinyBotHunter.Tests
             PhaseInfo archived = Phase("Route 30 Night");
             archived.Archived = true;
 
-            Assert.Equal("Route 30 Night is archived.", BotService.OffFileRefusal(archived, File));
+            Assert.Equal("Route 30 Night is archived.", PhaseInfoService.OffFileRefusal(archived, File));
         }
 
         [Fact]
@@ -286,9 +285,9 @@ namespace ShinyBotHunter.Tests
             PhaseInfo ticked = Phase("Route 30 Night");
             ticked.GameFiles = ["other.nds"];
 
-            Assert.Equal($"Route 30 Night is not ticked for {File}.", BotService.OffFileRefusal(ticked, File));
+            Assert.Equal($"Route 30 Night is not ticked for {File}.", PhaseInfoService.OffFileRefusal(ticked, File));
             ticked.GameFiles.Add(File);
-            Assert.Null(BotService.OffFileRefusal(ticked, File));
+            Assert.Null(PhaseInfoService.OffFileRefusal(ticked, File));
         }
 
         // The owner's existing milestones have no ticks, so they are offered and hunted on every file;
@@ -296,9 +295,9 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void OffFile_NoTicks_AcceptedOnAnyFile()
         {
-            Assert.Null(BotService.OffFileRefusal(Phase("Route 30 Night"), File));
-            Assert.Null(BotService.OffFileRefusal(Phase("Route 30 Night"), "other.nds"));
-            Assert.Null(BotService.OffFileRefusal(null, File));
+            Assert.Null(PhaseInfoService.OffFileRefusal(Phase("Route 30 Night"), File));
+            Assert.Null(PhaseInfoService.OffFileRefusal(Phase("Route 30 Night"), "other.nds"));
+            Assert.Null(PhaseInfoService.OffFileRefusal(null, File));
         }
 
         [Fact]
@@ -310,11 +309,11 @@ namespace ShinyBotHunter.Tests
                 .Append(soulSilver.First(m => m.Modality == Modality.RockSmash))
                 .Append(sapphire.First(m => m.Modality == Modality.Surf));
 
-            Assert.All(refused, m => Assert.Equal($"{m.Name}: no hunt yet.", BotService.NoHuntYet(m)));
-            Assert.Null(BotService.NoHuntYet(soulSilver.Single(m => m.Id == "34-land")));
-            Assert.Null(BotService.NoHuntYet(soulSilver.First(m => m.Modality == Modality.Headbutt)));
-            Assert.Null(BotService.NoHuntYet(sapphire.First(m => m.Modality == Modality.Land)));
-            Assert.Null(BotService.NoHuntYet(null));
+            Assert.All(refused, m => Assert.Equal($"{m.Name}: no hunt yet.", Milestone.NoHuntYet(m)));
+            Assert.Null(Milestone.NoHuntYet(soulSilver.Single(m => m.Id == "34-land")));
+            Assert.Null(Milestone.NoHuntYet(soulSilver.First(m => m.Modality == Modality.Headbutt)));
+            Assert.Null(Milestone.NoHuntYet(sapphire.First(m => m.Modality == Modality.Land)));
+            Assert.Null(Milestone.NoHuntYet(null));
         }
     }
 }
