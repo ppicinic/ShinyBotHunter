@@ -82,7 +82,8 @@ namespace ShinyBotHunter.Tests
             var hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(HgssProfile.DataDirectory), new GraphService());
             return new GameProfile(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new Pk4Parser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
-                createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData);
+                createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
         }
 
         private static Task<BotService> LaunchAsync(int map, int x, int y, GameScreen screen, params byte[][] party)

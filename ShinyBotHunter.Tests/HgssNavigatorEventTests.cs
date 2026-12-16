@@ -776,7 +776,8 @@ namespace ShinyBotHunter.Tests
                 GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
                 GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new HpStatusPidParser(), hgss.BattleParser,
                     hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
-                    createNavigatorEvent: hgss.CreateNavigatorEvent);
+                    createNavigatorEvent: hgss.CreateNavigatorEvent,
+                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
                 Bot = new FakeBot(Task.CompletedTask, profile)
                 {
                     State = new FuncReader(Read),

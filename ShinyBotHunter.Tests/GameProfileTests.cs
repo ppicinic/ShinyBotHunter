@@ -385,7 +385,8 @@ namespace ShinyBotHunter.Tests
         }
 
         // Wild encounters with every part they need, and no navigation or battle parser.
-        private static GameProfile RsShapedWildProfile(bool overworldReader = true, bool battleEvent = true, bool save = true) => new(
+        private static GameProfile RsShapedWildProfile(bool overworldReader = true, bool battleEvent = true, bool save = true, bool rateInputs = true,
+            bool closeRepel = true, bool headbuttTrees = false, bool headbuttEncounter = true, bool trainerId = true) => new(
             GameFlavor.RS,
             new GameCapabilities(
                 HasOverworldNavigation: false,
@@ -395,7 +396,8 @@ namespace ShinyBotHunter.Tests
                 CanReadBoxes: false,
                 HasSoftResetStarterHunt: false,
                 HasShinyStarterHunt: false,
-                HasWishmakerJirachi: false),
+                HasWishmakerJirachi: false,
+                HasHeadbuttTrees: headbuttTrees),
             [1],
             (_, _) => new RsPointerService(),
             new Gen3PokemonParser(Metadata()),
@@ -403,7 +405,11 @@ namespace ShinyBotHunter.Tests
             createOverworldReader: overworldReader ? (memory, t) => new RsOverworldReader(memory, (RsPointerService)t) : null,
             createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
             createBattleEvent: battleEvent ? _ => throw new NotImplementedException() : null,
-            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null);
+            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null,
+            rateInputs: rateInputs ? (_, _) => throw new NotImplementedException() : null,
+            closeRepelMessage: closeRepel ? (_, _, _, _, _, _) => throw new NotImplementedException() : null,
+            createHeadbuttEncounter: headbuttEncounter ? (_, _) => throw new NotImplementedException() : null,
+            readTrainerId: trainerId ? (_, _) => throw new NotImplementedException() : null);
 
         [Fact]
         public void WildEncountersWithoutNavigationOrBattleParserIsAccepted()
@@ -416,14 +422,26 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(false, true, true, "no overworld reader")]
-        [InlineData(true, false, true, "no battle event")]
-        [InlineData(true, true, false, "no save")]
-        public void WildEncountersWithoutItsPartThrows(bool overworldReader, bool battleEvent, bool save, string missing)
+        [InlineData(false, true, true, true, true, "no overworld reader")]
+        [InlineData(true, false, true, true, true, "no battle event")]
+        [InlineData(true, true, false, true, true, "no save")]
+        [InlineData(true, true, true, false, true, "no rate inputs")]
+        [InlineData(true, true, true, true, false, "no Repel message close")]
+        public void WildEncountersWithoutItsPartThrows(bool overworldReader, bool battleEvent, bool save, bool rateInputs, bool closeRepel, string missing)
         {
-            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(overworldReader, battleEvent, save));
+            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(overworldReader, battleEvent, save, rateInputs, closeRepel));
 
             Assert.Contains($"declares HasWildEncounters but has {missing}", error.Message);
+        }
+
+        [Theory]
+        [InlineData(false, true, "no headbutt encounter")]
+        [InlineData(true, false, "no trainer ID read")]
+        public void HeadbuttTreesWithoutItsPartThrows(bool headbuttEncounter, bool trainerId, string missing)
+        {
+            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(headbuttTrees: true, headbuttEncounter: headbuttEncounter, trainerId: trainerId));
+
+            Assert.Contains($"declares HasHeadbuttTrees but has {missing}", error.Message);
         }
 
         [Fact]

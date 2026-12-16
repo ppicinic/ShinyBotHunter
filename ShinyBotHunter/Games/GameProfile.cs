@@ -140,6 +140,22 @@ namespace ShinyBotHunter.Games
             {
                 throw new ArgumentException($"{flavor} declares HasWildEncounters but has no save.");
             }
+            if (capabilities.HasWildEncounters && rateInputs is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasWildEncounters but has no rate inputs.");
+            }
+            if (capabilities.HasWildEncounters && closeRepelMessage is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasWildEncounters but has no Repel message close.");
+            }
+            if (capabilities.HasHeadbuttTrees && createHeadbuttEncounter is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasHeadbuttTrees but has no headbutt encounter.");
+            }
+            if (capabilities.HasHeadbuttTrees && readTrainerId is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasHeadbuttTrees but has no trainer ID read.");
+            }
             // No battle parser rule: training's decisions read the party record, which carries HP and PP through
             // the battle (docs/research/rs-navigation-and-training.md, R8).
             if (capabilities.HasTraining && !capabilities.HasOverworldNavigation)

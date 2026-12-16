@@ -133,6 +133,12 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **It means** the milestone was made at another place, static or wild, than the Pokémon picked in **Static Encounter**.
 **Do** pick the Pokémon that matches the milestone, or a milestone made at that Pokémon's place, or one with no location.
 
+**You see** Run refused with a message starting with the file path `./Configs/Events/StaticEncounter.json:` and naming `cutsceneStaleMs`.
+
+**It means** the bot is reading an older copy of that file. The setting is gone; its 200 seconds are fixed in the bot now.
+
+**Do** take the file that comes with this version, or delete the `cutsceneStaleMs` line from your copy.
+
 **You see** Run refused with a message starting with the file path `./Configs/Events/StaticEncounter.json:`, "Static encounter config not found at ...", "Configs/Events/StaticEncounter.json has no encounter for species ...", or a message ending "is not a static encounter. Choose one of: ..." (with the choices in place of the dots).
 **It means** the file that comes with the bot is broken or missing, or the value sent as **Static Encounter** is not one of the choices.
 **Do** pick a Pokémon from the list. For the file, see [When something goes wrong](../07-when-something-goes-wrong.md).
