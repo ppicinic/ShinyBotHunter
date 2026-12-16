@@ -46,6 +46,8 @@ namespace ShinyBotHunter.Games
         // Done with true when every Pickup member is empty-handed, false when it parked in Waiting.
         public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
 
+        public Func<IBot, ILoggerFactory, IBotEvent>? CreateHeadbuttEncounter { get; }
+
         // (milestone, time of day or for headbutt the tree kind, Repel level or null, lead ability, lead level,
         // lead is egg) to the milestone's species shares and survive share.
         public Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? Rates { get; }
@@ -91,7 +93,8 @@ namespace ShinyBotHunter.Games
             Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null,
             Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? rateInputs = null,
             Func<GameSnapshot, bool>? isRepelMessage = null,
-            Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? closeRepelMessage = null)
+            Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? closeRepelMessage = null,
+            Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -183,6 +186,7 @@ namespace ShinyBotHunter.Games
             RateInputs = rateInputs;
             IsRepelMessage = isRepelMessage;
             CloseRepelMessage = closeRepelMessage;
+            CreateHeadbuttEncounter = createHeadbuttEncounter;
         }
     }
 }
