@@ -30,6 +30,7 @@ One at a time, in this order.
 |---|---|---|---|
 | S1 | Banned IDs resolve; the `api.ts` contract test | V1, V2 | Tests only. A mismatch found on the way is a finding, reported before it is fixed |
 | S2 | The QA entry point | V3 | Listing and selecting start nothing. Running keeps the match check before every scenario and opens an emulator only when the owner has said so |
+| S2b | QA specs stop only what they started, by id, and record what they stage | V3 | After S2, before the next emulator pass. Today the specs close every EmuHawk by name, the owner's included |
 | S3 | The smoke run | V4 | A hermetic test proves the refusal, production's address included. 192.168.1.4 is never reachable from it |
 | S4 | The skills | V5 | After S2 |
 | S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The file for `Games/` follows the press work |
@@ -47,3 +48,4 @@ None.
 
 - 2026-12-16: first version, from the plan's table and the plan session's rulings.
 - 2026-12-16: S1 (#1162). `BannedSymbols_AllResolve` covers V1 and `ApiContractTests` covers V2 for `api.ts` and `shared/windowContracts.ts`. The three `PokemonData` members the backend never sent (`ivs`, `abilitySlot`, `maxHp`) are deleted from `api.ts`.
+- 2026-12-16: S2b added (#1166), found while S2 was planned.
