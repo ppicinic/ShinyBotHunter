@@ -1,0 +1,48 @@
+# Agent Readiness, Phase 5: Verification Tooling and Instruction Files
+
+Status: In progress. Order and conditions ruled by the plan session on 2026-12-16
+Last updated: 2026-12-16
+Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 5, "Instruction files"), [Phase 3 feature doc](agent-readiness-3-modules.md), [Checked presses](agent-readiness-3b-presses.md), [QA automation](qa-automation.md), [Feature workflow](feature-workflow.md)
+
+## Summary
+
+An agent can check its own work further than the unit tests, and the prose in the instruction files shrinks to what no check covers. The plan's Phase 5 table is the design; this doc orders the tasks and adds the conditions on them.
+
+Branch: `feature/agent-readiness-5-tooling`, cut from Phase 3's frozen tip `cf0b7735`. Phase 3 is not on `main` yet: it waits for its emulator pass, which the owner has put off. Fixes flow one way, from that branch into this one, and this one reaches `main` after it.
+
+## Requirements
+
+| ID | Requirement | Plan task |
+|---|---|---|
+| V1 | Every ID in `BannedSymbols.txt` resolves to a symbol in the backend's compilation, so a renamed member cannot silently lift a ban | carried from Phase 2 |
+| V2 | Renaming a property of a C# response record fails a test that names the TypeScript type in `types/api.ts` | 5.2 |
+| V3 | One command lists the QA scenarios, selects them by changed area and runs one or the selected set | 5.1 |
+| V4 | A smoke run starts the backend against its own local Docker databases with no emulator, calls the read endpoints and removes everything. It refuses any other database address before opening a connection | 5.3 |
+| V5 | `qa-run` and the feature workflow load as skills | 5.5 |
+| V6 | The root instruction file is about 40 lines; nested files hold what is local to a folder | 5.4 |
+| V7 | The reviewer checklist holds only judgement items; a stop hook runs the fast checks if the owner wants it | 5.6 |
+
+## Tasks
+
+One at a time, in this order.
+
+| # | Task | Requirement | Conditions |
+|---|---|---|---|
+| S1 | Banned IDs resolve; the `api.ts` contract test | V1, V2 | Tests only. A mismatch found on the way is a finding, reported before it is fixed |
+| S2 | The QA entry point | V3 | Listing and selecting start nothing. Running keeps the match check before every scenario and opens an emulator only when the owner has said so |
+| S3 | The smoke run | V4 | A hermetic test proves the refusal, production's address included. 192.168.1.4 is never reachable from it |
+| S4 | The skills | V5 | After S2 |
+| S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The file for `Games/` follows the press work |
+| S6 | The reviewer checklist and the stop hook | V7 | Last, after the press work. The hook changes the owner's own sessions, so it is his decision |
+
+## QA
+
+S2 and S3 change how checks are run, not the bot. No emulator is needed to build any task here. S3 runs Docker on the owner's PC when it is tried, so not while he is in a match.
+
+## Open questions
+
+None.
+
+## Changelog
+
+- 2026-12-16: first version, from the plan's table and the plan session's rulings.
