@@ -2,7 +2,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
 # It restores, builds and tests ShinyBotHunter.Tests, then runs npm ci, the TypeScript typecheck,
 # eslint, the vitest tests and the production build in PokemonDashboard, then npm ci, the typecheck
-# and eslint in ShinyBotHunter.Qa/dashboard. The last step is the warning ratchet: the analyzer and
+# and eslint in ShinyBotHunter.Qa/dashboard, and Scripts/qa.ps1 list, which checks the QA scenario map. The last step is the warning ratchet: the analyzer and
 # ESLint warning counts must equal Scripts/warning-baseline.json. -UpdateBaseline rewrites that file
 # instead, and refuses if any count would rise. It refuses to run with UPDATE_BASELINES set. It stops at the first failure, exits 1, and
 # ends with one summary line. .github/workflows/build-and-test.yml calls this same script.
@@ -29,7 +29,7 @@ $runDir = Join-Path $env:TEMP ("ci-local-" + [guid]::NewGuid().ToString("N"))
 $buildLog = Join-Path $runDir "build-warnings.log"
 $r3Message = "Catching everything hides the bug. Catch the type you can handle, or log the exception object (not ex.Message) and rethrow."
 
-$totalSteps = 12
+$totalSteps = 13
 $stepsDone = 0
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
@@ -190,6 +190,7 @@ finally {
     Pop-Location
 }
 
+Invoke-Step "qa list" { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "qa.ps1") list }
 Invoke-Step "warning ratchet" { Invoke-Ratchet }
 Remove-Item $runDir -Recurse -Force
 
