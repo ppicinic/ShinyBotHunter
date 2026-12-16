@@ -272,7 +272,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         internal static Task<GameSnapshot> WaitForFieldFreeOrSignAsync(IGameStateReader game, HgssPointerService addresses, ILogger logger, CancellationToken ct)
             => GameStateWait.UntilAsync(game, "the overworld ready",
-                s => s.Screen == GameScreen.FieldFree || IsSign(s, addresses) || RunEncounterEvent.IsRepelMessage(s, addresses)
+                s => s.Screen == GameScreen.FieldFree || IsSign(s, addresses) || IsRepelMessage(s, addresses)
                     || IsTrainerChallenge(s, addresses),
                 TimeSpan.FromSeconds(10), logger, ct);
 
@@ -426,7 +426,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     if (outcome == SegmentOutcome.RepelMessage)
                     {
-                        await RunEncounterEvent.CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
+                        await CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
                             logger, cancellationToken);
                         continue;
                     }
@@ -473,7 +473,7 @@ namespace ShinyBotHunter.Games.Hgss
                     var end = await WaitForSegmentEndAsync(state, partyAtStart, cancellationToken);
                     if (end == SegmentOutcome.CompletedUnderRepelMessage)
                     {
-                        await RunEncounterEvent.CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
+                        await CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
                             logger, cancellationToken);
                     }
                     else if (end == SegmentOutcome.Sign)
@@ -555,7 +555,7 @@ namespace ShinyBotHunter.Games.Hgss
                 GameSnapshot? stopped = await stallTask;
                 return stopped is null ? SegmentOutcome.Blocked
                     : IsTrainerChallenge(stopped.Value, (HgssPointerService)state.Bot.Addresses) ? SegmentOutcome.Trainer
-                    : RunEncounterEvent.IsRepelMessage(stopped.Value, (HgssPointerService)state.Bot.Addresses) ? SegmentOutcome.RepelMessage
+                    : IsRepelMessage(stopped.Value, (HgssPointerService)state.Bot.Addresses) ? SegmentOutcome.RepelMessage
                     : SegmentOutcome.Sign;
             }
 
@@ -569,7 +569,7 @@ namespace ShinyBotHunter.Games.Hgss
             var hgss = (HgssPointerService)state.Bot.Addresses;
             GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the field after the segment",
                 s => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || IsSign(s, hgss)
-                    || s.Script == hgss.SurvivePoisoningScript || (RunEncounterEvent.IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative)
+                    || s.Script == hgss.SurvivePoisoningScript || (IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative)
                     || IsTrainerChallenge(s, hgss),
                 TimeSpan.FromSeconds(10), logger, cancellationToken);
             if (end.Screen == GameScreen.FieldFree) return SegmentOutcome.Completed;
@@ -578,7 +578,7 @@ namespace ShinyBotHunter.Games.Hgss
                 logger.LogInformation("[Navigator] Trainer challenge seen: {End}", end);
                 return SegmentOutcome.Trainer;
             }
-            if (RunEncounterEvent.IsRepelMessage(end, hgss))
+            if (IsRepelMessage(end, hgss))
             {
                 logger.LogInformation("[Navigator] Repel message seen: {End}", end);
                 return SegmentOutcome.CompletedUnderRepelMessage;
@@ -624,7 +624,7 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     if (IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses))
                         logger.LogInformation("[Navigator] Trainer challenge seen: {Ready}", ready);
-                    else if (RunEncounterEvent.IsRepelMessage(ready, (HgssPointerService)bot.Addresses))
+                    else if (IsRepelMessage(ready, (HgssPointerService)bot.Addresses))
                         logger.LogInformation("[Navigator] Repel message seen: {Ready}", ready);
                     else
                         logger.LogInformation("[Navigator] Sign seen: {Ready}", ready);

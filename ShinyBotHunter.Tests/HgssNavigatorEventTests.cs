@@ -488,7 +488,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task CloseRepel(IGameStateReader reader, List<string> presses, TimeSpan confirm)
-            => RunEncounterEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
+            => HgssNavigatorEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
                 NullLogger.Instance, CancellationToken.None);
 
         [Fact]

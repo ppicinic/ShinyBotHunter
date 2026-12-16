@@ -259,7 +259,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = new(Task.CompletedTask, new GameProfile(rs.Flavor, rs.Capabilities, [0], (_, _) => new RsPointerService(), rs.Parser,
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
-                createNavigatorEvent: rs.CreateNavigatorEvent, createStarterHuntSteps: rs.CreateStarterHuntSteps))
+                createNavigatorEvent: rs.CreateNavigatorEvent, createStarterHuntSteps: rs.CreateStarterHuntSteps, closeRepelMessage: rs.CloseRepelMessage))
             {
                 State = new ScriptedReader(Free, RepelWaiting),
                 Overworld = new RsOverworldReader(memory, new RsPointerService()),
@@ -306,7 +306,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = null!;
             bot = new(Task.CompletedTask, new GameProfile(rs.Flavor, rs.Capabilities, [0], (_, _) => addresses, rs.Parser,
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
-                createNavigatorEvent: rs.CreateNavigatorEvent, createStarterHuntSteps: rs.CreateStarterHuntSteps))
+                createNavigatorEvent: rs.CreateNavigatorEvent, createStarterHuntSteps: rs.CreateStarterHuntSteps, closeRepelMessage: rs.CloseRepelMessage))
             {
                 Overworld = new RsOverworldReader(memory, addresses),
                 Pressed = macro =>
