@@ -378,7 +378,6 @@ namespace ShinyBotHunter.Tests
             Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
         }
 
-        // The analyzer skips an ID that names nothing, so a renamed member would lift its ban silently.
         private static List<string> UnresolvedBans(IEnumerable<string> lines) => lines
             .Select(l => l.Split(';')[0])
             .Where(id => DocumentationCommentId.GetSymbolsForDeclarationId(id, Backend.Value.Compilation).IsEmpty)

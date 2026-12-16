@@ -15,8 +15,6 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Tests
 {
-    // Every property the dashboard declares on a backend shape is a name the backend sends or reads. One way only: a C# property
-    // the dashboard does not declare is not checked.
     public class ApiContractTests
     {
         private const string ApiTs = "PokemonDashboard/src/renderer/src/types/api.ts";
@@ -64,7 +62,7 @@ namespace ShinyBotHunter.Tests
             ["PickupTally"] = typeof(PickupItemsResponse),
         };
 
-        // The method of PhaseMetadataController that returns the anonymous object, and its index among the method's.
+        // The PhaseMetadataController method and the anonymous object's index among the method's.
         private static readonly Dictionary<string, (string Method, int Index)> Anonymous = new()
         {
             ["PhaseInfoResponse"] = ("GetPhaseInfo", 0),
@@ -74,8 +72,7 @@ namespace ShinyBotHunter.Tests
             ["TreeOption"] = ("GetTreesAsync", 1),
         };
 
-        // Dashboard-only shapes. ActiveSubscription and PhaseWindowRequest carry gameName, the main process's name for the wire's
-        // gameFileName.
+        // Dashboard-only. ActiveSubscription and PhaseWindowRequest carry gameName, the main process's name for gameFileName.
         private static readonly HashSet<string> NotWire =
         [
             "AppConfig", "SubscriptionState", "ActiveSubscription",
@@ -85,7 +82,6 @@ namespace ShinyBotHunter.Tests
         private static readonly Regex Open = new(@"^export interface (\w+)(?: extends (\w+))? \{");
         private static readonly Regex Member = new(@"^  (\w+)\??:");
 
-        // Each interface's members, its base's included. Nested inline blocks are indented deeper and not read.
         private static Dictionary<string, List<string>> Interfaces(string text)
         {
             var found = new Dictionary<string, (string? Base, List<string> Members)>();
