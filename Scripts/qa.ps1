@@ -12,7 +12,7 @@
 # cleaned) or while an EmuHawk, Dolphin or ShinyBotHunter runs. clean undoes a stopped run from the manifest.
 
 param(
-    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'select', 'run')][string]$Verb,
+    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('list', 'select', 'run', 'clean')][string]$Verb,
     [Parameter(Position = 1)][string[]]$Name,
     [switch]$Changed,
     [string]$Base = 'main'
@@ -265,8 +265,54 @@ function Invoke-Run {
     }
 }
 
+function Invoke-Clean {
+    if (-not (Test-Path $manifestPath)) { Write-Output 'qa clean: no manifest, nothing to clean.'; return }
+    $m = Get-Content $manifestPath -Raw | ConvertFrom-Json
+    $left = $false
+
+    if ($m.pid) {
+        $p = Get-Process -Id $m.pid -ErrorAction SilentlyContinue
+        if ($p -and $p.StartTime.Ticks -eq $m.pidStarted) { taskkill /T /F /PID $m.pid }
+        elseif ($p) { Write-Output "qa clean: id $($m.pid) is now $($p.Name), not the run's; left running."; $left = $true }
+    }
+    foreach ($p in Get-Watched) { Write-Output "qa clean: still running, left alone: $($p.Name) $($p.Id)"; $left = $true }
+
+    $romBefore = @($m.romFiles)
+    $saveBefore = @($m.saveFiles | ForEach-Object { $_.path })
+    $newRoms = @(Get-FileList @($m.romDir) | Where-Object { @($romBefore | ForEach-Object { $_.path }) -notcontains $_.path })
+    $newSaves = @(Get-FileList @($m.saveRamDirs) | Where-Object { $saveBefore -notcontains $_.path })
+    $newRuns = @(Get-RunFolders | Where-Object { @($m.runFolders) -notcontains $_ } | Sort-Object)
+    $runFolder = if ($newRuns.Count -gt 0) { Join-Path $runsDir $newRuns[-1] } else { Join-Path $runsDir ((Get-Date).ToString('yyyyMMdd-HHmmss') + '-clean') }
+    $handled = @()
+
+    # A new ROM-folder file is deleted only when it is byte for byte a file that was there before the run: a copy.
+    foreach ($f in $newRoms) {
+        $sameLength = @($romBefore | Where-Object { $_.length -eq $f.length })
+        if ($sameLength.Count -eq 0) { continue }
+        $hash = (Get-FileHash -LiteralPath $f.path -Algorithm SHA256).Hash
+        $original = $sameLength | Where-Object { (Get-FileHash -LiteralPath $_.path -Algorithm SHA256).Hash -eq $hash } | Select-Object -First 1
+        if (-not $original) { continue }
+        Write-Output "qa clean: deleting $($f.path), a copy of $($original.path)"
+        Remove-Item -LiteralPath $f.path
+        $handled += $f.path
+        $handle = [IO.Path]::GetFileNameWithoutExtension($f.path)
+        foreach ($save in @($newSaves | Where-Object { $n = Split-Path $_.path -Leaf; $n -eq "$handle.SaveRAM" -or $n -eq "$handle.SaveRAM.bak" })) {
+            New-Item -ItemType Directory -Path $runFolder -Force | Out-Null
+            Write-Output "qa clean: moving $($save.path) to $runFolder"
+            Move-Item -LiteralPath $save.path -Destination $runFolder
+            $handled += $save.path
+        }
+    }
+    foreach ($f in @($newRoms + $newSaves | Where-Object { $handled -notcontains $_.path })) { Write-Output "qa clean: new since the run started, left alone: $($f.path)"; $left = $true }
+
+    if ($left) { Write-Output "qa clean: the manifest stays: decide on the lines above, then run qa.ps1 clean again."; exit 1 }
+    Remove-Item $manifestPath
+    Write-Output 'qa clean: done.'
+}
+
 switch ($Verb) {
     'list' { Invoke-List }
     'select' { Get-Selected | ForEach-Object { Write-Output $_.name } }
     'run' { Invoke-Run }
+    'clean' { Invoke-Clean }
 }
