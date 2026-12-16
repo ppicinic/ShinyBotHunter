@@ -407,7 +407,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
         {
-            var (weekday, hour, _) = await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
+            var (weekday, hour, _) = await HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct);
             if (!endsAt((DayOfWeek)weekday, hour))
             {
                 return false;

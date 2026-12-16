@@ -775,7 +775,8 @@ namespace ShinyBotHunter.Tests
             GameProfile rs = RsProfile.Create(metadata, new MapService(new Dictionary<int, Map>()));
             return new FakeBot(Task.CompletedTask, new GameProfile(rs.Flavor, rs.Capabilities, [0], (_, _) => new RsPointerService(), rs.Parser,
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
-                createNavigatorEvent: rs.CreateNavigatorEvent, isPickupMember: rs.IsPickupMember, createPickupVisit: createPickupVisit, createStarterHuntSteps: rs.CreateStarterHuntSteps))
+                createNavigatorEvent: rs.CreateNavigatorEvent, isPickupMember: rs.IsPickupMember, createPickupVisit: createPickupVisit, createStarterHuntSteps: rs.CreateStarterHuntSteps,
+                rateInputs: rs.RateInputs))
             {
                 PartyBlocks = party,
                 ChainBlocks = chainBlocks,
@@ -894,7 +895,8 @@ namespace ShinyBotHunter.Tests
             Func<string?, int, IPointerService> addresses = flavor == GameFlavor.HGSS ? p.Addresses : (_, _) => new RsPointerService();
             return new FakeBot(Task.CompletedTask, new GameProfile(p.Flavor, p.Capabilities, [0], addresses, new PidSpeciesParser(), p.BattleParser,
                 p.CreateOverworldReader, p.Maps, p.Graph, p.Pathfinding, p.CreateStateReader, p.CreateBattleEvent, p.SaveGame,
-                createNavigatorEvent: p.CreateNavigatorEvent, isPickupMember: p.IsPickupMember, createPickupVisit: createPickupVisit, createStarterHuntSteps: p.CreateStarterHuntSteps))
+                createNavigatorEvent: p.CreateNavigatorEvent, isPickupMember: p.IsPickupMember, createPickupVisit: createPickupVisit, createStarterHuntSteps: p.CreateStarterHuntSteps,
+                rateInputs: p.RateInputs))
             {
                 PartyBlocks = [Block(TargetPid, TargetSpecies)],
                 ChainBlocks = ZeroBlocks,
@@ -1006,7 +1008,7 @@ namespace ShinyBotHunter.Tests
             GameProfile hgss = new(GameFlavor.HGSS,
                 new GameCapabilities(HasOverworldNavigation: false, HasWildEncounters: false, HasTraining: false, HasEggs: false,
                     CanReadBoxes: true, HasSoftResetStarterHunt: false, HasShinyStarterHunt: false, HasWishmakerJirachi: false),
-                [0], (_, _) => table, new RateFieldsParser(), battleParser: null);
+                [0], (_, _) => table, new RateFieldsParser(), battleParser: null, rateInputs: FakeBot.DefaultProfile().RateInputs);
             FakeBot bot = new(Task.CompletedTask, hgss) { PartyBlocks = party, State = new HgssFieldSystemStateReader(memory, table) };
             return (bot, memory);
         }

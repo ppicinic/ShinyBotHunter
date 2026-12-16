@@ -8,7 +8,6 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Games.Rs;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents.WildEncounter
@@ -419,16 +418,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             // GetPokemonState performs (72KB, ~540 decrypts) would be thrown away every time.
             var pokeState = await reader.GetPartyState(state.Bot);
             var lead = pokeState.PartyPokemon[0]!;
-            if (state.Bot.Addresses is HgssPointerService)
-            {
-                (int weekday, int hour, int? repelSteps) = await ((HgssFieldSystemStateReader)state.Bot.State).ReadClockAndRepelAsync(cancellationToken);
-                state.RatesSeen = RateInputs.Of(weekday, hour, repelSteps, pokeState);
-            }
-            else if (state.Bot.Addresses is RsPointerService rs)
-            {
-                ChainBlockResult[] repel = await state.Bot.ReadChainBlocksAsync([new(rs.RepelStepCount, [], 2)], ct: cancellationToken);
-                state.RatesSeen = RateInputs.Of(null, null, BitConverter.ToUInt16(repel[0].Bytes, 0), pokeState);
-            }
+            var (weekday, hour, repelSteps) = await state.Bot.Profile.RateInputs!(state.Bot, cancellationToken);
+            state.RatesSeen = RateInputs.Of(weekday, hour, repelSteps, pokeState);
             bool training = state.TrainType != TrainType.None;
 
             // No battle is in flight here, so a switch that aborted mid-encounter can't leak into the next one.

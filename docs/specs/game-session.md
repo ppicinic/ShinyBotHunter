@@ -122,7 +122,7 @@ A session is a class in the flavor's folder, built over one bot. It holds the ty
 
 | Question | Replaces |
 |---|---|
-| The clock and Repel steps now | `HgssPlanEvent.cs:191`, `HgssPrimoEggEvent.cs:409`; the HGSS half of the profile's `RateInputs` |
+| The clock and Repel steps now | Not a session question: answered by the bot's own reader, `HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct)`, the one cast of `bot.State` for `HgssPlanEvent`, `HgssPrimoEggEvent` and the HGSS half of the profile's `RateInputs` (T3). The roamer offset it needs is learned on the reader instance, so a session's reader would give no Repel steps on its first call (below) |
 | Is the Repel message up, and close it | `RunEncounterEvent.IsRepelMessage` and `CloseRepelMessageAsync` (HGSS), called by `HgssNavigatorEvent.cs:410, 457, 539, 608` |
 | The foe's count and block request | `PokemonStateReader.cs:179` and `HgssBattleOrchestratorEvent.cs:355`, one place |
 | The trainer ID | `BotService.ReadTrainerIdAsync` (`uint?`, 4 bytes, null when the chain does not read, as at the title screen) and `HgssPrimoEggEvent.ReadTrainerIdAsync` (`ushort`, 2 bytes, throws). Same chain, different width and failure shape, so not copies. Proposed: one `uint?` read; Primo takes the low half and throws on null (open question 3) |
@@ -154,7 +154,7 @@ Two options. The recommendation is option 1; the decision is the owner's (open q
 
 The typed table: HGSS uses the profile's one table (`HgssProfile.Table`, made `internal`). RS uses `RsPointerService.For(bot.GameCode)`, which is why `IBot` gains `GameCode`; `FakeBot`'s null gives the `Shared` table, as `FakeBot.Addresses` gives today.
 
-The session builds its own typed readers over the bot's memory, which is a second reader instance per bot. That would be harmful if a reader cached something a hunt changes, since the two instances could then disagree. None does today: the one cache in the four readers is `HgssFieldSystemStateReader.roamerSectionOffset`, the roamer section's offset past the sections' start, which the reader's own comment says is an offset because the save data moves across a soft reset. A second instance finds it once more.
+The session builds its own typed readers over the bot's memory, which is a second reader instance per bot. That would be harmful if a reader cached something a hunt changes, since the two instances could then disagree. None does today: the one cache in the four readers is `HgssFieldSystemStateReader.roamerSectionOffset`, the roamer section's offset past the sections' start, which the reader's own comment says is an offset because the save data moves across a soft reset. It is learned on the instance, and the first `ReadClockAndRepelAsync` on any instance gives no Repel steps. Only the bot's own reader (`bot.State`) has it learned, because the decision has asked before, so the clock and Repel question is answered there, not by the session's reader: a session's reader would give null Repel steps after every new session. T8 keeps that answer on `bot.State` or moves the cache, and says which.
 
 Cost of the profiles' six casts: they stay. `GameProfile.CreateOverworldReader` and `CreateStateReader` take an `IPointerService`, and typing them per flavor is a type parameter, which M2 names as the cost at which they stay. M2's target reads "0 outside the three profile files, 6 inside". Three of the six (`HgssProfile.cs:47`, `:51`, `DpptProfile.cs:32`) could close over the typed table already in scope instead of casting; the spec says not to, because the delegate would then ignore its argument and RS cannot follow.
 
@@ -335,3 +335,4 @@ Put to the owner, each with the recommendation. Closed: asked by the plan sessio
 - 2026-12-15: orchestrator's review of PR 1120: the two lists' R2 ban in T13 and its per-file limit; a single press is resent on evidence, a whole macro is sent once; the `:237` branch also presses B at the Yes/No menu; the RS starter's two checks cite the macro files; the repeat-until rows rest on the next inputs, B itself not measured; open questions 2 to 5 agreed.
 - 2026-12-15: the owner's word on the stable macros recorded as the list's evidence.
 - 2026-12-15: approved by the owner; the open questions are closed as recommended.
+- 2026-12-15: T3 (#1130): the clock and Repel question is answered by the bot's own reader, not `HgssSession`, because the roamer offset is learned per reader instance.
