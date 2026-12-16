@@ -86,15 +86,16 @@ namespace ShinyBotHunter.Games.Hgss
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
             EventState topState = state.State.Peek();
+            HgssSession session = new(state.Bot);
 
             try
             {
                 if (topState == EventState.GoToPokemonCenter)
-                    await GoToPokemonCenterAsync(state, cancellationToken);
+                    await GoToPokemonCenterAsync(state, session, cancellationToken);
                 else if (topState == EventState.HealAtPokemonCenter)
-                    await HealAtPokemonCenterAsync(state, logger, cancellationToken);
+                    await HealAtPokemonCenterAsync(state, session, logger, cancellationToken);
                 else if (topState == EventState.ReturnToStart)
-                    await ReturnToStartAsync(state, cancellationToken);
+                    await ReturnToStartAsync(state, session, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
@@ -106,7 +107,7 @@ namespace ShinyBotHunter.Games.Hgss
             return state;
         }
 
-        private async Task GoToPokemonCenterAsync(GameState state, CancellationToken cancellationToken)
+        private async Task GoToPokemonCenterAsync(GameState state, HgssSession session, CancellationToken cancellationToken)
         {
             await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
             if (state.NavigationPath is null)
@@ -130,7 +131,7 @@ namespace ShinyBotHunter.Games.Hgss
                 logger.LogInformation("[Navigator] Starting from map={MapId} ({X},{Y})", mapId, x, y);
             }
 
-            SegmentOutcome walked = await ExecuteNavigationAsync(state, cancellationToken);
+            SegmentOutcome walked = await ExecuteNavigationAsync(state, session, cancellationToken);
 
             if (walked == SegmentOutcome.Battle)
             {
@@ -158,10 +159,10 @@ namespace ShinyBotHunter.Games.Hgss
             };
         }
 
-        private static async Task HealAtPokemonCenterAsync(GameState state, ILogger logger, CancellationToken cancellationToken)
+        private static async Task HealAtPokemonCenterAsync(GameState state, HgssSession session, ILogger logger, CancellationToken cancellationToken)
         {
             logger.LogInformation("[Navigator] Healing with the script press loop");
-            var addresses = (HgssPointerService)state.Bot.Addresses;
+            var addresses = session.Addresses;
             Func<string, Task> press = Press(state.Bot, cancellationToken);
             // Retried rather than settled first: an A eaten by the last step's animation is pressed again.
             await GameStateWait.PressUntilAsync(state.Bot.State, () => press(StartNurseScriptMacro), "the nurse's script to start",
@@ -302,7 +303,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
         }
 
-        private async Task ReturnToStartAsync(GameState state, CancellationToken cancellationToken)
+        private async Task ReturnToStartAsync(GameState state, HgssSession session, CancellationToken cancellationToken)
         {
             await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
             if (state.NavigationPath is null)
@@ -336,7 +337,7 @@ namespace ShinyBotHunter.Games.Hgss
                     state.StartMapId, state.StartX, state.StartY, mapId, x, y);
             }
 
-            SegmentOutcome walked = await ExecuteNavigationAsync(state, cancellationToken);
+            SegmentOutcome walked = await ExecuteNavigationAsync(state, session, cancellationToken);
 
             if (walked == SegmentOutcome.Battle)
             {
@@ -349,7 +350,7 @@ namespace ShinyBotHunter.Games.Hgss
         }
 
         // A battle mid-segment leaves NavigationPathIndex on that segment, so its A* is recomputed on resume.
-        private async Task<SegmentOutcome> ExecuteNavigationAsync(GameState state, CancellationToken cancellationToken)
+        private async Task<SegmentOutcome> ExecuteNavigationAsync(GameState state, HgssSession session, CancellationToken cancellationToken)
         {
             // Right after a mid-route battle the first position read would otherwise be the post-battle (0,0).
             await WaitForOverworldReadyAsync(state.Bot, logger, cancellationToken);
@@ -409,7 +410,7 @@ namespace ShinyBotHunter.Games.Hgss
 
                 if (macro is not null)
                 {
-                    var outcome = await ExecuteSegmentMacroAsync(state, macro, partyAtStart, cancellationToken);
+                    var outcome = await ExecuteSegmentMacroAsync(state, session, macro, partyAtStart, cancellationToken);
                     if (outcome == SegmentOutcome.Battle)
                         return SegmentOutcome.Battle;
                     if (outcome == SegmentOutcome.Trainer)
@@ -419,14 +420,14 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     if (outcome == SegmentOutcome.PoisonEvent)
                     {
-                        await ClearPoisonScriptAsync(state, logger, cancellationToken);
+                        await ClearPoisonScriptAsync(state, session, logger, cancellationToken);
                         // The member that resolved is cured now, so a new snapshot stops it tripping the poll again.
                         partyAtStart = await ReadPartySnapshotAsync(state.Bot, cancellationToken);
                         continue;
                     }
                     if (outcome == SegmentOutcome.RepelMessage)
                     {
-                        await CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
+                        await CloseRepelMessageAsync(state.Bot, session.Addresses, ScriptStale, ScriptPressConfirm,
                             logger, cancellationToken);
                         continue;
                     }
@@ -434,7 +435,7 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         // Closed before the cap check, so a route that gives up leaves no sign open.
                         if (outcome == SegmentOutcome.Sign)
-                            await CloseSignAsync(state.Bot.State, (HgssPointerService)state.Bot.Addresses, Press(state.Bot, cancellationToken),
+                            await CloseSignAsync(state.Bot.State, session.Addresses, Press(state.Bot, cancellationToken),
                                 ScriptStale, logger, cancellationToken);
                         blockedRetries++;
                         if (blockedRetries > MaxBlockedRetries)
@@ -470,21 +471,21 @@ namespace ShinyBotHunter.Games.Hgss
 
                 if (macro is not null)
                 {
-                    var end = await WaitForSegmentEndAsync(state, partyAtStart, cancellationToken);
+                    var end = await WaitForSegmentEndAsync(state, session, partyAtStart, cancellationToken);
                     if (end == SegmentOutcome.CompletedUnderRepelMessage)
                     {
-                        await CloseRepelMessageAsync(state.Bot, (HgssPointerService)state.Bot.Addresses, ScriptStale, ScriptPressConfirm,
+                        await CloseRepelMessageAsync(state.Bot, session.Addresses, ScriptStale, ScriptPressConfirm,
                             logger, cancellationToken);
                     }
                     else if (end == SegmentOutcome.Sign)
                     {
-                        await CloseSignAsync(state.Bot.State, (HgssPointerService)state.Bot.Addresses, Press(state.Bot, cancellationToken),
+                        await CloseSignAsync(state.Bot.State, session.Addresses, Press(state.Bot, cancellationToken),
                             ScriptStale, logger, cancellationToken);
                         await RecoverFromBlockedSegmentAsync(state, "Walked under a sign", cancellationToken);
                     }
                     else if (end == SegmentOutcome.PoisonEvent)
                     {
-                        await ClearPoisonScriptAsync(state, logger, cancellationToken);
+                        await ClearPoisonScriptAsync(state, session, logger, cancellationToken);
                         partyAtStart = await ReadPartySnapshotAsync(state.Bot, cancellationToken);
                     }
                     else if (end == SegmentOutcome.Battle)
@@ -527,7 +528,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
         }
 
-        private async Task<SegmentOutcome> ExecuteSegmentMacroAsync(GameState state, string macro, PartySnapshot partyAtStart, CancellationToken cancellationToken)
+        private async Task<SegmentOutcome> ExecuteSegmentMacroAsync(GameState state, HgssSession session, string macro, PartySnapshot partyAtStart, CancellationToken cancellationToken)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
@@ -536,7 +537,7 @@ namespace ShinyBotHunter.Games.Hgss
             Task macroTask = state.Bot.WaitForMacroAsync(cancellationToken);
             Task battleTask = WaitForBattleAsync(state.Bot, cts.Token);
             Task poisonTask = WaitForPoisonEventAsync(state.Bot, partyAtStart, cts.Token);
-            Task<GameSnapshot?> stallTask = WaitForStallAsync(state.Bot, logger, cts.Token);
+            Task<GameSnapshot?> stallTask = WaitForStallAsync(state.Bot, session.Addresses, logger, cts.Token);
 
             Task first = await Task.WhenAny(macroTask, battleTask, poisonTask, stallTask);
 
@@ -554,8 +555,8 @@ namespace ShinyBotHunter.Games.Hgss
                 if (ReferenceEquals(first, poisonTask)) return SegmentOutcome.PoisonEvent;
                 GameSnapshot? stopped = await stallTask;
                 return stopped is null ? SegmentOutcome.Blocked
-                    : IsTrainerChallenge(stopped.Value, (HgssPointerService)state.Bot.Addresses) ? SegmentOutcome.Trainer
-                    : IsRepelMessage(stopped.Value, (HgssPointerService)state.Bot.Addresses) ? SegmentOutcome.RepelMessage
+                    : IsTrainerChallenge(stopped.Value, session.Addresses) ? SegmentOutcome.Trainer
+                    : IsRepelMessage(stopped.Value, session.Addresses) ? SegmentOutcome.RepelMessage
                     : SegmentOutcome.Sign;
             }
 
@@ -564,9 +565,9 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Read after any warp wait, so that wait sees the door. The macro can answer done with the Repel message (taken
         // at its wait, so the close finds it there), a battle, a sign or the poison script up: the segment ends on it.
-        private async Task<SegmentOutcome> WaitForSegmentEndAsync(GameState state, PartySnapshot partyAtStart, CancellationToken cancellationToken)
+        private async Task<SegmentOutcome> WaitForSegmentEndAsync(GameState state, HgssSession session, PartySnapshot partyAtStart, CancellationToken cancellationToken)
         {
-            var hgss = (HgssPointerService)state.Bot.Addresses;
+            var hgss = session.Addresses;
             GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the field after the segment",
                 s => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || IsSign(s, hgss)
                     || s.Script == hgss.SurvivePoisoningScript || (IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative)
@@ -604,7 +605,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         // The macro holds a direction until the coordinate reaches its target, so a block holds it forever. A script or
         // a warp is not a stall: while the screen is not FieldFree the timer is held, bounded by the overworld wait.
-        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, ILogger logger, CancellationToken cancellationToken)
+        internal static async Task<GameSnapshot?> WaitForStallAsync(IBot bot, HgssPointerService addresses, ILogger logger, CancellationToken cancellationToken)
         {
             while (true)
             {
@@ -619,12 +620,12 @@ namespace ShinyBotHunter.Games.Hgss
                     return null;
                 }
                 logger.LogInformation("[Navigator] Stall timer held: {Seen}", seen);
-                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, (HgssPointerService)bot.Addresses, logger, cancellationToken);
+                GameSnapshot ready = await WaitForFieldFreeOrSignAsync(bot.State, addresses, logger, cancellationToken);
                 if (ready.Screen != GameScreen.FieldFree)
                 {
-                    if (IsTrainerChallenge(ready, (HgssPointerService)bot.Addresses))
+                    if (IsTrainerChallenge(ready, addresses))
                         logger.LogInformation("[Navigator] Trainer challenge seen: {Ready}", ready);
-                    else if (IsRepelMessage(ready, (HgssPointerService)bot.Addresses))
+                    else if (IsRepelMessage(ready, addresses))
                         logger.LogInformation("[Navigator] Repel message seen: {Ready}", ready);
                     else
                         logger.LogInformation("[Navigator] Sign seen: {Ready}", ready);
@@ -663,9 +664,9 @@ namespace ShinyBotHunter.Games.Hgss
         }
 
         // Seeing std_survive_poisoning first means the party diff saw the real message, not a garbage read.
-        private static async Task ClearPoisonScriptAsync(GameState state, ILogger logger, CancellationToken cancellationToken)
+        private static async Task ClearPoisonScriptAsync(GameState state, HgssSession session, ILogger logger, CancellationToken cancellationToken)
         {
-            var addresses = (HgssPointerService)state.Bot.Addresses;
+            var addresses = session.Addresses;
             await GameStateWait.UntilAsync(state.Bot.State, "the survive-poisoning script",
                 s => s.Screen == GameScreen.FieldTask && s.Script == addresses.SurvivePoisoningScript, ScriptStale, logger, cancellationToken);
             await PressThroughScriptAsync(state.Bot.State, addresses, Press(state.Bot, cancellationToken), "the survive-poisoning script",
