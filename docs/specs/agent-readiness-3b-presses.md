@@ -32,9 +32,22 @@ Issue #1148 has the list, the rulings on it and the gaps; the results are in [pr
 
 Named exceptions so far: the forget-move pair, `WaitButtonOrDelay` and `WaitButtonOrDpad`, and Headbutt's A. Headbutt's B, up to 20 times, is "repeat until" in shape and goes to the owner with the Headbutt list when T13 is planned.
 
+## Rulings after the readings (plan session, 2026-12-16)
+
+1. **T11, windows.** Each site keeps at least today's confirm time, and a press is sent again only while its byte still holds the old value. A window is shortened only on ten or more observations. Fight keeps its 10-frame wait and is sent again while `ctx.sel` still reads 1. Flee stays on the "repeat until" list.
+2. **T11, the forget-move pair** stays a named exception with today's resend: 1.5 s, up to 8 attempts, the same slot each time. The reason is the hitbox table, checked on the party's moves.
+3. **T11, Headbutt's A** may use Primo's and the nurse's readings: the same talk A starts a field script. It keeps today's confirm time and is sent again only while the field is free on the same tile. Listed as "evidence from A1 and A2, not staged". Headbutt's B stays as it is until the owner has seen the Headbutt list at T13.
+4. **T13, RS starter, after the continue.** The check is the state read: the game's own `OverworldCallback2`, the field lock 0, the tile at the bag. On a miss the party count is read first. Zero: soft reset and continue again, at most three times, then stop naming what was seen. Anything else, or no read: stop, never reset.
+5. **T13, RS starter, after the starter macro.** A miss never soft resets by itself: once the ball is chosen the Pokémon exists and could be the shiny. Party count 1: go on as today, advance, read the party, then decide. Count 0: the ball was not taken, so a reset loses nothing. No read: stop.
+6. **T13 tests** cover each branch of 4 and 5 without an emulator, above all "the starter check missed, party count 1: nothing is reset before the read".
+7. **T13b** decides arrival only after the macro's reply, with one check for all directions and a bounded wait that keeps today's other endings. The Run step gets a second guard, and Spin is covered too.
+8. The egg hatch's three presses stay as they are until they are read.
+
+Plans may be written now. No coder starts until Phase 3 is on `main` and this branch stands on it.
+
 ## QA
 
-One pass on the feature tip, as for every feature. Gaps: Headbutt has no save that can be staged; Wishmaker, the Togepi egg and the older HGSS starter hunt have no scenario and are on the stable-macro list.
+One pass on the feature tip, as for every feature. `rs-starter` also runs on a Ruby copy if one can be staged, since the readings are from Sapphire. Gaps: Headbutt has no save that can be staged; Wishmaker, the Togepi egg and the older HGSS starter hunt have no scenario and are on the stable-macro list.
 
 ## Open questions
 
@@ -43,4 +56,4 @@ None. The owner's answers on the two lists and rule 16 are in the spec.
 ## Changelog
 
 - 2026-12-16: split out of the Phase 3 feature doc by the plan session's ruling; the rows are moved unchanged.
-- 2026-12-16: the readings taken, all but the egg hatch; #1024's cause observed.
+- 2026-12-16: the readings taken, all but the egg hatch; #1024's cause observed; the plan session's rulings on them added.

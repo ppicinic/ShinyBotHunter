@@ -66,6 +66,7 @@ Sapphire, a save made by `CreateNewSave`, 13 cycles of soft reset, `ContinueGame
 - At the end of the continue, 13 of 13: callback 2 `CB2_Overworld` (`0x080543C9` on Sapphire), the field lock `0x030006A4` at 0, the script context status `0x030005B0` at 2, map 0.16 at (7, 15).
 - At the end of the starter macro, 13 of 13: `inBattle` set, callback 2 `BattleMainCB2`, party count 1, lock 1.
 - Three continues were posted before the intro takes keys, to desync them. They landed in the same states, so a failed continue was never seen, and which value it would show is not known.
+- Sapphire only. Ruby has its own `OverworldCallback2` in the pointer table and was not read.
 
 ## Not read
 
