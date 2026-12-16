@@ -40,7 +40,7 @@ namespace ShinyBotHunter.Tests
         public byte[][] PartyBlocks { get; set; } = Array.Empty<byte[]>();
         public Action<string> Pressed { get; init; } = _ => { };
         public Func<Task> Flushed { get; init; } = () => Task.CompletedTask;
-        public Func<uint, int, byte[]> Memory { get; init; } = (_, length) => new byte[length];
+        public Func<uint, int, byte[]> Memory { get; set; } = (_, length) => new byte[length];
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
         public Func<Task> MacroDone { get; init; } = () => Task.CompletedTask;
 

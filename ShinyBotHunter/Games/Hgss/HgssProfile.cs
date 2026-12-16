@@ -73,6 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
                 await HgssNavigatorEvent.CloseRepelMessageAsync(bot, Table, stale, pressConfirm, logger, ct);
                 return (true, null);
             },
-            createHeadbuttEncounter: (bot, loggers) => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()));
+            createHeadbuttEncounter: (bot, loggers) => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
+            readTrainerId: HgssSession.ReadTrainerIdAsync);
     }
 }

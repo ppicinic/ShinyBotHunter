@@ -580,7 +580,7 @@ namespace ShinyBotHunter.BotControl
 
         private static async Task<uint> HeadbuttTrainerIdAsync(IBot bot, PokemonState party, ILogger logger)
         {
-            uint trainerId = await HgssSession.ReadTrainerIdAsync(bot, CancellationToken.None)
+            uint trainerId = await bot.Profile.ReadTrainerId!(bot, CancellationToken.None)
                 ?? throw new InvalidOperationException(HeadbuttTrees.TrainerIdUnreadable);
             // Checks the unobserved high half: a party Pokémon with the read visible ID is the player's own, so its full OT
             // ID (decoded by the party parser, which shiny detection relies on) must be the read ID.
@@ -981,7 +981,6 @@ namespace ShinyBotHunter.BotControl
         }
 
         internal const string StandInTheField = "Close any menu or message and stand in the field.";
-        internal const string NotTheFirstObject = "The player is not the first object on this map, which the bot watches as it turns.";
         internal const string LeadFainted = "The first Pokémon in the party has fainted.";
         internal const string ShinyLeadLine = "A shiny first Pokémon adds about 1.2 s to every battle.";
 
@@ -993,9 +992,9 @@ namespace ShinyBotHunter.BotControl
             {
                 throw new InvalidOperationException(StandInTheField);
             }
-            if (bot.Overworld is RsOverworldReader rs && await rs.GetPlayerObjectIdAsync(CancellationToken.None) != 0)
+            if (bot.Profile.WildStartRefusal is { } wildStartRefusal && await wildStartRefusal(bot, CancellationToken.None) is { } refusal)
             {
-                throw new InvalidOperationException(NotTheFirstObject);
+                throw new InvalidOperationException(refusal);
             }
             // Not ReadPartyAsync, which folds an empty party into an unreadable one; empty has its own sentence.
             PokemonState party;

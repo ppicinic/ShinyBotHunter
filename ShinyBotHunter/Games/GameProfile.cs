@@ -41,12 +41,16 @@ namespace ShinyBotHunter.Games
 
         public Func<IPointerService, string?>? TrainingRefusal { get; }
 
+        public Func<IBot, CancellationToken, Task<string?>>? WildStartRefusal { get; }
+
         public Func<PokemonData, bool>? IsPickupMember { get; }
 
         // Done with true when every Pickup member is empty-handed, false when it parked in Waiting.
         public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
 
         public Func<IBot, ILoggerFactory, IBotEvent>? CreateHeadbuttEncounter { get; }
+
+        public Func<IMemoryClient, CancellationToken, Task<uint?>>? ReadTrainerId { get; }
 
         // (milestone, time of day or for headbutt the tree kind, Repel level or null, lead ability, lead level,
         // lead is egg) to the milestone's species shares and survive share.
@@ -94,7 +98,9 @@ namespace ShinyBotHunter.Games
             Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? rateInputs = null,
             Func<GameSnapshot, bool>? isRepelMessage = null,
             Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? closeRepelMessage = null,
-            Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null)
+            Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null,
+            Func<IBot, CancellationToken, Task<string?>>? wildStartRefusal = null,
+            Func<IMemoryClient, CancellationToken, Task<uint?>>? readTrainerId = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -187,6 +193,8 @@ namespace ShinyBotHunter.Games
             IsRepelMessage = isRepelMessage;
             CloseRepelMessage = closeRepelMessage;
             CreateHeadbuttEncounter = createHeadbuttEncounter;
+            WildStartRefusal = wildStartRefusal;
+            ReadTrainerId = readTrainerId;
         }
     }
 }
