@@ -188,7 +188,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(GameState state, CancellationToken ct)
         {
-            var (weekday, hour, _) = await HgssFieldSystemStateReader.ReadClockAndRepelAsync(state.Bot, ct);
+            var (weekday, hour, _) = await new HgssSession(state.Bot).ReadClockAndRepelAsync(ct);
             return ((DayOfWeek)weekday, hour);
         }
 
