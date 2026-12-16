@@ -125,7 +125,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         public async Task ProcessLevelUp(GameState state, CancellationToken ct)
         {
-            var newState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var newState = await new HgssSession(state.Bot).GetPokemonBattleState(logger, ct: ct);
             logger.LogInformation("[LevelUp] fresh read: {Fresh}, prev party={PrevParty}", newState is null ? "null" : $"party={newState.PartyPokemon.Count}", state.BattleState!.PartyPokemon.Count);
             var levelUp = GetLevelUp(state.BattleState!, newState);
             state.BattleState = newState;
@@ -150,11 +150,12 @@ namespace ShinyBotHunter.Games.Hgss
         {
             // Reads are safe in the battle's learn flow, unlike the evolution flow. pokemon is the object in
             // state.BattleState.PartyPokemon, so EvolutionInit sees what ApplyLearnedMove records on it.
+            HgssSession session = new(state.Bot);
             foreach(var newMove in newMoves)
             {
                 // In battle the game works on the battle copy of the party; the field party is not synced until the
                 // battle ends, so reading it here returns pre-battle data.
-                var freshState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+                var freshState = await session.GetPokemonBattleState(logger, ct: ct);
                 if (freshState is not null)
                 {
                     state.BattleState = freshState;
@@ -202,7 +203,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             // Read once the learns are done: the replace path waited out its messages, and a free slot is written at
             // getter 15. Ids, not names: an empty slot has no move metadata.
-            var learned = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var learned = await session.GetPokemonBattleState(logger, ct: ct);
             if (learned is not null)
             {
                 PokemonData read = learned.PartyPokemon.First(x => x.PID == pokemon.PID);

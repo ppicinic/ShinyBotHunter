@@ -83,7 +83,7 @@ namespace ShinyBotHunter.Tests
             memory.Place(0x02110004, BitConverter.GetBytes(0x02120000u));
             memory.Place(0x02120018, BitConverter.GetBytes(0x02130000u));
 
-            await HgssFieldSystemStateReader.GetPokemonBattleState(memory, Profile, Addresses, NullLogger.Instance);
+            await HgssSession.GetPokemonBattleState(memory, Profile, Addresses, NullLogger.Instance);
 
             var read = Assert.Single(memory.ChainReads);
             Assert.Equal(0, read.RetryFrames);
@@ -105,7 +105,7 @@ namespace ShinyBotHunter.Tests
             FakeMemoryClient memory = new(partySize: 1);
             RecordingLogger<PokemonStateReaderTests> logger = new();
 
-            var state = await HgssFieldSystemStateReader.GetPokemonBattleState(memory, Profile, Addresses, logger);
+            var state = await HgssSession.GetPokemonBattleState(memory, Profile, Addresses, logger);
 
             Assert.Null(state);
             var warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
