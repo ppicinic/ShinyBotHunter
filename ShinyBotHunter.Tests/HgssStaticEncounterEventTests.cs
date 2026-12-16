@@ -600,7 +600,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free), 16, 15, Direction.Down);
             StaticEncounterConfig config = Config();
 
-            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, config, (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
+            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, new HgssSession(bot), config, (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
                 Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("After the soft reset the player is at tile (16, 15) facing down, not (16, 14) facing up, where the walk was made from.", stop);
@@ -636,7 +636,7 @@ namespace ShinyBotHunter.Tests
             List<(string Macro, GameSnapshot At)> presses = [];
             FakeBot bot = ResettingBot(reader, presses);
 
-            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
+            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, new HgssSession(bot), Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
                 Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
@@ -656,7 +656,7 @@ namespace ShinyBotHunter.Tests
                 return pressesAtRead.Count < 3 ? Intro(0) : IntroTakesKeys;
             });
 
-            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
+            string? stop = await HgssStaticEncounterEvent.ResetAsync(bot, new HgssSession(bot), Config(), (16, 14, Direction.Up), () => Task.FromResult<string?>(null),
                 Long, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(stop);
@@ -672,7 +672,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = ResettingBot(reader, presses);
             int checks = 0;
 
-            var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.ResetAsync(bot, Table, Config(), (16, 14, Direction.Up),
+            var ex = await Assert.ThrowsAsync<GameStateTimeoutException>(() => HgssStaticEncounterEvent.ResetAsync(bot, new HgssSession(bot), Config(), (16, 14, Direction.Up),
                 () => { checks++; return Task.FromResult<string?>(null); }, Stale, NullLogger.Instance, CancellationToken.None));
 
             Assert.StartsWith("Waited for the soft reset to leave the summary; the game state stayed", ex.Message);
