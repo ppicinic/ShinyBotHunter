@@ -1017,14 +1017,21 @@ namespace ShinyBotHunter.Tests
         public async Task Decide_Hgss_KeepsTheRateInputsFromOneRequest()
         {
             (FakeBot bot, FakeMemoryClient memory) = HgssDecisionBot([12, 20, 51, 0]);
+            HgssPointerService table = new();
+            const uint fs = 0x02100000, saveData = 0x02200000, roamerOffset = 0x68A4;
+            memory.Place(table.Anchor, BitConverter.GetBytes(fs));
+            memory.Place(fs + (uint)table.SaveDataOffset, BitConverter.GetBytes(saveData));
+            memory.Place(saveData + (uint)table.SaveSectionTableOffset, BitConverter.GetBytes(21u));
+            memory.Place(saveData + (uint)table.SaveSectionTableOffset + 0x08, BitConverter.GetBytes(roamerOffset));
+            memory.Place(saveData + 0x10 + roamerOffset + 0x65, [150]);
             GameState state = StateFor(bot, new ShinyTarget(), EventState.DecideOverworldAction);
 
             await DecideAsync(state);
             await DecideAsync(state);
 
-            Assert.Equal(new RateInputs(3, 21, null, null, 51, 12, false), state.RatesSeen);
-            Assert.Equal(2, memory.ChainReads.Count);
-            Assert.All(memory.ChainReads, read => Assert.Equal(2, read.Blocks.Count));
+            Assert.Equal(new RateInputs(3, 21, 150, 12, 51, 12, false), state.RatesSeen);
+            Assert.Equal(3, memory.ChainReads.Count);
+            Assert.Equal(2, memory.ChainReads[2].Blocks.Count);
             Assert.Equal(2, bot.PartyReads);
             Assert.Equal([EventState.Encountering], state.State);
         }

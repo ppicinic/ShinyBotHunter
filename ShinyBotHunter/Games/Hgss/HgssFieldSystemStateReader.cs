@@ -94,9 +94,6 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Its own request: the snapshot's is at ApiHawk's 16 blocks. Until the roamer offset is known the second block
         // is the section table, and the call that learns the offset reads the steps in one more request.
-        internal static Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(IBot bot, CancellationToken ct)
-            => ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
-
         public async Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(CancellationToken ct)
         {
             HgssPointerService a = addresses;

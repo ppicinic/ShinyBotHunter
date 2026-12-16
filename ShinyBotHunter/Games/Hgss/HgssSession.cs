@@ -9,6 +9,10 @@ namespace ShinyBotHunter.Games.Hgss
 
         public HgssPointerService Addresses => Table;
 
+        private readonly HgssFieldSystemStateReader reader = new(bot, Table);
+
+        public Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(CancellationToken ct) => reader.ReadClockAndRepelAsync(ct);
+
         private const int BattlePokemonBlockSize = 108;
 
         private static int MillisecondsToFrames(int milliseconds)
