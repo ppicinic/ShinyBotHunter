@@ -15,7 +15,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { launchDashboard, rest, runDir, shotAll, sleep, step, stopBackend, windowByTitle } from './driver'
+import { dropStaged, launchDashboard, recordStaged, rest, runDir, shotAll, sleep, step, stopBackend, windowByTitle } from './driver'
 import {
   assertLocalStores, cardWindow, clockConfig, launchHgss, stageCopy, startWild as startHgss, subscribe, teardown, WILD, windowInfo
 } from './milestones'
@@ -44,6 +44,9 @@ type Subscriptions = {
   recentEncounterCount: number
   recentWindows?: unknown[]
 }
+const RECENT_LINE = ['named', 'subscriptions.json', 'recentWindows back to []']
+const layoutLine = ({ file, before }: { file: string; before: Buffer | null }): string[] =>
+  ['named', 'window-layout.json', before ? `${file} back from ${path.join(runDir, 'window-layout.before.json')}` : `${file}, absent before the run`]
 const readSubscriptions = (): Subscriptions | null => (fs.existsSync(SUBSCRIPTIONS) ? JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) : null)
 
 type Entry = { number: number; pokemon: Record<string, any> }
@@ -220,6 +223,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     layout = { file: layoutFile, before: fs.existsSync(layoutFile) ? fs.readFileSync(layoutFile) : null }
     if (layout.before) fs.writeFileSync(path.join(runDir, 'window-layout.before.json'), layout.before)
     step(`${layoutFile} ${layout.before ? 'kept as window-layout.before.json' : 'absent'} before anything moves`)
+    recordStaged(...layoutLine(layout))
+    recordStaged(...RECENT_LINE)
     // The bot pushes a game set's encounters to a counts window's group only, so each set gets one while it hunts.
     for (const set of [HGSS, RS]) {
       expect((await subscribe({ game: set.game, phase: set.phase, gameName: set.handle })).status, `subscribe ${set.game} ${set.phase} for ${set.handle}`).toBe(200)
@@ -414,6 +419,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
             step(`teardown: the bot did not take [] (${(e as Error).message}); recentWindows [] written into subscriptions.json`)
           }
         }
+        dropStaged(...RECENT_LINE)
       } finally {
         try {
           keepAndRestore(RS.handle)
@@ -422,7 +428,10 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
           if (!layout) step('window-layout.json not read at start, so not restored')
           else if (layout.before) fs.writeFileSync(layout.file, layout.before)
           else fs.rmSync(layout.file, { force: true })
-          if (layout) step(`${layout.file} ${layout.before ? 'restored byte for byte' : 'deleted, as it was absent at start'}`)
+          if (layout) {
+            dropStaged(...layoutLine(layout))
+            step(`${layout.file} ${layout.before ? 'restored byte for byte' : 'deleted, as it was absent at start'}`)
+          }
         }
       }
     }

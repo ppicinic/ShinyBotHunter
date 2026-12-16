@@ -1,8 +1,9 @@
 // hgss-wild-catch-resume (#955): docs/specs/qa-automation.md has its row; the gates are reading 3b of docs/research/static-encounter-milestones.md.
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, dashboardState, mongo, psql, readMemory, readU16, readU32, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
+import { backendEntries, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, config, launchHgss, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
@@ -22,11 +23,15 @@ const CASES = {
 const { handle: HANDLE, rom: ROM, save: SAVE, milestone: NAME, location: LOCATION } = CASES[which]
 const CHEAT_SOURCE = path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'hgss-usa-rev0', 'wild-shiny.cht')
 const CHEAT_TARGET = path.join(path.dirname(path.dirname(saveOf(HANDLE))), 'Cheats', `${HANDLE}.cht`)
+const CHEAT = fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n')
+const CHEAT_LINE = ['file', CHEAT_TARGET, createHash('sha256').update(CHEAT).digest('hex')]
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 const FOE = /(\S+), isShiny: (True|False)\s*$/
 const OWN_CAUGHT = `{ GameFileName: ${JSON.stringify(HANDLE)} }`
 const OWN_ROWS = `FROM encounters WHERE "GameFileName" = '${HANDLE}'`
+const CAUGHT_LINE = ['named', 'mongo', `CaughtPokemon ${OWN_CAUGHT}`]
+const ROWS_LINE = ['named', 'postgres', OWN_ROWS]
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 
 const ANCHOR = 0x021d4158
@@ -208,10 +213,13 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
     ...(Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS}`)[0]) > 0 ? [`encounters rows of ${HANDLE}`] : [])
   ]
   if (leftovers.length > 0) throw new Error(`refusing to start; remove these by hand first: ${leftovers.join('; ')}`)
+  recordStaged(...CAUGHT_LINE)
+  recordStaged(...ROWS_LINE)
   try {
     stageCopy(HANDLE, { rom: ROM, save: SAVE })
     const pristine = liveCopy(saveOf(HANDLE) + '.bak')
-    fs.writeFileSync(CHEAT_TARGET, fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
+    recordStaged(...CHEAT_LINE)
+    fs.writeFileSync(CHEAT_TARGET, CHEAT)
     step(`cheat copied to ${CHEAT_TARGET}`)
     const admin = await startFrame(frame)
     expect((await putMilestone({ game: 'HGSS', name: NAME, location: LOCATION, gameFiles: [HANDLE], archived: false })).status, `${NAME} saved`).toBe(200)
@@ -290,8 +298,11 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
   } finally {
     await teardown(frame, () => {
       fs.rmSync(CHEAT_TARGET, { force: true })
+      dropStaged(...CHEAT_LINE)
       const docs = mongo(`db.CaughtPokemon.deleteMany(${OWN_CAUGHT}).deletedCount`)
+      dropStaged(...CAUGHT_LINE)
       const rows = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1) SELECT count(*) FROM d`)[0]
+      dropStaged(...ROWS_LINE)
       step(`cleanup: cheat removed, ${docs} CaughtPokemon documents and ${rows} encounters rows of ${HANDLE} deleted`)
     })
     const left = [
