@@ -115,14 +115,11 @@ export interface PokemonData {
   move2: number
   move3: number
   move4: number
-  ivs: number
   nickname: string
   otName: string
   nature: number
-  abilitySlot: number
   level: number
   hp: number
-  maxHp: number
   attack: number
   defense: number
   speed: number

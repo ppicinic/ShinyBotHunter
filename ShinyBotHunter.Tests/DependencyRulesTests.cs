@@ -378,6 +378,26 @@ namespace ShinyBotHunter.Tests
             Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
         }
 
+        private static List<string> UnresolvedBans(IEnumerable<string> lines) => lines
+            .Select(l => l.Split(';')[0])
+            .Where(id => DocumentationCommentId.GetSymbolsForDeclarationId(id, Backend.Value.Compilation).IsEmpty)
+            .ToList();
+
+        [Fact]
+        public void BannedSymbols_AllResolve()
+        {
+            var unresolved = UnresolvedBans(File.ReadAllLines(Path.Combine(RepoPaths.AppProject, "BannedSymbols.txt")));
+            Assert.True(unresolved.Count == 0, "These IDs in ShinyBotHunter/BannedSymbols.txt name no symbol in the backend, so nothing is banned by them. "
+                + "Point each at the member's current name and parameter types:\n" + string.Join("\n", unresolved));
+        }
+
+        [Fact]
+        public void BannedSymbols_RenamedMember_IsUnresolved()
+        {
+            Assert.Equal(["M:ShinyBotHunter.Games.Bot.Tapp(System.String)"],
+                UnresolvedBans(["M:ShinyBotHunter.Games.Bot.Tap(System.String);R2", "M:ShinyBotHunter.Games.Bot.Tapp(System.String);R2"]));
+        }
+
         [Theory]
         [InlineData("R9")]
         [InlineData("R10")]

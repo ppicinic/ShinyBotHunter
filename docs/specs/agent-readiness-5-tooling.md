@@ -46,3 +46,4 @@ None.
 ## Changelog
 
 - 2026-12-16: first version, from the plan's table and the plan session's rulings.
+- 2026-12-16: S1 (#1162). `BannedSymbols_AllResolve` covers V1 and `ApiContractTests` covers V2 for `api.ts` and `shared/windowContracts.ts`. The three `PokemonData` members the backend never sent (`ivs`, `abilitySlot`, `maxHp`) are deleted from `api.ts`.
