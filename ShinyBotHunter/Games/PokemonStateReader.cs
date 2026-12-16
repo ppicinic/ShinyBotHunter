@@ -1,25 +1,15 @@
 ﻿using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games
 {
     public class PokemonStateReader
     {
-        // The in-battle mirror of a pokemon, a different and shorter structure.
-        private const int BattlePokemonBlockSize = 108;
-
-        private const int MaxPartySize = 6;
+        internal const int MaxPartySize = 6;
 
         // How long the emulator keeps retrying a party read before giving up. At 60fps this is about
         // two seconds, comfortably inside the memory server's 5s handler timeout.
         private const int DefaultPartyRetryFrames = 120;
-
-        private static int MillisecondsToFrames(int milliseconds)
-        {
-            int frames = milliseconds * 60 / 1000;
-            return frames < 1 ? 1 : frames;
-        }
 
         internal static bool IsPartyReadFailure(Exception ex) => ex is HttpRequestException or IOException or TaskCanceledException or PartyReadUnavailableException;
 
@@ -49,7 +39,7 @@ namespace ShinyBotHunter.Games
 
         // The emulator checked what the parser reports as IsCorrupt, so a failure means the two disagree, likely the
         // validator's crypto copy drifting from the parser's; surfaced, not retried.
-        private PokemonData ParseValidated(byte[] block, string what, GameProfile profile)
+        internal static PokemonData ParseValidated(byte[] block, string what, GameProfile profile)
         {
             var pokemon = profile.Parser.Parse(block);
             if (pokemon is null || pokemon.IsCorrupt)
@@ -139,76 +129,6 @@ namespace ShinyBotHunter.Games
             // Every box slot is now either parsed or confirmed empty, so box-inclusive queries are safe.
             state.BoxesLoaded = true;
             return state;
-        }
-
-        public Task<PokemonBattleState?> GetPokemonBattleState(IBot bot, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
-            => GetPokemonBattleState(bot, bot.Profile, bot.Addresses, logger, timeoutMs, ct);
-
-        public async Task<PokemonBattleState?> GetPokemonBattleState(IMemoryClient bot, GameProfile profile, IPointerService addresses, ILogger logger, int timeoutMs = 1000, CancellationToken ct = default)
-        {
-            IPokemonParser parser = profile.Parser;
-            IBattlePokemonParser battleParser = profile.BattleParser ?? throw new InvalidOperationException($"{profile.Flavor} has no battle parser.");
-            int PokemonBlockSize = addresses.PartyPokemonSize;
-            List<PokemonData> partyPokemon = new List<PokemonData>();
-            byte[][] battleBlocks;
-            try
-            {
-                battleBlocks = await bot.ReadValidatedPartyAsync(
-                    anchorAddress: addresses.Anchor,
-                    countOffset: addresses.PartySize,
-                    slotsOffset: (int)addresses.BattlePartyPokemon,
-                    slotSize: PokemonBlockSize,
-                    slotStride: PokemonBlockSize,
-                    maxSlots: MaxPartySize,
-                    maxRetryFrames: MillisecondsToFrames(timeoutMs),
-                    ct: ct);
-            }
-            catch (PartyReadUnavailableException ex)
-            {
-                // Populated only in battle, so an unreadable battle party is expected, not a fault: the caller polls.
-                logger.LogWarning(ex, "[PokemonStateReader] Battle party unavailable.");
-                return null;
-            }
-            foreach (var block in battleBlocks)
-            {
-                partyPokemon.Add(ParseValidated(block, $"battle party slot {partyPokemon.Count + 1}", profile));
-            }
-
-            // The foe count and foe block from app.setup (BattleSetup), anchor -> sub0 -> app -> setup, in one request.
-            // An enemy block that is not Ok (the app gone or mid-write) is a corrupt read.
-            var hgss = (HgssPointerService)addresses;
-            ChainBlockRequest[] foeBlocks =
-            [
-                new(addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)addresses.EnemyCount], 1),
-                new(addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)addresses.Enemy], PokemonBlockSize),
-            ];
-            var (foeRead, foe) = await GameStateWait.TryUntilAsync(async () =>
-            {
-                ChainBlockResult block = (await bot.ReadChainBlocksAsync(foeBlocks, ct: ct))[1];
-                return (Pokemon: block.Status == ChainBlockStatus.Ok ? parser.Parse(block.Bytes) : null, Block: block);
-            }, f => f.Pokemon is not null && !f.Pokemon.IsCorrupt, null, null, ct,
-                deadline: TimeSpan.FromSeconds(2), interval: TimeSpan.FromMilliseconds(100));
-            if (!foeRead)
-            {
-                string seen = foe.Block.Status != ChainBlockStatus.Ok ? $"{foe.Block.Status} at hop {foe.Block.Hop}"
-                    : foe.Pokemon is null ? "no Pokemon" : "parsed as corrupt";
-                logger.LogWarning("[PokemonStateReader] Foe block unreadable for 2 s: {Seen}; no battle state.", seen);
-                return null;
-            }
-            PokemonData enemyPokemon = foe.Pokemon!;
-            var battleEnemyPokemonData = await bot.ReadBytesViaPointerAsync(addresses.Anchor, BattlePokemonBlockSize, ct, (int)addresses.BattleEnemyPokemon);
-            var battlePokemonData = await bot.ReadBytesViaPointerAsync(addresses.Anchor, BattlePokemonBlockSize, ct, (int)addresses.BattlePokemon);
-            var activePokemon = battleParser.ParseBattlePokemon(battlePokemonData, partyPokemon);
-            if(activePokemon is null)
-            {
-                return null;
-            }
-            return new PokemonBattleState()
-            {
-                PartyPokemon = partyPokemon,
-                EnemyPokemon = battleParser.ParseBattlePokemon(battleEnemyPokemonData, enemyPokemon),
-                ActivePokemon = activePokemon
-            };
         }
     }
 }

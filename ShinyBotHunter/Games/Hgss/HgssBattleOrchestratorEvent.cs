@@ -26,7 +26,6 @@ namespace ShinyBotHunter.Games.Hgss
         private PokemonPersistenceService persistenceService;
         private PokemonMetadataService metadataService;
         private ApplicationSettings appSettings;
-        private PokemonStateReader reader;
         private SmogonDamageService damageService;
         private ShinyAlertService shinyAlertService;
         private readonly LevelUpFlow levelUpFlow;
@@ -54,7 +53,6 @@ namespace ShinyBotHunter.Games.Hgss
         {
             this.persistenceService = persistenceService;
             this.appSettings = appSettings.Value;
-            this.reader = reader;
             this.metadataService = metadataService;
             this.damageService = damageService;
             this.shinyAlertService = shinyAlertService;
@@ -169,7 +167,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 menuSince = Stopwatch.StartNew();
             }
-            var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var battleState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
             if (end.Screen == GameScreen.BattleMenu)
             {
                 if (battleState is null)
@@ -336,7 +334,7 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     return SwitchOutcome.BattleOver;
                 }
-                var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+                var battleState = await HgssFieldSystemStateReader.GetPokemonBattleState(state.Bot, logger, ct: ct);
                 if (battleState is not null && battleState.ActivePokemon.PID == expectedPid)
                 {
                     state.BattleState = battleState;
@@ -353,11 +351,7 @@ namespace ShinyBotHunter.Games.Hgss
             // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
             // app yet, or mid-write) is polled like a zero count.
             var hgss = (HgssPointerService)bot.Addresses;
-            ChainBlockRequest[] foeBlocks =
-            [
-                new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.EnemyCount], 1),
-                new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.Enemy], bot.Addresses.PartyPokemonSize),
-            ];
+            ChainBlockRequest[] foeBlocks = HgssFieldSystemStateReader.FoeBlocks(hgss);
             await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
                 f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
             var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
@@ -380,7 +374,7 @@ namespace ShinyBotHunter.Games.Hgss
             try
             {
                 await bot.WaitForMacroAsync(ct);
-                state.BattleState = await reader.GetPokemonBattleState(bot, logger, ct: ct);
+                state.BattleState = await HgssFieldSystemStateReader.GetPokemonBattleState(bot, logger, ct: ct);
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
                 // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;
