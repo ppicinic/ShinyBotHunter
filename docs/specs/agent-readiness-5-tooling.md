@@ -49,3 +49,4 @@ None.
 - 2026-12-16: first version, from the plan's table and the plan session's rulings.
 - 2026-12-16: S1 (#1162). `BannedSymbols_AllResolve` covers V1 and `ApiContractTests` covers V2 for `api.ts` and `shared/windowContracts.ts`. The three `PokemonData` members the backend never sent (`ivs`, `abilitySlot`, `maxHp`) are deleted from `api.ts`.
 - 2026-12-16: S2b added (#1166), found while S2 was planned.
+- 2026-12-16: S2 (#1164). `Scripts/qa.ps1` with `list`, `select`, `run` and `clean`; the README in `ShinyBotHunter.Qa/dashboard/`; `ci-local` runs `qa.ps1 list` as its thirteenth step. `qa-automation.md` points at the script instead of its console section, area map and run block.

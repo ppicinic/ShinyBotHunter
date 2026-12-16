@@ -1,0 +1,40 @@
+# QA scenarios
+
+Playwright specs that drive the real backend, dashboard and emulators. What each scenario checks is in [docs/specs/qa-automation.md](../../docs/specs/qa-automation.md). `Scripts/qa.ps1` lists, selects and runs them.
+
+## Before the first run
+
+Once per machine:
+
+- `npm ci` in this folder, then `npx playwright install ffmpeg` (Playwright's own ffmpeg, for its videos).
+- The backend's user secrets: local Mongo and Postgres (a spec refuses any other address before its first write), `ROMBaseDirectory` and `BizHawkBaseDirectory`. `qa.ps1 run` and the specs read the two folders from the secrets, then `ShinyBotHunter/appsettings.json`.
+- The QA games in a `qa` folder inside the ROM folder. `run` copies them into the ROM folder before a set and removes them after it, each only while it is still the same file; a file that is already there is left alone.
+- The pristine saves in `../shinybothunterqasaves/`, beside the main checkout. A scenario's note in `qa.ps1 list` names a save it needs beyond the usual ones.
+
+## The four verbs
+
+From the repo root:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 list
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 select [-Base main]
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 run <name>[,<name>...]
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 run -Changed [-Base main]
+powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\qa.ps1 clean
+```
+
+- `list` prints every scenario with its areas and note. A scenario is a spec on its defaults (`hgss-headbutt`) or a variant (`rs-train-learn:slot1`), which sets the spec's `QA_*` variables. It fails on a spec with no area, a variant naming a missing spec, or an area path that matches no tracked file. `ci-local` runs it.
+- `select` prints the scenarios whose areas hold a file changed against `-Base` (`main` by default), committed or not. A change outside every area, such as docs or scripts, selects nothing.
+- `run` runs the named scenarios, or the selected ones with `-Changed`, one at a time with `npx playwright test <spec>.spec.ts`. A failed scenario does not stop the set. Each one appends a line to `qa-runs/qa.log`: time, name, exit code, minutes, its run folder and any leftovers.
+- `clean` undoes a stopped run from `qa-runs/qa-manifest.json` (see below).
+
+`list` and `select` start nothing but `git` and read no secret. The video of a run is still a separate step: `compose-run-video.ps1`, as the spec doc says.
+
+## Safety rules
+
+- **No match.** Before every scenario `run` waits while League of Legends runs, checking every 60 s.
+- **One scenario at a time.** Before every scenario `run` refuses while an EmuHawk, Dolphin or ShinyBotHunter process runs, naming their ids, and while `qa-runs/qa-manifest.json` exists.
+- **The emulator only on the owner's word.** `run` opens emulators and the backend. An agent runs it only when the owner has said so in that session.
+- **`clean` after a stop.** `run` writes the manifest before each scenario: the scenario, its variables, the process id it started and the files in the ROM folder and the BizHawk `SaveRAM` folders. It deletes the manifest when the scenario ends with nothing left over; a leftover process or ROM-folder file keeps it and stops the set. `clean` then stops the recorded process tree by its id only, never by name, and names any EmuHawk, Dolphin or ShinyBotHunter still running without stopping it. It deletes a new ROM-folder file only when it is byte for byte a file that was there before the run, printing both, and moves that copy's new `SaveRAM` and `.bak` into the run folder. It prints every other new file and touches none of them. The manifest goes only when nothing is left to decide.
+
+**Until S2b ([#1166](https://github.com/ppicinic/ShinyBotHunter/issues/1166)):** the specs themselves still close every EmuHawk and Dolphin by name, yours included, and Mongo and Postgres rows a stopped run made are not in the manifest. Close your own emulators before a run.
