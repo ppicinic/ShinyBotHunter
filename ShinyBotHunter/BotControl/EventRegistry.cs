@@ -2,10 +2,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.BotEvents.WildEncounter;
-using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.BotControl
@@ -17,10 +18,10 @@ namespace ShinyBotHunter.BotControl
         [
             new("Launch Bot",
                 new EventArgumentOptions { Name = "Launch Bot", RequiredParameters = ["GameName"], OptionalParameters = ["SoundOn"] },
-                null, OwnsEmulators: true, (s, args, pos) => s.StartLaunchBotAsync(args, pos)),
+                null, OwnsEmulators: true, null),
             new("Launch Bot + Continue",
                 new EventArgumentOptions { Name = "Launch Bot + Continue", RequiredParameters = ["GameName"], OptionalParameters = ["SoundOn"] },
-                null, OwnsEmulators: true, (s, args, pos) => s.StartLaunchBotAndContinueAsync(args, pos)),
+                null, OwnsEmulators: true, null),
             new("Shiny Starter Hunt",
                 new EventArgumentOptions
                 {
@@ -58,46 +59,46 @@ namespace ShinyBotHunter.BotControl
                     },
                 },
                 (nameof(GameCapabilities.HasSoftResetStarterHunt), c => c.HasSoftResetStarterHunt), OwnsEmulators: true,
-                (s, args, pos) => s.StartShinyStarterHuntAsync(args, pos)),
+                MultiStarterHuntEvent.StartShinyStarterHuntAsync),
             // Off the menu (the action above reaches it in HGSS mode); kept for direct API calls and saved scripts.
             new("HGSS Shiny Starter Hunt",
                 new EventArgumentOptions { Name = "HGSS Shiny Starter Hunt" },
                 (nameof(GameCapabilities.HasShinyStarterHunt), c => c.HasShinyStarterHunt), OwnsEmulators: true,
-                (s, _, pos) => s.StartHgssStarterHunt(pos)),
+                MultiShinyHunterEvent.StartHgssStarterHuntAsync),
             new("Wishmaker Jirachi Hunt",
                 new EventArgumentOptions
                 {
                     Name = "Wishmaker Jirachi Hunt",
                     RequiredParameters = ["GameName", "PhaseName"],
-                    GameFilter = new() { Flavor = GameFlavor.RS, TestedOnly = true },
+                    GameFilter = WishmakerJirachiEvent.Roms,
                 },
                 (nameof(GameCapabilities.HasWishmakerJirachi), c => c.HasWishmakerJirachi), OwnsEmulators: true,
-                (s, args, pos) => s.StartWishmakerJirachiAsync(args, pos)),
+                WishmakerJirachiEvent.StartWishmakerJirachiAsync),
             new("Wild Encounter",
                 EncounterParameters("Wild Encounter"),
                 (nameof(GameCapabilities.HasWildEncounters), c => c.HasWildEncounters), OwnsEmulators: false,
-                (s, args, pos) => s.StartAsync(WildStart.StartWildEncounter, args, pos)),
+                WildStart.StartWildEncounter),
             new("Chained Encounter",
                 new EventArgumentOptions() { Name = "Chained Encounter", LegParameters = EncounterParameters("Leg") },
                 (nameof(GameCapabilities.HasChainedEncounter), c => c.HasChainedEncounter), OwnsEmulators: false,
-                (s, args, pos) => s.StartAsync(WildStart.StartChainedEncounter, args, pos)),
+                WildStart.StartChainedEncounter),
             new("HGSS Togepi Egg",
                 new EventArgumentOptions() { Name = "HGSS Togepi Egg", RequiredParameters = ["PhaseName"] },
                 (nameof(GameCapabilities.HasEggs), c => c.HasEggs), OwnsEmulators: false,
-                (s, args, pos) => s.StartAsync(HgssTogepiEggEvent.StartTogepiEggAsync, args, pos)),
+                HgssTogepiEggEvent.StartTogepiEggAsync),
             // The choices are the game data's static locations, filled per listing by BotService.
             new("Static Encounter",
                 new EventArgumentOptions() { Name = "Static Encounter", RequiredParameters = ["PhaseName", "StaticEncounter"] },
                 (nameof(GameCapabilities.HasStaticEncounter), c => c.HasStaticEncounter), OwnsEmulators: false,
-                (s, args, pos) => s.StartAsync(HgssStaticEncounterEvent.StartStaticEncounterAsync, args, pos)),
+                HgssStaticEncounterEvent.StartStaticEncounterAsync),
             // A saved plan by name; its choices are the game's saved plans, filled per listing by BotService.
             new("Plan",
                 new EventArgumentOptions() { Name = "Plan", RequiredParameters = ["HuntPlan"] },
                 (nameof(GameCapabilities.HasHuntPlans), c => c.HasHuntPlans), OwnsEmulators: false,
-                (s, args, pos) => s.StartAsync(HgssPlanEvent.StartPlanAsync, args, pos)),
+                HgssPlanEvent.StartPlanAsync),
             new("Resume",
                 new EventArgumentOptions() { Name = "Resume" },
-                null, OwnsEmulators: false, (s, args, pos) => s.ResumeAsync(args, pos)),
+                null, OwnsEmulators: false, null),
         ];
 
         public static EventRegistration Get(string name)

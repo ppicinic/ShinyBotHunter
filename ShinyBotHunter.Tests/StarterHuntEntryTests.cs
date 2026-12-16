@@ -272,7 +272,7 @@ namespace ShinyBotHunter.Tests
                 var roms = new RomInfoService(settings, NullLogger<RomInfoService>.Instance);
                 await roms.InitAsync();
                 var profiles = new GameProfiles(RsProfile.Create(Metadata, new MapService(new Dictionary<int, Map>())), DpptProfile.CreateDp(Metadata), DpptProfile.CreatePt(Metadata));
-                IServiceProvider provider = new ServiceCollection().AddSingleton(Metadata).BuildServiceProvider();
+                IServiceProvider provider = new ServiceCollection().AddSingleton(Metadata).AddSingleton(roms).AddSingleton(profiles).AddSingleton(settings).BuildServiceProvider();
                 var service = new BotService(settings, null!, provider, null!, roms, profiles, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
 
                 return await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartTopLevelAction(args));

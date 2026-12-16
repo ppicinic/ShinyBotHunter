@@ -1,4 +1,6 @@
-﻿using ShinyBotHunter.Discord;
+﻿using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -366,6 +368,74 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             // The dashboard refetches its actions only when a state push arrives; without one the Resume button stays
             // hidden until the user switches tabs.
             _ = shared.RefreshDashboard!();
+        }
+
+        internal static Task<(IBotEvent Event, GameState State, string Name)> StartShinyStarterHuntAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            IServiceProvider provider = start.Provider;
+            if (start.Slots.Count != 0)
+            {
+                throw new InvalidOperationException("The shiny starter hunt manages its own emulators, so it has to be the only thing running.");
+            }
+
+            List<NewEventLegArguments> rawEntries;
+            if (args.Legs is { Count: > 0 })
+            {
+                rawEntries = args.Legs;
+            }
+            else if (!string.IsNullOrWhiteSpace(args.GameName) && !string.IsNullOrWhiteSpace(args.Starter))
+            {
+                rawEntries = [new NewEventLegArguments { GameName = args.GameName, Starter = args.Starter, RecordingName = args.RecordingName }];
+            }
+            else
+            {
+                throw new ArgumentException("At least one starter entry (game + starter) is required for the shiny starter hunt.");
+            }
+
+            RomInfoService romInfoService = provider.GetRequiredService<RomInfoService>();
+            GameProfiles profiles = provider.GetRequiredService<GameProfiles>();
+            var roms = new List<RomInfo>();
+            foreach (NewEventLegArguments raw in rawEntries)
+            {
+                if (string.IsNullOrWhiteSpace(raw.GameName)) throw new ArgumentException("Every starter entry must pick a game.");
+                if (string.IsNullOrWhiteSpace(raw.Starter)) throw new ArgumentException("Every starter entry must pick a starter.");
+
+                RomInfo rom = romInfoService.GetByHandle(raw.GameName)
+                    ?? throw new ArgumentException($"No ROM named '{raw.GameName}' was found.");
+                if (rom.Flavor is not { } flavor)
+                {
+                    throw new ArgumentException(
+                        $"Shiny Starter Hunt needs {nameof(GameCapabilities.HasSoftResetStarterHunt)}; '{raw.GameName}' is {rom.DisplayName}, which has no game profile.");
+                }
+                start.RequireCapability(profiles.Get(flavor));
+                roms.Add(rom);
+            }
+            if (roms.Select(r => r.Flavor).Distinct().Count() > 1)
+            {
+                throw new ArgumentException("One hunt takes its starters from one game: Ruby and Sapphire, Diamond and Pearl, or Platinum.");
+            }
+
+            RomInfo firstRom = roms[0];
+            GameFlavor huntFlavor = firstRom.Flavor!.Value;
+            GameProfile huntProfile = profiles.Get(huntFlavor);
+            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(huntFlavor));
+            PokemonMetadataService metadata = provider.GetRequiredService<PokemonMetadataService>();
+            List<StarterHuntEntry> entries = rawEntries.Select((raw, i) => MultiStarterHuntEvent.From(raw, roms[i], args.PhaseName, config,
+                name => provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(huntFlavor, name)?.Location, huntProfile, metadata)).ToList();
+
+            int budget = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value.MaxEmulatorsFor(firstRom.Console.ToString());
+            int requested = args.Emulators ?? 1;
+            if (requested < 1 || requested > budget)
+            {
+                throw new ArgumentException($"Emulators must be between 1 and {budget} for {firstRom.Console}.");
+            }
+
+            var hunt = new MultiStarterHuntEvent(entries, requested, budget, huntFlavor, config, provider);
+
+            var huntState = new GameState { Profile = huntProfile, RefreshDashboard = start.Refresh, Milestone = entries[0].PhaseName, Target = new ShinyTarget() };
+            huntState.State.Push(EventState.Running);
+            return Task.FromResult<(IBotEvent Event, GameState State, string Name)>((hunt, huntState, $"Shiny hunt: {string.Join(", ", entries.Select(e => e.Starter))}"));
         }
 
         // Throws an ArgumentException with Start's refusal; the box's game and starter are already checked present.

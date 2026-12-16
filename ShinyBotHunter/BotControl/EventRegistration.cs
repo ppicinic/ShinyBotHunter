@@ -1,5 +1,4 @@
 using ShinyBotHunter.BotEvents;
-using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Games;
 
 namespace ShinyBotHunter.BotControl
@@ -10,5 +9,5 @@ namespace ShinyBotHunter.BotControl
         // Null needs nothing; the name travels with the predicate so the refusal can say which capability is missing.
         (string Capability, Func<GameCapabilities, bool> Has)? Requires,
         bool OwnsEmulators,
-        Func<BotService, NewEventArguments, int, Task<Dictionary<int, EmulatorState>>> Create);
+        Func<HuntStart, Task<(IBotEvent Event, GameState State, string Name)>>? Start);
 }
