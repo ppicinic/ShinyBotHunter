@@ -30,7 +30,7 @@ One at a time, in this order.
 |---|---|---|---|
 | S1 | Banned IDs resolve; the `api.ts` contract test | V1, V2 | Tests only. A mismatch found on the way is a finding, reported before it is fixed |
 | S2 | The QA entry point | V3 | Listing and selecting start nothing. Running keeps the match check before every scenario and opens an emulator only when the owner has said so |
-| S2b | QA specs stop only what they started, by id, and record what they stage | V3 | After S2, before the next emulator pass. Today the specs close every EmuHawk by name, the owner's included |
+| S2b | QA specs stop only what they started, by id, and record what they stage | V3 | After S2, before the next emulator pass. Part 1, the stops by id, is on the Phase 3 branch (PR 1168), so that branch's emulator pass runs with it, and merged here. Part 2, the manifest, is open |
 | S3 | The smoke run | V4 | A hermetic test proves the refusal, production's address included. 192.168.1.4 is never reachable from it |
 | S4 | The skills | V5 | After S2 |
 | S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The file for `Games/` follows the press work |
