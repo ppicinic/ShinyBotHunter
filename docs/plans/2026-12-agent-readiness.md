@@ -1,6 +1,6 @@
 # Agent Readiness Plan
 
-Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1, 2 and 4 are merged to `main`. Phase 3 has a feature doc and no code. Phases 5 and 6 are not started.
+Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1, 2 and 4 are merged to `main`. Phase 3's tasks are merged on `feature/agent-readiness-3-modules`, its review and emulator QA pending; its press work (task 3.2) is its own feature after it, `docs/specs/agent-readiness-3b-presses.md`. Phases 5 and 6 are not started.
 Last updated: 2026-12-14
 Related: [Count queries spec](../specs/count-queries.md), [Engineering principles](../engineering-principles.md), [System architecture](../architecture/system-overview.md), [Cleanup and hardening plan](2026-10-cleanup-and-hardening.md), [Feature workflow](../specs/feature-workflow.md), [QA automation spec](../specs/qa-automation.md)
 
@@ -384,18 +384,18 @@ The owner's point: we cannot be sure in advance that this reorganisation is enou
 dotnet test ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release --filter "FullyQualifiedName~DependencyRulesTests.Measures_ArePrinted" --logger "console;verbosity=detailed"
 ```
 
-| Measure | 2026-12-10 | 2026-12-14, before Phase 4 | 2026-12-14, Phase 4 tip (`45ff6948`) | Target |
-|---|---|---|---|---|
-| Top-level folders in a dependency cycle | 13 of 16 | 13 of 16 (15 of 19 with flavor folders separate) | 3 of 15 (5 of 18 with flavor folders separate) | 0 with flavor folders separate |
-| Folder pairs that use each other | 20 | 20 (23 with flavor folders separate) | 2 (3 with flavor folders separate) | 0 with flavor folders separate |
-| References that point backward in the order | 33 | 33 | 7 | 0 |
-| Flavor downcasts in shared code | 43 | 27 (45 in all code) | 10 (47 in all code) | 0 |
-| Files outside `Games/` and `Emulators/` that send a raw press | 18 | 18 (22 in all code) | 2 (22 in all code) | 0 |
-| Files outside `Games/` that read `bot.Addresses` | 17 | 17 (18 in all code) | 4 (18 in all code) | 0 |
-| Public members on the record every hunt receives | 33 | 34 | 34 | about 6; not met, by decision (32 after T17, task 3.5) |
-| `BotService` lines | 1,520 | 1,385 | 1,397 | about 300 |
-| `GetRequiredService` calls below `BotControl/` | about 95 | 108 (26 in unranked folders) | 83 (0 in unranked folders) | 103, by decision (3.7) |
-| Type-level cycles inside `Games/` | not yet measured | 0 (0 in the `Games/` root alone) | 2 (1 in the `Games/` root alone) | measured, then decided |
+| Measure | 2026-12-10 | 2026-12-14, before Phase 4 | 2026-12-14, Phase 4 tip (`45ff6948`) | 2026-12-16, Phase 3 without the press work (`17546e96`) | Target |
+|---|---|---|---|---|---|
+| Top-level folders in a dependency cycle | 13 of 16 | 13 of 16 (15 of 19 with flavor folders separate) | 3 of 15 (5 of 18 with flavor folders separate) | 3 of 15 (0 of 18 with flavor folders separate) | 0 with flavor folders separate |
+| Folder pairs that use each other | 20 | 20 (23 with flavor folders separate) | 2 (3 with flavor folders separate) | 2 (0 with flavor folders separate) | 0 with flavor folders separate |
+| References that point backward in the order | 33 | 33 | 7 | 0 | 0 |
+| Flavor downcasts in shared code | 43 | 27 (45 in all code) | 10 (47 in all code) | 2 (9 in all code, 7 of them in the profile files) | 0; 2 named sites in `BotService` stay, by decision (M2) |
+| Files outside `Games/` and `Emulators/` that send a raw press | 18 | 18 (22 in all code) | 2 (22 in all code) | 1 (22 in all code) | 0 |
+| Files outside `Games/` that read `bot.Addresses` | 17 | 17 (18 in all code) | 4 (18 in all code) | 2 (3 in all code) | 0 |
+| Public members on the record every hunt receives | 33 | 34 | 34 | 32 | about 6; not met, by decision (32 after T17, task 3.5) |
+| `BotService` lines | 1,520 | 1,385 | 1,397 | 509 | about 490, by decision (M7) |
+| `GetRequiredService` calls below `BotControl/` | about 95 | 108 (26 in unranked folders) | 83 (0 in unranked folders) | 103 (0 in unranked folders) | 103, by decision (3.7) |
+| Type-level cycles inside `Games/` | not yet measured | 0 (0 in the `Games/` root alone) | 2 (1 in the `Games/` root alone) | 1 (the `Games/` root alone) | 1, by decision (D1) |
 
 Cause of each Phase 4 tip number, and the Phase 3 task that owns what is left:
 
@@ -743,3 +743,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-15: Phase 3 T0 (#1114): the downcast measure prints its sites and unwraps `Nullable<T>` (47 as first printed, 46 after); D6's sentence corrected; R2's baseline row given its current count; task 3.0's figures; D1 restated to the owner's answer on memory reads; the spec is [game-session.md](../specs/game-session.md).
 - 2026-12-15: Phase 3 T17 (#1147): task 3.5 and D2 reduced by the plan session's ruling: `BattlePositions` and `GameFlavor` deleted, `GameState`'s members ordered general first, the split not done (R19 keeps the wild state out of `BotEvents/WildEncounter/`; the split was about 730 lines over about 33 files, 34 members to 7 plus a 26-member second record and about 50 `state.Wild!` binds, and every wild part would still take `GameState`); the members measure's target not met, by decision (34 to 32); row 2.10's carry closed as decided; D1 and the row 10 cause no longer lean on D2, and row 10 stays at 1.
 - 2026-12-16: Phase 3 T14a (#1157): rule R20, no raw memory read outside `Games/` and `Emulators/`, is an error in `DependencyRulesTests` with no baseline, at 0; task 3.7 and measures row 9 restated as ruled (no type the container builds takes the provider, per-run events receive it through their start, target 103 by decision); task 3.8 decided no; `ServiceRegistrationTests` checks that every looked-up type is registered.
+- 2026-12-16: Phase 3 T21: the measures on `17546e96`. Task 3.2, the press work, is split into its own feature after Phase 3 by the plan session's ruling, since it waits for emulator readings the owner has put off.
