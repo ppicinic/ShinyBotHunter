@@ -112,7 +112,7 @@ Not ranked, because they hold no ranked code: `Configs/Events/`, `Data/`, `Phase
 
 Composition is plain `IServiceCollection` with almost everything a singleton. The one deliberate extension point is the **game profile**: `Startup` registers one `GameProfiles` singleton built from `HgssProfile.Create`, `RsProfile.Create`, `DpptProfile.CreateDp` and `DpptProfile.CreatePt`, and every per-flavor part (address table, parsers, capabilities, map data, readers) is reached through `bot.Profile`. The HGSS profile loads `Data/HGSS` when `GameProfiles` is first resolved, and each profile loads its milestones then: HGSS and RS their `milestones.json.gz`, DP and Pt their `static-encounters.json` alone. Adding a game flavor means one `Create` method composing its parts, plus macros and phase JSON (section 11).
 
-Configuration is `appsettings.json` bound to `ApplicationSettings` plus user secrets for tokens and the connection string. Paths to ROMs, BizHawk and sprites are absolute `D:/` paths on the dev machine.
+Configuration is `appsettings.json` bound to `ApplicationSettings` plus user secrets for tokens and the connection string. Paths to ROMs, BizHawk and sprites are absolute `D:/` paths on the dev machine. The smoke run (`Scripts/ci-local.ps1 -Smoke`) starts the backend with `--smoke <postgresPort> <mongoPort>`: the user secrets are not read, an in-memory layer over `appsettings.json` points Postgres and Mongo at 127.0.0.1 on those ports, empties the Discord token, sets `LogMode` to Development and `ROMBaseDirectory` to `%APPDATA%` (the script's empty folder), and the backend refuses to start when the resolved stores or token are not those, or on a malformed `--smoke` form.
 
 ## 5. HTTP API surface
 
@@ -348,3 +348,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-09: Diamond, Pearl and Platinum (epic #772): the `DP` and `Pt` rows in section 1, `DpptProfile` in section 4 and axis 1 (address tables, parser, state reader, no overworld reader, `HasSoftResetStarterHunt` only, `LandTileKind` and `Rates` null), and the soft-reset starter hunt on RS, DP and Pt in section 7 and axis 2 (#784).
 - 2026-12-10: DPPt where it was missing: `DpptStateReader` in the section 7 diagram, the Spin macros on HGSS and RS only, `DpptPointerService` in the address grep rule, no map data on DP and Pt (#840).
 - 2026-12-14: the backend folder order in section 3, as `DependencyRulesTests` ranks it; the address grep rule in section 7 as it matches after Phase 4, without `HgssLegacyStateReader` (deleted) and `Gen3SaveFile` (no longer matches) (#1106, epic #1043).
+- 2026-12-16: section 4's configuration gains the smoke run's `--smoke` layer and refusal (#1165, epic #1161).
