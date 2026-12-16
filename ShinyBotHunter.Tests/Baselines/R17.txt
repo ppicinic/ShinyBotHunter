@@ -162,7 +162,7 @@ RsStarterHuntSteps.cs 6
 RsStateReader.cs 48
 RsStateReaderTests.cs 73
 RsWildEncounterStartTests.cs 10
-RunEncounterEvent.cs 16
+RunEncounterEvent.cs 5
 RunEncounterEventTests.cs 16
 ServiceRegistrationTests.cs 7
 SmogonDamageService.cs 4

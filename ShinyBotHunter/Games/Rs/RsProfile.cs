@@ -83,7 +83,8 @@ namespace ShinyBotHunter.Games.Rs
             {
                 ChainBlockResult[] repel = await bot.ReadChainBlocksAsync([new(Table.RepelStepCount, [], 2)], ct: ct);
                 return (null, null, BitConverter.ToUInt16(repel[0].Bytes, 0));
-            });
+            },
+            closeRepelMessage: RsNavigatorEvent.CloseRepelMessageAsync);
 
         // The species with Pickup and the slot holding it (docs/research/rs-pickup.md); Ability is the ability slot.
         private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch

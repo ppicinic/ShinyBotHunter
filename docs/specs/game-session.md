@@ -123,7 +123,7 @@ A session is a class in the flavor's folder, built over one bot. It holds the ty
 | Question | Replaces |
 |---|---|
 | The clock and Repel steps now | Not a session question: answered by the bot's own reader, `HgssFieldSystemStateReader.ReadClockAndRepelAsync(bot, ct)`, the one cast of `bot.State` for `HgssPlanEvent`, `HgssPrimoEggEvent` and the HGSS half of the profile's `RateInputs` (T3). The roamer offset it needs is learned on the reader instance, so a session's reader would give no Repel steps on its first call (below) |
-| Is the Repel message up, and close it | `RunEncounterEvent.IsRepelMessage` and `CloseRepelMessageAsync` (HGSS), called by `HgssNavigatorEvent.cs:410, 457, 539, 608` |
+| Is the Repel message up, and close it | `HgssNavigatorEvent.IsRepelMessage` and `CloseRepelMessageAsync` (moved from `RunEncounterEvent` in T4), each given the navigator's cast of `bot.Addresses` at four sites |
 | The foe's count and block request | `PokemonStateReader.cs:179` and `HgssBattleOrchestratorEvent.cs:355`, one place |
 | The trainer ID | `BotService.ReadTrainerIdAsync` (`uint?`, 4 bytes, null when the chain does not read, as at the title screen) and `HgssPrimoEggEvent.ReadTrainerIdAsync` (`ushort`, 2 bytes, throws). Same chain, different width and failure shape, so not copies. Proposed: one `uint?` read; Primo takes the low half and throws on null (open question 3) |
 | Close a sign | `HgssNavigatorEvent.CloseSignAsync` |
@@ -135,7 +135,7 @@ A session is a class in the flavor's folder, built over one bot. It holds the ty
 | Question | Replaces |
 |---|---|
 | The Repel step count | the RS half of `RateInputs`, `OrchestratorEvent.cs:425, 427` |
-| The Repel message: is it up, and close it | `ReadRsScriptAsync`, `IsRsRepelMessage`, `CloseRsRepelMessageAsync` in `RunEncounterEvent` |
+| The Repel message: is it up, and close it | `ReadRsScriptAsync`, `IsRsRepelMessage`, `CloseRsRepelMessageAsync` in `RsNavigatorEvent` (moved from `RunEncounterEvent` in T4), and its one recursive pattern on `bot.Addresses` |
 | The script state | `RsNavigatorEvent.cs:134`, `((RsOverworldReader)bot.Overworld).ReadScriptStateAsync` |
 | The player's object ID | `BotService.cs:1022`, `bot.Overworld is RsOverworldReader rs` |
 
@@ -173,7 +173,8 @@ New delegates on `GameProfile`, along axis 1, where R11's message says they go:
 | Delegate | Flavors | Replaces | Task |
 |---|---|---|---|
 | `RateInputs` | HGSS, RS | `OrchestratorEvent.cs:420, 422, 425` and the read at `:427` | T3 |
-| `RepelMessage` (is it up; close it) | HGSS, RS | `RunEncounterEvent.cs:58, 105`, its four statics, its two raw presses (`:142`, `:178`) and its read (`:153`) | T4 |
+| `IsRepelMessage` (is it up, over one snapshot; the seek's `stopAt`) | HGSS | `RunEncounterEvent.cs:58`; null on RS, whose snapshot cannot show the message | T4 |
+| `CloseRepelMessage` (is the snapshot the seek stopped on the message; close it) | HGSS, RS | `RunEncounterEvent.cs:105`, its four statics, its two raw presses (`:142`, `:178`) and its read (`:153`) | T4 |
 | `WildStartRefusal` | RS | `BotService.cs:1022` | T6 or T18 |
 | `CreateHeadbuttEncounter` | HGSS | the `new` at `OrchestratorEvent.cs:168`, beside the battle, navigator and Pickup slots | T6 |
 

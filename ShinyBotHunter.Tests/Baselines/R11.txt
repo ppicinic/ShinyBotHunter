@@ -1,4 +1,2 @@
 R11 OrchestratorEvent -> HgssHeadbuttEncounterEvent
 R11 PokemonStateReader -> HgssPointerService
-R11 RunEncounterEvent -> HgssPointerService
-R11 RunEncounterEvent -> RsPointerService
