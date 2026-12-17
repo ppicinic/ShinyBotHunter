@@ -41,7 +41,7 @@ PostgreSQL/Timescale holds the high-volume, fixed-shape encounter log. MongoDB h
 - Placement test: will the shape change as features are added, and is the row count small? Mongo. Is it append-only and counted in the millions? Postgres.
 
 ### 2.5 Configuration only for things that actually change
-A value goes in `appsettings.json` only if it differs between the dev machine and another real machine, or is changed at runtime by the operator. Everything else is a `const` next to the code that uses it, with a comment saying why it is that value.
+A value goes in `appsettings.json` only if it differs between the dev machine and another real machine, or is changed at runtime by the operator. The log mode and log directory are settings for that reason. Everything else is a `const` next to the code that uses it, named for what it is. It gets a comment, one or two lines, only when it was measured on the emulator or the reason for the number is not obvious.
 
 - Test: has anyone changed this value in the last year? Would they need to without a rebuild?
 - Do not add feature flags for in-progress work; use a branch.
@@ -58,14 +58,16 @@ Not a hard limit, a smell detector. When a file passes it, the next change to th
 Dead code is removed in the same PR that makes it dead. Git has the history. No `*Deprecated.cs`, no commented-out blocks, no `#if false`, no "keep for reference". One-off scripts that ran once (migrations, scrapers) are removed after they run, or moved to a `tools/` project that does not ship.
 
 ### 2.9 Concurrency is explicit
-Any shared mutable state touched by more than one request, task or bot must say how it is protected in a comment at the declaration: a lock, a `SemaphoreSlim`, a `Concurrent*` collection, a channel, or "single-threaded by construction because X". If you cannot write that sentence, the state is a bug.
+Any shared mutable state touched by more than one request, task or bot must say how it is protected in one comment line at the declaration: a lock, a `SemaphoreSlim`, a `Concurrent*` collection, a channel, or "single-threaded by construction because X". If you cannot write that line, the state is a bug.
 
 - Prefer single-writer designs (one background loop owning the state, requests post messages to it) over fine-grained locks.
-- Never `lock` across an `await`; use `SemaphoreSlim`.
-- Never block on async (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`).
+- Never `lock` across an `await`; use `SemaphoreSlim`. The compiler refuses it.
+- Never block on async (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`). In the backend these are R6 in `BannedSymbols.txt`, held at zero by `ci-local`.
 
 ### 2.10 Errors are loud and typed
-Catch an exception only to add context, translate it to an HTTP status, or keep a long-running loop alive (and then log it with the full exception). A general catch is a build error (CA1031) outside the dispose paths and kept loop and shutdown sites that `.editorconfig` sets back to `warning`. `catch (Exception) { Console.WriteLine(...); return NotFound(); }` hides bugs behind a 404. Prefer `ILogger` over `Console.WriteLine` for anything that is not a CLI.
+Catch an exception only to add context or keep a long-running loop alive, and then log the exception object, not `ex.Message`. A controller does not catch: `ControllerExceptionFilter` turns an `ArgumentException`, `InvalidOperationException` or `FileNotFoundException` into a 400 with its message, and logs anything else as a 500. A general catch is a build error (CA1031) outside the few files `.editorconfig` sets back to `warning`, and `ci-local` holds their count.
+
+Log through `ILogger`. `Console` is banned (R5) outside the generators and the other files listed in `Scripts/warning-baseline.json`. Each line is one JSON object, in both log modes, and a line logged during a hunt carries its event, emulator and flavor. `Development` writes to the console; `Production` writes to the console and to dated files in the log directory.
 
 ### 2.11 Unit tests for logic, QA scenarios for the loop
 Parsers, pathfinding, config loading, DAO query shapes, cache arithmetic and state machines are testable without BizHawk and should have unit tests. The backend-to-emulator loop is not, and that is where the bugs are, so it gets automated QA scenarios that drive the real app and real emulators through the public API with a shiny injected into the game (see the [QA spec](specs/qa-automation.md)). Scenarios are selected by what changed; the full set runs on request. No QA switch ever lives in `ShinyBotHunter/`: the shiny is forced inside the emulator so production code sees a real one.
@@ -126,7 +128,7 @@ So the rules above do not read as "never improve anything":
 
 A document nobody loads enforces nothing. These rules reach an agent through three things:
 
-1. **`AGENTS.md` at the repo root** holds the short form: the project in one paragraph, how to build and test, the rules an agent must apply on every change, and the workflow (plan in `docs/` first for anything non-trivial, wait for a go-ahead, run the local checks, state what was added). `CLAUDE.md` imports it, so Claude Code and any other agent read the same text. The full reasoning stays here.
+1. **`AGENTS.md` at the repo root** holds the short form: the project in one paragraph, how to build and test, the rules an agent must apply on every change, and the workflow (plan in `docs/` first for anything non-trivial, wait for a go-ahead, run the local checks, state what was added). `CLAUDE.md` imports it, so Claude Code and any other agent read the same text. A folder with rules of its own has a nested `AGENTS.md`, with a one-line `CLAUDE.md` importing it, which an agent reads when it works there; the root file names them. The full reasoning stays here.
 2. **The PR description** states every new package, interface, project, config key or folder, and the reason. A reviewer who sees none listed can assume none were added.
 3. **Correction in review.** An agent generalises from being told no far better than from a document. When a rule is broken, say which one; the next session will carry it.
 
@@ -138,3 +140,4 @@ Edit this file in the PR that needs the exception, with a one-line reason in the
 - 2026-10-17: first draft from the 2026-10 code review.
 - 2026-11-02: 2.19 (every press gated on the byte it writes, never doubled; from #260) and 2.20 (Elm's call is not an obstacle), owner.
 - 2026-12-15: 2.19 rewritten: macros primary, the check between macros, a single press resent only on evidence and a whole macro sent once, walks and seeks ended by a read, the two declared lists (T0, #1114). Approved by the owner on 2026-12-15, to the plan session: "Yes on rule 16".
+- 2026-12-16: 2.5, 2.9 and 2.10 updated for the comment and logging decisions.
