@@ -286,7 +286,7 @@ As the feature doc orders the tasks:
 
 1. T3 to T6 (S2, U9): `RateInputs`, `RepelMessage`, the foe block, the Headbutt part through the profile. The R11 lines go; T7 makes R10, R11 and R19 errors.
 2. T8 to T10 (S1, S3): `HgssSession` with the navigator first, then the other HGSS events, then `RsSession`, `GameCode` and the RS events. T10b: `StarterHuntEvent`'s reads.
-3. T11 (S5): `PressUntilAsync` with the one resend rule on `IBot`; the 36 gated calls move onto it, each with its evidence row.
+3. T11 (S5): `PressUntilAsync` with the one resend rule, each call with its evidence row. Moving it onto `IBot` with its 36 calls is T14b.
 4. T12: the four `RsBattleEvent` presses gated; `PressAsync` private.
 5. T13 (S4, S6): `WalkAsync`, `SeekAsync`, `RepeatUntilAsync`, `RunStableMacroAsync`; the last two R2-banned as they are added, per-file counts as their allowed sites, the plan showing the R2 sum does not rise (or the task goes to the plan session); the macro-then-check sites named; the three sites that get a check, each with what a failed check does.
 6. T14 (S4): `ICommandClient` off `IBot`; `RunRepeatMacro` and `RunMacros` banned, `RunMacros` deleted; R2 an error with the two lists' per-file counts as its allowed sites, or a ratchet at its low with the remaining sites named; the memory-read ban.
