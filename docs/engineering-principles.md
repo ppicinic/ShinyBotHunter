@@ -65,7 +65,7 @@ Any shared mutable state touched by more than one request, task or bot must say 
 - Never block on async (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`). In the backend these are R6 in `BannedSymbols.txt`, held at zero by `ci-local`.
 
 ### 2.10 Errors are loud and typed
-Catch an exception only to add context or keep a long-running loop alive, and then log the exception object, not `ex.Message`. A controller does not catch: `ControllerExceptionFilter` turns an `ArgumentException`, `InvalidOperationException` or `FileNotFoundException` into a 400 with its message, and logs anything else as a 500. A general catch is a build error (CA1031) outside the few files `.editorconfig` sets back to `warning`, and `ci-local` holds their count.
+Catch an exception only to add context, translate it to an HTTP status, or keep a long-running loop alive, and then log the exception object, not `ex.Message`. Controllers leave the HTTP status to one filter: `ControllerExceptionFilter` turns an `ArgumentException`, `InvalidOperationException` or `FileNotFoundException` into a 400 with its message, and logs anything else as a 500. A general catch is a build error (CA1031) outside the few files `.editorconfig` sets back to `warning`, and `ci-local` holds their count.
 
 Log through `ILogger`. `Console` is banned (R5) outside the generators and the other files listed in `Scripts/warning-baseline.json`. Each line is one JSON object, in both log modes, and a line logged during a hunt carries its event, emulator and flavor. `Development` writes to the console; `Production` writes to the console and to dated files in the log directory.
 
