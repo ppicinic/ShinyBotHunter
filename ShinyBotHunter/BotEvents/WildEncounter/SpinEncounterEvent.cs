@@ -67,25 +67,22 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             Direction facing = await bot.Overworld.GetFacingAsync(cancellationToken);
             string macro = GetSpinMacro(facing);
             logger.LogInformation("[Spin] facing={Facing} macro={Macro}", facing, macro);
-            bot.RunRepeatMacro(macro);
-            Stopwatch sinceMacro = Stopwatch.StartNew();
-
             bool battle = true;
             TimeSpan toBattle = TimeSpan.Zero;
             long seekMs = 0;
             try
             {
-                (toBattle, _) = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken);
-                seekMs = sinceMacro.ElapsedMilliseconds - (long)toBattle.TotalMilliseconds;
+                (toBattle, seekMs) = await GameStateWait.SeekAsync(bot, macro, async () =>
+                {
+                    Stopwatch sinceMacro = Stopwatch.StartNew();
+                    var seek = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken);
+                    return (seek.ToBattle, sinceMacro.ElapsedMilliseconds - (long)seek.ToBattle.TotalMilliseconds);
+                });
             }
             catch (GameStateTimeoutException ex)
             {
                 logger.LogWarning(ex, "[Spin] {NotAWildBattle} ", NotAWildBattle);
                 battle = false;
-            }
-            finally
-            {
-                bot.ClearMacro();
             }
             await bot.WaitForMacroAsync();
             if (!battle)

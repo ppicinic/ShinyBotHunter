@@ -82,25 +82,23 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             logger.LogInformation("[Run] from ({X}, {Y}) macro={Macro}", tile.X, tile.Y, state.EncounterMacros["Run"]);
             while (true)
             {
-                bot.RunRepeatMacro(state.EncounterMacros["Run"]);
-                Stopwatch sinceMacro = Stopwatch.StartNew();
                 bool battle = true;
                 TimeSpan toBattle = TimeSpan.Zero;
                 GameSnapshot at = default;
                 long seekMs = 0;
                 try
                 {
-                    (toBattle, at) = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, repelMessage);
-                    seekMs = sinceMacro.ElapsedMilliseconds - (long)toBattle.TotalMilliseconds;
+                    (toBattle, at, seekMs) = await GameStateWait.SeekAsync(bot, state.EncounterMacros["Run"], async () =>
+                    {
+                        Stopwatch sinceMacro = Stopwatch.StartNew();
+                        var seek = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, repelMessage);
+                        return (seek.ToBattle, seek.At, sinceMacro.ElapsedMilliseconds - (long)seek.ToBattle.TotalMilliseconds);
+                    });
                 }
                 catch (GameStateTimeoutException ex)
                 {
                     logger.LogWarning(ex, "[Run] {NotAWildBattle} ", SpinEncounterEvent.NotAWildBattle);
                     battle = false;
-                }
-                finally
-                {
-                    bot.ClearMacro();
                 }
                 await bot.WaitForMacroAsync();
                 if (!battle)
