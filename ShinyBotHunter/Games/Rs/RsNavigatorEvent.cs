@@ -193,34 +193,36 @@ namespace ShinyBotHunter.Games.Rs
                 bool last = i == count - 1;
                 string segment = $"[Navigator] segment {i + 1}/{count}:";
                 logger.LogInformation("{Segment} {Macro} to {Tile}", segment, macro, Tile(maps, map, x, y));
-                bot.RunMacroString(macro);
-                macroEnded = bot.WaitForMacroAsync(ct);
                 uint sent = at.Frame;
                 WalkRead? lockedFrom = null;
                 Stopwatch locked = new();
                 bool handedOff = false, onTile = false;
-                (bool ended, at) = await GameStateWait.TryUntilAsync(() => ReadAsync(bot, addresses, ct), r =>
+                (bool ended, at) = await GameStateWait.WalkAsync(bot, macro, m =>
                 {
-                    if (r.Battle)
+                    macroEnded = m;
+                    return GameStateWait.TryUntilAsync(() => ReadAsync(bot, addresses, ct), r =>
                     {
-                        return true;
-                    }
-                    if (!r.Locked)
-                    {
-                        lockedFrom = null;
-                    }
-                    else if (lockedFrom is not { } from || !r.On(from.Map, from.X, from.Y))
-                    {
-                        lockedFrom = r;
-                        locked.Restart();
-                    }
-                    else if (locked.Elapsed >= handOff)
-                    {
-                        return handedOff = true;
-                    }
-                    onTile = macroEnded.IsCompleted && r.Free && r.On(map, x, y);
-                    return onTile && (!last || (r.Running == 0 && r.TileTransition == 0));
-                }, null, null, ct, deadline: SegmentStale);
+                        if (r.Battle)
+                        {
+                            return true;
+                        }
+                        if (!r.Locked)
+                        {
+                            lockedFrom = null;
+                        }
+                        else if (lockedFrom is not { } from || !r.On(from.Map, from.X, from.Y))
+                        {
+                            lockedFrom = r;
+                            locked.Restart();
+                        }
+                        else if (locked.Elapsed >= handOff)
+                        {
+                            return handedOff = true;
+                        }
+                        onTile = macroEnded.IsCompleted && r.Free && r.On(map, x, y);
+                        return onTile && (!last || (r.Running == 0 && r.TileTransition == 0));
+                    }, null, null, ct, deadline: SegmentStale);
+                }, ct);
                 if (at.Battle)
                 {
                     logger.LogInformation("{Segment} battle bit on {Tile} after {Frames} frames; planning again after the battle", segment, Tile(maps, at.Map, at.X, at.Y), at.Frame - sent);
@@ -304,11 +306,10 @@ namespace ShinyBotHunter.Games.Rs
                     }
                 }
                 var p = press!.Value;
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, p.Macro));
-                await bot.WaitForMacroAsync(ct);
-                presses++;
                 NurseRead pressedOn = at;
-                (bool taken, at) = await GameStateWait.TryUntilAsync(Read, p.Confirmed, NurseStale, null, ct);
+                (bool taken, at) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, p.Macro),
+                    () => GameStateWait.TryUntilAsync(Read, p.Confirmed, NurseStale, null, ct), ct);
+                presses++;
                 if (!taken)
                 {
                     return Stop(state, $"Waited for {p.Confirming}; the game state stayed {at}.", null, logger);
@@ -441,9 +442,8 @@ namespace ShinyBotHunter.Games.Rs
             do
             {
                 presses++;
-                bot.RunMacroString(PressA);
-                await bot.WaitForMacroAsync(ct);
-                (closed, last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, pressConfirm, null, ct);
+                (closed, last) = await GameStateWait.PressThenAsync(bot, PressA,
+                    () => GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, pressConfirm, null, ct), ct);
             } while (!closed && waitingForA(last) && presses < RepelPressAttempts);
             if (!closed && !waitingForA(last))
             {
