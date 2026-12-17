@@ -1,6 +1,6 @@
 # Spec: game session surface (D1)
 
-Status: Approved by the owner on 2026-12-15 (T0, #1114, epic #1113); nothing here is built yet
+Status: Approved by the owner on 2026-12-15 (T0, #1114, epic #1113); T3 to T10 built and on `main`; T11 to T14b built on `feature/agent-readiness-3b-presses`, not yet on `main`; the emulator pass on the feature tip is still to come
 Last updated: 2026-12-17
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) ("Module design", D1, tasks 3.0 to 3.2), [Phase 3 feature doc](agent-readiness-3-modules.md) (M0 to M3, open questions 1, 8, 9, 10, "Withdrawn 2026-12-15, reinstated the same day"), [game profile spec](game-profile.md), [HGSS state reader spec](hgss-state-reader.md), [engineering principles](../engineering-principles.md) (2.19, rule 16)
 
