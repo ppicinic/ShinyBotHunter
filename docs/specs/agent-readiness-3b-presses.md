@@ -47,7 +47,7 @@ Plans may be written now. No coder starts until Phase 3 is on `main` and this br
 
 ## QA
 
-One pass on the feature tip, as for every feature. `rs-starter` also runs on a Ruby copy if one can be staged, since the readings are from Sapphire. Gaps: Headbutt has no save that can be staged; Wishmaker, the Togepi egg and the older HGSS starter hunt have no scenario and are on the stable-macro list.
+One pass on the feature tip, as for every feature. `rs-starter` also runs on a Ruby copy if one can be staged, since the readings are from Sapphire. The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`), and the owner allowed staging QA copies of their saves for the tip pass, copies only (2026-12-17, #1190 Q9). Gaps: Headbutt has no save that can be staged; the older HGSS starter hunt and `HgssCreateSaveEvent`, both on the stable-macro list, have no scenario.
 
 ## Open questions
 
@@ -63,3 +63,4 @@ None. The owner's answers on the two lists and rule 16 are in the spec.
 - 2026-12-17: T12 (#1182): `BattleAdvance`, `BattleCursorToRun` and `BattleConfirm` on RUN are sent once and checked by their byte, none resent; a cursor short of RUN gets `Right` or `Down`, each checked, never the whole macro again; `PressAsync` is private.
 - 2026-12-17: Headbutt's B is the fourth "repeat until" site, as it is today (owner: "Leave headbutt as is and record it"); T13's PR C is dropped.
 - 2026-12-17: T13 (#1183) done: the RS continue is checked by callback 2, the lock and the tile, the starter macro by the battle's callback 2, and only a party count of 0 soft resets (at most three); the script presser's wait-button branch presses once and again only while the native holds, at most three. `game-session.md`'s inventory rows say so.
+- 2026-12-17: T14b (#1190) done, in eight PRs (#1191 to #1197 and the docs): hunts press through `GameStateWait` statics that take the bot (owner, Q1), `PressThenAsync` among them for a macro and its existing check; each moved send keeps its token, so a Stop never cancels a save; the older HGSS starter hunt's taps are `T.Left` and `T.Right` macros and its soft reset is waited out (owner, Q7); `ICommandClient` is off `IBot`, and `Tap`, `Hold`, `HoldFrames`, `Release`, `RunMacros` and `MacroStruct` are deleted; R2 is a ratchet at 33 calls in 9 files, each named, `W.60` the one site off the two lists. The QA line above corrected: the Togepi egg and Wishmaker have scenarios (Q9).
