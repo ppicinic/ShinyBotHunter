@@ -568,11 +568,7 @@ namespace ShinyBotHunter.Games.Hgss
         private async Task<SegmentOutcome> WaitForSegmentEndAsync(GameState state, HgssSession session, PartySnapshot partyAtStart, CancellationToken cancellationToken)
         {
             var hgss = session.Addresses;
-            GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the field after the segment",
-                s => s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || IsSign(s, hgss)
-                    || s.Script == hgss.SurvivePoisoningScript || (IsRepelMessage(s, hgss) && s.Native == hgss.WaitABPressNative)
-                    || IsTrainerChallenge(s, hgss),
-                TimeSpan.FromSeconds(10), logger, cancellationToken);
+            GameSnapshot end = await WaitForSegmentSettledAsync(state.Bot.State, session, TimeSpan.FromSeconds(10), logger, cancellationToken);
             if (end.Screen == GameScreen.FieldFree) return SegmentOutcome.Completed;
             if (IsTrainerChallenge(end, hgss))
             {
@@ -600,7 +596,24 @@ namespace ShinyBotHunter.Games.Hgss
                     logger.LogInformation("[Navigator] Poison event confirmed: {Poison}", poison);
                 return SegmentOutcome.PoisonEvent;
             }
+            logger.LogInformation("[Navigator] Battle at the segment's end: {End}", end);
             return SegmentOutcome.Battle;
+        }
+
+        internal static async Task<GameSnapshot> WaitForSegmentSettledAsync(IGameStateReader game, HgssSession session, TimeSpan stale, ILogger logger, CancellationToken ct)
+        {
+            HgssPointerService hgss = session.Addresses;
+            var (settled, last) = await GameStateWait.TryUntilAsync(async () =>
+                {
+                    GameSnapshot s = await game.ReadAsync(ct);
+                    return (Snapshot: s, Step: s.Screen == GameScreen.FieldFree ? await session.ReadStepEndAsync(ct) : ((bool Ended, string Seen)?)null);
+                },
+                r => r.Step is { } step ? step.Ended
+                    : r.Snapshot.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || IsSign(r.Snapshot, hgss)
+                        || r.Snapshot.Script == hgss.SurvivePoisoningScript || (IsRepelMessage(r.Snapshot, hgss) && r.Snapshot.Native == hgss.WaitABPressNative)
+                        || IsTrainerChallenge(r.Snapshot, hgss),
+                stale, r => logger.LogInformation("[GameState] the field after the segment: {Next} (step: {Step})", r.Snapshot, r.Step?.Seen), ct);
+            return settled ? last.Snapshot : throw new GameStateTimeoutException($"the field after the segment (step: {last.Step?.Seen})", last.Snapshot);
         }
 
         // The macro holds a direction until the coordinate reaches its target, so a block holds it forever. A script or

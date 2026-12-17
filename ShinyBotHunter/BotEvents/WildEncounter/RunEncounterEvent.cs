@@ -33,6 +33,38 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
+            Func<GameSnapshot, bool>? repelMessage = bot.Profile.IsRepelMessage;
+            while (true)
+            {
+                GameSnapshot ready;
+                try
+                {
+                    ready = await SpinEncounterEvent.WaitForReadyOrBattleAsync(bot.State, LockedHandOff, repelMessage, logger, cancellationToken);
+                }
+                catch (GameStateTimeoutException ex)
+                {
+                    logger.LogWarning(ex, "[Run] ");
+                    state.SwapState(EventState.Waiting);
+                    return state;
+                }
+                if (ready.Screen == GameScreen.FieldFree)
+                {
+                    break;
+                }
+                if (await CloseRepelMessageAsync(state, ready, cancellationToken) is not bool shownAtStart)
+                {
+                    return state;
+                }
+                if (shownAtStart)
+                {
+                    continue;
+                }
+                logger.LogInformation("[Run] {Ready} before the line read; handed to the battle event", ready);
+                state.State.Pop();
+                state.State.Push(EventState.BattleStart);
+                return state;
+            }
+
             // M holds its direction until the coordinate equals the line's end, so from off the line it holds for ever.
             (short X, short Y) tile = await bot.Overworld.GetPositionAsync(cancellationToken);
             if (OffTheLine(param, state.StartX, state.StartY, tile) is { } stop)
@@ -48,7 +80,6 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
 
             logger.LogInformation("[Run] from ({X}, {Y}) macro={Macro}", tile.X, tile.Y, state.EncounterMacros["Run"]);
-            Func<GameSnapshot, bool>? repelMessage = bot.Profile.IsRepelMessage;
             while (true)
             {
                 bot.RunRepeatMacro(state.EncounterMacros["Run"]);
@@ -77,21 +108,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     state.SwapState(EventState.Waiting);
                     return state;
                 }
-                (bool shown, string? notClosed) = (false, null);
-                try
+                if (await CloseRepelMessageAsync(state, at, cancellationToken) is not bool shown)
                 {
-                    (shown, notClosed) = await bot.Profile.CloseRepelMessage!(bot, at, RepelStale, RepelPressConfirm, logger, cancellationToken);
-                }
-                catch (GameStateTimeoutException ex)
-                {
-                    logger.LogWarning(ex, "[Run] The Repel message did not close. ");
-                    state.SwapState(EventState.Waiting);
-                    return state;
-                }
-                if (notClosed is not null)
-                {
-                    logger.LogWarning("[Run] The Repel message did not close. {NotClosed}", notClosed);
-                    state.SwapState(EventState.Waiting);
                     return state;
                 }
                 if (shown)
@@ -104,6 +122,28 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 state.State.Push(EventState.BattleStart);
                 return state;
             }
+        }
+
+        private async Task<bool?> CloseRepelMessageAsync(GameState state, GameSnapshot at, CancellationToken cancellationToken)
+        {
+            (bool shown, string? notClosed) = (false, null);
+            try
+            {
+                (shown, notClosed) = await bot.Profile.CloseRepelMessage!(bot, at, RepelStale, RepelPressConfirm, logger, cancellationToken);
+            }
+            catch (GameStateTimeoutException ex)
+            {
+                logger.LogWarning(ex, "[Run] The Repel message did not close. ");
+                state.SwapState(EventState.Waiting);
+                return null;
+            }
+            if (notClosed is not null)
+            {
+                logger.LogWarning("[Run] The Repel message did not close. {NotClosed}", notClosed);
+                state.SwapState(EventState.Waiting);
+                return null;
+            }
+            return shown;
         }
 
         // RunHold (RS) is joined to the first move with ":" so the move is checked on the frame it starts; as a step of
