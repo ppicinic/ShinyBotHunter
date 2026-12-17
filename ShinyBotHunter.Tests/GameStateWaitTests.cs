@@ -398,5 +398,21 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Screen(stuck), e.Last);
             Assert.Equal(expectedPresses, presses);
         }
+
+        [Fact]
+        public async Task PressThenUntil_SendsOnce_ThrowsNamingTheLastRead()
+        {
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
+            ScriptedReader reader = new(() => Screen(GameScreen.BattleMenu));
+
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.PressThenUntilAsync(
+                bot, reader, "H.A.2", "the screen to leave the action menu", s => s.Screen != GameScreen.BattleMenu,
+                TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
+
+            Assert.Equal(["H.A.2"], pressed);
+            Assert.Equal(Screen(GameScreen.BattleMenu), e.Last);
+            Assert.Equal("the screen to leave the action menu", e.WaitingFor);
+        }
     }
 }

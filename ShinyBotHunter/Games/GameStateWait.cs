@@ -130,6 +130,13 @@ namespace ShinyBotHunter.Games
             return (s, presses);
         }
 
+        internal static async Task<(GameSnapshot Last, int Presses)> PressThenUntilAsync(IBot bot, IGameStateReader reader, string macro,
+            string waitingFor, Func<GameSnapshot, bool> until, TimeSpan stale, ILogger logger, CancellationToken ct)
+        {
+            int presses = await PressAsync(bot, macro, ct);
+            return (await UntilAsync(reader, waitingFor, until, stale, logger, ct), presses);
+        }
+
         internal static async Task<int> PressAsync(IBot bot, string macro, CancellationToken ct)
         {
             bot.RunMacroString(macro);
