@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Tests
         public async Task KlutzInStatusFromTheFirstSlot()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -31,7 +31,7 @@ namespace ShinyBotHunter.Tests
         public async Task TeacherInLifestyleMovesRightToTheSecondSlot()
         {
             FakeEasyChatApp app = new(grid: Status);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(1, Teacher, CancellationToken.None);
 
@@ -43,7 +43,7 @@ namespace ShinyBotHunter.Tests
         public async Task SteadfastWithTheGridAlreadyOnStatus()
         {
             FakeEasyChatApp app = new(grid: Status);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(1, Steadfast, CancellationToken.None);
 
@@ -55,7 +55,7 @@ namespace ShinyBotHunter.Tests
         public async Task MissingWordStopsWithTheWord()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, 999, CancellationToken.None));
@@ -69,7 +69,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["Down"] = 1;
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
             Assert.Equal("A Down Down Right A R R R R R Down Down Right A".Split(' '), app.Presses);
@@ -86,7 +86,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["A"] = int.MaxValue;
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, Klutz, CancellationToken.None));
@@ -100,7 +100,7 @@ namespace ShinyBotHunter.Tests
         public async Task PressWaitsUntilTheAppIsIdle()
         {
             FakeEasyChatApp app = new(grid: 0) { TransitionReads = 10 };
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -115,7 +115,7 @@ namespace ShinyBotHunter.Tests
         public async Task LateScreenChangeIsNotPressedAgain()
         {
             FakeEasyChatApp app = new(grid: 0) { ListOpensAfter = TimeSpan.FromSeconds(2) };
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -128,7 +128,7 @@ namespace ShinyBotHunter.Tests
         public async Task TransitionThatNeverEndsStopsAfterThreeSeconds()
         {
             FakeEasyChatApp app = new(grid: 0) { TransitionReads = int.MaxValue };
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, Klutz, CancellationToken.None));
@@ -141,7 +141,7 @@ namespace ShinyBotHunter.Tests
         public async Task DroppedGridAIsPressedAgainOnce()
         {
             FakeEasyChatApp app = new(grid: 0) { GridADrops = 1 };
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.EnterAsync(0, Klutz, CancellationToken.None);
 
@@ -153,7 +153,7 @@ namespace ShinyBotHunter.Tests
         public async Task WrongWordInTheSlotStops()
         {
             FakeEasyChatApp app = new(grid: 0) { WrongWord = 1234 };
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => input.EnterAsync(0, Klutz, CancellationToken.None));
@@ -165,7 +165,7 @@ namespace ShinyBotHunter.Tests
         public async Task ConfirmPressesDownThenYesAndTheAppCloses()
         {
             FakeEasyChatApp app = new(grid: 0);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.ConfirmAsync(CancellationToken.None);
 
@@ -178,7 +178,7 @@ namespace ShinyBotHunter.Tests
         {
             FakeEasyChatApp app = new(grid: 0);
             app.Drops["A"] = 1;
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
 
             await input.ConfirmAsync(CancellationToken.None);
 
@@ -190,7 +190,7 @@ namespace ShinyBotHunter.Tests
         public async Task FirstPressWaitsForTheOpeningHandler()
         {
             FakeEasyChatApp app = new(grid: 0, opening: true);
-            HgssEasyChatInput input = new(app, app, Table, NullLogger<HgssEasyChatInput>.Instance);
+            HgssEasyChatInput input = new(app, Bot(app), Table, NullLogger<HgssEasyChatInput>.Instance);
             using CancellationTokenSource cts = new(300);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => input.EnterAsync(0, Klutz, cts.Token));
@@ -198,9 +198,11 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(app.Presses);
         }
 
+        private static FakeBot Bot(FakeEasyChatApp app) => new(Task.CompletedTask) { Pressed = app.Press };
+
         // The easy-chat app over placed memory; its clock is the read count, a late list's wall time. An A writes its
         // step (slots 4, grid 1, list 3; Confirm 1); a press is taken at step 0, + 0x2C empty, or at question step 1.
-        private sealed class FakeEasyChatApp : ICommandClient, IMemoryClient
+        private sealed class FakeEasyChatApp : IMemoryClient
         {
             private const uint Fs = 0x02100000;
             private const uint Sub0 = 0x02110000;
@@ -295,7 +297,7 @@ namespace ShinyBotHunter.Tests
                 pending.Enqueue((reads, apply));
             }
 
-            public void RunMacroString(string macro)
+            public void Press(string macro)
             {
                 string button = macro.Split('.')[1];
                 Presses.Add(button);
@@ -395,21 +397,7 @@ namespace ShinyBotHunter.Tests
                 memory.Place((uint)(Data + Table.EasyChatListRowOffset), new[] { (byte)listRow });
             }
 
-            public Task WaitForMacroAsync(CancellationToken ct = default) => Task.CompletedTask;
-
             public void Connect() => throw new NotImplementedException();
-            public void Tap(string button) => throw new NotImplementedException();
-            public void Hold(string button) => throw new NotImplementedException();
-            public void HoldFrames(string button, int frames) => throw new NotImplementedException();
-            public void Release() => throw new NotImplementedException();
-            public void Release(string button) => throw new NotImplementedException();
-            public void RunRepeatMacro(string macro) => throw new NotImplementedException();
-            public void RunMacros(params MacroStruct[] macro) => throw new NotImplementedException();
-            public void ClearMacro() => throw new NotImplementedException();
-            public Task FlushSave(CancellationToken ct = default) => throw new NotImplementedException();
-            public Task StartRecordingAsync(CancellationToken ct = default) => throw new NotImplementedException();
-            public Task<string> StopRecordingAsync(CancellationToken ct = default) => throw new NotImplementedException();
-            public Task<string> GetRecordingStatusAsync(CancellationToken ct = default) => throw new NotImplementedException();
             public ValueTask DisposeAsync() => throw new NotImplementedException();
             public Task<byte> ReadByteAsync(uint address) => throw new NotImplementedException();
             public Task<ushort> ReadUShortAsync(uint address) => throw new NotImplementedException();
