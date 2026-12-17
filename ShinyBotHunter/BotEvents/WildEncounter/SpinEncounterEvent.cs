@@ -34,9 +34,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             // Straight after a battle the field is still fading in and the facing byte has not settled; read early, it
             // picks a rotation that starts from the wrong direction.
+            GameSnapshot ready;
             try
             {
-                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
+                ready = await WaitForReadyOrBattleAsync(bot.State, null, null, logger, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
@@ -44,6 +45,13 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 logger.LogWarning(ex, "[Spin] ");
                 state.SwapState(EventState.Waiting);
                 return false;
+            }
+            if (ready.Screen != GameScreen.FieldFree)
+            {
+                logger.LogInformation("[Spin] A battle before the tile read: {Ready}", ready);
+                state.State.Pop();
+                state.State.Push(EventState.BattleStart);
+                return true;
             }
             Stopwatch sinceReady = Stopwatch.StartNew();
 
@@ -128,6 +136,21 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 return false;
             }, stale: null, logger, ct);
             return (sinceLeftFree?.Elapsed ?? TimeSpan.Zero, at);
+        }
+
+        internal static Task<GameSnapshot> WaitForReadyOrBattleAsync(IGameStateReader game, TimeSpan? lockedHandOff, Func<GameSnapshot, bool>? stopAt,
+            ILogger logger, CancellationToken ct)
+        {
+            Stopwatch? locked = null;
+            return GameStateWait.UntilAsync(game, "the overworld ready or a battle", s =>
+            {
+                if (s.Screen is not (GameScreen.Transitioning or GameScreen.FieldTask or GameScreen.OtherApp) || stopAt?.Invoke(s) == true)
+                {
+                    return true;
+                }
+                locked ??= Stopwatch.StartNew();
+                return lockedHandOff is not null && s.Screen == GameScreen.FieldTask && locked.Elapsed >= lockedHandOff;
+            }, TimeSpan.FromSeconds(10), logger, ct);
         }
 
         private string GetSpinMacro(Direction facing)
