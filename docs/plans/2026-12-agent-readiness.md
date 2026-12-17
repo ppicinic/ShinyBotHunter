@@ -1,7 +1,7 @@
 # Agent Readiness Plan
 
-Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1, 2 and 4 are merged to `main`. Phase 3's tasks are merged on `feature/agent-readiness-3-modules`, its review and emulator QA pending; its press work (task 3.2) is its own feature after it, `docs/specs/agent-readiness-3b-presses.md`. Phase 5 is in progress on `feature/agent-readiness-5-tooling` (`docs/specs/agent-readiness-5-tooling.md`). Phase 6 is not started.
-Last updated: 2026-12-14
+Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1, 2, 3 and 4 are merged to `main`, Phase 3 without its press work (task 3.2), which is its own feature after it, `docs/specs/agent-readiness-3b-presses.md`. Phase 5 is in progress on `feature/agent-readiness-5-tooling` (`docs/specs/agent-readiness-5-tooling.md`). Phase 6 is not started.
+Last updated: 2026-12-17
 Related: [Count queries spec](../specs/count-queries.md), [Engineering principles](../engineering-principles.md), [System architecture](../architecture/system-overview.md), [Cleanup and hardening plan](2026-10-cleanup-and-hardening.md), [Feature workflow](../specs/feature-workflow.md), [QA automation spec](../specs/qa-automation.md)
 
 ## Goal
