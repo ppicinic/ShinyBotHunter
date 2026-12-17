@@ -60,4 +60,5 @@ None. The owner's answers on the two lists and rule 16 are in the spec.
 - 2026-12-17: T11 (#1175): the press primitive presses again only on a `dropped` read at Fight, the nurse, Primo, Headbutt's A and three evolution presses; the other sites are binary or named exceptions.
 - 2026-12-17: T13b (#1024): a segment ends on the free field with both position fractions at `0x8000`, read after the macro's reply; Run and Spin hand a battle already up to `BattleStart` with nothing pressed.
 - 2026-12-17: T13 planned (#1183). Ruling 5 corrected: an unreadable count after the starter macro goes on to the read. The two list operations move to T14b.
+- 2026-12-17: T12 (#1182): `BattleAdvance`, `BattleCursorToRun` and `BattleConfirm` on RUN are sent once and checked by their byte, none resent; a cursor short of RUN gets `Right` or `Down`, each checked, never the whole macro again; `PressAsync` is private.
 - 2026-12-17: Headbutt's B is the fourth "repeat until" site, as it is today (owner: "Leave headbutt as is and record it"); T13's PR C is dropped.
