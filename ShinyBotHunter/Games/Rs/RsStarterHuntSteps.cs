@@ -44,19 +44,99 @@ namespace ShinyBotHunter.Games.Rs
         }
 
         public Task<bool> TakeStarterAsync(ushort species, CancellationToken cancellationToken) =>
-            TakeStarterAsync(species, BattleWait, cancellationToken);
+            TakeStarterAsync(species, BattleWait, FieldStale, cancellationToken);
 
-        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan battleWait, CancellationToken cancellationToken)
+        internal async Task<bool> TakeStarterAsync(ushort species, TimeSpan battleWait, TimeSpan checkStale, CancellationToken cancellationToken)
         {
-            RunMacro(config.ContinueMacro);
-            await bot.WaitForMacroAsync(cancellationToken);
+            for (int resets = 0; ; resets++)
+            {
+                RunMacro(config.ContinueMacro);
+                await bot.WaitForMacroAsync(cancellationToken);
+                var (atBag, field) = await GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken), AtTheBag, checkStale, null, cancellationToken);
+                if (!atBag)
+                {
+                    byte? count = await ReadPartyCountAsync(cancellationToken);
+                    if (count != 0 || resets == ResetBound)
+                    {
+                        throw Stop(config.ContinueMacro, "the field at the bag", field, count, resets, checkStale);
+                    }
+                    await SoftResetAsync(cancellationToken);
+                    continue;
+                }
 
-            RunMacro(config.MacroForStarter(entry.Starter));
-            await bot.WaitForMacroAsync(cancellationToken);
+                RunMacro(config.MacroForStarter(entry.Starter));
+                await bot.WaitForMacroAsync(cancellationToken);
+                var (inBattle, battle) = await GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken),
+                    s => s?.Callback2 == pointers.BattleMainCallback2, checkStale, null, cancellationToken);
+                if (!inBattle)
+                {
+                    byte? count = await ReadPartyCountAsync(cancellationToken);
+                    logger.LogWarning("[StarterHunt] {Recording}: the battle did not start after {Macro}; last seen {Seen}, party count {Count}.",
+                        entry.RecordingName, config.MacroForStarter(entry.Starter), Describe(battle), Describe(count));
+                    if (count == 0)
+                    {
+                        if (resets == ResetBound)
+                        {
+                            throw Stop(config.MacroForStarter(entry.Starter), "the battle", battle, count, resets, checkStale);
+                        }
+                        await SoftResetAsync(cancellationToken);
+                        continue;
+                    }
+                }
 
-            // The in-battle structures store internal indices rather than dex numbers.
-            return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), battleWait, cancellationToken);
+                // The in-battle structures store internal indices rather than dex numbers.
+                return await AdvanceUntilStarterIsOutAsync(Gen3PokemonParser.ToInternalSpecies(species), battleWait, cancellationToken);
+            }
         }
+
+        private InvalidOperationException Stop(string macro, string awaited, Check? seen, byte? count, int resets, TimeSpan checkStale) => new(
+            $"{bot.GameFileName}: sent {macro} after {resets} soft resets; {awaited} did not come within {checkStale.TotalSeconds:0} s unchanged; " +
+            $"last seen {Describe(seen)}, party count {Describe(count)}. {(count == 0 ? "No starter was taken." : "Nothing was reset.")} " +
+            $"The check knows Sapphire (AXPE) and Ruby (AXVE); this ROM's game code is {bot.GameCode ?? "unknown"}.");
+
+        private readonly record struct Check(uint Callback2, byte Lock, short X, short Y, byte MapGroup, byte MapNumber);
+
+        private async Task<Check?> ReadCheckAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                ChainBlockResult[] read = await bot.ReadChainBlocksAsync(
+                    [new(pointers.Callback2, [], 4), new(pointers.FieldControlsLock, [], 1), new(pointers.PlayerPosition, [], 6)],
+                    ct: cancellationToken);
+                byte[] position = read[2].Bytes;
+                return new Check(BitConverter.ToUInt32(read[0].Bytes), read[1].Bytes[0], BitConverter.ToInt16(position, 0),
+                    BitConverter.ToInt16(position, 2), position[4], position[5]);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                && ex is HttpRequestException or IOException or TaskCanceledException or InvalidOperationException)
+            {
+                logger.LogWarning(ex, "[StarterHunt] {Recording}: the state check read failed.", entry.RecordingName);
+                return null;
+            }
+        }
+
+        private async Task<byte?> ReadPartyCountAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await bot.ReadByteAsync(pointers.Anchor);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                && ex is HttpRequestException or IOException or TaskCanceledException or InvalidOperationException)
+            {
+                logger.LogWarning(ex, "[StarterHunt] {Recording}: the party count read failed.", entry.RecordingName);
+                return null;
+            }
+        }
+
+        private bool AtTheBag(Check? s) => s is { } c && c.Callback2 == pointers.OverworldCallback2 && c.Lock == 0
+            && (c.X, c.Y, c.MapGroup, c.MapNumber) == (BagX, BagY, BagMapGroup, BagMapNumber);
+
+        private static string Describe(Check? s) => s is { } c
+            ? $"callback2 0x{c.Callback2:X8}, lock {c.Lock}, map {c.MapGroup}.{c.MapNumber} at ({c.X}, {c.Y})"
+            : "no read";
+
+        private static string Describe(byte? count) => count?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unreadable";
 
         public Task AfterLaunchAsync(CancellationToken cancellationToken) => AfterLaunchAsync(LaunchDeadline, cancellationToken);
 
@@ -180,6 +260,13 @@ namespace ShinyBotHunter.Games.Rs
 
         // gBattleCommunication[1] at the action menu; values in rs-wild-encounter.md, "Memory read by the spike".
         private const byte ActionMenuCommValue = 4;
+
+        private const short BagX = 7;
+        private const short BagY = 15;
+        private const byte BagMapGroup = 0;
+        private const byte BagMapNumber = 16;
+
+        private const int ResetBound = 3;
 
         private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, TimeSpan battleWait, CancellationToken cancellationToken)
         {
