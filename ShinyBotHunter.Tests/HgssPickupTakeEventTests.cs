@@ -179,7 +179,8 @@ namespace ShinyBotHunter.Tests
             // The ITEM touch is dropped: the context menu stays up.
             MenuGame game = new(Free, [[StartMenu], [App(1, 0)], [App(2, 1)], [App(2, 1)]]);
             GameState state = Deciding();
-            FakeBot bot = Bot(game);
+            List<EventState> topAtClear = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = game.Run, Cleared = () => topAtClear.Add(state.State.Peek()) };
 
             string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(2), bot,
                 Reads(Party(Member("Typhlosion", 66, 0), Member("Aipom", 53, 17)), Empty()), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
@@ -189,6 +190,7 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("AppState = 2", park);
             Assert.Equal([X, Pokemon, Slot[1], Item], game.Macros);
             Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], topAtClear);
             Assert.Equal(EventState.Waiting, state.State.Peek());
         }
 
@@ -216,13 +218,15 @@ namespace ShinyBotHunter.Tests
         {
             MenuGame game = new(Free, [[StartMenu], [App(1, 0)], .. TakeSlot(0), [Free]]);
             GameState state = Deciding();
-            FakeBot bot = Bot(game);
+            List<EventState> topAtClear = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = game.Run, Cleared = () => topAtClear.Add(state.State.Peek()) };
 
             string? park = await HgssPickupTakeEvent.TakeAsync(state, game, Table, Config(), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), bot,
                 Reads(Party(Member("Aipom", 53, 17))), HgssPickupMember, Tally([]), "HG-Test", NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal("Pickup: Aipom still holds item 17 after the take; check the Pokémon menu.", park);
             Assert.Equal(["clear"], bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], topAtClear);
             Assert.Equal(EventState.Waiting, state.State.Peek());
         }
 

@@ -17,30 +17,8 @@ namespace ShinyBotHunter.Emulators
         {
         }
 
-        public void Tap(string button)
-            => SendCommand($"hold_{button}_{_preprocessor.DefaultTapFrames}");
-
-        public void Hold(string button)
-            => SendCommand($"hold_{button}");
-
-        public void HoldFrames(string button, int frames)
-            => SendCommand($"hold_{button}_{frames}");
-
-        public void Release()
-            => SendCommand("release");
-
-        public void Release(string button)
-            => SendCommand($"release_{button}");
-
         public void RunMacroString(string macro)
             => SendCommand($"macro_string_{_preprocessor.Process(macro)}");
-
-        public void RunMacros(params MacroStruct[] macroStructs)
-        {
-            string macro = String.Join("|", macroStructs.Select(x =>
-                $"{(x.repeat ? "RP_" : "macro_string_")}{_preprocessor.Process(x.macro)}"));
-            SendCommand(macro);
-        }
 
         public void RunRepeatMacro(string macro)
             => SendCommand($"RP_{_preprocessor.Process(macro)}");

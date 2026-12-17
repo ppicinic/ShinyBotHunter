@@ -3,7 +3,7 @@ using ShinyBotHunter.GameIdentity;
 
 namespace ShinyBotHunter.Games
 {
-    public interface IBot : ILauncher, ICommandClient, IMemoryClient
+    public interface IBot : ILauncher, IMemoryClient
     {
         GameFlavor GameFlavor { get; }
 
@@ -18,5 +18,21 @@ namespace ShinyBotHunter.Games
 
         // Throws InvalidOperationException for a flavor without a state reader.
         IGameStateReader State { get; }
+
+        void RunMacroString(string macro);
+
+        void RunRepeatMacro(string macro);
+
+        void ClearMacro();
+
+        Task WaitForMacroAsync(CancellationToken ct = default);
+
+        Task FlushSave(CancellationToken ct = default);
+
+        Task StartRecordingAsync(CancellationToken ct = default);
+
+        Task<string> StopRecordingAsync(CancellationToken ct = default);
+
+        Task<string> GetRecordingStatusAsync(CancellationToken ct = default);
     }
 }
