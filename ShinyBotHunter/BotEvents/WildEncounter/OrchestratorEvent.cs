@@ -147,6 +147,20 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 }
                 state.StoppedForTrainer = false;
             }
+            if (state.TargetPokemon is not null)
+            {
+                try
+                {
+                    await GameStateWait.UntilAsync(state.Bot.State, "the field before the catch check (the catch is not in the party or a box until the battle and its screens end)",
+                        s => s.Screen is GameScreen.FieldFree or GameScreen.FieldTask, fieldFreeStale, logger, ct);
+                }
+                catch (Exception ex) when (ex is GameStateTimeoutException or HttpRequestException or IOException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+                {
+                    logger.LogWarning(ex, "[Orchestrator] Resume: ");
+                    state.SwapState(EventState.Waiting);
+                    return;
+                }
+            }
             if (await checkForCatch())
             {
                 state.State.Pop();
