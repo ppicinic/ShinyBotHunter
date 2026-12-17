@@ -23,14 +23,15 @@ namespace ShinyBotHunter.Tests
                 return Task.FromResult(current);
             }
 
-            public Task Tap(string macro)
+            public void Tap(string macro)
             {
                 Taps.Add(macro);
                 if (swallowed > 0) swallowed--;
                 else if (holds(steps[index])) index++;
-                return Task.CompletedTask;
             }
         }
+
+        private static FakeBot Bot(ScriptedGame game) => new(Task.CompletedTask) { Pressed = game.Tap };
 
         private static GameSnapshot Prompt(GameScreen screen, int prompt) => new(screen, null, null, prompt, null);
 
@@ -66,8 +67,8 @@ namespace ShinyBotHunter.Tests
                 Prompt(GameScreen.BattleMoveLearnPrompt, 21), Script276, Prompt(GameScreen.BattleMoveLearnPrompt, 34), Menu,
             ]);
 
-            await LevelUpFlow.PassStatBoxesAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
-            await LevelUpFlow.DeclineMoveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.PassStatBoxesAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.DeclineMoveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;T.A", "W.5;T.A", "W.10;S.DoNotLearn", "W.10;S.DoNotLearnComplete"], game.Taps);
         }
@@ -77,7 +78,7 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedGame game = new([Prompt(GameScreen.BattleExpPrompt, 11), Script276, Prompt(GameScreen.BattleExpPrompt, 13), Menu], swallowed: 1);
 
-            await LevelUpFlow.PassStatBoxesAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.PassStatBoxesAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;T.A", "W.5;T.A", "W.5;T.A"], game.Taps);
         }
@@ -88,7 +89,7 @@ namespace ShinyBotHunter.Tests
             ScriptedGame game = new([Prompt(GameScreen.BattleMoveLearnPrompt, 21)], swallowed: int.MaxValue);
 
             GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(
-                () => LevelUpFlow.DeclineMoveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None));
+                () => LevelUpFlow.DeclineMoveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None));
 
             Assert.Equal("prompt 21 to close", e.WaitingFor);
             Assert.Equal(["W.10;S.DoNotLearn", "W.10;S.DoNotLearn", "W.10;S.DoNotLearn"], game.Taps);
@@ -105,7 +106,7 @@ namespace ShinyBotHunter.Tests
                 Asking(34), Asking(34), Asking(34), Prompt(GameScreen.BattleMoveLearnPrompt, 34), Menu,
             ], waits: s => s.Prompt is not null && s.TextPrinter is null);
 
-            await LevelUpFlow.DeclineMoveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.DeclineMoveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.10;S.DoNotLearn", "W.10;S.DoNotLearnComplete"], game.Taps);
         }
@@ -123,7 +124,7 @@ namespace ShinyBotHunter.Tests
                 Prompt(GameScreen.BattleMoveLearnPrompt, 34), Asking, Asking, Ready(34), Menu,
             ], waits: s => s.Script == 1);
 
-            await LevelUpFlow.DeclineMoveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.DeclineMoveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.10;S.DoNotLearn", "W.10;S.DoNotLearnComplete"], game.Taps);
         }
@@ -137,7 +138,7 @@ namespace ShinyBotHunter.Tests
                 Prompt(GameScreen.BattleMoveLearnPrompt, 21), Script276, Prompt(GameScreen.BattleMoveLearnPrompt, 23), Script276, BattleOver, FieldFree,
             ]);
 
-            await LevelUpFlow.ReplaceMoveAsync(game, game.Tap, 2, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.ReplaceMoveAsync(game, Bot(game), 2, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.10;S.NewMove", "W.5;S.NewMoveThree;W.20;S.32.172.5"], game.Taps);
         }
@@ -147,9 +148,9 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedGame game = new(Evolution(2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21, 32, 33, 34, 35, 36, 13, 40), waits: EvolutionWaits);
 
-            await LevelUpFlow.EvolveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
-            await LevelUpFlow.ReachEvolutionForgetPromptAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
-            await LevelUpFlow.DeclineEvolutionMoveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.EvolveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.ReachEvolutionForgetPromptAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.DeclineEvolutionMoveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["T.A", "T.A", "T.A", "T.A", "W.5;S.125.125.5", "W.5;T.A", "T.A"], game.Taps);
         }
@@ -167,9 +168,9 @@ namespace ShinyBotHunter.Tests
                 .. Evolution(24, 26, 27, 28, 29, 30, 31, 37, 38, 13, 40),
             ], waits: EvolutionWaits);
 
-            await LevelUpFlow.EvolveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
-            await LevelUpFlow.ReachEvolutionForgetPromptAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
-            await LevelUpFlow.ReplaceEvolutionMoveAsync(game, game.Tap, 2, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.EvolveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.ReachEvolutionForgetPromptAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.ReplaceEvolutionMoveAsync(game, Bot(game), 2, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["T.A", "T.A", "T.A", "T.A", "W.5;S.125.75.5", "W.5;S.EvoMoveThree.5", "W.5;S.64.168.5", "T.A", "T.A", "T.A", "T.A"], game.Taps);
         }
@@ -179,7 +180,7 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedGame game = new(Evolution(2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 39, 40), waits: EvolutionWaits);
 
-            await LevelUpFlow.EvolveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.EvolveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["T.A", "T.A"], game.Taps);
         }
@@ -195,7 +196,7 @@ namespace ShinyBotHunter.Tests
                 Prompt(GameScreen.Evolution, 13), Prompt(GameScreen.Evolution, 39), BattleOver, FieldFree,
             ], waits: EvolutionWaits);
 
-            await LevelUpFlow.EvolveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.EvolveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["T.A", "T.A"], game.Taps);
         }
@@ -209,7 +210,7 @@ namespace ShinyBotHunter.Tests
             ScriptedGame game = new([.. states.Select(state => Prompt(GameScreen.Evolution, state)), BattleOver, FieldFree],
                 swallowed: 1, waits: s => s.Prompt is 3 or 12);
 
-            await LevelUpFlow.EvolveAsync(game, game.Tap, NullLogger.Instance, CancellationToken.None);
+            await LevelUpFlow.EvolveAsync(game, Bot(game), NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(["W.5;T.A", "W.5;T.A", "W.5;T.A"], game.Taps);
         }

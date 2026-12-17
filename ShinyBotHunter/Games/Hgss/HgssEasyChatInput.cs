@@ -23,7 +23,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const string Asked = "the question";
 
         private readonly IMemoryClient memory;
-        private readonly ICommandClient commands;
+        private readonly IBot bot;
         private readonly HgssPointerService addresses;
         private readonly ILogger<HgssEasyChatInput> logger;
 
@@ -31,10 +31,10 @@ namespace ShinyBotHunter.Games.Hgss
         // owns this instance; no lock.
         private readonly Dictionary<(int Slot, ushort Word), string[]> cache = new();
 
-        public HgssEasyChatInput(IMemoryClient memory, ICommandClient commands, HgssPointerService addresses, ILogger<HgssEasyChatInput> logger)
+        public HgssEasyChatInput(IMemoryClient memory, IBot bot, HgssPointerService addresses, ILogger<HgssEasyChatInput> logger)
         {
             this.memory = memory;
-            this.commands = commands;
+            this.bot = bot;
             this.addresses = addresses;
             this.logger = logger;
         }
@@ -142,14 +142,13 @@ namespace ShinyBotHunter.Games.Hgss
             (string what, Func<byte[]?, string> value, Func<byte[]?, bool> landed, string end) = GateFor(start, button);
 
             string seen = value(start);
-            bool pressed = false;
-            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
+            var (matched, last, presses) = await GameStateWait.TryPressUntilAsync(bot, $"H.{button}.4", () => ReadAsync(ct), b =>
             {
-                if (pressed) logger.LogWarning("[EasyChat] {Button} not confirmed ({What} stayed {Seen}); pressing again", button, what, seen);
-                pressed = true;
-                commands.RunMacroString($"H.{button}.4");
-                await commands.WaitForMacroAsync(ct);
-            }, b => { seen = value(b); return landed(b); }, TimeSpan.FromMilliseconds(GateTimeoutMs), MaxPresses, ct);
+                if (landed(b)) return true;
+                seen = value(b);
+                return false;
+            }, TimeSpan.FromMilliseconds(GateTimeoutMs), MaxPresses, ct);
+            if (presses > 1) logger.LogWarning("[EasyChat] {Button} not confirmed ({What} stayed {Seen}); pressed {Presses} times", button, what, seen, presses);
             if (!matched)
                 throw new InvalidOperationException($"[EasyChat] {button} not confirmed after {MaxPresses} presses: {what} stayed {value(last)}");
 
