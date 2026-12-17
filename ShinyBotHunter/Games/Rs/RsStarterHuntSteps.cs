@@ -33,9 +33,8 @@ namespace ShinyBotHunter.Games.Rs
 
         public async Task MakeSaveAsync(string saveRamFile, CancellationToken cancellationToken)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
-            var (saved, last) = await Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, 0, SaveDeadline, cancellationToken);
+            var (saved, last) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.CreateSaveMacro),
+                () => Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, 0, SaveDeadline, cancellationToken), cancellationToken);
             if (!saved)
             {
                 throw new InvalidOperationException(
@@ -50,9 +49,8 @@ namespace ShinyBotHunter.Games.Rs
         {
             for (int resets = 0; ; resets++)
             {
-                RunMacro(config.ContinueMacro);
-                await bot.WaitForMacroAsync(cancellationToken);
-                var (atBag, field) = await GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken), AtTheBag, checkStale, null, cancellationToken);
+                var (atBag, field) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro),
+                    () => GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken), AtTheBag, checkStale, null, cancellationToken), cancellationToken);
                 if (!atBag)
                 {
                     byte? count = await ReadPartyCountAsync(cancellationToken);
@@ -64,10 +62,9 @@ namespace ShinyBotHunter.Games.Rs
                     continue;
                 }
 
-                RunMacro(config.MacroForStarter(entry.Starter));
-                await bot.WaitForMacroAsync(cancellationToken);
-                var (inBattle, battle) = await GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken),
-                    s => s?.Callback2 == pointers.BattleMainCallback2, checkStale, null, cancellationToken);
+                var (inBattle, battle) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.MacroForStarter(entry.Starter)),
+                    () => GameStateWait.TryUntilAsync(() => ReadCheckAsync(cancellationToken),
+                        s => s?.Callback2 == pointers.BattleMainCallback2, checkStale, null, cancellationToken), cancellationToken);
                 if (!inBattle)
                 {
                     byte? count = await ReadPartyCountAsync(cancellationToken);
@@ -179,10 +176,9 @@ namespace ShinyBotHunter.Games.Rs
 
         internal async Task SoftResetAsync(TimeSpan deadline, CancellationToken cancellationToken)
         {
-            RunMacro(config.SoftResetMacro);
-            await bot.WaitForMacroAsync(cancellationToken);
-            var (ready, last) = await GameStateWait.TryUntilAsync(() => ReadIntroAsync(bot, pointers, cancellationToken),
-                intro => IntroTakesKeys(pointers, intro), stale: null, changed: null, cancellationToken, deadline);
+            var (ready, last) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SoftResetMacro),
+                () => GameStateWait.TryUntilAsync(() => ReadIntroAsync(bot, pointers, cancellationToken),
+                    intro => IntroTakesKeys(pointers, intro), stale: null, changed: null, cancellationToken, deadline), cancellationToken);
             if (!ready)
             {
                 throw new InvalidOperationException(
@@ -232,22 +228,24 @@ namespace ShinyBotHunter.Games.Rs
                 return $"No complete save in {saveRamFile}, so nothing was pressed.";
             }
             uint before = Gen3SaveFile.ReadSections(save, live).Max(s => s.Counter);
+            bool saved;
+            string last;
             try
             {
-                await startMenu.SaveViaStartMenuAsync(
+                (saved, last) = await startMenu.SaveViaStartMenuAsync(
                     bot,
                     pointers,
                     saveMenuActionId: config.SaveMenuActionId,
                     saveConfirmMacro: config.SaveConfirmMacro,
                     menuWaitTimeoutMs: (int)menuWait.TotalMilliseconds,
                     pollIntervalMs: config.BattlePollIntervalMs,
+                    saved: () => Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken),
                     cancellationToken: cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
                 return ex.Message;
             }
-            var (saved, last) = await Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken);
             return saved
                 ? null
                 : $"{config.SaveConfirmMacro} ran but no block with 14 valid sections above counter {before} reached {saveRamFile} within {deadline.TotalSeconds:0} s; last seen {last}.";
@@ -270,8 +268,7 @@ namespace ShinyBotHunter.Games.Rs
 
         private async Task<bool> AdvanceUntilStarterIsOutAsync(ushort expectedInternalSpecies, TimeSpan battleWait, CancellationToken cancellationToken)
         {
-            bot.RunRepeatMacro(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro));
-            try
+            return await GameStateWait.RepeatUntilAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.BattleAdvanceMacro), async () =>
             {
                 DateTime started = DateTime.UtcNow;
                 bool seenOnField = false;
@@ -313,16 +310,7 @@ namespace ShinyBotHunter.Games.Rs
                 // A cancelled wave can reach here at the deadline with no await throwing; it must not read the starter.
                 cancellationToken.ThrowIfCancellationRequested();
                 return seenOnField;
-            }
-            finally
-            {
-                bot.ClearMacro();
-            }
-        }
-
-        private void RunMacro(string macroName)
-        {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, macroName));
+            });
         }
     }
 }
