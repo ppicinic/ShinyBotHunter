@@ -235,9 +235,12 @@ namespace ShinyBotHunter.Games.Hgss
                 }
                 else if (native == addresses.WaitButtonNative || decompOnly || native == addresses.MenuChoiceNative)
                 {
-                    await press(yesGiven ? pressB : pressA);
-                    logger.LogInformation("[Navigator] {WaitingFor}: {Key} at native 0x{Native:X8}{DecompOnly}", waitingFor, yesGiven ? "T.B" : "T.A", native,
-                        decompOnly ? " (decomp-only)" : "");
+                    string macro = native == addresses.MenuChoiceNative ? GameStateWait.MenuWait + pressB : yesGiven ? pressB : pressA;
+                    int presses = 0;
+                    await GameStateWait.PressUntilAsync(game, () => { presses++; return press(macro); }, $"{waitingFor} button",
+                        s => s.Native != native, ScriptPressConfirm, ScriptPressAttempts, ct);
+                    logger.LogInformation("[Navigator] {WaitingFor}: {Key} at native 0x{Native:X8}{DecompOnly} after {Presses} press(es)", waitingFor,
+                        yesGiven ? "T.B" : "T.A", native, decompOnly ? " (decomp-only)" : "", presses);
                 }
                 await Task.Delay(GameStateWait.PollIntervalMs, ct);
             }

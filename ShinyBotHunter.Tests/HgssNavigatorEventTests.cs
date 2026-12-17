@@ -169,7 +169,42 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             await PressThrough(reader, presses);
 
-            Assert.Equal([Yes, B], presses);
+            Assert.Equal([Yes, "W.5;T.B;W.20"], presses);
+        }
+
+        [Fact]
+        public async Task MenuAfterTheYesHeld_IsPressedThreeTimesWithBThenThrows()
+        {
+            ScriptedReader reader = new(Script(MenuChoice), Script(Movement), Script(MenuChoice));
+
+            List<string> presses = [];
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => PressThrough(reader, presses));
+
+            Assert.Equal([Yes, "W.5;T.B;W.20", "W.5;T.B;W.20", "W.5;T.B;W.20"], presses);
+            Assert.Equal("the script button", e.WaitingFor);
+        }
+
+        [Fact]
+        public async Task WaitButtonThatNeverClears_IsPressedThreeTimesThenThrows()
+        {
+            ScriptedReader reader = new(Script(0x02041075));
+
+            List<string> presses = [];
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => PressThrough(reader, presses));
+
+            Assert.Equal([A, A, A], presses);
+            Assert.Equal("the script button", e.WaitingFor);
+        }
+
+        [Fact]
+        public async Task WaitButtonTaken_IsPressedOnce()
+        {
+            ScriptedReader reader = new(Script(0x02041075), Script(Movement), Script(Movement), Script(Movement), Free);
+
+            List<string> presses = [];
+            await PressThrough(reader, presses);
+
+            Assert.Equal([A], presses);
         }
 
         [Fact]
