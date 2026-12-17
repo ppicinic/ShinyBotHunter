@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 3b: Checked Presses
 
-Status: Readings taken on 2026-12-16 on the owner's word ([press-readings.md](../research/press-readings.md)), except the egg hatch; the task plans are next, no code is written
-Last updated: 2026-12-16
+Status: In progress since 2026-12-17, Phase 3 being on `main`. The readings were taken on 2026-12-16 ([press-readings.md](../research/press-readings.md)), except the egg hatch
+Last updated: 2026-12-17
 Related: [Phase 3 feature doc](agent-readiness-3-modules.md) ("Raw presses", "Withdrawn 2026-12-15, reinstated the same day"), [Game session spec](game-session.md) (the operations, the two declared lists, the raw-press inventory), [Engineering principles](../engineering-principles.md) (2.19), [Agent readiness plan](../plans/2026-12-agent-readiness.md) (task 3.2)
 
 ## Summary
