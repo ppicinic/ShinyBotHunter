@@ -38,8 +38,7 @@ namespace ShinyBotHunter.Games.Hgss
                 while (!shinyFound && !cancellationToken.IsCancellationRequested)
                 {
                     
-                    bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, "SelectStarterFull"));
-                    await bot.WaitForMacroAsync(cancellationToken);
+                    await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SelectStarterFull"), cancellationToken);
                     await Task.Delay(2000);
 
                     uint anchor = await bot.ReadUIntAsync(hgss.Anchor);
@@ -76,7 +75,7 @@ namespace ShinyBotHunter.Games.Hgss
                     await this.encounterService.AddEncounterAsync(pokemonData);
                     if (!shinyFound)
                     {
-                        bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, "SoftReset"));
+                        await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SoftReset"));
                         await Task.Delay(15000);
                     }
 
@@ -87,16 +86,15 @@ namespace ShinyBotHunter.Games.Hgss
                 }
                 if(shinyPokemon.PokemonData.Species == 152)
                 {
-                    bot.Tap("Left");
+                    await GameStateWait.RunStableMacroAsync(bot, "T.Left");
                     await Task.Delay(2000);
                 }
                 else if(shinyPokemon.PokemonData.Species == 155)
                 {
-                    bot.Tap("Right");
+                    await GameStateWait.RunStableMacroAsync(bot, "T.Right");
                     await Task.Delay(2000);
                 }
-                bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, "SaveStarter"));
-                await bot.WaitForMacroAsync();
+                await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SaveStarter"));
                 await bot.FlushSave();
                 await this.encounterService.AddCaughtPokemonAsync(shinyPokemon);
                 await Task.Delay(10000);//10second safety margin to save game before closing emulator.
