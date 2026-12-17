@@ -81,7 +81,7 @@ A whole macro of more than one press is sent once. An unchanged byte after it pr
 
 A site with no evidence byte stays on today's rule (press again after `confirm` has passed on the wall clock) as a counted, named exception, and goes to the plan session with its row in T11's plan; it is not given an invented byte.
 
-Today `TryPressUntilAsync` and `PressUntilAsync` break the rule: they press again once `confirm` has passed and the read does not match, whatever it shows. `PressConfirmedAsync` keeps it: it presses once more only when the whole snapshot still equals the one taken before the press.
+`TryPressUntilAsync` and `PressUntilAsync` keep the rule through an optional `dropped` predicate: after the first press, a window of `confirm` presses again only when the read that ended the window before it is the dropped value; a read in between gets no press, and when the attempts run out the stop names the state it last saw. A call that passes no predicate keeps the old rule and is one of the named exceptions listed in T11's PR (#1175). The nurse's `T.Up;W.5;T.A` is a two-press macro sent again while the field is free, by the plan session's ruling on #1175. `PressConfirmedAsync` keeps the rule: it presses once more only when the whole snapshot still equals the one taken before the press.
 
 #### Macros are primary
 

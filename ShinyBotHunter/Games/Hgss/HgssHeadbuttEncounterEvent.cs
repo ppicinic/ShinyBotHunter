@@ -65,16 +65,16 @@ namespace ShinyBotHunter.Games.Hgss
                     return run(macro);
                 };
 
-                GameSnapshot started;
-                try
-                {
-                    started = await GameStateWait.PressUntilAsync(game, () => counted(PressA), "the headbutt script to start",
-                        s => s.Screen == GameScreen.FieldTask && s.TaskFunction == addresses.RunScriptsTask, PressConfirm, StartAttempts, ct);
-                }
-                catch (GameStateTimeoutException)
+                (short X, short Y) tile = await overworld.GetPositionAsync(ct);
+                var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                    async () => (Snapshot: await game.ReadAsync(ct), Tile: await overworld.GetPositionAsync(ct)), () => counted(PressA),
+                    r => r.Snapshot.Screen == GameScreen.FieldTask && r.Snapshot.TaskFunction == addresses.RunScriptsTask, PressConfirm, StartAttempts, ct,
+                    dropped: r => r.Snapshot.Screen == GameScreen.FieldFree && r.Tile == tile);
+                if (!matched)
                 {
                     return Park(state, NothingInFront, logger);
                 }
+                GameSnapshot started = last.Snapshot;
                 if (started.Script != addresses.HeadbuttScript)
                 {
                     await GameStateWait.PressUntilAsync(game, () => counted(PressB), "the other script to close",

@@ -155,7 +155,8 @@ namespace ShinyBotHunter.Games.Hgss
                 await bot.WaitForMacroAsync(ct);
             };
             await GameStateWait.PressUntilAsync(bot.State, () => press(StartScriptMacro), "Primo's script to start",
-                s => s.Screen == GameScreen.FieldTask && s.Script == addresses.PrimoScript, ScriptPressConfirm, ScriptPressAttempts, ct);
+                s => s.Screen == GameScreen.FieldTask && s.Script == addresses.PrimoScript, ScriptPressConfirm, ScriptPressAttempts, ct,
+                dropped: s => s.Screen == GameScreen.FieldFree);
 
             await PromptAsync(1, "Primo's script", password, press, ct);
             ushort[] vars = await PromptAsync(2, "Primo's script after prompt 1", password, press, ct);
