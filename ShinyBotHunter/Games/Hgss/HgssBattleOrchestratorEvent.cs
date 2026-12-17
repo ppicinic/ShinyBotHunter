@@ -263,7 +263,7 @@ namespace ShinyBotHunter.Games.Hgss
                 timer.Restart();
                 // The Fight press passes through BattleTurn before the move list is up, so only the list confirms it.
                 await GameStateWait.PressUntilAsync(state.Bot.State, press, "the Fight press to open the move list",
-                    s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
+                    s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct, dropped: s => s.Screen == GameScreen.BattleMenu);
                 GameSnapshot chosen = await GameStateWait.PressUntilAsync(state.Bot.State, press, $"the {moveStr} press to leave the move list",
                     s => s.Screen != GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
                 logger.LogInformation("[Battle] {Move} chosen after {Presses} press(es), {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Chosen}", moveStr, presses, waitMs, timer.ElapsedMilliseconds, chosen);

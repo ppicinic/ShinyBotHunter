@@ -315,7 +315,8 @@ namespace ShinyBotHunter.Games.Hgss
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(row); },
                 $"summary state {SummaryConfirm}", s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryConfirm },
-                PromptPressConfirm, PromptPressAttempts, ct);
+                PromptPressConfirm, PromptPressAttempts, ct,
+                dropped: s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList });
             logger.LogInformation("[LevelUp] {Macro} at summary state {SummaryState} after {Presses} press(es): {Left}", row, SummaryMoveList, presses, left);
 
             // The app fades out and frees itself (about 0.55 s) before evo.state leaves 23, so a retry lands only on
@@ -324,7 +325,8 @@ namespace ShinyBotHunter.Games.Hgss
             string forget = GameStateWait.MenuWait + "S.64.168.5";
             left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(forget); },
                 $"evolution state {EvolutionForgetMoveList} to close", s => s is { Screen: GameScreen.Evolution, Prompt: not EvolutionForgetMoveList },
-                EvolutionPressConfirm, EvolutionPressAttempts, ct);
+                EvolutionPressConfirm, EvolutionPressAttempts, ct,
+                dropped: s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryConfirm });
             logger.LogInformation("[LevelUp] {Macro} at summary state {SummaryState} after {Presses} press(es): {Left}", forget, SummaryConfirm, presses, left);
 
             await PressAtEvolutionStateAsync(game, tap, "T.A", PoofPrompt, logger, ct);
@@ -347,7 +349,7 @@ namespace ShinyBotHunter.Games.Hgss
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(macro); },
                 $"evolution state {state}'s printer to close", s => s.Prompt != state || s.TextPrinter is null,
-                PromptPressConfirm, PromptPressAttempts, ct);
+                PromptPressConfirm, PromptPressAttempts, ct, dropped: s => s.Prompt == state && s.AtTextArrow());
             logger.LogInformation("[LevelUp] {Macro} at prompt {Prompt} (printer {Printer}) after {Presses} press(es): {Left}", macro, state, ready.TextPrinter, presses, left);
             await GameStateWait.UntilAsync(game, $"evolution state {state} to end", s => s.Prompt != state, PromptStale, logger, ct);
         }
