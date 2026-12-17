@@ -41,6 +41,8 @@ namespace ShinyBotHunter.Games.Hgss
         private static readonly TimeSpan MenuMessageSeenWithin = TimeSpan.Zero;
         private static readonly TimeSpan MenuMessageStale = TimeSpan.FromSeconds(15);
 
+        private static readonly TimeSpan FoeWindow = TimeSpan.FromSeconds(2);
+
         // One instance serves one bot's battles in sequence, so a plain field is enough; reset per battle.
         private int switchAttempts = 0;
 
@@ -348,7 +350,15 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task PokemonDataPending(GameState state, HgssSession session, CancellationToken ct)
         {
+            switchAttempts = 0;
+            menuSince = await BattleStartAsync(state, session, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p), FoeWindow, logger, ct);
+        }
+
+        internal static async Task<Stopwatch> BattleStartAsync(GameState state, HgssSession session,
+            Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, TimeSpan foeWindow, ILogger logger, CancellationToken ct)
+        {
             IBot bot = state.Bot;
+            Stopwatch menuSince;
             // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
             // app yet, or mid-write) is polled like a zero count.
             ChainBlockRequest[] foeBlocks = HgssSession.FoeBlocks(session.Addresses);
@@ -378,14 +388,13 @@ namespace ShinyBotHunter.Games.Hgss
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
                 // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;
-                switchAttempts = 0;
                 if (state.BattleState is null)
                 {
                     // Without a battle state there is nothing to decide from; dereferencing it would fault the event.
                     logger.LogInformation("[Battle] Battle state unreadable at battle start; fleeing.");
                     state.State.Pop();
                     state.State.Push(EventState.Flee);
-                    return;
+                    return menuSince;
                 }
                 if (pokemon is null)
                 {
@@ -396,12 +405,13 @@ namespace ShinyBotHunter.Games.Hgss
                 else
                 {
                     logger.LogInformation("{Name}, isShiny: {IsShiny}", pokemon.Name, pokemon.IsShiny);
-                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p), logger))
+                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, addEncounter, notifyTargetFound, logger))
                     {
                         state.State.Pop();
                         state.State.Push(EventState.DecideAction);
                     }
                 }
+                return menuSince;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
