@@ -4,36 +4,23 @@ Read this before changing anything. The long form, with the reasoning, is in [do
 
 ## What this is
 
-A single-operator tool that drives BizHawk emulators to shiny-hunt Pokemon (HGSS and RS today), records every encounter, and shows counts on a local Electron dashboard and in Discord. One developer, one Windows machine, local databases. Not a product, not multi-tenant, not deployed. Design for that.
+A single-operator tool that drives emulators (BizHawk, and Dolphin for the Wishmaker Jirachi) to shiny-hunt Pokemon (HGSS, RS and DPPt today), records every encounter, and shows counts on a local Electron dashboard and in Discord. One developer, one Windows machine, local databases. Not a product, not multi-tenant, not deployed. Design for that.
 
 Architecture: [docs/architecture/system-overview.md](docs/architecture/system-overview.md). Current plan: [docs/plans/](docs/plans/). Decisions: [docs/decisions/](docs/decisions/).
 
 ## Repo map
 
-| Path | What |
-|---|---|
-| `ShinyBotHunter/` | ASP.NET Core backend (net10): controllers, bot engine (`Games/`, `BotEvents/`), emulator clients (`Emulators/`), persistence (`Persistence/`), Bot Control (`BotControl/`) |
-| `ShinyBotHunter.Tests/` | xUnit, hermetic (no ROM, emulator, DB or network) |
-| `ApiHawk/` | net48 BizHawk external tool. Builds only against DLLs from the custom BizHawk fork in `ApiHawk/lib/` (gitignored, see `lib/.gitkeep`). Not in the solution or tests. |
-| `PokemonDashboard/` | Electron + React + TypeScript operator UI |
-| `docs/` | Planning docs. Edit these in planning mode; never let them drift from the code. |
+- `ShinyBotHunter/`: ASP.NET Core backend (net10). Its folders, and the one direction they depend in, are in the architecture doc. `BotEvents/` holds hunts that run on more than one flavor; a hunt for one flavor lives in `Games/<flavor>/`.
+- `ShinyBotHunter.Tests/`: xUnit, hermetic (no ROM, emulator, DB or network). `ShinyBotHunter.Qa/`: the emulator QA scenarios and their cheats.
+- `PokemonDashboard/`: Electron + React + TypeScript operator UI. `docs/`: planning docs and the user guide. Edit these in planning mode; never let them drift from the code.
+- `ApiHawk/`: net48 BizHawk external tool, built only against DLLs from the custom BizHawk fork in `ApiHawk/lib/` (gitignored, see `lib/.gitkeep`); not in the solution. The fork is `ppicinic/BizHawk`, branch `fix/4535-sticky-analog`, built as 2.11.2. Do not add features to it or to `ApiHawk/` unless the task says so.
+- `ShinyBotHunter/Generators/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/` have their own `AGENTS.md`: read it before you change a file there.
 
-The emulator is a custom fork: `ppicinic/BizHawk`, branch `fix/4535-sticky-analog`, built as 2.11.2. Do not add features to it or to `ApiHawk/` unless the task says so.
+## Checks
 
-## Build and test
-
-```
-powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1
-```
-That script is the definition of "CI passes": run it before any merge and say so in the PR. It runs, among its steps:
-```
-dotnet build ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release
-dotnet test  ShinyBotHunter.Tests/ShinyBotHunter.Tests.csproj -c Release
-cd PokemonDashboard && npm ci && npm run build
-```
-It also typechecks and lints `ShinyBotHunter.Qa/dashboard`, and fails when an analyzer or ESLint warning count differs from `Scripts/warning-baseline.json`; after removing warnings, run it with `-UpdateBaseline` and commit that file.
-Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) only shrink: never add a line or raise a count to pass.
-`.github/workflows/build-and-test.yml` is `workflow_dispatch` only and calls the same script, so nothing runs on push or PR. ApiHawk cannot build on a clean machine; do not try to make it.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1` is the definition of "CI passes": run it on the branch tip before any merge and say so in the PR. It builds and tests the backend and the dashboard, typechecks and lints the dashboard and the QA specs, and fails when an analyzer or ESLint warning count differs from `Scripts/warning-baseline.json`. Nothing runs on push or PR. ApiHawk cannot build on a clean machine; do not try to make it.
+- Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) only shrink: never add a line or raise a count to pass. After removing warnings, run the script with `-UpdateBaseline` and commit that file. `Baselines/R7.txt` is the package allowlist: a package the owner approved gets its line there and in `docs/decisions/global.md`.
+- Comments: keep only a game memory fact, a measured value, how a shared field is protected, or a non-obvious why, in one or two lines. `CommentRulesTests` holds each file's comment count and fails on IDs, banners and history words.
 
 ## Rules applied on every change
 
@@ -45,8 +32,8 @@ Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) 
 6. **No new packages, projects, interfaces, config keys or folders without listing each one in your summary with the reason.** Specifically not wanted: MediatR, AutoMapper, FluentValidation, Polly, Hangfire/Quartz, Refit, a second DI container; on the dashboard, a state, form, CSS or component library.
 7. **Delete, don't deprecate.** Dead code goes in the same PR that makes it dead. No `*Deprecated` files, no commented-out blocks.
 8. **Do not defend against the impossible.** No null checks, validation or retries for inputs and states this app cannot produce. Guard the real boundaries: dashboard requests, the emulator, the databases.
-9. **Concurrency is explicit.** Every shared mutable field says in a comment how it is protected. Never `lock` across an `await`; never block on async.
-10. **Errors are loud.** Catch only to add context, map to an HTTP status, or keep a loop alive with the full exception logged. A general catch builds only in the files `.editorconfig` sets CA1031 back to `warning` for (dispose paths and the kept loop and shutdown sites).
+9. **Concurrency is explicit.** Every shared mutable field says in a comment how it is protected. Never `lock` across an `await` (the compiler refuses it); never block on async (R6 in `ShinyBotHunter/BannedSymbols.txt` refuses it in the backend).
+10. **Errors are loud.** Catch only to add context, map to an HTTP status, or keep a loop alive with the full exception logged. A general catch is a build error (CA1031) outside the files `.editorconfig` sets back to `warning`, and `ci-local` holds their count.
 11. **Size tripwire.** A bug fix over about 200 changed lines, or a task over about 10 files, stops and reports instead of continuing.
 12. **Smell words need a sentence.** `Manager`, `Helper`, `Base`, `Abstract`, `Provider`, `Strategy`, `Engine`, `Core`, `Common`, `Utils`: say why a plainer name does not fit, or rename.
 13. **Tests are plain.** Arrange, act, assert. No test base classes, fixture frameworks, builders, or a mock per interface. `FakeMemoryClient` is the model.
@@ -57,15 +44,12 @@ Baselines (`Scripts/warning-baseline.json`, `ShinyBotHunter.Tests/Baselines/*`) 
 
 ## Workflow
 
-- **Features follow [docs/specs/feature-workflow.md](docs/specs/feature-workflow.md):** feature doc and epic first, task issues with disjoint file lists, planner → coder (worktree, PR to the feature branch) → reviewer, orchestrator reviews plans and merges, owner merges the feature to `main`.
+- **Features follow the `feature-workflow` skill and [docs/specs/feature-workflow.md](docs/specs/feature-workflow.md):** feature doc and epic first, task issues with disjoint file lists, planner → coder (worktree, PR to the feature branch) → reviewer, orchestrator reviews plans and merges, owner merges the feature to `main`.
 - **Non-trivial work starts as a doc.** Anything beyond a few lines gets a plan or spec under `docs/` first, written interactively with the owner, and code waits for an explicit go-ahead ("go ahead", "implement", "start phase 1"). "Looks good" approves the doc, not the coding.
-- **One concern per branch and PR**, off `main`. Run the local checks on the branch tip before asking for a merge.
+- **One concern per branch and PR.** A task branch comes off its feature branch; anything else comes off `main`. Run the local checks on the branch tip before asking for a merge.
 - **The PR description lists** what was added (packages, interfaces, projects, config keys, folders) and why, what was deleted, which docs were updated, and what was manually checked against a real emulator if anything.
-- **Keep the docs true.** If a change makes an architecture or plan doc wrong, fix the doc in the same PR. If a decision changes, add a section to the relevant `docs/decisions/<area>.md`; never edit history.
-  - **The guide too.** A change to a registry entry, a settings key, a script under `Scripts/`, or a dashboard action updates the matching page under `docs/guide/` in the same PR, and the reviewer checks it.
-- **QA.** Emulator, window and database QA runs once, on the feature branch tip ([QA runs once, at the end of a feature](docs/decisions/global.md)). Run a scenario with `npx playwright test <spec>` from `ShinyBotHunter.Qa/dashboard` and link the run folder in the feature PR. Nothing from `qa-runs/` is committed.
+- **Keep the docs true.** If a change makes an architecture or plan doc wrong, fix the doc in the same PR. If a decision changes, add a section to the relevant `docs/decisions/<area>.md`; never edit history. A change to a registry entry, a settings key, a script under `Scripts/`, or a dashboard action updates the matching page under `docs/guide/` in the same PR, and the reviewer checks it.
+- **QA.** Emulator, window and database QA runs once, on the feature branch tip ([QA runs once, at the end of a feature](docs/decisions/global.md)), through `Scripts\qa.ps1`, and `run` only when the owner has said so in that session. Link the run folder in the feature PR. Nothing from `qa-runs/` is committed.
+- **Production.** The stores at 192.168.1.4 are production. Never write to them; starting a backend against them is a write.
 - **Secrets and machine paths** (`D:/ROMs`, `D:/BizHawk`, tokens, connection strings) are never committed beyond the placeholders already in `appsettings.json`.
-
-## When unsure
-
-Ask, in one short question, before building. A wrong assumption that costs an hour is worse than a question that costs a minute.
+- **When unsure,** ask, in one short question, before building. A wrong assumption that costs an hour is worse than a question that costs a minute.
