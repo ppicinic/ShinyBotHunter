@@ -364,12 +364,18 @@ namespace ShinyBotHunter.Games.Hgss
             ChainBlockRequest[] foeBlocks = HgssSession.FoeBlocks(session.Addresses);
             await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
                 f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
-            var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
+            var (foeRead, foe) = await GameStateWait.TryUntilAsync(async () =>
             {
-                ChainBlockResult[] f = await bot.ReadChainBlocksAsync(foeBlocks, ct: ct);
-                return f[1].Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(f[1].Bytes) : null;
-            }, p => p is not null && !p.IsCorrupt, null, null, ct);
-
+                ChainBlockResult block = (await bot.ReadChainBlocksAsync(foeBlocks, ct: ct))[1];
+                return (Pokemon: block.Status == ChainBlockStatus.Ok ? bot.Profile.Parser.Parse(block.Bytes) : null, Block: block);
+            }, f => f.Pokemon is not null && !f.Pokemon.IsCorrupt, null, null, ct, deadline: foeWindow);
+            if (!foeRead)
+            {
+                string seen = foe.Block.Status != ChainBlockStatus.Ok ? $"{foe.Block.Status} at hop {foe.Block.Hop}"
+                    : foe.Pokemon is null ? "no Pokemon" : "parsed as corrupt";
+                throw new GameStateTimeoutException($"the foe block to parse ({seen})", await bot.State.ReadAsync(ct));
+            }
+            PokemonData pokemon = foe.Pokemon!;
 
             bot.RunRepeatMacro("T.B;W.5");
             try
@@ -384,33 +390,25 @@ namespace ShinyBotHunter.Games.Hgss
             try
             {
                 await bot.WaitForMacroAsync(ct);
-                state.BattleState = await session.GetPokemonBattleState(logger, ct: ct);
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
                 // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;
+                logger.LogInformation("{Name}, isShiny: {IsShiny}", pokemon.Name, pokemon.IsShiny);
+                if (await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, addEncounter, notifyTargetFound, logger))
+                {
+                    return menuSince;
+                }
+                state.BattleState = await session.GetPokemonBattleState(logger, ct: ct);
                 if (state.BattleState is null)
                 {
                     // Without a battle state there is nothing to decide from; dereferencing it would fault the event.
-                    logger.LogInformation("[Battle] Battle state unreadable at battle start; fleeing.");
+                    logger.LogInformation("[Battle] Battle state unreadable at battle start; fleeing {Name}.", pokemon.Name);
                     state.State.Pop();
                     state.State.Push(EventState.Flee);
                     return menuSince;
                 }
-                if (pokemon is null)
-                {
-                    logger.LogInformation("read pokemon too fast");
-                    state.State.Pop();
-                    state.State.Push(EventState.Flee);
-                }
-                else
-                {
-                    logger.LogInformation("{Name}, isShiny: {IsShiny}", pokemon.Name, pokemon.IsShiny);
-                    if (!await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, pokemon, addEncounter, notifyTargetFound, logger))
-                    {
-                        state.State.Pop();
-                        state.State.Push(EventState.DecideAction);
-                    }
-                }
+                state.State.Pop();
+                state.State.Push(EventState.DecideAction);
                 return menuSince;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
