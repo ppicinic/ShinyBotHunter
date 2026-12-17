@@ -169,8 +169,7 @@ namespace ShinyBotHunter.Games.Hgss
                     throw new InvalidOperationException(
                         $"No route from ({x},{y}) to the start tile ({config.StartX},{config.StartY}) on map {mapId}.");
                 }
-                bot.RunMacroString(walk);
-                await bot.WaitForMacroAsync(cancellationToken);
+                await GameStateWait.RunStableMacroAsync(bot, walk, cancellationToken);
                 await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
 
                 (x, y) = await bot.Overworld.GetPositionAsync(cancellationToken);
@@ -186,15 +185,13 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 // A short tap turns in place rather than stepping; only safe because the facing differs, since tapping
                 // the direction already faced would walk off the tile.
-                bot.RunMacroString($"T.{config.StartFacingDirection};W.5");
-                await bot.WaitForMacroAsync(cancellationToken);
+                await GameStateWait.RunStableMacroAsync(bot, $"T.{config.StartFacingDirection};W.5", cancellationToken);
             }
 
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
             logger.LogInformation("[TogepiEgg] At the start position; saving so soft resets return here.");
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro), cancellationToken);
             await bot.FlushSave();
             await Task.Delay(config.PostSaveDelayMs, cancellationToken);
         }
@@ -207,8 +204,7 @@ namespace ShinyBotHunter.Games.Hgss
             await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
             await Task.Delay(config.StartPositionSettleMs, cancellationToken);
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.ReceiveEggMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.ReceiveEggMacro), cancellationToken);
 
             var sw = Stopwatch.StartNew();
             while (!cancellationToken.IsCancellationRequested)
@@ -242,8 +238,7 @@ namespace ShinyBotHunter.Games.Hgss
             logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", persistPokemon.PokemonData.Name);
             await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
-            await bot.WaitForMacroAsync();
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
             await persistenceService.AddCaughtPokemonAsync(persistPokemon);
             await Task.Delay(1000);
             await bot.FlushSave();
@@ -253,12 +248,10 @@ namespace ShinyBotHunter.Games.Hgss
         private async Task SoftResetAsync(CancellationToken cancellationToken)
         {
             SetState(EggHuntState.SoftResetting);
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SoftResetMacro), cancellationToken);
             await Task.Delay(config.SoftResetDelayMs, cancellationToken);
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(flavor, config.ContinueMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.ContinueMacro), cancellationToken);
             await Task.Delay(config.PostContinueDelayMs, cancellationToken);
             await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
         }
