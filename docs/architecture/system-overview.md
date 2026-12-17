@@ -1,7 +1,7 @@
 # System Architecture Overview
 
 Status: Draft
-Last updated: 2026-12-14
+Last updated: 2026-12-17
 Related: [Engineering principles](../engineering-principles.md), [Code review 2026-10](../reviews/2026-10-code-review.md), [Improvement plan](../plans/2026-10-cleanup-and-hardening.md)
 
 ## 1. What the system does
@@ -179,7 +179,7 @@ flowchart TD
 ```
 
 ### Bot
-`IBot` is `ILauncher + ICommandClient + IMemoryClient` plus the bot's game: `Profile` (its `GameProfile`), `Addresses` (the launched ROM's `IPointerService`), `GameCode` (the ROM's game code from its `GameContext`, null without one), `State` (`IGameStateReader`, which says where the game is) and `Overworld` (`IOverworldReader`: map id, position, facing). `Bot` is pure delegation. `BotFactory.BuildGameContext` identifies the ROM from its header (`RomInfoService`), derives the ApiHawk ports (`20000/20001 + 2 × position`) and window geometry; `CreateBot` resolves the profile from `GameProfiles` and the address table from the ROM's game code and revision (a revision with no table refuses the launch, FR-3 of the profile spec), then builds the ApiHawk launcher, the clients and the two readers from the profile's factory delegates. A flavor without a reader has none; `State` and `Overworld` throw `InvalidOperationException` naming the flavor, and the capability flags keep such a bot off the events that would ask.
+`IBot` is `ILauncher + IMemoryClient` plus the command members hunts reach (`RunMacroString`, `RunRepeatMacro`, `ClearMacro`, `WaitForMacroAsync`, `FlushSave` and the three recording calls), and the bot's game: `Profile` (its `GameProfile`), `Addresses` (the launched ROM's `IPointerService`), `GameCode` (the ROM's game code from its `GameContext`, null without one), `State` (`IGameStateReader`, which says where the game is) and `Overworld` (`IOverworldReader`: map id, position, facing). `Bot` is pure delegation, and keeps its `ICommandClient` private. Hunts press through the operations on `GameStateWait`, statics that take the bot (a gated press, a macro then its check, a walk, a seek, and the two declared lists); the raw sends are R2-banned and called only in `Bot`, `GameStateWait` and the one named site, `W.60` after a warp ([game session spec](../specs/game-session.md)). `BotFactory.BuildGameContext` identifies the ROM from its header (`RomInfoService`), derives the ApiHawk ports (`20000/20001 + 2 × position`) and window geometry; `CreateBot` resolves the profile from `GameProfiles` and the address table from the ROM's game code and revision (a revision with no table refuses the launch, FR-3 of the profile spec), then builds the ApiHawk launcher, the clients and the two readers from the profile's factory delegates. A flavor without a reader has none; `State` and `Overworld` throw `InvalidOperationException` naming the flavor, and the capability flags keep such a bot off the events that would ask.
 
 `BizHawkApiHawkLauncher.LaunchAsync` (through `Bot.LaunchAsync`): start EmuHawk under a reader slot of `BizHawkReaderWriterLock`, wait for its window, fixed 5 s delay, connect both clients, verify the running game code. `DisposeAsync` takes the writer lock so a shutdown never overlaps a launch.
 
@@ -348,3 +348,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-09: Diamond, Pearl and Platinum (epic #772): the `DP` and `Pt` rows in section 1, `DpptProfile` in section 4 and axis 1 (address tables, parser, state reader, no overworld reader, `HasSoftResetStarterHunt` only, `LandTileKind` and `Rates` null), and the soft-reset starter hunt on RS, DP and Pt in section 7 and axis 2 (#784).
 - 2026-12-10: DPPt where it was missing: `DpptStateReader` in the section 7 diagram, the Spin macros on HGSS and RS only, `DpptPointerService` in the address grep rule, no map data on DP and Pt (#840).
 - 2026-12-14: the backend folder order in section 3, as `DependencyRulesTests` ranks it; the address grep rule in section 7 as it matches after Phase 4, without `HgssLegacyStateReader` (deleted) and `Gen3SaveFile` (no longer matches) (#1106, epic #1043).
+- 2026-12-17: `IBot` is no longer an `ICommandClient`; hunts press through the `GameStateWait` operations, and the raw sends are called only in `Bot`, `GameStateWait` and `W.60` (#1190).

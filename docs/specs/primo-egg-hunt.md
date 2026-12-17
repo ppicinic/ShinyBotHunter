@@ -82,7 +82,7 @@ stateDiagram-v2
 | Piece | Location | Notes |
 |---|---|---|
 | Password | `Games/Hgss/PrimoPassword.cs` | Pure; the bank table and `Encode`. |
-| Easy chat | `Games/Hgss/HgssEasyChatInput.cs` | Takes `IMemoryClient`, `ICommandClient` (for the presses) and the pointer service; `EnterAsync` and `ConfirmAsync`; knows nothing about Primo. |
+| Easy chat | `Games/Hgss/HgssEasyChatInput.cs` | Takes `IMemoryClient`, `IBot` (for the presses) and the pointer service; `EnterAsync` and `ConfirmAsync`; knows nothing about Primo. |
 | Hatch step | `BotEvents/HgssEggHatch.cs` | One class, two callers: `PaceUntilHatchAsync(pacingMacro)` (run the repeating macro, log the day care counter, stop on script 2021, stale-timeout when the counter stops changing) and `HatchAsync(eggPid)` (A at `WaitABPress`, No at the nickname, wait for the script to end and the field to be free, read the party once the field is free and return the slot by PID). Takes the bot, the pointer service, the `PokemonStateReader` and one stale `TimeSpan`; knows no egg species. |
 | Events | `BotEvents/HgssPrimoEggEvent.cs`, `BotEvents/PrimoEggConfig.cs`, `Configs/Events/PrimoEgg.json`; `BotEvents/HgssTogepiEggEvent.cs`, `BotEvents/EggHuntConfig.cs`, `Configs/Events/TogepiEgg.json`, `Macro/Configs/HGSS/hatch_egg_animation.yaml` (deleted) | The Primo event like the Togepi one; the Togepi one shrinks (FR-17). |
 | Registry and Run | `Games/EventRegistry.cs`, `Service/BotService.cs` | FR-1, FR-2. |
