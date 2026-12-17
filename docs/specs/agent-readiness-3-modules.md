@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 3: Deepen the Modules
 
-Status: In progress: every task here is merged; the plan session's review said yes as code and the emulator QA on the tip passed (25 of 25, one after its spec was corrected); the owner's word for `main` is pending. The press work is its own feature, [agent-readiness-3b-presses.md](agent-readiness-3b-presses.md)
-Last updated: 2026-12-16
+Status: Implemented. The plan session's review said yes as code, the emulator QA on the tip passed (25 of 25, one after its spec was corrected), and the owner gave his word for `main` on 2026-12-17. The press work is its own feature, [agent-readiness-3b-presses.md](agent-readiness-3b-presses.md)
+Last updated: 2026-12-17
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 3, "Module design", "How we will know it worked"), [Phase 4 feature doc](agent-readiness-4-layout.md) (Open questions 4 and 7, L10), [Phase 2 feature doc](agent-readiness-2-cleanup.md) ("Carried to Phase 3"), [Feature workflow](feature-workflow.md), [Engineering principles](../engineering-principles.md)
 
 ## Summary
