@@ -119,11 +119,44 @@ namespace ShinyBotHunter.Tests
             };
         }
 
+        private static FakeBot HeldWalkingBot(List<string> presses, IGameStateReader state, int x, int y, Direction facing)
+        {
+            FakeMemoryClient memory = new();
+            Stand(memory, 522, x, y, facing);
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask)
+            {
+                Pressed = presses.Add, State = state, Overworld = new HgssOverworldReader(memory, Table), MacroDone = () => Cleared(bot),
+            };
+            return bot;
+        }
+
+        private static async Task Cleared(FakeBot bot)
+        {
+            while (!bot.Macros.Contains("clear"))
+            {
+                await Task.Delay(10);
+            }
+        }
+
         [Fact]
         public async Task TheWalkEndsWhenTheCirclesScriptStarts()
         {
             List<string> presses = [];
             FakeBot bot = WalkingBot(presses, new ScriptedReader(Free, Free, Free, Script(null)), 12, 15, Direction.Down);
+
+            string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Long, NullLogger.Instance, CancellationToken.None);
+
+            Assert.Null(stop);
+            Assert.Equal([WalkMacro], presses);
+            Assert.Equal(["clear"], bot.Macros);
+        }
+
+        [Fact]
+        public async Task TheWalkIsWaitedOutAfterTheClear()
+        {
+            List<string> presses = [];
+            FakeBot bot = HeldWalkingBot(presses, new ScriptedReader(Free, Script(null)), 12, 15, Direction.Down);
 
             string? stop = await HgssStaticEncounterEvent.WalkAsync(bot, DialgaLocation, Dialga, WalkMacro, Long, NullLogger.Instance, CancellationToken.None);
 
@@ -737,6 +770,18 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal($"the walk {AnchorWalk}", walker);
             Assert.Equal([AnchorWalk], presses);
+            Assert.Equal(["clear"], bot.Macros);
+        }
+
+        [Fact]
+        public async Task WalkToAnchor_TheWalkIsWaitedOutAfterTheClear()
+        {
+            List<string> presses = [];
+            FakeBot bot = HeldWalkingBot(presses, new ScriptedReader(Free), 14, 13, Direction.Left);
+
+            string walker = await HgssStaticEncounterEvent.WalkToAnchorAsync(bot, DialgaLocation, AnchorWalk, Stale, CancellationToken.None);
+
+            Assert.Equal($"the walk {AnchorWalk}", walker);
             Assert.Equal(["clear"], bot.Macros);
         }
 

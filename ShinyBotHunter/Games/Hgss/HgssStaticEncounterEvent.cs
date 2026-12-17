@@ -314,9 +314,14 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 return "no walk (already on the anchor)";
             }
-            bot.RunMacroString(macro);
-            await GameStateWait.TryUntilAsync(() => bot.Overworld.GetPositionAsync(ct), t => t == (location.Anchor.X, location.Anchor.Y), stale, null, ct);
+            Task ended = Task.CompletedTask;
+            await GameStateWait.WalkAsync(bot, macro, m =>
+            {
+                ended = m;
+                return GameStateWait.TryUntilAsync(() => bot.Overworld.GetPositionAsync(ct), t => t == (location.Anchor.X, location.Anchor.Y), stale, null, ct);
+            }, ct);
             bot.ClearMacro();
+            await ended;
             return $"the walk {macro}";
         }
 
@@ -326,15 +331,21 @@ namespace ShinyBotHunter.Games.Hgss
             ILogger logger, CancellationToken ct)
         {
             Stopwatch walk = Stopwatch.StartNew();
-            bot.RunMacroString(walkMacro);
+            Task ended = Task.CompletedTask;
             GameSnapshot started;
             try
             {
-                started = await GameStateWait.UntilAsync(bot.State, "the circle to start its script",
-                    s => s.Screen == GameScreen.FieldTask && s.Script is not null, stale, logger, ct);
+                started = await GameStateWait.WalkAsync(bot, walkMacro, m =>
+                {
+                    ended = m;
+                    return GameStateWait.UntilAsync(bot.State, "the circle to start its script",
+                        s => s.Screen == GameScreen.FieldTask && s.Script is not null, stale, logger, ct);
+                }, ct);
             }
             catch (GameStateTimeoutException)
             {
+                bot.ClearMacro();
+                await ended;
                 ushort map = await bot.Overworld.GetMapIdAsync(ct);
                 (short x, short y) = await bot.Overworld.GetPositionAsync(ct);
                 if (map == location.Anchor.Map && x == encounter.Spot[0] && y == encounter.Spot[1])
@@ -345,8 +356,9 @@ namespace ShinyBotHunter.Games.Hgss
                 return $"The walk to {location.Name} ended on map {map}, tile ({x}, {y}), facing {facing.ToString().ToLowerInvariant()}; " +
                     $"the circle is at ({encounter.Spot[0]}, {encounter.Spot[1]}).";
             }
-            // The step that started the script was the macro's last, so nothing of it is left to wait for.
+            // The step that started the script was the macro's last; the clear ends its wait.
             bot.ClearMacro();
+            await ended;
             logger.LogInformation("[Static] walk {Ms} ms, script {Script}", walk.ElapsedMilliseconds, started.Script);
             return null;
         }
