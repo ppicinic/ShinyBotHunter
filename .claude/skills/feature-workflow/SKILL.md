@@ -54,20 +54,28 @@ Take ready tasks (dependencies merged), no more at once than the spec's Configur
 
 Launch each agent on the model its agent file's `model:` line names. Agent types load only from the branch the session started on. If the session started on a branch without them, launch `general-purpose` instead, tell it to read `.claude/agents/<name>.md` on the feature branch and act as that file says, and pass that model.
 
-1. **Plan.** Launch `task-planner` with the epic, the task, the feature doc path and the feature branch. Read the plan comment against the checklist below. Approve with `gh issue comment <task> --body "plan-approved"` plus any rulings, or reply with corrections and relaunch.
-2. **Code.** Launch `task-coder` with `isolation: worktree` and the epic, the task, the feature doc path, the feature branch, the plan comment URL and the branch name `task/<task>-<short-slug>`. Worktrees are cut from the default branch, so tell it to `git fetch origin` and create its branch from `origin/feature/<slug>`. It ends with a PR URL.
-3. **Review.** Launch `pr-reviewer` with the PR number, the task, the epic, the feature doc path and the plan comment URL. GitHub refuses an approval of one's own PR, so tell it to post with `gh pr review <pr> --comment`, its body starting with the Verdict section. If it requests changes, continue the same `task-coder` with SendMessage and the review. When the coder stops at its review-cycle limit, you decide.
-4. **Merge.** Read the PR's Added section, skim the diff, check the reviewer's verdict. Merge with `gh pr merge <pr> --squash --delete-branch`; with no required check, this command is the auto-merge. Then `gh issue close <task>`, since a PR to the feature branch does not close it, and `git pull --ff-only` in your checkout.
+1. **Plan.** Launch `task-planner` with the epic, the task, the feature doc path and the feature branch.
+2. **Plan review.** Launch `plan-reviewer` with the same and the plan comment URL. It reviews the plan against the feature plan and posts a verdict on the task.
+   - Send back or changes: give the planner the review, then give the revised plan to the same reviewer with SendMessage.
+   - Approve: read the plan and the review yourself, then approve with `gh issue comment <task> --body "plan-approved"` plus any rulings. No coder starts before that comment.
+   - You disagree with the review: do not overrule it silently. Ask the reviewer once with your reason; if you still differ, ask the owner.
+   - Something marked for the owner: ask him, and code nothing that rests on it.
+3. **Code.** Launch `task-coder` with `isolation: worktree` and the epic, the task, the feature doc path, the feature branch, the plan comment URL and the branch name `task/<task>-<short-slug>`. Worktrees are cut from the default branch, so tell it to `git fetch origin` and create its branch from `origin/feature/<slug>`. It ends with a PR URL.
+4. **Review.** Launch `pr-reviewer` with the PR number, the task, the epic, the feature doc path and the plan comment URL. GitHub refuses an approval of one's own PR, so tell it to post with `gh pr review <pr> --comment`, its body starting with the Verdict section. If it requests changes, continue the same `task-coder` with SendMessage and the review. When the coder stops at its review-cycle limit, you decide.
+5. **Merge.** Read the PR's Added section, skim the diff, check the reviewer's verdict. Merge with `gh pr merge <pr> --squash --delete-branch`; with no required check, this command is the auto-merge. Then `gh issue close <task>`, since a PR to the feature branch does not close it, and `git pull --ff-only` in your checkout.
 
-### Plan review checklist
+### When the work leaves the plan
 
-- Every step traces to a requirement ID in the feature doc or the task's acceptance criteria. Steps that trace to nothing are removed.
-- The out-of-scope list exists and is honest. If something you expected is missing from both the plan and the out-of-scope list, the planner did not read the task.
-- Every new file, type, interface, package or config key is named and has a reason. One-implementation interfaces and smell-word names are rejected here, not in code review.
-- No conflict with a decision record or an architecture section.
-- The file list is a subset of the task's file list.
-- Tests named are runnable without an emulator, or marked as QA.
-- Size fits the task. A plan that grew is a task to split.
+Ask `plan-reviewer` for advice, with the question, the options, what you would do and the feature doc path, before you:
+
+- make a ruling that the feature doc does not cover or that differs from it;
+- drop, add, merge or reorder tasks, or move work to another feature;
+- go on after a coder or planner stopped on a conflict, or after the second review cycle;
+- accept a change to a hunt's behaviour that no plan names.
+
+Also ask when you notice that the last few tasks no longer lead to the outcome in the feature doc. The advice is not an approval: a change to a requirement, a decision record, a hunt's behaviour or the order of the phases goes to the owner. Write what was decided into the feature doc.
+
+Ask once per question, with a short brief that names the files instead of retyping them. Work the plan already settles needs no advice.
 
 ## 5. Close the feature
 
