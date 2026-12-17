@@ -51,6 +51,8 @@ namespace ShinyBotHunter.Games.Hgss
         private const int PartyMenuBlock = 14;
         private const int StartMenuBlock = 15;
 
+        private const ushort TileCentre = 0x8000;
+
         // The one sTextPrinterTasks slot read; every message seen used it (pointer-discovery.md, "Text printer state").
         private const byte ReadPrinterSlot = 0;
 
@@ -121,6 +123,16 @@ namespace ShinyBotHunter.Games.Hgss
             return (weekday, hour, Ok(steps) ? steps.Bytes[0] : null);
         }
 
+        public async Task<(bool Ended, string Seen)> ReadStepEndAsync(CancellationToken ct)
+        {
+            ChainBlockResult[] r = await memory.ReadChainBlocksAsync([blocks[FsBlock], blocks[Sub0Block], new(addresses.TrainerX, [], 12)], ct: ct);
+            if (!Ok(r[2])) throw new InvalidOperationException($"The position at 0x{addresses.TrainerX:X8} did not read: {r[2].Status}.");
+            bool free = Ok(r[FsBlock]) && Ok(r[Sub0Block]) && IsFree(r[FsBlock].Bytes, r[Sub0Block].Bytes);
+            ushort x = BitConverter.ToUInt16(r[2].Bytes, 0);
+            ushort y = BitConverter.ToUInt16(r[2].Bytes, 8);
+            return (free && x == TileCentre && y == TileCentre, $"{(free ? "free" : "not free")}, fractions 0x{x:X4} 0x{y:X4}");
+        }
+
         private ChainBlockRequest RepelSteps(int section)
             => new(addresses.Anchor, [addresses.SaveDataOffset, addresses.SaveSectionDataOffset + section + addresses.RepelStepsOffset], addresses.RepelStepsSize);
 
@@ -147,9 +159,7 @@ namespace ShinyBotHunter.Games.Hgss
                         ? task with { StartMenuState = BitConverter.ToUInt16(r[StartMenuBlock].Bytes, 0) }
                         : Snapshot(GameScreen.Transitioning);
                 }
-                return mapReady && taskman == 0 && U32(sub0, addresses.PausedOffset) == 0
-                    ? Snapshot(GameScreen.FieldFree)
-                    : Snapshot(GameScreen.Transitioning);
+                return IsFree(fs, sub0) ? Snapshot(GameScreen.FieldFree) : Snapshot(GameScreen.Transitioning);
             }
 
             if (!Ok(r[AppBlock])) return Snapshot(GameScreen.Transitioning);
@@ -208,6 +218,10 @@ namespace ShinyBotHunter.Games.Hgss
             }
             return Snapshot(GameScreen.BattleTurn);
         }
+
+        private bool IsFree(byte[] fs, byte[] sub0)
+            => U32(sub0, addresses.SubAppOffset) == 0 && U32(fs, addresses.MapReadyOffset) == 1
+                && U32(fs, addresses.TaskManagerOffset) == 0 && U32(sub0, addresses.PausedOffset) == 0;
 
         // Native comes from the innermost live context, the highest one whose pointer is set: the map's NPC script
         // waits in WaitStd in ctx 0 while the standard script it called (the nurse) works in ctx 1.
