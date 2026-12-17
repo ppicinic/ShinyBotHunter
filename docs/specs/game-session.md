@@ -13,7 +13,7 @@ A hunt today is handed `IBot`, which is the emulator's command client, its memor
 - Each flavor has a session type (`HgssSession`, `RsSession`) holding its typed table, its typed readers and the questions only that flavor answers, so a flavor event never casts.
 - Shared code asks the profile questions every flavor answers, along axis 1.
 - `IBot` stops being an `ICommandClient`. It gains the gated operations a hunt presses through. Macros are primary: a whole macro is sent and then checked, never split to insert gates.
-- Two declared lists are the only places a press goes without a check after it: "repeat until" at three sites, and "stable macro".
+- Two declared lists are the only places a press goes without a check after it: "repeat until" at four sites, and "stable macro".
 - Memory reads stay on `IBot`, banned outside `Games/` and `Emulators/` by an analyzer error.
 
 The spec lists every downcast and every raw-press site with what replaces it and the task that does it.
@@ -42,7 +42,7 @@ The spec lists every downcast and every raw-press site with what replaces it and
 | S3 | A flavor event receives its flavor's session; it does not cast `bot.Addresses` | T8 to T10 |
 | S4 | A hunt presses through `IBot`'s gated operations only. `RepeatUntilAsync` and `RunStableMacroAsync` are R2-banned from the task that adds them (T13), with per-file counts as their allowed sites; `ICommandClient` goes from `IBot` | T11 to T14 |
 | S5 | The press primitive sends a single press again only on the evidence that it was dropped; a whole macro is sent once | T11 |
-| S6 | `RunRepeatMacro` and `RunMacros` are classified: three seeks, three declared "repeat until" sites, `RunMacros` deleted | T13, T14 |
+| S6 | `RunRepeatMacro` and `RunMacros` are classified: three seeks, four declared "repeat until" sites, `RunMacros` deleted | T13, T14 |
 | S7 | `FakeBot` and `FakeMemoryClient` stand in; no new fake | every task |
 | S8 | Every row of both inventories names its task | this spec |
 
@@ -65,11 +65,11 @@ The operations `IBot` gains. Each count is from the inventories below (ruling 5)
 | `WaitUntilAsync` | Waits on a read with a stale-timeout; nothing is pressed | 69 calls of `GameStateWait.UntilAsync` in 15 files outside `GameStateWait.cs` | It is `GameStateWait.UntilAsync` over the bot's own `State` |
 | `WalkAsync` | Sends a route macro, races it against a stop predicate, then clears and waits the macro out | 6: `HgssNavigatorEvent.cs:515`, `RsNavigatorEvent.cs:191`, `HgssStaticEncounterEvent.cs:226` and `:238`, `DpptStarterHuntSteps.cs:171`, the Headbutt return walk (`HgssHeadbuttEncounterEvent.cs:156` through `run` at `:39`) | the six hand-rolled races |
 | `SeekAsync` | Repeats a movement macro until a battle or a stop, then clears | 3: `RunEncounterEvent.cs:62`, `SpinEncounterEvent.cs:62`, `HgssEggHatch.cs:34` | `RunRepeatMacro` with `SpinEncounterEvent.SeekAsync` and the egg pacing |
-| `RepeatUntilAsync` | The declared "repeat until" operation: repeats a press macro until a read says the screen left, then clears. Allowed only at the three sites in its list | 3, the declared list | `RunRepeatMacro` at those three sites |
+| `RepeatUntilAsync` | The declared "repeat until" operation: repeats a press macro until a read says the screen left, then clears. Allowed only at the four sites in its list | 3, the declared list | `RunRepeatMacro` at those three sites |
 | `RunStableMacroAsync` | The declared "stable macro" operation: sends a whole predetermined macro and waits for it to end, with no check after it. Allowed only at the sites in its list | 25 sends in 4 files, the declared list | `RunMacroString` and `Tap` in the three hunts |
 | `GameCode` | The ROM's game code, which `Bot` reads from its `GameContext` | 1: `RsSession`'s constructor (option 1 below) | nothing; new |
 
-`SeekAsync` and `RepeatUntilAsync` are the same mechanism (repeat, read, clear). They are two operations so that the declared list stays three sites: a seek moves the player and is stopped by the battle it finds; a repeat-until presses a button and is on the exception list. `Bot` may implement both over one private method.
+`SeekAsync` and `RepeatUntilAsync` are the same mechanism (repeat, read, clear). They are two operations so that the declared list stays short: a seek moves the player and is stopped by the battle it finds; a repeat-until presses a button and is on the exception list. `Bot` may implement both over one private method.
 
 `GameCode` is a member on an existing interface, not a new abstraction, so rule 2 does not decide it; by the count it has one caller. Open question 2 has the alternative.
 
@@ -93,13 +93,14 @@ Per-press gates stay only where the game waits on a menu or a message and frames
 
 #### The two declared lists
 
-**Repeat until.** The owner chose the option "Declared 'repeat until'" on 2026-12-15 (feature doc open question 9): one named operation, allowed only where an extra press is harmless, the exception to rule 16, with no emulator research. A fourth site needs his ruling. His ruling named the sites as `HgssBattleOrchestratorEvent.cs:149, 378`; T2 moved them to `:141` and `:370`.
+**Repeat until.** The owner chose the option "Declared 'repeat until'" on 2026-12-15 (feature doc open question 9): one named operation, allowed only where an extra press is harmless, the exception to rule 16, with no emulator research. A new site needs his ruling; Headbutt's B is the fourth, by his ruling of 2026-12-17. His ruling named the sites as `HgssBattleOrchestratorEvent.cs:149, 378`; T2 moved them to `:141` and `:370`.
 
 | Site | Macro | Repeats until | Why a surplus press is harmless, and where that comes from |
 |---|---|---|---|
 | `HgssBattleOrchestratorEvent.cs:141` (`Flee`) | `W.10;S.Run.3` (a touch on Run, every 13 frames) | the screen leaves `BattleMenu` | The code's comment: the menu takes input 10 frames to about 1 s after its first snapshot and nothing readable says when, one press at `W.10` was lost two times in three, and the repeat is "harmless on later screens". The repeat starts only after the menu's message was seen printed and cleared. Read from the code; not measured |
 | `HgssBattleOrchestratorEvent.cs:370` (`PokemonDataPending`) | `T.B;W.5` | the screen is `BattleMenu` | B advances the battle's opening messages; the repeat is cleared on the first `BattleMenu` snapshot. Every next input the bot sends at the battle menu is an absolute touch, so a cursor a surplus B moved cannot matter: Fight is `S.MoveOne` to `S.MoveFour` (`:256`), Run is `S.Run.3` (`:141`), and the switch starts with `SwitchPokemonInit` (`W.30`, then `S.BattlePokemonMenu`); a shiny parks in `Waiting` with no input. Fight and Run also wait for the menu's message to print and clear first. What B itself does on the HGSS battle menu is not measured |
 | `RsStarterHuntSteps.cs:180` (`AdvanceUntilStarterIsOutAsync`) | `MashB` (`Macro/Configs/RS/mash_b.yaml`: `T.B`, `W.30`) | the starter's species is seen in battle and `gBattleCommunication[1]` is 4, the action menu | The macro file's own note: it is meant for `RunRepeatMacro`, stopped by `ClearMacro` once memory shows the battle far enough along, and a fixed-length mash "would desync" with load timing. The bot sends no later input at that menu: `StarterHuntEvent` (`:73` to `:94`) either soft resets (`steps.SoftResetAsync`, `:77`) or parks the shiny in `Waiting` for the operator to play out the battle. What B itself does at the RS action menu is not measured |
+| `HgssHeadbuttEncounterEvent.cs:80` (the thing in front is not a headbutt tree) | `T.B;W.20`, sent again every `PressConfirm` (1 s after the macro, about 1.35 s apart), up to 20 times | the field is free | Added by the owner on 2026-12-17, "Leave headbutt as is and record it". B advances text, answers No at a question and closes a sign or a plain message, which the checked script presses cannot. The hunt then parks, naming the script. It is reached only when the anchor does not face a tree, and a milestone anchor is walked to by the pathfinder, so it is rare. Not measured: no Headbutt save can be staged |
 
 **Stable macro.** A whole predetermined macro sent with no check after it, listed by file and macro name with its evidence. The owner's words on 2026-12-15: "A raw button press maybe be fine if ghe macro is good. A predetermined macro may be fine if its known stable." By the plan session's reading, the list starts with the Togepi egg, the older HGSS starter hunt and Wishmaker and nothing else; "known stable" is a claim with its evidence beside it (how long it has run in his hunts, or a QA scenario), not a label; a new site needs his ruling. None of these hunts has a QA scenario, so the evidence is his word, relayed by the plan session on 2026-12-15: "All macros are stable." The dates beside the macros are the files' last change in git: they show only that the file is unchanged since, and are not evidence of stability.
 
