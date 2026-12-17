@@ -19,7 +19,6 @@ namespace ShinyBotHunter.Tests
 
         // Where the anchor, saveData, the task manager and the script environment point; any RAM values work.
         private const uint FieldSystem = 0x02300000;
-        private const uint SaveData = 0x0227C254;
         private const uint TaskManager = 0x02310000;
         private const uint ScriptEnvironment = 0x02320000;
 
@@ -53,34 +52,6 @@ namespace ShinyBotHunter.Tests
             memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)facing]);
             memory.Place(Table.TrainerX, BitConverter.GetBytes((uint)x << 16));
             memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
-        }
-
-        [Fact]
-        public async Task TrainerIdIsReadThroughTheSaveData()
-        {
-            FakeMemoryClient memory = new();
-            memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
-            memory.Place(FieldSystem + 0x0C, BitConverter.GetBytes(SaveData));
-            memory.Place(SaveData + 0x84, BitConverter.GetBytes((ushort)60647));
-
-            ushort id = await HgssPrimoEggEvent.ReadTrainerIdAsync(memory, Table, CancellationToken.None);
-
-            Assert.Equal(60647, id);
-            var (blocks, _) = Assert.Single(memory.ChainReads);
-            ChainBlockRequest block = Assert.Single(blocks);
-            Assert.Equal(Table.Anchor, block.Anchor);
-            Assert.Equal([0x0C, 0x84], block.Hops);
-        }
-
-        [Fact]
-        public async Task TrainerIdReadWithANullSaveDataNamesTheHop()
-        {
-            FakeMemoryClient memory = new();
-            memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
-
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPrimoEggEvent.ReadTrainerIdAsync(memory, Table, CancellationToken.None));
-
-            Assert.Contains("NullPointer at hop 1", ex.Message);
         }
 
         [Fact]
@@ -413,10 +384,9 @@ namespace ShinyBotHunter.Tests
                 ChainBlocks = _ => [new(ChainBlockStatus.Ok, 0, [.. BitConverter.GetBytes(4u), .. BitConverter.GetBytes((uint)hour)]), new(ChainBlockStatus.NullPointer, 0, [])],
                 Pressed = pressed.Add,
             };
-            bot.State = new HgssFieldSystemStateReader(bot, Table);
             List<(DayOfWeek, int)> asked = [];
 
-            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(bot, (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, NullLogger.Instance, CancellationToken.None);
+            bool leaves = await HgssPrimoEggEvent.PlanLeavesAsync(new HgssSession(bot), (weekday, h) => { asked.Add((weekday, h)); return picksAnother; }, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(picksAnother, leaves);
             Assert.Equal([(DayOfWeek.Thursday, hour)], asked);

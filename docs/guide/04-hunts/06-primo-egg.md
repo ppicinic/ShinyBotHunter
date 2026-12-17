@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/primo-egg-hunt.md (Summary, Non-goals, FR-1, FR-2, FR-16), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13, FR-15, FR-17 to FR-21, FR-24 to FR-33), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (ExecuteWithResultAsync, StartAsync, AlreadyReceived, SoftResetAsync, SaveShinyAsync, ParkOnFullParty, PartyFull, PlanLeavesAsync), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/Games/Hgss/HgssEggHatch.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/PrimoEggConfig.cs, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/BotControl/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/BotControl/BotService.cs (StartStaticEncounterAsync, StartPrimoEggAsync, StaticLocationFor, StaticChoiceRefusal, ReceivedEggRefusal, EnsurePartyHasRoomForEggAsync), ShinyBotHunter/Games/GameStateWait.cs (GameStateTimeoutException), ShinyBotHunter/Games/Hgss/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/04-togepi-egg.md, docs/guide/07-when-something-goes-wrong.md -->
+<!-- Derived from: docs/specs/primo-egg-hunt.md (Summary, Non-goals, FR-1, FR-2, FR-16), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13, FR-15, FR-17 to FR-21, FR-24 to FR-33), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (ExecuteWithResultAsync, StartAsync, StartPrimoEggAsync, ReceivedEggRefusal, EnsurePartyHasRoomForEggAsync, AlreadyReceived, SoftResetAsync, SaveShinyAsync, ParkOnFullParty, PartyFull, PlanLeavesAsync), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/Games/Hgss/HgssEggHatch.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/PrimoEggConfig.cs, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/BotControl/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/BotControl/BotService.cs (StartAsync), ShinyBotHunter/Games/Hgss/HgssStaticEncounterEvent.cs (StartStaticEncounterAsync), ShinyBotHunter/Milestones/Milestone.cs (StaticLocationFor, StaticChoiceRefusal), ShinyBotHunter/Games/GameStateWait.cs (GameStateTimeoutException), ShinyBotHunter/Games/Hgss/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/04-togepi-egg.md, docs/guide/07-when-something-goes-wrong.md -->
 # Primo egg hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -56,7 +56,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 | The milestone the hatched Pokémon are filed under. The hunt does not check the milestone's list: any shiny Slugma ends it. A milestone made at one of the other static places is refused. | Milestone |
 | Which of the four static encounters to hunt: `Slugma (Primo's egg)` for this one. | Static Encounter |
 
-Primo's tile comes from the game data that comes with the bot. Where the walk ends, the pacing line and the timings are in a file that comes with the bot. They are not settings for you to change.
+Primo's tile comes from the game data that comes with the bot. Where the walk ends and the pacing line are in a file that comes with the bot. They are not settings for you to change.
 
 ## What happens in each attempt?
 
@@ -207,7 +207,11 @@ The safe way back: with the bot idle, click **Cancel** on its entry once more. T
 **It means** after the soft reset the game's opening movie did not reach the point where it takes buttons within 35 seconds, so the bot did not continue the game. If your character is still in the field, the reset was not taken. Otherwise the emulator may be running far below full speed, or the game is not an English HeartGold or SoulSilver.
 **Do** look at the emulator to see where the game is. If no egg was taken since the last save, load it and press **Run** again; otherwise see the warning above first.
 
-**You see** "[PrimoEgg] the trainer ID read failed", "[PrimoEgg] the script's special variables read failed" or "[EggHatch] the day care step counter read failed", followed by where the read stopped.
+**You see** "[PrimoEgg] the trainer ID's pointer chain did not read; the save data may be absent".
+**It means** the bot could not read your trainer ID from the game's memory, which happens when no save is loaded.
+**Do** see [When something goes wrong](../07-when-something-goes-wrong.md).
+
+**You see** "[PrimoEgg] the script's special variables read failed" or "[EggHatch] the day care step counter read failed", followed by where the read stopped.
 **It means** the bot could not read a value it needs from the game's memory.
 **Do** see [When something goes wrong](../07-when-something-goes-wrong.md).
 

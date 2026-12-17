@@ -187,7 +187,7 @@ namespace ShinyBotHunter.Tests
             memory.Place((uint)(block + DpptPointerService.Pt.PartySize), [1]);
             memory.Place((uint)(block + DpptPointerService.Pt.PartySlots), [0xAB, 0xCD]);
 
-            string dump = await StarterHuntEvent.DescribePartyMemoryAsync(memory, DpptPointerService.Pt);
+            string dump = await PokemonStateReader.DescribePartyMemoryAsync(memory, DpptPointerService.Pt);
 
             Assert.Equal($"count=1 slot0[0..31]=ABCD{new string('0', 60)}", dump);
         }
@@ -199,7 +199,7 @@ namespace ShinyBotHunter.Tests
             var memory = new FakeMemoryClient();
             memory.Place((uint)(rs.Anchor + rs.PartySlots), [0xAB, 0xCD]);
 
-            string dump = await StarterHuntEvent.DescribePartyMemoryAsync(memory, rs);
+            string dump = await PokemonStateReader.DescribePartyMemoryAsync(memory, rs);
 
             Assert.Equal($"count=0 slot0[0..31]=ABCD{new string('0', 60)}", dump);
             Assert.Equal([((uint)(rs.Anchor + rs.PartySlots), 32)], memory.ByteReads);

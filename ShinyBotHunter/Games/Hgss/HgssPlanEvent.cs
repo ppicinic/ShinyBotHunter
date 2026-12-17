@@ -1,9 +1,12 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -65,12 +68,89 @@ namespace ShinyBotHunter.Games.Hgss
             done.UnionWith(doneAtStart);
         }
 
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartPlanAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            IBot bot = start.Bot!;
+            var wild = new WildStart(start.Provider, start.Logger);
+            Plan plan = await start.Provider.GetRequiredService<MongoHuntPlanDao>().LoadAsync(bot.GameFlavor, args.HuntPlan!)
+                ?? throw new ArgumentException($"No hunt plan named {args.HuntPlan}.");
+            var steps = new List<(NewEventArguments Body, string Name, EventLeg? Leg, MilestoneAnchor? Anchor, StaticLocation? Static)>();
+            var doneAtStart = new List<NewEventArguments>();
+            foreach (var (body, label) in plan.Rules.Select((r, i) => (r.Arguments, $"Rule {i + 1}")).Append((plan.Default, "The default")))
+            {
+                if (body.EventName == Plan.Wait)
+                {
+                    steps.Add((body, Plan.Wait, null, null, null));
+                    continue;
+                }
+                if (body.EventName == "Static Encounter")
+                {
+                    var (location, complete) = await RefusedAsStepAsync(label, () => StaticStepAsync(start, wild, bot, body));
+                    EventLeg walk = new(new ShinyTarget(), body.PhaseName!, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
+                    steps.Add((body, body.PhaseName!, walk, new MilestoneAnchor(location.Anchor, location.Facing), location));
+                    if (complete)
+                    {
+                        doneAtStart.Add(body);
+                        start.Logger.LogInformation("[Plan] {Plan}: {Label}, {Phase}, is complete on {Handle}; it is never begun", plan.Name, label, body.PhaseName, bot.GameFileName);
+                    }
+                    continue;
+                }
+                var (leg, anchor, _) = await RefusedAsStepAsync(label, () => wild.BuildWildLegAsync(bot, body, planStep: true));
+                steps.Add((body, leg.PhaseName, leg, anchor, null));
+            }
+            var state = new GameState { Profile = bot.Profile, RefreshDashboard = start.Refresh, Bot = bot };
+            state.State.Push(EventState.Init);
+            return (new HgssPlanEvent(start.Provider, plan, steps, doneAtStart), state, Plan.EventName(plan.Name));
+        }
+
+        private static async Task<(StaticLocation Location, bool Complete)> StaticStepAsync(HuntStart start, WildStart wild, IBot bot, NewEventArguments body)
+        {
+            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, body.StaticEncounter);
+            if (Milestone.StaticChoiceRefusal(body.PhaseName!, wild.Located(bot, body.PhaseName), location) is { } wrongChoice)
+            {
+                throw new ArgumentException(wrongChoice);
+            }
+            bool complete = true;
+            if (start.Provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, body.PhaseName!) is { } phase)
+            {
+                var caught = (await start.Provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor)).Where(c => c.GameFileName == bot.GameFileName);
+                complete = MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, bot.Profile.Milestones, start.Provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version), caught);
+            }
+            if (!complete)
+            {
+                if (HgssPrimoEggEvent.ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: true) is { } refusal)
+                {
+                    throw new InvalidOperationException(refusal);
+                }
+                await HgssPrimoEggEvent.EnsurePartyHasRoomForEggAsync(bot, start.Provider, start.Logger);
+            }
+            return (location, complete);
+        }
+
+        internal static async Task<T> RefusedAsStepAsync<T>(string label, Func<Task<T>> build)
+        {
+            try
+            {
+                return await build();
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"{label}: {ex.Message}", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException($"{label}: {ex.Message}", ex);
+            }
+        }
+
         // Written by the loop, read by GetBotDashboardState on request threads; the reference write is atomic, and
         // a stale read shows the previous step for one refresh.
         public string StepName { get; private set; } = "";
 
         public override async Task<EventState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
+            HgssSession session = new(state.Bot);
             if (run is null && state.State.Peek() == EventState.Resume)
             {
                 // Parked by a stale Wait: Resume re-enters the plan, not a bare step.
@@ -88,7 +168,7 @@ namespace ShinyBotHunter.Games.Hgss
                         state.SwapState(EventState.Complete);
                         return EventState.Complete;
                     }
-                    if (!await BeginPickedStepAsync(state, cancellationToken))
+                    if (!await BeginPickedStepAsync(state, session, cancellationToken))
                     {
                         return EventState.Waiting;
                     }
@@ -108,13 +188,13 @@ namespace ShinyBotHunter.Games.Hgss
             return state.State.Peek();
         }
 
-        private async Task<bool> BeginPickedStepAsync(GameState state, CancellationToken ct)
+        private async Task<bool> BeginPickedStepAsync(GameState state, HgssSession session, CancellationToken ct)
         {
-            var (weekday, hour) = await ReadClockAsync(state, ct);
+            var (weekday, hour) = await ReadClockAsync(session, ct);
             NewEventArguments? pick = plan.Pick(weekday, hour, done);
             if (pick is null || pick.EventName == Plan.Wait)
             {
-                (pick, weekday, hour) = await WaitAsync(state, weekday, hour, ct);
+                (pick, weekday, hour) = await WaitAsync(state, session, weekday, hour, ct);
                 if (pick is null)
                 {
                     return false;
@@ -168,14 +248,14 @@ namespace ShinyBotHunter.Games.Hgss
 
         private bool EndsAt(DayOfWeek weekday, int hour) => switching = !ReferenceEquals(plan.Pick(weekday, hour, done), current.Body);
 
-        private async Task<(NewEventArguments? Pick, DayOfWeek Weekday, int Hour)> WaitAsync(GameState state, DayOfWeek weekday, int hour, CancellationToken ct)
+        private async Task<(NewEventArguments? Pick, DayOfWeek Weekday, int Hour)> WaitAsync(GameState state, HgssSession session, DayOfWeek weekday, int hour, CancellationToken ct)
         {
             StepName = Plan.Wait;
             // Running, not the Init or Complete under it: Bot Control offers actions on Complete; nothing is parked.
             state.SwapState(EventState.Running);
             await RefreshDashboardAsync(state);
             logger.LogInformation("[Plan] {Plan}: {Weekday} {Hour}h picks {Pick}", plan.Name, weekday, hour, Plan.Wait);
-            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(state, ct),
+            var (matched, last) = await GameStateWait.TryUntilAsync(() => ReadClockAsync(session, ct),
                 c => plan.Pick(c.Weekday, c.Hour, done) is { } p && p.EventName != Plan.Wait, stale, null, ct, interval: poll);
             if (matched)
             {
@@ -186,9 +266,9 @@ namespace ShinyBotHunter.Games.Hgss
             return (null, last.Weekday, last.Hour);
         }
 
-        private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(GameState state, CancellationToken ct)
+        private static async Task<(DayOfWeek Weekday, int Hour)> ReadClockAsync(HgssSession session, CancellationToken ct)
         {
-            var (weekday, hour, _) = await ((HgssFieldSystemStateReader)state.Bot.State).ReadClockAndRepelAsync(ct);
+            var (weekday, hour, _) = await session.ReadClockAndRepelAsync(ct);
             return ((DayOfWeek)weekday, hour);
         }
 

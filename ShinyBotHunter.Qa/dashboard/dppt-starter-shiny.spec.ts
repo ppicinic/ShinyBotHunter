@@ -19,9 +19,8 @@
 // depends on the RS profile.
 // Run lines: `npx playwright test dppt-starter-shiny` (about 7 minutes); `$env:QA_DPPT_VARIANT = "dp"` first for Diamond
 // (about 9 minutes); `$env:QA_DPPT_VARIANT = "pt-male"` for the male variant (about 5 minutes).
-import { spawnSync } from 'child_process'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, discordGet, emuHawkRunning, mongo, psql, shotAll, step } from './driver'
+import { backendLog, closeOwnEmuHawks, dashboardState, discordGet, emuHawkRunning, mongo, psql, shotAll, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, dpptVariant, encountersSince, failOnHuntStop, followEmulator, forceShiny, HUNTING, LEGALITY, NOT_FEMALE,
   PARK_LINE, PARKED, parseLegality, parseTimes, partyPid, playBattleAndScene, QUEUE_FINISHED, qaMilestone, recordsInSave, RESUME_REFUSAL, RESUME_REFUSED,
@@ -161,7 +160,7 @@ async function cancelAtPark(card: Locator, pages: Record<string, Page>, mileston
   expect(log.filter((l) => RESUMING.test(l) || SAVED_COUNTERS.test(l)), 'a Resuming or save line').toEqual([])
   expect([retired(), pending(milestone)], 'retired and pending after the Cancel').toEqual([0, 1])
   expect(emuHawkRunning(), 'the parked shiny\'s EmuHawk after the Cancel').toBe(true)
-  spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+  closeOwnEmuHawks()
   await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs 60 s after it was asked to close', timeout: MINUTE }).toBe(false)
 }
 

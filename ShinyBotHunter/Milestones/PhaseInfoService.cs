@@ -1,8 +1,6 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence;
 using System.Text.Json;
 using ShinyBotHunter.Pokedex;
@@ -13,30 +11,27 @@ namespace ShinyBotHunter.Milestones
     {
         // Set once in the constructor; thread-safe for concurrent use.
         private PokemonMetadataService metadataService;
-        // Guards phaseInfos, gamePhases and rates; held only for dictionary access, never across an await.
+        // Guards phaseInfos, gamePhases and WithFormMetadata's writes onto the cached rows; never held across an await.
         private readonly object phasesLock = new();
         // Filled by InitAsync before the host starts, then read and written only under phasesLock. The editor sends no
         // Set, Pick or Clear during a Save, nor two Picks or Clears at once: both read, await Mongo, then write.
         private readonly Dictionary<GamePhase, PhaseInfo> phaseInfos = new Dictionary<GamePhase, PhaseInfo>();
         // As phaseInfos; a name is added only in the critical section that adds its phaseInfos entry.
         private readonly Dictionary<GameFlavor, List<string>> gamePhases = new Dictionary<GameFlavor, List<string>>();
-        // Each game file's last rate inputs and whether its loop still runs: written by the bot loops, read by Seen on
-        // requests, only under phasesLock. Memory only: empty after a restart.
-        private readonly Dictionary<string, (RateInputs Inputs, bool Live)> rates = new();
         // Set once in the constructor; thread-safe for concurrent use.
-        private IMongoCollection<PhaseInfo> phaseInfoCollection;
+        private readonly PhaseInfoStore store;
 
-        public PhaseInfoService(PokemonMetadataService metadataService, MongoDbConnection mongoDbConnection)
+        public PhaseInfoService(PokemonMetadataService metadataService, PhaseInfoStore store)
         {
             this.metadataService = metadataService;
-            phaseInfoCollection = mongoDbConnection.GetDatabase().GetCollection<PhaseInfo>("PhaseInfos");
+            this.store = store;
         }
 
         public async Task InitAsync()
         {
             IEnumerable<string> files = Directory.EnumerateFiles("./Phases/", "*.*", SearchOption.AllDirectories);
             List<PhaseInfo> phaseInfosToAdd = new List<PhaseInfo>();
-            var phaseInfosDb = await phaseInfoCollection.Find(Builders<PhaseInfo>.Filter.Empty).ToListAsync();
+            var phaseInfosDb = await store.LoadAllAsync();
             foreach (var file in files)
             {
                 string json = File.ReadAllText(file);
@@ -50,9 +45,9 @@ namespace ShinyBotHunter.Milestones
             }
             if (phaseInfosToAdd.Count() > 0)
             {
-                await phaseInfoCollection.InsertManyAsync(phaseInfosToAdd);
+                await store.InsertManyAsync(phaseInfosToAdd);
             }
-            phaseInfosDb = await phaseInfoCollection.Find(Builders<PhaseInfo>.Filter.Empty).ToListAsync();
+            phaseInfosDb = await store.LoadAllAsync();
             foreach (var phaseInfo in phaseInfosDb)
             {
                 
@@ -71,9 +66,7 @@ namespace ShinyBotHunter.Milestones
 
         public async Task<PhaseInfo> AddOrUpdatePhaseInfoAsync(PhaseInfo phaseInfo)
         {
-            var builder = Builders<PhaseInfo>.Filter;
-            var filter = builder.Eq(x => x.Name, phaseInfo.Name) & builder.Eq(x => x.GameName, phaseInfo.GameName);
-            var phaseInfosDb = await phaseInfoCollection.Find(filter).FirstOrDefaultAsync();
+            var phaseInfosDb = await store.FindAsync(phaseInfo.GameName, phaseInfo.Name);
             // Only the anchor and tree routes write the anchor and the trees, so a Save keeps the stored ones and a new
             // milestone has neither.
             phaseInfo.Anchor = phaseInfosDb?.Anchor;
@@ -81,12 +74,12 @@ namespace ShinyBotHunter.Milestones
             if (phaseInfosDb is null)
             {
                 phaseInfo.Id = Guid.NewGuid();
-                await phaseInfoCollection.InsertOneAsync(phaseInfo);
+                await store.InsertAsync(phaseInfo);
             }
             else
             {
                 phaseInfo.Id = phaseInfosDb.Id;
-                await phaseInfoCollection.ReplaceOneAsync(Builders<PhaseInfo>.Filter.Eq(x => x.Id, phaseInfo.Id), phaseInfo);
+                await store.ReplaceAsync(phaseInfo);
             }
             Normalize(phaseInfo, metadataService);
             lock (phasesLock)
@@ -119,6 +112,25 @@ namespace ShinyBotHunter.Milestones
             return info;
         }
 
+        public PhaseInfo WithFormMetadata(PhaseInfo phaseInfo)
+        {
+            lock (phasesLock)
+            {
+                foreach (var pokemon in phaseInfo.Pokemon)
+                {
+                    pokemon.HasFemaleForm = metadataService.GetPokemonMetadata(pokemon.SpeciesId).HasFemaleForm;
+                }
+            }
+            return phaseInfo;
+        }
+
+        internal static string? OffFileRefusal(PhaseInfo? phase, string gameFileName) => phase switch
+        {
+            { Archived: true } => $"{phase.Name} is archived.",
+            { GameFiles.Count: > 0 } when !phase.GameFiles.Contains(gameFileName) => $"{phase.Name} is not ticked for {gameFileName}.",
+            _ => null,
+        };
+
         public async Task<bool> SetLocationAsync(GameFlavor game, string name, string? location)
         {
             var key = new GamePhase(game, name, null);
@@ -126,10 +138,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return false;
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            var update = Builders<PhaseInfo>.Update.Set(x => x.Location, location);
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                KeptTrees(phase, location) is null ? update.Unset(x => x.Trees) : update);
+            await store.SetLocationAsync(game.ToString(), name, location, dropTrees: KeptTrees(phase, location) is null);
             lock (phasesLock)
             {
                 // Re-read under the lock, so a save that landed during the write keeps its rows.
@@ -146,9 +155,7 @@ namespace ShinyBotHunter.Milestones
             {
                 return false;
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                anchor is null ? Builders<PhaseInfo>.Update.Unset(x => x.Anchor) : Builders<PhaseInfo>.Update.Set(x => x.Anchor, anchor));
+            await store.SetAnchorAsync(game.ToString(), name, anchor);
             lock (phasesLock)
             {
                 // Re-read under the lock, as SetLocationAsync does.
@@ -169,9 +176,7 @@ namespace ShinyBotHunter.Milestones
             {
                 trees.Add(new TreeChoice(gameFile, index));
             }
-            var builder = Builders<PhaseInfo>.Filter;
-            await phaseInfoCollection.UpdateOneAsync(builder.Eq(x => x.Name, name) & builder.Eq(x => x.GameName, game.ToString()),
-                trees.Count == 0 ? Builders<PhaseInfo>.Update.Unset(x => x.Trees) : Builders<PhaseInfo>.Update.Set(x => x.Trees, trees));
+            await store.SetTreesAsync(game.ToString(), name, trees.Count == 0 ? null : trees);
             lock (phasesLock)
             {
                 // Re-read under the lock, as SetLocationAsync does.
@@ -236,33 +241,6 @@ namespace ShinyBotHunter.Milestones
                 }
             }
             return result;
-        }
-
-        public void RecordLive(string gameFileName, RateInputs inputs)
-        {
-            lock (phasesLock)
-            {
-                rates[gameFileName] = (inputs, true);
-            }
-        }
-
-        public void EndLive(string gameFileName)
-        {
-            lock (phasesLock)
-            {
-                if (rates.TryGetValue(gameFileName, out var seen))
-                {
-                    rates[gameFileName] = (seen.Inputs, false);
-                }
-            }
-        }
-
-        public (RateInputs Inputs, bool Live)? Seen(string gameFileName)
-        {
-            lock (phasesLock)
-            {
-                return rates.TryGetValue(gameFileName, out var seen) ? seen : null;
-            }
         }
 
         private static readonly SlotCondition[] DayTimes = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night];

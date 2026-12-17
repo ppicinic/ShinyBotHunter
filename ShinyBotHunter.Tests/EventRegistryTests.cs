@@ -194,7 +194,9 @@ namespace ShinyBotHunter.Tests
                 createOverworldReader: (memory, t) => new RsOverworldReader(memory, (RsPointerService)t),
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
-                saveGame: (_, _) => Task.FromResult<string?>(null));
+                saveGame: (_, _) => Task.FromResult<string?>(null),
+                rateInputs: (_, _) => throw new NotImplementedException(),
+                closeRepelMessage: (_, _, _, _, _, _) => throw new NotImplementedException());
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
 
@@ -228,7 +230,9 @@ namespace ShinyBotHunter.Tests
                 createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
                 createBattleEvent: _ => throw new NotImplementedException(),
                 saveGame: (_, _) => Task.FromResult<string?>(null),
-                createNavigatorEvent: _ => throw new NotImplementedException());
+                createNavigatorEvent: _ => throw new NotImplementedException(),
+                rateInputs: (_, _) => throw new NotImplementedException(),
+                closeRepelMessage: (_, _, _, _, _, _) => throw new NotImplementedException());
             var service = Build(profile);
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
 
@@ -381,6 +385,12 @@ namespace ShinyBotHunter.Tests
             var actual = Build().GetTopLevelOptions();
 
             Assert.Equal(JsonSerializer.Serialize(today, options), JsonSerializer.Serialize(actual, options));
+        }
+
+        [Fact]
+        public void OnlySlotControlEntriesHaveNoStart()
+        {
+            Assert.Equal(["Launch Bot", "Launch Bot + Continue", "Resume"], EventRegistry.All.Where(e => e.Start is null).Select(e => e.Name));
         }
 
         [Fact]

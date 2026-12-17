@@ -82,7 +82,8 @@ namespace ShinyBotHunter.Tests
             var hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(HgssProfile.DataDirectory), new GraphService());
             return new GameProfile(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new Pk4Parser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
-                createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData);
+                createNavigatorEvent: hgss.CreateNavigatorEvent, milestones: GameData, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
         }
 
         private static Task<BotService> LaunchAsync(int map, int x, int y, GameScreen screen, params byte[][] party)
@@ -93,15 +94,17 @@ namespace ShinyBotHunter.Tests
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
             GameProfile profile = Profile();
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
+            var roms = new RomInfoService(settings, NullLogger<RomInfoService>.Instance);
             // The hunt's event resolves these when Run builds it; the test cancels it before it reaches them.
             var provider = new ServiceCollection()
                 .AddSingleton(new PokemonStateReader())
                 .AddSingleton(new PokemonPersistenceService(null!, null!, null!))
                 .AddSingleton(new ShinyAlertService(null!, settings, NullLogger<ShinyAlertService>.Instance))
                 .AddSingleton(admin)
+                .AddSingleton(roms)
                 .AddLogging()
                 .BuildServiceProvider();
-            var service = new BotService(settings, factory, provider, null!, new RomInfoService(settings, NullLogger<RomInfoService>.Instance), new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+            var service = new BotService(settings, factory, provider, null!, roms, new GameProfiles(profile), NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
             FakeBot bot = factory.Bots[0];
             FakeMemoryClient memory = new();
@@ -231,7 +234,7 @@ namespace ShinyBotHunter.Tests
             StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
             StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
 
-            var walks = BotService.StaticWalks(p, dialga, entry, 14, 13, Direction.Left);
+            var walks = HgssStaticEncounterEvent.StaticWalks(p, dialga, entry, 14, 13, Direction.Left);
 
             Assert.NotNull(walks);
             Assert.NotEqual("", walks.Value.ToAnchor);
@@ -245,7 +248,7 @@ namespace ShinyBotHunter.Tests
             StaticLocation dialga = Location("Dialga (Sinjoh Ruins)");
             StaticEncounterConfig.Entry entry = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath).Find(dialga.Species);
 
-            var walks = BotService.StaticWalks(Profile().Pathfinding!, dialga, entry, 16, 14, Direction.Up);
+            var walks = HgssStaticEncounterEvent.StaticWalks(Profile().Pathfinding!, dialga, entry, 16, 14, Direction.Up);
 
             Assert.Equal("", walks!.Value.ToAnchor);
         }
@@ -354,8 +357,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task ReceivedEggRefusal_UnreadAtPlanStartIsRefusedWithTheStepsLabel()
         {
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => BotService.RefusedAsStepAsync<int>("Rule 1",
-                () => BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPlanEvent.RefusedAsStepAsync<int>("Rule 1",
+                () => HgssPrimoEggEvent.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: true) is { } refusal
                     ? throw new InvalidOperationException(refusal)
                     : Task.FromResult(0)));
 
@@ -365,7 +368,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void ReceivedEggRefusal_UnreadAtRunRefusesNothing()
         {
-            Assert.Null(BotService.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: false));
+            Assert.Null(HgssPrimoEggEvent.ReceivedEggRefusal(null, Location("Slugma (Primo's egg)"), planStart: false));
         }
 
         [Theory]
@@ -376,8 +379,8 @@ namespace ShinyBotHunter.Tests
             PokemonState slugma = new() { PartySize = 2, PartyPokemon = [new PokemonData { Species = 25 }, new PokemonData { Species = 218 }, null, null, null, null] };
             PokemonState none = new() { PartySize = 1, PartyPokemon = [new PokemonData { Species = 25 }, null, null, null, null, null] };
 
-            Assert.Equal(HgssPrimoEggEvent.Received, BotService.ReceivedEggRefusal(slugma, Location("Slugma (Primo's egg)"), planStart));
-            Assert.Null(BotService.ReceivedEggRefusal(none, Location("Slugma (Primo's egg)"), planStart));
+            Assert.Equal(HgssPrimoEggEvent.Received, HgssPrimoEggEvent.ReceivedEggRefusal(slugma, Location("Slugma (Primo's egg)"), planStart));
+            Assert.Null(HgssPrimoEggEvent.ReceivedEggRefusal(none, Location("Slugma (Primo's egg)"), planStart));
         }
 
         [Fact]
@@ -394,16 +397,16 @@ namespace ShinyBotHunter.Tests
         public void ChoiceRefusal_AnotherStaticLocationIsRefused()
         {
             Assert.Equal("Sinjoh Dialga is at Sinjoh Ruins - Dialga, not Palkia (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Palkia (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Palkia (Sinjoh Ruins)")));
             Assert.Equal("Primo is at Violet City - Primo's Slugma Egg, not Giratina (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Giratina (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Giratina (Sinjoh Ruins)")));
         }
 
         [Fact]
         public void ChoiceRefusal_ItsOwnLocationIsTaken()
         {
-            Assert.Null(BotService.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Dialga (Sinjoh Ruins)")));
-            Assert.Null(BotService.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Slugma (Primo's egg)")));
+            Assert.Null(Milestone.StaticChoiceRefusal("Sinjoh Dialga", At("Dialga (Sinjoh Ruins)"), Location("Dialga (Sinjoh Ruins)")));
+            Assert.Null(Milestone.StaticChoiceRefusal("Primo", At("Slugma (Primo's egg)"), Location("Slugma (Primo's egg)")));
         }
 
         [Theory]
@@ -413,7 +416,7 @@ namespace ShinyBotHunter.Tests
         [InlineData("Slugma (Primo's egg)")]
         public void ChoiceRefusal_NoLocationTakesAnyChoice(string choice)
         {
-            Assert.Null(BotService.StaticChoiceRefusal("Anything", null, Location(choice)));
+            Assert.Null(Milestone.StaticChoiceRefusal("Anything", null, Location(choice)));
         }
 
         [Fact]
@@ -422,7 +425,7 @@ namespace ShinyBotHunter.Tests
             Milestone route32 = GameData.Values.First().First(m => m.Name.StartsWith("Route 32 - ") && m.Modality == Modality.Land);
 
             Assert.Equal($"Route 32 grass is at {route32.Name}, not Dialga (Sinjoh Ruins).",
-                BotService.StaticChoiceRefusal("Route 32 grass", route32, Location("Dialga (Sinjoh Ruins)")));
+                Milestone.StaticChoiceRefusal("Route 32 grass", route32, Location("Dialga (Sinjoh Ruins)")));
         }
 
         [Fact]

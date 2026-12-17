@@ -1,7 +1,8 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
@@ -21,6 +22,8 @@ namespace ShinyBotHunter.Games.Hgss
         // How long the snapshot may stay the same after a menu answer, and in a field script (the navigator's value).
         private static readonly TimeSpan MenuStale = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan ScriptStale = TimeSpan.FromSeconds(20);
+
+        private static readonly TimeSpan CutsceneStale = TimeSpan.FromSeconds(200);
 
         internal const int StartMenuRounds = 3;
 
@@ -61,6 +64,98 @@ namespace ShinyBotHunter.Games.Hgss
             this.logger = provider.GetRequiredService<ILogger<HgssStaticEncounterEvent>>();
         }
 
+        private const int SpeciesArceus = 493;
+        private const string OffTheStage = "Stand on the Mystri Stage in the Sinjoh Ruins.";
+        private const string FieldNotFree = "Close any menu or text first: the player must be free to walk on the stage.";
+        private const string NotOneArceus = "The party must be one Arceus and nothing else.";
+        private const string NotTheEventArceus = "This Arceus is not the event Arceus or the Hall of Origin one.";
+        private const int MetLocationHallOfOrigin = 86;
+        private const string NoPathToTheCircle = "No path from here to the circle. Stand on the stage in front of the circles.";
+
+        internal static async Task<string?> StaticEncounterRefusalAsync(WildStart wild, IBot bot, StaticLocation location, CancellationToken ct)
+        {
+            if (await bot.Overworld.GetMapIdAsync(ct) != location.Anchor.Map)
+            {
+                return OffTheStage;
+            }
+            if ((await bot.State.ReadAsync(ct)).Screen != GameScreen.FieldFree)
+            {
+                return FieldNotFree;
+            }
+            PokemonState? party = await wild.ReadPartyAsync(bot);
+            if (party is null)
+            {
+                return WildStart.PartyUnreadable;
+            }
+            if (party.PartySize != 1 || party.PartyPokemon[0]!.Species != SpeciesArceus || party.PartyPokemon[0]!.IsEgg)
+            {
+                return NotOneArceus;
+            }
+            byte[] copyThatPk4Decrypts = party.PartyPokemon[0]!.RawBytes!.ToArray();
+            var arceus = new PKHeX.Core.PK4(copyThatPk4Decrypts);
+            bool hallOfOrigin = arceus.Version is PKHeX.Core.GameVersion.D or PKHeX.Core.GameVersion.P or PKHeX.Core.GameVersion.Pt
+                && arceus.MetLocation == MetLocationHallOfOrigin;
+            if (!arceus.FatefulEncounter && !hallOfOrigin)
+            {
+                return NotTheEventArceus;
+            }
+            return null;
+        }
+
+        internal static (string ToAnchor, string ToCircle)? StaticWalks(PathfindingService p, StaticLocation location, StaticEncounterConfig.Entry entry,
+            short x, short y, Direction facing)
+        {
+            string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
+                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
+            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
+            if (toAnchor is null || toCircle is null)
+            {
+                return null;
+            }
+            return (toAnchor, toCircle);
+        }
+
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartStaticEncounterAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            IBot bot = start.Bot!;
+            var wild = new WildStart(start.Provider, start.Logger);
+            if (args.PhaseName is null)
+            {
+                throw new ArgumentException("PhaseName cannot be null for the static encounter hunt.");
+            }
+            StaticLocation location = Milestone.StaticLocationFor(bot.Profile.Milestones, args.StaticEncounter);
+            if (Milestone.StaticChoiceRefusal(args.PhaseName, wild.Located(bot, args.PhaseName), location) is { } wrongChoice)
+            {
+                throw new ArgumentException(wrongChoice);
+            }
+            if (location.Kind == StaticKind.Egg)
+            {
+                return await HgssPrimoEggEvent.StartPrimoEggAsync(start, wild, args.PhaseName, location);
+            }
+            StaticEncounterConfig config = StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
+            StaticEncounterConfig.Entry encounter = config.Find(location.Species);
+            if (await StaticEncounterRefusalAsync(wild, bot, location, CancellationToken.None) is { } refusal)
+            {
+                throw new InvalidOperationException(refusal);
+            }
+            var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
+            var walks = StaticWalks(bot.Profile.Pathfinding!, location, encounter, x, y, facing)
+                ?? throw new InvalidOperationException(NoPathToTheCircle);
+            var staticEvent = new HgssStaticEncounterEvent(bot, config, location, encounter, walks.ToAnchor, walks.ToCircle, start.Provider,
+                start.Refresh, ct => StaticEncounterRefusalAsync(wild, bot, location, ct));
+            var state = new GameState()
+            {
+                Profile = bot.Profile,
+                RefreshDashboard = start.Refresh,
+                Bot = bot,
+                Milestone = args.PhaseName,
+                Target = new ShinyTarget(),
+            };
+            return (staticEvent, state, $"Static: {location.Name}");
+        }
+
         public override async Task<bool> ExecuteWithResultAsync(GameState gameState, CancellationToken cancellationToken)
         {
             PushRunningState(gameState);
@@ -69,7 +164,7 @@ namespace ShinyBotHunter.Games.Hgss
             bool complete = false;
             try
             {
-                complete = await HuntAsync(gameState, bot, config, location, encounter, anchorWalk, circleWalk,
+                complete = await HuntAsync(gameState, bot, config, CutsceneStale, location, encounter, anchorWalk, circleWalk,
                     () => refusal(cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
@@ -122,12 +217,13 @@ namespace ShinyBotHunter.Games.Hgss
             return sentence;
         }
 
-        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, StaticLocation location,
+        internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, TimeSpan cutsceneStale, StaticLocation location,
             StaticEncounterConfig.Entry encounter, string anchorWalk, string circleWalk, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
             ILogger logger, CancellationToken ct)
         {
-            var addresses = (HgssPointerService)bot.Addresses;
+            var session = new HgssSession(bot);
+            var addresses = session.Addresses;
             // Resume after a parked shiny: the save alone, from the free field the operator left.
             if (state.TargetPokemon is not null)
             {
@@ -162,7 +258,7 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         return Stop(state, bot, promptStop, logger);
                     }
-                    if (await CutsceneAsync(bot.State, bot, addresses, press, TimeSpan.FromMilliseconds(config.CutsceneStaleMs), MenuStale, logger, ct) is { } cutsceneStop)
+                    if (await CutsceneAsync(bot.State, bot, addresses, press, cutsceneStale, MenuStale, logger, ct) is { } cutsceneStop)
                     {
                         return Stop(state, bot, cutsceneStop, logger);
                     }
@@ -197,7 +293,7 @@ namespace ShinyBotHunter.Games.Hgss
                         await FinishAsync(bot, addresses, press, persist, alert, MenuStale, logger, ct);
                         return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
                     }
-                    if (await ResetAsync(bot, addresses, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
+                    if (await ResetAsync(bot, session, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
                     {
                         return Stop(state, bot, resetStop, logger);
                     }
@@ -358,21 +454,17 @@ namespace ShinyBotHunter.Games.Hgss
 
         // The reset is confirmed by the summary leaving before the continue is pressed; the tile and facing are
         // checked so the next attempt replays the walk from where it fits.
-        internal static async Task<string?> ResetAsync(IBot bot, HgssPointerService addresses, StaticEncounterConfig config,
+        internal static async Task<string?> ResetAsync(IBot bot, HgssSession session, StaticEncounterConfig config,
             (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Stopwatch reset = Stopwatch.StartNew();
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(ct);
+            await session.SoftResetAsync(config.SoftResetMacro, ct);
             await GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
-                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit), stale, logger, ct);
-            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == session.Addresses.SummaryInit), stale, logger, ct);
+            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
             {
                 return introStop;
             }
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
             logger.LogInformation("[Static] reset {Ms} ms to the free field", reset.ElapsedMilliseconds);
 
             if (await checks() is { } refusal)

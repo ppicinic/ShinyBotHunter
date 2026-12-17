@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.BotEvents.Target;
@@ -399,20 +398,20 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task StartPlan_StepRefusal_NamesTheStepAndKeepsItsType()
         {
-            var argument = await Assert.ThrowsAsync<ArgumentException>(() => BotService.RefusedAsStepAsync<int>("The default",
+            var argument = await Assert.ThrowsAsync<ArgumentException>(() => HgssPlanEvent.RefusedAsStepAsync<int>("The default",
                 () => throw new ArgumentException("No Pokémon in the party has Pickup.")));
-            var invalid = await Assert.ThrowsAsync<InvalidOperationException>(() => BotService.RefusedAsStepAsync<int>("Rule 2",
+            var invalid = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPlanEvent.RefusedAsStepAsync<int>("Rule 2",
                 () => throw new InvalidOperationException("The anchor is not set.")));
 
             Assert.Equal("The default: No Pokémon in the party has Pickup.", argument.Message);
             Assert.Equal("Rule 2: The anchor is not set.", invalid.Message);
-            Assert.Equal(7, await BotService.RefusedAsStepAsync("Rule 1", () => Task.FromResult(7)));
+            Assert.Equal(7, await HgssPlanEvent.RefusedAsStepAsync("Rule 1", () => Task.FromResult(7)));
         }
 
         private const string Slugma = "Slugma";
         private static readonly GameProfile HgssData = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
-        private static readonly StaticLocation Primo = BotService.StaticLocationFor(HgssData, "Slugma (Primo's egg)");
+        private static readonly StaticLocation Primo = Milestone.StaticLocationFor(HgssData.Milestones, "Slugma (Primo's egg)");
 
         private static readonly EventLeg SlugmaWalk = new(new ShinyTarget(), Slugma, new EncounterParams(EncounterType.Spin, 0, 0), TrainType.None, null, null);
         private static readonly MilestoneAnchor PrimoAnchor = new(Primo.Anchor, Primo.Facing);
@@ -656,8 +655,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task StaticLocationFor_UnknownChoice_RefusedWithTheStepsLabel()
         {
-            var ex = await Assert.ThrowsAsync<ArgumentException>(() => BotService.RefusedAsStepAsync("Rule 2",
-                () => Task.FromResult(BotService.StaticLocationFor(HgssData, "Ho-Oh"))));
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => HgssPlanEvent.RefusedAsStepAsync("Rule 2",
+                () => Task.FromResult(Milestone.StaticLocationFor(HgssData.Milestones, "Ho-Oh"))));
 
             Assert.Equal("Rule 2: 'Ho-Oh' is not a static encounter. Choose one of: Dialga (Sinjoh Ruins), Palkia (Sinjoh Ruins), Giratina (Sinjoh Ruins), Slugma (Primo's egg).",
                 ex.Message);

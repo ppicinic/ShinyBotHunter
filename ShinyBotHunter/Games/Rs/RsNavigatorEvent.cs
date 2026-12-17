@@ -8,6 +8,7 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.BotEvents;
 using Route = ShinyBotHunter.Pathfinding.Route;
+using RsScriptRead = (byte Lock, byte Depth, byte Mode, uint Native, uint Stack0);
 
 namespace ShinyBotHunter.Games.Rs
 {
@@ -57,6 +58,9 @@ namespace ShinyBotHunter.Games.Rs
         private const int TaskCount = 16;
         private const int TaskIsActive = 4;
         private const int TaskYesNoCounter = 0x0C;
+
+        private const int RepelPressAttempts = 3;
+        private const string PressA = "T.A;W.20";
 
         // Callback 1 at 0 is a transition, never free: after every warp it reads 0 with the lock 0 for 4 to 7 frames.
         // Running state and tile transition (gPlayerAvatar + 2, + 3): 0 and 0 at rest, 2 and 1 through a step.
@@ -116,7 +120,8 @@ namespace ShinyBotHunter.Games.Rs
         private async Task<string?> WalkToAsync(GameState state, bool toCenter, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            RsPointerService addresses = (RsPointerService)bot.Addresses;
+            RsSession session = new(bot);
+            RsPointerService addresses = session.Addresses;
             MapService maps = bot.Profile.Maps!;
 
             try
@@ -131,7 +136,7 @@ namespace ShinyBotHunter.Games.Rs
             // The flags and variables once per plan; nothing about a route is kept between entries.
             WalkRead at = await ReadAsync(bot, addresses, ct);
             Stopwatch watch = Stopwatch.StartNew();
-            (byte[] flags, byte[] vars) = await ((RsOverworldReader)bot.Overworld).ReadScriptStateAsync(ct);
+            (byte[] flags, byte[] vars) = await session.ReadScriptStateAsync(ct);
             long scriptMs = watch.ElapsedMilliseconds;
             byte tileElevation = maps.GetMap(at.Map, true).ElevationAt(at.Y, at.X);
             int elevation = tileElevation == AnyElevation ? 0 : tileElevation;
@@ -250,7 +255,7 @@ namespace ShinyBotHunter.Games.Rs
         private async Task<string?> HealAsync(GameState state, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            RsPointerService addresses = (RsPointerService)bot.Addresses;
+            RsPointerService addresses = new RsSession(bot).Addresses;
             NurseRead at = await ReadNurseAsync(bot, addresses, ct);
             uint start = at.Frame;
             string waitingFor = "the player at rest on the counter tile";
@@ -396,6 +401,68 @@ namespace ShinyBotHunter.Games.Rs
             logger.LogWarning("[Navigator] stopped: {Sentence}{Last}", sentence, last is null ? "" : $" {last}");
             state.SwapState(EventState.Waiting);
             return sentence;
+        }
+
+        internal static async Task<(bool Shown, string? Stop)> CloseRepelMessageAsync(IBot bot, GameSnapshot at, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
+        {
+            if (at.Screen == GameScreen.FieldTask && new RsSession(bot).Addresses is { WaitForAorBPress: not null, RepelWoreOffReturn: not null } rs)
+            {
+                RsScriptRead script = await ReadRsScriptAsync(bot, rs, ct);
+                if (IsRsRepelMessage(script, rs))
+                {
+                    return (true, await CloseRsRepelMessageAsync(bot, rs, stale, pressConfirm, logger, ct));
+                }
+                logger.LogInformation("[Run] lock handed over: not the Repel message ({Script})", Describe(script));
+            }
+            return (false, null);
+        }
+
+        private static async Task<RsScriptRead> ReadRsScriptAsync(IBot bot, RsPointerService rs, CancellationToken ct)
+        {
+            ChainBlockResult[] blocks = await bot.ReadChainBlocksAsync([new(rs.FieldControlsLock, [], 1), new(rs.ScriptContext, [], 16)], ct: ct);
+            byte[] context = blocks[1].Bytes;
+            return (blocks[0].Bytes[0], context[0], context[1], BitConverter.ToUInt32(context, 4), BitConverter.ToUInt32(context, 0xC));
+        }
+
+        private static bool IsRsRepelMessage(RsScriptRead s, RsPointerService rs) => s.Depth == 1 && s.Stack0 == rs.RepelWoreOffReturn;
+
+        private static string Describe(RsScriptRead s) => $"lock {s.Lock}, mode {s.Mode}, native 0x{s.Native:X8}, depth {s.Depth}, stack[0] 0x{s.Stack0:X8}";
+
+        private static async Task<string?> CloseRsRepelMessageAsync(IBot bot, RsPointerService rs, TimeSpan stale, TimeSpan pressConfirm, ILogger logger, CancellationToken ct)
+        {
+            Func<RsScriptRead, bool> waitingForA = s => IsRsRepelMessage(s, rs) && s.Lock == 1 && s.Mode == 2 && s.Native == rs.WaitForAorBPress;
+            (bool atWait, RsScriptRead last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), waitingForA, stale, null, ct);
+            if (!atWait)
+            {
+                return $"Waited for the Repel message to wait for A; the script state stayed {Describe(last)}";
+            }
+            int presses = 0;
+            bool closed;
+            do
+            {
+                presses++;
+                bot.RunMacroString(PressA);
+                await bot.WaitForMacroAsync(ct);
+                (closed, last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, pressConfirm, null, ct);
+            } while (!closed && waitingForA(last) && presses < RepelPressAttempts);
+            if (!closed && !waitingForA(last))
+            {
+                (closed, last) = await GameStateWait.TryUntilAsync(() => ReadRsScriptAsync(bot, rs, ct), s => s.Lock == 0, stale, null, ct);
+            }
+            if (!closed)
+            {
+                return $"Waited for the Repel message to take the A; the script state stayed {Describe(last)}";
+            }
+            try
+            {
+                await GameStateWait.UntilAsync(bot.State, "the field free after the Repel message", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
+            }
+            catch (GameStateTimeoutException ex)
+            {
+                return ex.Message;
+            }
+            logger.LogInformation("[Run] REPEL's effect wore off: closed with {Presses} A, confirmed by lock 0 ({Last})", presses, Describe(last));
+            return null;
         }
     }
 }

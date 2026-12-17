@@ -28,7 +28,6 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal([195, 34], e.SlotTouch);
                 Assert.Equal([195, 41], e.SummaryTouch);
             });
-            Assert.Equal(200000, config.CutsceneStaleMs);
         }
 
         [Fact]
@@ -61,7 +60,6 @@ namespace ShinyBotHunter.Tests
                 ("slotTouch", c => c.Encounters[1].SlotTouch = [195, 34, 1]),
                 ("species 483 appears more than once", c => c.Encounters[2].Species = c.Encounters[0].Species),
                 ("species", c => c.Encounters[0].Species = 0),
-                ("cutsceneStaleMs", c => c.CutsceneStaleMs = 0),
             };
 
             foreach (var (key, set) in cases)

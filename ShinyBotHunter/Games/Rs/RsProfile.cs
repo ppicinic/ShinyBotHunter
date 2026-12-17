@@ -21,6 +21,7 @@ namespace ShinyBotHunter.Games.Rs
         public const string DataDirectory = ".\\data\\RS";
 
         internal const string NoTrainingAddresses = "Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).";
+        internal const string NotTheFirstObject = "The player is not the first object on this map, which the bot watches as it turns.";
 
         // RS plans over the maps alone (RouteSearch), so they carry elevation and events; no graph or pathfinding.
         public static GameProfile Create(PokemonMetadataService metadata, string bizHawkDirectory)
@@ -59,7 +60,7 @@ namespace ShinyBotHunter.Games.Rs
                 await bot.FlushSave(CancellationToken.None);
                 return await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
                     GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, bot.GameFileName), RsStarterHuntSteps.FieldStale,
-                    RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
+                    RsStarterHuntSteps.BattleWait, RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
             },
             // Above both wild lock-to-battle transitions, 1.4 s and 152 frames; a trainer's speech waits unpressed from
             // frame 148 to 180 on (rs-navigation-and-training.md, "A trainer's intro speech").
@@ -78,7 +79,14 @@ namespace ShinyBotHunter.Games.Rs
             rates: RsRates.Compute,
             milestones: milestones,
             createStarterHuntSteps: (provider, bot, entry, config) => new RsStarterHuntSteps(bot, entry, config, provider.GetRequiredService<RsStartMenuService>(), provider.GetRequiredService<ILogger<RsStarterHuntSteps>>()),
-            waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct));
+            waitForIntro: (bot, ct) => RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct),
+            rateInputs: async (bot, ct) =>
+            {
+                ChainBlockResult[] repel = await bot.ReadChainBlocksAsync([new(Table.RepelStepCount, [], 2)], ct: ct);
+                return (null, null, BitConverter.ToUInt16(repel[0].Bytes, 0));
+            },
+            closeRepelMessage: RsNavigatorEvent.CloseRepelMessageAsync,
+            wildStartRefusal: async (bot, ct) => await new RsSession(bot).ReadPlayerObjectIdAsync(ct) != 0 ? NotTheFirstObject : null);
 
         // The species with Pickup and the slot holding it (docs/research/rs-pickup.md); Ability is the ability slot.
         private static bool HasPickupAbility(PokemonData member) => !member.IsEgg && member.Species switch

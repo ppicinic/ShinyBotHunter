@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Controllers
     public class PhaseMetadataController : ControllerBase
     {
         private PhaseInfoService phaseInfoService;
+        private readonly LiveRates liveRates;
         private PokemonPersistenceService pokemonPersistenceService;
         private IEncounterDao encounterDao;
         private PokemonMetadataService pokemonMetadataService;
@@ -22,10 +23,11 @@ namespace ShinyBotHunter.Controllers
         private readonly GameProfiles gameProfiles;
         private readonly RomInfoService romInfoService;
         private readonly BotService botService;
-        public PhaseMetadataController(PhaseInfoService phaseInfoService, PokemonPersistenceService pokemonPersistenceService, IEncounterDao encounterDao, PokemonMetadataService pokemonMetadataService,
+        public PhaseMetadataController(PhaseInfoService phaseInfoService, LiveRates liveRates, PokemonPersistenceService pokemonPersistenceService, IEncounterDao encounterDao, PokemonMetadataService pokemonMetadataService,
             MongoHuntPlanDao huntPlanDao, GameProfiles gameProfiles, RomInfoService romInfoService, BotService botService)
         {
             this.phaseInfoService = phaseInfoService;
+            this.liveRates = liveRates;
             this.pokemonPersistenceService = pokemonPersistenceService;
             this.encounterDao = encounterDao;
             this.pokemonMetadataService = pokemonMetadataService;
@@ -33,15 +35,6 @@ namespace ShinyBotHunter.Controllers
             this.gameProfiles = gameProfiles;
             this.romInfoService = romInfoService;
             this.botService = botService;
-        }
-
-        private PhaseInfo WithFormMetadata(PhaseInfo phaseInfo)
-        {
-            foreach (var pokemon in phaseInfo.Pokemon)
-            {
-                pokemon.HasFemaleForm = pokemonMetadataService.GetPokemonMetadata(pokemon.SpeciesId).HasFemaleForm;
-            }
-            return phaseInfo;
         }
 
         private static string Key(PhasePokemonInfo pokemon) => pokemon.RequireSpecificForm ? pokemon.FormCode : CacheLoadRequest.SpeciesKey(pokemon.SpeciesId);
@@ -63,11 +56,11 @@ namespace ShinyBotHunter.Controllers
             }
             var rsp = await pokemonPersistenceService.DashboardLoadRequestAsync(new CacheLoadRequest(gameFlavor, phaseInfo.Pokemon.Select(Key).ToList(),
                 [phase], gameFileName is null ? [] : [gameFileName]));
-            var seen = gameFileName is null ? null : phaseInfoService.Seen(gameFileName);
+            var seen = gameFileName is null ? null : liveRates.Seen(gameFileName);
             SlotCondition? timeOfDay = seen?.Inputs.Hour is int h ? MilestoneRows.TimeOfDay(h) : null;
             return Ok(new
             {
-                PhaseInfo = WithFormMetadata(phaseInfo),
+                PhaseInfo = phaseInfoService.WithFormMetadata(phaseInfo),
                 RowNames = RowNames(phaseInfo, pokemonMetadataService),
                 Data = rsp,
                 Live = seen?.Live ?? false,
@@ -274,7 +267,7 @@ namespace ShinyBotHunter.Controllers
             GameFlavor flavor = Enum.Parse<GameFlavor>(game);
             plan = plan with { Game = flavor, Name = name };
             var located = phaseInfoService.GetAllPhases([flavor])[flavor].Where(p => p.Location is not null || p.Anchor is not null).Select(p => p.Name).ToHashSet();
-            if (EventRegistry.PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. BotService.StaticLocations(gameProfiles.Get(flavor))]) is { } error)
+            if (EventRegistry.PlanError(plan, gameProfiles.Get(flavor).Capabilities, located, [.. Milestone.StaticLocations(gameProfiles.Get(flavor).Milestones)]) is { } error)
             {
                 return BadRequest(error);
             }

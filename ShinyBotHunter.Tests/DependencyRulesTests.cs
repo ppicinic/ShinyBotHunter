@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 
 namespace ShinyBotHunter.Tests
 {
-    // R9 to R12 and R19 of docs/plans/2026-12-agent-readiness.md. A baseline line is "{rule} {source} -> {target}",
+    // R9 to R12, R19 and R20 of docs/plans/2026-12-agent-readiness.md are errors with no baseline. A finding is "{rule} {source} -> {target}",
     // types without namespace so a move does not rewrite it; a crossing of an unranked folder is "R19 legacy ...".
     public class DependencyRulesTests
     {
@@ -76,8 +76,10 @@ namespace ShinyBotHunter.Tests
                 .Select(p => (p, File.ReadAllText(Path.Combine(RepoPaths.AppProject, p))));
             var compilation = Compile(files);
             var (references, errors) = Walk(compilation);
-            return (compilation, references, errors, Judge(references));
+            return (compilation, references, errors, Judge(references).Concat(MemoryReads(compilation)).ToList());
         });
+
+        internal static CSharpCompilation BackendCompilation => Backend.Value.Compilation;
 
         private readonly ITestOutputHelper output;
 
@@ -220,16 +222,49 @@ namespace ShinyBotHunter.Tests
         private static List<(string Rule, string Line, string Message)> JudgeSources(params (string Path, string Code)[] files) =>
             Judge(Walk(Compile(files)).References);
 
+        private static bool IsMemoryRead(IMethodSymbol method)
+        {
+            var memory = method.ContainingType.AllInterfaces.Append(method.ContainingType)
+                .FirstOrDefault(t => t is { Name: "IMemoryClient", TypeKind: TypeKind.Interface });
+            return memory is not null && memory.GetMembers().OfType<IMethodSymbol>()
+                .Where(m => m.Name.StartsWith("Read", StringComparison.Ordinal) || m.Name == "WriteByteAsync")
+                .Any(m => SymbolEqualityComparer.Default.Equals(m, method)
+                    || SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(m), method));
+        }
+
+        private static List<(string Rule, string Line, string Message)> MemoryReads(CSharpCompilation compilation)
+        {
+            var findings = new List<(string Rule, string Line, string Message)>();
+            foreach (var tree in compilation.SyntaxTrees.Where(t => TopOf(t.FilePath) is not ("Games" or "Emulators")))
+            {
+                var model = compilation.GetSemanticModel(tree);
+                foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+                {
+                    var info = model.GetSymbolInfo(name);
+                    if ((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is not IMethodSymbol method || !IsMemoryRead(method.OriginalDefinition))
+                    {
+                        continue;
+                    }
+                    var declaration = name.Ancestors().OfType<BaseTypeDeclarationSyntax>().First();
+                    findings.Add(("R20", $"R20 {NameOf(model.GetDeclaredSymbol(declaration)!)} -> IMemoryClient.{method.Name}",
+                        $"{tree.FilePath} reads the emulator's memory directly. Ask the flavor's session (HgssSession, RsSession), a reader (bot.Overworld, bot.State, PokemonStateReader) or a GameProfile question, and put the read there."));
+                }
+            }
+            return findings;
+        }
+
         private static bool IsFlavorFile(string path) =>
             IsFlavor(FolderOf(path)) || Regex.IsMatch(Path.GetFileName(path), "^(Hgss|Rs|Dppt|Gen3)[A-Z]");
 
         private static bool IsFlavorType(ITypeSymbol? type) =>
-            type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
+            type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                ? IsFlavorType(nullable.TypeArguments[0])
+                : type is not null && type.OriginalDefinition.DeclaringSyntaxReferences.Any(r => IsFlavorFile(r.SyntaxTree.FilePath));
 
         private static bool Implements(INamedTypeSymbol type, string name) =>
             type.Name == name || type.AllInterfaces.Any(i => i.Name == name);
 
-        private static (int Shared, int All) FlavorDowncasts(CSharpCompilation compilation)
+        private static (int Shared, int All, List<string> Sites) FlavorDowncasts(CSharpCompilation compilation)
         {
             var sites = new List<string>();
             foreach (var tree in compilation.SyntaxTrees)
@@ -251,11 +286,11 @@ namespace ShinyBotHunter.Tests
                     };
                     if (IsFlavorType(to) && !IsFlavorType(from))
                     {
-                        sites.Add(tree.FilePath);
+                        sites.Add($"{tree.FilePath}:{node.GetLocation().GetLineSpan().StartLinePosition.Line + 1}");
                     }
                 }
             }
-            return (sites.Count(s => !IsFlavorFile(s)), sites.Count);
+            return (sites.Count(s => !IsFlavorFile(s[..s.LastIndexOf(':')])), sites.Count, sites);
         }
 
         private static List<(string File, INamedTypeSymbol Type)> Uses(CSharpCompilation compilation, Func<ISymbol, bool> isMember)
@@ -349,15 +384,19 @@ namespace ShinyBotHunter.Tests
         [InlineData("R11")]
         [InlineData("R12")]
         [InlineData("R19")]
-        public void Rule_MatchesBaseline(string rule)
+        [InlineData("R20")]
+        public void Rule_IsAnError(string rule)
         {
-            Baseline.Check(rule, Backend.Value.Findings.Where(f => f.Rule == rule).Select(f => (f.Line, f.Message)));
+            var file = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Baselines", rule + ".txt");
+            Assert.False(File.Exists(file), $"Baselines/{rule}.txt exists. {rule} is an error and takes no baseline: delete the file and fix the reference.");
+            var findings = Backend.Value.Findings.Where(f => f.Rule == rule).Select(f => $"{rule} is an error. {f.Line}: {f.Message}").ToList();
+            Assert.True(findings.Count == 0, string.Join("\n", findings));
         }
 
         [Fact]
         public void Measures_ArePrinted()
         {
-            var (compilation, references, _, findings) = Backend.Value;
+            var (compilation, references, _, _) = Backend.Value;
             Assert.NotEmpty(references);
 
             (List<string> InCycle, int Folders, int Mutual) FolderCycles(Func<string, string> node)
@@ -413,6 +452,10 @@ namespace ShinyBotHunter.Tests
 
             var downcasts = FlavorDowncasts(compilation);
             output.WriteLine($"Flavor downcasts in shared code: {downcasts.Shared} ({downcasts.All} in all code)");
+            foreach (var site in downcasts.Sites)
+            {
+                output.WriteLine($"  {site}");
+            }
             var presses = FilesUsing(compilation, "ICommandClient", s => s is IMethodSymbol { Name: "Tap" or "Hold" or "HoldFrames" or "RunMacroString" },
                 f => TopOf(f) is not ("Games" or "Emulators"));
             output.WriteLine($"Files outside Games/ and Emulators/ that send a raw press: {presses.Outside} ({presses.All} files in all code)");
@@ -435,11 +478,6 @@ namespace ShinyBotHunter.Tests
             foreach (var cycle in cycles)
             {
                 output.WriteLine($"  {cycle}");
-            }
-
-            foreach (var group in findings.GroupBy(f => f.Rule).OrderBy(g => g.Key, StringComparer.Ordinal))
-            {
-                output.WriteLine($"{group.Key}: {group.Select(f => f.Line).Distinct().Count()} baseline lines");
             }
         }
 
@@ -547,6 +585,41 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("R19 A -> B", findings.Select(f => f.Line));
         }
 
+        private static readonly (string Path, string Code)[] MemoryTypes =
+        [
+            ("Emulators/IMemoryClient.cs", "namespace ShinyBotHunter.Emulators { public interface IMemoryClient { Task<byte> ReadByteAsync(uint a); Task WriteByteAsync(uint a, byte v); void Connect(); } }"),
+            ("Emulators/Client.cs", "namespace ShinyBotHunter.Emulators { public class Client : IMemoryClient { public Task<byte> ReadByteAsync(uint a) => Task.FromResult((byte)0); public Task WriteByteAsync(uint a, byte v) => Task.CompletedTask; public void Connect() { } } }"),
+            ("Games/IBot.cs", "namespace ShinyBotHunter.Games { public interface IBot : ShinyBotHunter.Emulators.IMemoryClient { } }"),
+            ("Games/Bot.cs", "namespace ShinyBotHunter.Games { public class Bot : IBot { public Task<byte> ReadByteAsync(uint a) => Task.FromResult((byte)0); public Task WriteByteAsync(uint a, byte v) => Task.CompletedTask; public void Connect() { } } }"),
+        ];
+
+        [Fact]
+        public void MemoryRead_OutsideGamesAndEmulators_IsR20ThroughEveryReceiver()
+        {
+            var findings = MemoryReads(Compile([.. MemoryTypes,
+                ("BotEvents/A.cs", "namespace ShinyBotHunter.BotEvents { public class A { public Task<byte> Run(ShinyBotHunter.Emulators.IMemoryClient m) => m.ReadByteAsync(1); } }"),
+                ("BotEvents/B.cs", "namespace ShinyBotHunter.BotEvents { public class B { public Task<byte> Run(ShinyBotHunter.Games.IBot b) => b.ReadByteAsync(1); } }"),
+                ("BotControl/C.cs", "namespace ShinyBotHunter.BotControl { public class C { public Task Run(ShinyBotHunter.Games.Bot b) => b.WriteByteAsync(1, 0); } }"),
+                ("Milestones/D.cs", "namespace ShinyBotHunter.Milestones { public class D { public Task<byte> Run(ShinyBotHunter.Emulators.Client c) => c.ReadByteAsync(1); } }"),
+                ("Startup.cs", "namespace ShinyBotHunter { public class E { public Func<uint, Task<byte>> Run(ShinyBotHunter.Games.IBot b) { b.Connect(); return b.ReadByteAsync; } } }"),
+            ]));
+
+            Assert.Equal(["R20 A -> IMemoryClient.ReadByteAsync", "R20 B -> IMemoryClient.ReadByteAsync", "R20 C -> IMemoryClient.WriteByteAsync",
+                "R20 D -> IMemoryClient.ReadByteAsync", "R20 E -> IMemoryClient.ReadByteAsync"], findings.Select(f => f.Line));
+            Assert.Equal("BotEvents/A.cs reads the emulator's memory directly. Ask the flavor's session (HgssSession, RsSession), a reader (bot.Overworld, bot.State, PokemonStateReader) or a GameProfile question, and put the read there.", findings[0].Message);
+        }
+
+        [Fact]
+        public void MemoryRead_InsideGamesAndEmulators_IsNotReported()
+        {
+            var findings = MemoryReads(Compile([.. MemoryTypes,
+                ("Games/Hgss/H.cs", "namespace ShinyBotHunter.Games.Hgss { public class H { public Task<byte> Run(ShinyBotHunter.Games.IBot b) => b.ReadByteAsync(1); } }"),
+                ("Emulators/M.cs", "namespace ShinyBotHunter.Emulators { public class M { public Task Run(IMemoryClient m) => m.WriteByteAsync(1, 0); } }"),
+            ]));
+
+            Assert.Empty(findings);
+        }
+
         [Fact]
         public void Downcast_ToFlavorType_IsCountedOnlyInSharedCode()
         {
@@ -557,7 +630,21 @@ namespace ShinyBotHunter.Tests
                 ("BotEvents/E.cs", "using ShinyBotHunter.Games; using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(IThing x) { var a = (HThing)x; var b = x as HThing; return x is HThing h; } } }"),
             ]);
 
-            Assert.Equal((3, 4), FlavorDowncasts(compilation));
+            var (shared, all, sites) = FlavorDowncasts(compilation);
+            Assert.Equal((3, 4), (shared, all));
+            Assert.Equal(["Games/Hgss/P.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1", "BotEvents/E.cs:1"], sites);
+        }
+
+        [Fact]
+        public void Downcast_FromNullableFlavorStruct_IsNotCounted()
+        {
+            var compilation = Compile([
+                ("Games/Hgss/S.cs", "namespace ShinyBotHunter.Games.Hgss { public record struct S(int X); }"),
+                ("BotEvents/E.cs", "using ShinyBotHunter.Games.Hgss; namespace ShinyBotHunter.BotEvents { public class E { public bool Run(S? x) => x is { } s; } }"),
+            ]);
+
+            var (shared, all, _) = FlavorDowncasts(compilation);
+            Assert.Equal((0, 0), (shared, all));
         }
 
         [Fact]

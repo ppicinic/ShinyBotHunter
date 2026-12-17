@@ -7,6 +7,7 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
 
 namespace ShinyBotHunter.Games.Rs
 {
@@ -58,6 +59,7 @@ namespace ShinyBotHunter.Games.Rs
         private const string CloseToFieldMacro = "H.B.4;W.60;H.B.4;W.30;H.B.4;W.90;H.B.4;W.30";
         private const int CloseToFieldMs = 1000;
         private const ushort JirachiSpecies = 385;
+        internal static readonly GameFilter Roms = new() { Flavor = GameFlavor.RS, TestedOnly = true };
 
         private readonly string gameName;
         private readonly string phaseName;
@@ -91,6 +93,29 @@ namespace ShinyBotHunter.Games.Rs
             // Runs in BotService's Start, so each refusal comes back as a 400 before anything launches.
             CheckSetup(paths.HuntSave, Path.Combine(settings.DolphinBaseDirectory, "Dolphin.exe"),
                 settings.GbaBiosPath, settings.ColosseumBonusDiscPath);
+        }
+
+        internal static Task<(IBotEvent Event, GameState State, string Name)> StartWishmakerJirachiAsync(HuntStart start)
+        {
+            NewEventArguments args = start.Args;
+            if (string.IsNullOrWhiteSpace(args.GameName)) throw new ArgumentException("A game must be chosen for the Wishmaker Jirachi Hunt.");
+            if (string.IsNullOrWhiteSpace(args.PhaseName)) throw new ArgumentException("A milestone must be chosen for the Wishmaker Jirachi Hunt.");
+
+            RomInfo rom = start.Provider.GetRequiredService<RomInfoService>().GetByHandle(args.GameName)
+                ?? throw new ArgumentException($"No ROM named '{args.GameName}' was found.");
+            if (!Roms.Matches(rom))
+            {
+                throw new ArgumentException(
+                    $"Wishmaker Jirachi Hunt runs only on a tested Ruby or Sapphire ROM (revision 2); {args.GameName} is {rom.DisplayName}.");
+            }
+            GameProfiles profiles = start.Provider.GetRequiredService<GameProfiles>();
+            start.RequireCapability(profiles.Get(GameFlavor.RS));
+
+            var hunt = new WishmakerJirachiEvent(args.GameName, args.PhaseName, rom.Extension, start.Position, WishmakerJirachiConfig.Load(), start.Provider);
+
+            var huntState = new GameState { Profile = profiles.Get(GameFlavor.RS), RefreshDashboard = start.Refresh, Milestone = args.PhaseName, Target = new ShinyTarget() };
+            huntState.State.Push(EventState.Running);
+            return Task.FromResult<(IBotEvent Event, GameState State, string Name)>((hunt, huntState, $"Wishmaker Jirachi: {args.GameName}"));
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -153,7 +178,7 @@ namespace ShinyBotHunter.Games.Rs
             IBot bot = botFactory.CreateBot(botFactory.BuildGameContext(gameName, -1, position));
             try
             {
-                var pointers = (RsPointerService)bot.Addresses;
+                var pointers = new RsSession(bot).Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);
@@ -396,7 +421,7 @@ namespace ShinyBotHunter.Games.Rs
             IBot bot = botFactory.CreateBot(context);
             try
             {
-                var pointers = (RsPointerService)bot.Addresses;
+                var pointers = new RsSession(bot).Addresses;
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);

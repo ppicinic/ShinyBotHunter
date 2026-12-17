@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/sinjoh-static.md (Summary, Non-goals, FR-1 to FR-15), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13 to FR-21, FR-25), ShinyBotHunter/Games/Hgss/HgssStaticEncounterEvent.cs (HuntAsync, WalkToAnchorAsync, ResetAsync, FinishAsync, SaveShinyAsync, Stop), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/Games/Hgss/StaticEncounterConfig.cs, ShinyBotHunter/Configs/Events/StaticEncounter.json, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/BotControl/BotService.cs (StaticEncounterRefusalAsync, StaticWalks, StartStaticEncounterAsync, StaticLocationFor, StaticChoiceRefusal, GetBotActionsAsync), ShinyBotHunter/BotControl/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Games/Hgss/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the choices dropdown, offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/06-primo-egg.md -->
+<!-- Derived from: docs/specs/sinjoh-static.md (Summary, Non-goals, FR-1 to FR-15), docs/specs/static-encounter-milestones.md (FR-1 to FR-4, FR-13 to FR-21, FR-25), ShinyBotHunter/Games/Hgss/HgssStaticEncounterEvent.cs (StaticEncounterRefusalAsync, StaticWalks, StartStaticEncounterAsync, HuntAsync, WalkToAnchorAsync, ResetAsync, FinishAsync, SaveShinyAsync, Stop), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (RunAsync, TurnAsync, SaveAsync, WaitForIntroAsync), ShinyBotHunter/Games/Hgss/StaticEncounterConfig.cs, ShinyBotHunter/Configs/Events/StaticEncounter.json, ShinyBotHunter/Data/HGSS/static-encounters.json, ShinyBotHunter/BotControl/BotService.cs (StartAsync, GetBotActionsAsync), ShinyBotHunter/Milestones/Milestone.cs (StaticLocationFor, StaticChoiceRefusal), ShinyBotHunter/BotControl/EventRegistry.cs ("Static Encounter"), ShinyBotHunter/Games/Hgss/HgssPointerService.cs (the save's members, "SoulSilver unread"), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the choices dropdown, offeredMilestones, launchFill), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the line under the drop-down), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), docs/guide/04-hunts/06-primo-egg.md -->
 # Static encounter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -57,7 +57,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 | The milestone the Pokémon are filed under. The hunt does not check the milestone's list: any shiny of the chosen Pokémon ends it. A milestone made at another place, static or wild, is refused. | Milestone |
 | Which circle the bot walks onto, and so which Pokémon it hunts. | Static Encounter |
 
-The tile in front of the circles comes from the game data that comes with the bot. Where the circles are, the macros and the timings are in a file that comes with the bot. They are not settings for you to change.
+The tile in front of the circles comes from the game data that comes with the bot. Where the circles are and the macros are in a file that comes with the bot. They are not settings for you to change.
 
 ## What happens in each attempt?
 
@@ -132,6 +132,12 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **You see** Run refused with "NAME is at PLACE, not CHOICE." with your milestone, its place and the Pokémon you picked, such as "Dialga hunt is at Sinjoh Ruins - Dialga, not Palkia (Sinjoh Ruins)."
 **It means** the milestone was made at another place, static or wild, than the Pokémon picked in **Static Encounter**.
 **Do** pick the Pokémon that matches the milestone, or a milestone made at that Pokémon's place, or one with no location.
+
+**You see** Run refused with a message starting with the file path `./Configs/Events/StaticEncounter.json:` and naming `cutsceneStaleMs`.
+
+**It means** the bot is reading an older copy of that file. The setting is gone; its 200 seconds are fixed in the bot now.
+
+**Do** take the file that comes with this version, or delete the `cutsceneStaleMs` line from your copy.
 
 **You see** Run refused with a message starting with the file path `./Configs/Events/StaticEncounter.json:`, "Static encounter config not found at ...", "Configs/Events/StaticEncounter.json has no encounter for species ...", or a message ending "is not a static encounter. Choose one of: ..." (with the choices in place of the dots).
 **It means** the file that comes with the bot is broken or missing, or the value sent as **Static Encounter** is not one of the choices.

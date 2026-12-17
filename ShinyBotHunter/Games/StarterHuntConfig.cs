@@ -25,11 +25,7 @@ namespace ShinyBotHunter.Games
 
         public Dictionary<string, string> StarterMacros { get; set; } = new();
 
-        public int PartyRetryFrames { get; set; } = 120;
-        public int BattleWaitTimeoutMs { get; set; } = 30000;
         public int BattlePollIntervalMs { get; set; } = 250;
-        // A budget, not an expected wait: several emulators starting together take longer than one.
-        public int LaunchReadyTimeoutMs { get; set; } = 240000;
 
         // Booting is the expensive part (a window, a surface, a ROM and a tool each): a wave booted together lagged the
         // machine and left emulators that never finished appearing.
@@ -39,11 +35,6 @@ namespace ShinyBotHunter.Games
 
         // Times a new save is remade when its trainer ID already belongs to another save.
         public int SaveTrainerIdRetries { get; set; } = 10;
-
-        // A budget for the game to settle, not an expected wait: the battle flag turns on before the starter is out.
-        public int StarterReadTimeoutMs { get; set; } = 20000;
-
-        public int StarterReadPollIntervalMs { get; set; } = 500;
 
         public int SaveMenuActionId { get; set; } = 5;
 
@@ -90,30 +81,12 @@ namespace ShinyBotHunter.Games
                     throw new InvalidOperationException($"{path}: {name} must be greater than zero (was {value}).");
             }
 
-            Positive(PartyRetryFrames, nameof(PartyRetryFrames));
-            Positive(BattleWaitTimeoutMs, nameof(BattleWaitTimeoutMs));
             Positive(BattlePollIntervalMs, nameof(BattlePollIntervalMs));
-            Positive(LaunchReadyTimeoutMs, nameof(LaunchReadyTimeoutMs));
             Positive(ConcurrentLaunches, nameof(ConcurrentLaunches));
             Positive(LaunchOrderDelayMs, nameof(LaunchOrderDelayMs));
             if (SaveTrainerIdRetries < 0)
             {
                 throw new InvalidOperationException($"{path}: SaveTrainerIdRetries cannot be negative.");
-            }
-            Positive(StarterReadTimeoutMs, nameof(StarterReadTimeoutMs));
-            Positive(StarterReadPollIntervalMs, nameof(StarterReadPollIntervalMs));
-            if (StarterReadPollIntervalMs > StarterReadTimeoutMs)
-            {
-                throw new InvalidOperationException(
-                    $"{path}: StarterReadPollIntervalMs ({StarterReadPollIntervalMs}) exceeds " +
-                    $"StarterReadTimeoutMs ({StarterReadTimeoutMs}), so the starter would be read once at most.");
-            }
-
-            if (BattlePollIntervalMs > BattleWaitTimeoutMs)
-            {
-                throw new InvalidOperationException(
-                    $"{path}: BattlePollIntervalMs ({BattlePollIntervalMs}) exceeds BattleWaitTimeoutMs " +
-                    $"({BattleWaitTimeoutMs}), so the battle would never be polled for.");
             }
 
             if (SaveMenuActionId < 0)

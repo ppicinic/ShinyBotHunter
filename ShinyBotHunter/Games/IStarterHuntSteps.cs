@@ -16,6 +16,8 @@ namespace ShinyBotHunter.Games
         // From an emulator that has just answered its first read: done when the first macro may be sent.
         Task AfterLaunchAsync(CancellationToken cancellationToken);
 
+        Task ProbeMemoryAsync();
+
         // Done when the next TakeStarterAsync may start.
         Task SoftResetAsync(CancellationToken cancellationToken);
 

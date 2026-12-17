@@ -13,14 +13,6 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssBattleOrchestratorEvent : AbstractBotEvent<GameState>
     {
-        internal static readonly Dictionary<int, string> MoveShorthands = new Dictionary<int, string>()
-        {
-            { 0, "MoveOne" },
-            { 1, "MoveTwo" },
-            { 2, "MoveThree" },
-            { 3, "MoveFour" },
-        };
-
         private static readonly Dictionary<int, string> SwitchSlotMacros = new Dictionary<int, string>()
         {
             { 1, "SwitchToPartySlotOne" },
@@ -34,7 +26,6 @@ namespace ShinyBotHunter.Games.Hgss
         private PokemonPersistenceService persistenceService;
         private PokemonMetadataService metadataService;
         private ApplicationSettings appSettings;
-        private PokemonStateReader reader;
         private SmogonDamageService damageService;
         private ShinyAlertService shinyAlertService;
         private readonly LevelUpFlow levelUpFlow;
@@ -57,21 +48,21 @@ namespace ShinyBotHunter.Games.Hgss
         // field is enough.
         private Stopwatch? menuSince;
         public HgssBattleOrchestratorEvent(PokemonPersistenceService persistenceService, IOptions<ApplicationSettings> appSettings, DiscordBotService discordBotService, PokemonStateReader reader,
-                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, IServiceProvider provider,
+                                        PokemonMetadataService metadataService, SmogonDamageService damageService, ShinyAlertService shinyAlertService, ILogger<LevelUpFlow> levelUpLogger,
                                         ILogger<HgssBattleOrchestratorEvent> logger)
         {
             this.persistenceService = persistenceService;
             this.appSettings = appSettings.Value;
-            this.reader = reader;
             this.metadataService = metadataService;
             this.damageService = damageService;
             this.shinyAlertService = shinyAlertService;
             this.logger = logger;
-            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, provider.GetRequiredService<ILogger<LevelUpFlow>>());
+            levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, levelUpLogger);
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
+            HgssSession session = new(state.Bot);
             while (state.State.Peek() != EventState.BattleComplete && state.State.Peek() != EventState.Waiting && !cancellationToken.IsCancellationRequested)
             {
                 try
@@ -84,7 +75,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (topState == EventState.PokemonDataPending)
                     {
-                        await PokemonDataPending(state, cancellationToken);
+                        await PokemonDataPending(state, session, cancellationToken);
                     }
                     else if (topState == EventState.DecideAction)
                     {
@@ -96,11 +87,11 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (topState == EventState.SwitchPokemon)
                     {
-                        await SwitchPokemon(state, cancellationToken);
+                        await SwitchPokemon(state, session, cancellationToken);
                     }
                     else if (topState == EventState.WaitForMovesEnd)
                     {
-                        await WaitForMoveEnd(state, cancellationToken);
+                        await WaitForMoveEnd(state, session, cancellationToken);
                     }
                     else if (topState == EventState.OurPokemonFainted || topState == EventState.BothPokemonFainted)
                     {
@@ -113,7 +104,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (topState == EventState.LevelUp)
                     {
-                        await levelUpFlow.ProcessLevelUp(state, cancellationToken);
+                        await levelUpFlow.ProcessLevelUp(state, session, cancellationToken);
                     }
                     else if (topState == EventState.EvolutionInit)
                     {
@@ -160,7 +151,7 @@ namespace ShinyBotHunter.Games.Hgss
             state.SwapState(EventState.WaitForMovesEnd);
         }
 
-        private async Task WaitForMoveEnd(GameState state, CancellationToken ct)
+        private async Task WaitForMoveEnd(GameState state, HgssSession session, CancellationToken ct)
         {
             // BattleOver is not awaited: the app going is the end, and the teardown passes through BattleStarting.
             GameSnapshot end = await GameStateWait.UntilAsync(state.Bot.State, "the turn to end",
@@ -177,7 +168,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 menuSince = Stopwatch.StartNew();
             }
-            var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var battleState = await session.GetPokemonBattleState(logger, ct: ct);
             if (end.Screen == GameScreen.BattleMenu)
             {
                 if (battleState is null)
@@ -256,7 +247,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             else
             {
-                string moveStr = MoveShorthands[move];
+                string moveStr = LevelUpFlow.MoveShorthands[move];
                 int presses = 0;
                 Func<Task> press = async () =>
                 {
@@ -284,18 +275,18 @@ namespace ShinyBotHunter.Games.Hgss
 
         // The trainee leads to bank participation EXP, then the battler swaps in, which burns the turn. The switch
         // counts only once the battler's PID is the active one.
-        private async Task SwitchPokemon(GameState state, CancellationToken ct)
+        private async Task SwitchPokemon(GameState state, HgssSession session, CancellationToken ct)
         {
             int battlerIndex = state.SwitchSlot!.Value - 1;
             uint expectedPid = state.BattleState!.PartyPokemon[battlerIndex].PID;
             string battlerName = state.BattleState.PartyPokemon[battlerIndex].Name;
 
-            string macro = MacroRegistry.Instance.GetMacro(state.GameFlavor, SwitchSlotMacros[state.SwitchSlot!.Value]);
+            string macro = MacroRegistry.Instance.GetMacro(state.Profile.Flavor, SwitchSlotMacros[state.SwitchSlot!.Value]);
             menuSince = null;
             state.Bot.RunMacroString(macro);
             await state.Bot.WaitForMacroAsync(ct);
 
-            SwitchOutcome outcome = await WaitForSwitchAsync(state, expectedPid, ct);
+            SwitchOutcome outcome = await WaitForSwitchAsync(state, session, expectedPid, ct);
             if (outcome == SwitchOutcome.Landed)
             {
                 switchAttempts = 0;
@@ -336,7 +327,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         // The switch animation and the opponent's reply run on after the macro, so one read straight after can still
         // show the trainee.
-        private async Task<SwitchOutcome> WaitForSwitchAsync(GameState state, uint expectedPid, CancellationToken ct)
+        private async Task<SwitchOutcome> WaitForSwitchAsync(GameState state, HgssSession session, uint expectedPid, CancellationToken ct)
         {
             var (_, outcome) = await GameStateWait.TryUntilAsync(async () =>
             {
@@ -344,7 +335,7 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     return SwitchOutcome.BattleOver;
                 }
-                var battleState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+                var battleState = await session.GetPokemonBattleState(logger, ct: ct);
                 if (battleState is not null && battleState.ActivePokemon.PID == expectedPid)
                 {
                     state.BattleState = battleState;
@@ -355,17 +346,12 @@ namespace ShinyBotHunter.Games.Hgss
             return outcome;
         }
 
-        private async Task PokemonDataPending(GameState state, CancellationToken ct)
+        private async Task PokemonDataPending(GameState state, HgssSession session, CancellationToken ct)
         {
             IBot bot = state.Bot;
             // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
             // app yet, or mid-write) is polled like a zero count.
-            var hgss = (HgssPointerService)bot.Addresses;
-            ChainBlockRequest[] foeBlocks =
-            [
-                new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.EnemyCount], 1),
-                new(bot.Addresses.Anchor, [hgss.AppSlotsOffset, hgss.SubAppOffset, hgss.AppSetupOffset, (int)bot.Addresses.Enemy], bot.Addresses.PartyPokemonSize),
-            ];
+            ChainBlockRequest[] foeBlocks = HgssSession.FoeBlocks(session.Addresses);
             await GameStateWait.TryUntilAsync(() => bot.ReadChainBlocksAsync(foeBlocks, ct: ct),
                 f => f[0].Status == ChainBlockStatus.Ok && f[0].Bytes[0] != 0, null, null, ct);
             var (_, pokemon) = await GameStateWait.TryUntilAsync(async () =>
@@ -388,7 +374,7 @@ namespace ShinyBotHunter.Games.Hgss
             try
             {
                 await bot.WaitForMacroAsync(ct);
-                state.BattleState = await reader.GetPokemonBattleState(bot, logger, ct: ct);
+                state.BattleState = await session.GetPokemonBattleState(logger, ct: ct);
                 state.PendingEvolutions = new Dictionary<(uint, ushort), EvolutionMetadata>();
                 // A new battle puts the trainee back out front, so another switch is owed.
                 state.SwitchPerformed = false;

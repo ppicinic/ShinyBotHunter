@@ -60,6 +60,7 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
             var pickupProvider = new ServiceCollection().AddSingleton<PokemonStateReader>().AddSingleton(new PickupTally(_ => Task.CompletedTask)).AddLogging().BuildServiceProvider();
             Assert.IsType<HgssPickupTakeEvent>(profile.CreatePickupVisit!(pickupProvider, new FakeBot(Task.CompletedTask)));
+            Assert.IsType<HgssHeadbuttEncounterEvent>(profile.CreateHeadbuttEncounter!(new FakeBot(Task.CompletedTask), NullLoggerFactory.Instance));
         }
 
         [Fact]
@@ -101,6 +102,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(profile.TrainingRefusal!(RsPointerService.For("AXVE")));
             Assert.Equal(RsProfile.NoTrainingAddresses, profile.TrainingRefusal!(RsPointerService.For(null)));
             Assert.Equal(RsProfile.NoTrainingAddresses, profile.TrainingRefusal!(RsPointerService.For("AXPJ")));
+            Assert.Null(profile.CreateHeadbuttEncounter);
         }
 
         [Fact]
@@ -165,6 +167,23 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>())).WaitForIntro);
             Assert.Null(DpptProfile.CreateDp(Metadata()).WaitForIntro);
             Assert.Null(DpptProfile.CreatePt(Metadata()).WaitForIntro);
+        }
+
+        [Fact]
+        public void WildStartRefusalOnRsOnly_ReadTrainerIdOnHgssOnly()
+        {
+            var hgss = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
+            var rs = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));
+
+            Assert.Null(hgss.WildStartRefusal);
+            Assert.NotNull(hgss.ReadTrainerId);
+            Assert.NotNull(rs.WildStartRefusal);
+            Assert.Null(rs.ReadTrainerId);
+            Assert.All([DpptProfile.CreateDp(Metadata()), DpptProfile.CreatePt(Metadata())], dppt =>
+            {
+                Assert.Null(dppt.WildStartRefusal);
+                Assert.Null(dppt.ReadTrainerId);
+            });
         }
 
         [Theory]
@@ -366,7 +385,8 @@ namespace ShinyBotHunter.Tests
         }
 
         // Wild encounters with every part they need, and no navigation or battle parser.
-        private static GameProfile RsShapedWildProfile(bool overworldReader = true, bool battleEvent = true, bool save = true) => new(
+        private static GameProfile RsShapedWildProfile(bool overworldReader = true, bool battleEvent = true, bool save = true, bool rateInputs = true,
+            bool closeRepel = true, bool headbuttTrees = false, bool headbuttEncounter = true, bool trainerId = true) => new(
             GameFlavor.RS,
             new GameCapabilities(
                 HasOverworldNavigation: false,
@@ -376,7 +396,8 @@ namespace ShinyBotHunter.Tests
                 CanReadBoxes: false,
                 HasSoftResetStarterHunt: false,
                 HasShinyStarterHunt: false,
-                HasWishmakerJirachi: false),
+                HasWishmakerJirachi: false,
+                HasHeadbuttTrees: headbuttTrees),
             [1],
             (_, _) => new RsPointerService(),
             new Gen3PokemonParser(Metadata()),
@@ -384,7 +405,11 @@ namespace ShinyBotHunter.Tests
             createOverworldReader: overworldReader ? (memory, t) => new RsOverworldReader(memory, (RsPointerService)t) : null,
             createStateReader: (memory, t) => new RsStateReader(memory, (RsPointerService)t),
             createBattleEvent: battleEvent ? _ => throw new NotImplementedException() : null,
-            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null);
+            saveGame: save ? (_, _) => Task.FromResult<string?>(null) : null,
+            rateInputs: rateInputs ? (_, _) => throw new NotImplementedException() : null,
+            closeRepelMessage: closeRepel ? (_, _, _, _, _, _) => throw new NotImplementedException() : null,
+            createHeadbuttEncounter: headbuttEncounter ? (_, _) => throw new NotImplementedException() : null,
+            readTrainerId: trainerId ? (_, _) => throw new NotImplementedException() : null);
 
         [Fact]
         public void WildEncountersWithoutNavigationOrBattleParserIsAccepted()
@@ -397,14 +422,26 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(false, true, true, "no overworld reader")]
-        [InlineData(true, false, true, "no battle event")]
-        [InlineData(true, true, false, "no save")]
-        public void WildEncountersWithoutItsPartThrows(bool overworldReader, bool battleEvent, bool save, string missing)
+        [InlineData(false, true, true, true, true, "no overworld reader")]
+        [InlineData(true, false, true, true, true, "no battle event")]
+        [InlineData(true, true, false, true, true, "no save")]
+        [InlineData(true, true, true, false, true, "no rate inputs")]
+        [InlineData(true, true, true, true, false, "no Repel message close")]
+        public void WildEncountersWithoutItsPartThrows(bool overworldReader, bool battleEvent, bool save, bool rateInputs, bool closeRepel, string missing)
         {
-            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(overworldReader, battleEvent, save));
+            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(overworldReader, battleEvent, save, rateInputs, closeRepel));
 
             Assert.Contains($"declares HasWildEncounters but has {missing}", error.Message);
+        }
+
+        [Theory]
+        [InlineData(false, true, "no headbutt encounter")]
+        [InlineData(true, false, "no trainer ID read")]
+        public void HeadbuttTreesWithoutItsPartThrows(bool headbuttEncounter, bool trainerId, string missing)
+        {
+            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(headbuttTrees: true, headbuttEncounter: headbuttEncounter, trainerId: trainerId));
+
+            Assert.Contains($"declares HasHeadbuttTrees but has {missing}", error.Message);
         }
 
         [Fact]
@@ -412,7 +449,7 @@ namespace ShinyBotHunter.Tests
         {
             // The battle event's constructor only stores its arguments, so the services it never reaches are null.
             HgssBattleOrchestratorEvent battle = new(null!, Options.Create(new ApplicationSettings()), null!, new PokemonStateReader(), Metadata(), null!, null!,
-                new ServiceCollection().AddLogging().BuildServiceProvider(), NullLogger<HgssBattleOrchestratorEvent>.Instance);
+                NullLogger<LevelUpFlow>.Instance, NullLogger<HgssBattleOrchestratorEvent>.Instance);
             var provider = new ServiceCollection().AddSingleton(battle).BuildServiceProvider();
             GameProfile profile = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
 

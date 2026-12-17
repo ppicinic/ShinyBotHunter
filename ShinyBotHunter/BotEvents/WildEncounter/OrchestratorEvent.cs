@@ -2,13 +2,11 @@
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using ShinyBotHunter.Games.Rs;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents.WildEncounter
@@ -32,6 +30,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         private PokemonMetadataService metadataService;
         private PokemonPersistenceService persistenceService;
         private PhaseInfoService phaseInfoService;
+        private readonly LiveRates liveRates;
         private readonly ILogger<OrchestratorEvent> logger;
         private readonly MilestoneAnchor? anchor;
         // True from the Init that walks to the anchor until that walk ends; one bot loop in sequence, no lock.
@@ -51,6 +50,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             this.metadataService = provider.GetRequiredService<PokemonMetadataService>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.phaseInfoService = provider.GetRequiredService<PhaseInfoService>();
+            this.liveRates = provider.GetRequiredService<LiveRates>();
             this.logger = provider.GetRequiredService<ILogger<OrchestratorEvent>>();
         }
 
@@ -65,7 +65,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState,
                         s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), logger, cancellationToken)) return false;
                     // Queued after the check, so it runs behind any catch the check queued.
-                    await persistenceService.EndWaitAsync(state.GameFlavor, state.Bot.GameFileName, state.Milestone);
+                    await persistenceService.EndWaitAsync(state.Profile.Flavor, state.Bot.GameFileName, state.Milestone);
                     return true;
                 }, TrainerResumeStale, logger, cancellationToken);
             }
@@ -91,7 +91,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                         await DecideOverworldAction(state, reader, metadataService.GetPokemonMoveMetadata, provider, logger, cancellationToken, endsHere);
                         if (state.RatesSeen is { } seen)
                         {
-                            phaseInfoService.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
+                            liveRates.RecordLive(state.Bot.GameFileName, seen with { TreeKind = encounterParams.TreeKind, TreeLocation = encounterParams.TreeLocation });
                         }
                     }
                     else if(topState == EventState.Encountering)
@@ -124,7 +124,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             finally
             {
-                phaseInfoService.EndLive(state.Bot.GameFileName);
+                liveRates.EndLive(state.Bot.GameFileName);
             }
             return state.State.Count == 0 ? EventState.NotStarted : state.State.Peek();
         }
@@ -165,7 +165,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers) => encounterParams.type switch
         {
             EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
-            EncounterType.Headbutt => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
+            EncounterType.Headbutt => bot.Profile.CreateHeadbuttEncounter!(bot, loggers),
             _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 
@@ -309,12 +309,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         private async Task<bool> IsCompleteAsync(GameState state, string milestone)
         {
-            var phaseInfo = phaseInfoService.GetPhaseInfo(state.GameFlavor, milestone);
+            var phaseInfo = phaseInfoService.GetPhaseInfo(state.Profile.Flavor, milestone);
             if (phaseInfo is null)
             {
                 return true;
             }
-            var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.GameFlavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
+            var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.Profile.Flavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
             return MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phaseInfo, state.Bot.Profile.Milestones,
                 provider.GetRequiredService<RomInfoService>().GetByHandle(state.Bot.GameFileName)?.Version), caughtPokemon);
         }
@@ -385,7 +385,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             var persistPokemon = new PersistPokemonData()
             {
-                Game = state.GameFlavor,
+                Game = state.Profile.Flavor,
                 Phase = state.Milestone,
                 PokemonData = pokemon,
                 DateTime = DateTime.UtcNow,
@@ -417,16 +417,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             // GetPokemonState performs (72KB, ~540 decrypts) would be thrown away every time.
             var pokeState = await reader.GetPartyState(state.Bot);
             var lead = pokeState.PartyPokemon[0]!;
-            if (state.Bot.Addresses is HgssPointerService)
-            {
-                (int weekday, int hour, int? repelSteps) = await ((HgssFieldSystemStateReader)state.Bot.State).ReadClockAndRepelAsync(cancellationToken);
-                state.RatesSeen = RateInputs.Of(weekday, hour, repelSteps, pokeState);
-            }
-            else if (state.Bot.Addresses is RsPointerService rs)
-            {
-                ChainBlockResult[] repel = await state.Bot.ReadChainBlocksAsync([new(rs.RepelStepCount, [], 2)], ct: cancellationToken);
-                state.RatesSeen = RateInputs.Of(null, null, BitConverter.ToUInt16(repel[0].Bytes, 0), pokeState);
-            }
+            var (weekday, hour, repelSteps) = await state.Bot.Profile.RateInputs!(state.Bot, cancellationToken);
+            state.RatesSeen = RateInputs.Of(weekday, hour, repelSteps, pokeState);
             bool training = state.TrainType != TrainType.None;
 
             // No battle is in flight here, so a switch that aborted mid-encounter can't leak into the next one.

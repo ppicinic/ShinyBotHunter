@@ -1,5 +1,6 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -82,6 +83,23 @@ namespace ShinyBotHunter.Milestones
             int regular = milestone.Trees.Count(t => !t.Secret);
             var row = Tables[Math.Min(regular, 5) - 1][trainerId % 10];
             return row[regular >= 5 ? index % 5 : index];
+        }
+
+        internal const string TrainerIdUnreadable = "The trainer ID could not be read; list the trees once the game is in the field.";
+
+        internal static string NoTreeFaced(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.";
+
+        internal static string PlanStepNeedsTree(string milestone, string gameFile)
+            => $"{milestone}: no tree is chosen for {gameFile}, and a plan walks between its steps; choose a tree in the Milestone Editor.";
+
+        internal static (bool Compared, string? Refusal) CrossCheckTrainerId(uint trainerId, PokemonState party)
+        {
+            var own = party.PartyPokemon.Take(party.PartySize).Select(p => p!.OTId).Where(ot => (ushort)ot == (ushort)trainerId).ToList();
+            uint? differing = own.Where(ot => ot != trainerId).Select(ot => (uint?)ot).FirstOrDefault();
+            return (own.Count > 0, differing is { } ot
+                ? $"The trainer ID read as {trainerId}, but a party Pokémon with the visible ID {(ushort)trainerId} has the full ID {ot}; no headbutt tree can be chosen until the read is fixed."
+                : null);
         }
     }
 }

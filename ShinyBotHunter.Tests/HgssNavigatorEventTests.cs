@@ -460,7 +460,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
             Stopwatch elapsed = Stopwatch.StartNew();
 
-            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(end);
             Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");
@@ -488,7 +488,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task CloseRepel(IGameStateReader reader, List<string> presses, TimeSpan confirm)
-            => RunEncounterEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
+            => HgssNavigatorEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
                 NullLogger.Instance, CancellationToken.None);
 
         [Fact]
@@ -776,7 +776,8 @@ namespace ShinyBotHunter.Tests
                 GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
                 GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new HpStatusPidParser(), hgss.BattleParser,
                     hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
-                    createNavigatorEvent: hgss.CreateNavigatorEvent);
+                    createNavigatorEvent: hgss.CreateNavigatorEvent,
+                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
                 Bot = new FakeBot(Task.CompletedTask, profile)
                 {
                     State = new FuncReader(Read),

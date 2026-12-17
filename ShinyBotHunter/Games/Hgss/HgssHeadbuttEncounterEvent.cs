@@ -28,7 +28,7 @@ namespace ShinyBotHunter.Games.Hgss
         public HgssHeadbuttEncounterEvent(IBot bot, ILogger<HgssHeadbuttEncounterEvent> logger)
         {
             this.bot = bot;
-            this.addresses = (HgssPointerService)bot.Addresses;
+            this.addresses = new HgssSession(bot).Addresses;
             this.logger = logger;
         }
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -62,7 +63,8 @@ namespace ShinyBotHunter.Tests
             // The shared table unless a test gives a game's: the shared one has no per-game part, so it cannot train.
             var profile = new GameProfile(rs.Flavor, capabilities ?? rs.Capabilities, [0], (_, _) => table ?? new RsPointerService(), new HpLevelPidParser(),
                 rs.BattleParser, rs.CreateOverworldReader, rs.Maps, rs.Graph, rs.Pathfinding, rs.CreateStateReader, rs.CreateBattleEvent, rs.SaveGame,
-                createNavigatorEvent: rs.CreateNavigatorEvent, trainingRefusal: rs.TrainingRefusal, isPickupMember: rs.IsPickupMember, createStarterHuntSteps: rs.CreateStarterHuntSteps);
+                createNavigatorEvent: rs.CreateNavigatorEvent, trainingRefusal: rs.TrainingRefusal, isPickupMember: rs.IsPickupMember, createStarterHuntSteps: rs.CreateStarterHuntSteps,
+                wildStartRefusal: rs.WildStartRefusal, rateInputs: rs.RateInputs, closeRepelMessage: rs.CloseRepelMessage);
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
@@ -75,6 +77,7 @@ namespace ShinyBotHunter.Tests
             bot.State = screen;
             var memory = new FakeMemoryClient();
             bot.Overworld = new RsOverworldReader(memory, new RsPointerService());
+            bot.Memory = memory.PlacedBytes;
             return (service, bot, screen, memory);
         }
 
@@ -126,7 +129,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
-            var disabled = BotService.DisabledByCapabilities(rs.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(rs.Capabilities);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
@@ -137,7 +140,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
-            Assert.Empty(BotService.DisabledByCapabilities(hgss.Capabilities));
+            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Capabilities));
         }
 
         [Fact]
@@ -154,7 +157,7 @@ namespace ShinyBotHunter.Tests
                 HasWishmakerJirachi: true,
                 HasWildRunChecks: true);
 
-            var disabled = BotService.DisabledByCapabilities(caps);
+            var disabled = WildStart.DisabledByCapabilities(caps);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);
@@ -353,13 +356,13 @@ namespace ShinyBotHunter.Tests
         public void SpeedLinesAtRun_ShinyLeadGivesTheShinyLine()
         {
             // PID, TID and SID all zero: shiny.
-            Assert.Equal(["A shiny first Pokémon adds about 1.2 s to every battle."], BotService.SpeedLinesAtRun(new PokemonData()));
+            Assert.Equal(["A shiny first Pokémon adds about 1.2 s to every battle."], WildStart.SpeedLinesAtRun(new PokemonData()));
         }
 
         [Fact]
         public void SpeedLinesAtRun_PlainLeadGivesNone()
         {
-            Assert.Empty(BotService.SpeedLinesAtRun(new PokemonData { PID = 0x12345678 }));
+            Assert.Empty(WildStart.SpeedLinesAtRun(new PokemonData { PID = 0x12345678 }));
         }
     }
 }

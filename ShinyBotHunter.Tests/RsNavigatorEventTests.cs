@@ -414,6 +414,7 @@ namespace ShinyBotHunter.Tests
                 new GameCapabilities(false, false, false, false, false, false, false, false), [], (_, _) => RsPointerService.For(gameCode),
                 new Gen3PokemonParser(new PokemonMetadataService(null!)), null, maps: Rs, seekLockHandOff: handOff ?? TimeSpan.FromSeconds(4)))
             {
+                GameCode = gameCode,
                 Pressed = macro =>
                 {
                     bot.Macros.Add(macro);

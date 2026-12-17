@@ -1,7 +1,8 @@
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
-using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
@@ -22,11 +23,13 @@ namespace ShinyBotHunter.Games.Hgss
         private const string StartScriptMacro = "T.A;W.20";
 
         private static readonly TimeSpan EasyChatOpenStale = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan HatchStale = TimeSpan.FromSeconds(30);
 
         private readonly IBot bot;
         private readonly string phase;
         private readonly StaticLocation location;
         private readonly PrimoEggConfig config;
+        private readonly HgssSession session;
         private readonly HgssPointerService addresses;
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistenceService;
@@ -48,13 +51,14 @@ namespace ShinyBotHunter.Games.Hgss
             this.location = location;
             this.config = config;
             this.refreshDashboard = refreshDashboard;
-            this.addresses = (HgssPointerService)bot.Addresses;
+            this.session = new HgssSession(bot);
+            this.addresses = session.Addresses;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
             this.logger = provider.GetRequiredService<ILogger<HgssPrimoEggEvent>>();
             this.easyChat = new HgssEasyChatInput(bot, bot, addresses, provider.GetRequiredService<ILogger<HgssEasyChatInput>>());
-            this.hatch = new HgssEggHatch(bot, addresses, reader, TimeSpan.FromMilliseconds(config.HatchStaleMs), provider.GetRequiredService<ILogger<HgssEggHatch>>());
+            this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
             this.navigator = new HgssNavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<HgssNavigatorEvent>>());
         }
 
@@ -83,7 +87,8 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     return null;
                 }
-                ushort trainerId = await ReadTrainerIdAsync(bot, addresses, cancellationToken);
+                ushort trainerId = (ushort)(await HgssSession.ReadTrainerIdAsync(bot, cancellationToken)
+                    ?? throw new InvalidOperationException("[PrimoEgg] the trainer ID's pointer chain did not read; the save data may be absent"));
                 ushort[] password = PrimoPassword.Encode(trainerId, config.Egg);
                 logger.LogInformation("[PrimoEgg] trainer ID {TrainerId}, password {Word1} {Word2} / {Word3} {Word4}", trainerId, password[0], password[1], password[2], password[3]);
 
@@ -124,7 +129,7 @@ namespace ShinyBotHunter.Games.Hgss
 
                     await SoftResetAsync(cancellationToken);
                     // The plan is asked only here, back on the anchor after the reset and before Primo is talked to.
-                    if (endsAt is not null && await PlanLeavesAsync(bot, endsAt, logger, cancellationToken))
+                    if (endsAt is not null && await PlanLeavesAsync(session, endsAt, logger, cancellationToken))
                     {
                         CompleteState(gameState);
                         return null;
@@ -209,16 +214,11 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task SoftResetAsync(CancellationToken ct)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(ct);
-            if (await HgssStaticStart.WaitForIntroAsync(bot, addresses, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+            await session.SoftResetAsync(config.SoftResetMacro, ct);
+            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
             {
                 throw new InvalidOperationException(introStop);
             }
-
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ContinueMacro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
             if (where is not null)
@@ -261,16 +261,6 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 gameState.SwapState(EventState.Complete);
             }
-        }
-
-        // The visible trainer ID, [[FieldSystem + 0x0C] + 0x84] (read table R31).
-        internal static async Task<ushort> ReadTrainerIdAsync(IMemoryClient memory, HgssPointerService addresses, CancellationToken ct)
-        {
-            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
-                new[] { new ChainBlockRequest(addresses.Anchor, new[] { addresses.SaveDataOffset, addresses.TrainerIdOffset }, 2) }, ct: ct))[0];
-            if (read.Status != ChainBlockStatus.Ok)
-                throw new InvalidOperationException($"[PrimoEgg] the trainer ID read failed: {read.Status} at hop {read.Hop}");
-            return BitConverter.ToUInt16(read.Bytes, 0);
         }
 
         // The script's special variables 0x8000 to 0x800D, from the running script's environment (read table R33).
@@ -363,6 +353,50 @@ namespace ShinyBotHunter.Games.Hgss
         internal static string? AlreadyReceived(PokemonState party, int species)
             => Enumerable.Range(0, party.PartySize).Any(i => party.PartyPokemon[i]!.Species == species) ? Received : null;
 
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartPrimoEggAsync(HuntStart start, WildStart wild, string phase, StaticLocation location)
+        {
+            IBot bot = start.Bot!;
+            if (ReceivedEggRefusal(await wild.ReadPartyAsync(bot), location, planStart: false) is { } refusal)
+            {
+                throw new InvalidOperationException(refusal);
+            }
+            await EnsurePartyHasRoomForEggAsync(bot, start.Provider, start.Logger);
+            PrimoEggConfig config = PrimoEggConfig.Load(PrimoEggConfig.DefaultPath);
+            var eggEvent = new HgssPrimoEggEvent(bot, phase, location, config, start.Provider, start.Refresh);
+            var state = new GameState()
+            {
+                Profile = bot.Profile,
+                RefreshDashboard = start.Refresh,
+                Bot = bot,
+                Milestone = phase,
+                Target = new ShinyTarget(),
+            };
+            return (eggEvent, state, $"Primo Egg: {phase}");
+        }
+
+        internal static async Task EnsurePartyHasRoomForEggAsync(IBot bot, IServiceProvider provider, ILogger logger)
+        {
+            const int fullPartySize = 6;
+            int count;
+            try
+            {
+                PokemonState party = await provider.GetRequiredService<PokemonStateReader>().GetPartyState(bot);
+                count = Enumerable.Range(0, party.PartySize).Count(i => party.PartyPokemon[i] is not null);
+            }
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
+            {
+                logger.LogWarning(ex, "[BotService] Could not read the party to check for a free egg slot.");
+                return;
+            }
+            if (count >= fullPartySize)
+            {
+                throw new InvalidOperationException(PartyFull(count));
+            }
+        }
+
+        internal static string? ReceivedEggRefusal(PokemonState? party, StaticLocation location, bool planStart)
+            => party is null ? (planStart ? WildStart.PartyUnreadable : null) : AlreadyReceived(party, location.Species);
+
         // Nothing is pressed before the walk, and there is no reset before the first cycle.
         internal static async Task<string?> StartAsync(GameState state, IBot bot, HgssPointerService a, PokemonStateReader reader, StaticLocation location, bool inPlan,
             Func<Task<string>> walk, ILogger logger, CancellationToken ct)
@@ -404,9 +438,9 @@ namespace ShinyBotHunter.Games.Hgss
             return true;
         }
 
-        internal static async Task<bool> PlanLeavesAsync(IBot bot, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
+        internal static async Task<bool> PlanLeavesAsync(HgssSession session, Func<DayOfWeek, int, bool> endsAt, ILogger logger, CancellationToken ct)
         {
-            var (weekday, hour, _) = await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct);
+            var (weekday, hour, _) = await session.ReadClockAndRepelAsync(ct);
             if (!endsAt((DayOfWeek)weekday, hour))
             {
                 return false;

@@ -13,11 +13,6 @@ namespace ShinyBotHunter.Games.Hgss
         public int[] TakeTouch { get; set; } = [];
         public int[] CancelTouch { get; set; } = [];
 
-        public int StartMenuStaleMs { get; set; }
-        public int PartyMenuStaleMs { get; set; }
-        public int StepStaleMs { get; set; }
-        public int FieldFreeStaleMs { get; set; }
-
         public static PickupConfig Load(string path)
         {
             var config = EventConfigFile.Read<PickupConfig>(path,
@@ -41,17 +36,6 @@ namespace ShinyBotHunter.Games.Hgss
                 if (touch.Length != 2)
                 {
                     throw new InvalidOperationException($"{path}: {key} must be two ints (x, y), got {touch.Length}.");
-                }
-            }
-            var stales = new (string Key, int Ms)[]
-            {
-                ("startMenuStaleMs", StartMenuStaleMs), ("partyMenuStaleMs", PartyMenuStaleMs), ("stepStaleMs", StepStaleMs), ("fieldFreeStaleMs", FieldFreeStaleMs),
-            };
-            foreach (var (key, ms) in stales)
-            {
-                if (ms <= 0)
-                {
-                    throw new InvalidOperationException($"{path}: {key} must be above 0, got {ms}.");
                 }
             }
         }

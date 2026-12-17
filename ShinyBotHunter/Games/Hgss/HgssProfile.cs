@@ -9,7 +9,7 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public static class HgssProfile
     {
-        private static readonly HgssPointerService Table = new();
+        private static readonly HgssPointerService Table = HgssSession.Table;
 
         private static IPointerService Addresses(string? gameCode, int revision) => revision == 0
             ? Table
@@ -61,6 +61,19 @@ namespace ShinyBotHunter.Games.Hgss
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
             rates: HgssRates.Compute,
             milestones: milestones,
-            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct));
+            waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct),
+            rateInputs: async (bot, ct) => await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct),
+            isRepelMessage: s => HgssNavigatorEvent.IsRepelMessage(s, Table),
+            closeRepelMessage: async (bot, at, stale, pressConfirm, logger, ct) =>
+            {
+                if (!HgssNavigatorEvent.IsRepelMessage(at, Table))
+                {
+                    return (false, null);
+                }
+                await HgssNavigatorEvent.CloseRepelMessageAsync(bot, Table, stale, pressConfirm, logger, ct);
+                return (true, null);
+            },
+            createHeadbuttEncounter: (bot, loggers) => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
+            readTrainerId: HgssSession.ReadTrainerIdAsync);
     }
 }

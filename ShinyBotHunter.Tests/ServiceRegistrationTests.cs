@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ShinyBotHunter.GameIdentity;
@@ -48,6 +50,42 @@ namespace ShinyBotHunter.Tests
             });
 
             Assert.NotNull(provider);
+        }
+
+        private static string MetadataName(INamedTypeSymbol type) => type.ContainingType is null
+            ? $"{type.ContainingNamespace.ToDisplayString()}.{type.MetadataName}"
+            : $"{MetadataName(type.ContainingType)}+{type.MetadataName}";
+
+        private static Type RuntimeType(ITypeSymbol symbol)
+        {
+            var named = (INamedTypeSymbol)symbol;
+            var type = Type.GetType($"{MetadataName(named.OriginalDefinition)}, {named.ContainingAssembly.Identity.Name}", throwOnError: true)!;
+            return named.IsGenericType ? type.MakeGenericType(named.TypeArguments.Select(RuntimeType).ToArray()) : type;
+        }
+
+        [Fact]
+        public void EveryServiceLookedUpAtRunTimeIsRegistered()
+        {
+            ServiceCollection services = HostServices();
+            new Startup().CreateServices(services);
+            using var provider = services.BuildServiceProvider();
+            var registered = provider.GetRequiredService<IServiceProviderIsService>();
+
+            var compilation = DependencyRulesTests.BackendCompilation;
+            var lookups = compilation.SyntaxTrees.SelectMany(tree =>
+            {
+                var model = compilation.GetSemanticModel(tree);
+                return tree.GetRoot().DescendantNodes().OfType<GenericNameSyntax>()
+                    .Select(name => model.GetSymbolInfo(name).Symbol)
+                    .OfType<IMethodSymbol>()
+                    .Where(m => m.Name is "GetRequiredService" or "GetService"
+                        && (m.ReducedFrom ?? m).ContainingType.Name == "ServiceProviderServiceExtensions")
+                    .Select(m => (File: tree.FilePath, Type: RuntimeType(m.TypeArguments[0])));
+            }).Distinct().ToList();
+
+            Assert.NotEmpty(lookups);
+            var missing = lookups.Where(l => !registered.IsService(l.Type)).Select(l => $"{l.Type} is looked up in {l.File} and not registered").ToList();
+            Assert.True(missing.Count == 0, string.Join("\n", missing));
         }
 
         [Theory]

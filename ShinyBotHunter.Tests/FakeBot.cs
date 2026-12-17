@@ -32,6 +32,7 @@ namespace ShinyBotHunter.Tests
         public GameFlavor GameFlavor => Profile.Flavor;
         public GameProfile Profile { get; }
         public IPointerService Addresses => Profile.Addresses(null, Profile.Flavor == GameFlavor.RS ? 1 : 0);
+        public string? GameCode { get; init; }
         public string GameFileName => "fake.nds";
 
         // What a test scripts: the chain reads, the party blocks, and a callback that sees each RunMacroString.
@@ -39,7 +40,7 @@ namespace ShinyBotHunter.Tests
         public byte[][] PartyBlocks { get; set; } = Array.Empty<byte[]>();
         public Action<string> Pressed { get; init; } = _ => { };
         public Func<Task> Flushed { get; init; } = () => Task.CompletedTask;
-        public Func<uint, int, byte[]> Memory { get; init; } = (_, length) => new byte[length];
+        public Func<uint, int, byte[]> Memory { get; set; } = (_, length) => new byte[length];
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
         public Func<Task> MacroDone { get; init; } = () => Task.CompletedTask;
 

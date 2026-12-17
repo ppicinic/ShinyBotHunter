@@ -11,6 +11,8 @@ namespace ShinyBotHunter.Games
 
         IPointerService Addresses { get; }
 
+        string? GameCode { get; }
+
         // Throws InvalidOperationException for a flavor without overworld reads.
         IOverworldReader Overworld { get; }
 

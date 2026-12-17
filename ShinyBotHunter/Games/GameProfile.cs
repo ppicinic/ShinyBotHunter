@@ -41,10 +41,16 @@ namespace ShinyBotHunter.Games
 
         public Func<IPointerService, string?>? TrainingRefusal { get; }
 
+        public Func<IBot, CancellationToken, Task<string?>>? WildStartRefusal { get; }
+
         public Func<PokemonData, bool>? IsPickupMember { get; }
 
         // Done with true when every Pickup member is empty-handed, false when it parked in Waiting.
         public Func<IServiceProvider, IBot, IBotEvent<bool>>? CreatePickupVisit { get; }
+
+        public Func<IBot, ILoggerFactory, IBotEvent>? CreateHeadbuttEncounter { get; }
+
+        public Func<IMemoryClient, CancellationToken, Task<uint?>>? ReadTrainerId { get; }
 
         // (milestone, time of day or for headbutt the tree kind, Repel level or null, lead ability, lead level,
         // lead is egg) to the milestone's species shares and survive share.
@@ -58,6 +64,12 @@ namespace ShinyBotHunter.Games
         public Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? CreateStarterHuntSteps { get; }
 
         public Func<IBot, CancellationToken, Task<string?>>? WaitForIntro { get; }
+
+        public Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? RateInputs { get; }
+
+        public Func<GameSnapshot, bool>? IsRepelMessage { get; }
+
+        public Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? CloseRepelMessage { get; }
 
         public GameProfile(
             GameFlavor flavor,
@@ -82,7 +94,13 @@ namespace ShinyBotHunter.Games
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null,
             Func<Milestone, byte>? landTileKind = null,
             Func<IServiceProvider, IBot, StarterHuntEntry, StarterHuntConfig, IStarterHuntSteps>? createStarterHuntSteps = null,
-            Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null)
+            Func<IBot, CancellationToken, Task<string?>>? waitForIntro = null,
+            Func<IBot, CancellationToken, Task<(int? Weekday, int? Hour, int? RepelSteps)>>? rateInputs = null,
+            Func<GameSnapshot, bool>? isRepelMessage = null,
+            Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? closeRepelMessage = null,
+            Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null,
+            Func<IBot, CancellationToken, Task<string?>>? wildStartRefusal = null,
+            Func<IMemoryClient, CancellationToken, Task<uint?>>? readTrainerId = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -121,6 +139,22 @@ namespace ShinyBotHunter.Games
             if (capabilities.HasWildEncounters && saveGame is null)
             {
                 throw new ArgumentException($"{flavor} declares HasWildEncounters but has no save.");
+            }
+            if (capabilities.HasWildEncounters && rateInputs is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasWildEncounters but has no rate inputs.");
+            }
+            if (capabilities.HasWildEncounters && closeRepelMessage is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasWildEncounters but has no Repel message close.");
+            }
+            if (capabilities.HasHeadbuttTrees && createHeadbuttEncounter is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasHeadbuttTrees but has no headbutt encounter.");
+            }
+            if (capabilities.HasHeadbuttTrees && readTrainerId is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasHeadbuttTrees but has no trainer ID read.");
             }
             // No battle parser rule: training's decisions read the party record, which carries HP and PP through
             // the battle (docs/research/rs-navigation-and-training.md, R8).
@@ -171,6 +205,12 @@ namespace ShinyBotHunter.Games
             LandTileKind = landTileKind;
             CreateStarterHuntSteps = createStarterHuntSteps;
             WaitForIntro = waitForIntro;
+            RateInputs = rateInputs;
+            IsRepelMessage = isRepelMessage;
+            CloseRepelMessage = closeRepelMessage;
+            CreateHeadbuttEncounter = createHeadbuttEncounter;
+            WildStartRefusal = wildStartRefusal;
+            ReadTrainerId = readTrainerId;
         }
     }
 }

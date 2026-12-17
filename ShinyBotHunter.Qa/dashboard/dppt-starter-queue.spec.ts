@@ -10,7 +10,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, emuHawkRunning, runDir, shotAll, sleep, step } from './driver'
+import { backendLog, closeOwnEmuHawks, dashboardState, emuHawkRunning, runDir, shotAll, sleep, step } from './driver'
 import {
   assertNoLeftovers, cancelHunt, encountersSince, followEmulator, forceShiny, HUNTING, LEGALITY, PARK_LINE, PARKED, parseLegality, SHIPPED,
   SPECIES, stageDppt, starterCleanup, startStarterHunt, STOPPING, waitHunt
@@ -101,7 +101,7 @@ test('dppt-starter-queue: a forced shiny Piplup parks on Pt-Queue1, the Turtwig 
     await stopQ2()
     // A Cancel leaves a parked emulator open; it is asked to close (CloseMainWindow, as the teardown does) before the shutdown.
     step(`after the Cancel: EmuHawk windows ${JSON.stringify(emuHawkTitles())}`)
-    spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }'])
+    closeOwnEmuHawks()
     await expect.poll(emuHawkRunning, { message: 'EmuHawk still runs 60 s after it was asked to close', timeout: MINUTE }).toBe(false)
     await stopFollowing()
     await shutdown(frame, admin)

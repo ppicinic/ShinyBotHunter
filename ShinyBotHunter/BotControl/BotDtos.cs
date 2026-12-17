@@ -25,15 +25,6 @@ namespace ShinyBotHunter.BotControl
         public Dictionary<string, Dictionary<string, string[]>>? ModeChoices { get; set; }
     }
 
-    public class GameFilter
-    {
-        public GameFlavor Flavor { get; set; }
-        public bool TestedOnly { get; set; }
-
-        public bool Matches(RomInfo rom)
-            => rom.Flavor == Flavor && (!TestedOnly || rom.RevisionSupport == RevisionSupport.Tested);
-    }
-
     public class ConditionalParameters
     {
         public Condition Condition { get; set; } = null!;

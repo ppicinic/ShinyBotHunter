@@ -1,5 +1,6 @@
 using Newtonsoft.Json;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Pathfinding;
 using System.IO.Compression;
 
 namespace ShinyBotHunter.Milestones
@@ -78,5 +79,8 @@ namespace ShinyBotHunter.Milestones
             Modality.Headbutt => "Headbutt",
             _ => throw new ArgumentOutOfRangeException(nameof(milestone), milestone.Modality, null)
         };
+
+        internal static string? AnchorTileStop(Milestone milestone, Anchor anchor, MapService maps, byte kind)
+            => maps.GetMap(anchor.Map)[anchor.Y, anchor.X] == kind ? null : $"{milestone.Name}: the anchor ({anchor.X}, {anchor.Y}) is not {Word(milestone)}.";
     }
 }

@@ -6,6 +6,14 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public class LevelUpFlow
     {
+        internal static readonly Dictionary<int, string> MoveShorthands = new Dictionary<int, string>()
+        {
+            { 0, "MoveOne" },
+            { 1, "MoveTwo" },
+            { 2, "MoveThree" },
+            { 3, "MoveFour" },
+        };
+
         private static readonly TimeSpan PromptStale = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan PromptPressConfirm = TimeSpan.FromMilliseconds(1000);
         private const int PromptPressAttempts = 3;
@@ -88,7 +96,7 @@ namespace ShinyBotHunter.Games.Hgss
 
                 // Evolution keeps the level and moves, so evo.Pokemon is still right for the first move check.
                 var metadata = metadataService.GetPokemonMetadata(evo.EvolutionDetails.EvolveToId);
-                var newMoves = metadata.LevelUpMoves[state.GameFlavor]
+                var newMoves = metadata.LevelUpMoves[state.Profile.Flavor]
                     .Where(x => x.Level == evo.Pokemon.Level || x.Level == 0).ToList();
                 newMoves.RemoveAll(m => evo.Pokemon.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
@@ -115,9 +123,9 @@ namespace ShinyBotHunter.Games.Hgss
             state.SwapState(EventState.EnemyFainted);
         }
 
-        public async Task ProcessLevelUp(GameState state, CancellationToken ct)
+        public async Task ProcessLevelUp(GameState state, HgssSession session, CancellationToken ct)
         {
-            var newState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var newState = await session.GetPokemonBattleState(logger, ct: ct);
             logger.LogInformation("[LevelUp] fresh read: {Fresh}, prev party={PrevParty}", newState is null ? "null" : $"party={newState.PartyPokemon.Count}", state.BattleState!.PartyPokemon.Count);
             var levelUp = GetLevelUp(state.BattleState!, newState);
             state.BattleState = newState;
@@ -126,19 +134,19 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 logger.LogInformation("[LevelUp] {Name} reached level {Level}", levelUp.Name, levelUp.Level);
                 var metadata = metadataService.GetPokemonMetadata(levelUp.Species);
-                var newMoves = metadata.LevelUpMoves[state.GameFlavor].Where(x => x.Level == levelUp.Level).ToList();
+                var newMoves = metadata.LevelUpMoves[state.Profile.Flavor].Where(x => x.Level == levelUp.Level).ToList();
                 // A move already known gives no prompt in game, so it must not reach the learn flow's macros.
                 newMoves.RemoveAll(m => levelUp.Moves.Any(k => k.Id == m.Id));
                 newMoves.Sort();
                 logger.LogInformation("[LevelUp] moves to learn: {Moves}", newMoves.Count == 0 ? "none" : string.Join(", ", newMoves.Select(m => m.Name)));
-                levelUp = await ProcessMoveLearning(state, levelUp, newMoves, ct);
+                levelUp = await ProcessMoveLearning(state, session, levelUp, newMoves, ct);
                 logger.LogInformation("[LevelUp] move learning done, checking evolutions");
                 ProcessEvolutions(levelUp, metadata, state, state.BattleState!);
             }
             state.SwapState(EventState.EnemyFainted);
         }
 
-        private async Task<PokemonData> ProcessMoveLearning(GameState state, PokemonData pokemon, List<PokemonLevelUpMoveMetadata> newMoves, CancellationToken ct)
+        private async Task<PokemonData> ProcessMoveLearning(GameState state, HgssSession session, PokemonData pokemon, List<PokemonLevelUpMoveMetadata> newMoves, CancellationToken ct)
         {
             // Reads are safe in the battle's learn flow, unlike the evolution flow. pokemon is the object in
             // state.BattleState.PartyPokemon, so EvolutionInit sees what ApplyLearnedMove records on it.
@@ -146,7 +154,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 // In battle the game works on the battle copy of the party; the field party is not synced until the
                 // battle ends, so reading it here returns pre-battle data.
-                var freshState = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+                var freshState = await session.GetPokemonBattleState(logger, ct: ct);
                 if (freshState is not null)
                 {
                     state.BattleState = freshState;
@@ -194,7 +202,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             // Read once the learns are done: the replace path waited out its messages, and a free slot is written at
             // getter 15. Ids, not names: an empty slot has no move metadata.
-            var learned = await reader.GetPokemonBattleState(state.Bot, logger, ct: ct);
+            var learned = await session.GetPokemonBattleState(logger, ct: ct);
             if (learned is not null)
             {
                 PokemonData read = learned.PartyPokemon.First(x => x.PID == pokemon.PID);
@@ -266,7 +274,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             await PressAtYesNoAsync(game, tap, "S.NewMove", ForgetAMovePrompt, logger, ct);
             await GameStateWait.UntilAsync(game, $"prompt {ChooseMoveToForgetPrompt}", s => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt && s.Prompt == ChooseMoveToForgetPrompt, PromptStale, logger, ct);
-            await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{HgssBattleOrchestratorEvent.MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
+            await PressAtPromptAsync(game, tap, $"{GameStateWait.MenuWait}S.New{MoveShorthands[slot]};W.20;S.32.172.5", ChooseMoveToForgetPrompt,
                 ForgetScreenPressConfirm, ForgetScreenPressAttempts, logger, ct);
             await GameStateWait.UntilAsync(game, "the learned messages", s => s is not { Screen: GameScreen.BattleScript, Script: 276 }, LearnedMessagesStale, logger, ct);
         }
@@ -303,7 +311,7 @@ namespace ShinyBotHunter.Games.Hgss
                 s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryMoveList }, PromptStale, logger, ct);
 
             // The row touch moves the app to the confirm in the same frame.
-            string row = $"{GameStateWait.MenuWait}S.Evo{HgssBattleOrchestratorEvent.MoveShorthands[slot]}.5";
+            string row = $"{GameStateWait.MenuWait}S.Evo{MoveShorthands[slot]}.5";
             int presses = 0;
             GameSnapshot left = await GameStateWait.PressUntilAsync(game, () => { presses++; return tap(row); },
                 $"summary state {SummaryConfirm}", s => s is { Screen: GameScreen.Evolution, Prompt: EvolutionForgetMoveList, SummaryState: SummaryConfirm },
@@ -408,7 +416,7 @@ namespace ShinyBotHunter.Games.Hgss
         private void ProcessEvolutions(PokemonData levelUp, PokemonMetadata metadata, GameState state, PokemonBattleState battleState)
         {
             // The parser creates this key only for a pre-evolution, so a fully evolved Pokemon has none.
-            if (!metadata.EvolutionDetails.TryGetValue(state.GameFlavor, out var evolutionDetails))
+            if (!metadata.EvolutionDetails.TryGetValue(state.Profile.Flavor, out var evolutionDetails))
             {
                 return;
             }

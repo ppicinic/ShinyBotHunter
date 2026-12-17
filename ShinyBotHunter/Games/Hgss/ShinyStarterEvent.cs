@@ -34,7 +34,7 @@ namespace ShinyBotHunter.Games.Hgss
                 await bot.LaunchAsync();
                 await Task.Delay(10000);
                 bool shinyFound = false;
-                var hgss = (HgssPointerService)bot.Addresses;
+                var hgss = new HgssSession(bot).Addresses;
                 while (!shinyFound && !cancellationToken.IsCancellationRequested)
                 {
                     

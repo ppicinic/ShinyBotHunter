@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Options;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -37,10 +36,8 @@ namespace ShinyBotHunter.Emulators
 
         public string GameFileName => _game;
 
-        public BizHawkApiHawkLauncher(GameContext context, IServiceProvider provider)
+        public BizHawkApiHawkLauncher(GameContext context, ApplicationSettings appSettings, BizHawkReaderWriterLock locker, ILogger<BizHawkApiHawkLauncher> logger)
         {
-            var appSettings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
-
             _placement        = context.DisplayPosition;
             _game             = context.GameName;
             _width            = context.Width;
@@ -50,8 +47,8 @@ namespace ShinyBotHunter.Emulators
             _maxEmulators     = appSettings.MaxEmulatorsFor(context.ConsoleType.ToString());
             _romDirectory     = appSettings.ROMBaseDirectory;
             _bizHawkDirectory = appSettings.BizHawkBaseDirectory;
-            _locker           = provider.GetRequiredService<BizHawkReaderWriterLock>();
-            _logger           = provider.GetRequiredService<ILogger<BizHawkApiHawkLauncher>>();
+            _locker           = locker;
+            _logger           = logger;
 
             MemoryPort  = context.MemoryPort;
             CommandPort = context.CommandPort;
