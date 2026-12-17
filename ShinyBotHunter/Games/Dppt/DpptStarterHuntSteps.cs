@@ -92,9 +92,8 @@ namespace ShinyBotHunter.Games.Dppt
             CancellationToken cancellationToken)
         {
             Stopwatch since = Stopwatch.StartNew();
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, NewGameTitle));
-            await bot.WaitForMacroAsync(cancellationToken);
-            await IntroOnTopAsync(stale, cancellationToken);
+            await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, NewGameTitle),
+                () => IntroOnTopAsync(stale, cancellationToken), cancellationToken);
             await intro.PlayToBedroomAsync(entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!, cancellationToken);
             await SaveFromBedroomAsync(dropWindow, stale, walkStale, saveStale, cancellationToken);
             logger.LogInformation("[StarterHunt] {Handle}: new save made {Seconds:F1} s after the title.", bot.GameFileName, since.Elapsed.TotalSeconds);
@@ -171,12 +170,15 @@ namespace ShinyBotHunter.Games.Dppt
             // The three starters of a flavor share the anchor tile (Data/DP, Data/Pt).
             Anchor anchor = bot.Profile.Milestones!.Values.SelectMany(m => m).First(m => m.Static is not null).Static!.Anchor;
             (int Map, int X, int Y) anchorTile = (anchor.Map, anchor.X, anchor.Y);
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, NewGameWalk));
-            Task walked = bot.WaitForMacroAsync(cancellationToken);
+            Task walked = Task.CompletedTask;
             try
             {
-                await GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile} after {NewGameWalk}",
-                    s => walked.IsCompleted && s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, stale, logger, cancellationToken);
+                await GameStateWait.WalkAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, NewGameWalk), m =>
+                {
+                    walked = m;
+                    return GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile} after {NewGameWalk}",
+                        s => walked.IsCompleted && s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, stale, logger, cancellationToken);
+                }, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -201,11 +203,11 @@ namespace ShinyBotHunter.Games.Dppt
                 throw new InvalidOperationException($"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}. Nothing was saved.", timeout);
             }
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, FirstSave));
-            await bot.WaitForMacroAsync(cancellationToken);
             try
             {
-                await GameStateWait.UntilAsync(bot.State, $"free to move after {FirstSave}", x => x.Screen == GameScreen.FieldFree, saveStale, logger, cancellationToken);
+                await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, FirstSave),
+                    () => GameStateWait.UntilAsync(bot.State, $"free to move after {FirstSave}", x => x.Screen == GameScreen.FieldFree, saveStale, logger, cancellationToken),
+                    cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -229,15 +231,15 @@ namespace ShinyBotHunter.Games.Dppt
         private async Task OptionsPressAsync(string press, string what, Func<(uint State, int Cursor, byte TextSpeed)?, bool> taken, TimeSpan dropWindow,
             CancellationToken cancellationToken)
         {
-            bool pressed = false;
             (uint State, int Cursor, byte TextSpeed)? seen = null;
-            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => OptionsAsync(cancellationToken), async () =>
-            {
-                if (pressed) logger.LogWarning("[StarterHunt] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({Options}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, ShowOptions(seen));
-                pressed = true;
-                bot.RunMacroString(press);
-                await bot.WaitForMacroAsync(cancellationToken);
-            }, o => { seen = o; return taken(o); }, dropWindow, 2, cancellationToken);
+            var (matched, last, presses) = await GameStateWait.TryPressUntilAsync(bot, press, () => OptionsAsync(cancellationToken),
+                o =>
+                {
+                    if (taken(o)) return true;
+                    seen = o;
+                    return false;
+                }, dropWindow, 2, cancellationToken);
+            if (presses > 1) logger.LogWarning("[StarterHunt] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({Options}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, ShowOptions(seen));
             if (!matched) throw new InvalidOperationException($"{bot.GameFileName}: {what} was sent twice and its byte did not change; the options read {ShowOptions(last)}.");
         }
 
@@ -272,13 +274,12 @@ namespace ShinyBotHunter.Games.Dppt
             Stopwatch sinceContinue = new();
             for (int miss = 1; ; miss++)
             {
-                bot.RunMacroString(continueMacro);
                 sinceContinue.Restart();
-                await bot.WaitForMacroAsync(cancellationToken);
                 try
                 {
-                    await GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile}",
-                        s => s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, anchorStale, logger, cancellationToken);
+                    await GameStateWait.PressThenAsync(bot, continueMacro,
+                        () => GameStateWait.UntilAsync(bot.State, $"free to move on the anchor tile {anchorTile}",
+                            s => s.Screen == GameScreen.FieldFree && s.Tile == anchorTile, anchorStale, logger, cancellationToken), cancellationToken);
                     break;
                 }
                 catch (GameStateTimeoutException timeout)
@@ -307,15 +308,13 @@ namespace ShinyBotHunter.Games.Dppt
             TimeSpan atAnchor = sinceContinue.Elapsed;
 
             // The macro presses through to the last press before the battle; no state is read while it runs.
-            bot.RunMacroString(starterPresses);
-            await bot.WaitForMacroAsync(cancellationToken);
-
             // The macro's check. From here on nothing is pressed: the battle's opening runs to the menu by itself.
             GameSnapshot opened;
             try
             {
-                opened = await GameStateWait.UntilAsync(bot.State, "the battle to open",
-                    s => s.Screen is GameScreen.BattleStarting or GameScreen.BattleMenu, battleStale, logger, cancellationToken);
+                opened = await GameStateWait.PressThenAsync(bot, starterPresses,
+                    () => GameStateWait.UntilAsync(bot.State, "the battle to open",
+                        s => s.Screen is GameScreen.BattleStarting or GameScreen.BattleMenu, battleStale, logger, cancellationToken), cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -355,17 +354,16 @@ namespace ShinyBotHunter.Games.Dppt
 
         internal async Task SoftResetAsync(TimeSpan stale, CancellationToken cancellationToken)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
             bool failedBefore = false;
-            var (matched, last) = await GameStateWait.TryUntilAsync<(bool FailedTwice, ChainBlockStatus Status)>(async () =>
-            {
-                ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
-                bool failed = read.Status != ChainBlockStatus.Ok;
-                bool failedTwice = failed && failedBefore;
-                failedBefore = failed;
-                return (failedTwice, read.Status);
-            }, r => r.FailedTwice, null, null, cancellationToken, deadline: stale, interval: ResetPoll);
+            var (matched, last) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SoftResetMacro),
+                () => GameStateWait.TryUntilAsync<(bool FailedTwice, ChainBlockStatus Status)>(async () =>
+                {
+                    ChainBlockResult read = (await bot.ReadChainBlocksAsync([new(addresses.Anchor, [addresses.PartySize], 1)], ct: cancellationToken))[0];
+                    bool failed = read.Status != ChainBlockStatus.Ok;
+                    bool failedTwice = failed && failedBefore;
+                    failedBefore = failed;
+                    return (failedTwice, read.Status);
+                }, r => r.FailedTwice, null, null, cancellationToken, deadline: stale, interval: ResetPoll), cancellationToken);
             if (!matched)
             {
                 throw new InvalidOperationException(
@@ -411,12 +409,11 @@ namespace ShinyBotHunter.Games.Dppt
             }
 
             // The save is fixed waits; no state is read while it runs. Its check is the player free to move again.
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SaveConfirmMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
             try
             {
-                await GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
-                    x => x.Screen == GameScreen.FieldFree, stale, logger, cancellationToken);
+                await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SaveConfirmMacro),
+                    () => GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
+                        x => x.Screen == GameScreen.FieldFree, stale, logger, cancellationToken), cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {

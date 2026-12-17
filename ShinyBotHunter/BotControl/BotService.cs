@@ -103,13 +103,14 @@ namespace ShinyBotHunter.BotControl
                     {
                         throw new InvalidOperationException(stop);
                     }
-                    bot.RunMacroString(MacroRegistry.Instance.GetMacro(gameContext.GameFlavor, "ContinueGame"));
-                    await bot.WaitForMacroAsync();
-                    // No actions are offered until the save has loaded, so nothing reads the party at the title screen.
-                    if (bot.Profile.CreateStateReader is not null)
+                    await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(gameContext.GameFlavor, "ContinueGame"), async () =>
                     {
-                        await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
-                    }
+                        // No actions are offered until the save has loaded, so nothing reads the party at the title screen.
+                        if (bot.Profile.CreateStateReader is not null)
+                        {
+                            await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
+                        }
+                    });
                 }
                 finally
                 {

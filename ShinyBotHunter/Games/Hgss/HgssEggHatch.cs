@@ -31,12 +31,11 @@ namespace ShinyBotHunter.Games.Hgss
         // Paces until field script 2021 starts; a step counter unchanged for stale means something is in the way.
         public async Task PaceUntilHatchAsync(string pacingMacro, CancellationToken ct)
         {
-            bot.RunRepeatMacro(pacingMacro);
             try
             {
                 GameSnapshot snapshot = default;
                 Stopwatch sinceLog = Stopwatch.StartNew();
-                var (hatching, counter) = await GameStateWait.TryUntilAsync<byte?>(async () =>
+                var (hatching, counter) = await GameStateWait.SeekAsync(bot, pacingMacro, () => GameStateWait.TryUntilAsync<byte?>(async () =>
                 {
                     snapshot = await bot.State.ReadAsync(ct);
                     return snapshot.Script == addresses.HatchEggScript ? null : await ReadCounterAsync(ct);
@@ -45,7 +44,7 @@ namespace ShinyBotHunter.Games.Hgss
                     if (c is null || sinceLog.Elapsed < CounterLogInterval) return;
                     logger.LogInformation("[EggHatch] day care step counter {Counter}", c);
                     sinceLog.Restart();
-                }, ct);
+                }, ct));
                 if (!hatching)
                 {
                     throw new GameStateTimeoutException(
@@ -55,7 +54,6 @@ namespace ShinyBotHunter.Games.Hgss
             }
             finally
             {
-                bot.ClearMacro();
                 await bot.WaitForMacroAsync();
             }
         }
@@ -126,11 +124,7 @@ namespace ShinyBotHunter.Games.Hgss
         private async Task PressAsync(
             string macro, string waitingFor, Func<(GameSnapshot Snapshot, uint? Overlay, byte? Cursor), bool> taken, CancellationToken ct)
         {
-            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadViewAsync(ct), async () =>
-            {
-                bot.RunMacroString(macro);
-                await bot.WaitForMacroAsync(ct);
-            }, taken, PressConfirm, PressAttempts, ct);
+            var (matched, last, _) = await GameStateWait.TryPressUntilAsync(bot, macro, () => ReadViewAsync(ct), taken, PressConfirm, PressAttempts, ct);
             if (!matched)
                 throw new GameStateTimeoutException($"{waitingFor} after {PressAttempts} presses of {macro} ({Describe(last)})", last.Snapshot);
             logger.LogInformation("[EggHatch] {Macro}: {View}, {Snapshot}", macro, Describe(last), last.Snapshot);
