@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents.WildEncounter;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
@@ -564,7 +565,21 @@ namespace ShinyBotHunter.Tests
             memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
         }
 
-        private static FakeBot Route32Bot(FakeMemoryClient memory, RepelWalk walk, Func<FakeBot, Task>? macroDone = null)
+        private static ChainBlockResult[] StepEnd(bool free, ushort fx, ushort fy)
+        {
+            byte[] fs = new byte[Table.MapReadyOffset + 4];
+            BitConverter.GetBytes(1u).CopyTo(fs, Table.MapReadyOffset);
+            BitConverter.GetBytes(free ? 0u : 0x02150000u).CopyTo(fs, Table.TaskManagerOffset);
+            byte[] position = new byte[12];
+            BitConverter.GetBytes(fx).CopyTo(position, 0);
+            BitConverter.GetBytes(fy).CopyTo(position, 8);
+            return [new(ChainBlockStatus.Ok, 0, fs), new(ChainBlockStatus.Ok, 2, new byte[Table.PausedOffset + 4]), new(ChainBlockStatus.Ok, 0, position)];
+        }
+
+        private static readonly Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> Settled = _ => StepEnd(true, 0x8000, 0x8000);
+
+        private static FakeBot Route32Bot(FakeMemoryClient memory, RepelWalk walk, Func<FakeBot, Task>? macroDone = null,
+            Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]>? stepEnd = null)
         {
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
             FakeBot bot = null!;
@@ -574,6 +589,7 @@ namespace ShinyBotHunter.Tests
                 Overworld = new HgssOverworldReader(memory, Table),
                 Pressed = walk.Pressed,
                 MacroDone = () => macroDone is null ? Task.CompletedTask : macroDone(bot),
+                ChainBlocks = stepEnd ?? Settled,
             };
             return bot;
         }
@@ -708,6 +724,7 @@ namespace ShinyBotHunter.Tests
             {
                 State = new FuncReader(Read),
                 Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = Settled,
                 Pressed = macro =>
                 {
                     presses.Add(macro);
@@ -785,6 +802,7 @@ namespace ShinyBotHunter.Tests
                     Pressed = Pressed,
                     MacroDone = HeldUntilTheClear,
                     PartyBlocks = [Member(6, 0x08)],
+                    ChainBlocks = Settled,
                 };
             }
 
@@ -864,6 +882,7 @@ namespace ShinyBotHunter.Tests
                 Overworld = new HgssOverworldReader(memory, Table),
                 Pressed = walk.Pressed,
                 MacroDone = () => macroDone is null ? Task.CompletedTask : macroDone(bot),
+                ChainBlocks = Settled,
             };
             return bot;
         }
@@ -1010,6 +1029,120 @@ namespace ShinyBotHunter.Tests
             var notSent = Assert.Single(log.Entries, e => e.Message == $"[Navigator] The trainer stop's message was not sent: {TrainerSentence}");
             Assert.Equal(LogLevel.Warning, notSent.Level);
             Assert.Equal("the queue is closed", Assert.IsType<ChannelClosedException>(notSent.Exception).Message);
+        }
+
+        private const uint EncounterTask = 0x020551B9;
+
+        private static Task<GameSnapshot> WaitSettled(IGameStateReader reader, Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> stepEnd)
+            => HgssNavigatorEvent.WaitForSegmentSettledAsync(reader, new HgssSession(new FakeBot(Task.CompletedTask) { ChainBlocks = stepEnd }), Stale,
+                NullLogger.Instance, CancellationToken.None);
+
+        [Theory]
+        [InlineData((ushort)0x8000, (ushort)0x4000)]
+        [InlineData((ushort)0x4000, (ushort)0x8000)]
+        public async Task LastStepDownOrRightArrivesWhenTheFractionSettles(ushort fx, ushort fy)
+        {
+            int stepReads = 0;
+
+            GameSnapshot end = await WaitSettled(new ScriptedReader(Free), _ => ++stepReads == 1 ? StepEnd(true, fx, fy) : StepEnd(true, 0x8000, 0x8000));
+
+            Assert.Equal(Free, end);
+            Assert.Equal(2, stepReads);
+        }
+
+        [Fact]
+        public async Task LastStepUpOrLeftArrivesOnTheFirstRead()
+        {
+            int stepReads = 0;
+
+            GameSnapshot end = await WaitSettled(new ScriptedReader(Free), _ => { stepReads++; return StepEnd(true, 0x8000, 0x8000); });
+
+            Assert.Equal(Free, end);
+            Assert.Equal(1, stepReads);
+        }
+
+        [Fact]
+        public async Task EncounterStartIsABattleNotAnArrival()
+        {
+            GameSnapshot starting = new(GameScreen.BattleStarting, null, null, null, null);
+
+            GameSnapshot end = await WaitSettled(new ScriptedReader(Free, ChildTask(EncounterTask), starting), _ => StepEnd(false, 0x8000, 0x8000));
+
+            Assert.Equal(starting, end);
+        }
+
+        [Fact]
+        public async Task UnsettledStepStopsAfterTheStaleNamingWhatItSaw()
+        {
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(
+                () => WaitSettled(new ScriptedReader(Free), _ => StepEnd(true, 0x8000, 0x4000)));
+
+            Assert.Equal("the field after the segment (step: free, fractions 0x8000 0x4000)", e.WaitingFor);
+            Assert.Equal(Free, e.Last);
+        }
+
+        [Fact]
+        public async Task StepEndIsReadOnlyAfterTheMacrosReply()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            RepelWalk walk = new([(474, 294), (471, 292)], memory, boxWith: 0);
+            List<string> order = [];
+            FakeBot bot = Route32Bot(memory, walk, async _ =>
+            {
+                await Task.Delay(100);
+                order.Add("reply");
+            }, _ =>
+            {
+                order.Add(walk.Segments == 0 ? "step before the send" : "step");
+                return StepEnd(true, 0x8000, 0x8000);
+            });
+            GameState state = Returning(bot, (474, 294), (471, 292));
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(["reply", "step"], order);
+            Assert.Equal([Segment(bot, 474, 294, 471, 292)], walk.Presses);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task EncounterOnTheLastStepIsTheWalksBattle()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            RepelWalk walk = new([(474, 294), (471, 292)], memory, boxWith: 0);
+            int stepReads = 0;
+            int afterStep = 0;
+            FakeBot bot = Route32Bot(memory, walk, stepEnd: _ => ++stepReads == 1 ? StepEnd(true, 0x8000, 0x4000) : StepEnd(false, 0x8000, 0x8000));
+            bot.State = new FuncReader(() => stepReads < 2 ? Free
+                : ++afterStep <= 3 ? ChildTask(EncounterTask) : new GameSnapshot(GameScreen.BattleStarting, null, null, null, null));
+            GameState state = Returning(bot, (474, 294), (471, 292));
+            RecordingLogger<HgssNavigatorEvent> log = new();
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], state.State);
+            Assert.Equal([Segment(bot, 474, 294, 471, 292)], walk.Presses);
+            Assert.Empty(bot.Macros);
+            Assert.Equal(1, state.NavigationPathIndex);
+            Assert.NotNull(state.NavigationPath);
+            Assert.Contains(log.Entries, e => e.Message.StartsWith("[Navigator] Battle at the segment's end: "));
+        }
+
+        [Fact]
+        public async Task ReturnAfterALastStepBattleArrivesWithoutWalking()
+        {
+            FakeMemoryClient memory = OnRoute32(471, 292);
+            RepelWalk walk = new([(471, 292)], memory, boxWith: 0);
+            FakeBot bot = Route32Bot(memory, walk);
+            GameState state = Returning(bot, (474, 294), (471, 292));
+            state.NavigationPathIndex = 1;
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Empty(walk.Presses);
+            Assert.Empty(bot.Macros);
+            Assert.Null(state.NavigationPath);
         }
     }
 }
