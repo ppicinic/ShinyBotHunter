@@ -69,12 +69,16 @@ namespace ShinyBotHunter.Games
         public const string MenuWait = "W.5;";
 
         public static async Task<(bool Matched, T Last)> TryPressUntilAsync<T>(
-            Func<Task<T>> read, Func<Task> press, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct)
+            Func<Task<T>> read, Func<Task> press, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct,
+            Func<T, bool>? dropped = null)
         {
             T last = default!;
             for (int attempt = 0; attempt < attempts; attempt++)
             {
-                await press();
+                if (attempt == 0 || dropped is null || dropped(last))
+                {
+                    await press();
+                }
                 Stopwatch sincePress = Stopwatch.StartNew();
                 while (true)
                 {
@@ -95,9 +99,9 @@ namespace ShinyBotHunter.Games
 
         public static async Task<GameSnapshot> PressUntilAsync(
             IGameStateReader reader, Func<Task> press, string waitingFor, Func<GameSnapshot, bool> expect,
-            TimeSpan confirm, int attempts, CancellationToken ct)
+            TimeSpan confirm, int attempts, CancellationToken ct, Func<GameSnapshot, bool>? dropped = null)
         {
-            var (matched, last) = await TryPressUntilAsync(() => reader.ReadAsync(ct), press, expect, confirm, attempts, ct);
+            var (matched, last) = await TryPressUntilAsync(() => reader.ReadAsync(ct), press, expect, confirm, attempts, ct, dropped);
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
         }
 

@@ -284,5 +284,119 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(3, last);
             Assert.Equal(3, presses);
         }
+
+        [Fact]
+        public async Task PressTakenLateIsNotSentTwice()
+        {
+            int presses = 0;
+            Stopwatch sincePress = new();
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses == 0 ? 0 : sincePress.ElapsedMilliseconds < 250 ? 1 : 2),
+                () => { presses++; sincePress.Restart(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 5, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(1, presses);
+        }
+
+        [Fact]
+        public async Task PressDroppedIsSentAgain()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses >= 2 ? 2 : 0), () => { presses++; return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task PressInBetweenSendsNothing()
+        {
+            int presses = 0;
+            int reads = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult<int?>(presses == 0 ? 0 : ++reads % 2 == 0 ? null : 1),
+                () => { presses++; return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.False(matched);
+            Assert.True(last is null or 1);
+            Assert.Equal(1, presses);
+        }
+
+        [Fact]
+        public async Task PressInBetweenThenBackToOldIsSentAtTheWindowEnd()
+        {
+            int presses = 0;
+            Stopwatch sincePress = new();
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses switch { 0 => 0, 1 => sincePress.ElapsedMilliseconds < 50 ? 1 : 0, _ => 2 }),
+                () => { presses++; sincePress.Restart(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(150), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task EvolutionArrowSecondPageIsPressedOncePerArrow()
+        {
+            const int state = 12;
+            int presses = 0;
+            Stopwatch sincePress = new();
+            GameSnapshot Page(int? printer) => new(GameScreen.Evolution, null, null, state, null, TextPrinter: printer);
+            ScriptedReader reader = new(() => presses switch
+            {
+                0 => Page(2),
+                1 => sincePress.ElapsedMilliseconds < 250 ? Page(0) : Page(2),
+                _ => Page(null),
+            });
+
+            GameSnapshot left = await GameStateWait.PressUntilAsync(reader, () => { presses++; sincePress.Restart(); return Task.CompletedTask; },
+                "the printer to close", s => s.Prompt != state || s.TextPrinter is null,
+                TimeSpan.FromMilliseconds(100), 5, CancellationToken.None, dropped: s => s.Prompt == state && s.AtTextArrow());
+
+            Assert.Equal(Page(null), left);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task PressCancelledStopsWaiting()
+        {
+            int presses = 0;
+            using CancellationTokenSource cts = new();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(0), () => { presses++; cts.Cancel(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, cts.Token, dropped: v => v == 0));
+
+            Assert.Equal(1, presses);
+        }
+
+        [Theory]
+        [InlineData(GameScreen.BattleMenu, 3)]
+        [InlineData(GameScreen.BattleTurn, 1)]
+        public async Task PressUntilExhaustedNamesWhatItSaw(GameScreen stuck, int expectedPresses)
+        {
+            int presses = 0;
+            ScriptedReader reader = new(() => Screen(stuck));
+
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.PressUntilAsync(
+                reader, () => { presses++; return Task.CompletedTask; }, "the move list",
+                s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(100), 3, CancellationToken.None,
+                dropped: s => s.Screen == GameScreen.BattleMenu));
+
+            Assert.Equal(Screen(stuck), e.Last);
+            Assert.Equal(expectedPresses, presses);
+        }
     }
 }
