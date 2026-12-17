@@ -285,7 +285,7 @@ The `<what>` of those stops, as the bot writes them. Party slots and move slots 
 | `the party list to take keys (the send-out)`, `the party cursor leaving <n> after Down on the party list from <n>`, `the SEND OUT submenu after BattleConfirm on party slot <n>`, `the submenu closing after BattleConfirm on SEND OUT at <state>` | sending out the fastest Pokémon left, after "Can't escape!" |
 | `the next action menu after SEND OUT (the send-out to slot <n>)` | waiting for that Pokémon to come out |
 | `the battle window to leave <n>` | pressing A at a battle message or an evolution text |
-| `the cursor on RUN`, `the cursor on RUN after the missing press`, `the screen to leave the action menu` | running from the battle: when training, because the Pokémon fighting is too hurt or out of damaging PP, the calculator found no move, the switch failed, or a Pokémon fainted |
+| `the cursor on RUN`, `cursor <n> after <direction> on the action menu <n> -> <n>`, `the cursor on RUN after the missing press`, `the screen to leave the action menu` | running from the battle: when training, because the Pokémon fighting is too hurt or out of damaging PP, the calculator found no move, the switch failed, or a Pokémon fainted |
 
 The refusals training and Pickup can meet when you press **Run**, `Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).`, `Pickup needs a train mode: the Pokémon must be knocked out, not fled from.` and `No Pokémon in your party has the Pickup ability.`, are under [A Ruby or Sapphire wild hunt is not ready](#a-ruby-or-sapphire-wild-hunt-is-not-ready).
 

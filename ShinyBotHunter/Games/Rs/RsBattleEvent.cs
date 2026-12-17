@@ -35,7 +35,7 @@ namespace ShinyBotHunter.Games.Rs
         // As HGSS's MaxSwitchAttempts; a try is action menu to action menu with 0x02024A6A off the battler's slot.
         private const int MaxSwitchTries = 3;
 
-        // The two halves of BattleCursorToRun, each sent alone to a cursor the other already moved; a test pins them.
+        // The two halves of BattleCursorToRun, each a checked step toward RUN when the macro left the cursor short.
         internal const string Right = "H.Right.2";
         internal const string Down = "H.Down.2";
 
@@ -242,9 +242,9 @@ namespace ShinyBotHunter.Games.Rs
                     {
                         int? window = s.TextPrinter;
                         string scene = s.Screen == GameScreen.Evolution ? $" in the evolution scene of slot {s.PartyMonIndex} at data[0] {s.Prompt}" : "";
-                        presses += await GameStateWait.PressAsync(bot, Macro("BattleAdvance"), ct);
-                        GameSnapshot advanced = await GameStateWait.UntilAsync(reader, $"the battle window to leave {window}",
-                            x => x.TextPrinter != window, stale, logger, ct);
+                        (GameSnapshot advanced, int advance) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleAdvance"),
+                            $"the battle window to leave {window}", x => x.TextPrinter != window, stale, logger, ct);
+                        presses += advance;
                         logger.LogInformation("[RsBattle] BattleAdvance{Scene} at window {Window}, {Ms} ms: {Advanced}", scene, window, since.ElapsedMilliseconds, advanced);
                         continue;
                     }
@@ -378,26 +378,22 @@ namespace ShinyBotHunter.Games.Rs
                     if (s.Prompt != RunCursor)
                     {
                         int? from = s.Prompt;
-                        presses += await GameStateWait.PressAsync(bot, Macro("BattleCursorToRun"), ct);
                         // A cursor read a frame early is not a dropped press: the missing press goes only once the
                         // cursor has stayed short of RUN for cursorWait.
-                        Stopwatch sinceCursor = Stopwatch.StartNew();
-                        s = await GameStateWait.UntilAsync(reader, "the cursor on RUN",
-                            x => x.Prompt == RunCursor || sinceCursor.Elapsed >= cursorWait, stale, logger, ct);
+                        Stopwatch? sinceCursor = null;
+                        (s, int toRun) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleCursorToRun"), "the cursor on RUN",
+                            x => x.Prompt == RunCursor || (sinceCursor ??= Stopwatch.StartNew()).Elapsed >= cursorWait, stale, logger, ct);
+                        presses += toRun;
                         if (s.Prompt != RunCursor)
                         {
                             // Off the menu nothing is pressed; the wait below stops on the snapshot.
-                            string? missing = s.Prompt switch
+                            logger.LogInformation("[RsBattle] cursor {Cursor} after BattleCursorToRun", s.Prompt?.ToString() ?? "");
+                            while (s.Screen == GameScreen.BattleMenu && s.Prompt is int cursor && cursor != RunCursor)
                             {
-                                0 => Macro("BattleCursorToRun"),
-                                1 => Down,
-                                2 => Right,
-                                _ => null,
-                            };
-                            logger.LogInformation("[RsBattle] cursor {Cursor} after BattleCursorToRun; sending {Missing}", s.Prompt?.ToString() ?? "", missing ?? "nothing");
-                            if (missing is not null)
-                            {
-                                presses += await GameStateWait.PressAsync(bot, missing, ct);
+                                (string macro, string name, int next) = MoveCursorStep(cursor, RunCursor);
+                                (s, int sent) = await GameStateWait.PressConfirmedAsync(bot, reader, macro, $"{name} on the action menu {cursor} -> {next}",
+                                    $"cursor {next}", s, x => x.Screen == GameScreen.BattleMenu && x.Prompt == next, cursorWait, stale, logger, ct);
+                                presses += sent;
                             }
                             s = await GameStateWait.UntilAsync(reader, "the cursor on RUN after the missing press", x => x.Prompt == RunCursor, stale, logger, ct);
                         }
@@ -410,10 +406,10 @@ namespace ShinyBotHunter.Games.Rs
                     {
                         runTriesBefore = (await bot.ReadChainBlocksAsync([new(addresses.RunTries, [], 1)], ct: ct))[0].Bytes[0];
                     }
-                    presses += await GameStateWait.PressAsync(bot, Macro("BattleConfirm"), ct);
+                    (GameSnapshot left, int confirm) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleConfirm"),
+                        "the screen to leave the action menu", x => x.Screen != GameScreen.BattleMenu, stale, logger, ct);
+                    presses += confirm;
                     runPresses++;
-                    GameSnapshot left = await GameStateWait.UntilAsync(reader, "the screen to leave the action menu",
-                        x => x.Screen != GameScreen.BattleMenu, stale, logger, ct);
                     logger.LogInformation("[RsBattle] BattleConfirm on RUN (try {Try}), {Ms} ms: {Left}", runPresses, since.ElapsedMilliseconds, left);
                 }
             }
