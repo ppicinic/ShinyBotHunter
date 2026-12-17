@@ -25,23 +25,18 @@ namespace ShinyBotHunter.Games.Hgss
             return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
         }
 
-        public async Task SoftResetAsync(string macro, CancellationToken ct)
-        {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
-            await bot.WaitForMacroAsync(ct);
-        }
-
-        public async Task<string?> ContinueFromIntroAsync(string macro, ILogger logger, CancellationToken ct)
-        {
-            if (await HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+        public Task<string?> SoftResetAsync(string macro, Func<Task>? beforeIntro, CancellationToken ct)
+            => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), async () =>
             {
-                return introStop;
-            }
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
-            return null;
-        }
+                if (beforeIntro is not null)
+                {
+                    await beforeIntro();
+                }
+                return await HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct);
+            }, ct);
+
+        public Task ContinueAsync(string macro, ILogger logger, CancellationToken ct)
+            => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), () => Overworld.WaitForReadyAsync(bot.State, logger, ct), ct);
 
         private const int BattlePokemonBlockSize = 108;
 

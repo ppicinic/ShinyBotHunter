@@ -149,23 +149,18 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task<uint> GetEggAsync(ushort[] password, CancellationToken ct)
         {
-            Func<string, Task> press = async macro =>
-            {
-                bot.RunMacroString(macro);
-                await bot.WaitForMacroAsync(ct);
-            };
-            await GameStateWait.PressUntilAsync(bot.State, () => press(StartScriptMacro), "Primo's script to start",
+            await GameStateWait.PressUntilAsync(bot, bot.State, StartScriptMacro, "Primo's script to start",
                 s => s.Screen == GameScreen.FieldTask && s.Script == addresses.PrimoScript, ScriptPressConfirm, ScriptPressAttempts, ct,
                 dropped: s => s.Screen == GameScreen.FieldFree);
 
-            await PromptAsync(1, "Primo's script", password, press, ct);
-            ushort[] vars = await PromptAsync(2, "Primo's script after prompt 1", password, press, ct);
+            await PromptAsync(1, "Primo's script", password, ct);
+            ushort[] vars = await PromptAsync(2, "Primo's script after prompt 1", password, ct);
             string? refusal = Refusal(vars[ResultVar], config.Egg);
             if (refusal is not null)
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
             logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, "Primo's script after the egg", ScriptStale, logger, ct);
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "Primo's script after the egg", ScriptStale, logger, ct);
 
             PokemonState party = await reader.GetPartyState(bot);
             for (int i = 0; i < party.PartySize; i++)
@@ -179,15 +174,15 @@ namespace ShinyBotHunter.Games.Hgss
             throw new InvalidOperationException($"No species {config.EggSpecies} egg in the party after Primo's script; the party holds species {species}.");
         }
 
-        private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, Func<string, Task> press, CancellationToken ct)
+        private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, CancellationToken ct)
         {
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
             await WaitForEasyChatAsync(ct);
             int first = 2 * (prompt - 1);
             await easyChat.EnterAsync(0, password[first], ct);
             await easyChat.EnterAsync(1, password[first + 1], ct);
             await easyChat.ConfirmAsync(ct);
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot.State, addresses, press, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
             logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);
@@ -215,11 +210,11 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task SoftResetAsync(CancellationToken ct)
         {
-            await session.SoftResetAsync(config.SoftResetMacro, ct);
-            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
+            if (await session.SoftResetAsync(config.SoftResetMacro, null, ct) is { } introStop)
             {
                 throw new InvalidOperationException(introStop);
             }
+            await session.ContinueAsync(config.ContinueMacro, logger, ct);
 
             string? where = await WrongPlaceAsync(bot.Overworld, location, ct);
             if (where is not null)

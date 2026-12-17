@@ -52,11 +52,7 @@ namespace ShinyBotHunter.Tests
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
         private static Task PressThrough(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.PressThroughScriptAsync(reader, Table, macro =>
-            {
-                presses.Add(macro);
-                return Task.CompletedTask;
-            }, "the script", Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the script", Stale, NullLogger.Instance, CancellationToken.None);
 
         // The Pokerus heal trace (pointer-discovery.md): the last three boxes are the closing and Pokerus boxes.
         [Fact]
@@ -240,11 +236,7 @@ namespace ShinyBotHunter.Tests
         ];
 
         private static Task<GameSnapshot> PressThroughHeadbutt(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.PressThroughScriptAsync(reader, Table, macro =>
-            {
-                presses.Add(macro);
-                return Task.CompletedTask;
-            }, "the headbutt script", Stale, NullLogger.Instance, CancellationToken.None, HgssHeadbuttEncounterEvent.LeftTheScript);
+            => HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the headbutt script", Stale, NullLogger.Instance, CancellationToken.None, HgssHeadbuttEncounterEvent.LeftTheScript);
 
         [Fact]
         public async Task HeadbuttLoopEndsOnTheBattleScreen()
@@ -372,11 +364,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task CloseSign(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.CloseSignAsync(reader, Table, macro =>
-            {
-                presses.Add(macro);
-                return Task.CompletedTask;
-            }, Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssNavigatorEvent.CloseSignAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task BoardIsClosedWithOneBAtTheWaitNative()
@@ -463,11 +451,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task WaitForGatehouse(HgssOverworldReader overworld, List<string> presses)
-            => HgssNavigatorEvent.WaitForWarpAsync(new ScriptedReader(Free), overworld, macro =>
-            {
-                presses.Add(macro);
-                return Task.CompletedTask;
-            }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssNavigatorEvent.WaitForWarpAsync(new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = overworld, Pressed = presses.Add }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task DoorWaitNamesTheNextNodesMap()

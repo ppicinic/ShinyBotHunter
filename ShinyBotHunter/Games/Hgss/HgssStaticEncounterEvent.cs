@@ -229,11 +229,6 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
             }
-            Func<string, Task> press = async macro =>
-            {
-                bot.RunMacroString(macro);
-                await bot.WaitForMacroAsync(ct);
-            };
             logger.LogInformation("[Static] {Name}: species {Species}, circle ({SpotX}, {SpotY}) on map {Map}; " +
                 "walk to the anchor: {AnchorWalk}; from the anchor facing {Facing}: {CircleWalk}",
                 location.Name, encounter.Species, encounter.Spot[0], encounter.Spot[1], location.Anchor.Map, anchorWalk, location.Facing.ToString().ToLowerInvariant(), circleWalk);
@@ -254,22 +249,22 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         return Stop(state, bot, walkStop, logger);
                     }
-                    if (await PromptAsync(bot.State, addresses, press, ScriptStale, MenuStale, logger, ct) is { } promptStop)
+                    if (await PromptAsync(bot, addresses, ScriptStale, MenuStale, logger, ct) is { } promptStop)
                     {
                         return Stop(state, bot, promptStop, logger);
                     }
-                    if (await CutsceneAsync(bot.State, bot, addresses, press, cutsceneStale, MenuStale, logger, ct) is { } cutsceneStop)
+                    if (await CutsceneAsync(bot, bot, addresses, cutsceneStale, MenuStale, logger, ct) is { } cutsceneStop)
                     {
                         return Stop(state, bot, cutsceneStop, logger);
                     }
                     Stopwatch after = Stopwatch.StartNew();
-                    if (await StartMenuAsync(bot.State, addresses, press, "the scripts after the hand-over", ScriptStale, MenuStale, logger, ct) is { } menuStop)
+                    if (await StartMenuAsync(bot, addresses, "the scripts after the hand-over", ScriptStale, MenuStale, logger, ct) is { } menuStop)
                     {
                         return Stop(state, bot, menuStop, logger);
                     }
                     logger.LogInformation("[Static] after the hand-over {Ms} ms, field free on map {Map}", after.ElapsedMilliseconds, await bot.Overworld.GetMapIdAsync(ct));
 
-                    var (mon, summaryStop) = await SummaryAsync(bot.State, addresses, press, location, encounter, readParty, MenuStale, logger, ct);
+                    var (mon, summaryStop) = await SummaryAsync(bot, addresses, location, encounter, readParty, MenuStale, logger, ct);
                     if (summaryStop is not null)
                     {
                         return Stop(state, bot, summaryStop, logger);
@@ -290,7 +285,7 @@ namespace ShinyBotHunter.Games.Hgss
                         // Written here and read by the Resume task, which starts only once this teardown has
                         // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         state.TargetPokemon = persist;
-                        await FinishAsync(bot, addresses, press, persist, alert, MenuStale, logger, ct);
+                        await FinishAsync(bot, addresses, persist, alert, MenuStale, logger, ct);
                         return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
                     }
                     if (await ResetAsync(bot, session, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
@@ -358,17 +353,17 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Nothing is pressed at the menu, since until is checked first; the presser's only press is A at a text arrow,
         // confirmed by the printer leaving it. A dropped Yes hold is not repeated: the stale stop names the menu.
-        internal static async Task<string?> PromptAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
+        internal static async Task<string?> PromptAsync(IBot bot, HgssPointerService addresses,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the circle script", scriptStale, logger, ct,
+            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
                 return DidNotRespond;
             }
-            await press(GameStateWait.MenuWait + HoldA);
-            await GameStateWait.UntilAsync(game, "the circle menu to take the Yes", s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, GameStateWait.MenuWait + HoldA, "the circle menu to take the Yes",
+                s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
             logger.LogInformation("[Static] Yes");
             return null;
         }
@@ -385,11 +380,11 @@ namespace ShinyBotHunter.Games.Hgss
 
         // About 127 s of the cutscene shows no native and gets no press; it is a stall only if the whole snapshot
         // stays the same for cutsceneStale. The presser presses only A at the printer's arrow; the No is not repeated.
-        internal static async Task<string?> CutsceneAsync(IGameStateReader game, IMemoryClient memory, HgssPointerService addresses, Func<string, Task> press,
+        internal static async Task<string?> CutsceneAsync(IBot bot, IMemoryClient memory, HgssPointerService addresses,
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
+            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -397,22 +392,21 @@ namespace ShinyBotHunter.Games.Hgss
                 return $"At the nickname question the party holds {count}, not 2.";
             }
             logger.LogInformation("[Static] cutscene {Ms} ms (Yes to party count 2)", cutscene.ElapsedMilliseconds);
-            await press(GameStateWait.MenuWait + HoldB);
-            await GameStateWait.UntilAsync(game, "the nickname menu to take the No", s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, GameStateWait.MenuWait + HoldB, "the nickname menu to take the No",
+                s => s.Native != addresses.MenuChoiceNative, menuStale, logger, ct);
             logger.LogInformation("[Static] No to the nickname");
             return null;
         }
 
         // X is confirmed by the start menu's idle state (3), the only one that takes input. A free field also
         // occurs between a scene's scripts: a script after X means X opened nothing, and X is gated again.
-        internal static async Task<string?> StartMenuAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press, string scene,
+        internal static async Task<string?> StartMenuAsync(IBot bot, HgssPointerService addresses, string scene,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await HgssNavigatorEvent.PressThroughScriptAsync(game, addresses, press, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
-                await press("H.X.6");
-                GameSnapshot after = await GameStateWait.UntilAsync(game, "the start menu after X",
+                await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
+                (GameSnapshot after, _) = await GameStateWait.PressThenUntilAsync(bot, bot.State, "H.X.6", "the start menu after X",
                     s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);
                 if (after.Script is null)
                 {
@@ -425,20 +419,17 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Each press is sent once, gated on the state the one before confirmed; the summary is told apart by its init
         // function, drawn at state 2. Slot 2 is read only once the summary is on screen, as a player would see it.
-        internal static async Task<(PokemonData? Mon, string? Stop)> SummaryAsync(IGameStateReader game, HgssPointerService addresses, Func<string, Task> press,
+        internal static async Task<(PokemonData? Mon, string? Stop)> SummaryAsync(IBot bot, HgssPointerService addresses,
             StaticLocation location, StaticEncounterConfig.Entry encounter, Func<Task<PokemonState>> readParty, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Stopwatch route = Stopwatch.StartNew();
-            await press(Touch(encounter.PokemonTouch));
-            await GameStateWait.UntilAsync(game, "the party list after POKéMON",
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, Touch(encounter.PokemonTouch), "the party list after POKéMON",
                 s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, logger, ct);
 
-            await press(Touch(encounter.SlotTouch));
-            await GameStateWait.UntilAsync(game, "slot 2's context menu",
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, Touch(encounter.SlotTouch), "slot 2's context menu",
                 s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == 1, stale, logger, ct);
 
-            await press(Touch(encounter.SummaryTouch));
-            await GameStateWait.UntilAsync(game, "slot 2's summary after SUMMARY",
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, Touch(encounter.SummaryTouch), "slot 2's summary after SUMMARY",
                 s => s.Screen == GameScreen.OtherApp && s.AppInit == addresses.SummaryInit && s.AppState == addresses.SummaryShown, stale, logger, ct);
             logger.LogInformation("[Static] summary on screen {Ms} ms", route.ElapsedMilliseconds);
 
@@ -458,13 +449,12 @@ namespace ShinyBotHunter.Games.Hgss
             (short X, short Y, Direction Facing) start, Func<Task<string?>> checks, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             Stopwatch reset = Stopwatch.StartNew();
-            await session.SoftResetAsync(config.SoftResetMacro, ct);
-            await GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
-                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == session.Addresses.SummaryInit), stale, logger, ct);
-            if (await session.ContinueFromIntroAsync(config.ContinueMacro, logger, ct) is { } introStop)
+            if (await session.SoftResetAsync(config.SoftResetMacro, () => GameStateWait.UntilAsync(bot.State, "the soft reset to leave the summary",
+                s => !(s.Screen == GameScreen.OtherApp && s.AppInit == session.Addresses.SummaryInit), stale, logger, ct), ct) is { } introStop)
             {
                 return introStop;
             }
+            await session.ContinueAsync(config.ContinueMacro, logger, ct);
             logger.LogInformation("[Static] reset {Ms} ms to the free field", reset.ElapsedMilliseconds);
 
             if (await checks() is { } refusal)
@@ -483,19 +473,16 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Three Bs to the free field the save starts from, each confirmed before the next; B at the party list
         // returns to the start menu it was opened from, not the field.
-        internal static async Task FinishAsync(IBot bot, HgssPointerService addresses, Func<string, Task> press, PersistPokemonData persist,
+        internal static async Task FinishAsync(IBot bot, HgssPointerService addresses, PersistPokemonData persist,
             Func<PersistPokemonData, Task> alert, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
             await alert(persist);
 
-            await press(GameStateWait.MenuWait + "H.B.6");
-            await GameStateWait.UntilAsync(bot.State, "the party list after B from the summary",
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, GameStateWait.MenuWait + "H.B.6", "the party list after B from the summary",
                 s => s.AppInit == addresses.PartyMenuInit && s.AppState == addresses.PartyMenuList, stale, logger, ct);
-            await press(GameStateWait.MenuWait + "H.B.6");
-            await GameStateWait.UntilAsync(bot.State, "the start menu after B from the party list",
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, GameStateWait.MenuWait + "H.B.6", "the start menu after B from the party list",
                 s => s.Screen == GameScreen.FieldTask && s.Script is null && s.TaskFunction == addresses.StartMenuTask && s.StartMenuState == addresses.StartMenuIdle, stale, logger, ct);
-            await press(GameStateWait.MenuWait + "H.B.6");
-            await GameStateWait.UntilAsync(bot.State, "the field free after B from the start menu", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
+            await GameStateWait.PressThenUntilAsync(bot, bot.State, GameStateWait.MenuWait + "H.B.6", "the field free after B from the start menu", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
         }
 
         // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
