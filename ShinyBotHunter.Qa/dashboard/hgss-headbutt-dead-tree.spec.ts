@@ -3,11 +3,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, rest, runDir, runMacro, settings, sha256, shotAll,
+  backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readU32, runDir, runMacro, settings, sha256, shotAll,
   startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
 import {
-  builtFromTile, CRASHED, encounterRows, headbuttMilestone, parseFr11, X_ADDR, Y_ADDR
+  builtFromTile, encounterRows, headbuttMilestone, X_ADDR, Y_ADDR
 } from './headbutt'
 
 const ROM = 'HG-Headbutt'
@@ -15,11 +15,10 @@ const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
 const START = '(425,464,Down)'
 // One step left, then Down: the player faces the tree at (425, 465), which gives no Pokémon for this trainer ID.
 const DEAD_TREE = `M.Left.425.${X_ADDR};W.8;H.Down.3;W.10`
-// The FR-8 park line. "Pok.{1,2}mon": backend.log is the redirected console, whose code page can split the é.
-const NO_POKEMON = /\[Headbutt\] The tree in front of you gave no Pok.{1,2}mon\. It may give none for your trainer ID, or a Repel is active\./
-const TEN_MINUTES = 10 * 60 * 1000
+// The tree is not one of the location's trees and no tree is chosen, so the Start is refused (#688 E-13).
+const NO_TREE_FACED = `no tree is chosen for ${ROM} and the bot is not facing one of its trees; choose a tree in the Milestone Editor or stand facing one.`
 
-test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, the event parks in Waiting, cancel', async () => {
+test('HGSS Headbutt facing a tree with no Pokémon: the Start is refused with nothing pressed, cancel', async () => {
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
@@ -54,7 +53,6 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     await launch.getByRole('button', { name: 'Start', exact: true }).click()
     const card = admin.getByTestId('emulator-card-0')
     const wildPicker = card.getByRole('button', { name: 'Wild Encounter', exact: true })
-    const resume = card.getByText('Resume', { exact: true })
     await expect(wildPicker).toBeVisible({ timeout: 5 * 60 * 1000 })
     // The card appears before the Continue macro has run; the form's button reads "Starting..." until the launch request returns.
     await expect(launch.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 5 * 60 * 1000 })
@@ -85,47 +83,19 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     // The last element is the empty string after the final newline; the first line after the click replaces it.
     const from = backendLog().length - 1
     await card.getByRole('button', { name: 'Run', exact: true }).click()
-    step(`Wild Encounter started at ${runStart}: ${milestone}, ShinyTarget, Headbutt`)
-    await shotAll('02-running', pages)
-    await expect(wildPicker).toHaveCount(0, { timeout: 30_000 })
+    step(`Run clicked at ${runStart}: ${milestone}, ShinyTarget, Headbutt`)
 
-    // 8. The park (FR-8), or a crash.
-    const ended = async (): Promise<boolean> => backendLines(CRASHED, from).length > 0 || (await resume.isVisible())
-    try {
-      await expect.poll(ended, { timeout: TEN_MINUTES, intervals: [2000] }).toBe(true)
-    } catch (e) {
-      for (const line of backendLines(/\[Headbutt\]|\[Orchestrator\] State:/, from).slice(-30)) step(`backend: ${line}`)
-      await shotAll('03-stuck', pages)
-      throw e
-    }
-    await shotAll('03-parked', pages)
-    for (const line of backendLines(/\[Headbutt\]|\[Orchestrator\] Start tile captured:/, from)) step(`backend: ${line}`)
+    // 8. The Start is refused in the card's red box, with nothing pressed: no cycle, no start tile, the player where it stood.
+    const refusal = card.locator('div[class~="bg-red-900/20"]')
+    await expect(refusal).toContainText(NO_TREE_FACED, { timeout: 30_000 })
+    step(`refused: "${(await refusal.innerText()).trim()}"`)
+    await shotAll('02-refused', pages)
+    expect(backendLines(/\[Headbutt\] start=|\[Orchestrator\] Start tile captured:/, from), 'a cycle or start tile after the refusal').toEqual([])
+    expect(await builtFromTile(), 'the player moved after the refusal').toBe(START)
+    expect(backendLines(/crashed/, from), 'a crash after the Start').toEqual([])
+    await expect(wildPicker, 'the card after the refusal').toBeVisible({ timeout: 60_000 })
 
-    // 9. The asserts while parked: one cycle with no battle, the park line, the player back at the start, Waiting.
-    const fr11 = backendLines(/\[Headbutt\] start=/, from)
-    expect(fr11.length, 'not exactly one FR-11 line').toBe(1)
-    expect(parseFr11(fr11[0])?.end, 'the cycle did not end with nothing').toBe('nothing')
-    expect(backendLines(NO_POKEMON, from).length, 'not exactly one "gave no Pokémon" line').toBe(1)
-    const captured = backendLines(/\[Orchestrator\] Start tile captured:/, from)
-    expect(captured.length, 'no start tile captured').toBeGreaterThan(0)
-    expect(captured[0], 'the captured start is not the dead tree tile').toContain('(425,464)')
-    const parkedTile = await builtFromTile()
-    step(`tile at the park ${parkedTile}`)
-    expect(parkedTile, 'the player was not put back before the park').toBe(START)
-    expect(await resume.isVisible(), 'no Resume on the card').toBe(true)
-    const state = (await rest('GET', 'bot/getDashboardState')).json
-    step(`dashboard state: ${JSON.stringify(state)}`)
-    expect(state['0']?.eventState, 'the event is not in Waiting').toBe('Waiting')
-    expect(backendLines(/Exception|crashed/, from), 'an exception or crash after the Start').toEqual([])
-
-    // 10. First cancel clears the event; the position stays and is idle again.
-    await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await card.getByRole('button', { name: 'Yes', exact: true }).click()
-    await expect(wildPicker).toBeVisible({ timeout: 60_000 })
-    step('event cancelled')
-    await shotAll('04-event-cancelled', pages)
-
-    // 11. Second cancel removes the bot and closes the emulator.
+    // 9. Cancel removes the bot and closes the emulator.
     await card.getByRole('button', { name: 'Cancel', exact: true }).click()
     await card.getByRole('button', { name: 'Yes', exact: true }).click()
     await expect(card).toHaveCount(0, { timeout: 60_000 })
@@ -134,11 +104,11 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     step('bot cancelled; no EmuHawk running')
     await shotAll('05-bot-cancelled', pages)
 
-    // 12. Nothing was saved in game.
+    // 10. Nothing was saved in game.
     expect(fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
     step(`SaveRAM equals .bak (sha256 ${sha256(SAVE)})`)
 
-    // 13. Closing Electron finalises the videos.
+    // 11. Closing Electron finalises the videos.
     const video = admin.video()
     expect(video, 'no video for the Admin window').not.toBeNull()
     await app.close()
@@ -146,12 +116,12 @@ test('HGSS Headbutt on a tree with no Pokémon: one cycle, the player put back, 
     await video!.saveAs(path.join(runDir, 'admin.webm'))
     step('admin.webm saved')
 
-    // 14. The documented shutdown, then no row: the tree gave no battle.
+    // 12. The documented shutdown, then no row.
     const exitCode = await stopBackend(backend)
     expect(exitCode, 'backend did not exit within 60 s of "end"').not.toBeNull()
     backend = null
     step(`backend exited with ${exitCode}`)
-    expect(encounterRows(pg, ROM, milestone, runStart).length, 'a row from a tree with no Pokémon').toBe(0)
+    expect(encounterRows(pg, ROM, milestone, runStart).length, 'a row after a refused Start').toBe(0)
   } finally {
     // Failure path: leave nothing running. A forced kill does not flush SaveRAM.
     await stopRecorder()

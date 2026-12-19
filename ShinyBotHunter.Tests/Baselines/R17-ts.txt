@@ -34,7 +34,7 @@ egg-pid.ts 18
 headbutt.ts 21
 hgss-headbutt-anchor.spec.ts 45
 hgss-headbutt-cutin.spec.ts 21
-hgss-headbutt-dead-tree.spec.ts 21
+hgss-headbutt-dead-tree.spec.ts 19
 hgss-headbutt-greyed.spec.ts 19
 hgss-headbutt-shiny.spec.ts 27
 hgss-headbutt-sideways.spec.ts 21
