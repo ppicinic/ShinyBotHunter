@@ -159,8 +159,11 @@ const MONS: [string, boolean][] = [
   ['wailord', false]
 ]
 const encounter = ([formCode, shiny]: [string, boolean], i: number): object => ({
-  pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
-  shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  number: i + 1,
+  pokemon: {
+    pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
+    shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  }
 })
 // In MONS order; Recent lists them newest first.
 const FILES = [
@@ -246,7 +249,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
         response: {
           allPokemonCounts: { encounters: 0, shinyEncounters: 0, shiniesCaught: 0 },
           pokemonEncounters: {}, phaseEncounters: {}, caughtPokemons: [],
-          latestEncounters: MONS.slice(0, n).map(encounter).reverse(), gameSpecificResponse: {}
+          latestEncounters: MONS.slice(0, n).map(encounter).reverse(), gameSpecificResponse: {}, game: 'HGSS'
         },
         game: '',
         phase: ''
