@@ -23,10 +23,10 @@ Review in three passes, in this order. Label every finding with its pass and a s
 - an interface, base class, factory or generic with one implementation or one call site;
 - a type named with Manager, Helper, Base, Abstract, Provider, Strategy, Engine, Core, Common or Utils that the PR does not justify;
 - a guard, null check, validation branch or retry for an input or state this app cannot produce (name the impossible case);
-- a new package, config key or folder not in the Added section;
+- a new config key or folder not in the Added section;
 - test scaffolding: base classes, builders, fixture frameworks, a mock per interface;
 - configuration for a value that never changes;
-- catch blocks that hide errors, or `Console.WriteLine` where the error should surface;
+- a catch that hides the error where no check looks: a typed C# catch, any TypeScript catch, anything in `ApiHawk/`;
 - dead or commented-out code left behind.
 
 Also check: the Added section matches the diff; shared mutable state has its protection stated in a comment at the declaration; no file outside the task's list was touched; docs under `docs/` that the change makes wrong are updated or listed.
