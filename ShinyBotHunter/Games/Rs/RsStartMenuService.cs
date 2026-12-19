@@ -76,12 +76,11 @@ namespace ShinyBotHunter.Games.Rs
             return string.Join(";", parts);
         }
 
-        public async Task SaveViaStartMenuAsync(IBot bot, RsPointerService pointers, int saveMenuActionId, string saveConfirmMacro, int menuWaitTimeoutMs, int pollIntervalMs, CancellationToken cancellationToken)
+        public async Task<T> SaveViaStartMenuAsync<T>(IBot bot, RsPointerService pointers, int saveMenuActionId, string saveConfirmMacro, int menuWaitTimeoutMs, int pollIntervalMs,
+            Func<Task<T>> saved, CancellationToken cancellationToken)
         {
-            bot.RunMacroString("T.Start");
-            await bot.WaitForMacroAsync(cancellationToken);
-
-            MenuState menu = await WaitForStartMenuAsync(bot, pointers, menuWaitTimeoutMs, pollIntervalMs, cancellationToken);
+            MenuState menu = await GameStateWait.PressThenAsync(bot, "T.Start",
+                () => WaitForStartMenuAsync(bot, pointers, menuWaitTimeoutMs, pollIntervalMs, cancellationToken), cancellationToken);
             int target = menu.IndexOf(saveMenuActionId);
             // This call only validates, with its diagnostic message; the cursor then moves one verified step at a time.
             RsStartMenuService.StepsTo(menu, saveMenuActionId);
@@ -89,8 +88,7 @@ namespace ShinyBotHunter.Games.Rs
 
             await MoveCursorToAsync(bot, pointers, target, cancellationToken);
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, saveConfirmMacro));
-            await bot.WaitForMacroAsync(cancellationToken);
+            return await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, saveConfirmMacro), saved, cancellationToken);
         }
 
         // Each press is checked on the cursor before the next, so a swallowed press costs a retry instead of selecting
@@ -98,22 +96,21 @@ namespace ShinyBotHunter.Games.Rs
         private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target, CancellationToken cancellationToken)
         {
             const int MaxPresses = 24;
+            MenuState menu = await ReadAsync(bot, pointers);
             for (int presses = 0; presses < MaxPresses; presses++)
             {
-                MenuState menu = await ReadAsync(bot, pointers);
                 if (menu.CursorPos == target)
                 {
                     return;
                 }
 
-                bot.RunMacroString(menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15");
-                await bot.WaitForMacroAsync(cancellationToken);
+                menu = await GameStateWait.PressThenAsync(bot, menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15",
+                    () => ReadAsync(bot, pointers), cancellationToken);
             }
 
-            MenuState final = await ReadAsync(bot, pointers);
             throw new InvalidOperationException(
                 $"Start-menu cursor would not settle on position {target} after {MaxPresses} presses " +
-                $"({final.Describe()}). Refusing to press A on whatever is highlighted.");
+                $"({menu.Describe()}). Refusing to press A on whatever is highlighted.");
         }
 
         // Polls, not a fixed wait: read before it is populated, the menu looks identical to one without SAVE.

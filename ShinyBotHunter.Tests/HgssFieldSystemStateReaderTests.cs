@@ -116,6 +116,24 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new GameSnapshot(GameScreen.FieldFree, null, null, null, null), snapshot);
         }
 
+        [Theory]
+        [InlineData(0u, (ushort)0x8000, (ushort)0x8000, true, "free, fractions 0x8000 0x8000")]
+        [InlineData(0u, (ushort)0x8000, (ushort)0x4000, false, "free, fractions 0x8000 0x4000")]
+        [InlineData(0u, (ushort)0x4000, (ushort)0x8000, false, "free, fractions 0x4000 0x8000")]
+        [InlineData(0u, (ushort)0x0000, (ushort)0x8000, false, "free, fractions 0x0000 0x8000")]
+        [InlineData(0x020551B9u, (ushort)0x8000, (ushort)0x8000, false, "not free, fractions 0x8000 0x8000")]
+        public async Task StepEndIsTheFreeFieldWithBothFractionsAtTheCentre(uint taskFunction, ushort fx, ushort fy, bool ended, string seen)
+        {
+            FakeMemoryClient memory = taskFunction == 0 ? Memory() : Memory(taskman: Taskman, taskFunction: taskFunction);
+            memory.Place(Table.TrainerX, BitConverter.GetBytes(474u << 16 | fx));
+            memory.Place(Table.TrainerY, BitConverter.GetBytes(294u << 16 | fy));
+
+            (bool Ended, string Seen) step = await new HgssFieldSystemStateReader(memory, Table).ReadStepEndAsync(CancellationToken.None);
+
+            Assert.Equal((ended, seen), step);
+            Assert.Equal(3, Assert.Single(memory.ChainReads).Blocks.Count);
+        }
+
         [Fact]
         public async Task FieldTask()
         {

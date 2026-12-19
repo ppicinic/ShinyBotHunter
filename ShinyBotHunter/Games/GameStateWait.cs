@@ -69,12 +69,16 @@ namespace ShinyBotHunter.Games
         public const string MenuWait = "W.5;";
 
         public static async Task<(bool Matched, T Last)> TryPressUntilAsync<T>(
-            Func<Task<T>> read, Func<Task> press, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct)
+            Func<Task<T>> read, Func<Task> press, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct,
+            Func<T, bool>? dropped = null)
         {
             T last = default!;
             for (int attempt = 0; attempt < attempts; attempt++)
             {
-                await press();
+                if (attempt == 0 || dropped is null || dropped(last))
+                {
+                    await press();
+                }
                 Stopwatch sincePress = Stopwatch.StartNew();
                 while (true)
                 {
@@ -95,9 +99,9 @@ namespace ShinyBotHunter.Games
 
         public static async Task<GameSnapshot> PressUntilAsync(
             IGameStateReader reader, Func<Task> press, string waitingFor, Func<GameSnapshot, bool> expect,
-            TimeSpan confirm, int attempts, CancellationToken ct)
+            TimeSpan confirm, int attempts, CancellationToken ct, Func<GameSnapshot, bool>? dropped = null)
         {
-            var (matched, last) = await TryPressUntilAsync(() => reader.ReadAsync(ct), press, expect, confirm, attempts, ct);
+            var (matched, last) = await TryPressUntilAsync(() => reader.ReadAsync(ct), press, expect, confirm, attempts, ct, dropped);
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
         }
 
@@ -126,11 +130,82 @@ namespace ShinyBotHunter.Games
             return (s, presses);
         }
 
-        internal static async Task<int> PressAsync(IBot bot, string macro, CancellationToken ct)
+        internal static async Task<(GameSnapshot Last, int Presses)> PressThenUntilAsync(IBot bot, IGameStateReader reader, string macro,
+            string waitingFor, Func<GameSnapshot, bool> until, TimeSpan stale, ILogger logger, CancellationToken ct)
+        {
+            int presses = await PressAsync(bot, macro, ct);
+            return (await UntilAsync(reader, waitingFor, until, stale, logger, ct), presses);
+        }
+
+        internal static async Task<(bool Matched, T Last, int Presses)> TryPressUntilAsync<T>(IBot bot, string macro,
+            Func<Task<T>> read, Func<T, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct,
+            Func<T, bool>? dropped = null, Func<Task>? ready = null)
+        {
+            int presses = 0;
+            var (matched, last) = await TryPressUntilAsync(read, async () =>
+            {
+                if (ready is not null)
+                {
+                    await ready();
+                }
+                presses++;
+                await SendAsync(bot, macro, ct);
+            }, expect, confirm, attempts, ct, dropped);
+            return (matched, last, presses);
+        }
+
+        internal static async Task<(GameSnapshot Last, int Presses)> PressUntilAsync(IBot bot, IGameStateReader reader, string macro,
+            string waitingFor, Func<GameSnapshot, bool> expect, TimeSpan confirm, int attempts, CancellationToken ct,
+            Func<GameSnapshot, bool>? dropped = null)
+        {
+            var (matched, last, presses) = await TryPressUntilAsync(bot, macro, () => reader.ReadAsync(ct), expect, confirm, attempts, ct, dropped);
+            return matched ? (last, presses) : throw new GameStateTimeoutException(waitingFor, last);
+        }
+
+        internal static async Task PressThenAsync(IBot bot, string macro, Func<Task> check, CancellationToken ct = default)
+        {
+            await SendAsync(bot, macro, ct);
+            await check();
+        }
+
+        internal static async Task<T> PressThenAsync<T>(IBot bot, string macro, Func<Task<T>> check, CancellationToken ct = default)
+        {
+            await SendAsync(bot, macro, ct);
+            return await check();
+        }
+
+        internal static Task<T> WalkAsync<T>(IBot bot, string macro, Func<Task, Task<T>> race, CancellationToken ct = default) =>
+            race(SendAsync(bot, macro, ct));
+
+        internal static Task<T> SeekAsync<T>(IBot bot, string macro, Func<Task<T>> until) => RepeatAsync(bot, macro, until);
+
+        internal static Task<T> RepeatUntilAsync<T>(IBot bot, string macro, Func<Task<T>> until) => RepeatAsync(bot, macro, until);
+
+        internal static Task RunStableMacroAsync(IBot bot, string macro, CancellationToken ct = default) => SendAsync(bot, macro, ct);
+
+        private static async Task<T> RepeatAsync<T>(IBot bot, string macro, Func<Task<T>> until)
+        {
+            bot.RunRepeatMacro(macro);
+            try
+            {
+                return await until();
+            }
+            finally
+            {
+                bot.ClearMacro();
+            }
+        }
+
+        private static async Task<int> PressAsync(IBot bot, string macro, CancellationToken ct)
+        {
+            await SendAsync(bot, macro, ct);
+            return macro.Split(';').Length;
+        }
+
+        private static Task SendAsync(IBot bot, string macro, CancellationToken ct)
         {
             bot.RunMacroString(macro);
-            await bot.WaitForMacroAsync(ct);
-            return macro.Split(';').Length;
+            return bot.WaitForMacroAsync(ct);
         }
     }
 

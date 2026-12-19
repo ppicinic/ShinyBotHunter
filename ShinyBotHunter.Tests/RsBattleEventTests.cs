@@ -431,7 +431,6 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(1, "Down")]
         [InlineData(2, "Right")]
-        [InlineData(0, "ToRun")]
         public async Task CursorShortOfRunGetsTheMissingPressAlone(int cursor, string missing)
         {
             Battle battle = Start(new PressedReader(
@@ -446,6 +445,71 @@ namespace ShinyBotHunter.Tests
 
             Assert.Null(stop);
             Assert.Equal(["Advance", "ToRun", missing, "Confirm", "Advance"], battle.Presses);
+        }
+
+        [Fact]
+        public async Task CursorStillOnFight_RightThenDown_NeverTheMacroAgain()
+        {
+            Battle battle = Start(new PressedReader(
+                [Locked, Turn, Message()],
+                [Message(), Turn, Menu(0)],
+                [Menu(0)],
+                [Menu(0), Menu(1)],
+                [Menu(1), Menu(3)],
+                [Menu(3), Turn, Message(BattleOutcome.Fled)],
+                [Message(BattleOutcome.Fled), Turn, Free]));
+
+            string? stop = await battle.RunAsync(cursorWait: Short);
+
+            Assert.Null(stop);
+            Assert.Equal(["Advance", "ToRun", "Right", "Down", "Confirm", "Advance"], battle.Presses);
+        }
+
+        [Fact]
+        public async Task ScreenLeftTheMenuAfterToRun_NoRepairPress()
+        {
+            Battle battle = Start(new PressedReader(
+                [Locked, Turn, Message()],
+                [Message(), Turn, Menu(0)],
+                [.. Enumerable.Repeat(Turn, 10), Menu(3)],
+                [Menu(3), Turn, Message(BattleOutcome.Fled)],
+                [Message(BattleOutcome.Fled), Turn, Free]));
+
+            string? stop = await battle.RunAsync(cursorWait: Short);
+
+            Assert.Null(stop);
+            Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
+        }
+
+        [Fact]
+        public async Task BattleAdvance_Dropped_NoSecondPress_StaleStopNamesTheWindow()
+        {
+            GameSnapshot waiting = Message();
+            Battle battle = Start(new PressedReader([Locked, Turn, waiting], [waiting]));
+
+            string? stop = await battle.RunAsync(stale: Short);
+
+            Assert.Contains("the battle window to leave 8", stop);
+            Assert.Contains(waiting.ToString(), stop);
+            Assert.Equal(["Advance"], battle.Presses);
+            Assert.Equal([EventState.Waiting], battle.State.State);
+        }
+
+        [Fact]
+        public async Task ConfirmOnRun_Dropped_NoSecondPress_StaleStop()
+        {
+            Battle battle = Start(new PressedReader(
+                [Locked, Turn, Message()],
+                [Message(), Turn, Menu(0)],
+                [Menu(0), Menu(3)],
+                [Menu(3)]));
+
+            string? stop = await battle.RunAsync(stale: Short);
+
+            Assert.Contains("the screen to leave the action menu", stop);
+            Assert.Contains(Menu(3).ToString(), stop);
+            Assert.Equal(["Advance", "ToRun", "Confirm"], battle.Presses);
+            Assert.Equal([EventState.Waiting], battle.State.State);
         }
 
         [Fact]
@@ -954,6 +1018,7 @@ namespace ShinyBotHunter.Tests
         {
             "FIGHT", "move A", "direction", "box page 1", "box page 2", "Yes", "B", "Stop learning", "Down", "forget A",
             "to POKéMON", "POKéMON A", "party Down", "slot A", "SHIFT", "No at Use next", "send-out Down", "send-out slot A", "SEND OUT",
+            "RUN Down",
         };
 
         private static (GameSnapshot[][] Stages, int After, GameSnapshot Changed, Action<Battle> Setup) RepairCase(string name) => name switch
@@ -977,6 +1042,8 @@ namespace ShinyBotHunter.Tests
             "send-out Down" => (FaintFlee(1, 1, Escaped(1)), 7, Party(0, fade: 1), LeadFaints),
             "send-out slot A" => (FaintFlee(1, 1, Escaped(1)), 8, Party(1, fade: 1), LeadFaints),
             "SEND OUT" => (FaintFlee(1, 1, Escaped(1)), 9, Popup(1, fade: 1), LeadFaints),
+            "RUN Down" => ([.. FaintFlee(1, 1)[..^1], [TMenu(0, battler: 1), TMenu(1, battler: 1)], [TMenu(1, battler: 1), TMenu(3, battler: 1)], .. Escaped(1)],
+                11, Turn, LeadFaints),
             _ => throw new ArgumentException(name),
         };
 

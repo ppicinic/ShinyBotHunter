@@ -476,7 +476,7 @@ namespace ShinyBotHunter.Tests
             {
                 output.WriteLine($"  {site}");
             }
-            var presses = FilesUsing(compilation, "ICommandClient", s => s is IMethodSymbol { Name: "Tap" or "Hold" or "HoldFrames" or "RunMacroString" },
+            var presses = FilesUsing(compilation, "IBot", s => s is IMethodSymbol { Name: "RunMacroString" or "RunRepeatMacro" },
                 f => TopOf(f) is not ("Games" or "Emulators"));
             output.WriteLine($"Files outside Games/ and Emulators/ that send a raw press: {presses.Outside} ({presses.All} files in all code)");
             var addresses = FilesUsing(compilation, "IBot", s => s is IPropertySymbol { Name: "Addresses" }, f => TopOf(f) != "Games");

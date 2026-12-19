@@ -109,7 +109,7 @@ namespace ShinyBotHunter.Tests
                 new GameSnapshot(GameScreen.OtherApp, null, null, null, null));
             List<string> presses = [];
 
-            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
+            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = game, Pressed = presses.Add }, Table,
                 "Primo's script", TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, HgssPrimoEggEvent.EasyChatOpened);
 
             Assert.Equal(["T.A;W.20", "W.5;T.A;W.20"], presses);
@@ -125,7 +125,7 @@ namespace ShinyBotHunter.Tests
                 Primo(Fade), Primo(Printing, 0));
             List<string> presses = [];
 
-            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(game, Table, m => { presses.Add(m); return Task.CompletedTask; },
+            GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = game, Pressed = presses.Add }, Table,
                 "Primo's script after prompt 1", TimeSpan.FromSeconds(5), NullLogger.Instance, CancellationToken.None, HgssPrimoEggEvent.AtMessage(Table));
 
             Assert.Empty(presses);

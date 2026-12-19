@@ -25,8 +25,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             await bot.LaunchAsync();
             await Task.Delay(10000);
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(context.GameFlavor, "CreateNewSave"));
-            await bot.WaitForMacroAsync(cancellationToken);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(context.GameFlavor, "CreateNewSave"), cancellationToken);
             await bot.FlushSave();
             await bot.DisposeAsync();
         }

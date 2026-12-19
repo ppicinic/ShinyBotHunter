@@ -121,12 +121,11 @@ namespace ShinyBotHunter.Games.Dppt
             await TypeAsync(rivalName, RivalKeyboard, ct);
             await YesAsync(RivalYesNo, ct);
 
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, RivalToBedroom));
-            await bot.WaitForMacroAsync(ct);
             try
             {
-                await GameStateWait.UntilAsync(bot.State, $"free to move in the bedroom (map {Bedroom})",
-                    x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, logger, ct);
+                await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, RivalToBedroom),
+                    () => GameStateWait.UntilAsync(bot.State, $"free to move in the bedroom (map {Bedroom})",
+                        x => x.Screen == GameScreen.FieldFree && x.Tile?.Map == Bedroom, stale, logger, ct), ct);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -213,21 +212,14 @@ namespace ShinyBotHunter.Games.Dppt
 
         private async Task<Intro> MacroAsync(string macro, string what, Func<Intro, bool> end, CancellationToken ct)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
-            await bot.WaitForMacroAsync(ct);
-            return await UntilAsync($"{what} after {macro}", end, ct);
+            return await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro),
+                () => UntilAsync($"{what} after {macro}", end, ct), ct);
         }
 
         private async Task<Intro> PressAsync(string press, string what, Intro at, Func<Intro, bool> taken, CancellationToken ct)
         {
-            bool pressed = false;
-            var (matched, last) = await GameStateWait.TryPressUntilAsync(() => ReadAsync(ct), async () =>
-            {
-                if (pressed) logger.LogWarning("[NewGame] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({At}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, at);
-                pressed = true;
-                bot.RunMacroString(press);
-                await bot.WaitForMacroAsync(ct);
-            }, taken, dropWindow, 2, ct);
+            var (matched, last, presses) = await GameStateWait.TryPressUntilAsync(bot, press, () => ReadAsync(ct), taken, dropWindow, 2, ct);
+            if (presses > 1) logger.LogWarning("[NewGame] {Handle}: {What}: no change within {DropWindowMs:F0} ms ({At}); dropped, sent again.", bot.GameFileName, what, dropWindow.TotalMilliseconds, at);
             return matched ? last : throw Stop($"{what} was sent twice and its byte did not change", last);
         }
 

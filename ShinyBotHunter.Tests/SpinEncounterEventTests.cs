@@ -299,5 +299,18 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Empty(bot.Macros);
         }
+
+        [Fact]
+        public async Task HgssBattleUpBeforeTheTileReadGoesToTheBattle()
+        {
+            FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(At(GameScreen.BattleMenu)) };
+            GameState state = Encountering(10, 20);
+
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.True(found);
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+            Assert.Empty(bot.Macros);
+        }
     }
 }

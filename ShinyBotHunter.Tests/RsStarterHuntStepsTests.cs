@@ -10,7 +10,7 @@ using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {
-    // The battle wait over a FakeBot whose reads are all zero, so the starter never comes out.
+    // The battle wait over a FakeBot whose battle reads are all zero, so the starter never comes out.
     [Collection("macro-registry")]
     public class RsStarterHuntStepsTests : IDisposable
     {
@@ -34,26 +34,174 @@ namespace ShinyBotHunter.Tests
             return (new RsStarterHuntSteps(bot, entry, config, new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), NullLogger<RsStarterHuntSteps>.Instance), bot);
         }
 
+        private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(100);
+        private static readonly string Continue = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "ContinueGameWithRandom");
+        private static readonly string Treecko = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SelectStarterTreecko");
+        private static readonly string Reset = MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SoftReset");
+        private static readonly string[] AdvancedThenCleared = ["RP:" + MacroRegistry.Instance.GetMacro(GameFlavor.RS, "MashB"), "clear"];
+
+        private static ChainBlockResult[] Check(uint callback2, byte fieldLock, short x, short y, byte group, byte number) =>
+        [
+            new(ChainBlockStatus.Ok, 0, BitConverter.GetBytes(callback2)), new(ChainBlockStatus.Ok, 0, [fieldLock]),
+            new(ChainBlockStatus.Ok, 0, [.. BitConverter.GetBytes(x), .. BitConverter.GetBytes(y), group, number]),
+        ];
+
+        private static readonly ChainBlockResult[] AtTheBag = Check(0x080543C9, 0, 7, 15, 0, 16);
+        private static readonly ChainBlockResult[] InBattle = Check(0x0800F809, 1, 7, 15, 0, 16);
+        private static readonly ChainBlockResult[] OnTitle = Check(0, 1, 0, 0, 0, 0);
+
+        // Sapphire, whose check reads follow the last macro sent (numbered from 1); a soft reset lands on the intro.
+        private static (RsStarterHuntSteps Steps, FakeBot Bot, List<string> Pressed) Taking(Func<int, ChainBlockResult[]> afterContinue,
+            Func<int, ChainBlockResult[]> afterStarter, Func<byte> partyCount)
+        {
+            var pressed = new List<string>();
+            int continues = 0, starters = 0;
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
+            {
+                GameCode = "AXPE",
+                Pressed = macro =>
+                {
+                    pressed.Add(macro);
+                    continues += macro == Continue ? 1 : 0;
+                    starters += macro == Treecko ? 1 : 0;
+                },
+                ChainBlocks = blocks => blocks[1].Anchor != 0x030006A4 ? Intro(IntroCallback2, 0, 22)
+                    : pressed[^1] == Continue ? afterContinue(continues) : afterStarter(starters),
+                Memory = (address, length) => address == 0x03004350 ? [partyCount()] : new byte[length],
+            });
+            return (steps, bot, pressed);
+        }
+
+        private static (RsStarterHuntSteps Steps, FakeBot Bot, List<string> Pressed) Landed() => Taking(_ => AtTheBag, _ => InBattle, () => 1);
+
         [Fact]
         public async Task TakeStarter_StarterNeverOut_ReturnsFalseAtTheBound()
         {
-            var (steps, bot) = Steps();
+            var (steps, bot, _) = Landed();
 
-            bool starterOut = await steps.TakeStarterAsync(TreeckoDex, TimeSpan.FromMilliseconds(100), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+            bool starterOut = await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.False(starterOut);
-            Assert.Equal(["RP:" + MacroRegistry.Instance.GetMacro(GameFlavor.RS, "MashB"), "clear"], bot.Macros);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
         }
 
         [Fact]
         public async Task TakeStarter_Cancelled_ThrowsInsteadOfReturning()
         {
-            var (steps, bot) = Steps();
-            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            var (steps, bot, _) = Landed();
+            using var cts = new CancellationTokenSource(Short);
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.TakeStarterAsync(TreeckoDex, TimeSpan.FromSeconds(60), cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => steps.TakeStarterAsync(TreeckoDex, TimeSpan.FromSeconds(60), Short, cts.Token));
 
             Assert.Equal("clear", bot.Macros[^1]);
+        }
+
+        [Fact]
+        public async Task TakeStarter_ContinueLanded_StarterFollowsWithNoCountRead()
+        {
+            int countReads = 0;
+            var (steps, bot, pressed) = Taking(_ => AtTheBag, _ => InBattle, () => (byte)++countReads);
+
+            await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+            Assert.Equal(0, countReads);
+        }
+
+        [Fact]
+        public async Task TakeStarter_ContinueMissed_PartyEmpty_ResetsAndContinuesAgain()
+        {
+            var (steps, bot, pressed) = Taking(n => n == 1 ? OnTitle : AtTheBag, _ => InBattle, () => 0);
+
+            await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Reset, Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+        }
+
+        [Fact]
+        public async Task TakeStarter_ContinueMissedEveryTime_StopsAfterThreeResetsNamingTheLastRead()
+        {
+            var (steps, _, pressed) = Taking(_ => OnTitle, _ => InBattle, () => 0);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None))
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Reset, Continue, Reset, Continue, Reset, Continue], pressed);
+            Assert.Contains("after 3 soft resets", ex.Message);
+            Assert.Contains("last seen callback2 0x00000000, lock 1, map 0.0 at (0, 0), party count 0", ex.Message);
+            Assert.Contains("this ROM's game code is AXPE", ex.Message);
+        }
+
+        [Fact]
+        public async Task TakeStarter_ContinueMissed_PartyNotEmpty_StopsAndNeverResets()
+        {
+            var (steps, _, pressed) = Taking(_ => OnTitle, _ => InBattle, () => 1);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None));
+
+            Assert.Equal([Continue], pressed);
+            Assert.Contains("party count 1. Nothing was reset.", ex.Message);
+        }
+
+        [Fact]
+        public async Task TakeStarter_ContinueMissed_CountReadThrows_StopsAndNeverResets()
+        {
+            var (steps, _, pressed) = Taking(_ => OnTitle, _ => InBattle, () => throw new HttpRequestException("down"));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None));
+
+            Assert.Equal([Continue], pressed);
+            Assert.Contains("party count unreadable. Nothing was reset.", ex.Message);
+        }
+
+        [Fact]
+        public async Task TakeStarter_StarterCheckMissed_PartyOne_NothingResetBeforeTheRead()
+        {
+            var (steps, bot, pressed) = Taking(_ => AtTheBag, _ => AtTheBag, () => 1);
+
+            bool starterOut = await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.False(starterOut);
+            Assert.Equal([Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+        }
+
+        [Fact]
+        public async Task TakeStarter_StarterCheckMissed_PartyEmpty_ResetsAndStartsOver()
+        {
+            var (steps, bot, pressed) = Taking(_ => AtTheBag, n => n == 1 ? AtTheBag : InBattle, () => 0);
+
+            await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Treecko, Reset, Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task TakeStarter_StarterCheckMissed_CountTwoOrReadThrows_NothingResetTheReadFollows(bool countThrows)
+        {
+            var (steps, bot, pressed) = Taking(_ => AtTheBag, _ => AtTheBag, () => countThrows ? throw new HttpRequestException("down") : (byte)2);
+
+            await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+        }
+
+        [Fact]
+        public async Task TakeStarter_StarterCheckReadThrows_NothingResetTheReadFollows()
+        {
+            var (steps, bot, pressed) = Taking(_ => AtTheBag, _ => throw new HttpRequestException("down"), () => 1);
+
+            await steps.TakeStarterAsync(TreeckoDex, Short, Short, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal([Continue, Treecko], pressed);
+            Assert.Equal(AdvancedThenCleared, bot.Macros);
+            Assert.False(bot.Disposed);
         }
 
         [Fact]

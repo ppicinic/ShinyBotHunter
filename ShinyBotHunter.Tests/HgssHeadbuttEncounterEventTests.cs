@@ -86,8 +86,29 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        private static Task<(string Result, string? Stop)> Return(GameState state, FakeMemoryClient memory, Func<string, Task> run, Action? clear = null)
-            => HgssHeadbuttEncounterEvent.ReturnToTreeAsync(state, new ScriptedReader(Free), new HgssOverworldReader(memory, Table), Table, run, clear ?? (() => { }), NullLogger.Instance, CancellationToken.None);
+        private static FakeBot TreeBot(IGameStateReader reader, FakeMemoryClient memory, Action<string> pressed, Func<FakeBot, Task>? macroDone = null)
+        {
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask)
+            {
+                State = reader,
+                Overworld = new HgssOverworldReader(memory, Table),
+                Pressed = pressed,
+                MacroDone = () => macroDone is null ? Task.CompletedTask : macroDone(bot),
+            };
+            return bot;
+        }
+
+        private static async Task Cleared(FakeBot bot)
+        {
+            while (!bot.Macros.Contains("clear"))
+            {
+                await Task.Delay(10);
+            }
+        }
+
+        private static Task<(string Result, string? Stop)> Return(GameState state, FakeMemoryClient memory, Action<string> pressed, Func<FakeBot, Task>? macroDone = null)
+            => HgssHeadbuttEncounterEvent.ReturnToTreeAsync(state, TreeBot(new ScriptedReader(Free), memory, pressed, macroDone), Table, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task ReturnDoesNothingAtTheStartTileAndFacing()
@@ -96,7 +117,7 @@ namespace ShinyBotHunter.Tests
             Stand(memory, 426, 464, Direction.Down);
             List<string> macros = [];
 
-            var (result, stop) = await Return(Encountering(), memory, m => { macros.Add(m); return Task.CompletedTask; });
+            var (result, stop) = await Return(Encountering(), memory, macros.Add);
 
             Assert.Equal("none", result);
             Assert.Null(stop);
@@ -111,7 +132,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Encountering();
             List<string> macros = [];
 
-            var (result, stop) = await Return(state, memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); return Task.CompletedTask; });
+            var (result, stop) = await Return(state, memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); });
 
             string expected = $"M.Down.464.{Table.TrainerY};W.8;H.Down.3;W.10";
             Assert.Equal([expected], macros);
@@ -127,7 +148,7 @@ namespace ShinyBotHunter.Tests
             Stand(memory, 425, 464, Direction.Left);
             List<string> macros = [];
 
-            var (result, _) = await Return(Encountering(), memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); return Task.CompletedTask; });
+            var (result, _) = await Return(Encountering(), memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); });
 
             Assert.Equal([$"M.Right.426.{Table.TrainerX};W.8;H.Down.3;W.10"], macros);
             Assert.Equal("built from (425,464,Left)", result);
@@ -142,7 +163,7 @@ namespace ShinyBotHunter.Tests
             state.EncounterMacros["Headbutt:426,463,Up"] = "sentinel";
             List<string> macros = [];
 
-            var (result, _) = await Return(state, memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); return Task.CompletedTask; });
+            var (result, _) = await Return(state, memory, m => { macros.Add(m); Stand(memory, 426, 464, Direction.Down); });
 
             Assert.Equal(["sentinel"], macros);
             Assert.Equal("cached", result);
@@ -160,7 +181,6 @@ namespace ShinyBotHunter.Tests
                 macros.Add(m);
                 if (macros.Count == 1) Stand(memory, 425, 464, Direction.Left);
                 else Stand(memory, 426, 464, Direction.Down);
-                return Task.CompletedTask;
             });
 
             Assert.Equal(2, macros.Count);
@@ -176,7 +196,7 @@ namespace ShinyBotHunter.Tests
             Stand(memory, 426, 463, Direction.Up);
             List<string> macros = [];
 
-            var (_, stop) = await Return(Encountering(), memory, m => { macros.Add(m); return Task.CompletedTask; });
+            var (_, stop) = await Return(Encountering(), memory, macros.Add);
 
             Assert.Equal(2, macros.Count);
             Assert.Contains("(426, 463) facing Up", stop);
@@ -188,19 +208,20 @@ namespace ShinyBotHunter.Tests
         {
             FakeMemoryClient memory = new();
             Stand(memory, 426, 463, Direction.Up);
-            TaskCompletionSource blocked = new();
             List<string> macros = [];
-            int clears = 0;
+            FakeBot? bot = null;
 
             var (result, stop) = await Return(Encountering(), memory, m =>
             {
                 macros.Add(m);
-                if (macros.Count == 1) return blocked.Task;
-                Stand(memory, 426, 464, Direction.Down);
-                return Task.CompletedTask;
-            }, () => { clears++; blocked.SetResult(); });
+                if (macros.Count > 1) Stand(memory, 426, 464, Direction.Down);
+            }, b =>
+            {
+                bot = b;
+                return macros.Count == 1 ? Cleared(b) : Task.CompletedTask;
+            });
 
-            Assert.Equal(1, clears);
+            Assert.Equal(["clear"], bot!.Macros);
             Assert.Equal(2, macros.Count);
             Assert.Equal("rebuilt from (426,463,Up)", result);
             Assert.Null(stop);
@@ -215,14 +236,14 @@ namespace ShinyBotHunter.Tests
             Stand(memory, x, y, Direction.Up);
             List<string> macros = [];
 
-            var (_, stop) = await Return(Encountering(), memory, m => { macros.Add(m); return Task.CompletedTask; });
+            var (_, stop) = await Return(Encountering(), memory, macros.Add);
 
             Assert.Empty(macros);
             Assert.Contains($"({x}, {y})", stop);
         }
 
-        private static Task<string?> Cycle(GameState state, ScriptedReader reader, FakeMemoryClient memory, Func<string, Task> run)
-            => HgssHeadbuttEncounterEvent.RunCycleAsync(state, reader, new HgssOverworldReader(memory, Table), Table, run, () => { }, NullLogger.Instance, CancellationToken.None);
+        private static Task<string?> Cycle(GameState state, ScriptedReader reader, FakeMemoryClient memory, Action<string> pressed)
+            => HgssHeadbuttEncounterEvent.RunCycleAsync(state, TreeBot(reader, memory, pressed), Table, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task NothingInFrontParksInWaiting()
@@ -232,7 +253,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Encountering();
             List<string> presses = [];
 
-            string? park = await Cycle(state, new ScriptedReader(Free), memory, m => { presses.Add(m); return Task.CompletedTask; });
+            string? park = await Cycle(state, new ScriptedReader(Free), memory, presses.Add);
 
             Assert.Equal([A, A, A], presses);
             Assert.Equal("Nothing in front of you starts a script; stand facing a headbutt tree.", park);
@@ -248,7 +269,7 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
 
             string? park = await Cycle(state, new ScriptedReader(Free, Script(Printing, 1234, 2), Script(Printing, 1234, 2), Free), memory,
-                m => { presses.Add(m); return Task.CompletedTask; });
+                presses.Add);
 
             Assert.Equal(A, presses[0]);
             Assert.All(presses.Skip(1), p => Assert.Equal(B, p));
@@ -265,7 +286,7 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new([Free, .. HeadbuttScript(), new GameSnapshot(GameScreen.Transitioning, null, null, null, null),
                 new GameSnapshot(GameScreen.BattleStarting, null, null, null, null)]);
 
-            string? park = await Cycle(state, reader, memory, _ => Task.CompletedTask);
+            string? park = await Cycle(state, reader, memory, _ => { });
 
             Assert.Null(park);
             Assert.Equal([EventState.BattleStart], state.State);
@@ -287,7 +308,6 @@ namespace ShinyBotHunter.Tests
                 macros.Add(m);
                 if (m == B) Stand(memory, 426, 464, Direction.Right);
                 if (m.StartsWith("M.")) Stand(memory, 425, 464, Direction.Down);
-                return Task.CompletedTask;
             });
 
             Assert.Equal($"M.Left.425.{Table.TrainerX};W.8;H.Down.3;W.10", macros[^1]);
