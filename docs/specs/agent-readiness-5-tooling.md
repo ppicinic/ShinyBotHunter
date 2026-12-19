@@ -33,7 +33,7 @@ One at a time, in this order.
 | S2b | QA specs stop only what they started, by id, and record what they stage | V3 | After S2, before the next emulator pass. Part 1, the stops by id, is on the Phase 3 branch (PR 1168), so that branch's emulator pass runs with it, and merged here. Part 2, the manifest, is done (#1166) |
 | S3 | The smoke run | V4 | A hermetic test proves the refusal, production's address included. 192.168.1.4 is never reachable from it |
 | S4 | The skills | V5 | After S2 |
-| S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The file for `Games/` follows the press work |
+| S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The files for `Games/` and `BotEvents/` follow the press work (S5b, #1200) |
 | S6 | The reviewer checklist and the stop hook | V7 | Last, after the press work. The hook changes the owner's own sessions, so it is his decision |
 
 ## QA
@@ -57,3 +57,4 @@ None.
 - 2026-12-16: S2b part 2, PR 2 (#1166). The eight specs that stage on their own record their cheat files as `file` lines and the store rows, `subscriptions.json` entries and `window-layout.json` they change as `named` lines, and drop each after its undo. S2b is done.
 - 2026-12-16: S4 (#1173). The `qa-run` and `feature-workflow` skills under `.claude/skills/`. `feature-workflow.md` keeps the reasons, roles, configuration and decisions; its procedure, checklist and templates moved to the skill, and its copies of the prompts were deleted in favour of `.claude/agents/`.
 - 2026-12-16: S5 (#1177), in review until the owner says yes. The root `AGENTS.md` rewritten with rules 1 to 17 kept (9 and 10 name their checks); nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Generators/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/`; principles 2.5, 2.9, 2.10 and 4.1 updated; R14 reads every `AGENTS.md`.
+- 2026-12-18: S5b (#1200), in review until the owner says yes. Nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Games/` and `ShinyBotHunter/BotEvents/`, and the root file names both. The press rules (which operation, the gate byte, frame waits, the two declared lists) are in `Games/AGENTS.md`, not in the `BotEvents/` row as the plan's table has them, because every press operation and R2 site is under `Games/`; `BotEvents/AGENTS.md` points to it.

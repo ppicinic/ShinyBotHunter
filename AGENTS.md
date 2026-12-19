@@ -14,7 +14,7 @@ Architecture: [docs/architecture/system-overview.md](docs/architecture/system-ov
 - `ShinyBotHunter.Tests/`: xUnit, hermetic (no ROM, emulator, DB or network). `ShinyBotHunter.Qa/`: the emulator QA scenarios and their cheats.
 - `PokemonDashboard/`: Electron + React + TypeScript operator UI. `docs/`: planning docs and the user guide. Edit these in planning mode; never let them drift from the code.
 - `ApiHawk/`: net48 BizHawk external tool, built only against DLLs from the custom BizHawk fork in `ApiHawk/lib/` (gitignored, see `lib/.gitkeep`); not in the solution. The fork is `ppicinic/BizHawk`, branch `fix/4535-sticky-analog`, built as 2.11.2. Do not add features to it or to `ApiHawk/` unless the task says so.
-- `ShinyBotHunter/Generators/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/` have their own `AGENTS.md`: read it before you change a file there.
+- `ShinyBotHunter/Generators/`, `ShinyBotHunter/Games/`, `ShinyBotHunter/BotEvents/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/` have their own `AGENTS.md`: read it before you change a file there.
 
 ## Checks
 
