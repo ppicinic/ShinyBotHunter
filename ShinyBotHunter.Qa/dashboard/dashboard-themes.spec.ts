@@ -73,7 +73,7 @@ const encounter = ([formCode, shiny]: [string, boolean], i: number): object => (
   }
 })
 
-/** Launches one build, opens a milestone window by hand, pushes the config and six encounters, opens the Window Layout tab. */
+/** Launches one build, opens a milestone and a Recent window by hand, pushes the config and six encounters, opens the Window Layout tab. */
 async function launch(dashboard: string, name: string, video: boolean): Promise<[ElectronApplication, Record<string, Page>]> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
   delete env.ELECTRON_RENDERER_URL
@@ -85,12 +85,14 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
     ...(video ? { recordVideo: { dir: path.join(runDir, 'video'), size: { width: 820, height: 860 } } } : {})
   })
   await settle(6000, 'deferred to a follow-up: poll app.firstWindow() and its load state')
-  await app.evaluate(({ BrowserWindow }, query) => {
+  await app.evaluate(({ BrowserWindow }, queries) => {
     const file = decodeURIComponent(new URL(BrowserWindow.getAllWindows()[0].webContents.getURL()).pathname).replace(/^\//, '')
-    const win = new BrowserWindow({ width: 640, height: 700, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
-    win.loadFile(file, { query })
-  }, { card: 'phase', game: GAME, phase: PHASE })
-  await settle(3000, 'deferred to a follow-up: poll app.windows() for the card=phase window and its load state')
+    for (const query of queries) {
+      const win = new BrowserWindow({ width: 640, height: 700, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
+      win.loadFile(file, { query })
+    }
+  }, [{ card: 'phase', game: GAME, phase: PHASE }, { card: 'recent' }])
+  await settle(3000, 'deferred to a follow-up: poll app.windows() for the card=phase and card=recent windows and their load state')
   await app.evaluate(({ BrowserWindow }, sizes) => BrowserWindow.getAllWindows().forEach((w) => {
     const card = new URL(w.webContents.getURL()).searchParams.get('card') ?? ''
     w.setContentSize(...(sizes[card] as [number, number]))
