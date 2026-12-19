@@ -1,7 +1,7 @@
 # QA Automation Spec
 
 Status: Draft, core mechanism proven by spike
-Last updated: 2026-12-14
+Last updated: 2026-12-16
 Related: [Improvement plan](../plans/2026-10-cleanup-and-hardening.md), [System architecture](../architecture/system-overview.md), [Engineering principles](../engineering-principles.md), [Pointer discovery spike](../research/pointer-discovery.md), [Decisions](../decisions/global.md)
 
 ## Summary
@@ -45,14 +45,7 @@ The October 2026 spike proved the whole loop with the real bot: see [Spike resul
 ## User-facing behaviour
 
 ### Running
-```
-dotnet run --project ShinyBotHunter.Qa -- list
-dotnet run --project ShinyBotHunter.Qa -- select --changed          # which scenarios the diff touches
-dotnet run --project ShinyBotHunter.Qa -- run hgss-route33-shiny-park [--keep]
-dotnet run --project ShinyBotHunter.Qa -- run --changed              # run the selected set
-dotnet run --project ShinyBotHunter.Qa -- run --all
-```
-`Scripts/ci-local.ps1 -Qa` calls `run --changed` after the unit tests. Recording is always on; it costs about 1.5 MB per minute.
+`Scripts/qa.ps1 list`, `select`, `run` and `clean`: see [Dashboard driver](#dashboard-driver). Recording is always on; it costs about 1.5 MB per minute.
 
 ### A scenario
 Scenarios are YAML under `ShinyBotHunter.Qa/Scenarios/`. Steps are a fixed vocabulary implemented in C#.
@@ -184,20 +177,7 @@ qa-runs/20261020-030019-hgss-route33-shiny-park/
 ```
 
 ### Scenario selection
-`ShinyBotHunter.Qa/qa-map.yaml` maps path globs to areas, and each scenario lists its areas:
-```yaml
-areas:
-  persistence:  [ShinyBotHunter/Persistence/**, ShinyBotHunter/Migrations/**]
-  bot-engine:   [ShinyBotHunter/Games/Bot.cs, ShinyBotHunter/Games/BotFactory.cs, ShinyBotHunter/Games/IBot.cs, ShinyBotHunter/BotControl/BotService.cs, ShinyBotHunter/Emulators/**]
-  encounter:    [ShinyBotHunter/BotEvents/WildEncounter/Orchestrator*.cs, ShinyBotHunter/BotEvents/WildEncounter/*Encounter*.cs, ShinyBotHunter/BotEvents/Battle*.cs, ShinyBotHunter/Games/Hgss/*Encounter*.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs]
-  navigation:   [ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Pathfinding/**, ShinyBotHunter/Data/HGSS/**]
-  starter-hunt: [ShinyBotHunter/BotEvents/StarterHunt/**, ShinyBotHunter/Games/StarterHunt*.cs, ShinyBotHunter/Games/IStarterHuntSteps.cs, ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs, ShinyBotHunter/Games/Dppt/**, ShinyBotHunter/Games/Rs/Gen3SaveFile.cs, ShinyBotHunter/Configs/Events/RsStarterHunt.json, ShinyBotHunter/Configs/Events/DpStarterHunt.json, ShinyBotHunter/Configs/Events/PtStarterHunt.json, ShinyBotHunter/Macro/Configs/RS/**, ShinyBotHunter/Macro/Configs/DP/**, ShinyBotHunter/Macro/Configs/Pt/**, ShinyBotHunter/Data/DP/**, ShinyBotHunter/Data/Pt/**, ShinyBotHunter/Phases/DP/**, ShinyBotHunter/Phases/Pt/**]
-  egg:          [ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs, ShinyBotHunter/Games/Hgss/EggHuntConfig.cs, ShinyBotHunter/Configs/Events/TogepiEgg.json, ShinyBotHunter/Games/Hgss/HgssEggHatch.cs, ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs, ShinyBotHunter/Games/Hgss/PrimoEggConfig.cs, ShinyBotHunter/Configs/Events/PrimoEgg.json, ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs, ShinyBotHunter/Games/Hgss/PrimoPassword.cs]
-  apihawk:      [ApiHawk/**]
-  dashboard:    [PokemonDashboard/src/**]
-  macros:       [ShinyBotHunter/Macro/**]
-```
-`select --changed` diffs the working tree and the current branch against `main`, maps files to areas, and returns every scenario sharing an area. A change outside every glob (docs, scripts) selects nothing; `--all` overrides.
+`Scripts/qa.ps1` holds the map: each area's repo paths and the spec names it selects. `qa.ps1 select` diffs the working tree and the current branch against `main`, maps files to areas, and prints every scenario sharing an area. A change outside every area (docs, scripts) selects nothing. `qa.ps1 list` fails on a spec with no area or an area path that matches no tracked file.
 
 ### Dashboard driver
 `ShinyBotHunter.Qa/dashboard/` is a small Node project with `@playwright/test` as its only dependency. It drives the built Electron dashboard with Playwright's Electron support, using the dashboard's own Electron binary, and attaches to the Admin, Recent Encounters and `HGSS — Route 33` windows by title. The rest of `ShinyBotHunter.Qa` (the console, YAML scenarios, `qa-map.yaml`) does not exist yet.
@@ -211,172 +191,8 @@ One scenario, `hgss-route33.spec.ts`, runs the real bot on Route 33 through the 
 
 It asserts that the count rose by at least 3, that Resume appeared, that the card is gone and no EmuHawk remains, that the save equals its `.bak`, and that the backend exited. Selectors are roles and visible text, plus the `data-testid` attributes `phase-encounter-count`, `emulator-card-<pos>`, `top-level-action-<name>` and `param-<name>`.
 
-Run it:
-```
-cd ShinyBotHunter.Qa/dashboard
-npm ci
-npx playwright install ffmpeg    # once per machine; Playwright's own ffmpeg, needed for its videos
-npx playwright test hgss-route33.spec     # one spec at a time: both write to the same run folder name
-npx playwright test hgss-route33-train.spec
-npx playwright test hgss-route33-train-replace
-npx playwright test hgss-route33-train-free
-npx playwright test hgss-route33-evolve.spec
-npx playwright test hgss-route33-evolve-learn.spec
-npx playwright test hgss-route33-evolve-learn-replace
-npx playwright test hgss-route33-evolve-learn-free
-npx playwright test hgss-nav-heal-return
-$env:QA_HGSS_VARIANT = "lead-fainted"; npx playwright test hgss-nav-heals   # PowerShell; then again with slot2-fainted and pokerus
-npx playwright test hgss-nav-poison-walk
-npx playwright test hgss-nav-sign
-npx playwright test rs-jirachi-setup-refusals
-npx playwright test rs-jirachi-soak
-npx playwright test rs-jirachi-shiny
-npx playwright test rs-jirachi-saves
-npx playwright test hgss-headbutt.spec
-npx playwright test hgss-headbutt-sideways
-npx playwright test hgss-headbutt-cutin
-npx playwright test hgss-headbutt-dead-tree
-npx playwright test hgss-headbutt-greyed
-npx playwright test hgss-headbutt-shiny
-npx playwright test hgss-primo-egg-refusals
-npx playwright test hgss-primo-egg-password   # needs hgss/qa-primo-outside.SaveRAM, as do -hatch and -shiny
-npx playwright test hgss-primo-egg-hatch
-npx playwright test hgss-togepi-egg-hatch
-npx playwright test hgss-primo-egg-shiny
-npx playwright test hgss-pickup.spec
-npx playwright test hgss-pickup-take
-npx playwright test hgss-pickup-greyed
-npx playwright test hgss-pickup-items-window
-npx playwright test hgss-static-refusals
-npx playwright test hgss-static-dialga
-npx playwright test hgss-static-giratina
-npx playwright test hgss-static-shiny
-npx playwright test hgss-static-anchor-walk   # 20 minutes at most
-npx playwright test hgss-static-milestone-seed   # 15 minutes at most; nothing hunts
-npx playwright test hgss-primo-anchor-walk   # 15 minutes at most; needs hgss/qa-primo-outside.SaveRAM
-npx playwright test rs-wild-refusals
-npx playwright test rs-wild-sapphire
-npx playwright test rs-wild-ruby
-npx playwright test rs-wild-run
-$env:QA_RS_RUN_AXIS = "x"; npx playwright test rs-wild-run   # PowerShell; Run with x range 1 along row 4
-npx playwright test rs-wild-speed   # about 45 minutes: QA_RS_SPEED_MINUTES (default 20) per mode
-npx playwright test rs-wild-failed-escape
-npx playwright test rs-wild-catch-resume
-$env:QA_START_MENU = "open"; npx playwright test rs-wild-catch-resume   # PowerShell; Resume first with the start menu open; then Remove-Item Env:QA_START_MENU
-npx playwright test rs-wild-catch-box
-npx playwright test rs-wild-shiny
-npx playwright test rs-wild-missed-count   # QA_RS_VARIANT catch, the default
-$env:QA_RS_VARIANT = "flee"; npx playwright test rs-wild-missed-count   # PowerShell; then Remove-Item Env:QA_RS_VARIANT
-npx playwright test hgss-wild-speed   # about 55 minutes: QA_HGSS_SPEED_MINUTES (default 20) per mode, on the dry Route 29 save
-$env:QA_HGSS_SPEED_ROM = "Pokemon HeartGold"; $env:QA_HGSS_SPEED_PHASE = "Route 33"; $env:QA_HGSS_SPEED_STEP_DOWN = "2"; npx playwright test hgss-wild-speed   # PowerShell; the rainy Route 33 run
-npx playwright test dashboard-recent-windows   # about 3 minutes; an RS and an HGSS bot at once, one dashboard restart
-$env:QA_RS_ARM_AT = "found"; npx playwright test rs-wild-shiny   # PowerShell; the fallback arming moment
-npx playwright test rs-train-codec   # no emulator; QA_RS_SAVE names another copy of qa-route101.SaveRAM
-npx playwright test rs-train.spec
-$env:QA_RS_VARIANT = "refuse"; npx playwright test rs-train-learn   # PowerShell, as is every line below that sets a variable
-$env:QA_RS_VARIANT = "slot3"; npx playwright test rs-train-learn   # the default
-$env:QA_RS_VARIANT = "slot1"; npx playwright test rs-train-learn
-$env:QA_RS_VARIANT = "slot2"; npx playwright test rs-train-learn
-$env:QA_RS_VARIANT = "slot4"; npx playwright test rs-train-learn
-$env:QA_RS_VARIANT = "plain"; npx playwright test rs-train-double-levelup   # the default
-$env:QA_RS_VARIANT = "learn"; npx playwright test rs-train-double-levelup   # rs-train-double-levelup-learn, two prompts
-$env:QA_RS_VARIANT = "free"; npx playwright test rs-train-evolve   # rs-train-evolve-free-slot
-$env:QA_RS_VARIANT = "keep"; npx playwright test rs-train-evolve   # rs-train-evolve, the default
-$env:QA_RS_VARIANT = "learn"; npx playwright test rs-train-evolve   # rs-train-evolve-learn
-npx playwright test rs-train-switch.spec
-$env:QA_RS_VARIANT = "one"; npx playwright test rs-train-switch-levelup   # the default
-$env:QA_RS_VARIANT = "two"; npx playwright test rs-train-switch-levelup   # rs-train-switch-double-levelup
-npx playwright test rs-train-switch-evolve
-npx playwright test rs-train-switch-target
-$env:QA_RS_VARIANT = "replace"; npx playwright test rs-train-switch-learn   # the default
-$env:QA_RS_VARIANT = "refuse"; npx playwright test rs-train-switch-learn
-$env:QA_RS_VARIANT = "plain"; npx playwright test rs-train-two-levelup   # the default
-$env:QA_RS_VARIANT = "learn-free"; npx playwright test rs-train-two-levelup   # rs-train-two-levelup-learn, first run
-$env:QA_RS_VARIANT = "learn-both"; npx playwright test rs-train-two-levelup   # rs-train-two-levelup-learn, second run, two prompts
-$env:QA_RS_VARIANT = "hp"; npx playwright test rs-train-switch-battler-spent   # the default
-$env:QA_RS_VARIANT = "pp"; npx playwright test rs-train-switch-battler-spent
-$env:QA_RS_VARIANT = "fainted"; npx playwright test rs-train-switch-battler-spent   # the flee at "Use next POKéMON?", then the heal
-$env:QA_RS_VARIANT = "fainted-run"; npx playwright test rs-train-switch-battler-spent   # the flee fails, the send-out, the Run, then the heal
-$env:QA_RS_VARIANT = "fainted-stop"; npx playwright test rs-train-switch-battler-spent   # the Run fails too: Waiting; Discord logged in; about 1 in 8 runs again
-npx playwright test rs-train-heal
-$env:QA_RS_VARIANT = "route101"; npx playwright test rs-nav-heal-return   # the default
-$env:QA_RS_VARIANT = "house"; npx playwright test rs-nav-heal-return   # FR-8's R3 cut run
-$env:QA_RS_VARIANT = "run"; npx playwright test rs-nav-trainer   # the default; about 10 minutes
-$env:QA_RS_VARIANT = "walk"; npx playwright test rs-nav-trainer   # about 12 minutes
-$env:QA_RS_ROM = "RU-Wild"; npx playwright test rs-train-switch.spec   # rs-train-switch-ruby
-$env:QA_RS_ROM = "RU-Wild"; $env:QA_RS_VARIANT = "slot1"; npx playwright test rs-train-learn   # Ruby, not in the feature's table
-$env:QA_RS_ROM = "RU-Wild"; $env:QA_RS_VARIANT = "refuse"; npx playwright test rs-train-learn   # Ruby, not in the feature's table
-$env:QA_RS_ROM = "RU-Wild"; npx playwright test rs-train-heal   # Ruby, not in the feature's table
-$env:QA_RS_VARIANT = "battles-first"; npx playwright test rs-train-heal   # battles first, then the heal trip
-npx playwright test rs-pickup-take
-npx playwright test rs-pickup-field-move
-npx playwright test rs-pickup-bag-full
-npx playwright test rs-pickup-lead-item
-npx playwright test rs-pickup-greyed
-npx playwright test rs-pickup-ruby   # on RU-Wild, which the scenario sets itself: no QA_RS_ROM needed
-Remove-Item Env:QA_RS_ROM, Env:QA_RS_VARIANT   # PowerShell keeps both for the session
-npx playwright test rs-pickup.spec   # about 15 minutes, plus about 3 for a heal trip
-npx playwright test rs-pickup-heal
-npx playwright test hgss-milestone-editor   # about 3.5 minutes; the editor with no emulator, then two title-screen launches
-npx playwright test rs-milestone-seed   # about 1.5 minutes; no emulator
-npx playwright test hgss-milestone-existing   # about 4 minutes; imports the production-phases fixture
-npx playwright test hgss-milestone-refusals   # about 3 minutes
-npx playwright test rs-milestone-anchor   # about 2.0 minutes; QA_RS_VARIANT anchor, the default
-$env:QA_RS_VARIANT = "no-route"; npx playwright test rs-milestone-anchor   # about 0.6 minutes
-Remove-Item Env:QA_RS_VARIANT
-npx playwright test rs-rates-repel   # about 1.2 minutes
-npx playwright test hgss-milestone-anchor   # about 5.2 minutes
-$env:QA_HGSS_VARIANT = "run"; npx playwright test hgss-rates-repel   # about 4.3 minutes; the default; QA_REPEL_STEPS overrides the 120 steps
-$env:QA_HGSS_VARIANT = "spin"; npx playwright test hgss-rates-repel   # about 2.2 minutes
-$env:QA_HGSS_VARIANT = "20"; npx playwright test hgss-rates-clock   # about 8.3 minutes; the default, crossing 20:00
-$env:QA_HGSS_VARIANT = "4"; npx playwright test hgss-rates-clock   # about 7.2 minutes
-$env:QA_HGSS_VARIANT = "10"; npx playwright test hgss-rates-clock   # about 7.5 minutes
-Remove-Item Env:QA_HGSS_VARIANT
-npx playwright test hgss-plan-editor-tab   # about 2 minutes; no emulator
-npx playwright test hgss-plan-refusals   # about 2.5 minutes
-$env:QA_HGSS_VARIANT = "end"; npx playwright test hgss-plan-ending   # about 1.5 minutes; the default
-$env:QA_HGSS_VARIANT = "runs-on"; npx playwright test hgss-plan-ending   # about 2.5 minutes
-Remove-Item Env:QA_HGSS_VARIANT
-npx playwright test hgss-nav-anchor-repel-walk   # about 1.7 minutes; QA_REPEL_STEPS overrides the 8 steps; set to segment 1's steps for the last-tile try
-$env:QA_HGSS_VARIANT = "night"; npx playwright test hgss-plan-night   # about 16.3 minutes; the default
-$env:QA_HGSS_VARIANT = "start-on-rule"; npx playwright test hgss-plan-night   # about 2.5 minutes
-$env:QA_HGSS_VARIANT = "hg"; npx playwright test hgss-plan-weekday   # about 14.3 minutes; the default
-$env:QA_HGSS_VARIANT = "ss"; npx playwright test hgss-plan-weekday   # about 17.6 minutes; needs hgss/qa-ss-route30.SaveRAM; checks the trainer stop
-$env:QA_HGSS_VARIANT = "no-plan"; npx playwright test hgss-milestone-complete   # about 2 minutes; the default
-$env:QA_HGSS_VARIANT = "plan"; npx playwright test hgss-milestone-complete   # about 3 minutes; Resume after a shiny inside a plan
-$env:QA_HGSS_VARIANT = "hg"; npx playwright test hgss-wild-catch-resume   # about 3 minutes; the default; needs HG-Route32.nds and hgss/qa-route32-catch.SaveRAM
-$env:QA_HGSS_VARIANT = "ss"; npx playwright test hgss-wild-catch-resume   # about 3 minutes; needs Pokemon SoulSilver.nds and hgss/qa-ss-route30-catch.SaveRAM
-$env:QA_START_MENU = "open"; $env:QA_HGSS_VARIANT = "hg"; npx playwright test hgss-wild-catch-resume   # Resume first with the start menu open; "ss" too
-Remove-Item Env:QA_START_MENU
-Remove-Item Env:QA_HGSS_VARIANT
-npx playwright test hgss-plan-morning-back   # about 23.3 minutes
-npx playwright test hgss-plan-wait   # about 6 minutes; fails within 7 minutes of Run if the idle in-game hour does not turn over
-npx playwright test hgss-plan-pickup-switch   # about 10 minutes; needs hgss/qa-pickup-held.SaveRAM; Discord logged in in case a level-up asks about a move
-npx playwright test hgss-headbutt-anchor   # about 2.9 minutes
-$env:QA_HGSS_VARIANT = "evening"; npx playwright test hgss-plan-primo   # 30 minutes at most; the default
-$env:QA_HGSS_VARIANT = "dawn"; npx playwright test hgss-plan-primo   # 50 minutes at most; fails naming E11 if the fixed clock goes back across the reset
-Remove-Item Env:QA_HGSS_VARIANT
-$env:QA_CLOCK_START = "2026-11-29T19:40:00"; npx playwright test hgss-plan-night   # a clock run whose launch took too long: an earlier InitialTime
-Remove-Item Env:QA_CLOCK_START
-npx playwright test dppt-starter-refusals   # about 3 minutes; no emulator
-npx playwright test rs-starter   # about 10 minutes
-npx playwright test dppt-starter-cycle   # pt-starter-cycle, QA_DPPT_VARIANT pt, the default; about 36 minutes, 55 at most; compose with -Card "card.webm,card-2.webm,card-3.webm"
-$env:QA_DPPT_VARIANT = "dp"; npx playwright test dppt-starter-cycle   # dp-starter-cycle; about 52 minutes, 75 at most
-Remove-Item Env:QA_DPPT_VARIANT
-$env:QA_DPPT_RECORD = "off"; npx playwright test dppt-starter-cycle   # a rerun without the window recorder, only if NFR-1 misses its margin
-Remove-Item Env:QA_DPPT_RECORD
-npx playwright test dppt-starter-queue   # about 7 minutes; compose with -Card "card.webm,card-2.webm"
-npx playwright test dppt-starter-newsave   # dp-starter-newsave, QA_DPPT_VARIANT dp, the default; about 10 minutes, 25 at most
-$env:QA_DPPT_VARIANT = "pt"; npx playwright test dppt-starter-newsave   # pt-starter-newsave; about 11 minutes, 25 at most
-$env:QA_DPPT_VARIANT = "p"; npx playwright test dppt-starter-newsave   # p-starter-cycle (Pearl); about 20 minutes, 50 at most; compose with -Card "card.webm,card-2.webm,card-3.webm"
-Remove-Item Env:QA_DPPT_VARIANT
-npx playwright test dppt-starter-rename   # about 11 minutes, 25 at most
-npx playwright test dppt-starter-shiny   # pt-starter-shiny, QA_DPPT_VARIANT pt, the default; about 7 minutes, 20 at most
-$env:QA_DPPT_VARIANT = "dp"; npx playwright test dppt-starter-shiny   # dp-starter-shiny; about 9 minutes, 25 at most
-$env:QA_DPPT_VARIANT = "pt-male"; npx playwright test dppt-starter-shiny   # pt-starter-shiny-male; about 5 minutes, 15 at most
-$env:QA_DPPT_VARIANT = "pt-cancel"; npx playwright test dppt-starter-shiny   # pt-starter-shiny-cancel; about 2 minutes, 12 at most
-Remove-Item Env:QA_DPPT_VARIANT
-```
+Run it with `Scripts/qa.ps1`; its prerequisites, verbs and safety rules are in [`ShinyBotHunter.Qa/dashboard/README.md`](../../ShinyBotHunter.Qa/dashboard/README.md). `qa.ps1 list` names every scenario, a spec on its defaults or a variant that sets its `QA_*` variables, with the saves it needs and a Discord click where there is one. `QA_REPEL_STEPS` overrides the steps of `hgss-rates-repel` (120) and `hgss-nav-anchor-repel-walk` (8).
+
 Each run writes `ShinyBotHunter.Qa/dashboard/qa-runs/<yyyyMMdd-HHmmss>-hgss-route33-dashboard/` (gitignored). It holds `steps.log`, `backend.log`, `dashboard-build.log`, a PNG of every window at each step (`01-launched` to `08-bot-cancelled`), `admin.webm` from Playwright, the other windows' videos under `videos/`, and `emulator.mp4` from `record-window.ps1`, at twice the window size, with the console code page in `emulator.mp4.log`. The recorder clears the console input encoding's preamble before starting ffmpeg: under code page 65001 `Process.Start` writes a 3-byte BOM into the redirected stdin, which shifts every raw frame and turns the video red. `emulator.mp4.log` also holds the first and last frames' wall times (UTC).
 
 One video of a run with the emulator, the Admin window and the counts windows side by side (one per game set), for any scenario that records the emulator and ends with `shutdown()` (so `admin.webm` is saved): a scenario that opens its card with `milestones.ts cardWindow` saves that window's video as `card.webm`; otherwise find the counts window's video among `videos\*.webm` by a frame of each and pass it as `-Card`:
@@ -812,7 +628,9 @@ A save moved by PKHeX keeps the old map's weather until a map change, and elevat
 Scenarios never save in-game, and the spike runs left both saves byte-identical to their backups. BizHawk still rewrites `SaveRAM` on close, so the harness should compare a save's hash before and after a run and fail if it changed. The exception is `rs-jirachi-soak`, which saves in-game by design: it installs a pristine copy, restores it afterwards, and compares the restored hash with the pristine one. The second exception is the `hgss-static-*` scenarios, whose Run saves once (FR-3 of the [Sinjoh static spec](sinjoh-static.md); on the anchor since FR-19 of the [static encounter milestones spec](static-encounter-milestones.md)): they restore `HG-Static` from the pristine `qa-sinjoh.SaveRAM`, not from the `.bak`, because BackupSaveram overwrites the `.bak` on every flush; `hgss-static-anchor-walk` saves on a throwaway copy that its teardown deletes, and `hgss-static-milestone-seed` hunts nothing and saves nothing. With them go every Primo scenario that runs (`hgss-primo-anchor-walk`, `hgss-primo-egg-password`, `-hatch` and `-shiny`) and `hgss-plan-primo`, whose Run, or plan step, saves once on Primo's anchor (FR-19), and the shiny scenario once more after the shiny: each works on a throwaway copy that its teardown deletes after keeping the end state in the run folder, or installs the pristine copy before and after, never restoring from the `.bak`. The third exception is `rs-wild-catch-resume` and `rs-wild-catch-box`, whose Resume saves through the start menu (FR-13 of the [RS wild encounter spec](rs-wild-encounter.md)): they keep the end-state save in the run folder and restore `SA-Wild` from the pristine `qa-route101.SaveRAM`, as every rs-wild scenario does. Another exception is `hgss-wild-catch-resume`, whose Resume saves the catch with the gated save (`HgssStaticStart.SaveAsync`, since #952 part B; the `SaveGame` macro before): it saves only on a throwaway copy (`stageCopy`), checks the saved file against the staged pristine copy, and the teardown deletes the copy.
 
 ## Changelog
+- 2026-12-19: #1207: `dashboard-alive` and `dashboard-themes` send each recent encounter as `{ number, pokemon }` with the response's `game`, and `dashboard-themes`' config push carries `recentWindows` and `appearance`, as the dashboard has read since #762. `dashboard-themes` also opens Recent by hand, since main opens it only from a config its own SignalR client receives (RW-8) and this scenario has no backend. Both pass again (#857, #1001).
 - 2026-12-18: the press branch's tip pass: `hgss.qa-togepi` and the three `hgss.qa-headbutt` saves remade on this machine (PKHeX.Core and one emulator session each; Typhlosion leads in place of the owner's Slowpoke); `hgss-headbutt-dead-tree` now expects the Start refused, the owner's ruling, since a tree that is not one of the location's is refused with no tree chosen (#688 E-13); `hgss-plan-night` also matches Spin's `the overworld ready or a battle` wait (#1184).
+- 2026-12-16: #1164: `Scripts/qa.ps1` lists, selects, runs and cleans the scenarios. The console's Running section, the YAML area map and the run block are pointers to it and to `ShinyBotHunter.Qa/dashboard/README.md`; the map and the variants live in the script.
 - 2026-12-14: #1055: nine specs renamed to their area prefix: `dp-starter-rename` to `dppt-starter-rename`, `rs-training-codec` to `rs-train-codec`, `hgss-navigate-heal-return` to `hgss-nav-heal-return`, `hgss-heal-variants` to `hgss-nav-heals`, `hgss-poison-walk` to `hgss-nav-poison-walk`, `hgss-sign-walk` to `hgss-nav-sign`, `hgss-anchor-repel-walk` to `hgss-nav-anchor-repel-walk`, `hgss-existing-milestones` to `hgss-milestone-existing` and `recent-windows` to `dashboard-recent-windows`. Run lines, paragraphs, preconditions, rows and save users.
 - 2026-12-12: #959: `hgss-wild-catch-resume` (`hg`, `ss`) and `rs-wild-catch-resume` gain `QA_START_MENU=open`: Resume with the start menu open parks with nothing pressed or recorded and one Discord message; the scenario closes the menu and Resume saves and records once. Run lines and rows.
 - 2026-12-12: #963: `pt-starter-shiny-cancel` (`QA_DPPT_VARIANT` `pt-cancel`), the Cancel at a DPPt starter park, the judge for the starter hunt's waits for cancellation: run line and paragraph.

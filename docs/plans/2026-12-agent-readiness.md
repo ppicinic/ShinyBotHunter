@@ -1,7 +1,7 @@
 # Agent Readiness Plan
 
-Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1, 2, 3 and 4 are merged to `main`, Phase 3's press work (task 3.2) as its own feature, `docs/specs/agent-readiness-3b-presses.md`, on 2026-12-18. Phase 5 is in progress on `feature/agent-readiness-5-tooling`. Phase 6 is not started.
-Last updated: 2026-12-17
+Status: Draft. Owner decisions of 2026-12-09 and 2026-12-10 are recorded under "Decisions". Phase 6 (query speed) was added 2026-12-10. "Source layout" and Phase 4 were redesigned 2026-12-10 around one dependency direction, and "Module design" was added the same day with Phase 3 extended to match. No questions are open. The owner gave the go-ahead to implement on 2026-12-10; how the work is run is under "Execution". Phases 1 to 5 are merged to `main`, Phase 3's press work (task 3.2) as its own feature, `docs/specs/agent-readiness-3b-presses.md`, on 2026-12-18, and Phase 5 (`docs/specs/agent-readiness-5-tooling.md`) on 2026-12-19. Phase 6 is not started.
+Last updated: 2026-12-19
 Related: [Count queries spec](../specs/count-queries.md), [Engineering principles](../engineering-principles.md), [System architecture](../architecture/system-overview.md), [Cleanup and hardening plan](2026-10-cleanup-and-hardening.md), [Feature workflow](../specs/feature-workflow.md), [QA automation spec](../specs/qa-automation.md)
 
 ## Goal
@@ -256,7 +256,7 @@ Outcome: an agent can check its own work further than the unit tests, and the pr
 | 5.3 | Backend smoke test | A script brings up Postgres and Mongo in Docker, starts the backend against them with no emulator, calls the read endpoints and tears everything down. It refuses to start if either address is not local, so it can never reach the production Mongo | 2.7a | M | `ci-local.ps1 -Smoke` passes on the dev PC | Needs Docker running; image pulls on first run |
 | 5.4 | Instruction file layout | Per "Instruction files" below; principles 2.5, 2.9 and 2.10 updated for the comment and logging decisions | Phase 4 | S | Root file is about 40 lines; nested files follow the new tree | An agent missing a rule that moved |
 | 5.5 | Skills | `qa-run`; the feature-workflow loop as a skill the orchestrator loads | 5.1 | S | Both load on demand | Nothing |
-| 5.6 | Hooks and reviewer | A stop hook runs the fast checks; the `pr-reviewer` checklist drops every item a rule now covers | Phases 1 to 3 | S | Reviewer checklist lists only judgement items | Slower turns |
+| 5.6 | Hooks and reviewer | No stop hook, by the owner's ruling of 2026-12-19 ("no hook"); the `pr-reviewer` checklist drops every item a rule now covers | Phases 1 to 3 | S | Reviewer checklist lists only judgement items | A dropped item that a check holds only in part |
 
 ### Phase 6: Query speed (independent of phases 1 to 5)
 
@@ -744,3 +744,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-15: Phase 3 T17 (#1147): task 3.5 and D2 reduced by the plan session's ruling: `BattlePositions` and `GameFlavor` deleted, `GameState`'s members ordered general first, the split not done (R19 keeps the wild state out of `BotEvents/WildEncounter/`; the split was about 730 lines over about 33 files, 34 members to 7 plus a 26-member second record and about 50 `state.Wild!` binds, and every wild part would still take `GameState`); the members measure's target not met, by decision (34 to 32); row 2.10's carry closed as decided; D1 and the row 10 cause no longer lean on D2, and row 10 stays at 1.
 - 2026-12-16: Phase 3 T14a (#1157): rule R20, no raw memory read outside `Games/` and `Emulators/`, is an error in `DependencyRulesTests` with no baseline, at 0; task 3.7 and measures row 9 restated as ruled (no type the container builds takes the provider, per-run events receive it through their start, target 103 by decision); task 3.8 decided no; `ServiceRegistrationTests` checks that every looked-up type is registered.
 - 2026-12-16: Phase 3 T21: the measures on `17546e96`. Task 3.2, the press work, is split into its own feature after Phase 3 by the plan session's ruling, since it waits for emulator readings the owner has put off.
+- 2026-12-19: Phase 5 S6 (#1202): task 5.6 has no stop hook, by the owner's ruling ("no hook"); the reviewer checklist alone meets its done-when.

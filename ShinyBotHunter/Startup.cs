@@ -24,6 +24,7 @@ using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence.PostgreSQL;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -38,11 +39,12 @@ namespace ShinyBotHunter
             {
                 return;
             }
+            var config = ReadConfiguration(args);
             var builder = WebApplication.CreateBuilder();
-            var logDirectory = ConfigureLogging(builder.Logging, ReadConfiguration());
+            var logDirectory = ConfigureLogging(builder.Logging, config);
             builder.Services.AddControllers(o => o.Filters.Add<ControllerExceptionFilter>()).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-            CreateServices(builder.Services);
+            CreateServices(builder.Services, config);
             var app = builder.Build();
             var services = app.Services;
             if (logDirectory != null)
@@ -116,19 +118,63 @@ namespace ShinyBotHunter
             }
         }
 
-        private static IConfigurationRoot ReadConfiguration() =>
-            new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json", optional: false)
-                .AddUserSecrets<Startup>()
-                .Build();
+        internal static IConfigurationRoot ReadConfiguration(string[] args)
+        {
+            var builder = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false);
+            if (SmokePorts(args) is not var (postgresPort, mongoPort))
+            {
+                return builder.AddUserSecrets<Startup>().Build();
+            }
+            var config = builder.AddInMemoryCollection(SmokeConfiguration(postgresPort, mongoPort)).Build();
+            RefuseOtherStores(config, postgresPort, mongoPort);
+            return config;
+        }
 
-        public void CreateServices(IServiceCollection services)
+        internal static (int Postgres, int Mongo)? SmokePorts(string[] args)
+        {
+            if (args is [] or ["--applicationName", _])
+            {
+                return null;
+            }
+            if (args is ["--smoke", var postgres, var mongo, .. var rest] && rest is [] or ["--applicationName", _]
+                && Port(postgres) is int postgresPort && Port(mongo) is int mongoPort)
+            {
+                return (postgresPort, mongoPort);
+            }
+            throw new InvalidOperationException($"Unknown arguments '{string.Join(' ', args)}'. The bot starts with none; the smoke run takes exactly: --smoke <postgresPort> <mongoPort>.");
+        }
+
+        private static int? Port(string text) =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is > 0 and <= 65535 ? port : null;
+
+        internal static Dictionary<string, string?> SmokeConfiguration(int postgresPort, int mongoPort) => new()
+        {
+            ["ConnectionStrings:DefaultConnection"] = $"Host=127.0.0.1;Port={postgresPort};Database=smoke;Username=postgres;Password=smoke",
+            ["ApplicationSettings:MongoDbUrl"] = $"127.0.0.1:{mongoPort}",
+            ["ApplicationSettings:MongoDbDatabase"] = "smoke",
+            ["ApplicationSettings:DiscordToken"] = "",
+            ["ApplicationSettings:LogMode"] = "Development",
+            ["ApplicationSettings:ROMBaseDirectory"] = Environment.GetEnvironmentVariable("APPDATA"),
+        };
+
+        internal static void RefuseOtherStores(IConfiguration config, int postgresPort, int mongoPort)
+        {
+            var expected = SmokeConfiguration(postgresPort, mongoPort);
+            foreach (var key in new[] { "ConnectionStrings:DefaultConnection", "ApplicationSettings:MongoDbUrl", "ApplicationSettings:DiscordToken" })
+            {
+                if (config[key] != expected[key])
+                {
+                    throw new InvalidOperationException($"The smoke run refuses {key}: it must be the smoke run's own value.");
+                }
+            }
+        }
+
+        public void CreateServices(IServiceCollection services, IConfiguration config)
         {
             InteractionServiceConfig interactionServiceConfig = new InteractionServiceConfig()
             {
                 DefaultRunMode = RunMode.Async
             };
-            var config = ReadConfiguration();
             var provider = services
                 .Configure<ApplicationSettings>(config.GetSection("ApplicationSettings"))
                 .AddDbContextFactory<PokemonDbContext>(options =>

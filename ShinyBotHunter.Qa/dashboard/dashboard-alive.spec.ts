@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { rest, settle, sleep } from './driver'
+import { dropStaged, recordStaged, rest, settle, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
@@ -16,6 +16,7 @@ const userData = path.join(runDir, 'userdata')
 const DOTTED = 'QA.alive'
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
+const SUBSCRIPTIONS_LINE = ['named', 'subscriptions.json', `${DOTTED} entries of dashboard-alive; the file before the run was held in memory only`]
 // Midnight last, so the loop ends on it.
 const THEMES = ['hgss-drift', 'hgss-dusk', 'rs-drift', 'ruby', 'sapphire', 'christmas', 'christmas-night', 'midnight']
 
@@ -158,8 +159,11 @@ const MONS: [string, boolean][] = [
   ['wailord', false]
 ]
 const encounter = ([formCode, shiny]: [string, boolean], i: number): object => ({
-  pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
-  shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  number: i + 1,
+  pokemon: {
+    pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
+    shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  }
 })
 // In MONS order; Recent lists them newest first.
 const FILES = [
@@ -183,6 +187,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
   try {
     expect(await answers(), 'something already answers on localhost:5000; stop it first').toBe(false)
     savedSubscriptions = fs.existsSync(SUBSCRIPTIONS) ? fs.readFileSync(SUBSCRIPTIONS) : null
+    recordStaged(...SUBSCRIPTIONS_LINE)
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
     fs.writeFileSync(path.join(runDir, 'dashboard-build.log'), `${build.stdout}${build.stderr}`)
     expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
@@ -244,7 +249,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
         response: {
           allPokemonCounts: { encounters: 0, shinyEncounters: 0, shiniesCaught: 0 },
           pokemonEncounters: {}, phaseEncounters: {}, caughtPokemons: [],
-          latestEncounters: MONS.slice(0, n).map(encounter).reverse(), gameSpecificResponse: {}
+          latestEncounters: MONS.slice(0, n).map(encounter).reverse(), gameSpecificResponse: {}, game: 'HGSS'
         },
         game: '',
         phase: ''
@@ -499,9 +504,11 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     // The backend is stopped and the dashboard closed, so nothing writes the file after this.
     if (savedSubscriptions) {
       fs.writeFileSync(SUBSCRIPTIONS, savedSubscriptions)
+      dropStaged(...SUBSCRIPTIONS_LINE)
       step(`restore: subscriptions.json put back (${savedSubscriptions.length} bytes)`)
     } else if (savedSubscriptions === null) {
       fs.rmSync(SUBSCRIPTIONS, { force: true })
+      dropStaged(...SUBSCRIPTIONS_LINE)
       step('restore: subscriptions.json removed (there was none)')
     }
   }

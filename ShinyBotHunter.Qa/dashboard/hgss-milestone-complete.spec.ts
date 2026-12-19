@@ -1,7 +1,8 @@
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, discordGet, readU16, readU32, repoDir, runMacro, sendCheatHotkey, settings, shotAll, settle, sleep, step, toS16 } from './driver'
+import { backendLog, dashboardState, discordGet, dropStaged, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, settings, shotAll, settle, sleep, step, toS16 } from './driver'
 import { Y_ADDR } from './headbutt'
 import { CRASHED, MINUTE } from './static'
 import {
@@ -25,6 +26,8 @@ const IN_USE = `${PLAN.name} is in use by the hunt on bot #0; cancel that hunt f
 const CHEAT_SOURCE = path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'hgss-usa-rev0', 'wild-shiny.cht')
 // BizHawk loads <ROM name>.cht from NDS\Cheats, beside NDS\SaveRAM, when the ROM opens.
 const CHEAT_TARGET = path.join(path.dirname(path.dirname(saveOf(HANDLE))), 'Cheats', `${HANDLE}.cht`)
+const CHEAT = fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n')
+const CHEAT_LINE = ['file', CHEAT_TARGET, createHash('sha256').update(CHEAT).digest('hex')]
 // [address, original, patched] for the two halfwords of the wild-shiny cheat, as hgss-route33.spec.ts has them.
 const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [0x02247d98, 0xfe3f, 0xfdbb]]
 // Every HG Route 32 day species (Bellsprout, Rattata, Mareep, Hoppip; Data/HGSS/milestones.json.gz, 36-land), so any shiny
@@ -75,7 +78,8 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-route32' })
     clockConfig('2026-11-29T12:00:00')
     // Loaded disabled when the ROM opens; armed by the hotkey.
-    fs.writeFileSync(CHEAT_TARGET, fs.readFileSync(CHEAT_SOURCE, 'utf8').replace(/\r\n/g, '\n'))
+    recordStaged(...CHEAT_LINE)
+    fs.writeFileSync(CHEAT_TARGET, CHEAT)
     step(`cheat copied to ${CHEAT_TARGET}`)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
@@ -173,6 +177,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     await teardown(frame, () => {
       if (fs.existsSync(CHEAT_TARGET)) {
         fs.rmSync(CHEAT_TARGET)
+        dropStaged(...CHEAT_LINE)
         step(`cheat removed: ${CHEAT_TARGET}`)
       }
     })

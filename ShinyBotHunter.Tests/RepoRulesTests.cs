@@ -99,7 +99,7 @@ namespace ShinyBotHunter.Tests
             var firstWord = new Regex(@"^[a-z][a-z0-9-]*$");
             var files = Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, ".claude", "agents"), "*.md")
                 .Select(p => ".claude/agents/" + Path.GetFileName(p))
-                .Prepend("AGENTS.md");
+                .Concat(Files("", ".md").Where(f => Path.GetFileName(f) == "AGENTS.md"));
 
             var problems = new List<string>();
             foreach (var file in files)
