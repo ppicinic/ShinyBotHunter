@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 5: Verification Tooling and Instruction Files
 
-Status: In progress. Order and conditions ruled by the plan session on 2026-12-16
+Status: Every task is merged; the emulator pass on the tip (e45f5a39, 2026-12-19) passed and the plan session's review said yes. The owner's word for `main` is pending. Order and conditions ruled by the plan session on 2026-12-16
 Last updated: 2026-12-19
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 5, "Instruction files"), [Phase 3 feature doc](agent-readiness-3-modules.md), [Checked presses](agent-readiness-3b-presses.md), [QA automation](qa-automation.md), [Feature workflow](feature-workflow.md)
 
@@ -8,7 +8,7 @@ Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 5, "
 
 An agent can check its own work further than the unit tests, and the prose in the instruction files shrinks to what no check covers. The plan's Phase 5 table is the design; this doc orders the tasks and adds the conditions on them.
 
-Branch: `feature/agent-readiness-5-tooling`, cut from Phase 3's frozen tip `cf0b7735`. Phase 3 is not on `main` yet: it waits for its emulator pass, which the owner has put off. Fixes flow one way, from that branch into this one, and this one reaches `main` after it.
+Branch: `feature/agent-readiness-5-tooling`, cut from Phase 3's frozen tip `cf0b7735`. Phase 3 and its press work are now on `main` and merged into this branch, so it reaches `main` next.
 
 ## Requirements
 
@@ -60,3 +60,4 @@ None.
 - 2026-12-18: S5b (#1200), merged on review plus ci-local on 2026-12-19 (PR 1201), by the owner's ruling that task PRs merge on review plus ci-local. Nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Games/` and `ShinyBotHunter/BotEvents/`, and the root file names both. The press rules (which operation, the gate byte, frame waits, the two declared lists) are in `Games/AGENTS.md`, not in the `BotEvents/` row as the plan's table has them, because every press operation and R2 site is under `Games/`; `BotEvents/AGENTS.md` points to it.
 - 2026-12-19: S6 (#1202). No stop hook, by the owner's ruling ("no hook"). The pr-reviewer checklist drops the items a check holds: new packages (R7), general catches (CA1031) and Console (R5).
 - 2026-12-19: #1204. When the console input encoding has a byte-order mark, ci-local -Smoke starts the backend with it set to UTF-8 without a mark and restores it after, because Windows PowerShell's stdin writer wrote the mark of a UTF-8 console into the pipe and the backend read "\uFEFFend", never "end". The backend is unchanged.
+- 2026-12-19: the emulator pass on e45f5a39: eight scenarios through `Scripts/qa.ps1` (the staging recorders that need no hotkey, and the `milestones.ts`, `rs-wild.ts` and `dppt-starter.ts` helpers) and `qa.ps1 clean` passed, and `-Smoke` passes. Carried to the final regression: `qa.ps1 clean` after a deliberately stopped run, the case it exists for, and the hotkey recorders deferred with the Discord-click scenarios.
