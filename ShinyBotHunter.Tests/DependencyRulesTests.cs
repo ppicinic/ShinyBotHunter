@@ -394,8 +394,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void BannedSymbols_RenamedMember_IsUnresolved()
         {
-            Assert.Equal(["M:ShinyBotHunter.Games.Bot.Tapp(System.String)"],
-                UnresolvedBans(["M:ShinyBotHunter.Games.Bot.Tap(System.String);R2", "M:ShinyBotHunter.Games.Bot.Tapp(System.String);R2"]));
+            Assert.Equal(["M:ShinyBotHunter.Games.Bot.RunMacroStringg(System.String)"],
+                UnresolvedBans(["M:ShinyBotHunter.Games.Bot.RunMacroString(System.String);R2", "M:ShinyBotHunter.Games.Bot.RunMacroStringg(System.String);R2"]));
         }
 
         [Theory]
