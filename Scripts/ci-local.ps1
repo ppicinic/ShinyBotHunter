@@ -272,7 +272,13 @@ if ($Smoke) {
         $psi.UseShellExecute = $false
         # Kept open: a closed stdin makes Console.ReadLine return null, and the backend's wait for "end" spins forever.
         $psi.RedirectStandardInput = $true
-        $backend = [System.Diagnostics.Process]::Start($psi)
+        # Windows PowerShell's stdin writer takes the console input encoding and writes its byte-order mark at once, so "end" would arrive as "\uFEFFend".
+        if ([Console]::InputEncoding.GetPreamble().Length -gt 0) {
+            $oldInputEncoding = [Console]::InputEncoding
+            [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+            try { $backend = [System.Diagnostics.Process]::Start($psi) } finally { [Console]::InputEncoding = $oldInputEncoding }
+        }
+        else { $backend = [System.Diagnostics.Process]::Start($psi) }
         Wait-Until "the backend on port 5000" 180 {
             if ($backend.HasExited) { throw "the backend exited with $($backend.ExitCode) before it listened on 5000" }
             if (Get-NetTCPConnection -State Listen -LocalPort 5000 -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $backend.Id }) { $true }
