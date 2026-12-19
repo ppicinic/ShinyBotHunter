@@ -62,12 +62,15 @@ const rows: [string, number, string, boolean, boolean, number, number, number][]
 const counts = Object.fromEntries(rows.map(([, id, form, pinned, , , enc, caught]) =>
   [pinned ? form : `#${id}`, { encounters: enc, shinyEncounters: caught, shiniesCaught: caught }]))
 const all = { encounters: rows.reduce((a, r) => a + r[6], 0), shinyEncounters: 4, shiniesCaught: 4 }
-const data = { allPokemonCounts: all, pokemonEncounters: counts, phaseEncounters: { [PHASE]: { allPokemonCounts: all, pokemonEncounters: counts, phaseCount: 1337 } }, caughtPokemons: [], latestEncounters: [], gameSpecificResponse: {} }
+const data = { allPokemonCounts: all, pokemonEncounters: counts, phaseEncounters: { [PHASE]: { allPokemonCounts: all, pokemonEncounters: counts, phaseCount: 1337 } }, caughtPokemons: [], latestEncounters: [], gameSpecificResponse: {}, game: GAME }
 const phaseInfo = { gameName: GAME, name: PHASE, isStatic: false, pokemon: rows.map(([name, speciesId, formCode, requireSpecificForm, hasFemaleForm, amount]) => ({ name, speciesId, amount, formCode, requireSpecificForm, hasFemaleForm })) }
 const mons: [string, boolean][] = [['pikachu', false], ['pikachu;f', true], ['meganium;f', false], ['totodile', false], ['aipom', false], ['wailord', false]]
 const encounter = ([formCode, shiny]: [string, boolean], i: number): object => ({
-  pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
-  shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  number: i + 1,
+  pokemon: {
+    pid: 1000 + i, formCode, name: formCode.replace(';f', ''), isShiny: shiny, gender: formCode.endsWith(';f') ? 2 : 1, level: 5 + i, nature: i,
+    shinyValue: shiny ? 3 : 4000 + i, ivHp: 31, ivAtk: 12, ivDef: 20, ivSpAtk: 7, ivSpDef: 31, ivSpe: 15
+  }
 })
 
 /** Launches one build, opens a milestone window by hand, pushes the config and six encounters, opens the Window Layout tab. */
@@ -94,7 +97,7 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
   }), SIZES)
   const send = (channel: string, payload: object): Promise<void> => app.evaluate(({ BrowserWindow }, { channel, payload }) =>
     BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), { channel, payload })
-  await send('signalr-dashboard-config', { gamePhases: [{ game: GAME, phase: PHASE, gameName: null }], recentEncounterCount: 6 })
+  await send('signalr-dashboard-config', { gamePhases: [{ game: GAME, phase: PHASE, gameName: null }], recentEncounterCount: 6, recentWindows: [], appearance: null })
   await settle(2500, 'deferred to a follow-up: poll the phase window showing PHASE')
   for (let n = 1; n <= mons.length; n++) {
     await send('signalr-encounters', { response: { ...data, latestEncounters: mons.slice(0, n).map(encounter).reverse() }, game: GAME, phase: PHASE })
@@ -216,7 +219,7 @@ test('dashboard themes: Midnight matches the base, seven themes, contrast, anima
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
     if (req.url!.includes('/encounterRate/')) return void res.end('412')
-    if (req.url!.startsWith('/api/phaseinfo/')) return void res.end(JSON.stringify({ phaseInfo, rowNames: phaseInfo.pokemon.map((p) => p.name), data }))
+    if (req.url!.startsWith('/api/phaseinfo/')) return void res.end(JSON.stringify({ phaseInfo, rowNames: phaseInfo.pokemon.map((p) => p.name), data, location: null, suggestedLocation: null }))
     res.statusCode = 404
     res.end('{}')
   }).listen(5099)
