@@ -1,6 +1,6 @@
 # Agent Readiness, Phase 5: Verification Tooling and Instruction Files
 
-Status: Every task is merged, #1207 included; the emulator pass on e45f5a39 passed and the plan session's review said yes, and the known failures the phase found were then fixed or closed in it by the owner's ruling of 2026-12-19 (changelog). The owner's word for `main` is pending. Order and conditions ruled by the plan session on 2026-12-16
+Status: Implemented. Every task is merged, #1207 included; the emulator pass on e45f5a39 passed and the plan session's review said yes, the known failures the phase found were then fixed or closed in it by the owner's ruling of 2026-12-19 (changelog), and the owner gave his word for `main` on 2026-12-19. Order and conditions ruled by the plan session on 2026-12-16
 Last updated: 2026-12-19
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 5, "Instruction files"), [Phase 3 feature doc](agent-readiness-3-modules.md), [Checked presses](agent-readiness-3b-presses.md), [QA automation](qa-automation.md), [Feature workflow](feature-workflow.md)
 
