@@ -30,19 +30,14 @@ namespace ShinyBotHunter.Games.Hgss
 
         public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            Func<string, Task> run = async macro =>
-            {
-                bot.RunMacroString(macro);
-                await bot.WaitForMacroAsync(cancellationToken);
-            };
-            string? park = await TakeAsync(state, bot.State, new HgssSession(bot).Addresses, config, StepStale, FieldFreeStale, run, bot.ClearMacro,
+            string? park = await TakeAsync(state, bot.State, new HgssSession(bot).Addresses, config, StepStale, FieldFreeStale, bot,
                 () => reader.GetPartyState(bot), bot.Profile.IsPickupMember!, tally, bot.GameFileName, logger, cancellationToken);
             return park is null;
         }
 
         // Null when every Pickup member is empty-handed afterwards, otherwise the reason the event parked in Waiting.
         internal static async Task<string?> TakeAsync(
-            GameState state, IGameStateReader game, HgssPointerService addresses, PickupConfig config, TimeSpan stepStale, TimeSpan fieldFreeStale, Func<string, Task> run, Action clear, Func<Task<PokemonState>> readParty,
+            GameState state, IGameStateReader game, HgssPointerService addresses, PickupConfig config, TimeSpan stepStale, TimeSpan fieldFreeStale, IBot bot, Func<Task<PokemonState>> readParty,
             Func<PokemonData, bool> isPickupMember, PickupTally tally, string gameFileName, ILogger logger, CancellationToken ct)
         {
             Stopwatch trip = Stopwatch.StartNew();
@@ -52,12 +47,10 @@ namespace ShinyBotHunter.Games.Hgss
                 await GameStateWait.UntilAsync(game, "the field free before the Pickup trip", s => s.Screen == GameScreen.FieldFree,
                     fieldFreeStale, logger, ct);
 
-                await run("T.X");
-                await GameStateWait.UntilAsync(game, "the start menu after X", s => s.Screen == GameScreen.FieldTask,
+                await GameStateWait.PressThenUntilAsync(bot, game, "T.X", "the start menu after X", s => s.Screen == GameScreen.FieldTask,
                     StartMenuStale, logger, ct);
 
-                await run(Touch(config.PokemonTouch));
-                await GameStateWait.UntilAsync(game, "the party menu after POKéMON",
+                await GameStateWait.PressThenUntilAsync(bot, game, Touch(config.PokemonTouch), "the party menu after POKéMON",
                     s => s.Screen == GameScreen.OtherApp && s.AppState == addresses.PartyMenuList, PartyMenuStale, logger, ct);
 
                 // The list is on screen, with an item icon on each holder's card: the party is read here, not before.
@@ -89,30 +82,25 @@ namespace ShinyBotHunter.Games.Hgss
                         continue;
                     }
 
-                    await run(Touch(config.SlotTouches[i]));
-                    await GameStateWait.UntilAsync(game, $"slot {i + 1}'s context menu",
+                    await GameStateWait.PressThenUntilAsync(bot, game, Touch(config.SlotTouches[i]), $"slot {i + 1}'s context menu",
                         s => s.AppState == addresses.PartyMenuContextMenu && s.PartyMonIndex == i, stepStale, logger, ct);
 
-                    await run(Touch(config.ItemTouch));
-                    await GameStateWait.UntilAsync(game, $"slot {i + 1}'s Item menu", s => s.AppState == addresses.PartyMenuItemMenu, stepStale, logger, ct);
+                    await GameStateWait.PressThenUntilAsync(bot, game, Touch(config.ItemTouch), $"slot {i + 1}'s Item menu", s => s.AppState == addresses.PartyMenuItemMenu, stepStale, logger, ct);
 
-                    await run(Touch(config.TakeTouch));
-                    await GameStateWait.UntilAsync(game, $"slot {i + 1}'s take message at the arrow",
+                    await GameStateWait.PressThenUntilAsync(bot, game, Touch(config.TakeTouch), $"slot {i + 1}'s take message at the arrow",
                         s => s.AppState == addresses.PartyMenuTakeMessage && s.TextPrinter is 2 or 3, stepStale, logger, ct);
 
-                    await run("T.A");
-                    await GameStateWait.UntilAsync(game, $"the party list after slot {i + 1}'s take", s => s.AppState == addresses.PartyMenuList, stepStale, logger, ct);
+                    await GameStateWait.PressThenUntilAsync(bot, game, "T.A", $"the party list after slot {i + 1}'s take", s => s.AppState == addresses.PartyMenuList, stepStale, logger, ct);
                     logger.LogInformation("[Pickup] took item {Item} from slot {Slot} ({Name})", member.HeldItem, i + 1, member.Name);
                     await tally.RecordAsync(gameFileName, state.Milestone, member.HeldItem);
                 }
 
-                await run(Touch(config.CancelTouch));
-                await GameStateWait.UntilAsync(game, "the field free after CANCEL", s => s.Screen == GameScreen.FieldFree,
+                await GameStateWait.PressThenUntilAsync(bot, game, Touch(config.CancelTouch), "the field free after CANCEL", s => s.Screen == GameScreen.FieldFree,
                     fieldFreeStale, logger, ct);
             }
             catch (GameStateTimeoutException ex)
             {
-                return Park(state, clear, $"Pickup: {ex.Message}", logger);
+                return Park(state, bot.ClearMacro, $"Pickup: {ex.Message}", logger);
             }
             logger.LogInformation("[Pickup] trip took {TripMs} ms", trip.ElapsedMilliseconds);
 
@@ -122,7 +110,7 @@ namespace ShinyBotHunter.Games.Hgss
                 PokemonData member = after.PartyPokemon[i]!;
                 if (isPickupMember(member) && member.HeldItem != 0)
                 {
-                    return Park(state, clear, $"Pickup: {member.Name} still holds item {member.HeldItem} after the take; check the Pokémon menu.", logger);
+                    return Park(state, bot.ClearMacro, $"Pickup: {member.Name} still holds item {member.HeldItem} after the take; check the Pokémon menu.", logger);
                 }
             }
             return null;

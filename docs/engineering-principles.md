@@ -1,7 +1,7 @@
 # Engineering Principles
 
 Status: Draft
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 Related: [System architecture](architecture/system-overview.md), [Code review 2026-10](reviews/2026-10-code-review.md)
 
 Ground rules for anyone, human or AI, changing this repo. They exist because an AI assistant given a vague brief will reliably add abstraction, configuration and "future-proofing" that nobody asked for, and because a one-person hobby project cannot carry that weight. When a rule here conflicts with a request, say so and follow the request only if it is restated.
@@ -105,7 +105,7 @@ An input into the emulator is a single press or a whole predetermined macro, and
 
 Nothing is sent twice unless a read proves the first was dropped. For a single press, the byte it changes still holding its value past the window the research doc's pacing section measured is that proof, and only then is the press sent again. A press whose drop no read can prove is a named exception in the [game session spec](specs/game-session.md), ruled on site by site; it is not given an invented byte. For a macro of more than one press an unchanged byte proves nothing, since earlier inputs in it may have landed: a whole macro is sent once, and on a failed check its caller decides, by a reset it already owns (soft reset and try again) or by stopping with what it saw. A gate on the wrong byte is not "working through the retry": the retry lands a second press the game also acts on, which is a doubled press and a bug whatever the log says (#260: the Confirm A of the easy-chat app was gated on a handler that never changes, so its retry was the Yes). Every wait ends in the awaited state, cancellation, or a stale-timeout that names what it waited for and what it saw.
 
-Two declared lists are the only inputs with no check after them, each site named in the [game session spec](specs/game-session.md): "repeat until", a press repeated until a read shows the screen left, at three sites where a surplus press is harmless; and "stable macro", a whole predetermined macro, by file and macro name, with the owner's evidence that it is stable. A new site on either list needs the owner's ruling.
+Two declared lists are the only inputs with no check after them, each site named in the [game session spec](specs/game-session.md): "repeat until", a press repeated until a read shows the screen left, at four sites where a surplus press is harmless; and "stable macro", a whole predetermined macro, by file and macro name, with the owner's evidence that it is stable. A new site on either list needs the owner's ruling.
 
 - Test: for every input in a plan, name the byte that proves it landed and where that was observed, or the declared list it is on. A press repeated until something changes is a loop of gated presses only if each press has its own byte; otherwise it is "repeat until", and joining that list needs the owner's ruling.
 
@@ -138,3 +138,4 @@ Edit this file in the PR that needs the exception, with a one-line reason in the
 - 2026-10-17: first draft from the 2026-10 code review.
 - 2026-11-02: 2.19 (every press gated on the byte it writes, never doubled; from #260) and 2.20 (Elm's call is not an obstacle), owner.
 - 2026-12-15: 2.19 rewritten: macros primary, the check between macros, a single press resent only on evidence and a whole macro sent once, walks and seeks ended by a read, the two declared lists (T0, #1114). Approved by the owner on 2026-12-15, to the plan session: "Yes on rule 16".
+- 2026-12-17: 2.19: "repeat until" is at four sites, not three, since the owner's Headbutt ruling of 2026-12-17 (a fact correction, #1190).

@@ -284,5 +284,271 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(3, last);
             Assert.Equal(3, presses);
         }
+
+        [Fact]
+        public async Task PressTakenLateIsNotSentTwice()
+        {
+            int presses = 0;
+            Stopwatch sincePress = new();
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses == 0 ? 0 : sincePress.ElapsedMilliseconds < 250 ? 1 : 2),
+                () => { presses++; sincePress.Restart(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 5, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(1, presses);
+        }
+
+        [Fact]
+        public async Task PressDroppedIsSentAgain()
+        {
+            int presses = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses >= 2 ? 2 : 0), () => { presses++; return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task PressInBetweenSendsNothing()
+        {
+            int presses = 0;
+            int reads = 0;
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult<int?>(presses == 0 ? 0 : ++reads % 2 == 0 ? null : 1),
+                () => { presses++; return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.False(matched);
+            Assert.True(last is null or 1);
+            Assert.Equal(1, presses);
+        }
+
+        [Fact]
+        public async Task PressInBetweenThenBackToOldIsSentAtTheWindowEnd()
+        {
+            int presses = 0;
+            Stopwatch sincePress = new();
+
+            var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(presses switch { 0 => 0, 1 => sincePress.ElapsedMilliseconds < 50 ? 1 : 0, _ => 2 }),
+                () => { presses++; sincePress.Restart(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(150), 3, CancellationToken.None, dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task EvolutionArrowSecondPageIsPressedOncePerArrow()
+        {
+            const int state = 12;
+            int presses = 0;
+            Stopwatch sincePress = new();
+            GameSnapshot Page(int? printer) => new(GameScreen.Evolution, null, null, state, null, TextPrinter: printer);
+            ScriptedReader reader = new(() => presses switch
+            {
+                0 => Page(2),
+                1 => sincePress.ElapsedMilliseconds < 250 ? Page(0) : Page(2),
+                _ => Page(null),
+            });
+
+            GameSnapshot left = await GameStateWait.PressUntilAsync(reader, () => { presses++; sincePress.Restart(); return Task.CompletedTask; },
+                "the printer to close", s => s.Prompt != state || s.TextPrinter is null,
+                TimeSpan.FromMilliseconds(100), 5, CancellationToken.None, dropped: s => s.Prompt == state && s.AtTextArrow());
+
+            Assert.Equal(Page(null), left);
+            Assert.Equal(2, presses);
+        }
+
+        [Fact]
+        public async Task PressCancelledStopsWaiting()
+        {
+            int presses = 0;
+            using CancellationTokenSource cts = new();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GameStateWait.TryPressUntilAsync(
+                () => Task.FromResult(0), () => { presses++; cts.Cancel(); return Task.CompletedTask; }, v => v == 2,
+                TimeSpan.FromMilliseconds(100), 3, cts.Token, dropped: v => v == 0));
+
+            Assert.Equal(1, presses);
+        }
+
+        [Theory]
+        [InlineData(GameScreen.BattleMenu, 3)]
+        [InlineData(GameScreen.BattleTurn, 1)]
+        public async Task PressUntilExhaustedNamesWhatItSaw(GameScreen stuck, int expectedPresses)
+        {
+            int presses = 0;
+            ScriptedReader reader = new(() => Screen(stuck));
+
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.PressUntilAsync(
+                reader, () => { presses++; return Task.CompletedTask; }, "the move list",
+                s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(100), 3, CancellationToken.None,
+                dropped: s => s.Screen == GameScreen.BattleMenu));
+
+            Assert.Equal(Screen(stuck), e.Last);
+            Assert.Equal(expectedPresses, presses);
+        }
+
+        [Fact]
+        public async Task PressThenUntil_SendsOnce_ThrowsNamingTheLastRead()
+        {
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
+            ScriptedReader reader = new(() => Screen(GameScreen.BattleMenu));
+
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.PressThenUntilAsync(
+                bot, reader, "H.A.2", "the screen to leave the action menu", s => s.Screen != GameScreen.BattleMenu,
+                TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None));
+
+            Assert.Equal(["H.A.2"], pressed);
+            Assert.Equal(Screen(GameScreen.BattleMenu), e.Last);
+            Assert.Equal("the screen to leave the action menu", e.WaitingFor);
+        }
+
+        [Fact]
+        public async Task PressThen_SendsOnceThenChecks()
+        {
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
+            List<string> atCheck = [];
+
+            int checkedValue = await GameStateWait.PressThenAsync(bot, "T.A", () =>
+            {
+                atCheck.AddRange(pressed);
+                return Task.FromResult(7);
+            });
+
+            Assert.Equal(["T.A"], atCheck);
+            Assert.Equal(7, checkedValue);
+
+            pressed.Clear();
+            await Assert.ThrowsAsync<GameStateTimeoutException>(() => GameStateWait.PressThenAsync(bot, "T.B",
+                () => Task.FromException(new GameStateTimeoutException("the menu", Screen(GameScreen.FieldFree))), CancellationToken.None));
+
+            Assert.Equal(["T.B"], pressed);
+        }
+
+        [Fact]
+        public async Task TryPressUntil_WithBot_DroppedSendsAgainAndCounts()
+        {
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add };
+
+            var (matched, last, presses) = await GameStateWait.TryPressUntilAsync(bot, "T.A",
+                () => Task.FromResult(pressed.Count >= 2 ? 2 : 0), v => v == 2, TimeSpan.FromMilliseconds(100), 3, CancellationToken.None,
+                dropped: v => v == 0);
+
+            Assert.True(matched);
+            Assert.Equal(2, last);
+            Assert.Equal(2, presses);
+            Assert.Equal(["T.A", "T.A"], pressed);
+
+            pressed.Clear();
+            var (inBetween, _, onePress) = await GameStateWait.TryPressUntilAsync(bot, "T.A",
+                () => Task.FromResult(pressed.Count == 0 ? 0 : 1), v => v == 2, TimeSpan.FromMilliseconds(100), 3, CancellationToken.None,
+                dropped: v => v == 0);
+
+            Assert.False(inBetween);
+            Assert.Equal(1, onePress);
+            Assert.Equal(["T.A"], pressed);
+        }
+
+        [Fact]
+        public async Task TryPressUntil_WithBot_WaitsForReadyBeforeEachSend()
+        {
+            List<string> calls = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = calls.Add };
+
+            var (matched, _, presses) = await GameStateWait.TryPressUntilAsync(bot, "H.Up.3",
+                () => Task.FromResult(calls.Count(c => c == "H.Up.3")), v => v == 2, TimeSpan.FromMilliseconds(100), 3, CancellationToken.None,
+                ready: () =>
+                {
+                    calls.Add("ready");
+                    return Task.CompletedTask;
+                });
+
+            Assert.True(matched);
+            Assert.Equal(2, presses);
+            Assert.Equal(["ready", "H.Up.3", "ready", "H.Up.3"], calls);
+        }
+
+        [Fact]
+        public async Task Walk_HandsTheRaceTheMacroEnd_ClearsNothing()
+        {
+            TaskCompletionSource walked = new();
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add, MacroDone = () => walked.Task };
+            bool endedAtRace = true;
+
+            string stop = await GameStateWait.WalkAsync(bot, "H.Up.16", macroEnded =>
+            {
+                endedAtRace = macroEnded.IsCompleted;
+                return Task.FromResult("a battle");
+            }, CancellationToken.None);
+
+            Assert.Equal("a battle", stop);
+            Assert.False(endedAtRace);
+            Assert.Equal(["H.Up.16"], pressed);
+            Assert.Empty(bot.Macros);
+        }
+
+        [Theory]
+        [InlineData(false, "match")]
+        [InlineData(false, "timeout")]
+        [InlineData(false, "cancel")]
+        [InlineData(true, "match")]
+        [InlineData(true, "timeout")]
+        [InlineData(true, "cancel")]
+        public async Task Seek_And_RepeatUntil_RecordRepeatThenClear(bool repeatUntil, string outcome)
+        {
+            FakeBot bot = new(Task.CompletedTask);
+            Func<Task<int>> until = outcome switch
+            {
+                "match" => () => Task.FromResult(1),
+                "timeout" => () => Task.FromException<int>(new GameStateTimeoutException("the battle menu", Screen(GameScreen.BattleTurn))),
+                _ => () => Task.FromCanceled<int>(new CancellationToken(true)),
+            };
+
+            Task<int> run = repeatUntil ? GameStateWait.RepeatUntilAsync(bot, "T.B;W.5", until) : GameStateWait.SeekAsync(bot, "T.B;W.5", until);
+            if (outcome == "match")
+            {
+                Assert.Equal(1, await run);
+            }
+            else if (outcome == "timeout")
+            {
+                await Assert.ThrowsAsync<GameStateTimeoutException>(() => run);
+            }
+            else
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            }
+
+            Assert.Equal(["RP:T.B;W.5", "clear"], bot.Macros);
+        }
+
+        [Fact]
+        public async Task RunStableMacro_SendsAndWaitsForTheEnd()
+        {
+            TaskCompletionSource ended = new();
+            List<string> pressed = [];
+            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add, MacroDone = () => ended.Task };
+
+            Task run = GameStateWait.RunStableMacroAsync(bot, "T.A;W.30;T.A");
+
+            Assert.Equal(["T.A;W.30;T.A"], pressed);
+            Assert.False(run.IsCompleted);
+            ended.SetResult();
+            await run;
+        }
     }
 }

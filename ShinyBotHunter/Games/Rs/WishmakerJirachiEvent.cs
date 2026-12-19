@@ -224,25 +224,21 @@ namespace ShinyBotHunter.Games.Rs
         // B at the CONTINUE menu goes back to the title.
         private async Task ReachFieldAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
         {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro));
-            await bot.WaitForMacroAsync(ct);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro), ct);
 
             string lastMenu = "none read";
             for (int attempt = 1; attempt <= FieldCheckAttempts; attempt++)
             {
-                bot.RunMacroString("T.Start");
-                await bot.WaitForMacroAsync(ct);
+                await GameStateWait.RunStableMacroAsync(bot, "T.Start", ct);
                 RsStartMenuService.MenuState menu = await WaitForStartMenuAsync(bot, pointers, ct);
                 lastMenu = menu.Describe();
                 if (IsOpenWithSave(menu))
                 {
-                    bot.RunMacroString("T.B");
-                    await bot.WaitForMacroAsync(ct);
+                    await GameStateWait.RunStableMacroAsync(bot, "T.B", ct);
                     logger.LogInformation("[Wishmaker] in the field after {Attempt} check(s).", attempt);
                     return;
                 }
-                bot.RunMacroString("T.A");
-                await bot.WaitForMacroAsync(ct);
+                await GameStateWait.RunStableMacroAsync(bot, "T.A", ct);
             }
             throw new InvalidOperationException(
                 $"Not in the field after {FieldCheckAttempts} start-menu checks; last start menu {lastMenu}.");
@@ -251,15 +247,13 @@ namespace ShinyBotHunter.Games.Rs
         private async Task<byte[]> SaveAsync(IBot bot, RsPointerService pointers, uint previousMax)
         {
             // Closes a text box first: the menu bytes keep their last values while one is open.
-            bot.RunMacroString(CloseTextBoxesMacro);
-            await bot.WaitForMacroAsync(CancellationToken.None);
+            await GameStateWait.RunStableMacroAsync(bot, CloseTextBoxesMacro, CancellationToken.None);
             await Task.Delay(CloseTextBoxesMs);
 
             RsStartMenuService.MenuState menu = await OpenLiveStartMenuAsync(bot, pointers, CancellationToken.None);
             RsStartMenuService.StepsTo(menu, config.SaveMenuActionId);
             await MoveCursorToAsync(bot, pointers, menu.IndexOf(config.SaveMenuActionId));
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SaveMacro));
-            await bot.WaitForMacroAsync(CancellationToken.None);
+            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SaveMacro), CancellationToken.None);
 
             DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.SaveTimeoutMs);
             string lastSeen = "no read yet";
@@ -290,8 +284,7 @@ namespace ShinyBotHunter.Games.Rs
                 {
                     if (Gen3SaveFile.HasCompleteBlockAfter(save, previousMax))
                     {
-                        bot.RunMacroString(DismissSavedMacro);
-                        await bot.WaitForMacroAsync(CancellationToken.None);
+                        await GameStateWait.RunStableMacroAsync(bot, DismissSavedMacro, CancellationToken.None);
                         await Task.Delay(DismissSavedMs);
                         return save;
                     }
@@ -317,14 +310,12 @@ namespace ShinyBotHunter.Games.Rs
             bool live = false;
             for (int attempt = 1; attempt <= OpenStartMenuAttempts && !live; attempt++)
             {
-                bot.RunMacroString(OpenStartMenuMacro);
-                await bot.WaitForMacroAsync(ct);
+                await GameStateWait.RunStableMacroAsync(bot, OpenStartMenuMacro, ct);
                 await Task.Delay(OpenStartMenuMs, ct);
                 menu = await WaitForStartMenuAsync(bot, pointers, ct);
                 if (IsOpenWithSave(menu))
                 {
-                    bot.RunMacroString(menu.CursorPos == menu.Count - 1 ? "H.Up.4;W.8" : "H.Down.4;W.8");
-                    await bot.WaitForMacroAsync(ct);
+                    await GameStateWait.RunStableMacroAsync(bot, menu.CursorPos == menu.Count - 1 ? "H.Up.4;W.8" : "H.Down.4;W.8", ct);
                     DateTime probeDeadline = DateTime.UtcNow.AddMilliseconds(CursorProbeMs);
                     RsStartMenuService.MenuState probed = await startMenu.ReadAsync(bot, pointers);
                     while (probed.CursorPos == menu.CursorPos && DateTime.UtcNow < probeDeadline)
@@ -338,8 +329,7 @@ namespace ShinyBotHunter.Games.Rs
                 if (!live)
                 {
                     // Not open: B is harmless in the field and closes the menu if it opened late.
-                    bot.RunMacroString(CloseStartMenuMacro);
-                    await bot.WaitForMacroAsync(ct);
+                    await GameStateWait.RunStableMacroAsync(bot, CloseStartMenuMacro, ct);
                     await Task.Delay(CloseStartMenuMs, ct);
                 }
             }
@@ -363,8 +353,7 @@ namespace ShinyBotHunter.Games.Rs
                 {
                     return;
                 }
-                bot.RunMacroString(menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15");
-                await bot.WaitForMacroAsync(CancellationToken.None);
+                await GameStateWait.RunStableMacroAsync(bot, menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15", CancellationToken.None);
                 await Task.Delay(MenuPollMs);
             }
             RsStartMenuService.MenuState final = await startMenu.ReadAsync(bot, pointers);
@@ -481,8 +470,7 @@ namespace ShinyBotHunter.Games.Rs
 
         private static async Task PressAsync(IBot bot, string macro, int waitMs, CancellationToken ct)
         {
-            bot.RunMacroString(macro);
-            await bot.WaitForMacroAsync(ct);
+            await GameStateWait.RunStableMacroAsync(bot, macro, ct);
             await Task.Delay(waitMs, ct);
         }
 

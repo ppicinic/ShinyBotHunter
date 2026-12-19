@@ -138,17 +138,9 @@ namespace ShinyBotHunter.Games.Hgss
             timer.Restart();
             // The menu takes input 10 frames to about 1 s after its first snapshot and nothing readable says when (one
             // press at W.10 was lost two times in three), so Run repeats every 13 frames; harmless on later screens.
-            GameSnapshot left;
-            state.Bot.RunRepeatMacro($"{GameStateWait.BattleMenuWait}S.Run.3");
-            try
-            {
-                left = await GameStateWait.UntilAsync(state.Bot.State, "the Run presses to leave the battle menu",
-                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, logger, ct);
-            }
-            finally
-            {
-                state.Bot.ClearMacro();
-            }
+            GameSnapshot left = await GameStateWait.RepeatUntilAsync(state.Bot, $"{GameStateWait.BattleMenuWait}S.Run.3",
+                () => GameStateWait.UntilAsync(state.Bot.State, "the Run presses to leave the battle menu",
+                    s => s.Screen != GameScreen.BattleMenu, MenuMessageStale, logger, ct));
             logger.LogInformation("[Battle] Run left the menu: {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Left}", waitMs, timer.ElapsedMilliseconds, left);
             state.SwapState(EventState.WaitForMovesEnd);
         }
@@ -250,13 +242,7 @@ namespace ShinyBotHunter.Games.Hgss
             else
             {
                 string moveStr = LevelUpFlow.MoveShorthands[move];
-                int presses = 0;
-                Func<Task> press = async () =>
-                {
-                    presses++;
-                    state.Bot.RunMacroString($"{GameStateWait.BattleMenuWait}S.{moveStr}");
-                    await state.Bot.WaitForMacroAsync(ct);
-                };
+                string macro = $"{GameStateWait.BattleMenuWait}S.{moveStr}";
                 Stopwatch timer = Stopwatch.StartNew();
                 await GameStateWait.WaitForPrinterSeenThenClearedAsync(state.Bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu,
                     MenuMessageSeenWithin, MenuMessageStale, logger, ct, menuSince);
@@ -264,11 +250,11 @@ namespace ShinyBotHunter.Games.Hgss
                 long waitMs = timer.ElapsedMilliseconds;
                 timer.Restart();
                 // The Fight press passes through BattleTurn before the move list is up, so only the list confirms it.
-                await GameStateWait.PressUntilAsync(state.Bot.State, press, "the Fight press to open the move list",
-                    s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
-                GameSnapshot chosen = await GameStateWait.PressUntilAsync(state.Bot.State, press, $"the {moveStr} press to leave the move list",
+                var (_, fightPresses) = await GameStateWait.PressUntilAsync(state.Bot, state.Bot.State, macro, "the Fight press to open the move list",
+                    s => s.Screen == GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct, dropped: s => s.Screen == GameScreen.BattleMenu);
+                var (chosen, movePresses) = await GameStateWait.PressUntilAsync(state.Bot, state.Bot.State, macro, $"the {moveStr} press to leave the move list",
                     s => s.Screen != GameScreen.BattleMoveList, TimeSpan.FromMilliseconds(1000), 3, ct);
-                logger.LogInformation("[Battle] {Move} chosen after {Presses} press(es), {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Chosen}", moveStr, presses, waitMs, timer.ElapsedMilliseconds, chosen);
+                logger.LogInformation("[Battle] {Move} chosen after {Presses} press(es), {WaitMs} ms before the first press, {LeaveMs} ms to leave: {Chosen}", moveStr, fightPresses + movePresses, waitMs, timer.ElapsedMilliseconds, chosen);
                 state.State.Pop();
                 state.State.Push(EventState.WaitForMovesEnd);
             }
@@ -285,10 +271,7 @@ namespace ShinyBotHunter.Games.Hgss
 
             string macro = MacroRegistry.Instance.GetMacro(state.Profile.Flavor, SwitchSlotMacros[state.SwitchSlot!.Value]);
             menuSince = null;
-            state.Bot.RunMacroString(macro);
-            await state.Bot.WaitForMacroAsync(ct);
-
-            SwitchOutcome outcome = await WaitForSwitchAsync(state, session, expectedPid, ct);
+            SwitchOutcome outcome = await GameStateWait.PressThenAsync(state.Bot, macro, () => WaitForSwitchAsync(state, session, expectedPid, ct), ct);
             if (outcome == SwitchOutcome.Landed)
             {
                 switchAttempts = 0;
@@ -358,7 +341,6 @@ namespace ShinyBotHunter.Games.Hgss
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, TimeSpan foeWindow, ILogger logger, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            Stopwatch menuSince;
             // The foe count and block from app.setup (BattleSetup) in one request; a block that is not Ok (no battle
             // app yet, or mid-write) is polled like a zero count.
             ChainBlockRequest[] foeBlocks = HgssSession.FoeBlocks(session.Addresses);
@@ -377,16 +359,11 @@ namespace ShinyBotHunter.Games.Hgss
             }
             PokemonData pokemon = foe.Pokemon!;
 
-            bot.RunRepeatMacro("T.B;W.5");
-            try
+            Stopwatch menuSince = await GameStateWait.RepeatUntilAsync(bot, "T.B;W.5", async () =>
             {
                 await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, TimeSpan.FromSeconds(30), logger, ct);
-                menuSince = Stopwatch.StartNew();
-            }
-            finally
-            {
-                bot.ClearMacro();
-            }
+                return Stopwatch.StartNew();
+            });
             try
             {
                 await bot.WaitForMacroAsync(ct);

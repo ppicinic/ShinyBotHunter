@@ -43,6 +43,7 @@ namespace ShinyBotHunter.Tests
         public Func<uint, int, byte[]> Memory { get; set; } = (_, length) => new byte[length];
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
         public Func<Task> MacroDone { get; init; } = () => Task.CompletedTask;
+        public Action Cleared { get; init; } = () => { };
 
         // RunRepeatMacro as "RP:" + macro, ClearMacro as "clear". Written and read by the test's one async flow.
         public List<string> Macros { get; } = new();
@@ -59,15 +60,13 @@ namespace ShinyBotHunter.Tests
         public Task RepositionAsync(int placement) => Task.CompletedTask;
 
         public void Connect() { }
-        public void Tap(string button) { }
-        public void Hold(string button) { }
-        public void HoldFrames(string button, int frames) { }
-        public void Release() { }
-        public void Release(string button) { }
         public void RunMacroString(string macro) => Pressed(macro);
         public void RunRepeatMacro(string macro) => Macros.Add("RP:" + macro);
-        public void RunMacros(params MacroStruct[] macro) { }
-        public void ClearMacro() => Macros.Add("clear");
+        public void ClearMacro()
+        {
+            Macros.Add("clear");
+            Cleared();
+        }
         public Task WaitForMacroAsync(CancellationToken ct = default) => MacroDone();
         public Task FlushSave(CancellationToken ct = default) => Flushed();
         public Task StartRecordingAsync(CancellationToken ct = default) => Task.CompletedTask;

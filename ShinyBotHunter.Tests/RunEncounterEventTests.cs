@@ -496,5 +496,89 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Empty(bot.Macros);
         }
+
+        [Fact]
+        public async Task HgssBattleUpBeforeTheLineReadGoesToTheBattle()
+        {
+            List<string> presses = [];
+            FakeBot bot = HgssBot(0, 0, presses.Add);
+            bot.State = new ScriptedReader(new GameSnapshot(GameScreen.BattleMenu, null, null, null, null));
+            GameState state = Encountering(10, 20);
+
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+            Assert.Empty(bot.Macros);
+            Assert.Empty(presses);
+        }
+
+        [Fact]
+        public async Task HgssRepelMessageUpAtTheGuardIsClosedThenTheLineRuns()
+        {
+            List<string> presses = [];
+            FakeBot bot = HgssBot(10, 20, presses.Add);
+            int reads = 0;
+            int afterTaken = 0;
+            bot.State = new FuncReader(() => presses.Count == 0
+                ? (++reads == 1 ? RepelPrinting : RepelWaiting)
+                : ++afterTaken switch { 1 => RepelTaken, 2 or 3 => Free, _ => Battle });
+            GameState state = Encountering(10, 20);
+
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal(["T.A;W.20"], presses);
+            Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task Rs_LockAtTheGuardThatIsTheRepelMessage_ClosedThenTheLineRuns()
+        {
+            (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, presses) => presses == 0 ? RsWaiting : RsClosed);
+            int freeReads = 0;
+            bot.State = new FuncReader(() => !events.Any(e => e.Event == "T.A;W.20") ? Lock : ++freeReads <= 2 ? Free : Battle);
+            GameState state = Encountering(14, 4);
+
+            await RsRun(bot, NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([
+                ("read 1: lock 1 mode 2 native 080670E5", 0),
+                ("read 2: lock 1 mode 2 native 080670E5", 0),
+                ("T.A;W.20", 0),
+                ("read 3: lock 0 mode 0 native 080670E5", 0),
+            ], events);
+            Assert.Equal([RsRunMacro, "clear"], bot.Macros);
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task Rs_LockAtTheGuardThatIsNotTheRepelMessage_GoesToTheBattleUnpressed()
+        {
+            (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsAt(1, 2, RsWaitForAorB, 0x081C2E54));
+            bot.State = new ScriptedReader(Lock);
+            GameState state = Encountering(14, 4);
+
+            string log = await ExecuteLogged(bot, state);
+
+            Assert.Equal([("read 1: lock 1 mode 2 native 080670E5", 0)], events);
+            Assert.Empty(bot.Macros);
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+            Assert.Contains("[Run] lock handed over: not the Repel message (lock 1, mode 2, native 0x080670E5, depth 1, stack[0] 0x081C2E54)", log);
+        }
+
+        [Fact]
+        public async Task Rs_LockAtTheGuardThatBecomesABattle_GoesToTheBattleUnread()
+        {
+            (FakeBot bot, List<(string Event, int Macros)> events) = RsBot((_, _) => RsWaiting);
+            bot.State = new ScriptedReader(Lock, Lock, Battle);
+            GameState state = Encountering(14, 4);
+
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 1), NullLogger<RunEncounterEvent>.Instance) { LockedHandOff = TimeSpan.FromSeconds(4) }
+                .ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Empty(events);
+            Assert.Empty(bot.Macros);
+            Assert.Equal(EventState.BattleStart, state.State.Peek());
+        }
     }
 }

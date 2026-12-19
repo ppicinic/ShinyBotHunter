@@ -88,14 +88,10 @@ namespace ShinyBotHunter.Games.Hgss
             string turn = $"The turn to face {location.Facing.ToString().ToLowerInvariant()}";
             try
             {
-                var (matched, last) = await GameStateWait.TryPressUntilAsync(
+                var (matched, last, _) = await GameStateWait.TryPressUntilAsync(bot, $"H.{location.Facing}.3",
                     async () => (Facing: await bot.Overworld.GetFacingAsync(ct), Tile: await bot.Overworld.GetPositionAsync(ct)),
-                    async () =>
-                    {
-                        await GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, logger, ct);
-                        await PressAsync(bot, $"H.{location.Facing}.3", ct);
-                    },
-                    v => v.Tile != tile || v.Facing != before, confirm, TurnPresses, ct);
+                    v => v.Tile != tile || v.Facing != before, confirm, TurnPresses, ct,
+                    ready: () => GameStateWait.UntilAsync(bot.State, "a free field to turn in", s => s.Screen == GameScreen.FieldFree, stale, logger, ct));
                 if (!matched)
                 {
                     return $"{turn} was not taken after {TurnPresses} presses: map {await bot.Overworld.GetMapIdAsync(ct)}, tile ({tile.X}, {tile.Y}), " +
@@ -133,9 +129,8 @@ namespace ShinyBotHunter.Games.Hgss
             uint after = before + 1;
             uint sector = free.Sector!.Value;
 
-            await PressAsync(bot, SaveTouch, ct);
-            if ((await WaitAsync(bot, a, "the start menu to open the save after the Save touch",
-                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuSaving, stale, logger, ct)).Stop is { } touchStop)
+            if ((await GameStateWait.PressThenAsync(bot, SaveTouch, () => WaitAsync(bot, a, "the start menu to open the save after the Save touch",
+                (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuSaving, stale, logger, ct), ct)).Stop is { } touchStop)
                 return (0, touchStop);
 
             // The save app's task, found through a chain seen in one session; no A until it reads the app at 4.
@@ -143,9 +138,8 @@ namespace ShinyBotHunter.Games.Hgss
                 (_, r) => r.AppAt(a, a.SaveAppAskSave), stale, logger, ct)).Stop is { } askStop)
                 return (0, askStop);
 
-            await PressAsync(bot, SaveA, ct);
-            if ((await WaitAsync(bot, a, "the save app to take the first A",
-                (_, r) => r.AppFunction == a.SaveAppTaskFunction && r.AppState is not null && r.AppState != a.SaveAppAskSave, stale, logger, ct)).Stop is { } firstStop)
+            if ((await GameStateWait.PressThenAsync(bot, SaveA, () => WaitAsync(bot, a, "the save app to take the first A",
+                (_, r) => r.AppFunction == a.SaveAppTaskFunction && r.AppState is not null && r.AppState != a.SaveAppAskSave, stale, logger, ct), ct)).Stop is { } firstStop)
                 return (0, firstStop);
 
             // A file with a save asks to overwrite it; a file with none starts the write on the first A.
@@ -154,9 +148,8 @@ namespace ShinyBotHunter.Games.Hgss
             if (askedStop is not null) return (0, askedStop);
             if (asked.Counter != after)
             {
-                await PressAsync(bot, SaveA, ct);
-                if ((await WaitAsync(bot, a, $"the save counter to rise to {after} after the second A",
-                    (_, r) => r.Counter == after, stale, logger, ct)).Stop is { } secondStop)
+                if ((await GameStateWait.PressThenAsync(bot, SaveA, () => WaitAsync(bot, a, $"the save counter to rise to {after} after the second A",
+                    (_, r) => r.Counter == after, stale, logger, ct), ct)).Stop is { } secondStop)
                     return (0, secondStop);
             }
 
@@ -168,17 +161,10 @@ namespace ShinyBotHunter.Games.Hgss
                 (s, _) => s.Screen == GameScreen.FieldTask && s.TaskFunction == a.StartMenuTask && s.StartMenuState == a.StartMenuIdle, stale, logger, ct)).Stop is { } idleStop)
                 return (0, idleStop);
 
-            await PressAsync(bot, SaveB, ct);
-            if ((await WaitAsync(bot, a, "the field free after B from the start menu",
-                (s, _) => s.Screen == GameScreen.FieldFree, stale, logger, ct)).Stop is { } bStop)
+            if ((await GameStateWait.PressThenAsync(bot, SaveB, () => WaitAsync(bot, a, "the field free after B from the start menu",
+                (s, _) => s.Screen == GameScreen.FieldFree, stale, logger, ct), ct)).Stop is { } bStop)
                 return (0, bStop);
             return (after, null);
-        }
-
-        private static async Task PressAsync(IBot bot, string macro, CancellationToken ct)
-        {
-            bot.RunMacroString(macro);
-            await bot.WaitForMacroAsync(ct);
         }
 
         private static async Task<(GameSnapshot Game, SaveRead Save, string? Stop)> WaitAsync(IBot bot, HgssPointerService a, string waitingFor,

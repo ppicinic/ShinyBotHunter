@@ -14,6 +14,8 @@ namespace ShinyBotHunter.Games.Hgss
 
         public Task<(int Weekday, int Hour, int? RepelSteps)> ReadClockAndRepelAsync(CancellationToken ct) => reader.ReadClockAndRepelAsync(ct);
 
+        public Task<(bool Ended, string Seen)> ReadStepEndAsync(CancellationToken ct) => reader.ReadStepEndAsync(ct);
+
         // profile->id, 4 bytes at [[FieldSystem + 0x0C] + 0x84]: visible ID in the low half (observed), secret ID in
         // the high half (from the source, not observed). Null when the chain does not read, as at the title screen.
         internal static async Task<uint?> ReadTrainerIdAsync(IMemoryClient memory, CancellationToken ct)
@@ -23,23 +25,18 @@ namespace ShinyBotHunter.Games.Hgss
             return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
         }
 
-        public async Task SoftResetAsync(string macro, CancellationToken ct)
-        {
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
-            await bot.WaitForMacroAsync(ct);
-        }
-
-        public async Task<string?> ContinueFromIntroAsync(string macro, ILogger logger, CancellationToken ct)
-        {
-            if (await HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct) is { } introStop)
+        public Task<string?> SoftResetAsync(string macro, Func<Task>? beforeIntro, CancellationToken ct)
+            => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), async () =>
             {
-                return introStop;
-            }
-            bot.RunMacroString(MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro));
-            await bot.WaitForMacroAsync(ct);
-            await Overworld.WaitForReadyAsync(bot.State, logger, ct);
-            return null;
-        }
+                if (beforeIntro is not null)
+                {
+                    await beforeIntro();
+                }
+                return await HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct);
+            }, ct);
+
+        public Task ContinueAsync(string macro, ILogger logger, CancellationToken ct)
+            => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), () => Overworld.WaitForReadyAsync(bot.State, logger, ct), ct);
 
         private const int BattlePokemonBlockSize = 108;
 

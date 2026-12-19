@@ -77,19 +77,9 @@ namespace ShinyBotHunter.Games
             catch { }
         }
 
-        public void Hold(string button)
-        {
-            this.commandClient.Hold(button);
-        }
-
         public string GameFileName => this.launcher.GameFileName;
 
         public GameFlavor GameFlavor => Profile.Flavor;
-
-        public void HoldFrames(string button, int frames)
-        {
-            this.commandClient.HoldFrames(button, frames);
-        }
 
         public async Task LaunchAsync()
         {
@@ -186,16 +176,6 @@ namespace ShinyBotHunter.Games
             return await this.memoryClient.ReadChainBlocksAsync(blocks, retryFrames, ct);
         }
 
-        public void Release()
-        {
-            this.commandClient.Release();
-        }
-
-        public void Release(string button)
-        {
-            this.commandClient.Release(button);
-        }
-
         public async Task RepositionAsync(int x, int y)
         {
             await this.launcher.RepositionAsync(x, y);
@@ -214,11 +194,6 @@ namespace ShinyBotHunter.Games
         public void RunRepeatMacro(string macro)
         {
             this.commandClient.RunRepeatMacro(macro);
-        }
-
-        public void Tap(string button)
-        {
-            this.commandClient.Tap(button);
         }
 
         public async Task FlushSave(CancellationToken ct = default)
@@ -249,11 +224,6 @@ namespace ShinyBotHunter.Games
         public async Task WriteByteAsync(uint address, byte value)
         {
             await this.memoryClient.WriteByteAsync(address, value);
-        }
-
-        public void RunMacros(params MacroStruct[] macro)
-        {
-            this.commandClient.RunMacros(macro);
         }
     }
 }

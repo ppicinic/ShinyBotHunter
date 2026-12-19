@@ -40,7 +40,7 @@ const BATTLE = /, isShiny: (True|False)\s*$/
 const STATE = /\[Orchestrator\] State: (\w+)/
 // OrchestratorEvent's state line once a battle is over, then the Spin's Overworld.WaitForReadyAsync, ended on the free field.
 const BATTLE_OVER = /\[Orchestrator\] State: BattleComplete/
-const FIELD_READY = /\[GameState\] the overworld ready: GameSnapshot \{ Screen = FieldFree/
+const FIELD_READY = /\[GameState\] the overworld ready(?: or a battle)?: GameSnapshot \{ Screen = FieldFree/
 const WARP_ANY = /\[Navigator\] Warp to map (\d+(?:\/\d+)*): on map (\d+), (.*)$/
 // The anchors' run lines: Route 32 up-down ±1 from (474, 294), Route 30 left-right ±4 from (556, 376).
 const R32_MACRO = /^M\.Up\.293\.\d+(:\S+)?;M\.Down\.295\.\d+$/

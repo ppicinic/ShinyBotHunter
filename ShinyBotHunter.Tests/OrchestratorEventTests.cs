@@ -378,7 +378,7 @@ namespace ShinyBotHunter.Tests
             List<string> sent = [];
             RecordingLogger logger = new();
             GameProfile profile = flavor == GameFlavor.HGSS ? HgssShaped(calls, Stop) : NoNavigationProfile(calls, Stop);
-            FakeBot bot = new(Task.CompletedTask, profile) { PartyBlocks = [Block(1, 1), Block(TargetPid, TargetSpecies)] };
+            FakeBot bot = new(Task.CompletedTask, profile) { PartyBlocks = [Block(1, 1), Block(TargetPid, TargetSpecies)], State = new ScriptedReader(FieldFree) };
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.TargetPokemon = Caught();
             Task Resume() => OrchestratorEvent.ResumeAsync(state,
@@ -603,6 +603,82 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(stoppedForTrainer, goesOn);
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS, GameScreen.BattleMenu)]
+        [InlineData(GameFlavor.HGSS, GameScreen.OtherApp)]
+        [InlineData(GameFlavor.HGSS, GameScreen.Transitioning)]
+        [InlineData(GameFlavor.RS, GameScreen.BattleMenu)]
+        [InlineData(GameFlavor.RS, GameScreen.OtherApp)]
+        [InlineData(GameFlavor.RS, GameScreen.Transitioning)]
+        public async Task Resume_TargetOffTheField_ParksKeepingItThenRecordsOnTheField(GameFlavor flavor, GameScreen screen)
+        {
+            List<string> calls = [];
+            List<string> sent = [];
+            (FakeBot bot, GameState state, Func<Task> resume) = TargetResume(flavor, new GameSnapshot(screen, null, null, null, null), calls, sent,
+                out RecordingLogger<OrchestratorEvent> log);
+
+            await resume();
+
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.NotNull(state.TargetPokemon);
+            Assert.Empty(calls);
+            Assert.Empty(sent);
+            Assert.Empty(bot.Macros);
+            Assert.Equal(0, bot.PartyReads);
+            (LogLevel level, string message, Exception? logged) = Assert.Single(log.Entries);
+            Assert.Equal(LogLevel.Warning, level);
+            Assert.Equal("[Orchestrator] Resume: ", message);
+            Assert.StartsWith("Waited for the field before the catch check", Assert.IsType<GameStateTimeoutException>(logged).Message);
+
+            bot.State = new ScriptedReader(FieldFree);
+            state.SwapState(EventState.Resume);
+            await resume();
+
+            Assert.Equal(["save", "caught", "milestone"], calls);
+            Assert.Null(state.TargetPokemon);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS, GameScreen.FieldTask)]
+        [InlineData(GameFlavor.HGSS, GameScreen.FieldFree)]
+        [InlineData(GameFlavor.RS, GameScreen.FieldTask)]
+        [InlineData(GameFlavor.RS, GameScreen.FieldFree)]
+        public async Task Resume_TargetOnTheField_StartMenuIncluded_ChecksTheCatch(GameFlavor flavor, GameScreen screen)
+        {
+            List<string> calls = [];
+            (FakeBot bot, GameState state, Func<Task> resume) = TargetResume(flavor, new GameSnapshot(screen, null, null, null, null), calls, [], out _);
+
+            await resume();
+
+            Assert.Equal(["save", "caught", "milestone"], calls);
+            Assert.Null(state.TargetPokemon);
+            Assert.Empty(bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+        }
+
+        private static (FakeBot, GameState, Func<Task>) TargetResume(GameFlavor flavor, GameSnapshot seen, List<string> calls, List<string> sent,
+            out RecordingLogger<OrchestratorEvent> log)
+        {
+            FakeBot bot = new(Task.CompletedTask, flavor == GameFlavor.HGSS ? HgssShaped(calls) : NoNavigationProfile(calls))
+            {
+                PartyBlocks = [Block(1, 1), Block(TargetPid, TargetSpecies)],
+                State = new ScriptedReader(seen),
+                Pressed = m => calls.Add("press " + m),
+            };
+            GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
+            state.TargetPokemon = Caught();
+            RecordingLogger<OrchestratorEvent> logger = new();
+            log = logger;
+            Task Resume() => OrchestratorEvent.ResumeAsync(state,
+                () => OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
+                    _ => { calls.Add("caught"); return Task.CompletedTask; },
+                    _ => { calls.Add("milestone"); return Task.CompletedTask; },
+                    s => { sent.Add(s); return Task.CompletedTask; }, NullLogger.Instance, CancellationToken.None),
+                TimeSpan.FromMilliseconds(50), logger, CancellationToken.None);
+            return (bot, state, Resume);
         }
 
         [Fact]
