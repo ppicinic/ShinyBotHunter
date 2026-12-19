@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 5: Verification Tooling and Instruction Files
 
 Status: In progress. Order and conditions ruled by the plan session on 2026-12-16
-Last updated: 2026-12-16
+Last updated: 2026-12-19
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 5, "Instruction files"), [Phase 3 feature doc](agent-readiness-3-modules.md), [Checked presses](agent-readiness-3b-presses.md), [QA automation](qa-automation.md), [Feature workflow](feature-workflow.md)
 
 ## Summary
@@ -20,7 +20,7 @@ Branch: `feature/agent-readiness-5-tooling`, cut from Phase 3's frozen tip `cf0b
 | V4 | A smoke run starts the backend against its own local Docker databases with no emulator, calls the read endpoints and removes everything. It refuses any other database address before opening a connection | 5.3 |
 | V5 | `qa-run` and the feature workflow load as skills | 5.5 |
 | V6 | The root instruction file is about 40 lines; nested files hold what is local to a folder | 5.4 |
-| V7 | The reviewer checklist holds only judgement items; a stop hook runs the fast checks if the owner wants it | 5.6 |
+| V7 | The reviewer checklist holds only judgement items. No stop hook, by the owner's ruling of 2026-12-19 ("no hook") | 5.6 |
 
 ## Tasks
 
@@ -34,7 +34,7 @@ One at a time, in this order.
 | S3 | The smoke run | V4 | A hermetic test proves the refusal, production's address included. 192.168.1.4 is never reachable from it |
 | S4 | The skills | V5 | After S2 |
 | S5 | The instruction files, without `Games/` | V6 | One PR with the old and new text side by side, root and nested files together. The owner reads it before it merges and is asked once. The files for `Games/` and `BotEvents/` follow the press work (S5b, #1200) |
-| S6 | The reviewer checklist and the stop hook | V7 | Last, after the press work. The hook changes the owner's own sessions, so it is his decision |
+| S6 | The reviewer checklist, no stop hook | V7 | Last, after the press work. No stop hook: the owner ruled "no hook" on 2026-12-19, so the checklist alone meets V7 |
 
 ## QA
 
@@ -56,5 +56,6 @@ None.
 - 2026-12-16: S2b part 2, PR 1 (#1166). `milestones.ts`, `dppt-starter.ts` and `rs-wild.ts` write each file, aside and store entry they stage to `qa-runs/qa-staged.txt` before writing it and drop the line after their undo; `qa.ps1 clean` deletes a staged file only while it has its staged bytes, puts a moved-aside file back, and only names store entries. The eight specs follow in PR 2.
 - 2026-12-16: S2b part 2, PR 2 (#1166). The eight specs that stage on their own record their cheat files as `file` lines and the store rows, `subscriptions.json` entries and `window-layout.json` they change as `named` lines, and drop each after its undo. S2b is done.
 - 2026-12-16: S4 (#1173). The `qa-run` and `feature-workflow` skills under `.claude/skills/`. `feature-workflow.md` keeps the reasons, roles, configuration and decisions; its procedure, checklist and templates moved to the skill, and its copies of the prompts were deleted in favour of `.claude/agents/`.
-- 2026-12-16: S5 (#1177), in review until the owner says yes. The root `AGENTS.md` rewritten with rules 1 to 17 kept (9 and 10 name their checks); nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Generators/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/`; principles 2.5, 2.9, 2.10 and 4.1 updated; R14 reads every `AGENTS.md`.
-- 2026-12-18: S5b (#1200), in review until the owner says yes. Nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Games/` and `ShinyBotHunter/BotEvents/`, and the root file names both. The press rules (which operation, the gate byte, frame waits, the two declared lists) are in `Games/AGENTS.md`, not in the `BotEvents/` row as the plan's table has them, because every press operation and R2 site is under `Games/`; `BotEvents/AGENTS.md` points to it.
+- 2026-12-16: S5 (#1177), read and approved by the owner on 2026-12-17. The root `AGENTS.md` rewritten with rules 1 to 17 kept (9 and 10 name their checks); nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Generators/`, `PokemonDashboard/`, `ShinyBotHunter.Qa/` and `docs/`; principles 2.5, 2.9, 2.10 and 4.1 updated; R14 reads every `AGENTS.md`.
+- 2026-12-18: S5b (#1200), merged on review plus ci-local on 2026-12-19 (PR 1201), by the owner's ruling that task PRs merge on review plus ci-local. Nested `AGENTS.md` files, each with a one-line `CLAUDE.md`, in `ShinyBotHunter/Games/` and `ShinyBotHunter/BotEvents/`, and the root file names both. The press rules (which operation, the gate byte, frame waits, the two declared lists) are in `Games/AGENTS.md`, not in the `BotEvents/` row as the plan's table has them, because every press operation and R2 site is under `Games/`; `BotEvents/AGENTS.md` points to it.
+- 2026-12-19: S6 (#1202). No stop hook, by the owner's ruling ("no hook"). The pr-reviewer checklist drops the items a check holds: new packages (R7), general catches (CA1031) and Console (R5).
