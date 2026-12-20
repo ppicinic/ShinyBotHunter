@@ -19,7 +19,7 @@ When Discord is set up, the bot posts seven kinds of message:
   - a static or Primo egg hunt's save of its shiny stops: `<file>: the hunt stopped before the shiny was saved. <stop> The shiny is in the party and still on the emulator; it is not recorded yet. The hunt is waiting: press Resume once the game stands in the field, or save by hand and then press Resume.` See [Static encounter hunt](04-hunts/07-static-encounter.md#when-the-shinys-save-fails) and [Primo egg hunt](04-hunts/06-primo-egg.md#when-the-shinys-save-fails).
   - any hunt holding such a Pokémon crashes or is cancelled: `<file>: event '<name>' stopped with <Pokémon> in the game and not recorded. Press Resume once the game stands in the field to record it.`
 
-  A Cancel that lands while a static or Primo egg hunt saves its shiny, and that save then stops, sends two notices: the hunt's and the one for the cancel.
+  A Cancel that lands while a wild, static or Primo egg hunt saves a Pokémon, and that save then stops, sends two notices: the hunt's and the one for the cancel.
 - A **new-move question**, in a second channel, when a Pokémon in training wants to learn a fifth move. You answer it with buttons.
 
 The two channels are separate settings. You can use one channel for both.
