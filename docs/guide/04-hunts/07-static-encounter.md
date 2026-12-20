@@ -190,6 +190,7 @@ Before the save, the bot closes the summary, the party list and the menu with B,
 **You see** "Waited for" followed by a step, then "; the game state stayed" and what the game showed, with no `save counter` reading. The steps are "the overworld ready" (after each soft reset), "the circle script", "the circle menu to take the Yes", "the cutscene to reach the nickname question", "the nickname menu to take the No", "the scripts after the hand-over", "the start menu after X", "the party list after POKéMON", "slot 2's context menu", "slot 2's summary after SUMMARY", "the soft reset to leave the summary" (after the result of a Pokémon that is not shiny), and, on a shiny, the three of [When closing the shiny's summary stops](#when-closing-the-shinys-summary-stops).
 **It means** that step did not happen: the game showed the same thing for too long. The cutscene may show nothing new for 200 seconds; the other steps for 10 to 20 seconds.
 **Do** look at the emulator to see where it stopped, then load the save and press **Run** again.
+The three steps of closing the shiny's summary are the exception: the bot waits for you with **Resume**, as [When closing the shiny's summary stops](#when-closing-the-shinys-summary-stops) says.
 
 **You see** "[Static] the party count read failed: ..." (with where the read stopped in place of the dots).
 **It means** the bot could not read the party count from the game's memory.

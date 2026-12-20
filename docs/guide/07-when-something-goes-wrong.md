@@ -9,7 +9,7 @@ Each problem below has three parts: what you see, what it means, and what to do.
 
 - **When a Start is refused**, the dashboard shows the bot's message as it is, under the action you started. [The dashboard](03-dashboard.md) shows where the actions are.
 - **Everything else** appears in the backend's window.
-- **When a running hunt fails**, the backend's window shows `[BotService] Event '<name>' crashed. State: <state>`, with the error in that line's `Exception` field. On the dashboard, the bot goes idle, or a hunt that starts its own emulators disappears.
+- **When a running hunt fails**, the backend's window shows `[BotService] Event '<name>' crashed. State: <state>`, with the error in that line's `Exception` field. On the dashboard, the bot goes idle, or a hunt that starts its own emulators disappears. A hunt that fails while it holds a Pokémon not yet recorded does not go idle: it waits with **Resume**, the backend's window also shows `[BotService] <file>: event '<name>' stopped with <Pokémon> in the game and not recorded. Press Resume once the game stands in the field to record it.`, and the same sentence goes to Discord.
 
 If the dashboard shows only a general server error, look in the backend's window for the full message.
 
