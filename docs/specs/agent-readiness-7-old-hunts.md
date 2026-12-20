@@ -68,7 +68,7 @@ The owner, 2026-12-20: "I wonder if more unit tests are needed for the UI but in
 ## Conditions
 
 - Rule 16 as it stands: each check is the memory value the macro changes, read on the emulator and written in the research doc first. No macro is split.
-- Where a checked operation already exists it is used, not written again: the HGSS save sequence in `HgssStaticStart`, the HGSS intro wait in `HgssSession`, the RS start menu and save in `RsStartMenuService`, the RS continue and soft reset checks in `RsStarterHuntSteps`.
+- Where a checked operation already exists it is used, not written again: the HGSS save sequence in `HgssStaticStart`, the HGSS intro wait in `HgssSession`, the RS start menu and save in `RsStartMenuService`, the RS continue and soft reset checks in `RsStarterHuntSteps`. One exception: Wishmaker does not reuse `RsStartMenuService`, whose START check is on bytes that survive a closed menu; it uses the start-menu input-task check from `rs-pickup.md`, and the service itself is fixed in #1248.
 - A failed check after a Pokémon may exist never soft resets or closes the emulator by itself (Phase 3b, ruling 5).
 - Readings and the tip pass need the owner's word for emulators. Only QA copies are used.
 
@@ -96,3 +96,4 @@ None yet.
 - 2026-12-20: items 6 to 14 added on the owner's word; the pathfinder and navigator splits planned; a full regression at the end, with each bug it finds fixed in the phase.
 - 2026-12-20: go-ahead; item 8 confirmed; no release before this phase (owner). Epic #1228, tasks #1229 to #1245.
 - 2026-12-20: item 13 names five caller-used members, not four (`GetAdjacentPortalTarget` was missed; found at #1240's plan review).
+- 2026-12-20: Conditions note the Wishmaker exception to reusing `RsStartMenuService`, and #1248 for its START check (found at #1233's plan review).
