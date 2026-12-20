@@ -29,14 +29,14 @@ Added by the owner on 2026-12-20:
 | 10 | Starter hunt records | #1034, #1019 | A throw in the queue loop removes a slot with a parked shiny and closes its emulator with no alert; two writers replace the milestone document whole, so a pending shiny or a completed starter can be dropped | A parked shiny survives a fault in the queue and is alerted; one writer, or field updates, so neither write can drop the other's |
 | 11 | Wishmaker's shiny record | #697 | The catch is recorded under the `-WISHMKR` file name, so the milestone never completes and the card count drops to 0 | Recorded under the hunt's game file; the milestone completes |
 | 12 | Split the Milestone Editor file (owner, 2026-12-20) | `PokemonDashboard/src/renderer/src/components/admin/MilestoneEditorTab.tsx`, 1,094 lines | One file holds the tab, its forms and its rules for what may be saved | The tab, one file per form section, and the save rules as plain functions with unit tests. No new library. #182 (Save writes an empty Pokémon row and the backend then refuses to start) is fixed in those rules |
-| 13 | Split the pathfinder | `Pathfinding/PathfindingService.cs`, 1,192 lines, eight types | See "The pathfinder" below | `PathfindingService` keeps its four entry points and is under about 150 lines; no file over about 350 |
+| 13 | Split the pathfinder | `Pathfinding/PathfindingService.cs`, 1,192 lines, eight types | See "The pathfinder" below | `PathfindingService` keeps its five members that callers use and is under about 150 lines; no file over about 350 |
 | 14 | Split the HGSS navigator | `Games/Hgss/HgssNavigatorEvent.cs`, 887 lines | See "The HGSS navigator" below | The event is under about 350 lines; the helpers other hunts call live under their own name |
 
 Not in this phase: `GameState`'s 32 members stay, as decided in Phase 3 (owner, 2026-12-20: "we decided the 32 wasnt worth it nvm").
 
 ## The pathfinder (item 13)
 
-`PathfindingService.cs` does three jobs behind four entry points (`Pathfind`, `FindNodePath`, `FindClosestPokemonCenter`, `ASearch`), and its callers use nothing else. The split keeps those four and moves each job to its own file. No behaviour changes: every macro string it writes must come out byte for byte the same.
+`PathfindingService.cs` does three jobs behind five members that callers use (`Pathfind`, `FindNodePath`, `FindClosestPokemonCenter`, `ASearch`, and `GetAdjacentPortalTarget`, which the HGSS navigator calls). The split keeps those five and moves each job to its own file. No behaviour changes: every macro string it writes must come out byte for byte the same.
 
 1. **Tests first.** `PathfindingTests` gains fixed routes over the real generated maps, with the macro string each gives today written into the test: a plain walk, a warp through a door, an exit that overshoots, a boulder pushed with Strength, a Whirlpool, a route with tile penalties, and a route across maps to a Pokémon Center. These are the guard for every step after.
 2. **The small types move out**, one file each or one file together: `MapPoint`, `PlayerState`, `BoulderState`, `MoveAction`, `CapabilityType`, `Capability`, `NodePoint`. Moves only.
@@ -95,3 +95,4 @@ None yet.
 - 2026-12-20: the owner's three answers recorded as decisions.
 - 2026-12-20: items 6 to 14 added on the owner's word; the pathfinder and navigator splits planned; a full regression at the end, with each bug it finds fixed in the phase.
 - 2026-12-20: go-ahead; item 8 confirmed; no release before this phase (owner). Epic #1228, tasks #1229 to #1245.
+- 2026-12-20: item 13 names five caller-used members, not four (`GetAdjacentPortalTarget` was missed; found at #1240's plan review).
