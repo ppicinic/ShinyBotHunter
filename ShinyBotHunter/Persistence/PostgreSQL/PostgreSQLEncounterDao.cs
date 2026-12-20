@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Pokemon;
+using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Persistence.PostgreSQL
@@ -21,6 +23,44 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
         public void Init()
         {
             _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(PostgreSQLEncounterDao)));
+            var checkStarted = false;
+            _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(() =>
+            {
+                if (checkStarted) return Task.CompletedTask;
+                checkStarted = true;
+                return CheckCountsAsync();
+            }, _logger, nameof(CheckCountsAsync)));
+        }
+
+        private async Task CheckCountsAsync()
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                using var context = await _contextFactory.CreateDbContextAsync();
+                var keys = await context.Database
+                    .SqlQuery<int>($@"
+            SELECT COUNT(*)::int AS ""Value""
+            FROM (SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"",
+                         COUNT(*) AS ""Encounters"", COUNT(*) FILTER (WHERE ""IsShiny"") AS ""ShinyEncounters""
+                  FROM ""encounters""
+                  GROUP BY 1, 2, 3, 4, 5) e
+            FULL JOIN ""encounter_counts"" c USING (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"")
+            WHERE e.""Encounters"" IS DISTINCT FROM c.""Encounters"" OR e.""ShinyEncounters"" IS DISTINCT FROM c.""ShinyEncounters""")
+                    .SingleAsync();
+                if (keys > 0)
+                {
+                    _logger.LogError("encounter_counts differs from encounters on {Keys} keys ({ElapsedMs} ms); stop the bot and run it once with --rebuildcounts", keys, watch.ElapsedMilliseconds);
+                }
+                else
+                {
+                    _logger.LogInformation("encounter_counts matches encounters ({ElapsedMs} ms)", watch.ElapsedMilliseconds);
+                }
+            }
+            catch (NpgsqlException e)
+            {
+                _logger.LogError(e, "The counts check could not run");
+            }
         }
 
         public async Task ProcessAsync()
