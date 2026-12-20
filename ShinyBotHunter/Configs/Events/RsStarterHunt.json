@@ -13,9 +13,6 @@
     "Mudkip": "SelectStarterMudkip"
   },
 
-  // Polling interval while waiting for the battle to start.
-  "BattlePollIntervalMs": 250,
-
   // How many emulators may be booting at the same time. Booting is what costs -- a window, a display
   // surface, a ROM and an external tool each -- and a whole wave starting together lagged the machine
   // badly enough that emulators failed to finish appearing. 1 means the next waits for the last to

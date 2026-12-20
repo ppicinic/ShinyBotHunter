@@ -25,8 +25,6 @@ namespace ShinyBotHunter.Games
 
         public Dictionary<string, string> StarterMacros { get; set; } = new();
 
-        public int BattlePollIntervalMs { get; set; } = 250;
-
         // Booting is the expensive part (a window, a surface, a ROM and a tool each): a wave booted together lagged the
         // machine and left emulators that never finished appearing.
         public int ConcurrentLaunches { get; set; } = 1;
@@ -81,7 +79,6 @@ namespace ShinyBotHunter.Games
                     throw new InvalidOperationException($"{path}: {name} must be greater than zero (was {value}).");
             }
 
-            Positive(BattlePollIntervalMs, nameof(BattlePollIntervalMs));
             Positive(ConcurrentLaunches, nameof(ConcurrentLaunches));
             Positive(LaunchOrderDelayMs, nameof(LaunchOrderDelayMs));
             if (SaveTrainerIdRetries < 0)

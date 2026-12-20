@@ -86,7 +86,7 @@ namespace ShinyBotHunter.Tests
             StarterHuntConfig config = new()
             {
                 StarterMacros = { ["Treecko"] = "SelectStarterTreecko" },
-                BattlePollIntervalMs = 0,
+                LaunchOrderDelayMs = 0,
             };
 
             Assert.Throws<InvalidOperationException>(() => config.Validate());
@@ -130,7 +130,7 @@ namespace ShinyBotHunter.Tests
         {
             string path = Path.Combine(Path.GetTempPath(), $"PtStarterHunt-{Guid.NewGuid():N}.json");
             File.WriteAllText(path, File.ReadAllText(StarterHuntConfig.PathFor(GameFlavor.Pt))
-                .Replace("\"BattlePollIntervalMs\": 250", "\"BattlePollIntervalMs\": 0"));
+                .Replace("\"LaunchOrderDelayMs\": 2000", "\"LaunchOrderDelayMs\": 0"));
             try
             {
                 var ex = Assert.Throws<InvalidOperationException>(() => StarterHuntConfig.Load(path));

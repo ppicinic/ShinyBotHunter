@@ -241,15 +241,30 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("block 0xE000 [3,", last);
         }
 
-        private static Func<uint, int, byte[]> StartMenuOnSave(GameProfile profile)
+        private const string Start = "H.Start.2";
+        private const string Down = "H.Down.2";
+        private static readonly RsPointerService Sapphire = RsPointerService.For("AXPE");
+
+        private static Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> StartMenuAt(Func<bool> open, Func<int> cursor) => blocks =>
         {
-            var pointers = (RsPointerService)profile.Addresses(null, 1);
-            return (address, length) =>
-                address == pointers.StartMenuCursorPos ? [5]
-                : address == pointers.StartMenuActionCount ? [7]
-                : address == pointers.StartMenuActions ? [0, 1, 2, 3, 4, 5, 6, 0, 0, 0]
-                : new byte[length];
-        }
+            Dictionary<uint, byte> ram = [];
+            void Place(uint address, params byte[] bytes)
+            {
+                for (int i = 0; i < bytes.Length; i++) ram[(uint)(address + i)] = bytes[i];
+            }
+            Place(Sapphire.Callback1, 1);
+            Place(Sapphire.Callback2, BitConverter.GetBytes(Sapphire.OverworldCallback2!.Value));
+            Place(Sapphire.StartMenuCursorPos, (byte)cursor(), 7, 0, 1, 2, 3, 4, 5, 6);
+            if (open())
+            {
+                Place(Sapphire.FieldControlsLock, 1);
+                Place(Sapphire.Tasks, [.. BitConverter.GetBytes(Sapphire.StartMenuInputTask!.Value), 1, 0, 0, 0, 1, 0]);
+            }
+            return [.. blocks.Select(b => new ChainBlockResult(ChainBlockStatus.Ok, 0, [.. Enumerable.Range(0, b.Length).Select(i => ram.GetValueOrDefault((uint)(b.Anchor + i)))]))];
+        };
+
+        private static Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> StartMenuOnSave(List<string> pressed)
+            => StartMenuAt(() => pressed.Contains(Start), () => 5);
 
         private sealed class Screen(GameScreen screen) : IGameStateReader
         {
@@ -273,14 +288,14 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { GameCode = "AXPE", ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
             Assert.Contains("above counter 3", ex.Message);
             Assert.Contains("block 0xE000 [3,", ex.Message);
             Assert.Contains("still on the emulator", ex.Message);
-            Assert.Equal(["T.Start", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+            Assert.Equal([Start, MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
             Assert.False(bot.Disposed);
         }
 
@@ -288,7 +303,7 @@ namespace ShinyBotHunter.Tests
         public async Task SaveAfterShiny_NoSaveFile_RefusesSayingTheShinyIsStillParkedAndPressesNothing()
         {
             var pressed = new List<string>();
-            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -306,7 +321,8 @@ namespace ShinyBotHunter.Tests
             var events = new List<string>();
             var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
-                Memory = StartMenuOnSave(profile),
+                GameCode = "AXPE",
+                ChainBlocks = StartMenuOnSave(events),
                 Pressed = events.Add,
                 State = Free,
                 Flushed = () =>
@@ -322,7 +338,7 @@ namespace ShinyBotHunter.Tests
 
             await steps.SaveAfterShinyAsync(file, TimeSpan.FromSeconds(10), CancellationToken.None);
 
-            Assert.Equal(["flush", "T.Start"], events.Take(2));
+            Assert.Equal(["flush", Start], events.Take(2));
         }
 
         [Fact]
@@ -337,7 +353,8 @@ namespace ShinyBotHunter.Tests
             var profile = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), bizHawkDirectory: dir);
             var bot = new FakeBot(Task.CompletedTask, profile)
             {
-                Memory = StartMenuOnSave(profile),
+                GameCode = "AXPE",
+                ChainBlocks = StartMenuOnSave(events),
                 Pressed = events.Add,
                 State = Free,
                 Flushed = () =>
@@ -361,12 +378,12 @@ namespace ShinyBotHunter.Tests
             }
 
             Assert.Null(stop);
-            Assert.Equal(["flush", "T.Start"], events.Take(2));
+            Assert.Equal(["flush", Start], events.Take(2));
             Assert.Contains(saveGame, events);
         }
 
         private static Task<string?> SaveAsync(FakeBot bot, StarterHuntConfig config, string saveRamFile, TimeSpan? menuWait = null) => RsStarterHuntSteps.SaveAsync(bot,
-            new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), (RsPointerService)bot.Profile.Addresses(null, 1), config, saveRamFile,
+            new RsStartMenuService(NullLogger<RsStartMenuService>.Instance), Sapphire, config, saveRamFile,
             TimeSpan.FromMilliseconds(100), menuWait ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100), CancellationToken.None);
 
         [Fact]
@@ -374,23 +391,13 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
 
             string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
             Assert.Contains("above counter 3", stop);
             Assert.Contains("block 0xE000 [3,", stop);
-            Assert.Equal(["T.Start", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
-        }
-
-        private static Func<uint, int, byte[]> StartMenuAt(GameProfile profile, Func<int> cursor)
-        {
-            var pointers = (RsPointerService)profile.Addresses(null, 1);
-            return (address, length) =>
-                address == pointers.StartMenuCursorPos ? [(byte)cursor()]
-                : address == pointers.StartMenuActionCount ? [7]
-                : address == pointers.StartMenuActions ? [0, 1, 2, 3, 4, 5, 6, 0, 0, 0]
-                : new byte[length];
+            Assert.Equal([Start, MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
         }
 
         [Fact]
@@ -401,11 +408,11 @@ namespace ShinyBotHunter.Tests
             int cursor = 3;
             var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
-                Memory = StartMenuAt(profile, () => cursor),
+                ChainBlocks = StartMenuAt(() => pressed.Contains(Start), () => cursor),
                 Pressed = macro =>
                 {
                     pressed.Add(macro);
-                    if (macro == "T.Down;W.15")
+                    if (macro == Down)
                     {
                         cursor++;
                     }
@@ -415,7 +422,7 @@ namespace ShinyBotHunter.Tests
 
             await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
-            Assert.Equal(["T.Start", "T.Down;W.15", "T.Down;W.15", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+            Assert.Equal([Start, Down, Down, MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
         }
 
         [Fact]
@@ -427,11 +434,11 @@ namespace ShinyBotHunter.Tests
             int downs = 0;
             var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
-                Memory = StartMenuAt(profile, () => cursor),
+                ChainBlocks = StartMenuAt(() => pressed.Contains(Start), () => cursor),
                 Pressed = macro =>
                 {
                     pressed.Add(macro);
-                    if (macro == "T.Down;W.15" && ++downs > 1)
+                    if (macro == Down && ++downs > 1)
                     {
                         cursor++;
                     }
@@ -441,20 +448,20 @@ namespace ShinyBotHunter.Tests
 
             await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
-            Assert.Equal(["T.Start", "T.Down;W.15", "T.Down;W.15", MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+            Assert.Equal([Start, Down, Down, MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
         }
 
         [Fact]
-        public async Task SaveAsync_CursorNeverMoves_ReturnsTheStopAfter24Presses()
+        public async Task SaveAsync_CursorNeverMoves_ReturnsTheStopAfterTheSecondDown()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuAt(profile, () => 0), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuAt(() => pressed.Contains(Start), () => 0), Pressed = pressed.Add, State = Free });
 
-            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file, TimeSpan.FromSeconds(2));
 
-            Assert.StartsWith("Start-menu cursor would not settle on position 5 after 24 presses", stop);
-            Assert.Equal(["T.Start", .. Enumerable.Repeat("T.Down;W.15", 24)], pressed);
+            Assert.StartsWith("Waited for start cursor 1 after Down on the start menu 0 -> 1", stop);
+            Assert.Equal([Start, Down, Down], pressed);
         }
 
         [Fact]
@@ -464,7 +471,7 @@ namespace ShinyBotHunter.Tests
             var pressed = new List<string>();
             var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile)
             {
-                Memory = StartMenuOnSave(profile),
+                ChainBlocks = StartMenuOnSave(pressed),
                 Pressed = pressed.Add,
                 State = new Screen(GameScreen.FieldTask),
             });
@@ -480,7 +487,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
             string? stop;
             using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
@@ -496,7 +503,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, new byte[131072]);
             var pressed = new List<string>();
-            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
 
             string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
@@ -509,7 +516,7 @@ namespace ShinyBotHunter.Tests
         {
             File.WriteAllBytes(file, new byte[131072]);
             var pressed = new List<string>();
-            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Memory = StartMenuOnSave(profile), Pressed = pressed.Add, State = Free });
+            var (steps, _) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuOnSave(pressed), Pressed = pressed.Add, State = Free });
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => steps.SaveAfterShinyAsync(file, TimeSpan.FromMilliseconds(100), CancellationToken.None));
 
@@ -518,17 +525,28 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task SaveAsync_StartMenuNotPopulated_ReturnsTheStop()
+        public async Task SaveAsync_StartDroppedWithTheLastOpensBytesLeft_SentOnceMoreThenSaves()
         {
             File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
             var pressed = new List<string>();
-            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = Free });
-            StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS));
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuAt(() => pressed.Count(p => p == Start) == 2, () => 5), Pressed = pressed.Add, State = Free });
 
-            string? stop = await SaveAsync(bot, config, file, TimeSpan.FromMilliseconds(100));
+            await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file);
 
-            Assert.Contains("Start menu reports 0 entries", stop);
-            Assert.Equal(["T.Start"], pressed);
+            Assert.Equal([Start, Start, MacroRegistry.Instance.GetMacro(GameFlavor.RS, "SaveGame")], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAsync_StartNeverTaken_ReturnsTheWaitStopAndNeverSaves()
+        {
+            File.WriteAllBytes(file, Gen3SaveFileTests.CompleteSave());
+            var pressed = new List<string>();
+            var (_, bot) = Steps(profile => new FakeBot(Task.CompletedTask, profile) { ChainBlocks = StartMenuAt(() => false, () => 5), Pressed = pressed.Add, State = Free });
+
+            string? stop = await SaveAsync(bot, StarterHuntConfig.Load(StarterHuntConfig.PathFor(GameFlavor.RS)), file, TimeSpan.FromSeconds(2));
+
+            Assert.StartsWith("Waited for the start menu taking keys after START", stop);
+            Assert.Equal([Start, Start], pressed);
         }
 
         [Fact]

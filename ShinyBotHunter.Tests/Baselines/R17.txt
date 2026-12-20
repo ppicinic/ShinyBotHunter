@@ -155,7 +155,7 @@ RsPointerServiceTests.cs 25
 RsProfile.cs 8
 RsRates.cs 6
 RsRatesTests.cs 4
-RsStartMenuService.cs 10
+RsStartMenuService.cs 6
 RsStartMenuServiceTests.cs 10
 RsStarterHuntSteps.cs 6
 RsStateReader.cs 48

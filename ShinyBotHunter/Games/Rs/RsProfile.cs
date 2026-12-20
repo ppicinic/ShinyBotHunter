@@ -58,7 +58,7 @@ namespace ShinyBotHunter.Games.Rs
                 // The starter hunt's save step and its values; loaded per save, as the hunt loads it per start.
                 StarterHuntConfig config = StarterHuntConfig.Load();
                 await bot.FlushSave(CancellationToken.None);
-                return await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), Table, config,
+                return await RsStarterHuntSteps.SaveAsync(bot, provider.GetRequiredService<RsStartMenuService>(), new RsSession(bot).Addresses, config,
                     GameContext.SaveRamFile(bizHawkDirectory, ConsoleType.GBA, bot.GameFileName), RsStarterHuntSteps.FieldStale,
                     RsStarterHuntSteps.BattleWait, RsStarterHuntSteps.SaveDeadline, CancellationToken.None);
             },

@@ -237,12 +237,11 @@ namespace ShinyBotHunter.Games.Rs
                     pointers,
                     saveMenuActionId: config.SaveMenuActionId,
                     saveConfirmMacro: config.SaveConfirmMacro,
-                    menuWaitTimeoutMs: (int)menuWait.TotalMilliseconds,
-                    pollIntervalMs: config.BattlePollIntervalMs,
+                    stale: menuWait,
                     saved: () => Gen3SaveFile.TryUntilSavedAsync(bot, saveRamFile, before, deadline, cancellationToken),
                     cancellationToken: cancellationToken);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException or GameStateTimeoutException)
             {
                 return ex.Message;
             }
