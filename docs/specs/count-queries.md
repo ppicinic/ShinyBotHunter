@@ -8,7 +8,7 @@ Related: [Code review 2026-10, section 1](../reviews/2026-10-code-review.md#1-qu
 
 A cold dashboard load of one phase takes 10 to 30 seconds against 1 to 2 million encounter rows. The cause is the shape of the load, not the row count: the counts cache is filled one leaf at a time, each leaf is its own round trip (about 130 for a phase of ten Pokemon), every count is a full scan because the table has no secondary index, and all of it is serialised behind one static semaphore.
 
-This spec replaces the per-leaf loads with **four round trips per game**: one grouped count query, one phase-progress query, the existing latest-20 query, and one Mongo aggregation for caught shinies. The cache tree is built in memory from those result sets. The owner's call (2026-10-21): the indexes alone are not enough, the query shape changes; and there is no cache invalidation, because the cache is keyed by the values stored in the rows, not by phase definitions.
+This spec replaces the per-leaf loads with **three round trips per game**: one read of the game's rows of `encounter_counts`, a table of totals the bot updates in the same transaction as each insert; one phase-progress query, which finds its times through two indexes instead of a full pass; and one Mongo find for caught shinies. The cache tree is built in memory from those result sets. The owner's call (2026-10-21): the indexes alone are not enough, the query shape changes; and there is no cache invalidation, because the cache is keyed by the values stored in the rows, not by phase definitions.
 
 Target: cold load of any phase under one second; warm loads cache-only, as today.
 
@@ -120,7 +120,7 @@ CREATE INDEX encounters_game_milestone_file_time
     INCLUDE ("IsShiny", "FormCode", "Species");
 ```
 
-It can serve the grouped query as an index-only scan, but on the 2M-row QA measurement the planner kept per-chunk seq scans (see Implementation); the latest-20 query uses the existing `Timestamp` index. On a Timescale hypertable the index is created per chunk; the `WHERE "Game" = @game` predicate still has to visit every chunk, since chunks are by time, which is why the grouped query is issued once per game and cached rather than per request.
+A second migration adds `encounters_shiny_game_milestone_file_time` on (`Game`, `Milestone`, `GameFileName`, `Timestamp` DESC), holding only shiny rows. The phase-progress query walks each game's (milestone, file) pairs and finds each file's last, last-shiny and previous-shiny times through the two indexes, then counts only the rows after each since point. The counts do not read `encounters`: `GetCountsAsync` reads `encounter_counts`, one row per key (164 on the 2026-12-19 nightly dump), filtered on `Game`, the primary key's leading column. On a Timescale hypertable each index is created per chunk, so the progress query still visits every chunk; both queries are issued once per game and cached rather than per request.
 
 ### Mongo: one aggregation per game for caught shinies
 
