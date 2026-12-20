@@ -233,11 +233,15 @@ namespace ShinyBotHunter.Persistence
         {
             var stopwatch = Stopwatch.StartNew();
             List<CountRow> counts = await _encounterDao.GetCountsAsync(game);
+            long countsAt = stopwatch.ElapsedMilliseconds;
             List<ProgressRow> progress = await _encounterDao.GetPhaseProgressAsync(game);
+            long progressAt = stopwatch.ElapsedMilliseconds;
             List<CaughtPokemon> caught = await _caughtPokemonDao.GetAllCaughtShiniesAsync(game);
+            long caughtAt = stopwatch.ElapsedMilliseconds;
             var cache = BuildGameCache(counts, progress, caught);
-            _logger.LogInformation("Loaded {Game} counts from 2 Postgres queries and 1 Mongo find: {CountRows} count rows, {ProgressRows} progress rows, {Caught} caught, in {ElapsedMs} ms",
-                game, counts.Count, progress.Count, caught.Count, stopwatch.ElapsedMilliseconds);
+            long builtAt = stopwatch.ElapsedMilliseconds;
+            _logger.LogInformation("Loaded {Game} counts from 2 Postgres queries and 1 Mongo find: {CountRows} count rows in {CountsMs} ms, {ProgressRows} progress rows in {ProgressMs} ms, {Caught} caught in {CaughtMs} ms, tree built in {BuildMs} ms, in {ElapsedMs} ms",
+                game, counts.Count, countsAt, progress.Count, progressAt - countsAt, caught.Count, caughtAt - progressAt, builtAt - caughtAt, builtAt);
             return cache;
         }
 
