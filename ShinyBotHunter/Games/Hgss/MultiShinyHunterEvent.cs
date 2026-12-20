@@ -106,7 +106,6 @@ namespace ShinyBotHunter.Games.Hgss
             await Task.WhenAll(tasks);
             gameState.State = ShinyStarterStates.HuntFirstShiny;
             await store.SaveAsync(gameState);
-            await Task.Delay(10000);
         }
 
         private async Task HuntFirstShiny(CancellationToken cancellationToken)
@@ -124,13 +123,7 @@ namespace ShinyBotHunter.Games.Hgss
                 tasks.Add(hgssShinyStarter.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, cancellationTokenSource.Token));
                 await Task.Delay(5000);
             }
-            var pauseTasks = new List<Task<PokemonData?>>(tasks);
-            pauseTasks.Add(Task.Run(async () =>
-            {
-                await Task.Delay(-1, cancellationToken);
-                return (PokemonData?)null;
-            }));
-            var task = await Task.WhenAny(pauseTasks);
+            var task = await Task.WhenAny(tasks);
             try
             {
                 var pokemonData = await task;
@@ -141,14 +134,12 @@ namespace ShinyBotHunter.Games.Hgss
                     await store.SaveAsync(gameState);
                     await cancellationTokenSource.CancelAsync();
                     await Task.WhenAll(tasks);
-                    await Task.Delay(20000);
                 }
             }
             catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
             {
                 await cancellationTokenSource.CancelAsync();
-                await Task.WhenAll();
-                await Task.Delay(20000);
+                await Task.WhenAll(tasks).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
 
@@ -156,26 +147,27 @@ namespace ShinyBotHunter.Games.Hgss
         {
             Channel<StarterPokemonData> channel = Channel.CreateUnbounded<StarterPokemonData>();
             CancellationTokenSource cancellationTokenSource = new CancellationTokenSource();
-            var _ = Task.Run(async () =>
+            // Locked: the cancel callback copies it while this method adds placements.
+            List<Task> placements = new List<Task>();
+            void Place(Task placement)
             {
-                try
-                {
-                    await Task.Delay(-1, cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    await cancellationTokenSource.CancelAsync(); 
-                    await Task.Delay(2 * 60 * 1000);
-                    channel.Writer.TryComplete();
-                }
-
-            });
+                lock (placements) { placements.Add(placement); }
+            }
+            async Task StopAsync()
+            {
+                await cancellationTokenSource.CancelAsync();
+                Task[] running;
+                lock (placements) { running = placements.ToArray(); }
+                await Task.WhenAll(running).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                channel.Writer.TryComplete();
+            }
+            using CancellationTokenRegistration stopOnCancel = cancellationToken.Register(() => _ = StopAsync());
             List<int> gameIdsReady = gameState.GameIds.Where(x => !x.Value).OrderBy(x => x.Key).Select(x => x.Key).ToList();
             for (int i = 0; i < gameIdsReady.Count() && i < maxEmulators; i++) {
                 int gameId = gameIdsReady[i];
                 int placement = i;
                 gameState.Placements.Add(gameId, placement);
-                ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
+                Place(ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token));
                 await Task.Delay(5000);
             }
             int lastGameId = gameState.GameIds.OrderBy(x => x.Key).Select(x => x.Key).LastOrDefault(0);
@@ -191,7 +183,7 @@ namespace ShinyBotHunter.Games.Hgss
                     gameState.Placements.Add(gameId, placement);
                     gameState.GameIds.Add(gameId, false);
                     await store.SaveAsync(gameState);
-                    CreateAndHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
+                    Place(CreateAndHuntTask(gameId, placement, channel, cancellationTokenSource.Token));
                     await Task.Delay(5000);
                 }
             }
@@ -209,9 +201,7 @@ namespace ShinyBotHunter.Games.Hgss
                         complete = true;
                         gameState.State = ShinyStarterStates.Finished;
                         await store.SaveAsync(gameState);
-                        await cancellationTokenSource.CancelAsync();
-                        await Task.Delay(2 * 60 * 1000); // we wait 2 minutes for all tasks to cancel and queue
-                        channel.Writer.TryComplete();
+                        await StopAsync();
                     }
                 }else
                 {
@@ -221,7 +211,7 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         int gameId = readyGameIds[0];
                         gameState.Placements.Add(gameId, placement);
-                        ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
+                        Place(ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token));
                     }
                     else
                     {
@@ -229,7 +219,7 @@ namespace ShinyBotHunter.Games.Hgss
                         gameState.Placements.Add(gameId, placement);
                         gameState.GameIds.Add(gameId, false);
                         await store.SaveAsync(gameState);
-                        CreateAndHuntTask(gameId, placement, channel, cancellationTokenSource.Token);
+                        Place(CreateAndHuntTask(gameId, placement, channel, cancellationTokenSource.Token));
                     }
                 }
             }
@@ -257,9 +247,9 @@ namespace ShinyBotHunter.Games.Hgss
             return found[0] && found[1] && found[2];
         }
 
-        private void ResumeHuntTask(int gameId, int placement, Channel<StarterPokemonData> channel, CancellationToken token)
+        private Task ResumeHuntTask(int gameId, int placement, Channel<StarterPokemonData> channel, CancellationToken token)
         {
-            var _ = Task.Run(async () =>
+            return Task.Run(async () =>
             {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
@@ -273,21 +263,19 @@ namespace ShinyBotHunter.Games.Hgss
             });
         }
 
-        private void CreateAndHuntTask(int gameId, int placement, Channel<StarterPokemonData> channel, CancellationToken token)
+        private Task CreateAndHuntTask(int gameId, int placement, Channel<StarterPokemonData> channel, CancellationToken token)
         {
-            var _ = Task.Run(async () => {
+            return Task.Run(async () => {
                 var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
                 using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                 IBot createBot = botFactory.CreateBot(context);
                 HgssCreateSaveEvent saveEvent = new HgssCreateSaveEvent(createBot, context, romDir);
                 await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });
-                await Task.Delay(10000);
                 IBot shinyBot = botFactory.CreateBot(context);
                 HgssShinyStarterEvent shinyEvent = shinyStarterEventFactory.CreateEvent(shinyBot, GameFlavor.HGSS);
                 var pokemonData = await shinyEvent.ExecuteWithResultAsync(new GameState { Profile = shinyBot.Profile }, token);
                 if (pokemonData is not null)
                 {
-                    await Task.Delay(10000);
                     await channel.Writer.WriteAsync(new StarterPokemonData() { Game = RomHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
                 }
             });
