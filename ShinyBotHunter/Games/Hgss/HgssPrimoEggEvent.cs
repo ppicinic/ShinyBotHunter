@@ -73,7 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
                 // Resume after a parked shiny: the save alone, from the free field the operator left.
                 if (gameState.TargetPokemon is { } unsaved)
                 {
-                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
+                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
                         HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is null;
                     await refreshDashboard();
                     return complete ? unsaved.PokemonData : null;
@@ -117,7 +117,7 @@ namespace ShinyBotHunter.Games.Hgss
                         gameState.TargetPokemon = persistPokemon;
                         logger.LogInformation("[PrimoEgg] Shiny {Name}. Saving.", hatched.Name);
                         await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
-                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
+                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
                             HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is not null)
                         {
                             return null;
@@ -314,7 +314,7 @@ namespace ShinyBotHunter.Games.Hgss
         // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
         // so Resume saves again.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
-            TimeSpan stale, TimeSpan writeStale, ILogger logger)
+            Func<string, Task> notifyStop, TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
             string? stop;
             Exception? transport = null;
@@ -332,6 +332,7 @@ namespace ShinyBotHunter.Games.Hgss
                 bot.ClearMacro();
                 logger.LogWarning(transport, "[PrimoEgg] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
+                await HgssStaticEncounterEvent.TellParkedAsync(notifyStop, bot.GameFileName, stop, logger);
                 return stop;
             }
             await addCaught(state.TargetPokemon!);
