@@ -60,7 +60,7 @@ flowchart LR
   Persist --> Discord --> DiscordAPI
 ```
 
-Ports: REST on 5000 and SignalR on 5001, enforced per endpoint by `RouteExtensions.AsRequiredPort` (`Startup.cs:446`). Each emulator gets its own pair of ApiHawk ports chosen by the launcher; the Jirachi hunt's virtual pad listens on UDP 26760 (`DsuPort`).
+Ports: REST on 5000 and SignalR on 5001, enforced per endpoint by `RouteExtensions.AsRequiredPort` (`Startup.cs:243`). Each emulator gets its own pair of ApiHawk ports chosen by the launcher; the Jirachi hunt's virtual pad listens on UDP 26760 (`DsuPort`).
 
 ## 3. Projects
 
