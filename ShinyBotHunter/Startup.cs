@@ -35,7 +35,7 @@ namespace ShinyBotHunter
     {
         public async Task MainAsync(string[] args)
         {
-            if (await SetupCommands.TryRunAsync(args))
+            if (await SetupCommands.TryRunAsync(args, ReadConfiguration, ConfigureLogging))
             {
                 return;
             }
