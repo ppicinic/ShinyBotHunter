@@ -7,6 +7,7 @@ using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Pokemon;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
@@ -132,7 +133,8 @@ namespace ShinyBotHunter.Tests
         public async Task CrashedEvent_LeavesBotIdleWithNoGameState()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var notices = new List<string>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, s => { notices.Add(s); return Task.CompletedTask; }, NullLogger<BotEventRunner>.Instance);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.LevelUp);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
@@ -150,6 +152,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(entry.CancellationTokenSource);
             Assert.Null(entry.GameState);
             Assert.True(slots.Entries.ContainsKey(0));
+            Assert.Empty(notices);
         }
 
         private static GameState WithTarget(EventState top)
@@ -165,7 +168,8 @@ namespace ShinyBotHunter.Tests
         {
             var slots = new EmulatorSlotRegistry(2);
             var logger = new RecordingLogger<BotEventRunner>();
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var notices = new List<string>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, s => { notices.Add(s); return Task.CompletedTask; }, logger);
             var state = WithTarget(EventState.Resume);
             PersistPokemonData target = state.TargetPokemon!;
             var ev = new TimingOutEvent();
@@ -184,13 +188,43 @@ namespace ShinyBotHunter.Tests
             Assert.Same(target, state.TargetPokemon);
             Assert.Null(entry.EventTask);
             Assert.Equal([LogLevel.Error, LogLevel.Warning], logger.Entries.Select(e => e.Level));
+            Assert.Equal("[BotService] fake.nds: event 'Route 33' stopped with Snorlax in the game and not recorded. Press Resume once the game stands in the field to record it.", logger.Entries[1].Message);
+            Assert.Equal(["fake.nds: event 'Route 33' stopped with Snorlax in the game and not recorded. Press Resume once the game stands in the field to record it."], notices);
+        }
+
+        [Fact]
+        public async Task CrashedEvent_WithAPendingTarget_ParksWhenTheNoticeCannotBeSent()
+        {
+            var slots = new EmulatorSlotRegistry(2);
+            var logger = new RecordingLogger<BotEventRunner>();
+            int refreshes = 0;
+            var runner = new BotEventRunner(slots, () => { refreshes++; return Task.CompletedTask; }, _ => throw new ChannelClosedException(), logger);
+            var state = WithTarget(EventState.Resume);
+            PersistPokemonData target = state.TargetPokemon!;
+            var ev = new TimingOutEvent();
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
+            slots.Entries[0] = entry;
+
+            await slots.Gate.WaitAsync();
+            runner.StartEvent(0, entry, ev, state, "Route 33", entry.Bot?.GameFileName, removeWhenDone: false);
+            Task running = entry.EventTask!;
+            slots.Gate.Release();
+            await running;
+
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Same(target, state.TargetPokemon);
+            Assert.Same(ev, entry.Event);
+            Assert.Equal(1, refreshes);
+            Assert.Equal([LogLevel.Error, LogLevel.Warning, LogLevel.Warning], logger.Entries.Select(e => e.Level));
+            Assert.IsType<ChannelClosedException>(logger.Entries[2].Exception);
         }
 
         [Fact]
         public async Task CancelWithAPendingTarget_ParksThenASecondCancelDiscards()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var notices = new List<string>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, s => { notices.Add(s); return Task.CompletedTask; }, NullLogger<BotEventRunner>.Instance);
             var state = WithTarget(EventState.Resume);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
             slots.Entries[0] = entry;
@@ -203,19 +237,22 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(entry.Event);
             Assert.Same(state, entry.GameState);
             Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(["fake.nds: event 'Route 33' stopped with Snorlax in the game and not recorded. Press Resume once the game stands in the field to record it."], notices);
 
             await runner.CancelAsync(0);
 
             Assert.Null(entry.Event);
             Assert.Null(entry.GameState);
             Assert.True(slots.Entries.ContainsKey(0));
+            Assert.Single(notices);
         }
 
         [Fact]
         public async Task CrashedRemoveWhenDoneEvent_WithATarget_IsStillRemoved()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var notices = new List<string>();
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, s => { notices.Add(s); return Task.CompletedTask; }, NullLogger<BotEventRunner>.Instance);
             var state = WithTarget(EventState.Running);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
             slots.Entries[0] = entry;
@@ -227,6 +264,7 @@ namespace ShinyBotHunter.Tests
             await running;
 
             Assert.False(slots.Entries.ContainsKey(0));
+            Assert.Empty(notices);
         }
 
         [Fact]
@@ -234,7 +272,7 @@ namespace ShinyBotHunter.Tests
         {
             var slots = new EmulatorSlotRegistry(2);
             var logger = new RecordingLogger<BotEventRunner>();
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, _ => Task.CompletedTask, logger);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
             slots.Entries[0] = entry;
@@ -259,7 +297,7 @@ namespace ShinyBotHunter.Tests
         {
             var slots = new EmulatorSlotRegistry(2);
             var logger = new RecordingLogger<BotEventRunner>();
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, logger);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, _ => Task.CompletedTask, logger);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             state.State.Push(EventState.LevelUp);
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state };
