@@ -1,15 +1,19 @@
+using CmdScale.EntityFrameworkCore.TimescaleDB;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Generators.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence.PostgreSQL;
 
 namespace ShinyBotHunter.Generators
 {
     public static class SetupCommands
     {
         // Returns false when args name no setup command, so the caller starts the host.
-        public static async Task<bool> TryRunAsync(string[] args)
+        public static async Task<bool> TryRunAsync(string[] args, Func<string[], IConfiguration> readConfiguration, Func<ILoggingBuilder, IConfiguration, string?> configureLogging)
         {
             if (args.Length == 0)
             {
@@ -78,6 +82,18 @@ namespace ShinyBotHunter.Generators
                         return true;
                     }
                     new RsMilestoneProcessor(args[1], args[2]).Generate();
+                    return true;
+                case "--rebuildcounts":
+                    var countsConfig = readConfiguration(args[1..]);
+                    using (var loggerFactory = LoggerFactory.Create(b => configureLogging(b, countsConfig)))
+                    {
+                        var options = new DbContextOptionsBuilder<PokemonDbContext>()
+                            .UseNpgsql(countsConfig.GetConnectionString("DefaultConnection"))
+                            .UseTimescaleDb()
+                            .Options;
+                        var dao = new PostgreSQLEncounterDao(new PooledDbContextFactory<PokemonDbContext>(options), loggerFactory.CreateLogger<PostgreSQLEncounterDao>());
+                        await dao.RebuildCountsAsync();
+                    }
                     return true;
                 default:
                     return false;

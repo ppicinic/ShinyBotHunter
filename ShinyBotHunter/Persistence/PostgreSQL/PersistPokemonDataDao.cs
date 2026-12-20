@@ -6,7 +6,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ShinyBotHunter.Persistence.PostgreSQL
 {
-    [Hypertable(nameof(Timestamp), ChunkTimeInterval = "1 day")]
+    [Hypertable(nameof(Timestamp), ChunkTimeInterval = "1 month")]
     [Table("encounters")]
     [PrimaryKey("Id", "Timestamp")]
     public class PersistPokemonDataDao

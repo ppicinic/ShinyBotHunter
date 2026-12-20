@@ -127,7 +127,6 @@ PokemonMetadataService.cs 6
 PokemonPersistenceService.cs 28
 PokemonStateReader.cs 10
 PokemonStateReaderTests.cs 9
-PostgreSQLEncounterDao.cs 3
 PrimoEggConfig.cs 3
 PrimoPassword.cs 5
 PrimoPasswordTests.cs 8

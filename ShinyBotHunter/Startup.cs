@@ -35,7 +35,7 @@ namespace ShinyBotHunter
     {
         public async Task MainAsync(string[] args)
         {
-            if (await SetupCommands.TryRunAsync(args))
+            if (await SetupCommands.TryRunAsync(args, ReadConfiguration, ConfigureLogging))
             {
                 return;
             }
@@ -52,9 +52,10 @@ namespace ShinyBotHunter
                 app.Logger.LogInformation("Log files go to {Directory}", logDirectory);
             }
             // On the app, not the builder: CreateServices replaces the host's IConfiguration, dropping builder urls.
-            // Not launchSettings.json, which a published build never reads. All interfaces, so other PCs reach the bot.
-            app.Urls.Add("http://*:5000");
-            app.Urls.Add("http://*:5001");
+            // Not launchSettings.json. All interfaces so other PCs reach the bot; Debug and smoke on loopback, so no firewall prompt per build folder.
+            var host = DebugBuild || SmokePorts(args) is not null ? "localhost" : "*";
+            app.Urls.Add($"http://{host}:5000");
+            app.Urls.Add($"http://{host}:5001");
             app.MapControllers().AsRequiredPort(5000);
             app.MapHub<ElectronHub>("/socket-api").AsRequiredPort(5001);
 
@@ -143,6 +144,12 @@ namespace ShinyBotHunter
             }
             throw new InvalidOperationException($"Unknown arguments '{string.Join(' ', args)}'. The bot starts with none; the smoke run takes exactly: --smoke <postgresPort> <mongoPort>.");
         }
+
+#if DEBUG
+        private static readonly bool DebugBuild = true;
+#else
+        private static readonly bool DebugBuild = false;
+#endif
 
         private static int? Port(string text) =>
             int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is > 0 and <= 65535 ? port : null;

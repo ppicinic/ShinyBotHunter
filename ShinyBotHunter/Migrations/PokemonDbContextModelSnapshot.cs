@@ -90,10 +90,14 @@ namespace ShinyBotHunter.Migrations
 
                     NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("Game", "Milestone", "GameFileName", "Timestamp"), new[] { "IsShiny", "FormCode", "Species" });
 
+                    b.HasIndex(new[] { "Game", "Milestone", "GameFileName", "Timestamp" }, "encounters_shiny_game_milestone_file_time")
+                        .IsDescending(false, false, false, true)
+                        .HasFilter("\"IsShiny\"");
+
                     b.ToTable("encounters");
 
                     b
-                        .HasAnnotation("TimescaleDB:ChunkTimeInterval", "1 day")
+                        .HasAnnotation("TimescaleDB:ChunkTimeInterval", "1 month")
                         .HasAnnotation("TimescaleDB:IsHypertable", true)
                         .HasAnnotation("TimescaleDB:TimeColumnName", "Timestamp");
                 });

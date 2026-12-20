@@ -17,7 +17,7 @@ Example: 1,233 encounters, then a shiny. Today the card reads 0. After: it reads
 
 - The number is `PhaseEncounterCache.PhaseCount` (`Service/PokemonPersistenceService.cs:428`). `Increment` sets it to 0 on a shiny and adds one otherwise (`:436`). One consumer loop writes it (`ProcessEncounterAsync`, `:73`).
 - There are two of them per milestone: one per game file (`GameLevelCache[file]`) and one across all game files. A card fixed to a game file shows the first; a card with no game file shows the second (`PhaseCard.tsx:89`).
-- At backend start it is loaded by `PostgreSQLEncounterDao.GetPhaseProgressAsync` (`:61`): rows after the last shiny, per milestone and file, and per milestone. A group whose last row is a shiny loads as 0.
+- At backend start it is loaded by `PostgreSQLEncounterDao.GetPhaseProgressAsync` (`:58`): rows after the last shiny, per milestone and file, and per milestone. A group whose last row is a shiny loads as 0.
 - Every Run and Resume press on a bot goes through `BotService.ExecuteEventUnderGate` (`Service/BotService.cs:276`), which already knows the bot's game flavor and game file after the action starts (`:292`). The multi-emulator starter hunts have no bot on their entry.
 - Nothing else reads the number: not Discord, not completion, not targets. A shiny that fails the legality check is not a shiny here (`CountsAsShiny`) and counts as an ordinary encounter, before and after.
 
