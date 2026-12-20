@@ -158,6 +158,62 @@ The A is taken on the first frame it is held, in every entry: the free field was
 - On the free field one party slot (slot 2 in this save) fails its checksum on every other frame: the game reads that Pokémon each frame, decrypting it in place for a moment. A raw read of the party sees it; the validated party read, which re-reads until every slot checks, is what keeps a check from failing on it.
 - **The staged miss** (launch 6): from (6, 9), turned left by `T.Left;W.5` (facing 2, the tile unchanged), the macro's first A started script 9700 instead of 3. The run ended on a free field back on map 157, (6, 9), facing left, the party still 5 and no egg, script 9700 having ended 5.0 s before the reply. So a check on a new species 175 egg and a free field does not pass when the trace is out of step; without the new-egg rule, the free field alone would.
 
+## Wishmaker Jirachi (#1233, 2026-12-20)
+
+The readings #1233's plan asked for (R-A to R-C; R-D is not read, by the owner's ruling on Q4). Copies `research-SA.gba` (from `Pokemon Sapphirev1.2.gba`, header `POKEMON SAPP` / `AXPE` / version 2, so Sapphire Rev 2 = 1.2) and `research-RU.gba` (from `Pokemon Ruby.gba`, `POKEMON RUBY` / `AXVE` / version 2). Saves: `rs.qa-jirachi` (party 1, map 1.4, (6, 5)); `rs.qa-jirachi-full` (the same trainer, party 6); `rs.qa-pickup` on Ruby. No `-WISHMKR` result save was at hand: there is none in the QA folder, and making one needs the Dolphin half, which this round did not run. `qa-jirachi-full`'s last slot stood in for the Jirachi's (its menu reads `0,1,2,3`, the list a Jirachi gets with two or more in the party). One EmuHawk launched directly (window, then 5 s, then the anchor read, as `LaunchAsync` and `WaitUntilReadyAsync` do) on a `--config` copy, 22 launches; every frame read through ApiHawk's chain read, with the training `RsStateReader`'s snapshot derived from the same frame; the bot's own `ContinueGame` and `SaveGame` YAML and Pickup's 2-frame holds, each press sent and its reply awaited before the next, as `PressConfirmedAsync` sends them. Counts are `gMain.vblankCounter1` from the last sample before the post. No backend, no Dolphin, no memory written. Symbols from `pokesapphire_rev2.sym` and `pokeruby_rev2.sym`.
+
+**R-A, the end of `ContinueGame`.** Posted on `WaitForIntroAsync`'s gate. Sapphire: 10 launches on `qa-jirachi`, 10 on `qa-jirachi-full`; Ruby: 1 on `qa-pickup`.
+
+| From the post | Sapphire (`AXPE` v2), 20 runs | Ruby (`AXVE` v2), 1 run |
+|---|---|---|
+| Intro, title, main menu (`gMain.callback1` 0, so `Transitioning`) | +1 to +447 | the same |
+| `CB2_ContinueSavedGame`, callback 1 still 0 | +448 or +449, 1 frame (`0x08054759`) | +448 (`0x08054755`) |
+| `CB2_ReturnToFieldLocal`, callback 1 `CB1_Overworld`, lock `0x030006A4` 0: **reads `FieldFree`** | from +449 (+450 twice), 6 or 7 frames (`0x08054635`) | from +449, 6 frames (`0x08054631`) |
+| The same callback 2, lock 1, then `CB2_Overworld` with lock 1 | 25 frames | 25 frames |
+| `CB2_Overworld` and lock 0: the free field | from +480 to +482 (`0x080543C9`) | from +480 (`0x080543C5`) |
+| Macro reply | +562 or +563, 9.4 s | +562 |
+| At the reply, and every frame to 60 after | `FieldFree`, callback 2 `CB2_Overworld`, 20 of 20 | the same, 1 of 1 |
+
+- (1) The reply comes on a free field under `CB2_Overworld`, every run, about 80 frames after the field came free.
+- (2) **A false `FieldFree` happens, in every run**: 6 or 7 frames of the load (`CB2_ReturnToFieldLocal`) have callback 1 non-zero and the lock at 0. They end about 105 frames before the reply, so a check started after the reply, as `PressThenAsync` starts it, read the true field in all 21 runs. A continue whose load ran late would let a lock-only check pass on those frames, so the plan's fallback applies: the check also reads callback 2 and wants `CB2_Overworld` (Sapphire `0x080543C9`, Ruby `0x080543C5`), as `ReadCheckAsync` does. The title, the main menu and the save's load all read `Transitioning`.
+- (3) The continue landed 21 of 21 (and once more in a trial run). But the intro gate was already true on the first read after EmuHawk answered, in all 22 launches (intro counter 103 to 107 there), so "sent on the gate" and "sent when EmuHawk first answers" were the same frame on this PC; the two were not told apart.
+
+**R-B, after the save.** Sapphire, `qa-jirachi`, 10 launches, each: the continue, then two saves in a row (START, the cursor to SAVE one press at a time, `SaveGame` whole). 20 saves, 10 into each block (counters 82/81 to 102/101); the save file flushed and read every 0.5 s.
+
+| | Sapphire (`AXPE` v2), 20 of 20 |
+|---|---|
+| START (`H.Start.2`) to the start menu taking keys (task `0x080712D9`, `data[0]` 1, fade 0) | +10, first press, every open; entries `0,1,2,4,5,6,7`, SAVE at 4 |
+| Cursor at the first open of a launch / at the reopen after a save | 0 / 4 (already on SAVE, no cursor press) |
+| Down on the start menu (40 presses) | confirmed +3 from the post, none dropped |
+| `saveDialogTimer` `0x030006AC` set to 60 | +472 to +474, held at 60 through the write |
+| The timer counts down | one a frame from +538, 1 at +596 or +597 |
+| Complete block with counters above the last (`HasCompleteBlockAfter`) first seen on disk | +497 or +498 |
+| Lock 0, `FieldFree`, with no press after the macro's last A (about +176) | +597 (saves into `0xE000`) or +598 (into `0x0000`) |
+| Macro reply (`SaveGame`'s `W.695`) | +872; at the reply the field has been free 274 to 275 frames and the block is on disk |
+
+- **The "saved the game" box closes by itself** on the timer, every save: the lock reads 0 on the frame after the timer's last count. Nothing needs pressing, and by the reply it is long closed.
+- **The second START shows the input task again**, `data[0]` 1 at +10 on the first press, 10 of 10, with the cursor still on SAVE.
+- From the first A to the box closing (+1 to +596) the training reader reports **the start menu taking keys** (`FieldTask`, task `0x080712D9`, `data[0]` 1, cursor 4, fade 0): the menu's input task stays listed under the Yes/No and the messages, lock 1, field window state 0. So the snapshot after `SaveGame`'s first A, taken or dropped, is the same; only the file tells the save happened, as the plan checks it. "The box still up" is lock 1 with that snapshot; "free" is `FieldFree`.
+
+**R-C, A on SUMMARY.** At the last slot's Pokémon menu (entries `0,1,2,3`, cursor 0, fade 0), `H.A.2` sent once. Sapphire, `qa-jirachi-full` slot 6: 12 runs in one launch; Ruby, `qa-pickup` slot 6: 5 runs. Before it, the path: START +10; one Down +3; A on POKéMON to the list taking keys +54 (Ruby +55); Down on the list +3 each; A on the slot to the menu +4.
+
+| From the post | Sapphire (`AXPE` v2), 12 runs | Ruby (`AXVE` v2), 5 runs |
+|---|---|---|
+| A seen; the party task `0x08089DB5` (`sub_8089D94`) becomes `0x08089F65` (`sub_8089F44`); fade bit 7 of `0x0202F38F` 1 | +1 (+2 once) | +1 |
+| Fade back to 0, callback 2 still `CB2_PartyMenuMain` (`0x0806AF01`; Ruby `0x0806AEFD`) | +22 | +22 |
+| Callback 2 `sub_809DE44` `0x0809DE65` (the load), no party task | +23 | +23 |
+| `SummaryScreenHandleKeyInput` `0x0809E1BD` listed in `gTasks` | +24 | +24 |
+| Callback 2 `sub_809D844` `0x0809D865`, fade 1 | +30 (+31 twice) | +30 (+29 once) |
+| **On view and taking keys**: callback 2 `0x0809D865`, fade 0, the key task up | +48 (+49 twice) | +48 (+47 once) |
+
+- **The A is taken on its first frame**, 17 of 17, first press. `0x0809D865`, `0x0809DE65` and `0x0809E1BD` read the same on Ruby, as the symbols say.
+- **A dropped A** (no press for 60 frames at the menu, 2 runs on each game): every frame the same snapshot (`OtherApp`, prompt 0, task `0x08089DB5`, fade 0, cursor 5, entries `0,1,2,3`), the menu task alone in `gTasks`. No real drop happened.
+- **The fade-out and the load**: from +1 to +22 the reader gives `OtherApp` with no task (`0x08089F65` is none of its party tasks); from +23 on, `FieldTask` (callback 1 non-zero, lock 1), the same snapshot through the load, the fade-in and the summary on view. It never reports the Pokémon menu again after the A (17 of 17). So the reader cannot tell the summary is on view; the plan's separate read of callback 2 and the fade can.
+- The key task is up from +24 while callback 2 is still the load's and the fade 0 (+24 to +29): a gate on the key task and the fade alone would pass 6 frames early. Callback 2 `0x0809D865` with fade 0 does not.
+- B at the summary (the bot no longer sends it) returns to the Pokémon menu on the same slot, fade 0, +57 to +59.
+
+**Against the plan.** R-B and R-C agree with it: the box closes by itself, the reopen shows the input task with the cursor on SAVE, and A on SUMMARY goes `0x08089DB5` → `0x08089F65`, `0x0806AF01` → `0x0809DE65` → `0x0809D865`, fade back to 0, in 47 to 49 frames. R-A (1) agrees; (2) happens, so step 3 takes the plan's own fallback (callback 2 read directly beside `FieldFree`); (3) landed every time but was not separated from today's timing.
+
 ## Not read
 
 - The Togepi receive macro on SoulSilver: no SoulSilver ROM with this save is in the QA folders. The plan's navigator walk on map 157 (every run started on the tile).
@@ -166,3 +222,6 @@ The A is taken on the first frame it is held, in every entry: the free field was
 - Headbutt: no save can be staged.
 - `WaitButtonOrDelay` and `WaitButtonOrDpad`: known from the decomp only.
 - B at a Yes/No menu after the Yes was given: the same native and byte as the menu above, not staged.
+- Wishmaker: a real `-WISHMKR` result save (none in the QA folder; making one needs the Dolphin half), so the Jirachi's own menu and summary; R-C ran on `qa-jirachi-full`'s slot 6 instead.
+- Wishmaker R-A (3): a continue sent on the intro gate against one sent when EmuHawk first answers; on this PC the gate was true on the first read in all 22 launches. A continue whose load lands after the reply (the false `FieldFree` frames inside the check) was not staged.
+- Wishmaker: a dropped START, Down, `SaveGame` A or SUMMARY A (none dropped); R-A and R-B on Ruby (one Ruby continue only, in R-C's launch); any speed but 100 %.
