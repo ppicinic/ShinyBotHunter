@@ -1,3 +1,4 @@
+using System.Globalization;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
@@ -89,6 +90,36 @@ namespace ShinyBotHunter.Games.Rs
             await MoveCursorToAsync(bot, pointers, target, cancellationToken);
 
             return await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, saveConfirmMacro), saved, cancellationToken);
+        }
+
+        internal static async Task<GameSnapshot> OpenOnAsync(IBot bot, IGameStateReader game, RsPointerService addresses, int actionId,
+            TimeSpan retryAfter, TimeSpan stale, ILogger logger, CancellationToken ct)
+        {
+            if (addresses.StartMenuInputTask is null)
+            {
+                throw new InvalidOperationException(
+                    "The start menu's check needs a US Ruby or Sapphire ROM (game code AXVE or AXPE), so nothing was pressed.");
+            }
+            bool Open(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuInputTask && x.AppState == 0;
+            Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
+                => GameStateWait.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, logger, ct, "StartMenu");
+
+            GameSnapshot s = await GameStateWait.UntilAsync(game, "the field free before START", x => x.Screen == GameScreen.FieldFree, stale, logger, ct);
+            (s, _) = await Press(RsPickupTakeEvent.Start, "START", "the start menu taking keys", s, Open);
+
+            int target = Array.IndexOf(s.MenuEntries!.Split(','), actionId.ToString(CultureInfo.InvariantCulture));
+            if (target < 0)
+            {
+                throw new InvalidOperationException(
+                    $"Start menu has no entry with action id {actionId} (cursor {s.Prompt}, entries [{s.MenuEntries}]), so nothing was selected.");
+            }
+            while (s.Prompt != target)
+            {
+                int from = s.Prompt!.Value;
+                (string macro, string name, int next) = from > target ? (RsPickupTakeEvent.Up, "Up", from - 1) : (RsPickupTakeEvent.Down, "Down", from + 1);
+                (s, _) = await Press(macro, $"{name} on the start menu {from} -> {next}", $"start cursor {next}", s, x => Open(x) && x.Prompt == next);
+            }
+            return s;
         }
 
         // Each press is checked on the cursor before the next, so a swallowed press costs a retry instead of selecting
