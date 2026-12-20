@@ -13,7 +13,6 @@ namespace ShinyBotHunter.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) => Rewrite(migrationBuilder, "1 day");
 
-        // merge_chunks refuses chunks with a gap between them, so the table is copied into a new hypertable instead.
         // Npgsql's idempotent script turns any line starting with SELECT into PERFORM, so only create_hypertable starts one.
         private static void Rewrite(MigrationBuilder migrationBuilder, string interval)
         {
