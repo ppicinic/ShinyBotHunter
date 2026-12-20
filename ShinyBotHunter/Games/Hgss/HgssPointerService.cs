@@ -26,7 +26,7 @@ namespace ShinyBotHunter.Games.Hgss
         // Player's facing (u8) at [anchor] + this; no symbol; QA: none yet: spin encounter, navigation, Togepi egg
         public int FacingOffset => 0x1DC4;
 
-        // The starter app: previews [anchor] + this, exec, input proc_state, cursor data + this; observed; QA: none yet
+        // Starter app: previews [anchor]+this; ChooseStarter_Main; HANDLE_INPUT; curSelection data+this; IPKE, IPGE
         public uint StarterPreviewOffset => 0x1BC00;
         public uint ChooseStarterMain => 0x021E5A39;
         public uint ChooseStarterInput => 5;

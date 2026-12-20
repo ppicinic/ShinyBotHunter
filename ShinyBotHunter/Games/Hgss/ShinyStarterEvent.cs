@@ -13,7 +13,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const ushort LabMap = 61;
         private static readonly (short X, short Y) LabTile = (8, 5);
         // The cursor changed 384 to 401 ms after a press (press-readings.md, "The HGSS starter hunt", R-c).
-        internal static readonly TimeSpan CursorConfirm = TimeSpan.FromSeconds(2);
+        private static readonly TimeSpan CursorConfirm = TimeSpan.FromSeconds(2);
         private const uint SelectEndCursor = 2;
         private const int CursorPresses = 2;
         private const byte AppHop = 2;
