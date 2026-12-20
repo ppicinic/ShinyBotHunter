@@ -70,6 +70,19 @@ namespace ShinyBotHunter.Persistence
         {
             _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessEncounterAsync, _logger, nameof(ProcessEncounterAsync)));
             _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessCatchesAsync, _logger, nameof(ProcessCatchesAsync)));
+            _ = Task.Run(async () =>
+            {
+                foreach (var game in Enum.GetValues<GameFlavor>())
+                {
+                    var started = false;
+                    await BackgroundLoop.RunSupervisedAsync(() =>
+                    {
+                        if (started) return Task.CompletedTask;
+                        started = true;
+                        return LoadCacheAsync(game);
+                    }, _logger, $"WarmCounts {game}");
+                }
+            });
         }
 
         public async Task ProcessEncounterAsync()
