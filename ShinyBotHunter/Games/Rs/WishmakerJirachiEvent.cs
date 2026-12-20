@@ -446,18 +446,12 @@ namespace ShinyBotHunter.Games.Rs
                 }
                 logger.LogInformation("[Wishmaker] predicted {Predicted:X8} got {Pid:X8}{Shiny}", predicted, jirachi.PID, jirachi.IsShiny ? " SHINY" : "");
 
-                await persistence.AddEncounterAsync(new PersistPokemonData
-                {
-                    PokemonData = jirachi,
-                    Game = GameFlavor.RS,
-                    Phase = phaseName,
-                    GameFileName = gameName,
-                    DateTime = DateTime.UtcNow,
-                });
+                PersistPokemonData record = Record(jirachi, phaseName, gameName);
+                await persistence.AddEncounterAsync(record);
 
                 if (jirachi.IsShiny)
                 {
-                    await ParkShinyAsync(state, jirachi, ct);
+                    await ParkShinyAsync(state, record, ct);
                 }
                 await PressAsync(bot, CloseToFieldMacro, CloseToFieldMs, ct);
                 return jirachi;
@@ -475,25 +469,26 @@ namespace ShinyBotHunter.Games.Rs
         }
 
         // Leaves the EmuHawk at the summary for the operator and parks in Waiting until Cancel, which closes it.
-        private async Task ParkShinyAsync(GameState state, PokemonData jirachi, CancellationToken ct)
+        private async Task ParkShinyAsync(GameState state, PersistPokemonData caught, CancellationToken ct)
         {
-            var caught = new PersistPokemonData
-            {
-                PokemonData = jirachi,
-                Game = GameFlavor.RS,
-                Phase = phaseName,
-                GameFileName = gameName + ResultSuffix,
-                DateTime = DateTime.UtcNow,
-            };
             await persistence.AddCaughtPokemonAsync(caught);
             await alerts.NotifyTargetFoundAsync(caught);
 
             state.TargetPokemon = caught;
             state.State.Push(EventState.Waiting);
             logger.LogInformation(
-                "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", jirachi.PID, paths.ResultSave);
+                "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", caught.PokemonData.PID, paths.ResultSave);
             await Task.Delay(Timeout.Infinite, ct);
         }
+
+        internal static PersistPokemonData Record(PokemonData jirachi, string phaseName, string gameName) => new()
+        {
+            PokemonData = jirachi,
+            Game = GameFlavor.RS,
+            Phase = phaseName,
+            GameFileName = gameName,
+            DateTime = DateTime.UtcNow,
+        };
 
         private static uint MaxLiveCounter(byte[] save) =>
             Gen3SaveFile.ReadSections(save, Gen3SaveFile.LiveBlockOffset(save)!.Value).Max(s => s.Counter);
