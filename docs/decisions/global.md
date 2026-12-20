@@ -345,3 +345,18 @@ A task PR merges on its review and the local checks (`Scripts/ci-local.ps1`). Em
 ### Consequences
 - No coder runs scenarios on a task branch; a task PR says what it did not verify on the emulator.
 - The close-out names every check the feature's QA run did not make as not verified.
+
+## Debug builds and the smoke run listen on this PC only
+
+Status: Accepted
+Date: 2026-12-19 (owner)
+
+### Context
+The bot listens on every network address so a dashboard on another PC can reach it (v0.1.7). Windows Firewall asks once per program path for a program that does, and every worktree, QA run and smoke run builds `ShinyBotHunter.exe` in a new folder: 21 paths had asked by 2026-12-19. The owner: "the constant allow request on shinyhunterbot app needs to stop".
+
+### Decision
+A Debug build and the smoke run (`--smoke`) listen on `localhost` only; a Release build without `--smoke` listens on every address as before. The operator's documented starts, the release `ShinyBotHunter.exe` and `dotnet run -c Release`, are Release builds. Keyed on the build configuration, not the environment, because `dotnet run -c Release` runs as Development through `launchSettings.json`.
+
+### Consequences
+- A Debug build cannot be reached from another PC.
+- Firewall rules made for earlier build folders stay until the owner removes them; nothing here changes the firewall.
