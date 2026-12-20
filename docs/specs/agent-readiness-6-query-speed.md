@@ -32,7 +32,7 @@ One at a time, in this order. Each task's docs go in its own PR (Q8 is met acros
 | P1 | The cold load's step timings | Q1 | A log change only. Same message shape as today plus one elapsed figure per step |
 | P2 | Monthly chunks | Q2 | One migration that rewrites the table in one transaction: copy every row into a new hypertable with a one-month interval (TimescaleDB stores it as 30 days, epoch-aligned), build the indexes after the copy, drop the old table and give the new one the old names, so EF's names are unchanged. The entity's `ChunkTimeInterval` becomes `"1 month"`. Writes wait for the transaction; the guide's updating page says it runs with the bot stopped and needs free disk about equal to the database's size |
 | P3 | Shiny-only index and the progress query | Q3, Q4 | The index in its own migration. The equality check (below) must show every row equal before the PR merges |
-| P4 | The counts table | Q5 | One migration that creates and fills the table. The insert and the upsert share one transaction; a test proves a failed upsert leaves no encounter row. The equality check must show `GetCountsAsync` equal to today's query |
+| P4 | The counts table | Q5 | One migration that creates and fills the table. The insert and the upsert share one transaction; a run on the throwaway container, driving the real DAO with an upsert made to fail after the insert was sent, proves a failed upsert leaves no encounter row, and the PR carries its source and output. The equality check must show `GetCountsAsync` equal to today's query |
 | P5 | Rebuild and check | Q6 | The rebuild is a `SetupCommands` argument. A hand-made mismatch on the Docker database is logged, and the rebuild clears it |
 | P6 | Warm the counts at startup | Q7 | A few lines. After P4, so the warm-up is fast |
 
@@ -52,3 +52,4 @@ No emulator. The changes are in the persistence layer; the checks are the equali
 
 - 2026-12-19: first version, from the plan's Phase 6 table and decisions.
 - 2026-12-20: P2 rewrites the table instead of merging chunks (owner). `merge_chunks` refuses chunks with a gap between them, and `'1 month'` is stored as 30 days, epoch-aligned. A spike on the 2026-12-19 nightly dump (2,536,687 rows, 228 daily chunks, TimescaleDB 2.26.3) rewrote it into 9 chunks in 8.4 s with every row and count equal; a write during it waited about 6 s and then landed. The equality check moves to that dump and version.
+- 2026-12-20: P4's failed-upsert proof is a run on the throwaway container, not an xUnit test: the unit tests stay hermetic, and no hermetic test can show Postgres rolling back (plan review on #1214).
