@@ -152,7 +152,7 @@ namespace ShinyBotHunter.Tests
         public async Task EventStartAndEnd_ClearTheAnswer()
         {
             var slots = new EmulatorSlotRegistry(2);
-            var runner = new BotEventRunner(slots, () => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
+            var runner = new BotEventRunner(slots, () => Task.CompletedTask, _ => Task.CompletedTask, NullLogger<BotEventRunner>.Instance);
             var state = new GameState { Profile = FakeBot.DefaultProfile() };
             var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask)) { GameState = state, PartyRead = Task.FromResult<PokemonState?>(new PokemonState()) };
             slots.Entries[0] = entry;

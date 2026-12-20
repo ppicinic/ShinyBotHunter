@@ -6,6 +6,7 @@ using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -36,7 +37,7 @@ namespace ShinyBotHunter.BotControl
             this.romInfoService = romInfoService;
             // Display slots and ports are one pool for all consoles: the ceiling is the sum of the per-console budgets.
             slots = new EmulatorSlotRegistry(appSettings.Value.TotalMaxEmulators);
-            runner = new BotEventRunner(slots, RefreshDashboardState, runnerLogger);
+            runner = new BotEventRunner(slots, RefreshDashboardState, s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), runnerLogger);
             this.botFactory = botFactory;
             this.provider = provider;
             this.hubContext = hubContext;

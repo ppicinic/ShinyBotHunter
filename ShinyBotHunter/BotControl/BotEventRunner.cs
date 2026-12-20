@@ -1,8 +1,9 @@
 using ShinyBotHunter.Games;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotControl
 {
-    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, ILogger<BotEventRunner> logger)
+    public class BotEventRunner(EmulatorSlotRegistry slots, Func<Task> refreshDashboard, Func<string, Task> notifyStop, ILogger<BotEventRunner> logger)
     {
         // A running event is signalled under the gate and awaited outside it, because its teardown in RunEventAsync
         // takes the gate; this returns once that teardown and its dashboard refresh have run.
@@ -82,6 +83,7 @@ namespace ShinyBotHunter.BotControl
                 await cts.CancelAsync();
             }
 
+            string? notice = null;
             await slots.Gate.WaitAsync();
             try
             {
@@ -96,7 +98,8 @@ namespace ShinyBotHunter.BotControl
                     {
                         state.SwapState(EventState.Waiting);
                     }
-                    logger.LogWarning("[BotService] Event '{Name}' stopped with a Pokémon in the game and not recorded. Press Resume once the game stands in the field to record it.", name);
+                    notice = $"{state.TargetPokemon!.GameFileName}: event '{name}' stopped with {state.TargetPokemon.PokemonData.Name} in the game and not recorded. Press Resume once the game stands in the field to record it.";
+                    logger.LogWarning("[BotService] {Sentence}", notice);
                 }
                 bool parked = state.State.TryPeek(out var top) && top == EventState.Waiting;
                 // A crash leaves the stack at the state it died in, which the dashboard would keep showing as busy.
@@ -121,6 +124,18 @@ namespace ShinyBotHunter.BotControl
             finally
             {
                 slots.Gate.Release();
+            }
+
+            if (notice is not null)
+            {
+                try
+                {
+                    await notifyStop(notice);
+                }
+                catch (ChannelClosedException ex)
+                {
+                    logger.LogWarning(ex, "[BotService] The stop notice was not sent: {Sentence}", notice);
+                }
             }
 
             try
