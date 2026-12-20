@@ -98,3 +98,4 @@ None yet.
 - 2026-12-20: item 13 names five caller-used members, not four (`GetAdjacentPortalTarget` was missed; found at #1240's plan review).
 - 2026-12-20: Conditions note the Wishmaker exception to reusing `RsStartMenuService`, and #1248 for its START check (found at #1233's plan review).
 - 2026-12-20: #1248 goes before Wishmaker's save, which then reuses the fixed `RsStartMenuService` (#1248's plan review).
+- 2026-12-20: #1252 added: the backend stores a milestone before validating it (found at #1238's plan review); item 12 split into #1238 and #1251.
