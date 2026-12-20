@@ -24,6 +24,7 @@ namespace ShinyBotHunter.Migrations
                     CONSTRAINT ""PK_encounter_counts"" PRIMARY KEY (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species""));
             ");
             migrationBuilder.Sql(@"INSERT INTO encounter_counts (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Encounters"", ""ShinyEncounters"") SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", COUNT(*), COUNT(*) FILTER (WHERE ""IsShiny"") FROM encounters GROUP BY 1, 2, 3, 4, 5;");
+            migrationBuilder.Sql(@"ANALYZE encounter_counts;");
         }
 
         /// <inheritdoc />
