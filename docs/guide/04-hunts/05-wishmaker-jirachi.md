@@ -83,14 +83,14 @@ You see:
 - no Dolphin;
 - the hunt on the dashboard stopped and waiting;
 - an alert in your Discord shiny channel (see [Discord](../05-discord.md));
-- the catch recorded under `<game>-WISHMKR`.
+- the catch recorded under your game's name, the same as the encounters.
 
 When you are done looking, press **Cancel** on the hunt. It closes that BizHawk. There is no Resume for this hunt.
 
 ## What does it record?
 
 - One encounter per cycle, under the milestone and the ROM's name.
-- On a shiny, also a caught Pokémon, under `<game>-WISHMKR`.
+- On a shiny, also a caught Pokémon, under the milestone and the ROM's name.
 
 See [Your data](../06-your-data.md) for where these are stored.
 
