@@ -282,6 +282,10 @@ Not planned, with the condition that would change it:
 - The compact counts index. It only speeds the rebuild and the check (20 s to 2 s at 100 M rows) for 0.7 GB; add it if that time becomes a nuisance.
 - Raising parallel workers. Not needed once totals leave the encounter table.
 
+### Phase 7: Old hunts, open bugs and large files
+
+Added by the owner on 2026-12-20, after phases 1 to 6 were on `main`. Its items, decisions and the two split plans are in [agent-readiness-7-old-hunts.md](../specs/agent-readiness-7-old-hunts.md).
+
 ## Rules and their messages
 
 The message is what an agent reads at the moment it breaks the rule, so each one names the problem and the alternative.
@@ -745,3 +749,4 @@ None. All questions raised in review are recorded under "Decisions".
 - 2026-12-16: Phase 3 T14a (#1157): rule R20, no raw memory read outside `Games/` and `Emulators/`, is an error in `DependencyRulesTests` with no baseline, at 0; task 3.7 and measures row 9 restated as ruled (no type the container builds takes the provider, per-run events receive it through their start, target 103 by decision); task 3.8 decided no; `ServiceRegistrationTests` checks that every looked-up type is registered.
 - 2026-12-16: Phase 3 T21: the measures on `17546e96`. Task 3.2, the press work, is split into its own feature after Phase 3 by the plan session's ruling, since it waits for emulator readings the owner has put off.
 - 2026-12-19: Phase 5 S6 (#1202): task 5.6 has no stop hook, by the owner's ruling ("no hook"); the reviewer checklist alone meets its done-when.
+- 2026-12-20: Phase 7 added (owner): checks for the four old hunts, the shiny-loss and alert bugs, lint warnings to 0, and the Milestone Editor, pathfinder and HGSS navigator splits; a full regression at its end.

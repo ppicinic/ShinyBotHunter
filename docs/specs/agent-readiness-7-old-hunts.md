@@ -1,0 +1,96 @@
+# Agent Readiness, Phase 7: Old Hunts, Open Bugs and Large Files
+
+Status: Items agreed with the owner on 2026-12-20. Code waits for his go-ahead
+Last updated: 2026-12-20
+Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md), [Checked presses](agent-readiness-3b-presses.md), [Game session spec](game-session.md) (the "stable macro" list), [Press readings](../research/press-readings.md)
+
+## Summary
+
+Phase 3b left 25 macros with no check after them, on the "stable macro" list, and about 40 fixed delays beside them, in four files. The owner, 2026-12-20: "The macros should all get checked." This phase gives each one a check, or the checked operation another hunt already has, so the list ends empty. The owner added the open bugs that can lose or not announce a shiny, the lint warnings, and the three largest files that were in no earlier phase. It ends with a full regression.
+
+## Items
+
+| # | Item | Where | Today |
+|---|---|---|---|
+| 1 | HGSS new save | `Games/Hgss/HgssCreateSaveEvent.cs` | A fixed 10 s after launch, the whole `CreateNewSave` macro with no check, then the save is flushed and the emulator closed whether or not the game saved |
+| 2 | Older HGSS starter hunt | `Games/Hgss/ShinyStarterEvent.cs`, `MultiShinyHunterEvent.cs` | 5 unchecked macros (select, soft reset, Left, Right, save) and 19 fixed delays of 2 s to 2 min |
+| 3 | Togepi egg | `Games/Hgss/HgssTogepiEggEvent.cs` | 7 unchecked macros (walk, face, save twice, receive egg, soft reset, continue) and 8 fixed delays |
+| 4 | Wishmaker Jirachi | `Games/Rs/WishmakerJirachiEvent.cs` | 12 unchecked macros (continue, start menu, text boxes, save, cursor moves) and 13 fixed delays |
+| 5 | Close the list | `Games/GameStateWait.cs`, `BannedSymbols.txt`, `Scripts/warning-baseline.json`, `game-session.md` | `RunStableMacroAsync` deleted and the "stable macro" list removed; R2 falls from 33 to 8 (4 forwarding, 3 "repeat until", `W.60`) |
+
+Added by the owner on 2026-12-20:
+
+| # | Item | Where | Today | Target |
+|---|---|---|---|---|
+| 6 | Bugs in the older HGSS starter hunt, fixed with its rewrite (item 2). The plan session's reading of "Lets fix"; the owner may strike it | #916, #836, #893, #876 | No Discord alert on a find; a failed save carried on as saved; emulators left open on a fault | Each closed, with a test |
+| 7 | Dashboard and QA lint warnings | `PokemonDashboard/`, `ShinyBotHunter.Qa/dashboard` | 63 dashboard and 26 QA warnings, held by the ratchet | 0, and each rule becomes an error |
+| 8 | Broad catches | 16 `catch (Exception)` in 12 files, held at 16 | The count | Each one that can name its exceptions does. The ones that keep a loop or a dispose alive by design (rule 10) stay, as a named list. Not confirmed by the owner |
+| 9 | Discord alerts (owner, 2026-12-20: "Lets fix the open bugs too") | #1035, #1036, #25 (and #916, #836 in item 6) | One failed send silently ends every later alert; a parked shiny on the static, Primo and crash-park paths, and the starter hunts, send none | A failed send is logged and the next alert still goes; every path that parks on a shiny alerts ([alert parity](../decisions/global.md)) |
+| 10 | Starter hunt records | #1034, #1019 | A throw in the queue loop removes a slot with a parked shiny and closes its emulator with no alert; two writers replace the milestone document whole, so a pending shiny or a completed starter can be dropped | A parked shiny survives a fault in the queue and is alerted; one writer, or field updates, so neither write can drop the other's |
+| 11 | Wishmaker's shiny record | #697 | The catch is recorded under the `-WISHMKR` file name, so the milestone never completes and the card count drops to 0 | Recorded under the hunt's game file; the milestone completes |
+| 12 | Split the Milestone Editor file (owner, 2026-12-20) | `PokemonDashboard/src/renderer/src/components/admin/MilestoneEditorTab.tsx`, 1,094 lines | One file holds the tab, its forms and its rules for what may be saved | The tab, one file per form section, and the save rules as plain functions with unit tests. No new library. #182 (Save writes an empty Pokémon row and the backend then refuses to start) is fixed in those rules |
+| 13 | Split the pathfinder | `Pathfinding/PathfindingService.cs`, 1,192 lines, eight types | See "The pathfinder" below | `PathfindingService` keeps its four entry points and is under about 150 lines; no file over about 350 |
+| 14 | Split the HGSS navigator | `Games/Hgss/HgssNavigatorEvent.cs`, 887 lines | See "The HGSS navigator" below | The event is under about 350 lines; the helpers other hunts call live under their own name |
+
+Not in this phase: `GameState`'s 32 members stay, as decided in Phase 3 (owner, 2026-12-20: "we decided the 32 wasnt worth it nvm").
+
+## The pathfinder (item 13)
+
+`PathfindingService.cs` does three jobs behind four entry points (`Pathfind`, `FindNodePath`, `FindClosestPokemonCenter`, `ASearch`), and its callers use nothing else. The split keeps those four and moves each job to its own file. No behaviour changes: every macro string it writes must come out byte for byte the same.
+
+1. **Tests first.** `PathfindingTests` gains fixed routes over the real generated maps, with the macro string each gives today written into the test: a plain walk, a warp through a door, an exit that overshoots, a boulder pushed with Strength, a Whirlpool, a route with tile penalties, and a route across maps to a Pokémon Center. These are the guard for every step after.
+2. **The small types move out**, one file each or one file together: `MapPoint`, `PlayerState`, `BoulderState`, `MoveAction`, `CapabilityType`, `Capability`, `NodePoint`. Moves only.
+3. **The search between maps** (`FindNodePath`, `Djitriska`, `BuildBeginningNode`, `BuildEndingNode`, the graph neighbours) becomes one class.
+4. **The search on one map** (`ASearch`, the tile neighbours, penalties, boulder states) becomes one class.
+5. **The macro writer** (`CreateMacro`, 260 lines, and `FormatMove`) becomes one class. Then, as its own PR, its repeated block (end the straight run, turn, press the HM's keys), copied once per field move, becomes one helper that takes the keys. Step 1's strings guard it.
+6. `PathfindingService` is left as the front that calls the three.
+
+Not done: no interface for any of the three (one implementation each, rule 2). No merge with `RouteSearch`, the RS search, which is separate by design. Misspelled names (`Djitriska`, `GetNeighoringPoints`) are corrected only in the lines a step moves.
+
+## The HGSS navigator (item 14)
+
+`HgssNavigatorEvent.cs` holds the navigation loop and four other things. Each moves out under its own name, in `Games/Hgss/`, as moves with no behaviour change; `HgssNavigatorEventTests` (1,167 lines) changes only the type names it calls.
+
+1. **Field-script presses**: `PressThroughScriptAsync`, `IsSign`, `CloseSignAsync`, `WaitForFieldFreeOrSignAsync`, `IsTrainerChallenge`, `IsRepelMessage`, `CloseRepelMessageAsync`. Headbutt, Primo, the static hunt and the profile call these through the navigator's name today (ten call sites). They are not navigation.
+2. **The poison watch**: `PartySnapshot`, `PoisonEvent`, the validated party reads, `FindPoisonEvent`, `WaitForPoisonEventAsync`, `ClearPoisonScriptAsync`, about 170 lines.
+3. **Walking one segment**: `ExecuteSegmentMacroAsync`, `WaitForSegmentEndAsync`, `WaitForSegmentSettledAsync`, `WaitForStallAsync`, `WaitForWarpAsync`, with the `SegmentOutcome` they return.
+4. **The Pokémon Center**: `GoToPokemonCenterAsync`, `BuildHealTileNode`, `HealAtPokemonCenterAsync`.
+5. Last, `ExecuteNavigationAsync` (154 lines, one loop) is cut into its three steps: plan the next segment, walk it, act on the outcome. This is the one step that edits logic and not only where it lives, so it is its own PR.
+
+Each helper stays a static class or a small class taking the session, as the code is today; none gets an interface. `RsNavigatorEvent` (468 lines) is left.
+
+QA for 13 and 14 at the tip: the navigation scenarios (`hgss-nav-heal-return`, the `hgss-*-walk` set, `hgss-plan-night`, `hgss-milestone-anchor`) and one static hunt, since it uses both.
+
+## Dashboard tests
+
+The owner, 2026-12-20: "I wonder if more unit tests are needed for the UI but integration tests we run in qa are probably better." Kept as the rule: the QA scenarios are the dashboard's tests. Unit tests are added only for plain functions with rules in them, as `actionSchema.test.ts` and `theme.test.ts` are, and item 12's save rules. No component test library.
+
+## Conditions
+
+- Rule 16 as it stands: each check is the memory value the macro changes, read on the emulator and written in the research doc first. No macro is split.
+- Where a checked operation already exists it is used, not written again: the HGSS save sequence in `HgssStaticStart`, the HGSS intro wait in `HgssSession`, the RS start menu and save in `RsStartMenuService`, the RS continue and soft reset checks in `RsStarterHuntSteps`.
+- A failed check after a Pokémon may exist never soft resets or closes the emulator by itself (Phase 3b, ruling 5).
+- Readings and the tip pass need the owner's word for emulators. Only QA copies are used.
+
+## QA
+
+A full regression runs at the end of the phase, on the feature tip, every scenario, the Discord-click and foreground-hotkey ones deferred from the earlier phases included. For each bug it finds, the orchestrator creates a task and fixes it in this phase, through the usual loop, and the failed scenarios run again; the phase is not complete while one is open (owner, 2026-12-20).
+
+The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`). The older HGSS starter hunt and the new save have none; each needs one, or is a listed gap.
+
+## Decisions (owner, 2026-12-20)
+
+- The older HGSS starter hunt keeps how it works: one reset shows all three starters ("The old hgss hunt needs to work the way it works since you can see all three starters as it is"). Its code is brought to today's standards: checked operations, waits on state, no fixed delay. It does not move to the shared starter hunt.
+- The fixed delays in the emulator launch code stay for good ("Emulator launch code can stay forever. We have no better way i think"). Out of scope.
+- The "repeat until" list stays as it is ("Thats by design for speed"). Out of scope.
+- All items ship as one phase; the bug fixes do not go first on their own branch ("include them all together I've not seen these bugs commonly i can live for awhile").
+
+## Open questions
+
+None yet.
+
+## Changelog
+
+- 2026-12-20: first draft, from the owner's word to start a Phase 7.
+- 2026-12-20: the owner's three answers recorded as decisions.
+- 2026-12-20: items 6 to 14 added on the owner's word; the pathfinder and navigator splits planned; a full regression at the end, with each bug it finds fixed in the phase.
