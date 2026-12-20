@@ -93,7 +93,7 @@ namespace ShinyBotHunter.Migrations
                     b.ToTable("encounters");
 
                     b
-                        .HasAnnotation("TimescaleDB:ChunkTimeInterval", "1 day")
+                        .HasAnnotation("TimescaleDB:ChunkTimeInterval", "1 month")
                         .HasAnnotation("TimescaleDB:IsHypertable", true)
                         .HasAnnotation("TimescaleDB:TimeColumnName", "Timestamp");
                 });

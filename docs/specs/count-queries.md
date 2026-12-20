@@ -1,7 +1,7 @@
 # Count Queries Spec
 
 Status: Implemented 2026-10-21 (plan phase 3, epic #67) with the divergences in the Implementation section
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 Related: [Code review 2026-10, section 1](../reviews/2026-10-code-review.md#1-query-performance-slow-first-load-of-counts), [Improvement plan, phase 3](../plans/2026-10-cleanup-and-hardening.md), [Decisions](../decisions/global.md)
 
 ## Summary
@@ -188,6 +188,7 @@ Shipped as plan rows 3.2 to 3.5 under epic #67 (PRs #94, #101, #104). Divergence
 - 2026-12-05: `ProgressRow.Held`; a group whose last row is a shiny loads held with the length of the phase that shiny ended ([phase-count-holds-after-shiny.md](phase-count-holds-after-shiny.md)).
 - 2026-12-06: `PhaseEncounterResponse.WaitingKeys`, the shiny on a milestone's count whose catch is not yet checked; the card leaves it out of the row's missed number ([missed-count-waits.md](missed-count-waits.md)).
 - 2026-12-19: the cold-load log line carries each step's milliseconds: `CountsMs` (count query), `ProgressMs` (progress query), `CaughtMs` (Mongo caught list), `BuildMs` (building the tree); they add up to `ElapsedMs` (#1211).
+- 2026-12-20: monthly chunks (#1212). Migration `MonthlyChunks` copies `encounters` into a new hypertable with a one-month interval, which TimescaleDB stores as 30 days aligned to the epoch, builds the indexes after the copy and gives the new table the old names; `merge_chunks` was not usable, since it refuses chunks with a gap between them. On a local copy of the 2026-12-19 nightly dump (TimescaleDB 2.26.3, 2,536,687 rows), 228 one-day chunks became 9 chunks of 30 days (2026-04-07 to 2027-01-02); the row count, shiny count, a per-row hash and the count grouping were unchanged, and `dotnet ef database update` took about 9 s. A chunk created afterwards is 30 days long and does not follow calendar months.
 
 ## Changelog
 - 2026-10-21: first draft from the review findings and the owner's direction (query shape over indexes alone; no cache invalidation).
@@ -195,3 +196,4 @@ Shipped as plan rows 3.2 to 3.5 under epic #67 (PRs #94, #101, #104). Divergence
 - 2026-12-05: the phase count holds after a shiny (#743); the PhaseCount definition, the progress query's comment and an Implementation bullet updated.
 - 2026-12-06: the missed count waits for the catch check (#751); an Implementation bullet for `WaitingKeys`.
 - 2026-12-19: per-step timings on the cold-load log line (#1211); an Implementation bullet.
+- 2026-12-20: the encounter table rewritten into 30-day chunks (#1212); an Implementation bullet.
