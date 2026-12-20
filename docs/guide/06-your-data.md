@@ -1,16 +1,16 @@
-<!-- Derived from: ShinyBotHunter/Persistence/PostgreSQL/PersistPokemonDataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs, docs/architecture/system-overview.md, ShinyBotHunter/Persistence/PostgreSQL/PokemonDbContext.cs, ShinyBotHunter/Migrations/* (InitialCreate, V2Schema, EncounterCounts, the model snapshot), ShinyBotHunter/Persistence/PostgreSQL/PostgreSQLEncounterDao.cs (ProcessAsync), ShinyBotHunter/Pokedex/MongoDbMetadataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, ShinyBotHunter/Persistence/MongoDb/BaseGameState.cs, ShinyBotHunter/Persistence/MongoDb/ShinyStarterGameState.cs, ShinyBotHunter/Milestones/PhaseInfoService.cs, ShinyBotHunter/Milestones/Goal.cs, ShinyBotHunter/BotEvents/Plans/MongoHuntPlanDao.cs, ShinyBotHunter/BotEvents/Plans/HuntPlan.cs, ShinyBotHunter/BotEvents/StarterHunt/StarterHuntStateStore.cs, ShinyBotHunter/Pokedex/PokemonMetadataService.cs (GetGender), ShinyBotHunter/BotEvents/StarterHunt/StarterHuntGameState.cs, ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs (encounter time is UTC), ShinyBotHunter/GameIdentity/GameFlavor.cs, ShinyBotHunter/Pokemon/PokemonData.cs, ShinyBotHunter/Games/Rs/Gen3PokemonParser.cs, ShinyBotHunter/Games/Gen4PokemonParser.cs, ShinyBotHunter/appsettings.json (placeholders), PokemonDashboard/README.md (form codes), https://www.postgresql.org/docs/current/app-pgdump.html, https://www.postgresql.org/docs/current/app-pgrestore.html, https://www.tigerdata.com/docs/self-hosted/latest/backup-and-restore/logical-backup (restore sequence; no -j), https://www.mongodb.com/docs/database-tools/mongodump/, https://www.mongodb.com/docs/database-tools/mongorestore/ (--drop), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (save written in CloseGame through FlushSaveRAM) -->
+<!-- Derived from: ShinyBotHunter/Persistence/PostgreSQL/PersistPokemonDataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs, docs/architecture/system-overview.md, ShinyBotHunter/Persistence/PostgreSQL/PokemonDbContext.cs, ShinyBotHunter/Migrations/* (InitialCreate, V2Schema, EncounterCounts, the model snapshot), ShinyBotHunter/Persistence/PostgreSQL/PostgreSQLEncounterDao.cs (ProcessAsync, CheckCountsAsync, RebuildCountsAsync), ShinyBotHunter/Generators/SetupCommands.cs (--rebuildcounts), ShinyBotHunter/Pokedex/MongoDbMetadataDao.cs, ShinyBotHunter/Persistence/MongoDb/MongoDbConnection.cs, ShinyBotHunter/Persistence/MongoDb/BaseGameState.cs, ShinyBotHunter/Persistence/MongoDb/ShinyStarterGameState.cs, ShinyBotHunter/Milestones/PhaseInfoService.cs, ShinyBotHunter/Milestones/Goal.cs, ShinyBotHunter/BotEvents/Plans/MongoHuntPlanDao.cs, ShinyBotHunter/BotEvents/Plans/HuntPlan.cs, ShinyBotHunter/BotEvents/StarterHunt/StarterHuntStateStore.cs, ShinyBotHunter/Pokedex/PokemonMetadataService.cs (GetGender), ShinyBotHunter/BotEvents/StarterHunt/StarterHuntGameState.cs, ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs (encounter time is UTC), ShinyBotHunter/GameIdentity/GameFlavor.cs, ShinyBotHunter/Pokemon/PokemonData.cs, ShinyBotHunter/Games/Rs/Gen3PokemonParser.cs, ShinyBotHunter/Games/Gen4PokemonParser.cs, ShinyBotHunter/appsettings.json (placeholders), PokemonDashboard/README.md (form codes), https://www.postgresql.org/docs/current/app-pgdump.html, https://www.postgresql.org/docs/current/app-pgrestore.html, https://www.tigerdata.com/docs/self-hosted/latest/backup-and-restore/logical-backup (restore sequence; no -j), https://www.mongodb.com/docs/database-tools/mongodump/, https://www.mongodb.com/docs/database-tools/mongorestore/ (--drop), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (save written in CloseGame through FlushSaveRAM) -->
 # Your data
 
 Part of the [ShinyBotHunter guide](README.md)
 
-The bot keeps everything it records in two databases on your PC: PostgreSQL and MongoDB. This page says what is kept where, how to look at it, and how to back it up. Looking is safe; apart from one clean-up you may skip ([The old HuntPlans collection](#the-old-huntplans-collection)), this page never asks you to change anything in the databases.
+The bot keeps everything it records in two databases on your PC: PostgreSQL and MongoDB. This page says what is kept where, how to look at it, and how to back it up. Looking is safe; apart from one clean-up you may skip ([The old HuntPlans collection](#the-old-huntplans-collection)) and rebuilding the totals when the bot says they are wrong ([Rebuild the totals](#rebuild-the-totals)), this page never asks you to change anything in the databases.
 
 ## What does the bot keep, and where?
 
 | What | Where |
 |---|---|
 | Every encounter, one row each | PostgreSQL, table `encounters` |
-| The number of encounters and shinies for each game, milestone, game file and Pokémon, which the bot adds to as it records each encounter; never edit it by hand | PostgreSQL, table `encounter_counts` |
+| The number of encounters and shinies for each game, milestone, game file and Pokémon, which the bot adds to as it records each encounter; never edit it by hand, and if the bot says it is wrong, rebuild it ([Rebuild the totals](#rebuild-the-totals)) | PostgreSQL, table `encounter_counts` |
 | Shinies the bot actually caught | MongoDB, collection `CaughtPokemon` |
 | Your milestones, each with its location, its ticked game files, whether it is archived, the anchor you set on it (see [The anchor](03-dashboard.md#the-anchor)) and the headbutt tree picked for each game file | MongoDB, collection `PhaseInfos` |
 | Your saved plans (see [Make a plan](03-dashboard.md#make-a-plan)) | MongoDB, collection `Plans`, one document per game and plan name |
@@ -150,6 +150,30 @@ db.HuntPlans.drop()
 ```
 
 Nothing reads it, so this changes nothing the bot does. Leaving it there does no harm either.
+
+## Rebuild the totals
+
+Each time the bot starts, it compares `encounter_counts` with `encounters` in the background. When they differ, the backend's window shows an error naming `--rebuildcounts`; [The encounter totals are out of step](07-when-something-goes-wrong.md#the-encounter-totals-are-out-of-step) says what it means. The rebuild counts every encounter again and replaces the totals with the result. It changes no encounter.
+
+1. Stop the bot: type `end` in its window and press Enter.
+
+   The dashboard reads the totals when the bot starts. If the bot is left running, encounters it records during the rebuild wait a moment and are still counted, but the dashboard shows the old totals until the bot is started again.
+
+2. In a terminal in the repository folder, run:
+
+   ```
+   dotnet run --project ShinyBotHunter -c Release -- --rebuildcounts
+   ```
+
+   From a release install, open a terminal in the `backend` folder and run `ShinyBotHunter.exe --rebuildcounts` instead. It reads your connection string the same way the bot does.
+
+   **Expected result:** a line with `Rebuilt encounter_counts: <rows> rows in <ms> ms`, and the command ends by itself without an error.
+
+3. Start the bot as usual.
+
+   **Expected result:** shortly after it starts, its window shows `encounter_counts matches encounters (<ms> ms)`.
+
+If something else appears, see [The encounter totals are out of step](07-when-something-goes-wrong.md#the-encounter-totals-are-out-of-step).
 
 ## Back up your data
 
