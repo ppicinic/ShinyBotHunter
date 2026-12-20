@@ -28,12 +28,20 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             await foreach (var item in ProducerQueue.Reader.ReadAllAsync())
             {
                 using var context = await _contextFactory.CreateDbContextAsync();
-                foreach (var pokemonData in item)
-                {
-                    var writeData = new PersistPokemonDataDao(pokemonData);
-                    await context.AddAsync(writeData);
-                }
+                await using var transaction = await context.Database.BeginTransactionAsync();
+                var rows = item.Select(pokemonData => new PersistPokemonDataDao(pokemonData)).ToList();
+                await context.AddRangeAsync(rows);
                 await context.SaveChangesAsync();
+                foreach (var row in rows)
+                {
+                    await context.Database.ExecuteSqlAsync($@"
+            INSERT INTO ""encounter_counts"" (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Encounters"", ""ShinyEncounters"")
+            VALUES ({(int)row.Game}, {row.Milestone}, {row.GameFileName}, {row.FormCode}, {row.Species}, 1, {(row.IsShiny ? 1 : 0)})
+            ON CONFLICT (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"") DO UPDATE
+            SET ""Encounters"" = ""encounter_counts"".""Encounters"" + EXCLUDED.""Encounters"",
+                ""ShinyEncounters"" = ""encounter_counts"".""ShinyEncounters"" + EXCLUDED.""ShinyEncounters""");
+                }
+                await transaction.CommitAsync();
             }
         }
 
@@ -46,11 +54,10 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                    ""GameFileName"" AS ""GameFileName"",
                    ""FormCode"" AS ""FormCode"",
                    ""Species""::int AS ""Species"",
-                   COUNT(*) AS ""Encounters"",
-                   COUNT(*) FILTER (WHERE ""IsShiny"") AS ""ShinyEncounters""
-            FROM ""encounters""
-            WHERE ""Game"" = {(int)game}
-            GROUP BY 1, 2, 3, 4")
+                   ""Encounters"" AS ""Encounters"",
+                   ""ShinyEncounters"" AS ""ShinyEncounters""
+            FROM ""encounter_counts""
+            WHERE ""Game"" = {(int)game}")
                 .ToListAsync();
         }
 
