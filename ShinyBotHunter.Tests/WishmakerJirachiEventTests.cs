@@ -1,4 +1,6 @@
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games.Rs;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests
 {
@@ -58,6 +60,19 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(@"X:\BizHawk\GBA\SaveRAM\Sapphire-WISHMKR.SaveRAM", paths.ResultSave);
             Assert.Equal(@"X:\ROMs\Sapphire.gba", paths.HuntRom);
             Assert.Equal(@"X:\ROMs\Sapphire-WISHMKR.gba", paths.ResultRom);
+        }
+
+        [Fact]
+        public void CatchAndEncounterAreRecordedUnderTheHuntsGameFile()
+        {
+            var jirachi = new PokemonData { Species = 385 };
+
+            var record = WishmakerJirachiEvent.Record(jirachi, "Jirachi", "Pokemon Sapphire");
+
+            Assert.Equal("Pokemon Sapphire", record.GameFileName);
+            Assert.Equal("Jirachi", record.Phase);
+            Assert.Equal(GameFlavor.RS, record.Game);
+            Assert.Same(jirachi, record.PokemonData);
         }
 
         [Fact]

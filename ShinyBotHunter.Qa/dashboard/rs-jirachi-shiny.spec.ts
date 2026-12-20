@@ -30,7 +30,7 @@ const MINUTE = 60 * 1000
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
-const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${RESULT_ROM}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PID, 16)}') }`
+const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${ROM}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PID, 16)}') }`
 
 /** The frozen fields as they are in RAM now. */
 async function readFields(): Promise<Frozen> {
