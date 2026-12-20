@@ -290,7 +290,7 @@ The bot does not make its tables when it starts. You make them with one command,
    dotnet run --project ShinyBotHunter -c Release
    ```
 
-   The bot listens on ports 5000 and 5001, which the dashboard expects, on every network address of the PC, so a dashboard on another PC can reach it.
+   The bot listens on ports 5000 and 5001, which the dashboard expects, on every network address of the PC, so a dashboard on another PC can reach it. A Debug build (`dotnet run` without `-c Release`, as the QA scenarios start it) and the smoke run listen on this PC only, so Windows Firewall does not ask again for every new build folder; a dashboard on another PC cannot reach them.
 
 **Expected result:** the window shows `Scanned N ROM(s) in <your ROM folder>.`, where N is the number of games found. If you set the Discord token to an empty value (see [Configure](02-configure.md)), it also shows `Discord bot token is not configured. Skipping Discord bot startup.`
 
