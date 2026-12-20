@@ -360,3 +360,18 @@ A Debug build and the smoke run (`--smoke`) listen on `localhost` only; a Releas
 ### Consequences
 - A Debug build cannot be reached from another PC.
 - Firewall rules made for earlier build folders stay until the owner removes them; nothing here changes the firewall.
+
+## Every hunt that finds a shiny alerts on Discord
+
+Status: Accepted
+Date: 2026-12-09 (owner)
+
+### Context
+The DPPt starter hunt shipped in v0.1.9 with no Discord alert on a shiny: its spec said a shiny parks "as today", and the RS starter hunt it copied never called the shiny alert. Asked whether it pings Discord, the owner: "they should all alert. but guess that was a big miss." The shared starter hunt gained its alert on the park in #834; until now the rule was written only in that issue and in [the DPPt starter spec](../specs/dppt-starter-hunt.md) (As built, item 24).
+
+### Decision
+Every hunt that finds a shiny sends the Discord shiny alert, and a hunt that parks on a shiny says so on Discord, so a shiny never waits silently for someone to look at the dashboard.
+
+### Consequences
+- A spec or plan that says a hunt handles a shiny "as today" or "like hunt X" is checked against what X really sends.
+- The shiny QA scenario of a hunt asserts its Discord message.
