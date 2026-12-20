@@ -16,7 +16,6 @@
   },
 
   // Polling interval for the readiness check and the state waits.
-  "BattlePollIntervalMs": 250,
 
   // How many emulators may be booting at the same time. 1 means the next waits for the last to answer.
   "ConcurrentLaunches": 1,

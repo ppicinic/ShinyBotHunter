@@ -62,36 +62,17 @@ namespace ShinyBotHunter.Games.Rs
             return target - menu.CursorPos;
         }
 
-        public static string BuildCursorMacro(int steps, int framesBetween = 8)
-        {
-            if (steps == 0) return string.Empty;
-
-            string button = steps > 0 ? "Down" : "Up";
-            int count = Math.Abs(steps);
-            var parts = new List<string>(count * 2);
-            for (int i = 0; i < count; i++)
-            {
-                parts.Add($"T.{button}");
-                parts.Add($"W.{framesBetween}");
-            }
-            return string.Join(";", parts);
-        }
-
-        public async Task<T> SaveViaStartMenuAsync<T>(IBot bot, RsPointerService pointers, int saveMenuActionId, string saveConfirmMacro, int menuWaitTimeoutMs, int pollIntervalMs,
+        public async Task<T> SaveViaStartMenuAsync<T>(IBot bot, RsPointerService pointers, int saveMenuActionId, string saveConfirmMacro, TimeSpan stale,
             Func<Task<T>> saved, CancellationToken cancellationToken)
         {
-            MenuState menu = await GameStateWait.PressThenAsync(bot, "T.Start",
-                () => WaitForStartMenuAsync(bot, pointers, menuWaitTimeoutMs, pollIntervalMs, cancellationToken), cancellationToken);
-            int target = menu.IndexOf(saveMenuActionId);
-            // This call only validates, with its diagnostic message; the cursor then moves one verified step at a time.
-            RsStartMenuService.StepsTo(menu, saveMenuActionId);
-            logger.LogInformation("[StartMenu] Start menu: {Menu}; SAVE is at position {Target}.", menu.Describe(), target);
-
-            await MoveCursorToAsync(bot, pointers, target, cancellationToken);
+            GameSnapshot menu = await OpenOnAsync(bot, new RsStateReader(bot, pointers, trainingReads: true), pointers, saveMenuActionId,
+                RsPickupTakeEvent.RetryAfter, stale, logger, cancellationToken);
+            logger.LogInformation("[StartMenu] Start menu: cursor {Cursor}, entries [{Entries}]; SAVE is at position {Target}.", menu.Prompt, menu.MenuEntries, menu.Prompt);
 
             return await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, saveConfirmMacro), saved, cancellationToken);
         }
 
+        // START is checked on the input task, as the count and cursor keep their values after the menu closes (rs-pickup.md).
         internal static async Task<GameSnapshot> OpenOnAsync(IBot bot, IGameStateReader game, RsPointerService addresses, int actionId,
             TimeSpan retryAfter, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -120,39 +101,6 @@ namespace ShinyBotHunter.Games.Rs
                 (s, _) = await Press(macro, $"{name} on the start menu {from} -> {next}", $"start cursor {next}", s, x => Open(x) && x.Prompt == next);
             }
             return s;
-        }
-
-        // Each press is checked on the cursor before the next, so a swallowed press costs a retry instead of selecting
-        // the wrong entry.
-        private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target, CancellationToken cancellationToken)
-        {
-            const int MaxPresses = 24;
-            MenuState menu = await ReadAsync(bot, pointers);
-            for (int presses = 0; presses < MaxPresses; presses++)
-            {
-                if (menu.CursorPos == target)
-                {
-                    return;
-                }
-
-                menu = await GameStateWait.PressThenAsync(bot, menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15",
-                    () => ReadAsync(bot, pointers), cancellationToken);
-            }
-
-            throw new InvalidOperationException(
-                $"Start-menu cursor would not settle on position {target} after {MaxPresses} presses " +
-                $"({menu.Describe()}). Refusing to press A on whatever is highlighted.");
-        }
-
-        // Polls, not a fixed wait: read before it is populated, the menu looks identical to one without SAVE.
-        private async Task<MenuState> WaitForStartMenuAsync(IBot bot, RsPointerService pointers, int menuWaitTimeoutMs, int pollIntervalMs, CancellationToken cancellationToken)
-        {
-            var (_, menu) = await GameStateWait.TryUntilAsync(() => ReadAsync(bot, pointers),
-                m => m.Count > 0 && m.Count <= 10 && m.CursorPos < m.Count, stale: null, changed: null, cancellationToken,
-                TimeSpan.FromMilliseconds(menuWaitTimeoutMs), TimeSpan.FromMilliseconds(pollIntervalMs));
-
-            // Returned, not thrown, so StepsTo produces the failure with the menu contents in its message.
-            return menu;
         }
     }
 }

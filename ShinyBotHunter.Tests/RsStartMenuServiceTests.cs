@@ -79,22 +79,6 @@ namespace ShinyBotHunter.Tests
             Assert.Throws<InvalidOperationException>(() => RsStartMenuService.StepsTo(menu, Save));
         }
 
-        [Theory]
-        [InlineData(3, "T.Down")]
-        [InlineData(-2, "T.Up")]
-        public void CursorMacroPressesTheRightDirection(int steps, string expectedButton)
-        {
-            string macro = RsStartMenuService.BuildCursorMacro(steps);
-
-            Assert.Equal(Math.Abs(steps), macro.Split(';').Count(p => p == expectedButton));
-        }
-
-        [Fact]
-        public void NoMovementProducesNoMacro()
-        {
-            Assert.Equal(string.Empty, RsStartMenuService.BuildCursorMacro(0));
-        }
-
         private static readonly RsPointerService Sapphire = RsPointerService.For("AXPE");
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
