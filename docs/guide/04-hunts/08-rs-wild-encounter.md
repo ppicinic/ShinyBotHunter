@@ -375,7 +375,7 @@ The bot records a catch only for a Pokémon it stopped on as a target: waiting a
 - `No save file at <path>, so nothing was pressed.`
 - `Could not read <path>, so nothing was pressed: <reason>.`: the save file was held open by another program or had gone.
 - `No complete save in <path>, so nothing was pressed.`: the save file holds no save the bot can read, as in a game never saved in the game.
-- A start-menu sentence, such as `Start menu reports <n> entries, ...` or `Start-menu cursor would not settle on position <n> ...`: the start menu did not open as expected or the cursor did not reach SAVE, so A was not pressed.
+- A start-menu sentence: `Waited for the start menu taking keys after START; ...`, `Waited for start cursor <n> after Down on the start menu ...` (or Up), `Start menu has no entry with action id <n> (...), so nothing was selected.`, or `The start menu's check needs a US Ruby or Sapphire ROM (game code AXVE or AXPE), so nothing was pressed.`: the start menu did not open, its cursor did not reach SAVE, the menu had no SAVE, or the ROM is not a US Ruby or Sapphire, so A was not pressed.
 - `SaveGame ran but no block with 14 valid sections above counter <n> reached <path> within 40 s; last seen block 0x0000 [<counters>]; block 0xE000 [<counters>].`: the bot saved, but no newer save reached the save file within 40 s.
 - `The emulator did not answer during the save (<error type>: <message>).`: the emulator stopped answering partway; the error follows the sentence in the backend's window.
 
