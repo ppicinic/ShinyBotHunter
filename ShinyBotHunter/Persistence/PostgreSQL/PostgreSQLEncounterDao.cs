@@ -54,51 +54,70 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                 .ToListAsync();
         }
 
-        // Not GROUPING SETS: the since-filter differs per grouping. file_from and phase_from are MATERIALIZED: inlined,
-        // their sub-select runs once per joined encounter row, not per group, and times out on a few million rows.
+        // Not GROUPING SETS: the since filter differs per grouping. Every last, last-shiny and previous-shiny time is an index lookup.
         public async Task<List<ProgressRow>> GetPhaseProgressAsync(GameFlavor game)
         {
             using var context = await _contextFactory.CreateDbContextAsync();
             return await context.Database
                 .SqlQuery<ProgressRow>($@"
-            WITH per_file AS (
-                SELECT ""Milestone"", ""GameFileName"", MAX(""Timestamp"") AS last_at,
-                       MAX(""Timestamp"") FILTER (WHERE ""IsShiny"") AS last_shiny_at
-                FROM ""encounters""
-                WHERE ""Game"" = {(int)game}
-                GROUP BY 1, 2
+            WITH RECURSIVE files AS (
+                (SELECT ""Milestone"", ""GameFileName"" FROM ""encounters""
+                 WHERE ""Game"" = {(int)game}
+                 ORDER BY ""Milestone"", ""GameFileName"" LIMIT 1)
+                UNION ALL
+                SELECT n.""Milestone"", n.""GameFileName""
+                FROM files f
+                CROSS JOIN LATERAL (
+                    SELECT e.""Milestone"", e.""GameFileName"" FROM ""encounters"" e
+                    WHERE e.""Game"" = {(int)game} AND (e.""Milestone"", e.""GameFileName"") > (f.""Milestone"", f.""GameFileName"")
+                    ORDER BY e.""Milestone"", e.""GameFileName"" LIMIT 1) n
+            ), per_file AS MATERIALIZED (
+                SELECT f.""Milestone"", f.""GameFileName"", l.last_at, s.last_shiny_at, p.prev_shiny_at
+                FROM files f
+                CROSS JOIN LATERAL (
+                    SELECT e.""Timestamp"" AS last_at FROM ""encounters"" e
+                    WHERE e.""Game"" = {(int)game} AND e.""Milestone"" = f.""Milestone"" AND e.""GameFileName"" = f.""GameFileName""
+                    ORDER BY e.""Timestamp"" DESC LIMIT 1) l
+                LEFT JOIN LATERAL (
+                    SELECT e.""Timestamp"" AS last_shiny_at FROM ""encounters"" e
+                    WHERE e.""Game"" = {(int)game} AND e.""Milestone"" = f.""Milestone"" AND e.""GameFileName"" = f.""GameFileName"" AND e.""IsShiny""
+                    ORDER BY e.""Timestamp"" DESC LIMIT 1) s ON true
+                LEFT JOIN LATERAL (
+                    SELECT e.""Timestamp"" AS prev_shiny_at FROM ""encounters"" e
+                    WHERE e.""Game"" = {(int)game} AND e.""Milestone"" = f.""Milestone"" AND e.""GameFileName"" = f.""GameFileName"" AND e.""IsShiny""
+                      AND e.""Timestamp"" < s.last_shiny_at
+                    ORDER BY e.""Timestamp"" DESC LIMIT 1) p ON true
+            ), file_from AS (
+                SELECT ""Milestone"", ""GameFileName"", COALESCE(last_shiny_at = last_at, false) AS held,
+                       CASE WHEN last_shiny_at = last_at THEN prev_shiny_at ELSE last_shiny_at END AS since
+                FROM per_file
             ), per_phase AS (
                 SELECT ""Milestone"", MAX(last_at) AS last_at, MAX(last_shiny_at) AS last_shiny_at
                 FROM per_file
                 GROUP BY 1
-            ), file_from AS MATERIALIZED (
-                SELECT l.""Milestone"", l.""GameFileName"", COALESCE(l.last_shiny_at = l.last_at, false) AS held,
-                       CASE WHEN l.last_shiny_at = l.last_at
-                            THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
-                                  WHERE s.""Game"" = {(int)game} AND s.""Milestone"" = l.""Milestone"" AND s.""GameFileName"" = l.""GameFileName""
-                                    AND s.""IsShiny"" AND s.""Timestamp"" < l.last_shiny_at)
-                            ELSE l.last_shiny_at END AS since
-                FROM per_file l
-            ), phase_from AS MATERIALIZED (
+            ), phase_from AS (
                 SELECT p.""Milestone"", COALESCE(p.last_shiny_at = p.last_at, false) AS held,
                        CASE WHEN p.last_shiny_at = p.last_at
-                            THEN (SELECT MAX(s.""Timestamp"") FROM ""encounters"" s
-                                  WHERE s.""Game"" = {(int)game} AND s.""Milestone"" = p.""Milestone""
-                                    AND s.""IsShiny"" AND s.""Timestamp"" < p.last_shiny_at)
+                            THEN (SELECT MAX(CASE WHEN f.last_shiny_at < p.last_shiny_at THEN f.last_shiny_at ELSE f.prev_shiny_at END)
+                                  FROM per_file f WHERE f.""Milestone"" = p.""Milestone"")
                             ELSE p.last_shiny_at END AS since
                 FROM per_phase p
             )
-            SELECT e.""Milestone"" AS ""Milestone"", e.""GameFileName"" AS ""GameFileName"", COUNT(*)::int AS ""SinceLastShiny"", f.held AS ""Held""
-            FROM ""encounters"" e
-            JOIN file_from f ON f.""Milestone"" = e.""Milestone"" AND f.""GameFileName"" = e.""GameFileName""
-            WHERE e.""Game"" = {(int)game} AND (f.since IS NULL OR e.""Timestamp"" > f.since)
-            GROUP BY e.""Milestone"", e.""GameFileName"", f.held
+            SELECT f.""Milestone"" AS ""Milestone"", f.""GameFileName"" AS ""GameFileName"", c.n::int AS ""SinceLastShiny"", f.held AS ""Held""
+            FROM file_from f
+            CROSS JOIN LATERAL (
+                SELECT COUNT(*) AS n FROM ""encounters"" e
+                WHERE e.""Game"" = {(int)game} AND e.""Milestone"" = f.""Milestone"" AND e.""GameFileName"" = f.""GameFileName""
+                  AND e.""Timestamp"" > COALESCE(f.since, '-infinity')) c
             UNION ALL
-            SELECT e.""Milestone"", NULL, COUNT(*)::int, p.held
-            FROM ""encounters"" e
-            JOIN phase_from p ON p.""Milestone"" = e.""Milestone""
-            WHERE e.""Game"" = {(int)game} AND (p.since IS NULL OR e.""Timestamp"" > p.since)
-            GROUP BY e.""Milestone"", p.held")
+            SELECT p.""Milestone"", NULL, SUM(c.n)::int, p.held
+            FROM phase_from p
+            JOIN per_file f ON f.""Milestone"" = p.""Milestone""
+            CROSS JOIN LATERAL (
+                SELECT COUNT(*) AS n FROM ""encounters"" e
+                WHERE e.""Game"" = {(int)game} AND e.""Milestone"" = f.""Milestone"" AND e.""GameFileName"" = f.""GameFileName""
+                  AND e.""Timestamp"" > COALESCE(p.since, '-infinity')) c
+            GROUP BY p.""Milestone"", p.held")
                 .ToListAsync();
         }
 
