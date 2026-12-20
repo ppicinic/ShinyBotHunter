@@ -1,7 +1,7 @@
 # System Architecture Overview
 
 Status: Draft
-Last updated: 2026-12-17
+Last updated: 2026-12-20
 Related: [Engineering principles](../engineering-principles.md), [Code review 2026-10](../reviews/2026-10-code-review.md), [Improvement plan](../plans/2026-10-cleanup-and-hardening.md)
 
 ## 1. What the system does
@@ -107,7 +107,7 @@ Not ranked, because they hold no ranked code: `Configs/Events/`, `Data/`, `Phase
 
 1. Starts Discord, the encounter DAO's background writer and its counts check, which compares `encounter_counts` with `encounters` once in the background and logs an error naming `--rebuildcounts` on any difference; it never rebuilds.
 2. Loads metadata caches: Pokemon metadata (Mongo), phase definitions (`Phases/**/*.json` merged into Mongo), ROM inventory (hashes every file under `ROMBaseDirectory`).
-3. Starts the persistence service's two channel consumers and the bot service.
+3. Starts the persistence service's two channel consumers and the bot service, and loads each game's counts in the background.
 4. Setup commands (`--parsepokeapi`, which also fetches the animated sprites (the `Animated` folder; `ffmpeg` on the PATH is optional, for 11 forms) and the item sprites, `--parseitemsprites` for the item sprites alone, `--generatemapdatahgss <romDataDir> <decompDir> <headerCsv> <outputDir>`, `--generatemapdatars <pokerubyDir> <outputDir>`, which writes `Data/RS` from a `pret/pokeruby` checkout, and `--generatemilestoneshgss <pokeheartgoldDir> <outputDir>` and `--generatemilestoners <pokerubyDir> <outputDir>`, which write `Data/HGSS`'s and `Data/RS`'s `milestones.json.gz`, and `--rebuildcounts [--smoke <postgresPort> <mongoPort>]`, which rebuilds `encounter_counts` from `encounters` beside the old table and swaps it in one transaction) run from `Generators/SetupCommands.cs` before the host is built; otherwise runs the web host and blocks on `Console.ReadLine` until `end`.
 
 Composition is plain `IServiceCollection` with almost everything a singleton. The one deliberate extension point is the **game profile**: `Startup` registers one `GameProfiles` singleton built from `HgssProfile.Create`, `RsProfile.Create`, `DpptProfile.CreateDp` and `DpptProfile.CreatePt`, and every per-flavor part (address table, parsers, capabilities, map data, readers) is reached through `bot.Profile`. The HGSS profile loads `Data/HGSS` when `GameProfiles` is first resolved, and each profile loads its milestones then: HGSS and RS their `milestones.json.gz`, DP and Pt their `static-encounters.json` alone. Adding a game flavor means one `Create` method composing its parts, plus macros and phase JSON (section 11).
@@ -145,7 +145,7 @@ Bot event detects an encounter and calls `PokemonPersistenceService.AddEncounter
 This single-consumer channel design is the right one for this project and should be kept. The three loops are supervised by `BackgroundLoop.RunSupervisedAsync` (a fault is logged and the loop restarts), and the cold load is the grouped build described next.
 
 ### Read path
-Dashboard reads never hit the database directly; they read the counts cache. A game's cache is loaded whole on first use, under that game's own lock: two Postgres queries (the game's rows of `encounter_counts`, since-last-shiny progress) and the caught list from Mongo, from which `PokemonPersistenceService.BuildGameCache` builds the tree in memory. The recent-encounters list starts empty and fills only from encounters this bot records, capped at 20. A requested key with no rows gets a zero node for increments to land on. Design in the [count queries spec](../specs/count-queries.md); background in the [review](../reviews/2026-10-code-review.md#1-query-performance-slow-first-load-of-counts).
+Dashboard reads never hit the database directly; they read the counts cache. A game's cache is loaded whole at start, in the background, or on first use if that load has not finished or failed, under that game's own lock: two Postgres queries (the game's rows of `encounter_counts`, since-last-shiny progress) and the caught list from Mongo, from which `PokemonPersistenceService.BuildGameCache` builds the tree in memory. The recent-encounters list starts empty and fills only from encounters this bot records, capped at 20. A requested key with no rows gets a zero node for increments to land on. Design in the [count queries spec](../specs/count-queries.md); background in the [review](../reviews/2026-10-code-review.md#1-query-performance-slow-first-load-of-counts).
 
 ## 7. Bot execution engine
 
@@ -350,3 +350,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-14: the backend folder order in section 3, as `DependencyRulesTests` ranks it; the address grep rule in section 7 as it matches after Phase 4, without `HgssLegacyStateReader` (deleted) and `Gen3SaveFile` (no longer matches) (#1106, epic #1043).
 - 2026-12-16: section 4's configuration gains the smoke run's `--smoke` layer and refusal (#1165, epic #1161).
 - 2026-12-17: `IBot` is no longer an `ICommandClient`; hunts press through the `GameStateWait` operations, and the raw sends are called only in `Bot`, `GameStateWait` and `W.60` (#1190).
+- 2026-12-20: section 4 and the read path: each game's counts load in the background at start (#1216, epic #1210).
