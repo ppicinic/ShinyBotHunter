@@ -1,4 +1,5 @@
 ﻿using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
@@ -8,11 +9,21 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public class HgssShinyStarterEvent : AbstractBotEvent<PokemonData?>
     {
+        // CreateNewSave's save stands here; free on it with no sub-app and no party, the starter screen never opened.
+        private const ushort LabMap = 61;
+        private static readonly (short X, short Y) LabTile = (8, 5);
+        // The cursor changed 384 to 401 ms after a press (press-readings.md, "The HGSS starter hunt", R-c).
+        private static readonly TimeSpan CursorConfirm = TimeSpan.FromSeconds(2);
+        private const uint SelectEndCursor = 2;
+        private const int CursorPresses = 2;
+        private const byte AppHop = 2;
+
         private IBot bot;
         private GameFlavor flavor;
         private IPokemonParser parser;
         private PokemonPersistenceService encounterService;
         private ILogger<HgssShinyStarterEvent> logger;
+        private readonly HgssPointerService a = HgssSession.Table;
 
         public HgssShinyStarterEvent(IPokemonParser parser, PokemonPersistenceService encounterService, IBot bot, GameFlavor flavor, ILogger<HgssShinyStarterEvent> logger)
         {
@@ -25,32 +36,47 @@ namespace ShinyBotHunter.Games.Hgss
 
         public int[] BotPositions { get { return []; } }
 
-        public async override Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken = default)
-        {
+        private readonly record struct StarterRead(bool Ready, bool NoApp, byte? Party, string Seen);
 
+        public override Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken = default)
+            => RunAsync(HgssStaticStart.IntroDeadline, HgssStaticStart.Stale, CursorConfirm, cancellationToken);
+
+        internal async Task<PokemonData?> RunAsync(TimeSpan introDeadline, TimeSpan stale, TimeSpan cursorConfirm, CancellationToken cancellationToken)
+        {
             PersistPokemonData? shinyPokemon = null;
+            bool keepOpen = false;
             try
             {
                 await bot.LaunchAsync();
-                await Task.Delay(10000);
-                bool shinyFound = false;
-                var hgss = new HgssSession(bot).Addresses;
-                while (!shinyFound && !cancellationToken.IsCancellationRequested)
+                if (await HgssStaticStart.WaitForIntroAsync(bot, a, introDeadline, cancellationToken) is { } introStop)
                 {
-                    
-                    await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SelectStarterFull"), cancellationToken);
-                    await Task.Delay(2000);
-
-                    uint anchor = await bot.ReadUIntAsync(hgss.Anchor);
-                    uint starterData = anchor + hgss.StarterPreviewOffset;
-                    List<PersistPokemonData> pokemonData = new List<PersistPokemonData>();
-                    DateTime now = DateTime.UtcNow;
-                    for (uint i = 0; i < 3; i++)
+                    throw new InvalidOperationException(introStop);
+                }
+                uint ball = 0;
+                while (shinyPokemon is null && !cancellationToken.IsCancellationRequested)
+                {
+                    var (opened, starters, last) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SelectStarterFull"),
+                        () => WaitForStarterScreenAsync(stale, cancellationToken), cancellationToken);
+                    if (!opened)
                     {
-                        var rawData = await this.bot.ReadBytesAsync(starterData + ((uint)hgss.PartyPokemonSize * i), hgss.PartyPokemonSize);
-                        PokemonData? starter = parser.Parse(rawData);
-                        if (starter is not null && !starter.IsCorrupt)
+                        if (!await NeverOpenedAsync(last, cancellationToken))
                         {
+                            keepOpen = true;
+                            string stop = $"{bot.GameFileName}: SelectStarterFull did not end on the starter screen taking input with the cursor on Totodile " +
+                                $"and three valid previews; the reads stayed the same for {stale.TotalSeconds:0.#} s, last seen {last.Seen}. " +
+                                "The emulator is left open: a starter may be on screen.";
+                            logger.LogError("[ShinyStarter] {Stop}", stop);
+                            throw new InvalidOperationException(stop);
+                        }
+                        logger.LogWarning("[ShinyStarter] {Game}: SelectStarterFull never opened the starter screen ({Seen}); soft resetting.", bot.GameFileName, last.Seen);
+                    }
+                    else
+                    {
+                        DateTime now = DateTime.UtcNow;
+                        List<PersistPokemonData> pokemonData = new List<PersistPokemonData>();
+                        for (uint i = 0; i < starters.Length; i++)
+                        {
+                            PokemonData starter = starters[i];
                             PersistPokemonData persistPokemonData = new PersistPokemonData()
                             {
                                 PokemonData = starter,
@@ -60,46 +86,33 @@ namespace ShinyBotHunter.Games.Hgss
                                 GameFileName = bot.GameFileName,
                             };
                             pokemonData.Add(persistPokemonData);
-                            if (starter.IsShiny)
+                            if (starter.IsShiny && shinyPokemon is null)
                             {
                                 shinyPokemon = persistPokemonData;
-                                shinyFound = true;
+                                ball = i;
                             }
                             logger.LogInformation("SPID: {Species}, PID: {Pid}", starter.Species, starter.PID);
                         }
-                        else
-                        {
-                            logger.LogInformation("ERROR: Cannot read pokemon data on starter data.");
-                        }
+                        await this.encounterService.AddEncounterAsync(pokemonData);
                     }
-                    await this.encounterService.AddEncounterAsync(pokemonData);
-                    if (!shinyFound)
+                    if (shinyPokemon is null && await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SoftReset"),
+                        () => HgssStaticStart.WaitForIntroAsync(bot, a, introDeadline, cancellationToken), cancellationToken) is { } resetStop)
                     {
-                        await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SoftReset"));
-                        await Task.Delay(15000);
+                        throw new InvalidOperationException(resetStop);
                     }
-
                 }
-                if(shinyPokemon is null)
+                if (shinyPokemon is null)
                 {
-                    return null; 
+                    return null;
                 }
-                if(shinyPokemon.PokemonData.Species == 152)
+                if (await TakeAndSaveAsync(shinyPokemon.PokemonData, ball, stale, cursorConfirm) is { } takeStop)
                 {
-                    await GameStateWait.RunStableMacroAsync(bot, "T.Left");
-                    await Task.Delay(2000);
+                    keepOpen = true;
+                    logger.LogError("[ShinyStarter] Shiny {Name} found on {Game} and left on screen: {Stop}", shinyPokemon.PokemonData.Name, bot.GameFileName, takeStop);
+                    throw new InvalidOperationException(takeStop);
                 }
-                else if(shinyPokemon.PokemonData.Species == 155)
-                {
-                    await GameStateWait.RunStableMacroAsync(bot, "T.Right");
-                    await Task.Delay(2000);
-                }
-                await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "SaveStarter"));
-                await bot.FlushSave();
+                await bot.FlushSave(CancellationToken.None);
                 await this.encounterService.AddCaughtPokemonAsync(shinyPokemon);
-                await Task.Delay(10000);//10second safety margin to save game before closing emulator.
-
-                
                 return shinyPokemon.PokemonData;
             }
             catch (Exception ex) when (shinyPokemon is not null && (ex is HttpRequestException or IOException or TaskCanceledException))
@@ -107,9 +120,108 @@ namespace ShinyBotHunter.Games.Hgss
                 logger.LogError(ex, "Shiny {Name} found on {Game}, but the emulator failed while saving it; it is still recorded as found.", shinyPokemon.PokemonData.Name, bot.GameFileName);
                 return shinyPokemon.PokemonData;
             }
-            finally {
-                await bot.DisposeAsync();
+            finally
+            {
+                if (!keepOpen)
+                {
+                    await bot.DisposeAsync();
+                }
             }
         }
+
+        private async Task<(bool Opened, PokemonData[] Starters, StarterRead Last)> WaitForStarterScreenAsync(TimeSpan stale, CancellationToken ct)
+        {
+            PokemonData[] starters = [];
+            var (matched, last) = await GameStateWait.TryUntilAsync(async () =>
+            {
+                ChainBlockResult[] read = await bot.ReadChainBlocksAsync(new[]
+                {
+                    new ChainBlockRequest(a.Anchor, new[] { a.AppSlotsOffset, a.SubAppOffset, a.OverlayExecOffset }, 4),
+                    new ChainBlockRequest(a.Anchor, new[] { a.AppSlotsOffset, a.SubAppOffset, a.OverlayProcStateOffset }, 4),
+                    new ChainBlockRequest(a.Anchor, new[] { a.AppSlotsOffset, a.SubAppOffset, a.AppDataOffset, a.StarterCursorOffset }, 4),
+                    new ChainBlockRequest(a.Anchor, new[] { (int)a.StarterPreviewOffset }, 3 * a.PartyPokemonSize),
+                    new ChainBlockRequest(a.Anchor, new[] { a.PartySize }, 1),
+                }, ct: ct);
+                uint? exec = UInt(read[0]);
+                uint? procState = UInt(read[1]);
+                uint? cursor = UInt(read[2]);
+                PokemonData?[] previews = read[3].Status != ChainBlockStatus.Ok ? [null, null, null]
+                    : [.. Enumerable.Range(0, 3).Select(i => parser.Parse(read[3].Bytes[(i * a.PartyPokemonSize)..((i + 1) * a.PartyPokemonSize)]))];
+                byte? party = read[4].Status == ChainBlockStatus.Ok ? read[4].Bytes[0] : null;
+                bool valid = previews.All(p => p is { IsCorrupt: false });
+                starters = valid ? previews.Select(p => p!).ToArray() : [];
+                string seen = $"exec {Show(exec, read[0], "X8")}, proc_state {Show(procState, read[1])}, cursor {Show(cursor, read[2])}, previews " +
+                    string.Join(" / ", previews.Select(p => p is null ? "none" : $"{p.Species} {p.PID:X8}{(p.IsCorrupt ? " corrupt" : "")}")) +
+                    $", party {Show(party, read[4])}";
+                return new StarterRead(exec == a.ChooseStarterMain && procState == a.ChooseStarterInput && cursor == SelectEndCursor && valid,
+                    read[0] is { Status: ChainBlockStatus.NullPointer, Hop: AppHop }, party, seen);
+            }, r => r.Ready, stale, changed: null, ct);
+            return (matched, starters, last);
+        }
+
+        private async Task<bool> NeverOpenedAsync(StarterRead last, CancellationToken ct)
+        {
+            if (!last.NoApp || last.Party != 0)
+            {
+                return false;
+            }
+            GameSnapshot game = await bot.State.ReadAsync(ct);
+            ushort map = await bot.Overworld.GetMapIdAsync(ct);
+            (short X, short Y) tile = await bot.Overworld.GetPositionAsync(ct);
+            return game.Screen == GameScreen.FieldFree && map == LabMap && tile == LabTile;
+        }
+
+        private async Task<string?> TakeAndSaveAsync(PokemonData shiny, uint ball, TimeSpan stale, TimeSpan cursorConfirm)
+        {
+            CancellationToken uncancellable = CancellationToken.None;
+            uint? cursor = SelectEndCursor;
+            string press = ball == 0 ? "T.Left" : "T.Right";
+            int presses = 0;
+            if (ball != SelectEndCursor)
+            {
+                (_, cursor, presses) = await GameStateWait.TryPressUntilAsync(bot, press, () => ReadCursorAsync(uncancellable), c => c == ball,
+                    cursorConfirm, CursorPresses, uncancellable, dropped: c => c == SelectEndCursor);
+            }
+            if (cursor != ball)
+            {
+                return $"{bot.GameFileName}: the starter cursor read {cursor?.ToString() ?? "nothing"} after {presses} {press}, not {ball}, {shiny.Name}'s ball. Nothing taken.";
+            }
+
+            var (taken, take) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(flavor, "TakeStarter"),
+                () => GameStateWait.TryUntilAsync(() => ReadTakeAsync(uncancellable), t => t.Free && t.Party == 1 && t.Pid == shiny.PID, stale, changed: null, uncancellable), uncancellable);
+            if (!taken)
+            {
+                return $"{bot.GameFileName}: TakeStarter did not end with {shiny.Name} taken (the field free, party 1, slot 1 PID {shiny.PID:X8}); " +
+                    $"the reads stayed the same for {stale.TotalSeconds:0.#} s, last seen {take.Seen}. Not saved.";
+            }
+
+            var (_, saveStop) = await HgssStaticStart.SaveAsync(bot, a, stale, HgssStaticStart.WriteStale, logger, uncancellable);
+            return saveStop;
+        }
+
+        private async Task<uint?> ReadCursorAsync(CancellationToken ct)
+            => UInt((await bot.ReadChainBlocksAsync(new[]
+            {
+                new ChainBlockRequest(a.Anchor, new[] { a.AppSlotsOffset, a.SubAppOffset, a.AppDataOffset, a.StarterCursorOffset }, 4),
+            }, ct: ct))[0]);
+
+        private async Task<(bool Free, byte? Party, uint? Pid, string Seen)> ReadTakeAsync(CancellationToken ct)
+        {
+            GameSnapshot game = await bot.State.ReadAsync(ct);
+            ChainBlockResult[] read = await bot.ReadChainBlocksAsync(new[]
+            {
+                new ChainBlockRequest(a.Anchor, new[] { a.PartySize }, 1),
+                new ChainBlockRequest(a.Anchor, new[] { a.PartySlots }, a.PartyPokemonSize),
+            }, ct: ct);
+            byte? party = read[0].Status == ChainBlockStatus.Ok ? read[0].Bytes[0] : null;
+            PokemonData? slot = read[1].Status == ChainBlockStatus.Ok ? parser.Parse(read[1].Bytes) : null;
+            uint? pid = slot is { IsCorrupt: false } ? slot.PID : null;
+            return (game.Screen == GameScreen.FieldFree, party, pid, $"{game}, party {Show(party, read[0])}, slot 1 PID {(pid is null ? "unreadable" : $"{pid:X8}")}");
+        }
+
+        private static uint? UInt(ChainBlockResult read) => read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
+
+        private static string Show<T>(T? value, ChainBlockResult read, string format = "") where T : struct, IFormattable
+            => value is { } v ? (format.Length > 0 ? "0x" : "") + v.ToString(format, null) : $"{read.Status} at hop {read.Hop}";
     }
 }
