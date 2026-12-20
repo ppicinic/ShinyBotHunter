@@ -53,7 +53,7 @@ namespace ShinyBotHunter.Tests
                     Pressed = Press,
                     Flushed = () =>
                     {
-                        Events.Add(Bot.Disposed ? "flush after dispose" : "flush");
+                        Events.Add(Bot!.Disposed ? "flush after dispose" : "flush");
                         return Task.CompletedTask;
                     },
                 };
