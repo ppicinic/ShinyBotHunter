@@ -63,6 +63,31 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             }
         }
 
+        public async Task RebuildCountsAsync()
+        {
+            var watch = Stopwatch.StartNew();
+            using var context = await _contextFactory.CreateDbContextAsync();
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            await context.Database.ExecuteSqlRawAsync(@"
+            LOCK TABLE encounters IN SHARE MODE;
+            CREATE TABLE encounter_counts_new AS
+                SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"",
+                       COUNT(*) AS ""Encounters"", COUNT(*) FILTER (WHERE ""IsShiny"") AS ""ShinyEncounters""
+                FROM encounters
+                GROUP BY 1, 2, 3, 4, 5;
+            ALTER TABLE encounter_counts_new
+                ADD CONSTRAINT ""PK_encounter_counts_new"" PRIMARY KEY (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species""),
+                ALTER COLUMN ""Encounters"" SET NOT NULL,
+                ALTER COLUMN ""ShinyEncounters"" SET NOT NULL;
+            DROP TABLE encounter_counts;
+            ALTER TABLE encounter_counts_new RENAME TO encounter_counts;
+            ALTER TABLE encounter_counts RENAME CONSTRAINT ""PK_encounter_counts_new"" TO ""PK_encounter_counts"";
+            ANALYZE encounter_counts;");
+            var rows = await context.Database.SqlQuery<int>($@"SELECT COUNT(*)::int AS ""Value"" FROM ""encounter_counts""").SingleAsync();
+            await transaction.CommitAsync();
+            _logger.LogInformation("Rebuilt encounter_counts: {Rows} rows in {ElapsedMs} ms", rows, watch.ElapsedMilliseconds);
+        }
+
         public async Task ProcessAsync()
         {
             await foreach (var item in ProducerQueue.Reader.ReadAllAsync())
