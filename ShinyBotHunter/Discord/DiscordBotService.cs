@@ -3,6 +3,7 @@ using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord.Interactions;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
@@ -234,64 +235,70 @@ public sealed class DiscordBotService
         // wait on the drain forever.
         if (_client.LoginState != LoginState.LoggedIn)
         {
-            _logger.LogInformation("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title ?? "");
+            _logger.LogWarning("Discord is not logged in; dropping message: {Text}", message.StringMessage ?? message.EmbedMessage?.Title ?? "");
             return;
         }
         await messageQueue.Writer.WriteAsync(message);
     }
 
-    private async Task ProcessMessagesAsync()
-    {
-        await foreach(var message in messageQueue.Reader.ReadAllAsync())
+    internal static Task RunSendLoopAsync(ChannelReader<DiscordMessage> queue, Func<DiscordMessage, Task> send, ILogger logger) =>
+        BackgroundLoop.RunSupervisedAsync(async () =>
         {
-            if(message.GuildId is null || message.ChannelId is null)
+            await foreach (var message in queue.ReadAllAsync())
             {
-                continue;
+                await send(message);
             }
-            var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task OnConnected()
+        }, logger, "Discord send loop");
+
+    private async Task SendAsync(DiscordMessage message)
+    {
+        if(message.GuildId is null || message.ChannelId is null)
+        {
+            return;
+        }
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task OnConnected()
+        {
+            connected.TrySetResult();
+            return Task.CompletedTask;
+        }
+        _client.Connected += OnConnected;
+        try
+        {
+            if (_client.ConnectionState != ConnectionState.Connected)
             {
-                connected.TrySetResult();
-                return Task.CompletedTask;
+                await connected.Task.WaitAsync(_stopping.Token);
             }
-            _client.Connected += OnConnected;
-            try
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("Discord is not connected at shutdown (state {ConnectionState}); dropping message: {Message}", _client.ConnectionState, message.StringMessage ?? message.EmbedMessage?.Title);
+            return;
+        }
+        finally
+        {
+            _client.Connected -= OnConnected;
+        }
+        var channel = _client.GetGuild(message.GuildId.Value).GetTextChannel(message.ChannelId.Value);
+        if (message.EmbedMessage is not null)
+        {
+            if (message.Files.Count() > 1)
             {
-                if (_client.ConnectionState != ConnectionState.Connected)
-                {
-                    await connected.Task.WaitAsync(_stopping.Token);
-                }
+                await channel.SendFilesAsync(message.Files.Select(x => new FileAttachment(x)), message.StringMessage, embed: message.EmbedMessage);
             }
-            catch (OperationCanceledException)
+            else if(message.Files.Count() == 1)
             {
-                _logger.LogWarning("Discord is not connected at shutdown (state {ConnectionState}); dropping message: {Message}", _client.ConnectionState, message.StringMessage ?? message.EmbedMessage?.Title);
-                continue;
+                _logger.LogInformation("Sending files");
+                await channel.SendFileAsync(message.Files[0], message.StringMessage, embed: message.EmbedMessage);
             }
-            finally
+            else
             {
-                _client.Connected -= OnConnected;
+                await channel.SendMessageAsync(message.StringMessage, embed: message.EmbedMessage);
             }
-            var channel = _client.GetGuild(message.GuildId.Value).GetTextChannel(message.ChannelId.Value);
-            if (message.EmbedMessage is not null)
-            {
-                if (message.Files.Count() > 1)
-                {
-                    await channel.SendFilesAsync(message.Files.Select(x => new FileAttachment(x)), message.StringMessage, embed: message.EmbedMessage);
-                }
-                else if(message.Files.Count() == 1)
-                {
-                    _logger.LogInformation("Sending files");
-                    await channel.SendFileAsync(message.Files[0], message.StringMessage, embed: message.EmbedMessage);
-                }
-                else
-                {
-                    await channel.SendMessageAsync(message.StringMessage, embed: message.EmbedMessage);
-                }
-            }
-            else if(message.StringMessage is not null)
-            {
-                await channel.SendMessageAsync(message.StringMessage);
-            }
+        }
+        else if(message.StringMessage is not null)
+        {
+            await channel.SendMessageAsync(message.StringMessage);
         }
     }
 
@@ -396,7 +403,7 @@ public sealed class DiscordBotService
         if (!isReady)
         {
             isReady = true;
-            var _ = Task.Run(async () => await ProcessMessagesAsync());
+            _ = Task.Run(() => RunSendLoopAsync(messageQueue.Reader, SendAsync, _logger));
         }
         
     }

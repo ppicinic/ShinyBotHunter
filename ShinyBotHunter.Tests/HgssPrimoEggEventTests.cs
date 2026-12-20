@@ -273,9 +273,10 @@ namespace ShinyBotHunter.Tests
             GameState state = Hatched();
             PersistPokemonData shiny = state.TargetPokemon!;
             List<(PersistPokemonData Caught, int PressesBefore)> caught = [];
+            List<string> told = [];
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, p => { caught.Add((p, game.Presses.Count)); return Task.CompletedTask; },
-                Stale, Stale, NullLogger.Instance);
+                s => { told.Add(s); return Task.CompletedTask; }, Stale, Stale, NullLogger.Instance);
 
             Assert.Null(stop);
             Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
@@ -284,6 +285,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(4, pressesBefore);
             Assert.Equal(EventState.Complete, state.State.Peek());
             Assert.Null(state.TargetPokemon);
+            Assert.Empty(told);
         }
 
         [Fact]
@@ -293,9 +295,10 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = game.Bot;
             GameState state = Hatched();
             int caught = 0;
+            List<string> told = [];
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
-                Stale, Stale, NullLogger.Instance);
+                s => { told.Add(s); return Task.CompletedTask; }, Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("Waited for the save counter to rise to 23 after the second A;", stop);
             Assert.Equal([SaveTouch, SaveA, SaveA], game.Presses);
@@ -303,6 +306,9 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, caught);
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Equal(0x00010001u, state.TargetPokemon!.PokemonData.PID);
+            string notice = Assert.Single(told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. ", notice);
+            Assert.Contains(stop!, notice);
         }
 
         [Fact]
@@ -311,14 +317,18 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { ChainBlocks = _ => throw FakeBot.HttpClientTimeoutAfterRetries(), State = new ScriptedReader(FieldFree) };
             GameState state = Hatched();
             int caught = 0;
+            List<string> told = [];
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
-                Stale, Stale, NullLogger.Instance);
+                s => { told.Add(s); return Task.CompletedTask; }, Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
             Assert.Equal(0, caught);
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Equal(0x00010001u, state.TargetPokemon!.PokemonData.PID);
+            string notice = Assert.Single(told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. ", notice);
+            Assert.Contains(stop!, notice);
         }
 
         [Fact]
@@ -332,14 +342,16 @@ namespace ShinyBotHunter.Tests
             state.SwapState(EventState.Resume);
             state.SwapState(EventState.Running);
             int caught = 0;
+            List<string> told = [];
 
             string? stop = await HgssPrimoEggEvent.SaveShinyAsync(state, bot, Table, _ => { caught++; return Task.CompletedTask; },
-                Stale, Stale, NullLogger.Instance);
+                s => { told.Add(s); return Task.CompletedTask; }, Stale, Stale, NullLogger.Instance);
 
             Assert.Null(stop);
             Assert.Equal([SaveTouch, SaveA, SaveA, SaveB], game.Presses);
             Assert.Equal(1, caught);
             Assert.Equal(EventState.Complete, state.State.Peek());
+            Assert.Empty(told);
         }
 
         [Fact]
