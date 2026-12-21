@@ -8,7 +8,9 @@ DevModeTab.tsx 4
 EmulatorCard.tsx 5
 LocationPanel.tsx 10
 MacroRecordTab.tsx 16
-MilestoneEditorTab.tsx 61
+MilestoneAnchorSection.tsx 6
+MilestoneEditorTab.tsx 20
+MilestonePokemonSection.tsx 7
 PhaseCard.tsx 29
 PlanEditorTab.test.ts 6
 PlanEditorTab.tsx 26
@@ -137,5 +139,6 @@ sprites.ts 16
 static.ts 82
 theme.test.ts 4
 theme.ts 28
+useMilestoneAnchor.ts 9
 windowContracts.ts 10
 windowManager.ts 8
