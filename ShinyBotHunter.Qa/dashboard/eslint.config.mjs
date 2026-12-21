@@ -30,9 +30,7 @@ export default defineConfig(
   tseslint.configs.recommended,
   {
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
-      'preserve-caught-error': 'warn',
-      'no-useless-assignment': 'warn'
+      '@typescript-eslint/no-explicit-any': 'warn'
     }
   },
   {

@@ -46,7 +46,7 @@ test('RS Wild Encounter catch with a full party: the shiny sent to a PC box, fou
     try {
       await startWild(card, { mode: 'Spin' })
     } catch (e) {
-      throw new Error(`"Run starts with six in the party": ${(e as Error).message}`)
+      throw new Error(`"Run starts with six in the party": ${(e as Error).message}`, { cause: e })
     }
 
     // 2. Arm as rs-wild-shiny does; the shiny parks the bot at its action menu.

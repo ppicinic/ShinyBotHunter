@@ -341,9 +341,8 @@ const SUMMARY_LOADING = [0, 1]
 export async function waitForSummary(resultsBefore: number, timeoutMs: number, shot: string): Promise<void> {
   const deadline = Date.now() + timeoutMs
   let initSeenAt = 0
-  let last = { init: 0, state: 0 }
   while (true) {
-    last = await readApp()
+    const last = await readApp()
     if (last.init === SUMMARY_INIT && initSeenAt === 0) initSeenAt = Date.now()
     if (last.init === SUMMARY_INIT && !SUMMARY_LOADING.includes(last.state)) {
       fs.writeFileSync(path.join(runDir, `shot-${shot}-emulator.request`), '')
