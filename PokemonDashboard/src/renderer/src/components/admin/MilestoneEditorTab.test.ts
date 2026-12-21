@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { BotDashboardState, PhaseInfo, StaticLocation, TreeOption } from '../../types/api'
 import {
-  anchorLines, anchorRequest, botsOf, sameMilestone, staticAnchorLine,
+  anchorLines, sameMilestone, staticAnchorLine,
   staticEncounterLine, toggleFile,
   treeLine, treeRow
 } from './MilestoneEditorTab'
 import { markerLabels } from './MilestonePokemonSection'
 import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
+import { anchorRequest, botsOf } from './useMilestoneAnchor'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
