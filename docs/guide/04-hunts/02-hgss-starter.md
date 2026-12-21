@@ -50,7 +50,7 @@ The first shiny always comes from HeartGold and the rest from SoulSilver. Every 
 
 - Every attempt writes three encounters, one for each starter, under the milestone "1-1 Starters", with the name of the copy it was found in.
 - Every shiny starter it picks and saves is added to your caught Pokémon. If the pick or the save of a shiny does not go through, or its emulator stops answering, the shiny is not saved and not in your caught Pokémon: its window stays open and waits for **Resume**, which saves it and then adds it. When the choice of starter does not come up as expected, that emulator stops and leaves its window open with whatever is on screen; save any shiny there by hand.
-- When an emulator stops with an error, the bot's log names its copy and the error. In the HeartGold stage the hunt stops with that error once the other windows have closed. In the SoulSilver stage that copy is not hunted again, its place stays empty until you start the hunt again, and the other windows hunt on.
+- When an emulator stops with an error, the bot's log names its copy and the error. In the HeartGold stage that window stops and the others hunt on. The hunt stops with the error only when a window was left open on the choice of starter, once the other windows have closed and any shiny waiting for Resume has been resumed, or when every HeartGold window has stopped with an error. In the SoulSilver stage that copy is not hunted again, its place stays empty until you start the hunt again, and the other windows hunt on.
 - How far the hunt has got (which stage, which shinies it has, which copies are done) is kept in the database. If you start the hunt again after cancelling it, it carries on from there.
 
 [Your data](../06-your-data.md) explains where these are kept.
@@ -106,6 +106,10 @@ To hunt the three starters again, delete the hunt's saved progress, then start i
 **You see** a Discord message `<copy>: the hunt was cancelled with the shiny <name> (PID <pid>) not saved.` or `<copy>: the hunt stopped with the shiny <name> (PID <pid>) not saved.`
 **It means** the hunt ended while that shiny still waited for Resume. It is not saved and not recorded as caught.
 **Do** take the shiny and save the game by hand in that window, then close the window before you start the hunt again. The bot does not count it, so it still hunts that starter.
+
+**You see** the hunt stop, and the bot's log shows "Every HeartGold emulator stopped with an error; the log names each."
+**It means** every HeartGold window stopped with an error before any found a shiny, so none is left hunting.
+**Do** read the error the log shows for each copy above that line, close any window still open, and start the hunt again.
 
 **You see** the hunt stop, and the bot's log shows "Every SoulSilver emulator stopped with an error; the log names each."
 **It means** every SoulSilver window stopped with an error, so none is left hunting.
