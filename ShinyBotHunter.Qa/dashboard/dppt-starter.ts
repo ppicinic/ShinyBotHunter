@@ -86,7 +86,7 @@ export const NEW_SAVE_MADE = /\[StarterHunt\] (\S+): new save made ([\d.,]+) s a
 export const WIPING = /\[StarterHunt\] (.+): wiping (\d+) stale save file\(s\) for (\S+)\.\s*$/
 export const NEW_DIFFERS = /\[StarterHunt\] (.+): the new save on (\S+) differs from the entry \((.*)\)\. Wiping and creating the save again/
 export const TID_CLASH = /\[StarterHunt\] (.+): trainer id (\d+) already belongs to (\S+)\. Wiping and creating the save again/
-// StarterHuntEvent.cs:138, a shiny that is not female with RequireFemale set: logged, then the reset.
+// StarterHuntEvent.cs:128, a shiny that is not female with RequireFemale set: logged, then the reset.
 export const NOT_FEMALE = /\[StarterHunt\] !!! (.+): SHINY (\S+) PID ([0-9A-F]{8}) is not female and RequireFemale is set\. Resetting past it, as configured\.\s*$/
 // Resume: MultiStarterHuntEvent.cs:287 before the save is tried, DpptStarterHuntSteps.cs:455 when it is refused and :501
 // when it is proven, StarterHuntEvent.cs:363, then MultiStarterHuntEvent.cs:318 and :122.
