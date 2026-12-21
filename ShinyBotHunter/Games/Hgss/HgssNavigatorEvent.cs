@@ -163,136 +163,123 @@ namespace ShinyBotHunter.Games.Hgss
                     blockedRetries = 0;
                 }
 
-                var toNode = path[state.NavigationPathIndex + 1].Node;
-
-                var mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
-                var (x, y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
-                var facing = await state.Bot.Overworld.GetFacingAsync(cancellationToken);
-
-                // A portal tile: the final M. command stops when the live map id becomes the destination's, since the
-                // coordinates reset on the new map and a coordinate target would hold the button forever.
-                bool toNodeIsPortal = state.NavigationPathIndex + 2 < path.Count
-                    && path[state.NavigationPathIndex + 2].Node.MapId != toNode.MapId;
-                int? destBotMapId = toNodeIsPortal
-                    ? path[state.NavigationPathIndex + 2].Node.MapId
-                    : null;
-
-                // The graph node can be the spawn position, not the warp tile, so aim at an adjacent portal tile.
-                int destX = toNode.X, destY = toNode.Y;
-                bool overshoot = false;
-                if (toNodeIsPortal)
+                var (macro, mapId, warpDest) = await PlanSegmentAsync(state, path, cancellationToken);
+                var (outcome, advance) = await WalkSegmentAsync(state, session, macro, mapId, warpDest, partyAtStart, cancellationToken);
+                switch (outcome)
                 {
-                    var portalTile = state.Bot.Profile.Pathfinding!.GetAdjacentPortalTarget(mapId, toNode.X, toNode.Y, x, y);
-                    if (portalTile.HasValue)
-                    {
-                        destX = portalTile.Value.X;
-                        destY = portalTile.Value.Y;
-                    }
-                    else
-                    {
-                        // A building exit has no portal tile marker, so overshoot by 1 through the exit tile to warp.
-                        overshoot = true;
-                    }
-                }
-
-                logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
-                    state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
-                string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
-                logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
-
-                if (macro is not null)
-                {
-                    var outcome = await segment.ExecuteSegmentMacroAsync(state, session, macro, partyAtStart, cancellationToken);
-                    if (outcome == SegmentOutcome.Battle)
+                    case SegmentOutcome.Battle:
+                        state.NavigationPathIndex += advance;
                         return SegmentOutcome.Battle;
-                    if (outcome == SegmentOutcome.Trainer)
-                    {
+                    case SegmentOutcome.Trainer:
                         await StopForTrainerAsync(state, cancellationToken);
                         return SegmentOutcome.Trainer;
-                    }
-                    if (outcome == SegmentOutcome.PoisonEvent)
-                    {
+                    case SegmentOutcome.PoisonEvent:
                         await HgssPoisonWatch.ClearPoisonScriptAsync(state, session, logger, cancellationToken);
                         // The member that resolved is cured now, so a new snapshot stops it tripping the poll again.
                         partyAtStart = await poisonWatch.ReadPartySnapshotAsync(state.Bot, cancellationToken);
-                        continue;
-                    }
-                    if (outcome == SegmentOutcome.RepelMessage)
-                    {
+                        break;
+                    case SegmentOutcome.RepelMessage or SegmentOutcome.CompletedUnderRepelMessage:
                         await HgssFieldScript.CloseRepelMessageAsync(state.Bot, session.Addresses, HgssFieldScript.ScriptStale, HgssFieldScript.ScriptPressConfirm,
                             logger, cancellationToken);
-                        continue;
-                    }
-                    if (outcome is SegmentOutcome.Blocked or SegmentOutcome.Sign)
-                    {
+                        break;
+                    case SegmentOutcome.Blocked or SegmentOutcome.Sign:
                         // Closed before the cap check, so a route that gives up leaves no sign open.
                         if (outcome == SegmentOutcome.Sign)
                             await HgssFieldScript.CloseSignAsync(state.Bot, session.Addresses, HgssFieldScript.ScriptStale, logger, cancellationToken);
-                        blockedRetries++;
-                        if (blockedRetries > MaxBlockedRetries)
+                        bool midWalk = advance == 0;
+                        if (midWalk)
                         {
-                            logger.LogWarning("[Navigator] Segment {Index} blocked {MaxBlockedRetries} times; abandoning the route.", state.NavigationPathIndex, MaxBlockedRetries);
-                            return SegmentOutcome.Completed;
+                            blockedRetries++;
+                            if (blockedRetries > MaxBlockedRetries)
+                            {
+                                logger.LogWarning("[Navigator] Segment {Index} blocked {MaxBlockedRetries} times; abandoning the route.", state.NavigationPathIndex, MaxBlockedRetries);
+                                return SegmentOutcome.Completed;
+                            }
                         }
                         await RecoverFromBlockedSegmentAsync(state, outcome == SegmentOutcome.Sign ? "Walked under a sign" : "Movement blocked",
                             cancellationToken);
-                        continue;
-                    }
-                }
-
-                int advance = 1;
-                var mapIdAfter = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
-                if (toNodeIsPortal)
-                {
-                    var warpDest = path[state.NavigationPathIndex + 2].Node;
-                    await HgssSegmentWalk.WaitForWarpAsync(state.Bot,
-                        state.Bot.Profile.Maps!.GetGameMapIds(warpDest.MapId), warpDest.X, warpDest.Y, WarpStale, logger, cancellationToken);
-                    // The warp wait accepts a landing within a tile of the spawn node, and stepping back onto it can
-                    // hit the door again, so the next segment goes from the landing to the node after the spawn node.
-                    var (landX, landY) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
-                    logger.LogInformation("[Navigator] Portal crossed: at ({LandX},{LandY}) on map {MapIdAfter}, skipping the spawn node ({SpawnX},{SpawnY})",
-                        landX, landY, mapIdAfter, warpDest.X, warpDest.Y);
-                    advance = 2;
-                }
-                else if (mapIdAfter != mapId)
-                {
-                    await HgssSegmentWalk.WaitForWarpAsync(state.Bot, [mapIdAfter], null, null, WarpStale, logger, cancellationToken);
-                }
-
-                if (macro is not null)
-                {
-                    var end = await segment.WaitForSegmentEndAsync(state, session, partyAtStart, cancellationToken);
-                    if (end == SegmentOutcome.CompletedUnderRepelMessage)
-                    {
-                        await HgssFieldScript.CloseRepelMessageAsync(state.Bot, session.Addresses, HgssFieldScript.ScriptStale, HgssFieldScript.ScriptPressConfirm,
-                            logger, cancellationToken);
-                    }
-                    else if (end == SegmentOutcome.Sign)
-                    {
-                        await HgssFieldScript.CloseSignAsync(state.Bot, session.Addresses, HgssFieldScript.ScriptStale, logger, cancellationToken);
-                        await RecoverFromBlockedSegmentAsync(state, "Walked under a sign", cancellationToken);
-                    }
-                    else if (end == SegmentOutcome.PoisonEvent)
-                    {
-                        await HgssPoisonWatch.ClearPoisonScriptAsync(state, session, logger, cancellationToken);
-                        partyAtStart = await poisonWatch.ReadPartySnapshotAsync(state.Bot, cancellationToken);
-                    }
-                    else if (end == SegmentOutcome.Battle)
-                    {
-                        state.NavigationPathIndex += advance;
-                        return SegmentOutcome.Battle;
-                    }
-                    else if (end == SegmentOutcome.Trainer)
-                    {
-                        await StopForTrainerAsync(state, cancellationToken);
-                        return SegmentOutcome.Trainer;
-                    }
+                        break;
                 }
 
                 state.NavigationPathIndex += advance;
             }
 
             return SegmentOutcome.Completed;
+        }
+
+        private async Task<(string? Macro, int MapId, Node? WarpDest)> PlanSegmentAsync(GameState state, List<NodePoint> path, CancellationToken cancellationToken)
+        {
+            var toNode = path[state.NavigationPathIndex + 1].Node;
+
+            var mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
+            var (x, y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
+            var facing = await state.Bot.Overworld.GetFacingAsync(cancellationToken);
+
+            // A portal tile: the final M. command stops when the live map id becomes the destination's, since the
+            // coordinates reset on the new map and a coordinate target would hold the button forever.
+            bool toNodeIsPortal = state.NavigationPathIndex + 2 < path.Count
+                && path[state.NavigationPathIndex + 2].Node.MapId != toNode.MapId;
+            int? destBotMapId = toNodeIsPortal
+                ? path[state.NavigationPathIndex + 2].Node.MapId
+                : null;
+
+            // The graph node can be the spawn position, not the warp tile, so aim at an adjacent portal tile.
+            int destX = toNode.X, destY = toNode.Y;
+            bool overshoot = false;
+            if (toNodeIsPortal)
+            {
+                var portalTile = state.Bot.Profile.Pathfinding!.GetAdjacentPortalTarget(mapId, toNode.X, toNode.Y, x, y);
+                if (portalTile.HasValue)
+                {
+                    destX = portalTile.Value.X;
+                    destY = portalTile.Value.Y;
+                }
+                else
+                {
+                    // A building exit has no portal tile marker, so overshoot by 1 through the exit tile to warp.
+                    overshoot = true;
+                }
+            }
+
+            logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
+                state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
+            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
+            logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
+
+            return (macro, mapId, toNodeIsPortal ? path[state.NavigationPathIndex + 2].Node : null);
+        }
+
+        private async Task<(SegmentOutcome Outcome, int Advance)> WalkSegmentAsync(GameState state, HgssSession session, string? macro, int mapId, Node? warpDest,
+            HgssPoisonWatch.PartySnapshot partyAtStart, CancellationToken cancellationToken)
+        {
+            if (macro is not null)
+            {
+                var outcome = await segment.ExecuteSegmentMacroAsync(state, session, macro, partyAtStart, cancellationToken);
+                if (outcome != SegmentOutcome.Completed)
+                    return (outcome, 0);
+            }
+
+            int advance = 1;
+            var mapIdAfter = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
+            if (warpDest is not null)
+            {
+                await HgssSegmentWalk.WaitForWarpAsync(state.Bot,
+                    state.Bot.Profile.Maps!.GetGameMapIds(warpDest.MapId), warpDest.X, warpDest.Y, WarpStale, logger, cancellationToken);
+                // The warp wait accepts a landing within a tile of the spawn node, and stepping back onto it can
+                // hit the door again, so the next segment goes from the landing to the node after the spawn node.
+                var (landX, landY) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
+                logger.LogInformation("[Navigator] Portal crossed: at ({LandX},{LandY}) on map {MapIdAfter}, skipping the spawn node ({SpawnX},{SpawnY})",
+                    landX, landY, mapIdAfter, warpDest.X, warpDest.Y);
+                advance = 2;
+            }
+            else if (mapIdAfter != mapId)
+            {
+                await HgssSegmentWalk.WaitForWarpAsync(state.Bot, [mapIdAfter], null, null, WarpStale, logger, cancellationToken);
+            }
+
+            if (macro is null)
+                return (SegmentOutcome.Completed, advance);
+            return (await segment.WaitForSegmentEndAsync(state, session, partyAtStart, cancellationToken), advance);
         }
 
         // Nothing is pressed; the macro's clear only let go of the direction. The logged tile may be one being left.
