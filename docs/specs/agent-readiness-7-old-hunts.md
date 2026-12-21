@@ -100,3 +100,4 @@ None yet.
 - 2026-12-20: #1248 goes before Wishmaker's save, which then reuses the fixed `RsStartMenuService` (#1248's plan review).
 - 2026-12-20: #1252 added: the backend stores a milestone before validating it (found at #1238's plan review); item 12 split into #1238 and #1251.
 - 2026-12-21: item 14 step 4 moves only BuildHealTileNode and HealAtPokemonCenterAsync; GoToPokemonCenterAsync stays on the navigator because it calls the navigator's own loop (#1243 plan review). Moved code in items 12 to 14 follows the Phase 4 baseline rules (agent-readiness-4-layout.md, keys re-keyed by hand, sums unchanged).
+- 2026-12-21: item 7: the QA driver's wire JSON stays untyped under an exported \`Json\` type (typing it reaches about 47 spec files; not in this phase); every lint rule is an error with no exemption (#1239 plan review).
