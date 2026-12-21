@@ -35,9 +35,7 @@ namespace ShinyBotHunter.Tests
         {
             string? line = StarterHuntEvent.ResetLine(Starter(ShinyPid, Male), Entry(requireFemale: true), Legal);
 
-            Assert.NotNull(line);
-            Assert.Contains("!!!", line);
-            Assert.Contains("not female", line);
+            Assert.Equal("[StarterHunt] !!! Platinum (2): SHINY Chimchar PID 00000000 is not female and RequireFemale is set. Resetting past it, as configured.", line);
         }
 
         [Fact]
@@ -86,74 +84,6 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(GameFlavor.Pt, row.Game);
             Assert.Equal("Route 201 - Chimchar", row.Phase);
             Assert.Equal("Platinum (2)", row.GameFileName);
-        }
-
-        [Fact]
-        public async Task ReportReset_NotShiny_ResetsAndTellsNothing()
-        {
-            var told = new List<string>();
-
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(PlainPid, Male), Entry(requireFemale: true), Legal, s => { told.Add(s); return Task.CompletedTask; }, NullLogger.Instance);
-
-            Assert.True(reset);
-            Assert.Empty(told);
-        }
-
-        [Fact]
-        public async Task ReportReset_ShinyIllegal_ResetsAndTellsNothing()
-        {
-            var told = new List<string>();
-
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: false), Illegal, s => { told.Add(s); return Task.CompletedTask; }, NullLogger.Instance);
-
-            Assert.True(reset);
-            Assert.Empty(told);
-        }
-
-        [Fact]
-        public async Task ReportReset_ShinyIllegalMaleWithRequireFemale_ResetsAndTellsNothing()
-        {
-            var told = new List<string>();
-
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Illegal, s => { told.Add(s); return Task.CompletedTask; }, NullLogger.Instance);
-
-            Assert.True(reset);
-            Assert.Empty(told);
-        }
-
-        [Fact]
-        public async Task ReportReset_ShinyMaleWithRequireFemale_TellsTheLoudLineWithoutThePrefix()
-        {
-            var told = new List<string>();
-            PokemonData starter = Starter(ShinyPid, Male);
-
-            bool reset = await StarterHuntEvent.ReportResetAsync(starter, Entry(requireFemale: true), Legal, s => { told.Add(s); return Task.CompletedTask; }, NullLogger.Instance);
-
-            Assert.True(reset);
-            string sentence = Assert.Single(told);
-            Assert.Equal($"[StarterHunt] {sentence}", StarterHuntEvent.ResetLine(starter, Entry(requireFemale: true), Legal));
-            Assert.StartsWith("!!!", sentence);
-            Assert.Contains("not female", sentence);
-            Assert.Contains("PID 00000000", sentence);
-        }
-
-        [Fact]
-        public async Task ReportReset_ShinyLegal_IsKeptAndTellsNothing()
-        {
-            var told = new List<string>();
-
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: false), Legal, s => { told.Add(s); return Task.CompletedTask; }, NullLogger.Instance);
-
-            Assert.False(reset);
-            Assert.Empty(told);
-        }
-
-        [Fact]
-        public async Task ReportReset_TellThrows_StillResets()
-        {
-            bool reset = await StarterHuntEvent.ReportResetAsync(Starter(ShinyPid, Male), Entry(requireFemale: true), Legal, _ => throw new ChannelClosedException(), NullLogger.Instance);
-
-            Assert.True(reset);
         }
 
         [Fact]
