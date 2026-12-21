@@ -47,12 +47,17 @@ namespace ShinyBotHunter.Games.Hgss
                     IBot bot = botFactory.CreateBot(context);
                     return new HgssCreateSaveEvent(bot, context, appSettings.Value.ROMBaseDirectory).ExecuteAsync(new GameState { Profile = bot.Profile });
                 },
-                (romHandle, gameId, placement, token) =>
+                async (romHandle, gameId, placement, token) =>
                 {
                     var context = botFactory.BuildGameContext(romHandle, gameId, placement);
                     using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
                     IBot bot = botFactory.CreateBot(context);
-                    return shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS).ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
+                    StarterFind? find = await shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS).ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
+                    if (find is { Stop: { } stop })
+                    {
+                        throw new InvalidOperationException(stop);
+                    }
+                    return find?.Shiny.PokemonData;
                 },
                 logger)
         {
