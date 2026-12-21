@@ -12,7 +12,7 @@ namespace ShinyBotHunter.Tests
 
         private static PathfindingService ServiceFor(Map map)
         {
-            // ASearch and Djitriska never touch GraphService.
+            // ASearch never touches GraphService.
             var table = new HgssPointerService();
             return new PathfindingService(new MapService(new Dictionary<int, Map> { [1] = map }), graphService: null!, table.TrainerX, table.TrainerY, table.Anchor, table.MapIdOffset);
         }
@@ -94,7 +94,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 1);
             Link(c, d, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability(), p => p.Node.Id == d.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability(), p => p.Node.Id == d.Id);
 
             Assert.NotNull(result);
             Assert.Equal(2, result.Cost);
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability(), p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability(), p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(10, result.Cost);
@@ -128,7 +128,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(1, result.Cost);
@@ -145,7 +145,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(10, result.Cost);
@@ -155,12 +155,13 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void CreateMacro_MoveStringsAreUnchanged()
         {
-            PathfindingService service = ServiceFor(new Map(1, 1));
+            var table = new HgssPointerService();
+            var macros = new MacroWriter(table.TrainerX, table.TrainerY, table.Anchor, table.MapIdOffset);
             MapPoint[] right = [new(Direction.Right) { X = 0, Y = 0 }, new(Direction.Right) { X = 3, Y = 0 }];
             MapPoint[] up = [new(Direction.Up) { X = 0, Y = 5 }, new(Direction.Up) { X = 0, Y = 2 }];
 
-            string? warpMove = service.CreateMacro(right, destGameMapIds: [7, 9]);
-            string? plainMove = service.CreateMacro(up);
+            string? warpMove = macros.CreateMacro(right, destGameMapIds: [7, 9]);
+            string? plainMove = macros.CreateMacro(up);
 
             Assert.Equal("M.Right.3.35497716.35471704.142756.7.9", warpMove);
             Assert.Equal("M.Up.2.35497724", plainMove);
@@ -177,7 +178,8 @@ namespace ShinyBotHunter.Tests
             MapPoint[] route = [new(Direction.Up) { X = 12, Y = 12 }, new(Direction.Down) { X = 12, Y = 19 }, new(Direction.Left) { X = 8, Y = 19 }];
 
             Direction? exit = PathfindingService.ExitDirection(map, 8, 19);
-            string? macro = ServiceFor(map).CreateMacro(route, destGameMapIds: [73], overshoot: exit);
+            var table = new HgssPointerService();
+            string? macro = new MacroWriter(table.TrainerX, table.TrainerY, table.Anchor, table.MapIdOffset).CreateMacro(route, destGameMapIds: [73], overshoot: exit);
 
             Assert.Equal(Direction.Down, exit);
             Assert.Equal("M.Down.19.35497724;M.Left.8.35497716;M.Down.20.35497724.35471704.142756.73", macro);
