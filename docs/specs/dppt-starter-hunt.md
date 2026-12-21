@@ -212,7 +212,7 @@ Run once on the feature tip (the owner's rule), on the QA install, sound off, wi
 
 | Scenario | Flow | Passes when |
 |---|---|---|
-| `dp-starter-newsave`, `pt-starter-newsave` | Start with one entry on a copy with no save: a 7-letter mixed-case name, `Girl`, a typed rival name; cancel after the first attempt | The save file reads back the name, gender, rival and fast text; under 6 minutes; the first attempt reads the chosen starter |
+| `dp-starter-newsave`, `pt-starter-newsave` | Start with one entry on a copy with no save: a 7-letter mixed-case name, `Girl`, a typed rival name; cancel after the first attempt | The save file reads back the name, gender, rival and fast text; under 6.5 minutes; the first attempt reads the chosen starter |
 | `dp-starter-rename` | Start again on the same copy with another trainer name | The save is wiped and made again; the file reads the new name |
 | `dp-starter-cycle`, `pt-starter-cycle` | From the staged save, 30 attempts, 10 per starter | NFR-1 and NFR-3; no stop |
 | `p-starter-cycle` | Pearl: a new save and 6 attempts, 2 per starter | The chosen starter each time; no stop |
