@@ -449,5 +449,5 @@ The owner: "If you were recording the emulator you slowed it down. The way you r
 
 ### Consequences
 - Emulator recordings need ffmpeg 8.1 or later. There is no fallback in the script: with an older one a run has screenshots and no emulator video.
-- The numbers are the recorder's own cost. What a whole scenario gains is not measured yet.
+- In a whole scenario the same day, `dppt-starter-newsave:pt`'s new save took 335.9 s with no recorder and 336.0 s with this one, against 360.8 to 381.9 s with the `PrintWindow` video.
 - A screenshot asked for after the emulator has closed is not written, where it used to be the last picture.
