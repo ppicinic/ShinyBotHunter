@@ -9,8 +9,8 @@
 # Times: Playwright closes every window video when the window or the dashboard closes, so a window video starts at its
 # file's last write minus its last frame's time. Every <prefix>emulator*.mp4 (one per launch: emulator.mp4,
 # emulator-2.mp4, ...) runs from the first to the last frame times its own .log holds (record-window.ps1), and is stretched
-# to that span (its frames come slower than 15 fps under load). Recordings with the same prefix before "emulator" are one
-# emulator's launches on one row; two prefixes (emulator.mp4 and hgss-emulator.mp4, two emulators at once) are two rows
+# to that span (a no-op at gfxcapture's constant rate; PrintWindow videos in older run folders hold fewer than 15 fps).
+# Recordings with the same prefix before "emulator" are one emulator's launches on one row; two prefixes (emulator.mp4 and hgss-emulator.mp4, two emulators at once) are two rows
 # stacked in the first column. Before a view starts, between two launches and after it ends, its place is black.
 param(
     [Parameter(Mandatory)] [string] $RunDir,
