@@ -20,26 +20,7 @@ namespace ShinyBotHunter.Games.Rs
         // Below this the save is not a whole 128 KiB flash image (BizHawk adds a 16-byte footer).
         internal const int FlashSize = 131072;
 
-        // From the spike: three A presses reached the field from the title screen; ten is the margin.
-        private const int FieldCheckAttempts = 10;
-        // From the spike: one A press and start-menu check every 2.5 s.
-        private const int FieldCheckMs = 2500;
         private const int MenuPollMs = 250;
-        // From the spike's save, which saved twice in a row every cycle: held presses and the waits
-        // after each, so a press is not eaten by the transition the previous one started.
-        private const string CloseTextBoxesMacro = "H.B.4;W.20;H.B.4;W.20";
-        private const int CloseTextBoxesMs = 1200;
-        private const string OpenStartMenuMacro = "H.Start.4;W.6";
-        private const int OpenStartMenuMs = 700;
-        private const string CloseStartMenuMacro = "H.B.4;W.10";
-        private const int CloseStartMenuMs = 1500;
-        private const string DismissSavedMacro = "H.A.4;W.30";
-        private const int DismissSavedMs = 1000;
-        // From the spike: twelve Start presses was its bound for finding the menu.
-        private const int OpenStartMenuAttempts = 12;
-        // A cursor press shows in the cursor byte within a few frames; 1 s is the margin.
-        private const int CursorProbeMs = 1000;
-        private const int SavePollMs = 1000;
         private const int CycleWarnMs = 300000;
         // pokeruby's MENU_ACTION order: POKéMON is 1, as SAVE is 5.
         private const int PokemonMenuActionId = 1;
@@ -68,7 +49,6 @@ namespace ShinyBotHunter.Games.Rs
         private readonly BotFactory botFactory;
         private readonly PokemonPersistenceService persistence;
         private readonly ShinyAlertService alerts;
-        private readonly RsStartMenuService startMenu;
         private readonly PokemonStateReader reader;
         private readonly ApplicationSettings settings;
         private readonly (string HuntSave, string ResultSave, string HuntRom, string ResultRom) paths;
@@ -84,7 +64,6 @@ namespace ShinyBotHunter.Games.Rs
             botFactory = provider.GetRequiredService<BotFactory>();
             persistence = provider.GetRequiredService<PokemonPersistenceService>();
             alerts = provider.GetRequiredService<ShinyAlertService>();
-            startMenu = provider.GetRequiredService<RsStartMenuService>();
             reader = provider.GetRequiredService<PokemonStateReader>();
             settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
             logger = provider.GetRequiredService<ILogger<WishmakerJirachiEvent>>();
@@ -179,18 +158,25 @@ namespace ShinyBotHunter.Games.Rs
             try
             {
                 var pointers = new RsSession(bot).Addresses;
+                var game = new RsStateReader(bot, pointers, trainingReads: true);
                 await bot.LaunchAsync();
                 await WaitUntilReadyAsync(bot, pointers, ct);
                 await ReachFieldAsync(bot, pointers, ct);
 
-                await Task.Delay(Random.Shared.Next(config.MinPlayMs, config.MaxPlayMs + 1), ct);
+                await WaitFramesAsync(async () => BitConverter.ToUInt32((await bot.ReadChainBlocksAsync([new(pointers.VBlankCounter, [], 4)], ct: ct))[0].Bytes),
+                    Random.Shared.Next(config.MinPlayMs, config.MaxPlayMs + 1) * 60 / 1000, RsStarterHuntSteps.FieldStale, ct);
 
+                string saveMacro = MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SaveMacro);
                 // Never cancelled: a cancel lands after the save, never mid-write.
-                byte[] after = await SaveAsync(bot, pointers, previousMax);
+                Task Save(uint max) => SaveAsync(bot, game, pointers, config.SaveMenuActionId, saveMacro,
+                    () => Gen3SaveFile.TryUntilSavedAsync(bot, paths.HuntSave, max, TimeSpan.FromMilliseconds(config.SaveTimeoutMs), CancellationToken.None),
+                    max, config.SaveTimeoutMs, logger);
+                await Save(previousMax);
+                byte[] after = ReadHuntSave();
                 if (!FirstBlockAdvanced(before, after))
                 {
                     logger.LogWarning("[Wishmaker] The save landed in the second block; saving again.");
-                    await SaveAsync(bot, pointers, MaxLiveCounter(after));
+                    await Save(MaxLiveCounter(after));
                 }
             }
             finally
@@ -220,163 +206,76 @@ namespace ShinyBotHunter.Games.Rs
                 $"EmuHawk for {gameName} was not responding {config.LaunchReadyTimeoutMs} ms after launch ({lastProblem}).");
         }
 
-        // The field is confirmed by the start menu opening with SAVE in it, then closed with B. Until then A, never B:
-        // B at the CONTINUE menu goes back to the title.
         private async Task ReachFieldAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
         {
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro), ct);
-
-            string lastMenu = "none read";
-            for (int attempt = 1; attempt <= FieldCheckAttempts; attempt++)
+            string? stop = await RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct)
+                ?? await ContinueAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro), async () =>
+                {
+                    ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(pointers.Callback2, [], 4), new(pointers.FieldControlsLock, [], 1)], ct: ct);
+                    return (BitConverter.ToUInt32(read[0].Bytes), read[1].Bytes[0]);
+                }, pointers.OverworldCallback2, RsStarterHuntSteps.FieldStale, logger, ct);
+            if (stop is not null)
             {
-                await GameStateWait.RunStableMacroAsync(bot, "T.Start", ct);
-                RsStartMenuService.MenuState menu = await WaitForStartMenuAsync(bot, pointers, ct);
-                lastMenu = menu.Describe();
-                if (IsOpenWithSave(menu))
-                {
-                    await GameStateWait.RunStableMacroAsync(bot, "T.B", ct);
-                    logger.LogInformation("[Wishmaker] in the field after {Attempt} check(s).", attempt);
-                    return;
-                }
-                await GameStateWait.RunStableMacroAsync(bot, "T.A", ct);
-            }
-            throw new InvalidOperationException(
-                $"Not in the field after {FieldCheckAttempts} start-menu checks; last start menu {lastMenu}.");
-        }
-
-        private async Task<byte[]> SaveAsync(IBot bot, RsPointerService pointers, uint previousMax)
-        {
-            // Closes a text box first: the menu bytes keep their last values while one is open.
-            await GameStateWait.RunStableMacroAsync(bot, CloseTextBoxesMacro, CancellationToken.None);
-            await Task.Delay(CloseTextBoxesMs);
-
-            RsStartMenuService.MenuState menu = await OpenLiveStartMenuAsync(bot, pointers, CancellationToken.None);
-            RsStartMenuService.StepsTo(menu, config.SaveMenuActionId);
-            await MoveCursorToAsync(bot, pointers, menu.IndexOf(config.SaveMenuActionId));
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SaveMacro), CancellationToken.None);
-
-            DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.SaveTimeoutMs);
-            string lastSeen = "no read yet";
-            while (true)
-            {
-                await bot.FlushSave();
-                byte[]? save = null;
-                try
-                {
-                    // Shared with EmuHawk, which may be writing or replacing the file right now.
-                    using var stream = new FileStream(paths.HuntSave, FileMode.Open, FileAccess.Read,
-                        FileShare.ReadWrite | FileShare.Delete);
-                    save = new byte[stream.Length];
-                    stream.ReadExactly(save);
-                }
-                catch (IOException ex)
-                {
-                    lastSeen = ex.Message;
-                    logger.LogWarning(ex, "[Wishmaker] Save poll: read failed mid-write.");
-                }
-
-                if (save is not null && save.Length < FlashSize)
-                {
-                    lastSeen = $"a {save.Length}-byte file";
-                    logger.LogInformation("[Wishmaker] Save poll: skipped {LastSeen}, mid-write.", lastSeen);
-                }
-                else if (save is not null)
-                {
-                    if (Gen3SaveFile.HasCompleteBlockAfter(save, previousMax))
-                    {
-                        await GameStateWait.RunStableMacroAsync(bot, DismissSavedMacro, CancellationToken.None);
-                        await Task.Delay(DismissSavedMs);
-                        return save;
-                    }
-                    lastSeen = Counters(save);
-                }
-
-                if (DateTime.UtcNow >= deadline)
-                {
-                    throw new TimeoutException(
-                        $"In-game save: no complete block with counters above {previousMax} within " +
-                        $"{config.SaveTimeoutMs} ms; last seen {lastSeen}.");
-                }
-                await Task.Delay(SavePollMs);
+                throw new InvalidOperationException(stop);
             }
         }
 
-        private async Task<RsStartMenuService.MenuState> OpenLiveStartMenuAsync(
-            IBot bot, RsPointerService pointers, CancellationToken ct)
+        // The load's first frames read lock 0 with callback 1 set (press-readings.md, Wishmaker R-A), so the free field
+        // is callback 2 CB2_Overworld with lock 0, read in one request.
+        internal static async Task<string?> ContinueAsync(IBot bot, string macro, Func<Task<(uint Callback2, byte Lock)>> readField, uint? overworld,
+            TimeSpan stale, ILogger logger, CancellationToken ct)
         {
-            // The menu bytes keep their last values after the menu closes, so a Start press the game ate still reads
-            // as "open with SAVE". Only a cursor that moves proves the menu live.
-            RsStartMenuService.MenuState menu = await startMenu.ReadAsync(bot, pointers);
-            bool live = false;
-            for (int attempt = 1; attempt <= OpenStartMenuAttempts && !live; attempt++)
+            var (free, last) = await GameStateWait.PressThenAsync(bot, macro,
+                () => GameStateWait.TryUntilAsync(readField, f => f.Callback2 == overworld && f.Lock == 0, stale, null, ct), ct);
+            string field = $"callback2 0x{last.Callback2:X8}, lock {last.Lock}";
+            if (!free)
             {
-                await GameStateWait.RunStableMacroAsync(bot, OpenStartMenuMacro, ct);
-                await Task.Delay(OpenStartMenuMs, ct);
-                menu = await WaitForStartMenuAsync(bot, pointers, ct);
-                if (IsOpenWithSave(menu))
-                {
-                    await GameStateWait.RunStableMacroAsync(bot, menu.CursorPos == menu.Count - 1 ? "H.Up.4;W.8" : "H.Down.4;W.8", ct);
-                    DateTime probeDeadline = DateTime.UtcNow.AddMilliseconds(CursorProbeMs);
-                    RsStartMenuService.MenuState probed = await startMenu.ReadAsync(bot, pointers);
-                    while (probed.CursorPos == menu.CursorPos && DateTime.UtcNow < probeDeadline)
-                    {
-                        await Task.Delay(MenuPollMs, ct);
-                        probed = await startMenu.ReadAsync(bot, pointers);
-                    }
-                    live = probed.CursorPos != menu.CursorPos;
-                    menu = probed;
-                }
-                if (!live)
-                {
-                    // Not open: B is harmless in the field and closes the menu if it opened late.
-                    await GameStateWait.RunStableMacroAsync(bot, CloseStartMenuMacro, ct);
-                    await Task.Delay(CloseStartMenuMs, ct);
-                }
+                return $"{bot.GameFileName}: sent the continue, but the free field (CB2_Overworld, lock 0) did not come within {stale.TotalSeconds:0} s unchanged; last seen {field}. Nothing more was pressed.";
             }
-            if (!live)
+            logger.LogInformation("[Wishmaker] in the field after the continue ({Field}).", field);
+            return null;
+        }
+
+        internal static async Task WaitFramesAsync(Func<Task<uint>> readFrame, int frames, TimeSpan stale, CancellationToken ct)
+        {
+            uint start = await readFrame();
+            var (done, last) = await GameStateWait.TryUntilAsync(readFrame, f => unchecked(f - start) >= frames, stale, null, ct);
+            if (!done)
             {
                 throw new InvalidOperationException(
-                    $"The start menu did not open after {OpenStartMenuAttempts} Start presses (the cursor never " +
-                    $"moved); last start menu {menu.Describe()}.");
+                    $"The frame counter (gMain.vblankCounter1) stopped at {last} for {stale.TotalSeconds:0} s, {unchecked(last - start)} of {frames} frames into the play stretch.");
             }
-            return menu;
         }
 
-        // One press at a time, each read back: a swallowed press costs a retry instead of A on the wrong entry.
-        private async Task MoveCursorToAsync(IBot bot, RsPointerService pointers, int target)
+        internal static async Task SaveAsync(IBot bot, IGameStateReader game, RsPointerService pointers, int saveActionId, string saveMacro,
+            Func<Task<(bool Matched, string Last)>> saved, uint previousMax, int timeoutMs, ILogger logger)
         {
-            const int MaxPresses = 24;
-            for (int presses = 0; presses < MaxPresses; presses++)
+            await RsStartMenuService.OpenOnAsync(bot, game, pointers, saveActionId, RsPickupTakeEvent.RetryAfter, RsPickupTakeEvent.Stale, logger, CancellationToken.None);
+            var (matched, last) = await GameStateWait.PressThenAsync(bot, saveMacro, saved);
+            if (!matched)
             {
-                RsStartMenuService.MenuState menu = await startMenu.ReadAsync(bot, pointers);
-                if (menu.CursorPos == target)
-                {
-                    return;
-                }
-                await GameStateWait.RunStableMacroAsync(bot, menu.CursorPos < target ? "T.Down;W.15" : "T.Up;W.15", CancellationToken.None);
-                await Task.Delay(MenuPollMs);
+                throw new TimeoutException(
+                    $"In-game save: no complete block with counters above {previousMax} within {timeoutMs} ms; last seen {last}.");
             }
-            RsStartMenuService.MenuState final = await startMenu.ReadAsync(bot, pointers);
-            throw new InvalidOperationException(
-                $"Start-menu cursor would not settle on position {target} after {MaxPresses} presses " +
-                $"({final.Describe()}). Refusing to press A on whatever is highlighted.");
         }
 
-        private async Task<RsStartMenuService.MenuState> WaitForStartMenuAsync(
-            IBot bot, RsPointerService pointers, CancellationToken ct)
+        // One read after the poll saw the block, shared as the poll reads it; no Jirachi exists yet, so a failed read stops.
+        private byte[] ReadHuntSave()
         {
-            DateTime deadline = DateTime.UtcNow.AddMilliseconds(FieldCheckMs);
-            RsStartMenuService.MenuState menu = await startMenu.ReadAsync(bot, pointers);
-            while (!IsOpenWithSave(menu) && DateTime.UtcNow < deadline)
+            byte[] save;
+            try
             {
-                await Task.Delay(MenuPollMs, ct);
-                menu = await startMenu.ReadAsync(bot, pointers);
+                using var stream = new FileStream(paths.HuntSave, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                save = new byte[stream.Length];
+                stream.ReadExactly(save);
             }
-            return menu;
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException($"The in-game save reached {paths.HuntSave}, but reading it back for the first block failed: {ex.Message}", ex);
+            }
+            return save.Length >= FlashSize ? save
+                : throw new InvalidOperationException($"The in-game save reached {paths.HuntSave}, but reading it back for the first block gave a {save.Length}-byte file.");
         }
-
-        private bool IsOpenWithSave(RsStartMenuService.MenuState menu) =>
-            menu.Count is >= 1 and <= 10 && menu.IndexOf(config.SaveMenuActionId) >= 0;
 
         private async Task RunDiscAsync(CancellationToken ct)
         {
@@ -417,9 +316,8 @@ namespace ShinyBotHunter.Games.Rs
 
                 // Steers the presses only; the logged value is read after the summary is on view.
                 byte count = await bot.ReadByteAsync(pointers.Anchor);
-                RsStartMenuService.MenuState menu = await OpenLiveStartMenuAsync(bot, pointers, ct);
-                RsStartMenuService.StepsTo(menu, PokemonMenuActionId);
-                await MoveCursorToAsync(bot, pointers, menu.IndexOf(PokemonMenuActionId));
+                await RsStartMenuService.OpenOnAsync(bot, new RsStateReader(bot, pointers, trainingReads: true), pointers, PokemonMenuActionId,
+                    RsPickupTakeEvent.RetryAfter, RsPickupTakeEvent.Stale, logger, ct);
                 await PressAsync(bot, OpenPartyMacro, OpenPartyMs, ct);
                 for (int slot = 1; slot < count; slot++)
                 {
@@ -492,10 +390,6 @@ namespace ShinyBotHunter.Games.Rs
 
         private static uint MaxLiveCounter(byte[] save) =>
             Gen3SaveFile.ReadSections(save, Gen3SaveFile.LiveBlockOffset(save)!.Value).Max(s => s.Counter);
-
-        private static string Counters(byte[] save) =>
-            string.Join("; ", new[] { 0x0000, 0xE000 }.Select(block =>
-                $"block 0x{block:X4} [{string.Join(",", Gen3SaveFile.ReadSections(save, block).Select(s => $"{s.Counter}{(s.Valid ? "" : "x")}"))}]"));
 
         // The fork names SaveRAM after the ROM file, so EmuHawk on the suffixed ROM opens the result, not the hunt's.
         internal static (string HuntSave, string ResultSave, string HuntRom, string ResultRom) PathsFor(

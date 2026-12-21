@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/wishmaker-jirachi.md, ShinyBotHunter/Configs/Events/WishmakerJirachi.json, ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs, ShinyBotHunter/Games/Rs/WishmakerJirachiConfig.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wishmaker Jirachi Hunt"); read only: ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs (StartWishmakerJirachiAsync, Roms), ShinyBotHunter/BotControl/BotService.cs (ExecuteNewBotOrSpecialEventUnderGate, StartAsync), ShinyBotHunter/GameIdentity/RomInfoService.cs (the Game list), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs (CloseMainWindow), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (CheckMayCloseAndCleanup, CloseGame, FlushSaveRAM), docs/guide/03-dashboard.md -->
+<!-- Derived from: docs/specs/wishmaker-jirachi.md, ShinyBotHunter/Configs/Events/WishmakerJirachi.json, ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs, ShinyBotHunter/Games/Rs/WishmakerJirachiConfig.cs, ShinyBotHunter/Games/Rs/RsStartMenuService.cs (OpenOnAsync), ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs (WaitForIntroAsync), ShinyBotHunter/Games/GameStateWait.cs (GameStateTimeoutException), ShinyBotHunter/BotControl/EventRegistry.cs ("Wishmaker Jirachi Hunt"); read only: ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs (StartWishmakerJirachiAsync, Roms), ShinyBotHunter/BotControl/BotService.cs (ExecuteNewBotOrSpecialEventUnderGate, StartAsync), ShinyBotHunter/GameIdentity/RomInfoService.cs (the Game list), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx, PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts, ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs (CloseMainWindow), ppicinic/BizHawk@2.11.2-savepaths.2:src/BizHawk.Client.EmuHawk/MainForm.cs (CheckMayCloseAndCleanup, CloseGame, FlushSaveRAM), docs/guide/03-dashboard.md -->
 # Wishmaker Jirachi hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -50,9 +50,9 @@ Other hunts may keep running beside it, but only one Jirachi hunt can run at a t
 
 ## What does the bot do each cycle?
 
-1. It continues your game in BizHawk and checks that it is in the field.
+1. It waits for the title screen to take buttons, continues your game in BizHawk, and waits until your character can walk in the field.
 2. It plays for a random while.
-3. It saves in-game. If the save landed in the wrong half of the save file, it saves again.
+3. It opens the start menu, moves to SAVE one row at a time and saves in-game. If the save landed in the wrong half of the save file, it saves again.
 4. It closes BizHawk.
 5. Dolphin starts the Bonus Disc with a copy of your save on its Game Boy Advance. The bot works the disc's Jirachi menu with a virtual controller, and resets the Game Boy Advance when the disc asks for it.
 6. The disc writes the Jirachi into the copy.
@@ -127,10 +127,14 @@ BizHawk and Dolphin close, and your save is still the last complete one. See als
 | You see | It means | Do |
 |---|---|---|
 | "EmuHawk for ... was not responding ... ms after launch" | BizHawk did not start in time. | Start the hunt again. |
-| "Not in the field after 10 start-menu checks" | After continuing, the game never reached a place where the start menu opens. | Check that your save continues straight into the field, then start again. |
-| "The start menu did not open after 12 Start presses (the cursor never moved)" | The bot could not open the start menu to save. | Start the hunt again. |
-| "Start-menu cursor would not settle on position ... Refusing to press A on whatever is highlighted." | The bot could not reach the right entry in the start menu. | Start the hunt again. |
+| "... launched, but the intro did not start taking keys within 35 s" | BizHawk opened the game, but its title screen never got ready for buttons. Nothing was pressed. | Start the hunt again. |
+| "... sent the continue, but the free field (CB2_Overworld, lock 0) did not come within 10 s unchanged" | After continuing, your character never became free to walk in the field. Nothing more was pressed. | Check that your save continues straight into the field, then start again. |
+| "The frame counter (gMain.vblankCounter1) stopped at ..." | The game in BizHawk stopped running during the random play, for example because BizHawk was paused. | Start the hunt again, and leave BizHawk running. |
+| "Waited for the field free before START; ..." or "Waited for the start menu taking keys after START; ..." | The start menu did not open to save, even after a second press of Start. | Start the hunt again. |
+| "Waited for start cursor ... after Down on the start menu ..." or "... after Up on the start menu ..." | The start-menu cursor did not reach SAVE, even after a second press. Nothing was saved. | Start the hunt again. |
+| "Start menu has no entry with action id ..., so nothing was selected." | The start menu has no SAVE entry. | Tell the owner. |
 | "In-game save: no complete block with counters above ... within ... ms" | The in-game save did not finish in time. | Start the hunt again. Your save is the last complete one. |
+| "The in-game save reached ..., but reading it back for the first block failed" or "... gave a ...-byte file." | The save finished, but the bot could not read the save file straight after it to check which half it landed in. | Start the hunt again. |
 | A message about a Bonus Disc step that ran out of presses, with the values it saw | The disc did not reach the screen the bot was waiting for. | Check the Dolphin setup on the Install page, then start again. |
 | "Jirachi not in the RAM party" | The Jirachi was not in the party after the disc. | Start the hunt again. If it happens again, tell the owner. |
 | "... the disc read a different save than the hunt wrote. Stopping." | The Jirachi is not the one your save predicts. The bot stops on purpose. | Tell the owner before you start again. |
