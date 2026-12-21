@@ -3,6 +3,7 @@ root = true
 [{ShinyBotHunter,ShinyBotHunter.Tests}/**.cs]
 dotnet_diagnostic.IDE0130.severity = warning
 dotnet_diagnostic.CA1031.severity = error
+dotnet_diagnostic.CA2261.severity = error
 dotnet_diagnostic.IDE0005.severity = warning
 
 [ShinyBotHunter/Migrations/**.cs]

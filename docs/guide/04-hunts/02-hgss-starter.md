@@ -59,7 +59,7 @@ This hunt posts nothing to Discord.
 ## How does it stop?
 
 - **It finishes** when it has a shiny Chikorita, Cyndaquil and Totodile.
-- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes. Allow up to about two minutes for the emulators to stop. Its progress is kept.
+- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes. The hunt stops when every emulator window has closed. Its progress is kept.
 
 Once the hunt has finished, its saved progress says finished, so starting it again ends straight away.
 
