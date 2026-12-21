@@ -12,7 +12,7 @@ namespace ShinyBotHunter.Tests
 
         private static PathfindingService ServiceFor(Map map)
         {
-            // ASearch and Djitriska never touch GraphService.
+            // ASearch never touches GraphService.
             var table = new HgssPointerService();
             return new PathfindingService(new MapService(new Dictionary<int, Map> { [1] = map }), graphService: null!, table.TrainerX, table.TrainerY, table.Anchor, table.MapIdOffset);
         }
@@ -94,7 +94,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 1);
             Link(c, d, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability(), p => p.Node.Id == d.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability(), p => p.Node.Id == d.Id);
 
             Assert.NotNull(result);
             Assert.Equal(2, result.Cost);
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability(), p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability(), p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(10, result.Cost);
@@ -128,7 +128,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(1, result.Cost);
@@ -145,7 +145,7 @@ namespace ShinyBotHunter.Tests
             Link(a, c, 5);
             Link(c, b, 5);
 
-            var result = ServiceFor(new Map(1, 1)).Djitriska(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
+            var result = GraphSearch.Dijkstra(a, new Capability { CanSurf = true }, p => p.Node.Id == b.Id);
 
             Assert.NotNull(result);
             Assert.Equal(10, result.Cost);

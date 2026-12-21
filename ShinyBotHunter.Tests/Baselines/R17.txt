@@ -115,7 +115,7 @@ NewEventArguments.cs 3
 OrchestratorEvent.cs 36
 OrchestratorEventTests.cs 31
 PartyReadOptions.cs 3
-PathfindingService.cs 8
+PathfindingService.cs 6
 PathfindingTests.cs 8
 PhaseInfoService.cs 32
 PhaseMetadataController.cs 6
