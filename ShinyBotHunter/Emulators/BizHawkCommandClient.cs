@@ -13,10 +13,6 @@ namespace ShinyBotHunter.Emulators
             _preprocessor = new CommandPreprocessor(console);
         }
 
-        protected override void Disconnect()
-        {
-        }
-
         public void RunMacroString(string macro)
             => SendCommand($"macro_string_{_preprocessor.Process(macro)}");
 

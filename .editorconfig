@@ -12,12 +12,6 @@ dotnet_diagnostic.IDE0005.severity = none
 [ShinyBotHunter/Games/Bot.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Emulators/BizHawkApiHawkLauncher.cs]
-dotnet_diagnostic.CA1031.severity = warning
-
-[ShinyBotHunter/Emulators/BizHawkClientBase.cs]
-dotnet_diagnostic.CA1031.severity = warning
-
 [ShinyBotHunter/BotControl/BotEventRunner.cs]
 dotnet_diagnostic.CA1031.severity = warning
 

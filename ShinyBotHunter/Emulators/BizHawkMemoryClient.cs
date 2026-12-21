@@ -14,10 +14,6 @@ namespace ShinyBotHunter.Emulators
         {
         }
 
-        protected override void Disconnect()
-        {
-        }
-
         public async Task<byte> ReadByteAsync(uint address) => (await ReadBytesAsync(address, 1))[0];
         public async Task<ushort> ReadUShortAsync(uint address) => BinaryPrimitives.ReadUInt16LittleEndian(await ReadBytesAsync(address, 2));
         public async Task<uint> ReadUIntAsync(uint address) => BinaryPrimitives.ReadUInt32LittleEndian(await ReadBytesAsync(address, 4));
