@@ -47,60 +47,44 @@ namespace ShinyBotHunter.Pathfinding
             direction = enumerator.Current.Direction;
             moveAction = enumerator.Current.ActionNeeded;
             bool first = true;
+            void AppendFieldMove(string keys, bool resetStart = true)
+            {
+                if (first)
+                {
+                    first = false;
+                }
+                else
+                {
+                    sb.Append(";");
+                }
+                if (!(startX == curX && startY == curY))
+                {
+                    string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
+                    int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
+                    sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
+                    if (resetStart)
+                    {
+                        startX = curX;
+                        startY = curY;
+                    }
+                }
+                if (enumerator.Current.Direction != direction)
+                {
+                    sb.Append($"T.{enumerator.Current.Direction};");
+                }
+                sb.Append(keys);
+            }
             while (enumerator.MoveNext())
             {
                 if(enumerator.Current.ActionNeeded == MoveAction.Strength)
                 {
-                    if (first)
-                    {
-                        first = false;
-                    }
-                    else
-                    {
-                        sb.Append(";");
-                    }
-                    if (!(startX == curX && startY == curY))
-                    {
-                        string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
-                        int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
-                        sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                        startX = curX;
-                        startY = curY;
-                    }
-                    if (enumerator.Current.Direction != direction)
-                    {
-                        sb.Append($"T.{enumerator.Current.Direction};");
-                    }
-                    if (!initialStrength)
-                    {
-                        initialStrength = true;
-                        sb.Append("T.A;W.70;T.A;W.60;T.A;W.70;T.A;W.195;T.A;W.5;");
-                    }
-                    sb.Append($"T.{enumerator.Current.Direction.ToString()}");
+                    string leadIn = initialStrength ? "" : "T.A;W.70;T.A;W.60;T.A;W.70;T.A;W.195;T.A;W.5;";
+                    initialStrength = true;
+                    AppendFieldMove(leadIn + $"T.{enumerator.Current.Direction}");
                 }
                 if (enumerator.Current.ActionNeeded == MoveAction.Whirlpool)
                 {
-                    if (first)
-                    {
-                        first = false;
-                    }
-                    else
-                    {
-                        sb.Append(";");
-                    }
-                    if (!(startX == curX && startY == curY))
-                    {
-                        string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
-                        int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
-                        sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                        startX = curX;
-                        startY = curY;
-                    }
-                    if (enumerator.Current.Direction != direction)
-                    {
-                        sb.Append($"T.{enumerator.Current.Direction};");
-                    }
-                    sb.Append("W.5;T.A;W.100;T.A;W.70;T.A;W.5");
+                    AppendFieldMove("W.5;T.A;W.100;T.A;W.70;T.A;W.5");
                     curX = enumerator.Current.X;
                     curY = enumerator.Current.Y;
                     direction = enumerator.Current.Direction;
@@ -108,8 +92,15 @@ namespace ShinyBotHunter.Pathfinding
                 }
                 if (enumerator.Current.ActionNeeded == MoveAction.Waterfall)
                 {
-
-                    if (!(startX == curX && startY == curY))
+                    if (enumerator.Current.Direction == Direction.Up)
+                    {
+                        AppendFieldMove("W.5;T.A;W.100;T.A;W.75;T.A;W.5");
+                        curX = enumerator.Current.X;
+                        curY = enumerator.Current.Y;
+                        direction = enumerator.Current.Direction;
+                        enumerator.MoveNext();
+                    }
+                    else if (!(startX == curX && startY == curY))
                     {
                         if (first)
                         {
@@ -125,98 +116,20 @@ namespace ShinyBotHunter.Pathfinding
                         startX = curX;
                         startY = curY;
                     }
-                    if (enumerator.Current.Direction == Direction.Up)
-                    {
-                        if (first)
-                        {
-                            first = false;
-                        }
-                        else
-                        {
-                            sb.Append(";");
-                        }
-                        if (enumerator.Current.Direction != direction)
-                        {
-                            sb.Append($"T.{enumerator.Current.Direction};");
-                        }
-                        sb.Append("W.5;T.A;W.100;T.A;W.75;T.A;W.5");
-                        curX = enumerator.Current.X;
-                        curY = enumerator.Current.Y;
-                        direction = enumerator.Current.Direction;
-                        enumerator.MoveNext();
-                    }
                 }
                 if (enumerator.Current.ActionNeeded == MoveAction.RockSmash)
                 {
-                    if (first)
-                    {
-                        first = false;
-                    }
-                    else
-                    {
-                        sb.Append(";");
-                    }
-                    if (!(startX == curX && startY == curY))
-                    {
-                        string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
-                        int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
-                        sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                        startX = curX;
-                        startY = curY;
-                    }
-                    if (enumerator.Current.Direction != direction)
-                    {
-                        sb.Append($"T.{enumerator.Current.Direction};");
-                    }
-                    sb.Append("W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5");
+                    AppendFieldMove("W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5");
                 }
                 if (enumerator.Current.ActionNeeded == MoveAction.Cut)
                 {
-                    if (first)
-                    {
-                        first = false;
-                    }
-                    else
-                    {
-                        sb.Append(";");
-                    }
-                    if (!(startX == curX && startY == curY))
-                    {
-                        string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
-                        int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
-                        sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                    }
-                    if (enumerator.Current.Direction != direction)
-                    {
-                        sb.Append($"T.{enumerator.Current.Direction};");
-                    }
-                    sb.Append("W.5;T.A;W.100;T.A;W.65;T.A;W.5");
+                    AppendFieldMove("W.5;T.A;W.100;T.A;W.65;T.A;W.5", resetStart: false);
                 }
                 if(enumerator.Current.ActionNeeded == MoveAction.Surf && (moveAction != MoveAction.Surf && moveAction != MoveAction.Waterfall && moveAction != MoveAction.Whirlpool))
                 {
-                    if (first)
-                    {
-                        first = false;
-                    }
-                    else
-                    {
-                        sb.Append(";");
-                    }
-                    if (!(startX == curX && startY == curY))
-                    {
-                        string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
-                        int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
-                        sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                        startX = curX;
-                        startY = curY;
-                    }
-                    if (enumerator.Current.Direction != direction)
-                    {
-                        sb.Append($"T.{enumerator.Current.Direction};");
-                    }
+                    AppendFieldMove("W.5;T.A;W.90;T.A;W.65;T.A");
                     direction = enumerator.Current.Direction;
                     moveAction = MoveAction.Surf;
-                    sb.Append($"W.5;T.A;W.90;T.A;W.65;T.A");
                     curX = enumerator.Current.X;
                     curY = enumerator.Current.Y;
                     enumerator.MoveNext();
