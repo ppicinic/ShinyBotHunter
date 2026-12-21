@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
@@ -236,7 +237,7 @@ namespace ShinyBotHunter.Tests
         {
             var frames = new Queue<uint>([100, 140, 400, 401]);
 
-            await WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(frames.Dequeue()), 250, TimeSpan.FromSeconds(5), CancellationToken.None);
+            await WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(frames.Dequeue()), 250, TimeSpan.FromSeconds(5), "the play stretch", CancellationToken.None);
 
             Assert.Equal([401u], frames);
         }
@@ -245,9 +246,135 @@ namespace ShinyBotHunter.Tests
         public async Task PlayStretchStopsNamingACounterThatDoesNotMove()
         {
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(100u), 250, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+                WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(100u), 250, TimeSpan.FromMilliseconds(200), "the play stretch", CancellationToken.None));
 
             Assert.Contains("vblankCounter1) stopped at 100", ex.Message);
+        }
+
+        private const uint Predicted = 0x987ED636;
+        private static readonly string[] SummaryPath = ["H.Start.2", "H.A.2", "H.Down.2", "H.A.2", "H.A.2"];
+
+        private static GameSnapshot AfterPresses(int presses) => presses switch
+        {
+            0 => Free,
+            1 => StartMenu("0,1,2,4,5,6,7") with { Prompt = 1 },
+            2 => new(GameScreen.OtherApp, null, null, null, Sapphire.FieldPartyMenuTask, AppState: 0, PartyMonIndex: 0),
+            3 => new(GameScreen.OtherApp, null, null, null, Sapphire.FieldPartyMenuTask, AppState: 0, PartyMonIndex: 1),
+            4 => new(GameScreen.OtherApp, null, null, 0, Sapphire.PokemonMenuTask, AppState: 0, MenuEntries: "0,1,2,3"),
+            _ => new(GameScreen.FieldTask, null, null, null, null),
+        };
+
+        private static PokemonState Party(ushort species, uint pid, ushort tid = 0) =>
+            new() { PartySize = 2, PartyPokemon = [new PokemonData { Species = 1 }, new PokemonData { Species = species, PID = pid, TID = tid }, null, null, null, null] };
+
+        private static (uint, byte) OnView => (Sapphire.SummaryMainCallback2, 0);
+
+        private static Task<(PokemonData? Jirachi, string? Park)> ReadResult(FakeBot bot, List<string> pressed, Func<(uint, byte)> summary,
+            Func<Task<PokemonState>> party, string? fieldStop = null, Func<uint>? frame = null)
+        {
+            uint frames = 0;
+            return WishmakerJirachiEvent.ReadResultAsync(bot, new Scripted(() => AfterPresses(pressed.Count)), Sapphire, () => Task.FromResult(fieldStop),
+                () => Task.FromResult(summary()), () => Task.FromResult(frame?.Invoke() ?? (frames += 100)), party, 0xECDD, Predicted,
+                TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
+        }
+
+        private static FakeBot PartyOfTwo(List<string> pressed) => new(Task.CompletedTask) { Pressed = pressed.Add, Memory = (_, length) => [2] };
+
+        [Fact]
+        public async Task SummaryPathPressesInOrderAndWaitsForTheFade()
+        {
+            var pressed = new List<string>();
+            var reads = new Queue<(uint, byte)>([(Sapphire.PartyMenuMainCallback2!.Value, 0), (Sapphire.SummaryMainCallback2, 0x80), OnView]);
+
+            var (jirachi, park) = await ReadResult(PartyOfTwo(pressed), pressed, () => reads.Count > 0 ? reads.Dequeue() : OnView,
+                () => Task.FromResult(Party(385, Predicted)));
+
+            Assert.Null(park);
+            Assert.Equal(Predicted, jirachi!.PID);
+            Assert.Equal(SummaryPath, pressed);
+            Assert.Empty(reads);
+        }
+
+        [Fact]
+        public async Task SummaryNeverOnViewParksWithNothingPressedAfterTheA()
+        {
+            var pressed = new List<string>();
+
+            var (jirachi, park) = await ReadResult(PartyOfTwo(pressed), pressed, () => (Sapphire.PartyMenuMainCallback2!.Value, 0),
+                () => throw new InvalidOperationException("the party must not be read"));
+
+            Assert.Null(jirachi);
+            Assert.Contains("did not come on view", park);
+            Assert.Contains("last seen callback2 0x0806AF01, fade 0", park);
+            Assert.Equal(SummaryPath, pressed);
+        }
+
+        [Fact]
+        public async Task FieldStopParksWithNothingPressed()
+        {
+            var pressed = new List<string>();
+
+            var (jirachi, park) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => Task.FromResult(Party(385, Predicted)), fieldStop: "no field");
+
+            Assert.Null(jirachi);
+            Assert.Equal("no field", park);
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task StartMenuThatNeverOpensParksAfterOneResend()
+        {
+            var pressed = new List<string>();
+            var bot = PartyOfTwo(pressed);
+
+            var (_, park) = await WishmakerJirachiEvent.ReadResultAsync(bot, new Scripted(() => Free), Sapphire, () => Task.FromResult<string?>(null),
+                () => Task.FromResult(OnView), () => Task.FromResult(0u), () => Task.FromResult(Party(385, Predicted)), 0xECDD, Predicted,
+                TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300), NullLogger.Instance, CancellationToken.None);
+
+            Assert.StartsWith("Waited for the start menu taking keys after START", park);
+            Assert.Equal(["H.Start.2", "H.Start.2"], pressed);
+        }
+
+        [Fact]
+        public async Task HoldThatStopsAndUnreadablePartyPark()
+        {
+            var pressed = new List<string>();
+            var (_, held) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => Task.FromResult(Party(385, Predicted)), frame: () => 7);
+            Assert.Contains("frames into the summary hold", held);
+            Assert.Equal(SummaryPath, pressed);
+
+            pressed.Clear();
+            var (_, unread) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => throw new PartyReadUnavailableException("no party"));
+            Assert.Equal("no party", unread);
+            Assert.Equal(SummaryPath, pressed);
+        }
+
+        [Fact]
+        public async Task WrongSpeciesParksWithNoJirachi()
+        {
+            var pressed = new List<string>();
+
+            var (jirachi, park) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => Task.FromResult(Party(25, Predicted)));
+
+            Assert.Null(jirachi);
+            Assert.StartsWith("Jirachi not in the RAM party: party size 2, slot 1 is species 25", park);
+            Assert.Equal(SummaryPath, pressed);
+        }
+
+        [Fact]
+        public async Task PidMismatchParksWithTheJirachiAndSaysWhetherItIsShiny()
+        {
+            var pressed = new List<string>();
+
+            var (shiny, shinyPark) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => Task.FromResult(Party(385, 0x00010001, tid: 0)));
+            var plainPressed = new List<string>();
+            var (plain, plainPark) = await ReadResult(PartyOfTwo(plainPressed), plainPressed, () => OnView, () => Task.FromResult(Party(385, 0x12345678, tid: 1)));
+
+            Assert.True(shiny!.IsShiny);
+            Assert.EndsWith("It is shiny.", shinyPark);
+            Assert.False(plain!.IsShiny);
+            Assert.EndsWith("It is not shiny.", plainPark);
+            Assert.Equal(SummaryPath, pressed);
         }
     }
 }

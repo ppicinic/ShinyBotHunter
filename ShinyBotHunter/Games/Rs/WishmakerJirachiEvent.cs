@@ -24,21 +24,10 @@ namespace ShinyBotHunter.Games.Rs
         private const int CycleWarnMs = 300000;
         // pokeruby's MENU_ACTION order: POKéMON is 1, as SAVE is 5.
         private const int PokemonMenuActionId = 1;
-        // How long the summary stays on view before the RAM read.
-        private const int SummaryDisplayMs = 3000;
-        // Observed live on rs.qa-jirachi, with the three pairs below: held presses and their waits, as the save's.
-        private const string OpenPartyMacro = "H.A.4;W.10";
-        private const int OpenPartyMs = 2000;
-        private const string PartyDownMacro = "H.Down.4;W.8";
-        private const int PartyDownMs = 500;
-        private const string OpenSlotMenuMacro = "H.A.4;W.10";
-        private const int OpenSlotMenuMs = 1000;
-        private const string OpenSummaryMacro = "H.A.4;W.10";
-        private const int OpenSummaryMs = 2000;
-        // Observed live on rs.qa-jirachi: four B, from the summary to the slot menu, the party list, the start menu
-        // and the field; the longer waits cover the two screen fades.
-        private const string CloseToFieldMacro = "H.B.4;W.60;H.B.4;W.30;H.B.4;W.90;H.B.4;W.30";
-        private const int CloseToFieldMs = 1000;
+        // pokeruby pokemon_menu.c: SUMMARY is entry id 0 of the Pokémon submenu.
+        private const string SummaryAction = "0";
+        // A display hold for the person watching; it gates nothing.
+        private const int SummaryHoldFrames = 180;
         private const ushort JirachiSpecies = 385;
         internal static readonly GameFilter Roms = new() { Flavor = GameFlavor.RS, TestedOnly = true };
 
@@ -160,11 +149,14 @@ namespace ShinyBotHunter.Games.Rs
                 var pointers = new RsSession(bot).Addresses;
                 var game = new RsStateReader(bot, pointers, trainingReads: true);
                 await bot.LaunchAsync();
-                await WaitUntilReadyAsync(bot, pointers, ct);
-                await ReachFieldAsync(bot, pointers, ct);
+                await WaitUntilReadyAsync(bot, pointers, "", ct);
+                if (await ReachFieldAsync(bot, pointers, ct) is { } stop)
+                {
+                    throw new InvalidOperationException(stop);
+                }
 
-                await WaitFramesAsync(async () => BitConverter.ToUInt32((await bot.ReadChainBlocksAsync([new(pointers.VBlankCounter, [], 4)], ct: ct))[0].Bytes),
-                    Random.Shared.Next(config.MinPlayMs, config.MaxPlayMs + 1) * 60 / 1000, RsStarterHuntSteps.FieldStale, ct);
+                await WaitFramesAsync(FrameReader(bot, pointers, ct), Random.Shared.Next(config.MinPlayMs, config.MaxPlayMs + 1) * 60 / 1000,
+                    RsStarterHuntSteps.FieldStale, "the play stretch", ct);
 
                 string saveMacro = MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.SaveMacro);
                 // Never cancelled: a cancel lands after the save, never mid-write.
@@ -185,7 +177,7 @@ namespace ShinyBotHunter.Games.Rs
             }
         }
 
-        private async Task WaitUntilReadyAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
+        private async Task WaitUntilReadyAsync(IBot bot, RsPointerService pointers, string after, CancellationToken ct)
         {
             DateTime deadline = DateTime.UtcNow.AddMilliseconds(config.LaunchReadyTimeoutMs);
             string lastProblem = "no attempt completed";
@@ -203,22 +195,16 @@ namespace ShinyBotHunter.Games.Rs
                 await Task.Delay(MenuPollMs, ct);
             }
             throw new TimeoutException(
-                $"EmuHawk for {gameName} was not responding {config.LaunchReadyTimeoutMs} ms after launch ({lastProblem}).");
+                $"EmuHawk for {gameName} was not responding {config.LaunchReadyTimeoutMs} ms after launch ({lastProblem}).{after}");
         }
 
-        private async Task ReachFieldAsync(IBot bot, RsPointerService pointers, CancellationToken ct)
-        {
-            string? stop = await RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct)
+        private async Task<string?> ReachFieldAsync(IBot bot, RsPointerService pointers, CancellationToken ct) =>
+            await RsStarterHuntSteps.WaitForIntroAsync(bot, RsStarterHuntSteps.LaunchDeadline, ct)
                 ?? await ContinueAsync(bot, MacroRegistry.Instance.GetMacro(GameFlavor.RS, config.ContinueMacro), async () =>
                 {
                     ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(pointers.Callback2, [], 4), new(pointers.FieldControlsLock, [], 1)], ct: ct);
                     return (BitConverter.ToUInt32(read[0].Bytes), read[1].Bytes[0]);
                 }, pointers.OverworldCallback2, RsStarterHuntSteps.FieldStale, logger, ct);
-            if (stop is not null)
-            {
-                throw new InvalidOperationException(stop);
-            }
-        }
 
         // The load's first frames read lock 0 with callback 1 set (press-readings.md, Wishmaker R-A), so the free field
         // is callback 2 CB2_Overworld with lock 0, read in one request.
@@ -236,14 +222,17 @@ namespace ShinyBotHunter.Games.Rs
             return null;
         }
 
-        internal static async Task WaitFramesAsync(Func<Task<uint>> readFrame, int frames, TimeSpan stale, CancellationToken ct)
+        private static Func<Task<uint>> FrameReader(IBot bot, RsPointerService pointers, CancellationToken ct) =>
+            async () => BitConverter.ToUInt32((await bot.ReadChainBlocksAsync([new(pointers.VBlankCounter, [], 4)], ct: ct))[0].Bytes);
+
+        internal static async Task WaitFramesAsync(Func<Task<uint>> readFrame, int frames, TimeSpan stale, string stretch, CancellationToken ct)
         {
             uint start = await readFrame();
             var (done, last) = await GameStateWait.TryUntilAsync(readFrame, f => unchecked(f - start) >= frames, stale, null, ct);
             if (!done)
             {
                 throw new InvalidOperationException(
-                    $"The frame counter (gMain.vblankCounter1) stopped at {last} for {stale.TotalSeconds:0} s, {unchecked(last - start)} of {frames} frames into the play stretch.");
+                    $"The frame counter (gMain.vblankCounter1) stopped at {last} for {stale.TotalSeconds:0} s, {unchecked(last - start)} of {frames} frames into {stretch}.");
             }
         }
 
@@ -299,8 +288,8 @@ namespace ShinyBotHunter.Games.Rs
             File.Copy(launcher.GbaSavePath, paths.ResultSave, overwrite: true);
         }
 
-        // The party is read from RAM only once the summary has been on view. A shiny parks on this EmuHawk; the bot is
-        // disposed on every way out, the park's Cancel included.
+        // After this EmuHawk answers the Jirachi exists only in the result save, so a failed check parks with it open; the
+        // bot is disposed on every way out, the park's Cancel included.
         private async Task<PokemonData> ShowAndReadResultAsync(GameState state, ushort seed, uint predicted, CancellationToken ct)
         {
             // The header stays the original's: the suffixed ROM is a byte copy of it.
@@ -311,47 +300,37 @@ namespace ShinyBotHunter.Games.Rs
             {
                 var pointers = new RsSession(bot).Addresses;
                 await bot.LaunchAsync();
-                await WaitUntilReadyAsync(bot, pointers, ct);
-                await ReachFieldAsync(bot, pointers, ct);
+                await WaitUntilReadyAsync(bot, pointers, $" The Jirachi is in {paths.ResultSave}, unread.", ct);
 
-                // Steers the presses only; the logged value is read after the summary is on view.
-                byte count = await bot.ReadByteAsync(pointers.Anchor);
-                await RsStartMenuService.OpenOnAsync(bot, new RsStateReader(bot, pointers, trainingReads: true), pointers, PokemonMenuActionId,
+                var (jirachi, park) = await ReadResultAsync(bot, new RsStateReader(bot, pointers, trainingReads: true), pointers,
+                    () => ReachFieldAsync(bot, pointers, ct),
+                    async () =>
+                    {
+                        ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(pointers.Callback2, [], 4), new(pointers.PaletteFadeActive, [], 1)], ct: ct);
+                        return (BitConverter.ToUInt32(read[0].Bytes), read[1].Bytes[0]);
+                    },
+                    FrameReader(bot, pointers, ct), () => reader.GetPartyState(bot), seed, predicted,
                     RsPickupTakeEvent.RetryAfter, RsPickupTakeEvent.Stale, logger, ct);
-                await PressAsync(bot, OpenPartyMacro, OpenPartyMs, ct);
-                for (int slot = 1; slot < count; slot++)
+                if (park is not null)
                 {
-                    await PressAsync(bot, PartyDownMacro, PartyDownMs, ct);
+                    if (jirachi is { IsShiny: true })
+                    {
+                        await alerts.NotifyTargetFoundAsync(Record(jirachi, phaseName, gameName));
+                    }
+                    await ParkAsync(state, LogLevel.Warning, $"{park} The Jirachi is in {paths.ResultSave}; EmuHawk is left as it is. Cancel to close it.", ct);
                 }
-                await PressAsync(bot, OpenSlotMenuMacro, OpenSlotMenuMs, ct);
-                await PressAsync(bot, OpenSummaryMacro, OpenSummaryMs, ct);
-                logger.LogInformation("[Wishmaker] summary on view");
-                await Task.Delay(SummaryDisplayMs, ct);
 
-                PokemonState party = await reader.GetPartyState(bot);
-                // The gift lands in the first free slot, which is the last one filled.
-                PokemonData jirachi = party.PartyPokemon[party.PartySize - 1]!;
-                if (jirachi.Species != JirachiSpecies)
-                {
-                    throw new InvalidOperationException(
-                        $"Jirachi not in the RAM party: party size {party.PartySize}, slot {party.PartySize - 1} is species {jirachi.Species}.");
-                }
-                if (jirachi.PID != predicted)
-                {
-                    throw new InvalidOperationException(
-                        $"Jirachi PID {jirachi.PID:X8} is not the {predicted:X8} that seed {seed:X4} predicts: " +
-                        "the disc read a different save than the hunt wrote. Stopping.");
-                }
-                logger.LogInformation("[Wishmaker] predicted {Predicted:X8} got {Pid:X8}{Shiny}", predicted, jirachi.PID, jirachi.IsShiny ? " SHINY" : "");
-
-                PersistPokemonData record = Record(jirachi, phaseName, gameName);
+                PersistPokemonData record = Record(jirachi!, phaseName, gameName);
                 await persistence.AddEncounterAsync(record);
 
-                if (jirachi.IsShiny)
+                if (jirachi!.IsShiny)
                 {
-                    await ParkShinyAsync(state, record, ct);
+                    await persistence.AddCaughtPokemonAsync(record);
+                    await alerts.NotifyTargetFoundAsync(record);
+                    state.TargetPokemon = record;
+                    await ParkAsync(state, LogLevel.Information,
+                        $"SHINY Jirachi PID {jirachi.PID:X8} in {paths.ResultSave}, open in EmuHawk at its summary. Cancel to close it.", ct);
                 }
-                await PressAsync(bot, CloseToFieldMacro, CloseToFieldMs, ct);
                 return jirachi;
             }
             finally
@@ -360,22 +339,81 @@ namespace ShinyBotHunter.Games.Rs
             }
         }
 
-        private static async Task PressAsync(IBot bot, string macro, int waitMs, CancellationToken ct)
+        // The Jirachi once its summary has been on view, or the park reason; nothing is pressed after a failed check. A
+        // PID mismatch comes with the Jirachi, so the park can say whether it is shiny.
+        internal static async Task<(PokemonData? Jirachi, string? Park)> ReadResultAsync(IBot bot, IGameStateReader game, RsPointerService pointers,
+            Func<Task<string?>> reachField, Func<Task<(uint Callback2, byte Fade)>> readSummary, Func<Task<uint>> readFrame,
+            Func<Task<PokemonState>> readParty, ushort seed, uint predicted, TimeSpan retryAfter, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
-            await GameStateWait.RunStableMacroAsync(bot, macro, ct);
-            await Task.Delay(waitMs, ct);
+            if (await reachField() is { } stop)
+            {
+                return (null, stop);
+            }
+            bool List(GameSnapshot x, int cursor) => x.Screen == GameScreen.OtherApp && x.TaskFunction == pointers.FieldPartyMenuTask
+                && x.AppState == 0 && x.TextPrinter is null && x.PartyMonIndex == cursor;
+            bool PokemonMenu(GameSnapshot x, int prompt) => x.Screen == GameScreen.OtherApp && x.TaskFunction == pointers.PokemonMenuTask
+                && x.AppState == 0 && x.Prompt == prompt;
+            Task<(GameSnapshot Confirmed, int Presses)> Press(string macro, string what, string by, GameSnapshot at, Func<GameSnapshot, bool> confirmed)
+                => GameStateWait.PressConfirmedAsync(bot, game, macro, what, by, at, confirmed, retryAfter, stale, logger, ct, "Wishmaker");
+
+            PokemonState party;
+            try
+            {
+                // Steers the presses only; the logged value is read after the summary is on view.
+                int last = await bot.ReadByteAsync(pointers.Anchor) - 1;
+                GameSnapshot s = await RsStartMenuService.OpenOnAsync(bot, game, pointers, PokemonMenuActionId, retryAfter, stale, logger, ct);
+                (s, _) = await Press(RsPickupTakeEvent.A, "A on POKéMON", "the party list taking keys on cursor 0", s, x => List(x, 0));
+                for (int cursor = 0; cursor < last; cursor++)
+                {
+                    int from = cursor;
+                    (s, _) = await Press(RsPickupTakeEvent.Down, $"Down on the party list {from} -> {from + 1}", $"the party cursor on {from + 1}", s,
+                        x => List(x, from + 1));
+                }
+                (s, _) = await Press(RsPickupTakeEvent.A, $"A on cursor {last}", $"slot {last + 1}'s Pokémon menu", s,
+                    x => PokemonMenu(x, 0) && x.MenuEntries is not null);
+                int summary = Array.IndexOf(s.MenuEntries!.Split(','), SummaryAction);
+                while (s.Prompt < summary)
+                {
+                    int from = s.Prompt!.Value;
+                    (s, _) = await Press(RsPickupTakeEvent.Down, $"Down on slot {last + 1}'s menu {from} -> {from + 1}", $"the menu cursor on {from + 1}", s,
+                        x => PokemonMenu(x, from + 1));
+                }
+                await Press(RsPickupTakeEvent.A, "A on SUMMARY", "the Pokémon menu task gone", s, x => x.TaskFunction != pointers.PokemonMenuTask);
+
+                var (onView, seen) = await GameStateWait.TryUntilAsync(readSummary,
+                    x => x.Callback2 == pointers.SummaryMainCallback2 && (x.Fade & 0x80) == 0, stale, null, ct);
+                if (!onView)
+                {
+                    return (null, $"{bot.GameFileName}: sent A on SUMMARY, but the summary (callback2 0x{pointers.SummaryMainCallback2:X8}, fade 0) did not come on view within {stale.TotalSeconds:0} s unchanged; last seen callback2 0x{seen.Callback2:X8}, fade {seen.Fade >> 7}. Nothing more was pressed.");
+                }
+                logger.LogInformation("[Wishmaker] summary on view");
+                await WaitFramesAsync(readFrame, SummaryHoldFrames, stale, "the summary hold", ct);
+                party = await readParty();
+            }
+            catch (Exception ex) when (ex is GameStateTimeoutException or InvalidOperationException or PartyReadUnavailableException)
+            {
+                return (null, ex.Message);
+            }
+
+            // The gift lands in the first free slot, which is the last one filled.
+            PokemonData jirachi = party.PartyPokemon[party.PartySize - 1]!;
+            if (jirachi.Species != JirachiSpecies)
+            {
+                return (null, $"Jirachi not in the RAM party: party size {party.PartySize}, slot {party.PartySize - 1} is species {jirachi.Species}.");
+            }
+            if (jirachi.PID != predicted)
+            {
+                return (jirachi, $"Jirachi PID {jirachi.PID:X8} is not the {predicted:X8} that seed {seed:X4} predicts: " +
+                    $"the disc read a different save than the hunt wrote. It is {(jirachi.IsShiny ? "shiny" : "not shiny")}.");
+            }
+            logger.LogInformation("[Wishmaker] predicted {Predicted:X8} got {Pid:X8}{Shiny}", predicted, jirachi.PID, jirachi.IsShiny ? " SHINY" : "");
+            return (jirachi, null);
         }
 
-        // Leaves the EmuHawk at the summary for the operator and parks in Waiting until Cancel, which closes it.
-        private async Task ParkShinyAsync(GameState state, PersistPokemonData caught, CancellationToken ct)
+        private async Task ParkAsync(GameState state, LogLevel level, string sentence, CancellationToken ct)
         {
-            await persistence.AddCaughtPokemonAsync(caught);
-            await alerts.NotifyTargetFoundAsync(caught);
-
-            state.TargetPokemon = caught;
             state.State.Push(EventState.Waiting);
-            logger.LogInformation(
-                "[Wishmaker] SHINY Jirachi PID {Pid:X8} in {ResultSave}, open in EmuHawk at its summary. Cancel to close it.", caught.PokemonData.PID, paths.ResultSave);
+            logger.Log(level, "[Wishmaker] {Sentence}", sentence);
             await Task.Delay(Timeout.Infinite, ct);
         }
 
