@@ -35,7 +35,7 @@ DpptStarterHuntSteps.cs 38
 DpptStarterHuntStepsTests.cs 18
 DpptStateReader.cs 19
 DpptStateReaderTests.cs 7
-EggHuntConfig.cs 10
+EggHuntConfig.cs 5
 EmulatorClientLifetimeTests.cs 5
 EmulatorGridTests.cs 10
 EmulatorSlotRegistry.cs 6
