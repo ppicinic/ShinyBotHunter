@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using System.Text.Json;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -228,6 +230,53 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(before, cleared.ToBsonDocument());
                 Assert.Equal(before, phase.ToBsonDocument());
             }
+        }
+
+        private static async Task<(object? Refusal, PhaseInfoService Service)> Update(PhaseInfo phaseInfo)
+        {
+            var service = new PhaseInfoService(Metadata(), null!);
+            var controller = new PhaseMetadataController(service, null!, null!, null!, null!, null!, null!, null!, null!);
+
+            var result = await controller.UpdatePhaseInfoAsync(phaseInfo);
+
+            return (Assert.IsType<BadRequestObjectResult>(result.Result).Value, service);
+        }
+
+        [Fact]
+        public async Task UpdatePhaseInfo_EmptyRow_RefusedWith400_NothingWritten()
+        {
+            var phaseInfo = new PhaseInfo { GameName = "HGSS", Name = "Refused", Pokemon = [new PhasePokemonInfo { Name = " ", SpeciesId = 0, Amount = 1 }] };
+
+            var (refusal, service) = await Update(phaseInfo);
+
+            Assert.Equal("A Pokémon row has no name and no species.", refusal);
+            Assert.Null(service.GetPhaseInfo(GameFlavor.HGSS, "Refused"));
+        }
+
+        [Fact]
+        public async Task UpdatePhaseInfo_UnknownName_RefusedWith400_NothingWritten()
+        {
+            var phaseInfo = new PhaseInfo
+            {
+                GameName = "HGSS",
+                Name = "Refused",
+                Pokemon = [new PhasePokemonInfo { Name = "Pidgey", Amount = 1 }, new PhasePokemonInfo { Name = "Pidgy", Amount = 1 }]
+            };
+
+            var (refusal, service) = await Update(phaseInfo);
+
+            Assert.Equal("\"Pidgy\" is not a Pokémon name.", refusal);
+            Assert.Null(service.GetPhaseInfo(GameFlavor.HGSS, "Refused"));
+        }
+
+        [Fact]
+        public async Task UpdatePhaseInfo_UnknownGame_RefusedWith400_NothingWritten()
+        {
+            var phaseInfo = new PhaseInfo { GameName = "Nope", Name = "Refused", Pokemon = [] };
+
+            var (refusal, _) = await Update(phaseInfo);
+
+            Assert.IsType<string>(refusal);
         }
 
         [Theory]

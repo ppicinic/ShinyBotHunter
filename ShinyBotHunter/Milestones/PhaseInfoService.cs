@@ -66,6 +66,8 @@ namespace ShinyBotHunter.Milestones
 
         public async Task<PhaseInfo> AddOrUpdatePhaseInfoAsync(PhaseInfo phaseInfo)
         {
+            Normalize(phaseInfo, metadataService);
+            var key = new GamePhase(phaseInfo.Game, phaseInfo.Name, null);
             var phaseInfosDb = await store.FindAsync(phaseInfo.GameName, phaseInfo.Name);
             // Only the anchor and tree routes write the anchor and the trees, so a Save keeps the stored ones and a new
             // milestone has neither.
@@ -81,10 +83,8 @@ namespace ShinyBotHunter.Milestones
                 phaseInfo.Id = phaseInfosDb.Id;
                 await store.ReplaceAsync(phaseInfo);
             }
-            Normalize(phaseInfo, metadataService);
             lock (phasesLock)
             {
-                var key = new GamePhase(phaseInfo.Game, phaseInfo.Name, null);
                 if (phaseInfos.ContainsKey(key))
                 {
                     phaseInfos[key] = phaseInfo;
@@ -309,9 +309,16 @@ namespace ShinyBotHunter.Milestones
             }
             if (!String.IsNullOrWhiteSpace(pokemon.Name))
             {
-                return metadataService.GetPokemonMetadata(pokemon.Name);
+                try
+                {
+                    return metadataService.GetPokemonMetadata(pokemon.Name);
+                }
+                catch (KeyNotFoundException e)
+                {
+                    throw new ArgumentException($"\"{pokemon.Name}\" is not a Pokémon name.", e);
+                }
             }
-            throw new ArgumentException("Pokemon phase info is corrupted");
+            throw new ArgumentException("A Pokémon row has no name and no species.");
         }
     }
 
