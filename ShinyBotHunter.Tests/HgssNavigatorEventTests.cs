@@ -855,7 +855,7 @@ namespace ShinyBotHunter.Tests
             GameState state = Returning(bot, (474, 294), (471, 292));
             RecordingLogger<HgssNavigatorEvent> log = new();
 
-            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token);
 
             string segment = Segment(bot, 474, 294, 471, 292);
             Assert.Equal([segment, B, segment, B, segment, B, segment, B], presses);
