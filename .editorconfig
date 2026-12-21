@@ -21,12 +21,6 @@ dotnet_diagnostic.CA1031.severity = warning
 [ShinyBotHunter/Persistence/BackgroundLoop.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
-[ShinyBotHunter/Dashboard/AdminService.cs]
-dotnet_diagnostic.CA1031.severity = warning
-
-[ShinyBotHunter/Persistence/PokemonPersistenceService.cs]
-dotnet_diagnostic.CA1031.severity = warning
-
 [ShinyBotHunter/Discord/DiscordBotService.cs]
 dotnet_diagnostic.CA1031.severity = warning
 
