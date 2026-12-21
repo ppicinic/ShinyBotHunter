@@ -1,9 +1,11 @@
 ﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Runtime.ExceptionServices;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -17,6 +19,8 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly Func<string, string> romHandleFor;
         private readonly Func<string, int, int, Task> createSave;
         private readonly Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt;
+        private readonly Func<PersistPokemonData, string, Task> alert;
+        private readonly Func<string, Task> notifyStop;
         private readonly ILogger<MultiShinyHunterEvent> logger;
 
 
@@ -33,7 +37,7 @@ namespace ShinyBotHunter.Games.Hgss
             } 
         }
 
-        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
+        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ShinyAlertService alerts, ILogger<MultiShinyHunterEvent> logger)
             : this(
                 appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString()),
                 TimeSpan.FromSeconds(5),
@@ -59,6 +63,8 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     return find?.Shiny.PokemonData;
                 },
+                alerts.NotifyTargetFoundAsync,
+                alerts.NotifyStopAsync,
                 logger)
         {
         }
@@ -67,6 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
             Func<ShinyStarterGameState, Task> save, Func<string, string> romHandleFor,
             Func<string, int, int, Task> createSave,
             Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt,
+            Func<PersistPokemonData, string, Task> alert, Func<string, Task> notifyStop,
             ILogger<MultiShinyHunterEvent> logger)
         {
             this.maxEmulators = maxEmulators;
@@ -76,6 +83,8 @@ namespace ShinyBotHunter.Games.Hgss
             this.romHandleFor = romHandleFor;
             this.createSave = createSave;
             this.hunt = hunt;
+            this.alert = alert;
+            this.notifyStop = notifyStop;
             this.logger = logger;
         }
 
@@ -169,6 +178,7 @@ namespace ShinyBotHunter.Games.Hgss
                         gameState.State = ShinyStarterStates.HuntRestOfShinies;
                         await save(gameState);
                         await stage.CancelAsync();
+                        await AlertAsync(shiny, handle + gameId, $"found and saved on {handle + gameId}");
                     }
                 }
                 if (firstFault is not null)
@@ -250,7 +260,8 @@ namespace ShinyBotHunter.Games.Hgss
                         {
                             await stage.CancelAsync();
                         }
-                        else if (!stage.IsCancellationRequested)
+                        await AlertAsync(shiny, handle + finishedGameId, $"found and saved on {handle + finishedGameId}");
+                        if (!stage.IsCancellationRequested)
                         {
                             int placement = gameState.Placements[finishedGameId];
                             List<int> readyGameIds = gameState.GameIds.Where(x => !x.Value && !gameState.Placements.ContainsKey(x.Key)).Select(x => x.Key).OrderBy(x => x).ToList();
@@ -297,6 +308,24 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 logger.LogError(ex, "[ShinyStarter] {Copy} stopped with an error.", copy);
                 return (null, ex);
+            }
+        }
+
+        private Task AlertAsync(PokemonData shiny, string copy, string verb)
+        {
+            PersistPokemonData found = new() { PokemonData = shiny, Game = GameFlavor.HGSS, Phase = gameState.Name, GameFileName = copy };
+            return SendAsync(() => alert(found, verb), copy);
+        }
+
+        private async Task SendAsync(Func<Task> send, string copy)
+        {
+            try
+            {
+                await send();
+            }
+            catch (ChannelClosedException ex)
+            {
+                logger.LogWarning(ex, "[ShinyStarter] A Discord message about {Copy} was not sent.", copy);
             }
         }
 

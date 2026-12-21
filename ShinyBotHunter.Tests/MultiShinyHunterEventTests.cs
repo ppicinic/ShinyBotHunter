@@ -14,7 +14,7 @@ namespace ShinyBotHunter.Tests
 
         private static Task<List<StarterPokemonData>> Run(int emulators, FakeStarterHunts fake, CancellationToken token)
         {
-            MultiShinyHunterEvent hunter = new(emulators, TimeSpan.Zero, fake.Load, fake.Save, name => name, fake.CreateSave, fake.Hunt, fake.Log);
+            MultiShinyHunterEvent hunter = new(emulators, TimeSpan.Zero, fake.Load, fake.Save, name => name, fake.CreateSave, fake.Hunt, fake.Alert, fake.NotifyStop, fake.Log);
             return hunter.ExecuteWithResultAsync(new GameState { Profile = FakeBot.DefaultProfile() }, token);
         }
 
@@ -341,6 +341,58 @@ namespace ShinyBotHunter.Tests
             Assert.Same(fails, thrown);
         }
 
+        [Fact]
+        public async Task StageOne_SavedFind_RecordedThenAlerted()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            using CancellationTokenSource stop = new();
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 2).Result.SetResult(new PokemonData { Species = 155 });
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            var alert = Assert.Single(fake.Alerts);
+            Assert.Equal((155, "found and saved on " + HG + "2"), (alert.Species, alert.Verb));
+            Saved before = fake.Saves[alert.SavesBefore - 1];
+            Assert.Equal(ShinyStarterStates.HuntRestOfShinies, before.State);
+            Assert.Equal([(HG, "2", 155)], before.Found);
+        }
+
+        [Fact]
+        public async Task StageTwo_SavedFind_RecordedThenAlerted()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false },
+            });
+            using CancellationTokenSource stop = new();
+
+            var run = Run(1, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(new PokemonData { Species = 158 });
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            var alert = Assert.Single(fake.Alerts);
+            Assert.Equal((158, "found and saved on " + SS + "1"), (alert.Species, alert.Verb));
+            Saved before = fake.Saves[alert.SavesBefore - 1];
+            Assert.True(before.GameIds[1]);
+            Assert.Equal([(SS, "1", 158)], before.Found);
+        }
+
         private enum OnCancel { Throw, ReturnNull, Hold }
 
         private sealed class Placement
@@ -361,6 +413,8 @@ namespace ShinyBotHunter.Tests
             private readonly List<(string Kind, string Handle, int GameId, int Position)> calls = [];
             private readonly List<Saved> saves = [];
             private readonly List<(Func<Saved, bool> Match, TaskCompletionSource Seen)> saveWaits = [];
+            private readonly List<(int Species, string Verb, int SavesBefore)> alerts = [];
+            private readonly List<string> stops = [];
 
             public RecordingLogger<MultiShinyHunterEvent> Log { get; } = new();
 
@@ -378,6 +432,34 @@ namespace ShinyBotHunter.Tests
             public List<Saved> Saves
             {
                 get { lock (sync) { return [.. saves]; } }
+            }
+
+            public List<(int Species, string Verb, int SavesBefore)> Alerts
+            {
+                get { lock (sync) { return [.. alerts]; } }
+            }
+
+            public List<string> Stops
+            {
+                get { lock (sync) { return [.. stops]; } }
+            }
+
+            public Task Alert(PersistPokemonData found, string verb)
+            {
+                lock (sync)
+                {
+                    alerts.Add((found.PokemonData.Species, verb, saves.Count));
+                }
+                return Task.CompletedTask;
+            }
+
+            public Task NotifyStop(string sentence)
+            {
+                lock (sync)
+                {
+                    stops.Add(sentence);
+                }
+                return Task.CompletedTask;
             }
 
             public Placement For(string handle, int gameId)
