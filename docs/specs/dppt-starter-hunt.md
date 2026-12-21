@@ -96,7 +96,7 @@ These are settled; the requirements below carry them. The research doc has the w
 | ID | Requirement | Verified by |
 |---|---|---|
 | NFR-1 | Reset to the starter out, median over 20 attempts at normal speed: under 75 s on Platinum, under 100 s on Diamond (the owner, 2026-12-09, after QA measured the built cycle at 69.3 s and 93.8 s; first written as 65 s and 91 s from the spike's hand-driven cycles). | QA log. |
-| NFR-2 | A new save, title screen to saved: under 6 minutes. Not tuned beyond that (the owner: "decently fast and stable, but not go crazy"). | QA log. |
+| NFR-2 | A new save, title screen to saved: under 6.5 minutes (6 until 2026-12-21, #1305). Not tuned beyond that (the owner: "decently fast and stable, but not go crazy"). | QA log. |
 | NFR-3 | 30 attempts in a row per game, 10 per starter, with the chosen starter read every time and 30 different personality values. | QA soak. |
 | NFR-4 | New things are limited to the list under "What is added". No package, no project, no change to ApiHawk. | PR descriptions. |
 
@@ -212,7 +212,7 @@ Run once on the feature tip (the owner's rule), on the QA install, sound off, wi
 
 | Scenario | Flow | Passes when |
 |---|---|---|
-| `dp-starter-newsave`, `pt-starter-newsave` | Start with one entry on a copy with no save: a 7-letter mixed-case name, `Girl`, a typed rival name; cancel after the first attempt | The save file reads back the name, gender, rival and fast text; under 6 minutes; the first attempt reads the chosen starter |
+| `dp-starter-newsave`, `pt-starter-newsave` | Start with one entry on a copy with no save: a 7-letter mixed-case name, `Girl`, a typed rival name; cancel after the first attempt | The save file reads back the name, gender, rival and fast text; under 6.5 minutes; the first attempt reads the chosen starter |
 | `dp-starter-rename` | Start again on the same copy with another trainer name | The save is wiped and made again; the file reads the new name |
 | `dp-starter-cycle`, `pt-starter-cycle` | From the staged save, 30 attempts, 10 per starter | NFR-1 and NFR-3; no stop |
 | `p-starter-cycle` | Pearl: a new save and 6 attempts, 2 per starter | The chosen starter each time; no stop |
@@ -262,7 +262,7 @@ Every code task is merged to `feature/dppt-starter-hunt`. The requirements above
 13. **Platinum's two yes/no in Rowan's scene on Route 201 are answered with A inside `NewGameWalk`**, where B would answer NO (`Macro/Configs/Pt/new_game_walk.yaml:104-105`).
 14. **`NewGameTitle` is timed from power-on, with no gate before it**; the check after it is Rowan's intro on top (`DpptStarterHuntSteps.cs:108-110`, `:124-149`).
 15. **Sweeps were 15/5/1 from T7b on** (research doc, "Method: 15/5/1").
-16. **New-save times.** 3.9 to 4.2 minutes on Diamond and Pearl and 5.3 to 5.6 on Platinum, against NFR-2's 6; Platinum's margin is about 22 s with 7-letter names (research doc, "Making the save: title, fast text, walk, first save (T7c)", Acceptance).
+16. **New-save times.** 3.9 to 4.2 minutes on Diamond and Pearl and 5.3 to 5.6 on Platinum, against NFR-2's 6 at the time; Platinum's margin was about 22 s with 7-letter names (research doc, "Making the save: title, fast text, walk, first save (T7c)", Acceptance).
 17. **The party read keeps its retry budget.** FR-13's step 5 says "with no wait"; the read is the shared `ReadStarterAsync`, which retries for up to 20 s. It read the chosen species on the first try in every acceptance attempt (`StarterHuntEvent.cs:261-307`; research doc, "Gates in place of the settles (#807)", Acceptance).
 18. **Fast text is confirmed differently per game.** Platinum leaves the options with B and answers YES at "Switch to the selected settings?"; Diamond and Pearl move up to CONFIRM and press A (`DpptStarterHuntSteps.cs:165-176`).
 19. **FR-13 step 2's "with an empty party" is not checked on the way in.** The anchor wait passes on free to move on the anchor tile alone. The party count is read only when that wait runs out: an empty party (or the screen still transitioning) is a missed continue and resets, any Pokémon stops without a reset (`DpptStarterHuntSteps.cs:333-349`).
@@ -294,7 +294,7 @@ Each scenario of the QA table, run through the dashboard on the emulator. The ru
 The first six rows, and the two cycle rows, ran on the tip with #819's fix; the new-save, rename and Pearl rows ran on the tip before it (`196c8fe`), which differs only in that fix and in QA scenario code.
 
 - **NFR-1 was missed at its first limits, 65 s and 91 s, and the owner accepted the built times (2026-12-09): "It not worth the tune. Unlikely to fix."** The limits are now 75 s and 100 s, which both runs meet. Both games missed the first limits on every attempt (Platinum 66 to 70 s, Diamond 91 to 96 s by the bot's own out times), in two runs each. The limits came from the spike's hand-driven cycles; the built cycle has the random wait before CONTINUE and the 5-frame margins, and the research doc's own normal-speed replay of the built macros took 69 to 71 s on Platinum. By the bot's own stage times about 1 s a reset is overhead a tune could likely recover (about 1 %); the rest is the swept macros, the random wait and the margins.
-- **NFR-2 is read on the bot's own span**, the `new save made … s after the title` line, not on wall time with the emulator's launch. Platinum's 349 s is 11 s inside the 6 minutes.
+- **NFR-2 is read on the bot's own span**, the `new save made … s after the title` line, not on wall time with the emulator's launch. Platinum's 349 s was 11 s inside the 6 minutes that were the limit then.
 - **What QA found in the bot:** the hunt's card stayed after the last Resume (#819, fixed, item 21). Found, filed and fixed before the merge: #815 (a refused Launch and a Cancel on a missing position answered 500; fixed, both now answer 400 with the reason) and #818 (a ROM of the wrong revision leaked its emulator position; fixed, the position is released on any failure before the hunt starts).
 - **What QA found in the scenarios** (#821, #822): Bot Control reads the milestone list once; Platinum's first battle is the rival's and takes 100 s; the trace can miss free to move on the anchor tile; the battle writes its own copy of the party back, so a forced shiny is rewritten again before the save; the card's missed number counts earlier runs' shiny rows.
 
@@ -318,3 +318,4 @@ The first six rows, and the two cycle rows, ran on the tip with #819's fix; the 
 - 2026-12-09: #831: As built item 23: FR-21's Starter list of the six names is now the chosen game's three, and the action's Game, Milestone and Emulators sit above the starter boxes.
 - 2026-12-09: #834: As built item 24 (the Discord alert at the park and the not-female message).
 - 2026-12-21: #1299: As built item 24 points at the new title and the RequireFemale reset's silence on Discord.
+- 2026-12-21: #1305: NFR-2 goes from 6 to 6.5 minutes. Platinum took 360.8 to 381.9 s with the emulator at about 85 to 92 % of full speed while recorded (owner: "I think raising to 6.5 minutes is fine").
