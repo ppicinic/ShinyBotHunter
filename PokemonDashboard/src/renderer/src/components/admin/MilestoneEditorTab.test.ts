@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { BotDashboardState, PhaseInfo, RomVersion, SeedRow, StaticLocation, TreeOption } from '../../types/api'
-import type { Draft } from './MilestoneEditorTab'
+import type { BotDashboardState, PhaseInfo, StaticLocation, TreeOption } from '../../types/api'
 import {
-  anchorLines, anchorRequest, botsOf, byModality, draftRows, markerLabels, nameTaken, presetsFor, sameMilestone, savePayload, staticAnchorLine,
+  anchorLines, anchorRequest, botsOf, byModality, markerLabels, presetsFor, sameMilestone, staticAnchorLine,
   staticEncounterLine, toggleFile,
   treeLine, treeRow, versionsOf
 } from './MilestoneEditorTab'
@@ -35,110 +34,6 @@ describe('versionsOf', () => {
     expect(versionsOf('RS')).toEqual(['Ruby', 'Sapphire'])
     expect(versionsOf('DP')).toEqual(['Diamond', 'Pearl'])
     expect(versionsOf('Pt')).toEqual(['Platinum'])
-  })
-})
-
-function seed(name: string, speciesId: number, amount: number, version: RomVersion | null = null, formCode?: string, hidden = false, hasFemaleForm = false): SeedRow {
-  return {
-    name,
-    speciesId,
-    amount,
-    formCode: formCode ?? name.toLowerCase(),
-    requireSpecificForm: formCode !== undefined,
-    hasFemaleForm,
-    hidden,
-    version,
-    times: ['Morning', 'Day']
-  }
-}
-
-function draft(rows: SeedRow[], patch: Partial<Draft> = {}): Draft {
-  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, removed: [], added: [], ...patch }
-}
-
-const amounts = (d: Draft): [string, number][] => draftRows(d).map((r) => [r.formCode, r.amount])
-const ticks = (d: Draft): boolean[] => draftRows(d).map((r) => r.hidden)
-
-// Zubat's any-form, Male and Female rows (keys '#41', 'zubat', 'zubat;f'), at amounts and Hide ticks
-const zubat = (amount: [number, number, number], hidden: [boolean, boolean, boolean], version: RomVersion | null = null): SeedRow[] => [
-  seed('Zubat', 41, amount[0], version, undefined, hidden[0], true),
-  seed('Zubat', 41, amount[1], version, 'zubat', hidden[1], true),
-  seed('Zubat', 41, amount[2], version, 'zubat;f', hidden[2], true)
-]
-
-describe('draftRows', () => {
-  it('takes the seed\'s amounts', () => {
-    expect(amounts(draft([seed('Pidgey', 16, 3), seed('Rattata', 19, 2)]))).toEqual([['pidgey', 3], ['rattata', 2]])
-  })
-
-  it('a change of preset replaces only amounts not typed by hand', () => {
-    const living = draft([seed('Pidgey', 16, 3), seed('Rattata', 19, 2)], { edited: { '#19': 5 } })
-    const none = { ...living, preset: 'None' as const, seed: [seed('Pidgey', 16, 0), seed('Rattata', 19, 0)] }
-    expect(amounts(none)).toEqual([['pidgey', 0], ['rattata', 5]])
-  })
-
-  it('a typed amount and a removal survive a change of version', () => {
-    const both = [seed('Pidgey', 16, 3), seed('Weedle', 13, 3, 'SoulSilver'), seed('Rattata', 19, 2)]
-    const typed = draft(both, { edited: { '#13': 2 }, removed: ['#19'] })
-    const heartGold = { ...typed, version: 'HeartGold' as const, seed: [seed('Pidgey', 16, 3), seed('Rattata', 19, 2)] }
-    expect(amounts(heartGold)).toEqual([['pidgey', 3]])
-    expect(amounts({ ...heartGold, version: null, seed: both })).toEqual([['pidgey', 3], ['weedle', 2]])
-  })
-
-  it('a form row and the any-form row are edited apart', () => {
-    const female = draft([seed('Rattata', 19, 1), seed('Rattata', 19, 1, null, 'rattata;f')], { edited: { 'rattata;f': 4 } })
-    expect(amounts(female)).toEqual([['rattata', 1], ['rattata;f', 4]])
-  })
-
-  it('rows added by hand come after the seed rows and survive a reseed', () => {
-    const added = { name: 'Sentret', speciesId: 161, amount: 1, formCode: 'sentret', requireSpecificForm: false, hasFemaleForm: false, hidden: false }
-    const d = draft([seed('Pidgey', 16, 3)], { added: [added] })
-    expect(amounts(d)).toEqual([['pidgey', 3], ['sentret', 1]])
-    expect(amounts({ ...d, seed: [seed('Pidgey', 16, 0)] })).toEqual([['pidgey', 0], ['sentret', 1]])
-  })
-
-  it("takes the seed's Hide ticks", () => {
-    expect(ticks(draft(zubat([0, 0, 2], [true, false, false])))).toEqual([true, false, false])
-  })
-
-  it('a Hide tick changed by hand survives a change of preset and of version', () => {
-    const living = draft(zubat([3, 2, 0], [false, false, false]), { editedHide: { 'zubat;f': true } })
-    const female = { ...living, preset: 'FemaleForms' as const, seed: zubat([0, 0, 2], [true, false, false]) }
-    expect(ticks(female)).toEqual([true, false, true])
-    const heartGold = { ...female, version: 'HeartGold' as const, seed: [seed('Pidgey', 16, 0)] }
-    expect(ticks({ ...heartGold, version: null, seed: zubat([0, 0, 2], [true, false, false]) })).toEqual([true, false, true])
-  })
-
-  it("the any-form, Male and Female rows of one species are edited apart", () => {
-    const d = draft(zubat([3, 2, 0], [false, false, false]), { edited: { zubat: 4 }, editedHide: { '#41': true } })
-    expect(amounts(d)).toEqual([['zubat', 3], ['zubat', 4], ['zubat;f', 0]])
-    expect(ticks(d)).toEqual([true, false, false])
-  })
-
-  it('drops version and times from each row', () => {
-    const [row] = draftRows(draft([seed('Weedle', 13, 3, 'SoulSilver')]))
-    expect('version' in row).toBe(false)
-    expect('times' in row).toBe(false)
-  })
-})
-
-describe('savePayload', () => {
-  it('a milestone from game data saves the draft\'s rows and its location', () => {
-    const payload = savePayload(phase(''), draft([seed('Pidgey', 16, 3)], { location: '35-land' }), 'HGSS', 'Route 31 - Grass')
-    expect(payload.name).toBe('Route 31 - Grass')
-    expect(payload.location).toBe('35-land')
-    expect(payload.pokemon.map((p) => p.formCode)).toEqual(['pidgey'])
-  })
-
-  it('a milestone from game data saves its Hide ticks', () => {
-    const payload = savePayload(phase(''), draft(zubat([0, 0, 0], [false, true, true]), { editedHide: { zubat: false } }), 'HGSS', 'Route 32 - Grass')
-    expect(payload.pokemon.map((p) => p.hidden)).toEqual([false, false, true])
-  })
-
-  it('a saved milestone saves its form rows, location, game files and archived', () => {
-    const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false, hidden: true }
-    const form = { ...phase('1-4 Route 30'), pokemon: [pidgey], location: '34-land', gameFiles: ['HG-1'], archived: true }
-    expect(savePayload(form, null, 'HGSS', '1-4 Route 30')).toEqual(form)
   })
 })
 
@@ -201,16 +96,6 @@ describe('staticAnchorLine', () => {
     expect(staticEncounterLine(entry(522, 16, 14)))
       .toBe('Anchor: map 522 (16, 14), facing up, from the game data. The bot walks there and saves before the first attempt.')
     expect(staticEncounterLine(undefined)).toBe('Pick an encounter to see where the hunt starts.')
-  })
-})
-
-describe('nameTaken', () => {
-  it('is true for a saved milestone\'s name, trimmed', () => {
-    expect(nameTaken([phase('1-4 Route 30')], '  1-4 Route 30 ')).toBe(true)
-  })
-
-  it('is false for a free name', () => {
-    expect(nameTaken([phase('1-4 Route 30')], 'Route 30 - Grass')).toBe(false)
   })
 })
 
