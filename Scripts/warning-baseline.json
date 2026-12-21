@@ -39,12 +39,6 @@
     "backend R5 ShinyBotHunter/Pathfinding/GraphService.cs": 1,
     "backend R5 ShinyBotHunter/Pathfinding/MapService.cs": 2,
     "backend R5 ShinyBotHunter/Startup.cs": 1,
-    "backend R6": 0,
-    "dashboard @typescript-eslint/no-base-to-string": 2,
-    "dashboard @typescript-eslint/no-floating-promises": 10,
-    "dashboard @typescript-eslint/no-misused-promises": 29,
-    "dashboard @typescript-eslint/no-unnecessary-type-assertion": 4,
-    "dashboard @typescript-eslint/no-unsafe-argument": 1,
-    "dashboard @typescript-eslint/no-unsafe-return": 1
+    "backend R6": 0
   }
 }

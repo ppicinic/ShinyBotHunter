@@ -95,7 +95,7 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
                   {c.gameFile === treeList?.gameFileName && (
                     <span className="text-xs text-amber-400">{`${c.gameFile} tree ${c.tree + 1}: no stand any more; choose a tree again.`}</span>
                   )}
-                  <button onClick={() => handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
+                  <button onClick={() => void handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
                     {`Clear ${c.gameFile}`}
                   </button>
                 </span>
@@ -142,14 +142,14 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
                   />
                 </label>
                 <button
-                  onClick={() => handleAnchor(Number(botChoice), !!location?.anchor)}
+                  onClick={() => void handleAnchor(Number(botChoice), !!location?.anchor)}
                   disabled={botChoice === '' || anchoring || saving}
                   className={BUTTON}
                 >
                   Set anchor here
                 </button>
                 {form.anchor && (
-                  <button onClick={() => handleAnchor(null, !!location?.anchor)} disabled={anchoring || saving} className={BUTTON}>
+                  <button onClick={() => void handleAnchor(null, !!location?.anchor)} disabled={anchoring || saving} className={BUTTON}>
                     Clear
                   </button>
                 )}
@@ -180,10 +180,10 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
                         {t.tree === chosenHere ? (
                           <>
                             <span className="mr-2">{`chosen for ${treeList.gameFileName}`}</span>
-                            <button onClick={() => handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
+                            <button onClick={() => void handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
                           </>
                         ) : (
-                          <button onClick={() => handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
+                          <button onClick={() => void handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
                         )}
                       </td>
                     </tr>

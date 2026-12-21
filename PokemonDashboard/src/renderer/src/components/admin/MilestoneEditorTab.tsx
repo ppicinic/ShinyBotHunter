@@ -153,7 +153,7 @@ export function MilestoneEditorTab(): JSX.Element {
     api.getSeed(apiUrl, selectedGame, seedLocation, seedPreset, seedVersion)
       .then(async (r) => {
         if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
-        return r.json()
+        return r.json() as Promise<{ name: string; location: string; rows: SeedRow[] }>
       })
       .then((data: { name: string; location: string; rows: SeedRow[] }) => setDraft((d) =>
         d && d.location === seedLocation && d.version === seedVersion && d.preset === seedPreset ? { ...d, seed: data.rows } : d))
@@ -307,7 +307,7 @@ export function MilestoneEditorTab(): JSX.Element {
           {/* Save button */}
           <div className="pt-2">
             <button
-              onClick={handleSave}
+              onClick={() => void handleSave()}
               disabled={saving || anchoring}
               className="w-full px-3 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors font-medium"
             >

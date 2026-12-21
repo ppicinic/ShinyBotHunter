@@ -37,7 +37,7 @@ export function LocationPanel(): JSX.Element {
   }, [apiUrl])
 
   useEffect(() => {
-    loadBots()
+    void loadBots()
   }, [loadBots])
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export function LocationPanel(): JSX.Element {
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-slate-200">Location</span>
         <button
-          onClick={loadBots}
+          onClick={() => void loadBots()}
           title="Refresh emulator list"
           className="px-1 text-slate-400 hover:text-white text-sm"
         >
@@ -116,7 +116,7 @@ export function LocationPanel(): JSX.Element {
         </select>
 
         <button
-          onClick={read}
+          onClick={() => void read()}
           disabled={reading || noBots || selectedPos === null}
           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors font-medium"
         >
@@ -140,7 +140,7 @@ export function LocationPanel(): JSX.Element {
               {location.botMapId === null ? 'Game map ID is not in the lookup table' : ''}
             </span>
             <button
-              onClick={copy}
+              onClick={() => void copy()}
               className="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-white text-xs rounded transition-colors"
             >
               {copied ? 'Copied' : 'Copy'}
