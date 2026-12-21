@@ -145,7 +145,7 @@ The hunt's settings are in `ShinyBotHunter/Configs/Events/WishmakerJirachi.json`
 
 | Setting | What it does | Value as shipped |
 |---|---|---|
-| `MinPlayMs` and `MaxPlayMs` | The shortest and longest random play before each save, in milliseconds. `MinPlayMs` must be below `MaxPlayMs`. | 2000 and 20000 |
+| `MinPlayMs` and `MaxPlayMs` | The shortest and longest random play before each save, in milliseconds of game time: the bot counts frames, 60 to a second, so a slowed emulator plays longer in real time. `MinPlayMs` must be below `MaxPlayMs`. | 2000 and 20000 |
 | `LaunchReadyTimeoutMs` | How long, in milliseconds, BizHawk or Dolphin may take to answer after it opens. | 240000 |
 | `SaveTimeoutMs` | How long, in milliseconds, one in-game save may take. | 40000 |
 | `TransferTimeoutMs` | How long, in milliseconds, the disc may take to send the Jirachi after the Game Boy Advance resets. | 90000 |
