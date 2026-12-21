@@ -241,8 +241,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                 // throw would hand the parked emulator to the cleanup below, which closes a live shiny.
                 try
                 {
-                    StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, entry.PhaseName);
-                    progress.PendingShinies.Add(new PendingShiny
+                    await stateStore.AddPendingShinyAsync(flavor, entry.PhaseName, new PendingShiny
                     {
                         Starter = entry.Starter,
                         RomHandle = context.GameName,
@@ -252,7 +251,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                         FoundUtc = DateTime.UtcNow,
                         PokemonData = shiny,
                     });
-                    await stateStore.SaveAsync(progress);
                 }
                 catch (Exception ex)
                 {
@@ -301,9 +299,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                 Species = caught?.Species ?? 0,
                 CaughtUtc = DateTime.UtcNow,
             });
-            StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, oldest.Milestone);
-            progress.PendingShinies.RemoveAll(p => string.Equals(p.RomHandle, oldest.CopyHandle, StringComparison.OrdinalIgnoreCase));
-            await stateStore.SaveAsync(progress);
 
             await oldest.Bot.DisposeAsync();
             int remaining;
