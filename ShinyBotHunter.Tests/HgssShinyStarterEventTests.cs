@@ -279,10 +279,11 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(ball));
 
-            PokemonData? found = await game.Event().RunAsync(Long, Long, Long, CancellationToken.None);
+            StarterFind? found = await game.Event().RunAsync(Long, Long, Long, CancellationToken.None);
 
-            Assert.Equal(Shiny, found!.PID);
-            Assert.Equal(Species[ball], found.Species);
+            Assert.Null(found!.Stop);
+            Assert.Equal(Shiny, found.Shiny.PokemonData.PID);
+            Assert.Equal(Species[ball], found.Shiny.PokemonData.Species);
             List<string> expected = press is null ? ["SelectStarterFull"] : ["SelectStarterFull", press];
             Assert.Equal([.. expected, "TakeStarter", Touch, A, A, B, "flush"], game.Presses);
             Assert.True(game.Bot.Disposed);
@@ -293,9 +294,9 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(0)) { Turn = (_, at) => at };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Long, Short, CancellationToken.None));
+            StarterFind? found = await game.Event().RunAsync(Long, Long, Short, CancellationToken.None);
 
-            Assert.Contains("the starter cursor read 2 after 2 T.Left, not 0", ex.Message);
+            Assert.Contains("the starter cursor read 2 after 2 T.Left, not 0", found!.Stop);
             Assert.Equal(["SelectStarterFull", "T.Left", "T.Left"], game.Presses);
             Assert.False(game.Bot.Disposed);
         }
@@ -305,9 +306,9 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(0)) { Turn = (_, _) => 1 };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Long, Short, CancellationToken.None));
+            StarterFind? found = await game.Event().RunAsync(Long, Long, Short, CancellationToken.None);
 
-            Assert.Contains("the starter cursor read 1 after 1 T.Left, not 0", ex.Message);
+            Assert.Contains("the starter cursor read 1 after 1 T.Left, not 0", found!.Stop);
             Assert.Equal(["SelectStarterFull", "T.Left"], game.Presses);
             Assert.False(game.Bot.Disposed);
         }
@@ -329,9 +330,9 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(2)) { Takes = false };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
 
-            Assert.Contains("party 0, slot 1 PID unreadable", ex.Message);
+            Assert.Contains("party 0, slot 1 PID unreadable", found!.Stop);
             Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
             Assert.False(game.Bot.Disposed);
         }
@@ -341,9 +342,9 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(2)) { TakenPid = Plain };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
 
-            Assert.Contains($"party 1, slot 1 PID {Plain:X8}", ex.Message);
+            Assert.Contains($"party 1, slot 1 PID {Plain:X8}", found!.Stop);
             Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
             Assert.False(game.Bot.Disposed);
         }
@@ -353,11 +354,78 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(2)) { SaveReadable = false };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
 
-            Assert.StartsWith("Waited for a free field to save from;", ex.Message);
+            Assert.StartsWith("Waited for a free field to save from;", found!.Stop);
             Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
             Assert.False(game.Bot.Disposed);
+        }
+
+        [Fact]
+        public async Task TransportFailureAfterShinyRead_ParksLeftOpen()
+        {
+            Game game = new(ShinyAt(2)) { OnPress = p => { if (p == "TakeStarter") throw new HttpRequestException("connection refused"); } };
+
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
+
+            Assert.Equal("The emulator did not answer after the shiny was read (HttpRequestException: connection refused).", found!.Stop);
+            Assert.Equal(Shiny, found.Shiny.PokemonData.PID);
+            Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
+            Assert.False(game.Bot.Disposed);
+        }
+
+        [Fact]
+        public async Task SaveAgain_AfterTakeByHand_SavesFlushesCloses()
+        {
+            Game game = new(ShinyAt(2)) { Takes = false };
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
+            TakeByHand(game);
+
+            string? stop = await found!.SaveAgain();
+
+            Assert.Null(stop);
+            Assert.Equal(["SelectStarterFull", "TakeStarter", Touch, A, A, B, "flush"], game.Presses);
+            Assert.True(game.Bot.Disposed);
+        }
+
+        [Fact]
+        public async Task SaveAgain_NotTaken_StopsNoPress_ThenSavesNextTime()
+        {
+            Game game = new(ShinyAt(2)) { Takes = false };
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
+
+            string? first = await found!.SaveAgain();
+
+            Assert.Contains("party 0, slot 1 PID unreadable", first);
+            Assert.Contains("Nothing pressed", first);
+            Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
+            Assert.False(game.Bot.Disposed);
+
+            TakeByHand(game);
+            string? second = await found.SaveAgain();
+
+            Assert.Null(second);
+            Assert.Equal(["SelectStarterFull", "TakeStarter", Touch, A, A, B, "flush"], game.Presses);
+            Assert.True(game.Bot.Disposed);
+        }
+
+        [Fact]
+        public async Task SaveAgain_SaveStops_LeftOpen()
+        {
+            Game game = new(ShinyAt(2)) { SaveReadable = false };
+            StarterFind? found = await game.Event().RunAsync(Long, Short, Long, CancellationToken.None);
+
+            string? stop = await found!.SaveAgain();
+
+            Assert.StartsWith("Waited for a free field to save from;", stop);
+            Assert.Equal(["SelectStarterFull", "TakeStarter"], game.Presses);
+            Assert.False(game.Bot.Disposed);
+        }
+
+        private static void TakeByHand(Game game)
+        {
+            game.Memory.Place(FieldSystem + (uint)Table.PartySize, [1]);
+            game.Memory.Place(FieldSystem + (uint)Table.PartySlots, Block(Shiny, Species[2]));
         }
 
         [Fact]
@@ -366,9 +434,10 @@ namespace ShinyBotHunter.Tests
             using CancellationTokenSource cts = new();
             Game game = new(ShinyAt(0)) { OnPress = p => { if (p == "T.Left") cts.Cancel(); } };
 
-            PokemonData? found = await game.Event().RunAsync(Long, Long, Long, cts.Token);
+            StarterFind? found = await game.Event().RunAsync(Long, Long, Long, cts.Token);
 
-            Assert.Equal(Shiny, found!.PID);
+            Assert.Null(found!.Stop);
+            Assert.Equal(Shiny, found.Shiny.PokemonData.PID);
             Assert.Equal(["SelectStarterFull", "T.Left", "TakeStarter", Touch, A, A, B, "flush"], game.Presses);
             Assert.True(game.Bot.Disposed);
         }

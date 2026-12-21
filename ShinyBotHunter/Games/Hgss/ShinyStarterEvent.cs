@@ -7,7 +7,9 @@ using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games.Hgss
 {
-    public class HgssShinyStarterEvent : AbstractBotEvent<PokemonData?>
+    public sealed record StarterFind(PersistPokemonData Shiny, string? Stop, Func<Task<string?>> SaveAgain);
+
+    public class HgssShinyStarterEvent : AbstractBotEvent<StarterFind?>
     {
         // CreateNewSave's save stands here; free on it with no sub-app and no party, the starter screen never opened.
         private const ushort LabMap = 61;
@@ -38,10 +40,10 @@ namespace ShinyBotHunter.Games.Hgss
 
         private readonly record struct StarterRead(bool Ready, bool NoApp, byte? Party, string Seen);
 
-        public override Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken = default)
+        public override Task<StarterFind?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken = default)
             => RunAsync(HgssStaticStart.IntroDeadline, HgssStaticStart.Stale, CursorConfirm, cancellationToken);
 
-        internal async Task<PokemonData?> RunAsync(TimeSpan introDeadline, TimeSpan stale, TimeSpan cursorConfirm, CancellationToken cancellationToken)
+        internal async Task<StarterFind?> RunAsync(TimeSpan introDeadline, TimeSpan stale, TimeSpan cursorConfirm, CancellationToken cancellationToken)
         {
             PersistPokemonData? shinyPokemon = null;
             bool keepOpen = false;
@@ -109,16 +111,18 @@ namespace ShinyBotHunter.Games.Hgss
                 {
                     keepOpen = true;
                     logger.LogError("[ShinyStarter] Shiny {Name} found on {Game} and left on screen: {Stop}", shinyPokemon.PokemonData.Name, bot.GameFileName, takeStop);
-                    throw new InvalidOperationException(takeStop);
+                    return Find(shinyPokemon, takeStop, stale);
                 }
                 await bot.FlushSave(CancellationToken.None);
                 await this.encounterService.AddCaughtPokemonAsync(shinyPokemon);
-                return shinyPokemon.PokemonData;
+                return Find(shinyPokemon, null, stale);
             }
             catch (Exception ex) when (shinyPokemon is not null && (ex is HttpRequestException or IOException or TaskCanceledException))
             {
-                logger.LogError(ex, "Shiny {Name} found on {Game}, but the emulator failed while saving it; it is still recorded as found.", shinyPokemon.PokemonData.Name, bot.GameFileName);
-                return shinyPokemon.PokemonData;
+                keepOpen = true;
+                string stop = $"The emulator did not answer after the shiny was read ({ex.GetType().Name}: {ex.Message}).";
+                logger.LogError(ex, "[ShinyStarter] Shiny {Name} found on {Game} and left on screen: {Stop}", shinyPokemon.PokemonData.Name, bot.GameFileName, stop);
+                return Find(shinyPokemon, stop, stale);
             }
             finally
             {
@@ -127,6 +131,36 @@ namespace ShinyBotHunter.Games.Hgss
                     await bot.DisposeAsync();
                 }
             }
+        }
+
+        private StarterFind Find(PersistPokemonData shiny, string? stop, TimeSpan stale) => new(shiny, stop, () => SaveParkedAsync(shiny, stale));
+
+        private async Task<string?> SaveParkedAsync(PersistPokemonData shiny, TimeSpan stale)
+        {
+            CancellationToken uncancellable = CancellationToken.None;
+            try
+            {
+                var (taken, take) = await GameStateWait.TryUntilAsync(() => ReadTakeAsync(uncancellable),
+                    t => t.Free && t.Party == 1 && t.Pid == shiny.PokemonData.PID, stale, changed: null, uncancellable);
+                if (!taken)
+                {
+                    return $"{bot.GameFileName}: {shiny.PokemonData.Name} is not in the party (the field free, party 1, slot 1 PID {shiny.PokemonData.PID:X8}); " +
+                        $"the reads stayed the same for {stale.TotalSeconds:0.#} s, last seen {take.Seen}. Nothing pressed.";
+                }
+                var (_, saveStop) = await HgssStaticStart.SaveAsync(bot, a, stale, HgssStaticStart.WriteStale, logger, uncancellable);
+                if (saveStop is not null)
+                {
+                    return saveStop;
+                }
+                await bot.FlushSave(uncancellable);
+                await this.encounterService.AddCaughtPokemonAsync(shiny);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                return $"The emulator did not answer while saving the shiny ({ex.GetType().Name}: {ex.Message}).";
+            }
+            await bot.DisposeAsync();
+            return null;
         }
 
         private async Task<(bool Opened, PokemonData[] Starters, StarterRead Last)> WaitForStarterScreenAsync(TimeSpan stale, CancellationToken ct)
