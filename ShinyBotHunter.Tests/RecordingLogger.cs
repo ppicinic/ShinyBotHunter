@@ -4,8 +4,9 @@ namespace ShinyBotHunter.Tests
 {
     public class RecordingLogger<T> : ILogger<T>
     {
-        // Guarded by entriesLock: hunt tasks log at the same time; Entries hands out a copy.
+        // Guarded by entriesLock, as scopes is: hunt tasks log and open scopes at the same time; the properties hand out copies.
         private readonly List<(LogLevel Level, string Message, Exception? Exception)> entries = [];
+        private readonly List<object> scopes = [];
         private readonly Lock entriesLock = new();
 
         public List<(LogLevel Level, string Message, Exception? Exception)> Entries
@@ -19,12 +20,32 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        public List<object> OpenScopes { get; } = [];
+        public List<object> OpenScopes
+        {
+            get
+            {
+                lock (entriesLock)
+                {
+                    return [.. scopes];
+                }
+            }
+        }
+
+        public Action<string>? Heard { get; init; }
 
         public IDisposable BeginScope<TState>(TState state) where TState : notnull
         {
-            OpenScopes.Add(state);
-            return new Scope(() => OpenScopes.Remove(state));
+            lock (entriesLock)
+            {
+                scopes.Add(state);
+            }
+            return new Scope(() =>
+            {
+                lock (entriesLock)
+                {
+                    scopes.Remove(state);
+                }
+            });
         }
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -36,6 +57,7 @@ namespace ShinyBotHunter.Tests
             {
                 entries.Add(entry);
             }
+            Heard?.Invoke(entry.Item2);
         }
 
         private sealed class Scope(Action close) : IDisposable

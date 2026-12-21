@@ -96,7 +96,7 @@ An attempt, from the reset to reading the starter, takes about 65 to 68 seconds 
 - The other emulators in that wave close.
 - The dashboard shows the hunt as Waiting, with a **Resume** button.
 - The next starter in the queue gets a new wave, on new copies.
-- A parked emulator keeps its place, so later waves get smaller. When every place is held by a parked shiny, the hunt waits until you press Resume.
+- A parked emulator keeps its place, so later waves get smaller. When every place is held by a parked shiny or a window left open (see below), the hunt waits until you press Resume. If only windows left open hold them, stop the hunt.
 
 The log says: "Play the battle and the scene after it until the game can be saved, then press Resume."
 
@@ -156,18 +156,22 @@ See also [When something goes wrong](../07-when-something-goes-wrong.md).
 
 The log shows these messages in the `Exception` field of the "An emulator stopped with an error: " line, after the exception type and before the stack trace. The bot closes that one emulator without resetting it; the rest of the wave carries on. If every emulator of a wave stops, the hunt moves on to the next starter in the queue, and the starter that stopped is not marked as done.
 
+A stop that comes once the bot has begun taking the starter, every row below from "the continue missed the anchor tile" on, may leave a Pokémon on screen. The soft reset is one of them only when it follows a continue that missed the anchor tile; after a starter that was not wanted it closes the emulator. For those the bot leaves that window open instead of closing it. The log shows the message after `--->` in the `Exception` field of the "An emulator stopped with its window left open: " line, and Discord gets "... stopped and its window is left open: the starter on screen may be a shiny. ...". That copy and its place stay out of the hunt until it ends; the other emulators keep hunting.
+
+If the hunt itself stops with an error while shinies are parked, the log says "The queue stopped with an error; ... parked shiny battle(s) stay for Resume." The parked shinies stay: press **Resume** for each one, and the hunt then stops with that error.
+
 | You see | It means | Do |
 |---|---|---|
 | "Emulator for ... was not responding ...ms after launch, so no macro was sent" | An emulator did not start in time. | If it keeps happening, hunt with fewer Emulators. |
 | "DP revision ...: no address table. Hunts run on revision 5." or "Pt revision ...: no address table. Hunts run on revision 1." | Your ROM is another revision. No emulator opened. | Use a Diamond or Pearl ROM at revision 5, or a Platinum ROM at revision 1. |
-| "...: the continue missed the anchor tile ... 3 times in a row; the game stayed ..." | Three continues in a row did not reach the tile in front of the briefcase. | Nothing: that emulator is closed, and the other emulators keep hunting. If it keeps happening, report it. |
+| "...: the continue missed the anchor tile ... 3 times in a row; the game stayed ..." | Three continues in a row did not reach the tile in front of the briefcase. | Look at that window: if a shiny starter is on screen, play the battle and save by hand. Then close the window. If it keeps happening, report it. |
 | "...: waited for free to move on the anchor tile ...; the game stayed ... with ... Pokémon in the party. Not resetting." | After a continue, the game did not reach the tile in front of the briefcase, and the party was not empty. | The same. |
 | "...: waited for the battle to open after ...; the game stayed ... with ... Pokémon in the party. Not resetting." | The recorded presses did not reach the battle. | The same. |
 | "...: the battle opened after ... as ... with ... Pokémon in the party. Not resetting." | The battle opened, but the party did not hold exactly one Pokémon. | The same. |
 | "...: waited for the battle menu with ... out; the game stayed .... One Pokémon is in the party and has not been read. Not resetting." | The battle did not reach its menu. | The same. |
 | "...: the party count read failed: ...; the game was .... Not resetting." | The bot could not read how many Pokémon are in the party. | The same. |
-| "...: sent SoftReset; [Anchor] still read ... s later, so the reset was not taken. The game is ...." | The soft reset did not restart the game. | The same. |
-| "Could not read the starter on ... Refusing to reset, because the pokemon on screen may be a shiny and resetting would lose it." | The bot could not read the starter. | The same. |
+| "...: sent SoftReset; [Anchor] still read ... s later, so the reset was not taken. The game is ...." | The soft reset did not restart the game. After a starter that was not wanted, the bot closed that emulator. After a continue that missed the anchor tile, it left that emulator's window open. | Nothing, or close the window left open: the other emulators keep hunting. If it keeps happening, report it. |
+| "Could not read the starter on ... Refusing to reset, because the pokemon on screen may be a shiny and resetting would lose it." | The bot could not read the starter. | Look at that window: if the starter is a shiny, play the battle and save by hand. Then close the window. |
 
 **While the bot makes a save**, a stop names the step and what the game showed, for example "...: NewGameTitle ran; waited for Rowan's intro ...", "...; the intro read ...." (the gender, the names and their yes/no), "...: waited for free to move on the anchor tile ... after NewGameWalk; ... The walk was cleared." or "...: FirstSave ran but the game stayed ...". The next time the bot uses that copy, it wipes the save and makes it again. "...: the new save on ... still differs from the entry after ... attempts: ..." means the bot made `SaveTrainerIdRetries` saves and none held the box's names, gender and fast text; the message says what differed.
 

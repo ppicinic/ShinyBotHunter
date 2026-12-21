@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.GameIdentity;
@@ -11,6 +10,7 @@ namespace ShinyBotHunter.Tests
     {
         private const string D1 = "Pokemon Diamond1";
         private const string D2 = "Pokemon Diamond2";
+        private const string D3 = "Pokemon Diamond3";
         private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(5);
         private static readonly StarterHuntEntry Turtwig = new("Pokemon Diamond", "Turtwig", "Diamond", false, "1-1 Turtwig");
         private static readonly StarterHuntEntry Chimchar = new("Pokemon Diamond", "Chimchar", "Diamond", false, "1-2 Chimchar");
@@ -18,7 +18,7 @@ namespace ShinyBotHunter.Tests
 
         private static MultiStarterHuntEvent Hunter(int emulatorsPerWave, int budget, FakeStarterQueue fake, params StarterHuntEntry[] queue) =>
             new(queue, emulatorsPerWave, budget, GameFlavor.DP, new StarterHuntConfig { LaunchOrderDelayMs = 0 },
-                fake.Open, fake.Load, fake.Save, fake.Retired, fake.AddPending, fake.Retire, fake.MarkCompleted, fake.Alert, NullLogger<MultiStarterHuntEvent>.Instance);
+                fake.Open, fake.Load, fake.Save, fake.Retired, fake.AddPending, fake.Retire, fake.MarkCompleted, fake.Alert, fake.NotifyStop, fake.Logger);
 
         private static Task Resume(MultiStarterHuntEvent hunter)
         {
@@ -111,6 +111,110 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([D2], fake.Completions.Select(c => c.Find.CopyHandle));
         }
 
+        [Fact]
+        public async Task AQueueFaultWithAShinyParkedKeepsItForResume()
+        {
+            InvalidOperationException storeDown = new("The database is unreachable.");
+            TaskCompletionSource queueStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            FakeStarterQueue fake = new(line =>
+            {
+                if (line.Contains("The queue stopped")) queueStopped.TrySetResult();
+            });
+            fake.FailRetiredOnCall(2, storeDown);
+            MultiStarterHuntEvent hunter = Hunter(1, 2, fake, Turtwig, Chimchar);
+
+            var run = hunter.ExecuteWithResultAsync(fake.Shown, CancellationToken.None);
+            await fake.For(Turtwig, D1).Started.Task.WaitAsync(HangGuard);
+            fake.For(Turtwig, D1).Result.SetResult(ShinyTurtwig);
+            await queueStopped.Task.WaitAsync(HangGuard);
+
+            Assert.False(run.IsCompleted);
+            Assert.False(fake.For(Turtwig, D1).Bot.Disposed);
+            Assert.Single(fake.Alerts);
+            Assert.Equal([0], hunter.BotPositions);
+
+            await Resume(hunter).WaitAsync(HangGuard);
+
+            Assert.Equal([D1], fake.Completions.Select(c => c.Find.CopyHandle));
+            Assert.True(fake.For(Turtwig, D1).Bot.Disposed);
+            Assert.Same(storeDown, await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(HangGuard)));
+        }
+
+        [Fact]
+        public async Task AStarterOnScreenFaultLeavesTheWindowOpenAndTheOthersHuntOn()
+        {
+            FakeStarterQueue fake = new();
+            MultiStarterHuntEvent hunter = Hunter(2, 3, fake, Turtwig, Chimchar);
+            string sentence = $"{D1} stopped and its window is left open: the starter on screen may be a shiny.";
+
+            var run = hunter.ExecuteWithResultAsync(fake.Shown, CancellationToken.None);
+            await fake.For(Turtwig, D1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(Turtwig, D2).Started.Task.WaitAsync(HangGuard);
+            fake.For(Turtwig, D1).Result.SetException(new StarterOnScreenException(sentence, new InvalidOperationException("Could not read the starter.")));
+            fake.For(Turtwig, D2).Result.SetResult(ShinyTurtwig);
+            await fake.For(Chimchar, D3).Started.Task.WaitAsync(HangGuard);
+
+            Assert.Equal([sentence], fake.Stops);
+            Assert.False(fake.For(Turtwig, D1).Bot.Disposed);
+            Assert.Equal([0, 1, 2], hunter.BotPositions.Order());
+            Assert.Contains(("open", $"{D3} at 2"), fake.Calls);
+            Assert.Equal([D2], fake.Pending.Select(p => p.Shiny.RomHandle));
+
+            fake.For(Chimchar, D3).Result.SetResult(null);
+            await Resume(hunter).WaitAsync(HangGuard);
+            await run.WaitAsync(HangGuard);
+
+            Assert.False(fake.For(Turtwig, D1).Bot.Disposed);
+            Assert.True(fake.For(Chimchar, D3).Bot.Disposed);
+            Assert.Equal([D2], fake.Completions.Select(c => c.Find.CopyHandle));
+            Assert.Single(fake.Stops);
+        }
+
+        [Fact]
+        public async Task AResumeAfterAStoreFaultSavesOnceAndCompletes()
+        {
+            FakeStarterQueue fake = new();
+            fake.FailNextRetire(new InvalidOperationException("The database is unreachable."));
+            MultiStarterHuntEvent hunter = Hunter(1, 1, fake, Turtwig);
+
+            var run = hunter.ExecuteWithResultAsync(fake.Shown, CancellationToken.None);
+            await fake.For(Turtwig, D1).Started.Task.WaitAsync(HangGuard);
+            fake.For(Turtwig, D1).Result.SetResult(ShinyTurtwig);
+            await fake.AlertsSeen(1).WaitAsync(HangGuard);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Resume(hunter).WaitAsync(HangGuard));
+            Assert.False(fake.For(Turtwig, D1).Bot.Disposed);
+            await Resume(hunter).WaitAsync(HangGuard);
+            await run.WaitAsync(HangGuard);
+
+            Assert.Equal([("resume", D1), ("retire", D1), ("retire", D1), ("complete", D1)], fake.Calls.Where(c => c.Kind is "resume" or "retire" or "complete"));
+            Assert.True(fake.For(Turtwig, D1).Bot.Disposed);
+            Assert.True(hunter.QueueFinished);
+        }
+
+        [Fact]
+        public async Task AResumeAsTheFullBudgetIsReportedIsNotLost()
+        {
+            MultiStarterHuntEvent? hunter = null;
+            Task? resume = null;
+            FakeStarterQueue fake = new(line =>
+            {
+                if (line.Contains("All emulator slots are held")) resume ??= Resume(hunter!);
+            });
+            hunter = Hunter(1, 1, fake, Turtwig, Chimchar);
+
+            var run = hunter.ExecuteWithResultAsync(fake.Shown, CancellationToken.None);
+            await fake.For(Turtwig, D1).Started.Task.WaitAsync(HangGuard);
+            fake.For(Turtwig, D1).Result.SetResult(ShinyTurtwig);
+            await fake.For(Chimchar, D2).Started.Task.WaitAsync(HangGuard);
+            fake.For(Chimchar, D2).Result.SetResult(null);
+            await run.WaitAsync(HangGuard);
+            await resume!.WaitAsync(HangGuard);
+
+            Assert.Equal([D1], fake.Completions.Select(c => c.Find.CopyHandle));
+            Assert.True(hunter.QueueFinished);
+        }
+
         private sealed class Placement
         {
             public FakeBot Bot { get; } = new(Task.CompletedTask);
@@ -125,6 +229,7 @@ namespace ShinyBotHunter.Tests
                 if (state.State.TryPeek(out EventState top) && top == EventState.Resume)
                 {
                     fake.Record("resume", handle);
+                    state.SwapState(EventState.Complete);
                     return state.TargetPokemon?.PokemonData;
                 }
 
@@ -134,6 +239,7 @@ namespace ShinyBotHunter.Tests
                 if (shiny is not null)
                 {
                     state.TargetPokemon = new PersistPokemonData { PokemonData = shiny, Phase = entry.PhaseName, GameFileName = entry.RecordingName };
+                    state.State.Push(EventState.Waiting);
                 }
                 return shiny;
             }
@@ -150,13 +256,25 @@ namespace ShinyBotHunter.Tests
             private readonly List<string> retired = [];
             private readonly List<(PersistPokemonData Shiny, string Sentence)> alerts = [];
             private readonly List<(int Count, TaskCompletionSource Seen)> alertWaits = [];
+            private readonly List<string> stops = [];
+            private int retiredCalls;
+            private (int Call, Exception Fault)? retiredFault;
+            private Exception? retireFault;
 
-            public FakeStarterQueue()
+            public FakeStarterQueue(Action<string>? heard = null)
             {
                 Shown = new() { Profile = FakeBot.DefaultProfile(), RefreshDashboard = () => Task.CompletedTask };
+                Logger = new() { Heard = heard };
             }
 
             public GameState Shown { get; }
+
+            public RecordingLogger<MultiStarterHuntEvent> Logger { get; }
+
+            public List<string> Stops
+            {
+                get { lock (sync) { return [.. stops]; } }
+            }
 
             public List<(string Kind, string Detail)> Calls
             {
@@ -219,10 +337,25 @@ namespace ShinyBotHunter.Tests
                 return Task.CompletedTask;
             }
 
+            public void FailRetiredOnCall(int call, Exception fault)
+            {
+                lock (sync) { retiredFault = (call, fault); }
+            }
+
+            public void FailNextRetire(Exception fault)
+            {
+                lock (sync) { retireFault = fault; }
+            }
+
             public Task<IReadOnlyList<string>> Retired(GameFlavor game)
             {
                 lock (sync)
                 {
+                    retiredCalls++;
+                    if (retiredFault is { } failing && failing.Call == retiredCalls)
+                    {
+                        return Task.FromException<IReadOnlyList<string>>(failing.Fault);
+                    }
                     return Task.FromResult<IReadOnlyList<string>>([.. retired]);
                 }
             }
@@ -242,6 +375,11 @@ namespace ShinyBotHunter.Tests
                 lock (sync)
                 {
                     calls.Add(("retire", copyHandle));
+                    if (retireFault is { } fault)
+                    {
+                        retireFault = null;
+                        return Task.FromException(fault);
+                    }
                     retired.Add(copyHandle);
                 }
                 return Task.CompletedTask;
@@ -266,6 +404,15 @@ namespace ShinyBotHunter.Tests
                     {
                         wait.Seen.TrySetResult();
                     }
+                }
+                return Task.CompletedTask;
+            }
+
+            public Task NotifyStop(string sentence)
+            {
+                lock (sync)
+                {
+                    stops.Add(sentence);
                 }
                 return Task.CompletedTask;
             }
