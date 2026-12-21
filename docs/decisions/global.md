@@ -1,7 +1,7 @@
 # Decisions: Global
 
 Status: Living document
-Last updated: 2026-11-25
+Last updated: 2026-12-21
 
 Project-wide decisions that are not tied to one feature. Feature-specific decisions live in their own file in this folder (for example `persistence.md`, `bot-engine.md`, `dashboard.md`), created when the first decision for that area is made. A decision is never deleted; when it changes, mark the old section **Superseded** and link to the new one.
 
@@ -375,3 +375,34 @@ Every hunt that finds a shiny sends the Discord shiny alert, and a hunt that par
 ### Consequences
 - A spec or plan that says a hunt handles a shiny "as today" or "like hunt X" is checked against what X really sends.
 - The shiny QA scenario of a hunt asserts its Discord message.
+
+## Broad catches kept by design
+
+Status: Accepted
+Date: 2026-12-20 (owner, "Include it")
+
+### Context
+Rule 10 and [principle 2.10](../engineering-principles.md#210-errors-are-loud-and-typed) allow a catch only to add context, map to an HTTP status, or keep a loop alive with the exception logged. Phase 2 made a general catch (CA1031) a build error and set 16 of them, in 10 files, back to `warning`, held at 16 by `ci-local` (R3 in [the agent readiness plan](../plans/2026-12-agent-readiness.md)). Item 8 of [Phase 7](../specs/agent-readiness-7-old-hunts.md) asked that each one that can name its exceptions does, and that the rest stay as a named list (#1237).
+
+### Decision
+These 9 general catches stay, each logging the exception object, for one of three reasons. A new general catch, or a new reason, needs the owner.
+
+It keeps a dispose going:
+- `Games/Bot.cs`, `DisposeAsync`, around the final save flush: the launcher below must still close EmuHawk when the save's retries run out.
+- `Discord/DiscordBotService.cs`, `StopAsync`, around the logout and stop: Discord.Net's failures are no closed set, and `Startup` goes on to dispose the encounter flush and the stores.
+
+It keeps a loop or a supervisor going:
+- `BotControl/BotEventRunner.cs`, `RunEventAsync`, around the event task: teardown runs whatever a hunt throws.
+- `BotControl/BotEventRunner.cs`, `RunEventAsync`, around the closing dashboard refresh: nothing awaits a finished event, so a throw there would be unobserved and never logged.
+- `BotEvents/StarterHunt/MultiStarterHuntEvent.cs`, `HuntOneStarterAsync`, around one run of the wave: a second shiny in the same wave still parks.
+- `Persistence/BackgroundLoop.cs`, `RunSupervisedAsync`: restarts the encounter writer, the catch writer, the count warm-up and the Discord send loop.
+- `Discord/DiscordBotService.cs`, `OnReadyAsync`, around the command registration: the send loop starts after it, and Discord.Net reports a handler's throw only through its log without the exception.
+
+A throw would close or reject a Pokémon that is found and not yet recorded:
+- `BotEvents/StarterHunt/MultiStarterHuntEvent.cs`, `RunOneAsync`, around the pending shiny's Mongo write: naming the driver's exceptions there is refused by R12, and a throw would hand a live shiny's emulator to the cleanup that closes it.
+- `Pokemon/LegalityService.cs`, `Analyze`, around PKHeX: a third-party parser on raw bytes has no closed set of failures, and the catch can only treat a shiny as legal, never reject one.
+
+### Consequences
+- CA1031 is held at 9 in `Scripts/warning-baseline.json`, and `.editorconfig` sets it back to `warning` only for the six files above.
+- Narrowed or deleted: `Bot.DisposeAsync` catches only `InvalidOperationException` from the launcher and no longer wraps the two client disposes; the launcher's kill catches `Win32Exception` and `AggregateException`; `BizHawkClientBase.DisposeAsync` no longer wraps `Disconnect`, which is deleted; `AdminService.FollowHuntAsync` catches only `IOException` and `UnauthorizedAccessException` from the subscriptions file; the push in `PokemonPersistenceService.ReleaseHeldPhasesAsync` is not caught.
+- Phase 2's reason "a dashboard push never fails a hunt" is withdrawn: a throw other than a file error in `FollowHuntAsync` now fails the Run or Resume request, or faults the hunt at a step change, with no Pokémon in play.
