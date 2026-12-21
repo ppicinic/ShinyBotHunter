@@ -184,7 +184,7 @@ namespace ShinyBotHunter.Games.Hgss
                     running.Add(hunt(handle, i + 1, i, stage.Token), i + 1);
                     await Task.Delay(stagger);
                 }
-                Exception? firstFault = null;
+                StarterLeftOpenException? leftOpen = null;
                 Task<bool>? resumeWait = null;
                 while (running.Count > 0 || parked.Count > 0)
                 {
@@ -201,9 +201,9 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     running.Remove((Task<StarterFind?>)done, out int gameId);
                     var (find, fault) = await OutcomeAsync((Task<StarterFind?>)done, handle + gameId, stage.Token);
-                    if (fault is not null)
+                    if (fault is StarterLeftOpenException open)
                     {
-                        firstFault ??= fault;
+                        leftOpen ??= open;
                         await stage.CancelAsync();
                     }
                     else if (find is { Stop: null })
@@ -218,9 +218,13 @@ namespace ShinyBotHunter.Games.Hgss
                         await stage.CancelAsync();
                     }
                 }
-                if (firstFault is not null)
+                if (leftOpen is not null)
                 {
-                    ExceptionDispatchInfo.Throw(firstFault);
+                    ExceptionDispatchInfo.Throw(leftOpen);
+                }
+                if (!stage.IsCancellationRequested)
+                {
+                    throw new InvalidOperationException("Every HeartGold emulator stopped with an error; the log names each.");
                 }
             }
             finally

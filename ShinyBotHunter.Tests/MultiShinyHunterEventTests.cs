@@ -252,7 +252,60 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task StageOne_Fault_OthersAwaited_ThenStopsWithIt()
+        public async Task StageOne_LoserFault_Logged_OthersKeepHunting()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            using CancellationTokenSource stop = new();
+            IOException error = new("The SaveRAM is in use.");
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetException(error);
+            await Assert.ThrowsAsync<TimeoutException>(() => fake.For(HG, 2).SawCancel.Task.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            fake.For(HG, 2).Result.SetResult(new PokemonData { Species = 155 });
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            Assert.Contains(fake.Log.Entries, e => e.Level == LogLevel.Error && e.Exception == error && e.Message.Contains(HG + "1"));
+            Assert.Contains(fake.Saves, s => s.State == ShinyStarterStates.HuntRestOfShinies && s.Found.SequenceEqual([(HG, "2", 155)]));
+        }
+
+        [Fact]
+        public async Task StageOne_LoserFaultAfterFind_LoggedNotFatal()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            fake.For(HG, 1).OnCancel = OnCancel.Hold;
+            using CancellationTokenSource stop = new();
+            HttpRequestException error = new("The emulator closed the connection.");
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 2).Result.SetResult(new PokemonData { Species = 155 });
+            await fake.For(HG, 1).SawCancel.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetException(error);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            Assert.Contains(fake.Log.Entries, e => e.Level == LogLevel.Error && e.Exception == error && e.Message.Contains(HG + "1"));
+            Assert.Contains(fake.Saves, s => s.State == ShinyStarterStates.HuntRestOfShinies && s.Found.SequenceEqual([(HG, "2", 155)]));
+        }
+
+        [Fact]
+        public async Task StageOne_LeftOpen_OthersAwaited_ThenStopsWithIt()
         {
             FakeStarterHunts fake = new(new ShinyStarterGameState
             {
@@ -261,7 +314,7 @@ namespace ShinyBotHunter.Tests
                 PokemonData = [],
             });
             fake.For(HG, 2).OnCancel = OnCancel.Hold;
-            InvalidOperationException error = new("Pokemon HeartGold1: the intro did not take keys.");
+            StarterLeftOpenException error = new("Pokemon HeartGold1: SelectStarterFull did not end on the starter screen.", null);
 
             var run = Run(2, fake, CancellationToken.None);
             await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
@@ -271,9 +324,31 @@ namespace ShinyBotHunter.Tests
 
             await Assert.ThrowsAsync<TimeoutException>(() => run.WaitAsync(TimeSpan.FromMilliseconds(250)));
             fake.For(HG, 2).Result.SetResult(null);
-            var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(HangGuard));
+            var thrown = await Assert.ThrowsAsync<StarterLeftOpenException>(() => run.WaitAsync(HangGuard));
             Assert.Same(error, thrown);
             Assert.DoesNotContain(fake.Calls, c => c.Handle == SS);
+        }
+
+        [Fact]
+        public async Task StageOne_EveryPlacementFaulted_StopsWithError()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+
+            var run = Run(2, fake, CancellationToken.None);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetException(new IOException("The SaveRAM is in use."));
+            fake.For(HG, 2).Result.SetException(new InvalidOperationException("Pokemon HeartGold2: the intro did not take keys."));
+            var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(HangGuard));
+
+            Assert.StartsWith("Every HeartGold emulator stopped with an error", thrown.Message);
+            Assert.DoesNotContain(fake.Calls, c => c.Handle == SS);
+            Assert.Empty(fake.Saves);
         }
 
         [Fact]
