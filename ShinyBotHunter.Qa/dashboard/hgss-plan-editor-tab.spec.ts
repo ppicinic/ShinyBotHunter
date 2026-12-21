@@ -5,7 +5,7 @@
 // Encounter step's included (docs/specs/static-encounter-milestones.md, "Plan steps": its fields, the Sinjoh choices greyed,
 // the fill on a pick and the hint line). Run line: `npx playwright test hgss-plan-editor-tab`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { rest, shotAll } from './driver'
+import { rest, shotAll, type Json } from './driver'
 import { assertLocalStores, putMilestone, putPlan, shutdown, startFrame, teardown, type Frame, type Game } from './milestones'
 import { MINUTE } from './static'
 
@@ -37,7 +37,7 @@ const STATIC_CHOICES = [
 const STATIC_HINT = "A Static Encounter step walks to Primo, saves on the anchor and hatches eggs. It can leave only after a cycle's reset, " +
   'so a rule can run up to one cycle (about 14 minutes) late.'
 
-type Stored = { status: number; json: any }
+type Stored = { status: number; json: Json }
 async function stored(game: Game, name: string): Promise<Stored> {
   const res = await rest('GET', `plans/${game}/${encodeURIComponent(name)}`)
   return { status: res.status, json: res.status === 200 ? res.json : null }
@@ -202,7 +202,7 @@ test('hgss-plan-editor-tab: a new plan of whole hunts, stored, reselected, Wait,
     await expect(rule(2).getByTestId('plan-time-Morning')).toHaveAttribute('aria-pressed', 'true')
     await rule(2).getByTestId('plan-day-Friday').click()
     await expect(rule(2).getByTestId('plan-day-Friday')).toHaveAttribute('aria-pressed', 'true')
-    const order = async (): Promise<string[]> => ((await stored('HGSS', PLAN)).json?.rules ?? []).map((r: any) => r.arguments.eventName)
+    const order = async (): Promise<string[]> => ((await stored('HGSS', PLAN)).json?.rules ?? []).map((r: { arguments: { eventName: string } }) => r.arguments.eventName)
     await save.click()
     await expect.poll(order, { message: 'the Save of the Wait rule', timeout: 30_000 }).toEqual(['Wild Encounter', 'Wait'])
     await settled('the Save of the Wait rule')

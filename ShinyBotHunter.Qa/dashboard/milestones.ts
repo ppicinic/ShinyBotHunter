@@ -13,7 +13,7 @@ import { expect, type ElectronApplication, type Locator, type Page } from '@play
 import {
   backendLines, backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, readMemory, readU32, recordStaged, repoDir, rest, runDir, settings,
   sha256, settle, sleep,
-  startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Res
+  startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Json, type Res
 } from './driver'
 import { crypt, decodeMon, MON_SIZE, rewritePid } from './egg-pid'
 import { encounterRows, Y_ADDR, type Row } from './headbutt'
@@ -694,7 +694,7 @@ export const startAction = (pos: number, args: Record<string, unknown>): Promise
 // --- Mongo through mongosh, on the asserted local URI -----------------------------------------------------------
 
 /** The saved milestone's PhaseInfos document without its _id (Pokemon, Location, GameFiles, Archived, ...), or null. */
-export function milestoneDoc(game: Game, name: string): any {
+export function milestoneDoc(game: Game, name: string): Json {
   const doc = mongo(`db.PhaseInfos.findOne({ GameName: ${JSON.stringify(game)}, Name: ${JSON.stringify(name)} }, { _id: 0 })`)
   step(`PhaseInfos ${game} "${name}": ${JSON.stringify(doc).slice(0, 300)}`)
   return doc

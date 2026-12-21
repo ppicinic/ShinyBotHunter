@@ -138,7 +138,7 @@ test('Static Encounter shiny: one save at the anchor, slot 2 rewritten at the ha
     expect(alerts.length, 'not exactly one alert for it since the Run').toBe(1)
 
     // 7. Mongo: one new CaughtPokemon, the shiny. The insert is queued, so poll.
-    const findCaught = (): any => mongo(`(() => {
+    const findCaught = () => mongo(`(() => {
       const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
       return { count: d.length, last: d.at(-1)?.Pokemon }
     })()`)
