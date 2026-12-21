@@ -15,19 +15,23 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
     // that save. Retired copies are persisted; parked ones are excluded while parked.
     public class MultiStarterHuntEvent : AbstractBotEvent<PokemonData?>
     {
-        private readonly BotFactory botFactory;
-        private readonly StarterHuntStateStore stateStore;
-        private readonly ShinyAlertService alerts;
-        private readonly IServiceProvider provider;
         private readonly StarterHuntConfig config;
         private readonly int emulatorsPerWave;
         private readonly IReadOnlyList<StarterHuntEntry> queue;
         private readonly int emulatorBudget;
         private readonly GameFlavor flavor;
+        private readonly Func<StarterHuntEntry, int, int, Task<(string GameName, IBot Bot, AbstractBotEvent<PokemonData?> Hunt)>> open;
+        private readonly Func<GameFlavor, string, Task<StarterHuntGameState>> load;
+        private readonly Func<StarterHuntGameState, Task> save;
+        private readonly Func<GameFlavor, Task<IReadOnlyList<string>>> retiredCopies;
+        private readonly Func<GameFlavor, string, PendingShiny, Task> addPending;
+        private readonly Func<GameFlavor, string, Task> retire;
+        private readonly Func<GameFlavor, string, CompletedFind, Task> markCompleted;
+        private readonly Func<PersistPokemonData, string, Task> alert;
         private readonly ILogger<MultiStarterHuntEvent> logger;
 
         private sealed record ParkedShiny(
-            string Starter, string Milestone, IBot Bot, StarterHuntEvent Hunt, GameState HuntState, string CopyHandle, int Position);
+            string Starter, string Milestone, IBot Bot, AbstractBotEvent<PokemonData?> Hunt, GameState HuntState, string CopyHandle, int Position);
 
         private readonly object gate = new();
         private readonly List<ParkedShiny> parked = new();
@@ -35,8 +39,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
         // Written and read under gate.
         private bool queueDone;
 
-        // Owned by this hunt, so it gates this wave's emulators and nothing else on the machine.
-        private readonly SemaphoreSlim launchGate;
         private GameState? sharedState;
         private TaskCompletionSource resumeHappened = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -56,20 +58,64 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
         public MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue,
             int emulatorsPerWave, int emulatorBudget, GameFlavor flavor, StarterHuntConfig config, IServiceProvider provider)
+            : this(queue, emulatorsPerWave, emulatorBudget, flavor, config,
+                Opener(config, provider),
+                provider.GetRequiredService<StarterHuntStateStore>().LoadOrCreateAsync,
+                provider.GetRequiredService<StarterHuntStateStore>().SaveAsync,
+                provider.GetRequiredService<StarterHuntStateStore>().GetRetiredCopiesAsync,
+                provider.GetRequiredService<StarterHuntStateStore>().AddPendingShinyAsync,
+                provider.GetRequiredService<StarterHuntStateStore>().RetireCopyAsync,
+                provider.GetRequiredService<StarterHuntStateStore>().MarkStarterCompletedAsync,
+                provider.GetRequiredService<ShinyAlertService>().NotifyTargetFoundAsync,
+                provider.GetRequiredService<ILogger<MultiStarterHuntEvent>>())
+        {
+        }
+
+        internal MultiStarterHuntEvent(IReadOnlyList<StarterHuntEntry> queue,
+            int emulatorsPerWave, int emulatorBudget, GameFlavor flavor, StarterHuntConfig config,
+            Func<StarterHuntEntry, int, int, Task<(string GameName, IBot Bot, AbstractBotEvent<PokemonData?> Hunt)>> open,
+            Func<GameFlavor, string, Task<StarterHuntGameState>> load, Func<StarterHuntGameState, Task> save,
+            Func<GameFlavor, Task<IReadOnlyList<string>>> retiredCopies, Func<GameFlavor, string, PendingShiny, Task> addPending,
+            Func<GameFlavor, string, Task> retire, Func<GameFlavor, string, CompletedFind, Task> markCompleted,
+            Func<PersistPokemonData, string, Task> alert, ILogger<MultiStarterHuntEvent> logger)
         {
             this.queue = queue;
             this.emulatorsPerWave = emulatorsPerWave;
             this.emulatorBudget = emulatorBudget;
             this.flavor = flavor;
             this.config = config;
-            this.provider = provider;
-            this.botFactory = provider.GetRequiredService<BotFactory>();
-            this.stateStore = provider.GetRequiredService<StarterHuntStateStore>();
-            this.alerts = provider.GetRequiredService<ShinyAlertService>();
-            this.logger = provider.GetRequiredService<ILogger<MultiStarterHuntEvent>>();
+            this.open = open;
+            this.load = load;
+            this.save = save;
+            this.retiredCopies = retiredCopies;
+            this.addPending = addPending;
+            this.retire = retire;
+            this.markCompleted = markCompleted;
+            this.alert = alert;
+            this.logger = logger;
+        }
 
+        private static Func<StarterHuntEntry, int, int, Task<(string GameName, IBot Bot, AbstractBotEvent<PokemonData?> Hunt)>> Opener(
+            StarterHuntConfig config, IServiceProvider provider)
+        {
             config.Validate();
-            launchGate = new SemaphoreSlim(config.ConcurrentLaunches, config.ConcurrentLaunches);
+            // Owned by this hunt, so it gates this wave's emulators and nothing else on the machine.
+            SemaphoreSlim launchGate = new(config.ConcurrentLaunches, config.ConcurrentLaunches);
+            BotFactory botFactory = provider.GetRequiredService<BotFactory>();
+            return async (entry, copyId, position) =>
+            {
+                GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
+                IBot bot = botFactory.CreateBot(context);
+                try
+                {
+                    return (context.GameName, bot, new StarterHuntEvent(bot, context, entry, config, launchGate, provider));
+                }
+                catch
+                {
+                    await bot.DisposeAsync();
+                    throw;
+                }
+            };
         }
 
         public override async Task<PokemonData?> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
@@ -86,9 +132,9 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             var progressByMilestone = new Dictionary<string, StarterHuntGameState>();
             foreach (string milestone in queue.Select(e => e.PhaseName).Distinct())
             {
-                StarterHuntGameState progress = await stateStore.LoadOrCreateAsync(flavor, milestone);
+                StarterHuntGameState progress = await load(flavor, milestone);
                 ReportAndClearStalePending(progress);
-                await stateStore.SaveAsync(progress);
+                await save(progress);
                 progressByMilestone[milestone] = progress;
             }
 
@@ -135,7 +181,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             }
             if (cancellationToken.IsCancellationRequested) return;
 
-            IReadOnlyList<string> retired = await stateStore.GetRetiredCopiesAsync(flavor);
+            IReadOnlyList<string> retired = await retiredCopies(flavor);
             List<string> unavailable;
             lock (gate) { unavailable = retired.Concat(parked.Select(p => p.CopyHandle)).ToList(); }
             List<int> copyIds = StarterHuntStateStore.AllocateCopyIds(entry.RomHandle, waveSize, unavailable);
@@ -190,7 +236,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                 }
 
                 // After the park and the wave's stop, so a Discord failure or a slow send touches neither.
-                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alerts.NotifyTargetFoundAsync, logger);
+                await AlertParkedAsync(winner.HuntState.TargetPokemon!, winner.CopyHandle, alert, logger);
             }
         }
 
@@ -216,11 +262,8 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             try
             {
-                GameContext context = botFactory.BuildGameContext(entry.RomHandle, copyId, position);
-                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
-                bot = botFactory.CreateBot(context);
-
-                var hunt = new StarterHuntEvent(bot, context, entry, config, launchGate, provider);
+                (string gameName, bot, AbstractBotEvent<PokemonData?> hunt) = await open(entry, copyId, position);
+                using var emulatorScope = logger.BeginScope("{emulator}", gameName);
                 GameState huntState = new()
                 {
                     Profile = bot.Profile,
@@ -241,10 +284,10 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                 // throw would hand the parked emulator to the cleanup below, which closes a live shiny.
                 try
                 {
-                    await stateStore.AddPendingShinyAsync(flavor, entry.PhaseName, new PendingShiny
+                    await addPending(flavor, entry.PhaseName, new PendingShiny
                     {
                         Starter = entry.Starter,
-                        RomHandle = context.GameName,
+                        RomHandle = gameName,
                         RecordingName = entry.RecordingName,
                         PID = shiny.PID,
                         Species = shiny.Species,
@@ -257,10 +300,10 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                     logger.LogWarning(ex,
                         "[StarterHunt] Could not record the pending shiny on {GameName}. " +
                         "The emulator stays parked; a restart before Resume will not know about this one.",
-                        context.GameName);
+                        gameName);
                 }
 
-                return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, context.GameName, position);
+                return new ParkedShiny(entry.Starter, entry.PhaseName, bot, hunt, huntState, gameName, position);
             }
             catch
             {
@@ -288,9 +331,9 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             await oldest.Hunt.ExecuteWithResultAsync(oldest.HuntState, CancellationToken.None);
 
             // The copy's save file is now the shiny, so it may never host a hunt again.
-            await stateStore.RetireCopyAsync(flavor, oldest.CopyHandle);
+            await retire(flavor, oldest.CopyHandle);
             PokemonData? caught = oldest.HuntState.TargetPokemon?.PokemonData;
-            await stateStore.MarkStarterCompletedAsync(flavor, oldest.Milestone, new CompletedFind
+            await markCompleted(flavor, oldest.Milestone, new CompletedFind
             {
                 Starter = oldest.Starter,
                 CopyHandle = oldest.CopyHandle,
