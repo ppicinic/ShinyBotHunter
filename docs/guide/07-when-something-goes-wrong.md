@@ -320,15 +320,15 @@ The time limits are:
 
 ## The Jirachi hunt stops in its save or result step
 
-Each message appears in the backend's window and stops the hunt. For each one: look at the emulator to see what the game shows, then start the hunt again. The [Wishmaker Jirachi page](04-hunts/05-wishmaker-jirachi.md) explains each step of the hunt.
+Each message appears in the backend's window. Up to the Bonus Disc it stops the hunt: look at the emulator to see what the game shows, then start the hunt again. Once BizHawk has opened the disc's copy, it does not stop the hunt but leaves it waiting with that BizHawk open, and the message ends by naming the `-WISHMKR.SaveRAM` file the Jirachi is in: see [What if it waits after the disc?](04-hunts/05-wishmaker-jirachi.md#what-if-it-waits-after-the-disc). The [Wishmaker Jirachi page](04-hunts/05-wishmaker-jirachi.md) explains each step of the hunt.
 
 | You see | It means |
 |---|---|
 | `In-game save: no complete block with counters above <n> within <n> ms; last seen <counters>.` | The in-game save did not finish within 40 seconds. |
-| `Waited for the start menu taking keys after START; the game state stayed <state>` | The start menu would not open, after a second press of Start. |
-| `Waited for start cursor <n> after Down on the start menu <n> -> <n>; the game state stayed <state>` (or Up) | The start-menu cursor did not move to the entry the bot needed, after a second press, so it stopped rather than press the wrong one. |
-| `Jirachi not in the RAM party: party size <n>, slot <n> is species <n>.` | After the transfer, Jirachi was not in the party. |
-| `Jirachi PID <x> is not the <y> that seed <s> predicts: the disc read a different save than the hunt wrote. Stopping.` | The Bonus Disc read a different save from the one the hunt just wrote. |
+| `Waited for the start menu taking keys after START; the game state stayed <state>` | The start menu would not open, after a second press of Start. On the disc's copy, the hunt waits instead of stopping. |
+| `Waited for start cursor <n> after Down on the start menu <n> -> <n>; the game state stayed <state>` (or Up) | The start-menu cursor did not move to the entry the bot needed, after a second press, so it stopped rather than press the wrong one. On the disc's copy, the hunt waits instead of stopping. |
+| `Jirachi not in the RAM party: party size <n>, slot <n> is species <n>.` | After the transfer, Jirachi was not in the party. The hunt waits with BizHawk open. |
+| `Jirachi PID <x> is not the <y> that seed <s> predicts: the disc read a different save than the hunt wrote. It is shiny.` (or `It is not shiny.`) | The Bonus Disc read a different save from the one the hunt just wrote. The hunt waits with BizHawk open; the Jirachi is not recorded, and a shiny one still sends the Discord alert. |
 | `Bonus Disc: timed out after <n> s waiting for the transfer (the .sav to change and phase >= <n>); .sav mtime <time> before the reset, <time> last; <bytes>.` | The Bonus Disc did not finish sending Jirachi to the game within 90 seconds. |
 
 The Bonus Disc steps have their own time limits: about a minute to reach the Jirachi entry and the gift, about a minute to reach the "turn on the power" prompt, and 90 seconds for the transfer itself.

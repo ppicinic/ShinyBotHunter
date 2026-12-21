@@ -147,6 +147,7 @@ Once BizHawk has opened the disc's copy, a step that fails does not close it. Th
 | "Waited for ..." | A button on the way to the summary screen did not show on screen, even after a second press. | Cancel, then start the hunt again. |
 | "... sent A on SUMMARY, but the summary ... did not come on view" | The summary screen did not finish opening. | Cancel, then start the hunt again. |
 | "The frame counter (gMain.vblankCounter1) stopped at ..., ... frames into the summary hold." | The game in BizHawk stopped running while the summary was on view. | Cancel, then start the hunt again, and leave BizHawk running. |
+| "... EmuHawk did not answer (...)" | BizHawk stopped answering the bot, for example because it froze or closed. | Copy `<game>-WISHMKR.SaveRAM` somewhere safe, then Cancel and start the hunt again. |
 | "Jirachi not in the RAM party" | The Jirachi was not in the party after the disc. | Cancel, then start the hunt again. If it happens again, tell the owner. |
 | "... the disc read a different save than the hunt wrote. It is shiny." or "... It is not shiny." | The Jirachi is not the one your save predicts. It is not recorded. A shiny one still sends the Discord alert. | Keep the copy of `<game>-WISHMKR.SaveRAM`, and tell the owner before you start again. |
 

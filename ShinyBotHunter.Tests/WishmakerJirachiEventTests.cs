@@ -350,6 +350,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task EmuHawkNotAnsweringParksWithNothingPressedAfter()
+        {
+            var pressed = new List<string>();
+
+            var (jirachi, park) = await ReadResult(PartyOfTwo(pressed), pressed, () => OnView, () => throw new HttpRequestException("connection refused"));
+
+            Assert.Null(jirachi);
+            Assert.Equal("fake.nds: EmuHawk did not answer (connection refused). Nothing more was pressed.", park);
+            Assert.Equal(SummaryPath, pressed);
+        }
+
+        [Fact]
         public async Task WrongSpeciesParksWithNoJirachi()
         {
             var pressed = new List<string>();

@@ -345,10 +345,6 @@ namespace ShinyBotHunter.Games.Rs
             Func<Task<string?>> reachField, Func<Task<(uint Callback2, byte Fade)>> readSummary, Func<Task<uint>> readFrame,
             Func<Task<PokemonState>> readParty, ushort seed, uint predicted, TimeSpan retryAfter, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
-            if (await reachField() is { } stop)
-            {
-                return (null, stop);
-            }
             bool List(GameSnapshot x, int cursor) => x.Screen == GameScreen.OtherApp && x.TaskFunction == pointers.FieldPartyMenuTask
                 && x.AppState == 0 && x.TextPrinter is null && x.PartyMonIndex == cursor;
             bool PokemonMenu(GameSnapshot x, int prompt) => x.Screen == GameScreen.OtherApp && x.TaskFunction == pointers.PokemonMenuTask
@@ -359,6 +355,10 @@ namespace ShinyBotHunter.Games.Rs
             PokemonState party;
             try
             {
+                if (await reachField() is { } stop)
+                {
+                    return (null, stop);
+                }
                 // Steers the presses only; the logged value is read after the summary is on view.
                 int last = await bot.ReadByteAsync(pointers.Anchor) - 1;
                 GameSnapshot s = await RsStartMenuService.OpenOnAsync(bot, game, pointers, PokemonMenuActionId, retryAfter, stale, logger, ct);
@@ -393,6 +393,10 @@ namespace ShinyBotHunter.Games.Rs
             catch (Exception ex) when (ex is GameStateTimeoutException or InvalidOperationException or PartyReadUnavailableException)
             {
                 return (null, ex.Message);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                return (null, $"{bot.GameFileName}: EmuHawk did not answer ({ex.Message}). Nothing more was pressed.");
             }
 
             // The gift lands in the first free slot, which is the last one filled.
