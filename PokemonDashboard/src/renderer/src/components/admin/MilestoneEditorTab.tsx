@@ -22,6 +22,8 @@ import type {
   TreeChoice,
   TreeOption
 } from '../../types/api'
+import type { Draft } from './milestoneSaveRules'
+import { rowKey, saveRefusal, savePayload } from './milestoneSaveRules'
 
 // Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
@@ -38,11 +40,6 @@ const VERSIONS: Record<GameFlavor, RomVersion[]> = {
 
 export function versionsOf(game: string): RomVersion[] {
   return VERSIONS[game as GameFlavor]
-}
-
-// A new milestone's name may not be a saved one's: the save route upserts by name, so it would replace that milestone.
-export function nameTaken(phases: PhaseInfo[], name: string): boolean {
-  return phases.some((p) => p.name === name.trim())
 }
 
 // The reread after Attach or Detach is applied only to the milestone it was asked for, not to one opened meanwhile.
@@ -146,54 +143,7 @@ export function treeRow(t: TreeOption): { tree: string; kind: string; species: s
 
 const TREE_HINT = "Lists the selected bot's trees from its trainer ID. Nothing is pressed. A pick is saved on the milestone at once, for that bot's game file only."
 
-// The count key the backend uses for a row.
-function rowKey(p: PhasePokemonInfo): string {
-  return p.requireSpecificForm ? p.formCode : `#${p.speciesId}`
-}
-
 const isTimed = (times: PlanTime[]): boolean => times.length === 1 || times.length === 2
-
-// A milestone made from game data, until Save. Changing the preset or the version replaces only the seed, so typed amounts,
-// removals and added rows stay; changing the location starts over.
-export interface Draft {
-  // The seed's location id
-  location: string
-  // Null: both versions
-  version: RomVersion | null
-  preset: GoalPreset
-  // The last seed fetched for location, version and preset
-  seed: SeedRow[]
-  // Amounts typed by hand, by row key
-  edited: Record<string, number>
-  // Hide ticks changed by hand, by row key
-  editedHide: Record<string, boolean>
-  // Keys of seed rows removed by hand
-  removed: string[]
-  // Rows added by hand, drawn after the seed rows
-  added: PhasePokemonInfo[]
-}
-
-// The rows to show and save: the seed rows not removed, at the typed amount and Hide tick if any, then the added rows.
-export function draftRows(draft: Draft): PhasePokemonInfo[] {
-  const seeded = draft.seed
-    .filter((r) => !draft.removed.includes(rowKey(r)))
-    .map((r) => ({
-      name: r.name,
-      speciesId: r.speciesId,
-      amount: draft.edited[rowKey(r)] ?? r.amount,
-      formCode: r.formCode,
-      requireSpecificForm: r.requireSpecificForm,
-      hasFemaleForm: r.hasFemaleForm,
-      hidden: draft.editedHide[rowKey(r)] ?? r.hidden
-    }))
-  return [...seeded, ...draft.added]
-}
-
-export function savePayload(form: PhaseInfo, draft: Draft | null, gameName: string, name: string): PhaseInfo {
-  return draft
-    ? { ...form, gameName, name, location: draft.location, pokemon: draftRows(draft) }
-    : { ...form, gameName, name }
-}
 
 const PRESET_LABELS: Record<GoalPreset, string> = {
   None: 'None (all 0)',
@@ -558,19 +508,13 @@ export function MilestoneEditorTab(): JSX.Element {
   const handleSave = async (): Promise<void> => {
     if (!form) return
     const phaseName = isNewPhase ? newPhaseName.trim() : selectedPhase
-    if (!phaseName) { showFeedback('Milestone name is required', true); return }
-    if (isNewPhase && nameTaken(availablePhases, phaseName)) {
-      showFeedback(`A milestone named "${phaseName}" already exists; choose another name.`, true)
-      return
-    }
-    // An empty milestone is legitimate: with no requirements UpdateMilestoneState treats it as
-    // already satisfied, so it never blocks a run. That makes it the catch-all bucket for training,
-    // keeping those encounters out of a real milestone's phase counters.
+    const payload = savePayload(form, draft, selectedGame, phaseName)
+    const refusal = saveRefusal(payload, isNewPhase, availablePhases)
+    if (refusal) { showFeedback(refusal, true); return }
 
     setSaving(true)
     setFeedback(null)
     try {
-      const payload = savePayload(form, draft, selectedGame, phaseName)
       const res = await api.updatePhaseInfo(apiUrl, selectedGame, phaseName, payload)
       if (!res.ok) {
         const text = await res.text()
