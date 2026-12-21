@@ -11,11 +11,12 @@ namespace ShinyBotHunter.Games.Hgss
     {
         private ShinyStarterGameState gameState = new ShinyStarterGameState() { Name = "Blank"};
         private int maxEmulators;
-        private string romDir;
-        private BotFactory botFactory;
-        private RomInfoService romInfoService;
-        private HgssShinyStarterEventFactory shinyStarterEventFactory;
-        private readonly ShinyStarterStateStore store;
+        private readonly TimeSpan stagger;
+        private readonly Func<Task<ShinyStarterGameState>> load;
+        private readonly Func<ShinyStarterGameState, Task> save;
+        private readonly Func<string, string> romHandleFor;
+        private readonly Func<string, int, int, Task> createSave;
+        private readonly Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt;
         private readonly ILogger<MultiShinyHunterEvent> logger;
 
 
@@ -33,14 +34,44 @@ namespace ShinyBotHunter.Games.Hgss
         }
 
         public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
+            : this(
+                appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString()),
+                TimeSpan.FromSeconds(5),
+                store.LoadOrCreateAsync,
+                store.SaveAsync,
+                name => RomHandleFor(romInfoService, name),
+                (romHandle, gameId, placement) =>
+                {
+                    var context = botFactory.BuildGameContext(romHandle, gameId, placement);
+                    using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
+                    IBot bot = botFactory.CreateBot(context);
+                    return new HgssCreateSaveEvent(bot, context, appSettings.Value.ROMBaseDirectory).ExecuteAsync(new GameState { Profile = bot.Profile });
+                },
+                (romHandle, gameId, placement, token) =>
+                {
+                    var context = botFactory.BuildGameContext(romHandle, gameId, placement);
+                    using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
+                    IBot bot = botFactory.CreateBot(context);
+                    return shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS).ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
+                },
+                logger)
         {
-            this.maxEmulators = appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString());
-            this.romDir = appSettings.Value.ROMBaseDirectory;
-            this.romInfoService = romInfoService;
-            this.botFactory = botFactory;
-            this.shinyStarterEventFactory = shinyStarterEventFactory;
+        }
+
+        internal MultiShinyHunterEvent(int maxEmulators, TimeSpan stagger, Func<Task<ShinyStarterGameState>> load,
+            Func<ShinyStarterGameState, Task> save, Func<string, string> romHandleFor,
+            Func<string, int, int, Task> createSave,
+            Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt,
+            ILogger<MultiShinyHunterEvent> logger)
+        {
+            this.maxEmulators = maxEmulators;
+            this.stagger = stagger;
+            this.load = load;
+            this.save = save;
+            this.romHandleFor = romHandleFor;
+            this.createSave = createSave;
+            this.hunt = hunt;
             this.logger = logger;
-            this.store = store;
         }
 
         internal static Task<(IBotEvent Event, GameState State, string Name)> StartHgssStarterHuntAsync(HuntStart start)
@@ -57,7 +88,7 @@ namespace ShinyBotHunter.Games.Hgss
         }
 
         // Asks what the ROMs are, not a filename: a renamed ROM works, and a missing one fails here by name.
-        private string RomHandleFor(string gameName)
+        private static string RomHandleFor(RomInfoService romInfoService, string gameName)
         {
             var rom = romInfoService.FindByGame(gameName).FirstOrDefault();
             if (rom is null)
@@ -71,7 +102,7 @@ namespace ShinyBotHunter.Games.Hgss
         public async override Task<List<StarterPokemonData>> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
             logger.LogInformation("Load state");
-            gameState = await store.LoadOrCreateAsync();
+            gameState = await load();
 
             while (gameState.State != ShinyStarterStates.Finished && !cancellationToken.IsCancellationRequested)
             {
@@ -96,32 +127,22 @@ namespace ShinyBotHunter.Games.Hgss
             List<Task> tasks = new List<Task>();
             for(int i = 0; i < maxEmulators; i++)
             {
-                var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
-                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
-                IBot bot = botFactory.CreateBot(context);
-                HgssCreateSaveEvent createSave = new HgssCreateSaveEvent(bot, context, romDir);
-                tasks.Add(createSave.ExecuteAsync(new GameState { Profile = bot.Profile }));
-                await Task.Delay(5000);
+                tasks.Add(createSave(romHandleFor("Pokemon HeartGold"), i + 1, i));
+                await Task.Delay(stagger);
             }
             await Task.WhenAll(tasks);
             gameState.State = ShinyStarterStates.HuntFirstShiny;
-            await store.SaveAsync(gameState);
+            await save(gameState);
         }
 
         private async Task HuntFirstShiny(CancellationToken cancellationToken)
         {
             CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             List<Task<PokemonData?>> tasks = new List<Task<PokemonData?>>();
-            List<IBot> bots = new List<IBot>();
             for (int i = 0; i < maxEmulators; i++)
             {
-                var context = botFactory.BuildGameContext(RomHandleFor("Pokemon HeartGold"), i + 1, i);
-                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
-                IBot bot = botFactory.CreateBot(context);
-                bots.Add(bot);
-                HgssShinyStarterEvent hgssShinyStarter = shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS);
-                tasks.Add(hgssShinyStarter.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, cancellationTokenSource.Token));
-                await Task.Delay(5000);
+                tasks.Add(hunt(romHandleFor("Pokemon HeartGold"), i + 1, i, cancellationTokenSource.Token));
+                await Task.Delay(stagger);
             }
             var task = await Task.WhenAny(tasks);
             try
@@ -129,9 +150,9 @@ namespace ShinyBotHunter.Games.Hgss
                 var pokemonData = await task;
                 if (pokemonData is not null)
                 {
-                    gameState.PokemonData.Add(new StarterPokemonData() { PokemonData = pokemonData, Game = RomHandleFor("Pokemon HeartGold"), GameId = (tasks.IndexOf(task) + 1).ToString() });
+                    gameState.PokemonData.Add(new StarterPokemonData() { PokemonData = pokemonData, Game = romHandleFor("Pokemon HeartGold"), GameId = (tasks.IndexOf(task) + 1).ToString() });
                     gameState.State = ShinyStarterStates.HuntRestOfShinies;
-                    await store.SaveAsync(gameState);
+                    await save(gameState);
                     await cancellationTokenSource.CancelAsync();
                     await Task.WhenAll(tasks);
                 }
@@ -180,7 +201,7 @@ namespace ShinyBotHunter.Games.Hgss
                 int placement = i;
                 gameState.Placements.Add(gameId, placement);
                 Place(() => ResumeHuntTask(gameId, placement, channel, cancellationTokenSource.Token));
-                await Task.Delay(5000);
+                await Task.Delay(stagger);
             }
             int lastGameId = gameState.GameIds.OrderBy(x => x.Key).Select(x => x.Key).LastOrDefault(0);
             int lastPlacement = gameIdsReady.Count() - 1;
@@ -196,9 +217,9 @@ namespace ShinyBotHunter.Games.Hgss
                     {
                         gameState.Placements.Add(gameId, placement);
                         gameState.GameIds.Add(gameId, false);
-                        await store.SaveAsync(gameState);
+                        await save(gameState);
                     }
-                    await Task.Delay(5000);
+                    await Task.Delay(stagger);
                 }
             }
             bool complete = false;
@@ -207,14 +228,14 @@ namespace ShinyBotHunter.Games.Hgss
                 gameState.PokemonData.Add(item);
                 int finishedGameId = Int32.Parse(item.GameId);
                 gameState.GameIds[finishedGameId] = true;
-                await store.SaveAsync(gameState);
+                await save(gameState);
                 if (IsComplete())
                 {
                     if (!complete)
                     {
                         complete = true;
                         gameState.State = ShinyStarterStates.Finished;
-                        await store.SaveAsync(gameState);
+                        await save(gameState);
                         await StopAsync();
                     }
                 }else
@@ -234,7 +255,7 @@ namespace ShinyBotHunter.Games.Hgss
                         {
                             gameState.Placements.Add(gameId, placement);
                             gameState.GameIds.Add(gameId, false);
-                            await store.SaveAsync(gameState);
+                            await save(gameState);
                         }
                     }
                 }
@@ -267,14 +288,10 @@ namespace ShinyBotHunter.Games.Hgss
         {
             return Task.Run(async () =>
             {
-                var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
-                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
-                IBot bot = botFactory.CreateBot(context);
-                var e = shinyStarterEventFactory.CreateEvent(bot, context.GameFlavor);
-                var pokemonData = await e.ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
+                var pokemonData = await hunt(romHandleFor("Pokemon SoulSilver"), gameId, placement, token);
                 if (pokemonData is not null)
                 {
-                    await channel.Writer.WriteAsync(new StarterPokemonData() { Game = RomHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
+                    await channel.Writer.WriteAsync(new StarterPokemonData() { Game = romHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
                 }
             });
         }
@@ -282,17 +299,11 @@ namespace ShinyBotHunter.Games.Hgss
         private Task CreateAndHuntTask(int gameId, int placement, Channel<StarterPokemonData> channel, CancellationToken token)
         {
             return Task.Run(async () => {
-                var context = botFactory.BuildGameContext(RomHandleFor("Pokemon SoulSilver"), gameId, placement);
-                using var emulatorScope = logger.BeginScope("{emulator}", context.GameName);
-                IBot createBot = botFactory.CreateBot(context);
-                HgssCreateSaveEvent saveEvent = new HgssCreateSaveEvent(createBot, context, romDir);
-                await saveEvent.ExecuteAsync(new GameState { Profile = createBot.Profile });
-                IBot shinyBot = botFactory.CreateBot(context);
-                HgssShinyStarterEvent shinyEvent = shinyStarterEventFactory.CreateEvent(shinyBot, GameFlavor.HGSS);
-                var pokemonData = await shinyEvent.ExecuteWithResultAsync(new GameState { Profile = shinyBot.Profile }, token);
+                await createSave(romHandleFor("Pokemon SoulSilver"), gameId, placement);
+                var pokemonData = await hunt(romHandleFor("Pokemon SoulSilver"), gameId, placement, token);
                 if (pokemonData is not null)
                 {
-                    await channel.Writer.WriteAsync(new StarterPokemonData() { Game = RomHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
+                    await channel.Writer.WriteAsync(new StarterPokemonData() { Game = romHandleFor("Pokemon SoulSilver"), GameId = gameId.ToString(), PokemonData = pokemonData });
                 }
             });
         }
