@@ -73,9 +73,12 @@ try {
 finally {
     # ffmpeg has already ended by itself when the window closed.
     if (-not $ff.HasExited) { $ff.StandardInput.Write("q") }
-    $ff.WaitForExit()
+    # gfxcapture sees the q only at the window's next frame or its close, and a minimised or hung window sends neither.
+    $killed = -not $ff.WaitForExit(10000)
+    if ($killed) { $ff.Kill(); $ff.WaitForExit() }
     $log = $stderr.Result
     $log | Out-File -FilePath "$OutFile.log" -Append -Encoding utf8
+    if ($killed) { "ffmpeg killed 10 s after the stop: the window drew nothing after it, so the video does not play" | Out-File -FilePath "$OutFile.log" -Append -Encoding utf8 }
     # The first and last frames' wall times (UTC), for compose-run-video.ps1: ffmpeg opens the output at the first frame.
     $opened = [regex]::Match($log, "(?m)^(\S+ \S+) Output #0")
     $counted = [regex]::Match($log, "(?m)^\S+ \S+ frame=\s*(\d+)")
