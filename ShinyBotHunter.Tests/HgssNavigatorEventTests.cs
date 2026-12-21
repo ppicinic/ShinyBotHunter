@@ -451,7 +451,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task WaitForGatehouse(HgssOverworldReader overworld, List<string> presses)
-            => HgssNavigatorEvent.WaitForWarpAsync(new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = overworld, Pressed = presses.Add }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssSegmentWalk.WaitForWarpAsync(new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = overworld, Pressed = presses.Add }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task DoorWaitNamesTheNextNodesMap()
@@ -480,7 +480,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
             Stopwatch elapsed = Stopwatch.StartNew();
 
-            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot? end = await HgssSegmentWalk.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(end);
             Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");
@@ -1053,7 +1053,7 @@ namespace ShinyBotHunter.Tests
         private const uint EncounterTask = 0x020551B9;
 
         private static Task<GameSnapshot> WaitSettled(IGameStateReader reader, Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> stepEnd)
-            => HgssNavigatorEvent.WaitForSegmentSettledAsync(reader, new HgssSession(new FakeBot(Task.CompletedTask) { ChainBlocks = stepEnd }), Stale,
+            => HgssSegmentWalk.WaitForSegmentSettledAsync(reader, new HgssSession(new FakeBot(Task.CompletedTask) { ChainBlocks = stepEnd }), Stale,
                 NullLogger.Instance, CancellationToken.None);
 
         [Theory]

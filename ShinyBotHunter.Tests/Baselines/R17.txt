@@ -77,7 +77,7 @@ HgssHeadbuttEncounterEvent.cs 10
 HgssHeadbuttEncounterEventTests.cs 6
 HgssMilestoneDataTests.cs 7
 HgssMilestoneProcessor.cs 10
-HgssNavigatorEvent.cs 31
+HgssNavigatorEvent.cs 23
 HgssNavigatorEventTests.cs 26
 HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12
@@ -89,6 +89,7 @@ HgssPrimoEggEvent.cs 23
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3
 HgssRates.cs 12
+HgssSegmentWalk.cs 8
 HgssStaticEncounterEvent.cs 30
 HgssStaticEncounterEventTests.cs 41
 HgssStaticStart.cs 11
