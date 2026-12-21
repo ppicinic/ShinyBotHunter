@@ -450,7 +450,7 @@ namespace ShinyBotHunter.Tests
 
             var alert = Assert.Single(fake.Alerts);
             Assert.Same(saved, alert.Pokemon);
-            Assert.Equal("found and saved on " + HG + "2", alert.Verb);
+            Assert.Equal(HG + "2", alert.Copy);
             Assert.Equal(0, alert.SavesBefore);
             Assert.Equal(ShinyStarterStates.HuntRestOfShinies, fake.Saves[0].State);
             Assert.Equal([(HG, "2", 155)], fake.Saves[0].Found);
@@ -478,7 +478,7 @@ namespace ShinyBotHunter.Tests
 
             var alert = Assert.Single(fake.Alerts);
             Assert.Same(saved, alert.Pokemon);
-            Assert.Equal("found and saved on " + SS + "1", alert.Verb);
+            Assert.Equal(SS + "1", alert.Copy);
             Assert.Equal(0, alert.SavesBefore);
             Assert.True(fake.Saves[0].GameIds[1]);
             Assert.Equal([(SS, "1", 158)], fake.Saves[0].Found);
@@ -503,7 +503,7 @@ namespace ShinyBotHunter.Tests
             var thrown = await Assert.ThrowsAsync<IOException>(() => run.WaitAsync(HangGuard));
 
             Assert.Same(fails, thrown);
-            Assert.Equal(["found and saved on " + SS + "1"], fake.Alerts.Select(a => a.Verb));
+            Assert.Equal([SS + "1"], fake.Alerts.Select(a => a.Copy));
             Assert.Empty(fake.Saves);
         }
 
@@ -562,7 +562,7 @@ namespace ShinyBotHunter.Tests
             string sentence = Assert.Single(fake.Stops);
             Assert.Contains(error.Message, sentence);
             Assert.Equal(shiny, sentence.Contains("Totodile (PID 1234ABCD)"));
-            Assert.Equal(shiny ? [(158, "found on " + SS + "1, not saved: its window is left open")] : [], fake.Alerts.Select(a => (a.Species, a.Verb)));
+            Assert.Equal(shiny ? [(158, SS + "1")] : [], fake.Alerts.Select(a => (a.Species, a.Copy)));
             Assert.All(fake.Saves, s => Assert.Empty(s.Found));
             Assert.Equal([(SS, 1, 0), (SS, 2, 1)], fake.Hunts.Order());
         }
@@ -585,7 +585,7 @@ namespace ShinyBotHunter.Tests
             fake.For(HG, 1).Result.SetResult(Cyndaquil);
             await fake.For(HG, 2).SawCancel.Task.WaitAsync(HangGuard);
 
-            Assert.Equal([(155, "found on " + HG + "1, not saved: waiting for Resume")], fake.Alerts.Select(a => (a.Species, a.Verb)));
+            Assert.Equal([(155, HG + "1")], fake.Alerts.Select(a => (a.Species, a.Copy)));
             string sentence = Assert.Single(fake.Stops);
             Assert.Contains("The save did not complete.", sentence);
             Assert.Contains("press Resume", sentence);
@@ -925,7 +925,7 @@ namespace ShinyBotHunter.Tests
             private readonly List<(string Kind, string Handle, int GameId, int Position)> calls = [];
             private readonly List<Saved> saves = [];
             private readonly List<(Func<Saved, bool> Match, TaskCompletionSource Seen)> saveWaits = [];
-            private readonly List<(int Species, PokemonData Pokemon, string Verb, int SavesBefore)> alerts = [];
+            private readonly List<(int Species, PokemonData Pokemon, string Copy, int SavesBefore)> alerts = [];
             private readonly List<string> stops = [];
             private int refreshes;
 
@@ -955,7 +955,7 @@ namespace ShinyBotHunter.Tests
                 get { lock (sync) { return [.. saves]; } }
             }
 
-            public List<(int Species, PokemonData Pokemon, string Verb, int SavesBefore)> Alerts
+            public List<(int Species, PokemonData Pokemon, string Copy, int SavesBefore)> Alerts
             {
                 get { lock (sync) { return [.. alerts]; } }
             }
@@ -965,11 +965,11 @@ namespace ShinyBotHunter.Tests
                 get { lock (sync) { return [.. stops]; } }
             }
 
-            public Task Alert(PersistPokemonData found, string verb)
+            public Task Alert(PersistPokemonData found)
             {
                 lock (sync)
                 {
-                    alerts.Add((found.PokemonData.Species, found.PokemonData, verb, saves.Count));
+                    alerts.Add((found.PokemonData.Species, found.PokemonData, found.GameFileName, saves.Count));
                 }
                 return Task.CompletedTask;
             }

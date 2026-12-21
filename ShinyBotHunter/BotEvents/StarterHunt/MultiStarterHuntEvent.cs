@@ -27,7 +27,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
         private readonly Func<GameFlavor, string, PendingShiny, Task> addPending;
         private readonly Func<GameFlavor, string, Task> retire;
         private readonly Func<GameFlavor, string, CompletedFind, Task> markCompleted;
-        private readonly Func<PersistPokemonData, string, Task> alert;
+        private readonly Func<PersistPokemonData, Task> alert;
         private readonly Func<string, Task> notifyStop;
         private readonly ILogger<MultiStarterHuntEvent> logger;
 
@@ -80,7 +80,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             Func<GameFlavor, string, Task<StarterHuntGameState>> load, Func<StarterHuntGameState, Task> save,
             Func<GameFlavor, Task<IReadOnlyList<string>>> retiredCopies, Func<GameFlavor, string, PendingShiny, Task> addPending,
             Func<GameFlavor, string, Task> retire, Func<GameFlavor, string, CompletedFind, Task> markCompleted,
-            Func<PersistPokemonData, string, Task> alert, Func<string, Task> notifyStop, ILogger<MultiStarterHuntEvent> logger)
+            Func<PersistPokemonData, Task> alert, Func<string, Task> notifyStop, ILogger<MultiStarterHuntEvent> logger)
         {
             this.queue = queue;
             this.emulatorsPerWave = emulatorsPerWave;
@@ -278,11 +278,11 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
         }
 
         // A failed alert is logged and the shiny stays parked.
-        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, string, Task> alert, ILogger logger)
+        internal static async Task AlertParkedAsync(PersistPokemonData shiny, string copyHandle, Func<PersistPokemonData, Task> alert, ILogger logger)
         {
             try
             {
-                await alert(shiny, $"found on {copyHandle}, waiting for its battle and Resume");
+                await alert(new PersistPokemonData { PokemonData = shiny.PokemonData, Game = shiny.Game, Phase = shiny.Phase, GameFileName = copyHandle });
             }
             catch (ChannelClosedException ex)
             {

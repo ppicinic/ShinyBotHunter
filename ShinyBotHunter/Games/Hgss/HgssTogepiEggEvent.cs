@@ -132,7 +132,7 @@ namespace ShinyBotHunter.Games.Hgss
                         // Read by the Resume task, which starts only after this teardown, under the slot gate. No lock.
                         gameState.TargetPokemon = persistPokemon;
                         logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", hatched.Name);
-                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
+                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon);
                         if (await SaveShinyAsync(gameState) is not null)
                         {
                             return null;

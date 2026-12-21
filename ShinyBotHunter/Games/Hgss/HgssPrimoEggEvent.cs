@@ -116,7 +116,7 @@ namespace ShinyBotHunter.Games.Hgss
                         // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         gameState.TargetPokemon = persistPokemon;
                         logger.LogInformation("[PrimoEgg] Shiny {Name}. Saving.", hatched.Name);
-                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
+                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon);
                         if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
                             HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is not null)
                         {

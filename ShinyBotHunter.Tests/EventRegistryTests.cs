@@ -269,7 +269,7 @@ namespace ShinyBotHunter.Tests
             StarterFind parked = new(new PersistPokemonData { PokemonData = new() { Species = 155 }, Phase = progress.Name, GameFileName = "Pokemon HeartGold1" },
                 "The save did not complete.", () => Task.FromResult<string?>(null));
             MultiShinyHunterEvent hunter = new(1, TimeSpan.Zero, () => Task.FromResult(progress), _ => Task.CompletedTask, name => name, (_, _, _) => Task.CompletedTask,
-                (_, _, _, _) => Task.FromResult<StarterFind?>(parked), (_, _) => Task.CompletedTask, _ => Task.CompletedTask, NullLogger<MultiShinyHunterEvent>.Instance);
+                (_, _, _, _) => Task.FromResult<StarterFind?>(parked), _ => Task.CompletedTask, _ => Task.CompletedTask, NullLogger<MultiShinyHunterEvent>.Instance);
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var provider = new ServiceCollection().AddSingleton(new GameProfiles(hgss)).AddSingleton(hunter).BuildServiceProvider();
             PushedHub hub = new();
