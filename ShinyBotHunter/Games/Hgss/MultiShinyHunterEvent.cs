@@ -59,7 +59,7 @@ namespace ShinyBotHunter.Games.Hgss
                     StarterFind? find = await shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS).ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
                     if (find is { Stop: { } stop })
                     {
-                        throw new InvalidOperationException(stop);
+                        throw new StarterLeftOpenException(stop, find.Shiny.PokemonData);
                     }
                     return find?.Shiny.PokemonData;
                 },
@@ -307,6 +307,15 @@ namespace ShinyBotHunter.Games.Hgss
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
             {
                 logger.LogError(ex, "[ShinyStarter] {Copy} stopped with an error.", copy);
+                if (ex is StarterLeftOpenException { Shiny: var shiny })
+                {
+                    await SendAsync(() => notifyStop($"{copy} stopped and its window is left open: {ex.Message}" + (shiny is null ? ""
+                        : $" A shiny {shiny.Name} (PID {shiny.PID:X8}) is in that game, not saved: take and save it by hand, then close the window.")), copy);
+                    if (shiny is not null)
+                    {
+                        await AlertAsync(shiny, copy, $"found on {copy}, not saved: its window is left open");
+                    }
+                }
                 return (null, ex);
             }
         }

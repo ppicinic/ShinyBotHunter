@@ -393,6 +393,38 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([(SS, "1", 158)], before.Found);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task LeftOpen_StopSentenceNamesAnyShiny_AlertOnlyForAShiny(bool shiny)
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false, [3] = false },
+            });
+            using CancellationTokenSource stop = new();
+            PokemonData? totodile = shiny ? new PokemonData { Species = 158, Name = "Totodile", PID = 0x1234ABCD } : null;
+            StarterLeftOpenException error = new("Pokemon SoulSilver1: SelectStarterFull did not end on the starter screen.", totodile);
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetException(error);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            string sentence = Assert.Single(fake.Stops);
+            Assert.Contains(error.Message, sentence);
+            Assert.Equal(shiny, sentence.Contains("Totodile (PID 1234ABCD)"));
+            Assert.Equal(shiny ? [(158, "found on " + SS + "1, not saved: its window is left open")] : [], fake.Alerts.Select(a => (a.Species, a.Verb)));
+            Assert.All(fake.Saves, s => Assert.Empty(s.Found));
+            Assert.Equal([(SS, 1, 0), (SS, 2, 1)], fake.Hunts.Order());
+        }
+
         private enum OnCancel { Throw, ReturnNull, Hold }
 
         private sealed class Placement

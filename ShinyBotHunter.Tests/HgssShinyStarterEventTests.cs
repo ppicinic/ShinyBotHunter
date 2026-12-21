@@ -234,7 +234,7 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(1)) { Openings = new([Opening.Drawing]) };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
+            var ex = await Assert.ThrowsAsync<StarterLeftOpenException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
 
             Assert.Contains($"exec 0x{Table.ChooseStarterMain:X8}, proc_state 0, cursor 0", ex.Message);
             Assert.Contains("The emulator is left open", ex.Message);
@@ -318,9 +318,10 @@ namespace ShinyBotHunter.Tests
         {
             Game game = new(ShinyAt(2)) { CursorAtInput = 0 };
 
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
+            var ex = await Assert.ThrowsAsync<StarterLeftOpenException>(() => game.Event().RunAsync(Long, Short, Long, CancellationToken.None));
 
             Assert.Contains("cursor 0", ex.Message);
+            Assert.Equal((ushort)158, ex.Shiny?.Species);
             Assert.Equal(["SelectStarterFull"], game.Presses);
             Assert.False(game.Bot.Disposed);
         }
