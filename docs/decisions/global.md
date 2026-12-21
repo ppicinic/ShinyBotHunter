@@ -406,3 +406,19 @@ A throw would close or reject a Pokémon that is found and not yet recorded:
 - CA1031 is held at 9 in `Scripts/warning-baseline.json`, and `.editorconfig` sets it back to `warning` only for the six files above.
 - Narrowed or deleted: `Bot.DisposeAsync` catches only `InvalidOperationException` from the launcher and no longer wraps the two client disposes; the launcher's kill catches `Win32Exception` and `AggregateException`; `BizHawkClientBase.DisposeAsync` no longer wraps `Disconnect`, which is deleted; `AdminService.FollowHuntAsync` catches only `IOException` and `UnauthorizedAccessException` from the subscriptions file; the push in `PokemonPersistenceService.ReleaseHeldPhasesAsync` is not caught.
 - Phase 2's reason "a dashboard push never fails a hunt" is withdrawn: a throw other than a file error in `FollowHuntAsync` now fails the Run or Resume request, or faults the hunt at a step change, with no Pokémon in play.
+
+## One shiny alert title; nothing on Discord for a shiny reset past
+
+Status: Accepted
+Date: 2026-12-21 (owner)
+
+### Context
+The shiny alert's title differed by hunt: `encountered!`, `hatched!` and `received!`, and the starter hunts added what came next: `found on <copy>, waiting for its battle and Resume!` on the Diamond, Pearl, Platinum, Ruby and Sapphire starter hunt, and `found and saved on <copy>`, `not saved: waiting for Resume` or `not saved: its window is left open` on the HeartGold and SoulSilver one. A starter hunt with RequireFemale also posted its `!!!` line to Discord when it reset past a legal shiny that was not female (#834). The owner: "Dont ping for a skipped shiny. And keep the shiny ping consistent. Idk why it says waiting for its battle and resume". Asked what every shiny alert's title should be, he chose "`Shiny X found on <copy>!`"; asked what Discord should get when the starter hunt resets past a shiny under RequireFemale, "Nothing".
+
+### Decision
+Every shiny alert is titled `:sparkles: Shiny <name> found on <copy>! :sparkles:`, where `<copy>` is the game file the find is recorded under, and for a starter hunt the emulator's save copy (#1299). A shiny reset past under RequireFemale sends nothing to Discord; its `!!!` line stays in the backend's log. That shiny is not kept, so [Every hunt that finds a shiny alerts on Discord](#every-hunt-that-finds-a-shiny-alerts-on-discord) does not reach it, and that decision is unchanged.
+
+### Consequences
+- The title never says what to do next. The HeartGold and SoulSilver starter hunt's stop messages for a shiny that waits for Resume or is left on screen are unchanged.
+- On the Diamond, Pearl, Platinum, Ruby and Sapphire starter hunt the shiny alert is the only Discord message at a park; no stop sentence is sent there. The alert is how that hunt says on Discord that it parks on a shiny. The instruction (play out the battle, then press Resume) is in the backend's log, and the card shows Waiting with Resume.
+- A QA scenario that checks a shiny alert waits for that exact title.

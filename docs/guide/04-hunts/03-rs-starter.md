@@ -55,7 +55,7 @@ Always pick your own ROM. Do not pick a copy (your ROM's name with a number the 
    If a check fails, the bot reads how many Pokémon are in the party. Only when it reads 0 (no ball taken yet, so nothing can be lost) does it soft-reset and start step 3 again, at most 3 times. After the continue, any other count, or a count it cannot read, stops that emulator. After the ball, any other count, or none, goes on to the battle and the read as usual, because the starter may already be a shiny.
 4. It reads the starter and records it as an encounter.
 5. Not shiny: it soft-resets and goes back to step 3.
-6. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded. If the shiny passes the legality check, the `!!!` line also goes to [Discord](../05-discord.md), with the role mention.
+6. Shiny, but **RequireFemale** is ticked and it is not female: it resets past it. The encounter is already recorded. Nothing is sent to Discord; the `!!!` line is in the backend's window.
 7. Shiny, but it fails the legality check (a Pokémon no real game could produce): it resets past it. The encounter is recorded, but not counted as a shiny.
 8. Otherwise it parks: the emulator stays paused in the battle, waiting for you. A shiny alert goes to [Discord](../05-discord.md), naming the starter and the copy.
 

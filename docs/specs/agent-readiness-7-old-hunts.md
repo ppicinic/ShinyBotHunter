@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 7: Old Hunts, Open Bugs and Large Files
 
 Status: In progress on feature/agent-readiness-7-old-hunts (epic #1228). Go-ahead from the owner 2026-12-20
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md), [Checked presses](agent-readiness-3b-presses.md), [Game session spec](game-session.md) (the "stable macro" list), [Press readings](../research/press-readings.md)
 
 ## Summary
@@ -101,3 +101,4 @@ None yet.
 - 2026-12-20: #1252 added: the backend stores a milestone before validating it (found at #1238's plan review); item 12 split into #1238 and #1251.
 - 2026-12-21: item 14 step 4 moves only BuildHealTileNode and HealAtPokemonCenterAsync; GoToPokemonCenterAsync stays on the navigator because it calls the navigator's own loop (#1243 plan review). Moved code in items 12 to 14 follows the Phase 4 baseline rules (agent-readiness-4-layout.md, keys re-keyed by hand, sums unchanged).
 - 2026-12-21: item 7: the QA driver's wire JSON stays untyped under an exported \`Json\` type (typing it reaches about 47 spec files; not in this phase); every lint rule is an error with no exemption (#1239 plan review).
+- 2026-12-21: item 9: every shiny alert is titled `Shiny <name> found on <copy>!`, and a shiny reset past under RequireFemale sends nothing to Discord (owner; #1299, the decision [One shiny alert title; nothing on Discord for a shiny reset past](../decisions/global.md#one-shiny-alert-title-nothing-on-discord-for-a-shiny-reset-past)).

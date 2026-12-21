@@ -82,7 +82,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     const runB = await startHunt(admin)
     await armFreeze(`${HG}1`, hg.seed, runB.from, n)
     const hgShiny = await shinyRead(`${HG}1`, hg.pid, runB.from)
-    await expect.poll(async () => (await alertTitles(runB.at, `Shiny ${hgShiny.name} found and saved on ${HG}1!`)).length,
+    await expect.poll(async () => (await alertTitles(runB.at, `Shiny ${hgShiny.name} found on ${HG}1!`)).length,
       { message: 'one found-and-saved alert for HeartGold', timeout: 3 * MINUTE, intervals: [5000] }).toBe(1)
     expect(messagesSince(runB.from, 'and left on screen').map((e) => e.Message), 'a stop between the find and the save').toEqual([])
     await until('PhaseStates State 3 with the HeartGold find', 2 * MINUTE, () => (stateCount(`State: 3, PokemonData: { $size: 1, $elemMatch: ` +
@@ -116,7 +116,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     const runC = await startHunt(admin)
     await armFreeze(`${SS}1`, ss.seed, runC.from, n)
     const ssShiny = await shinyRead(`${SS}1`, ss.pid, runC.from)
-    await expect.poll(async () => (await alertTitles(runC.at, `Shiny ${ssShiny.name} found and saved on ${SS}1!`)).length,
+    await expect.poll(async () => (await alertTitles(runC.at, `Shiny ${ssShiny.name} found on ${SS}1!`)).length,
       { message: 'one found-and-saved alert for SoulSilver', timeout: 3 * MINUTE, intervals: [5000] }).toBe(1)
     await until('PhaseStates with both finds and copy 1 retired', 2 * MINUTE, () => (stateCount(`State: 3, PokemonData: { $size: 2 }, ` +
       `'PokemonData.1.PokemonData.PID': ${ss.pid}, 'PokemonData.1.GameId': '1', 'PokemonData.1.Game': '${SS}', GameIds: { $elemMatch: { k: 1, v: true } }`) === 1 ? true : null), [2000])

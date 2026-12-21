@@ -4,7 +4,7 @@
 // marked made; the entry is Spike / Boy / Barry under `QA <flavor> <starter>`, recording name `<handle>`, with its fixed
 // card. The first attempt is rewritten to a Method 1 shiny once it is in the party (forceShiny; male for `pt-male`).
 // `pt`, `dp`: the shiny's legality line, the park instruction, the park and the wave's stop; one Discord alert since the
-// Start, its title naming the starter, the copy and Resume (#834); Waiting, and the card offers
+// Start, its title `Shiny <starter> found on <copy>!`; Waiting, and the card offers
 // Resume with Run. Run at the battle menu is refused with FR-18's sentence on the card: the bot logs Resuming and the
 // refusal, the hunt stays Waiting, the copy is not retired and the shiny stays pending. The scenario then plays the battle
 // and the scene (playBattleAndScene) and presses Run again: the save counters rise (the bot's line, then the file read by
@@ -12,8 +12,8 @@
 // closed; the copy retired, the starter completed under the milestone with the PID and no pending shiny, one new
 // CaughtPokemon with the PID, a record with the PID in the file, and one shiny row.
 // `pt-male`: the shiny's legality line, then the !!! line with its PID, the next attempt's times and legality lines (not
-// shiny), the card's Chimchar row reading 1 missed, and two rows, the first the shiny; on Discord since the Start, one
-// message with the !!! text and the PID and no shiny alert (#834). The Discord reads use the user-secret token, never logged.
+// shiny), the card's Chimchar row reading 1 missed, and two rows, the first the shiny; on Discord since the Start, no
+// message with the !!! text and no shiny alert. The Discord reads use the user-secret token, never logged.
 // Resume's GameState: BotService.ResumeAsync passes a new GameState with the RS profile, but MultiStarterHuntEvent reads only
 // its state stack and resumes the parked hunt with that hunt's own GameState and steps (the DPPt profile), so nothing here
 // depends on the RS profile.
@@ -81,10 +81,10 @@ async function parkAndResume(card: Locator, pages: Record<string, Page>, milesto
   expect(PARK_LINE.exec((await waitHunt(PARK_LINE, 1, MINUTE, from)).line)!.slice(1, 3), 'the park instruction').toEqual([G.starter, G.handle])
   expect(PARKED.exec((await waitHunt(PARKED, 1, MINUTE, from)).line)!.slice(1, 5), 'the park').toEqual([G.starter, COPY, '0', '1'])
   expect(STOPPING.exec((await waitHunt(STOPPING, 1, MINUTE, from)).line)![1], 'the wave stop').toBe(G.starter)
-  // #834: one Discord alert for the parked shiny, naming the copy and what it waits for.
+  // One Discord alert for the parked shiny, its title naming the starter and the copy.
   await expect.poll(async () => (await discordTitles(at, `Shiny ${G.starter}`)).length, { message: `one Discord alert for the shiny ${G.starter}`, timeout: MINUTE, intervals: [5000] }).toBe(1)
   const [alert] = await discordTitles(at, `Shiny ${G.starter}`)
-  expect([alert.includes(COPY), alert.includes('Resume')], `the alert names ${COPY} and Resume: ${alert}`).toEqual([true, true])
+  expect(alert, 'the alert\'s title').toContain(`Shiny ${G.starter} found on ${COPY}!`)
   await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is not Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
   const run = card.getByRole('button', { name: 'Run', exact: true })
   await expect(card, 'the card does not offer Resume').toContainText('Resume', { timeout: MINUTE })
@@ -209,10 +209,8 @@ test(`${TITLE}: a forced shiny ${G.starter} on ${COPY}`, async () => {
       const times = parseTimes(log.filter((l) => TIMES.test(l))[1])
       expect([times.copy, times.starter, next.rec, next.name, next.shiny], 'the next attempt').toEqual([COPY, G.starter, G.handle, G.starter, false])
       expect(log.filter((l) => PARK_LINE.test(l) || PARKED.test(l)), 'a park').toEqual([])
-      // #834: the !!! text on Discord, once, and no shiny alert.
-      await expect.poll(async () => (await discordMessages(at, `SHINY ${G.starter} PID ${forced.newPid}`)).length, { message: 'one Discord message with the !!! text', timeout: MINUTE, intervals: [5000] }).toBe(1)
-      const [told] = await discordMessages(at, `SHINY ${G.starter} PID ${forced.newPid}`)
-      expect(told, 'the Discord message').toContain('not female')
+      // Nothing on Discord: neither the !!! text nor a shiny alert.
+      expect(await discordMessages(at, `SHINY ${G.starter} PID ${forced.newPid}`), 'a Discord message with the !!! text').toEqual([])
       expect(await discordTitles(at, `Shiny ${G.starter}`), 'a Discord shiny alert').toEqual([])
       await expect.poll(() => missedOnCard(cardPage), { message: `the card's ${G.starter} row: ${missedBefore + 1} missed`, timeout: MINUTE, intervals: [1000] }).toBe(missedBefore + 1)
       await shotAll('01-missed', pages)

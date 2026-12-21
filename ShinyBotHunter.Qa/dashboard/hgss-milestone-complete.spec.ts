@@ -67,7 +67,7 @@ async function fleeWhileParked(): Promise<void> {
 async function discordAlert(name: string, sinceIso: string): Promise<string> {
   const messages = (await discordGet(`channels/${settings().channel}/messages?limit=10`)) as { timestamp: string; embeds?: { title?: string }[] }[]
   return messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso)).flatMap((m) => m.embeds ?? []).map((e) => e.title ?? '')
-    .find((t) => t.includes(`Shiny ${name} encountered`)) ?? 'none'
+    .find((t) => t.includes(`Shiny ${name} found on ${HANDLE}!`)) ?? 'none'
 }
 
 test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the milestone emptied, Resume tells once and completes`, async () => {
@@ -135,7 +135,7 @@ test(`HGSS milestone complete (${VARIANT}): a wanted shiny parks the hunt, the m
     if (backendLog().some((l) => /Discord client ready\. Logged in as /.test(l))) {
       const title = await discordAlert(foe[1], armAt)
       step(`Discord alert: ${title}`)
-      expect(title, 'no shiny alert in the channel').toContain(`Shiny ${foe[1]} encountered`)
+      expect(title, 'no shiny alert in the channel').toContain(`Shiny ${foe[1]} found on ${HANDLE}!`)
     } else {
       step('Discord not logged in: the alert is the attachment line alone')
     }
