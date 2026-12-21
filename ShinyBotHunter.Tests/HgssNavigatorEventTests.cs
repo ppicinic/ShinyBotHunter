@@ -786,6 +786,86 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
 
+        [Fact]
+        public async Task SignAtTheSegmentsEndIsClosedPenalisedAndPassed()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            List<string> presses = [];
+            string? last = null;
+            int sends = 0;
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask, hgss)
+            {
+                State = new FuncReader(() => last is null || last == B || sends > 4 ? Free : Script(SignWait, 9)),
+                Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = Settled,
+                MacroDone = () => sends <= 3 && bot.Macros.Count < sends ? new TaskCompletionSource().Task : Task.CompletedTask,
+                Pressed = macro =>
+                {
+                    presses.Add(macro);
+                    last = macro;
+                    if (!macro.StartsWith("M."))
+                        return;
+                    sends++;
+                    if (sends == 4)
+                        MoveTo(memory, 474, 292);
+                    if (sends == 5)
+                        MoveTo(memory, 471, 292);
+                },
+            };
+            GameState state = Returning(bot, (474, 294), (474, 292), (471, 292));
+            RecordingLogger<HgssNavigatorEvent> log = new();
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string first = Segment(bot, 474, 294, 474, 292);
+            Assert.Equal([first, B, first, B, first, B, first, B, Segment(bot, 474, 292, 471, 292)], presses);
+            Assert.Equal(["clear", "clear", "clear"], bot.Macros);
+            Assert.Equal(75, state.TilePenalties[Route32][(474, 294)]);
+            Assert.Equal(25, state.TilePenalties[Route32][(474, 292)]);
+            Assert.DoesNotContain(log.Entries, e => e.Message.Contains("abandoning the route"));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+        }
+
+        [Fact]
+        public async Task FourthSignOnOneSegmentAbandonsTheRoute()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            List<string> presses = [];
+            string? last = null;
+            int sends = 0;
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask, hgss)
+            {
+                State = new FuncReader(() => last is null || last == B ? Free : Script(SignWait, 9)),
+                Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = Settled,
+                MacroDone = () => bot.Macros.Count < sends ? new TaskCompletionSource().Task : Task.CompletedTask,
+                Pressed = macro =>
+                {
+                    presses.Add(macro);
+                    last = macro;
+                    if (macro.StartsWith("M."))
+                        sends++;
+                },
+            };
+            GameState state = Returning(bot, (474, 294), (471, 292));
+            RecordingLogger<HgssNavigatorEvent> log = new();
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string segment = Segment(bot, 474, 294, 471, 292);
+            Assert.Equal([segment, B, segment, B, segment, B, segment, B], presses);
+            Assert.Equal(["clear", "clear", "clear", "clear"], bot.Macros);
+            Assert.Equal(75, state.TilePenalties[Route32][(474, 294)]);
+            Assert.Contains((LogLevel.Warning, "[Navigator] Segment 0 blocked 3 times; abandoning the route."), log.Entries.Select(e => (e.Level, e.Message)));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+        }
+
         private sealed class HpStatusPidParser : IPokemonParser
         {
             public PokemonData? Parse(byte[] raw) => new PokemonData
