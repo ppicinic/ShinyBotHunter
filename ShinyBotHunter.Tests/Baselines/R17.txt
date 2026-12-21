@@ -115,7 +115,7 @@ NewEventArguments.cs 3
 OrchestratorEvent.cs 36
 OrchestratorEventTests.cs 31
 PartyReadOptions.cs 3
-PathfindingService.cs 11
+PathfindingService.cs 8
 PathfindingTests.cs 8
 PhaseInfoService.cs 32
 PhaseMetadataController.cs 6
@@ -175,5 +175,6 @@ StarterHuntStateStore.cs 12
 StarterSaveFiles.cs 14
 StaticEncounterRunTests.cs 11
 SubscriptionsFile.cs 4
+TileSearch.cs 3
 WishmakerJirachiConfig.cs 8
 WishmakerJirachiEvent.cs 26
