@@ -535,20 +535,5 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(["RP:T.B;W.5", "clear"], bot.Macros);
         }
-
-        [Fact]
-        public async Task RunStableMacro_SendsAndWaitsForTheEnd()
-        {
-            TaskCompletionSource ended = new();
-            List<string> pressed = [];
-            FakeBot bot = new(Task.CompletedTask) { Pressed = pressed.Add, MacroDone = () => ended.Task };
-
-            Task run = GameStateWait.RunStableMacroAsync(bot, "T.A;W.30;T.A");
-
-            Assert.Equal(["T.A;W.30;T.A"], pressed);
-            Assert.False(run.IsCompleted);
-            ended.SetResult();
-            await run;
-        }
     }
 }

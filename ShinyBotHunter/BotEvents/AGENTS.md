@@ -4,4 +4,4 @@ Hunts that run on more than one flavor: `WildEncounter/` (the orchestrator, the 
 
 - Shared only. Nothing here names a flavor type (R11 in `DependencyRulesTests`) or reads memory (R20). Ask `bot.State`, `bot.Overworld` or a `GameProfile` delegate; when the answer differs by flavor, add the delegate and fill it in each profile.
 - The only inputs sent here are the two seeks, `GameStateWait.SeekAsync` in `RunEncounterEvent` and `SpinEncounterEvent`; the raw sends are banned (R2) and no file here is allowed one. The starter hunt's presses are in each flavor's `IStarterHuntSteps`.
-- Which operation sends an input, the gate byte, frame waits and the two declared lists are in `ShinyBotHunter/Games/AGENTS.md`, and apply here as there.
+- Which operation sends an input, the gate byte, frame waits and the declared list are in `ShinyBotHunter/Games/AGENTS.md`, and apply here as there.
