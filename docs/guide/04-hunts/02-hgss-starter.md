@@ -57,9 +57,9 @@ The first shiny always comes from HeartGold and the rest from SoulSilver. Every 
 
 This hunt posts to Discord's shiny-alert channel:
 
-- a shiny alert for every shiny it saves, titled `✨ Shiny <name> found and saved on <copy>! ✨`, where `<copy>` is the copy's name: the ROM file's name followed by the copy's number;
-- a message when an emulator stops and leaves its window open: `<copy> stopped and its window is left open:` followed by the reason. If a shiny is in that game, the message adds `A shiny <name> (PID <pid>) is in that game, not saved: take and save it by hand, then close the window.`, and a shiny alert titled `✨ Shiny <name> found on <copy>, not saved: its window is left open! ✨` follows;
-- a shiny alert titled `✨ Shiny <name> found on <copy>, not saved: waiting for Resume! ✨` when a shiny's pick or save does not go through, then `<copy> stopped before the shiny <name> (PID <pid>) was saved:` followed by the reason and `Its window is left open and it is not recorded as caught. If it is not in your party, take it by hand; then stand in the field and press Resume.`;
+- a shiny alert for every shiny it saves, titled `✨ Shiny <name> found on <copy>! ✨`, where `<copy>` is the copy's name: the ROM file's name followed by the copy's number;
+- a message when an emulator stops and leaves its window open: `<copy> stopped and its window is left open:` followed by the reason. If a shiny is in that game, the message adds `A shiny <name> (PID <pid>) is in that game, not saved: take and save it by hand, then close the window.`, and a shiny alert with the same title follows;
+- a shiny alert with the same title when a shiny's pick or save does not go through, then `<copy> stopped before the shiny <name> (PID <pid>) was saved:` followed by the reason and `Its window is left open and it is not recorded as caught. If it is not in your party, take it by hand; then stand in the field and press Resume.`;
 - `<copy>: Resume did not save the shiny <name>:` followed by the reason and `It still waits for Resume.` when a Resume does not save it;
 - `<copy>: the hunt was cancelled with the shiny <name> (PID <pid>) not saved. Its window is left open and it is not recorded as caught: take and save it by hand, then close the window.` when you cancel the hunt while a shiny waits for Resume; the message starts `<copy>: the hunt stopped` instead when the hunt stops with an error then.
 
