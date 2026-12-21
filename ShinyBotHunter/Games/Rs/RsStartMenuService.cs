@@ -1,5 +1,4 @@
 using System.Globalization;
-using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
 
@@ -9,57 +8,11 @@ namespace ShinyBotHunter.Games.Rs
     // entry list, count and cursor, never by a fixed key sequence.
     public class RsStartMenuService
     {
-        // The actions array is fixed-size regardless of how many entries are in use.
-        private const int ActionsLength = 10;
-
         private readonly ILogger<RsStartMenuService> logger;
 
         public RsStartMenuService(ILogger<RsStartMenuService> logger)
         {
             this.logger = logger;
-        }
-
-        public record MenuState(int CursorPos, int Count, byte[] Actions)
-        {
-            public int IndexOf(int actionId) => Array.IndexOf(Actions, (byte)actionId, 0, Math.Min(Count, Actions.Length));
-
-            public string Describe() => $"cursor {CursorPos}, {Count} entries [{string.Join(", ", Actions.Take(Count))}]";
-        }
-
-        public async Task<MenuState> ReadAsync(IMemoryClient memory, RsPointerService addresses)
-        {
-            byte cursor = await memory.ReadByteAsync(addresses.StartMenuCursorPos);
-            byte count = await memory.ReadByteAsync(addresses.StartMenuActionCount);
-            byte[] actions = await memory.ReadBytesAsync(addresses.StartMenuActions, ActionsLength);
-            return new MenuState(cursor, count, actions);
-        }
-
-        // Negative means press Up. Throws with the menu contents rather than let A land on whatever is highlighted,
-        // which here could open the bag or the option screen.
-        public static int StepsTo(MenuState menu, int actionId)
-        {
-            if (menu.Count <= 0 || menu.Count > ActionsLength)
-            {
-                throw new InvalidOperationException(
-                    $"Start menu reports {menu.Count} entries, which is not a menu that is open and populated. " +
-                    "Either it has not been opened yet, or the read landed mid-write.");
-            }
-
-            int target = menu.IndexOf(actionId);
-            if (target < 0)
-            {
-                throw new InvalidOperationException(
-                    $"Start menu has no entry with action id {actionId} ({menu.Describe()}). " +
-                    "Either the menu is not the one expected, or SaveMenuActionId is wrong for this game.");
-            }
-
-            if (menu.CursorPos < 0 || menu.CursorPos >= menu.Count)
-            {
-                throw new InvalidOperationException(
-                    $"Start menu cursor is at {menu.CursorPos}, outside its {menu.Count} entries ({menu.Describe()}).");
-            }
-
-            return target - menu.CursorPos;
         }
 
         public async Task<T> SaveViaStartMenuAsync<T>(IBot bot, RsPointerService pointers, int saveMenuActionId, string saveConfirmMacro, TimeSpan stale,

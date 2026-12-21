@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pokemon;
 
@@ -162,6 +164,90 @@ namespace ShinyBotHunter.Tests
                 BitConverter.GetBytes(section.Counter + 2).CopyTo(after, section.Offset + FooterOffset + 8);
             }
             Assert.True(WishmakerJirachiEvent.FirstBlockAdvanced(before, after));
+        }
+
+        private static readonly RsPointerService Sapphire = RsPointerService.For("AXPE");
+        private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
+
+        private static GameSnapshot StartMenu(string entries) =>
+            new(GameScreen.FieldTask, null, null, 4, Sapphire.StartMenuInputTask, AppState: 0, MenuEntries: entries);
+
+        private sealed class Scripted(Func<GameSnapshot> read) : IGameStateReader
+        {
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(read());
+        }
+
+        private static Task<string?> Continue(FakeBot bot, Func<(uint, byte)> read) =>
+            WishmakerJirachiEvent.ContinueAsync(bot, "ContinueGame", () => Task.FromResult(read()), Sapphire.OverworldCallback2,
+                TimeSpan.FromMilliseconds(200), NullLogger.Instance, CancellationToken.None);
+
+        [Fact]
+        public async Task ContinueEndsOnAFreeField()
+        {
+            var pressed = new List<string>();
+            var bot = new FakeBot(Task.CompletedTask) { Pressed = pressed.Add };
+
+            string? stop = await Continue(bot, () => (Sapphire.OverworldCallback2!.Value, 0));
+
+            Assert.Null(stop);
+            Assert.Equal(["ContinueGame"], pressed);
+        }
+
+        [Fact]
+        public async Task ContinueMissStopsNamingTheLastSnapshotAndPressesNothingMore()
+        {
+            var pressed = new List<string>();
+            var bot = new FakeBot(Task.CompletedTask) { Pressed = pressed.Add };
+
+            string? stop = await Continue(bot, () => (0x08054635, 0));
+
+            Assert.Contains("last seen callback2 0x08054635, lock 0", stop);
+            Assert.Equal(["ContinueGame"], pressed);
+        }
+
+        private static Task Save(FakeBot bot, Func<GameSnapshot> read, (bool, string) saved) =>
+            WishmakerJirachiEvent.SaveAsync(bot, new Scripted(read), Sapphire, 5, "SaveGame", () => Task.FromResult(saved), 81, 40000, NullLogger.Instance);
+
+        [Fact]
+        public async Task SaveMacroIsNotSentWhenTheStartMenuDoesNotOpenOnSave()
+        {
+            var pressed = new List<string>();
+            var bot = new FakeBot(Task.CompletedTask) { Pressed = pressed.Add };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Save(bot, () => pressed.Count == 0 ? Free : StartMenu("0,1,2,3"), (true, "")));
+
+            Assert.Equal(["H.Start.2"], pressed);
+        }
+
+        [Fact]
+        public async Task SaveNotOnDiskThrowsWithTheCounters()
+        {
+            var pressed = new List<string>();
+            var bot = new FakeBot(Task.CompletedTask) { Pressed = pressed.Add };
+
+            var ex = await Assert.ThrowsAsync<TimeoutException>(() => Save(bot, () => pressed.Count == 0 ? Free : StartMenu("0,1,2,4,5,6,7"), (false, "block 0x0000 [80]")));
+
+            Assert.Contains("above 81 within 40000 ms; last seen block 0x0000 [80]", ex.Message);
+            Assert.Equal(["H.Start.2", "SaveGame"], pressed);
+        }
+
+        [Fact]
+        public async Task PlayStretchCountsFramesNotTime()
+        {
+            var frames = new Queue<uint>([100, 140, 400, 401]);
+
+            await WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(frames.Dequeue()), 250, TimeSpan.FromSeconds(5), CancellationToken.None);
+
+            Assert.Equal([401u], frames);
+        }
+
+        [Fact]
+        public async Task PlayStretchStopsNamingACounterThatDoesNotMove()
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                WishmakerJirachiEvent.WaitFramesAsync(() => Task.FromResult(100u), 250, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+
+            Assert.Contains("vblankCounter1) stopped at 100", ex.Message);
         }
     }
 }

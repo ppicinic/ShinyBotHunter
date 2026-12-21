@@ -155,8 +155,7 @@ RsPointerServiceTests.cs 25
 RsProfile.cs 8
 RsRates.cs 6
 RsRatesTests.cs 4
-RsStartMenuService.cs 6
-RsStartMenuServiceTests.cs 10
+RsStartMenuService.cs 3
 RsStarterHuntSteps.cs 6
 RsStateReader.cs 48
 RsStateReaderTests.cs 73
@@ -177,4 +176,4 @@ StarterSaveFiles.cs 14
 StaticEncounterRunTests.cs 11
 SubscriptionsFile.cs 4
 WishmakerJirachiConfig.cs 8
-WishmakerJirachiEvent.cs 38
+WishmakerJirachiEvent.cs 27
