@@ -180,8 +180,8 @@ test(`HGSS rates and Repel (${VARIANT}): the card follows the counter, the messa
       await shotAll('01-turning', pages)
       await cancelEvent(card)
 
-      // 3. The counter and the tile are unchanged; the turns, from the macro's frames over the 90 s (the recorder slows the
-      // emulator about 5 %; the reviewer counts them on emulator.mp4).
+      // 3. The counter and the tile are unchanged; the turns, from the macro's frames over the 90 s (0.95 allows for an
+      // emulator 5 % under full speed; the reviewer counts them on emulator.mp4).
       expect(await readRepel(), 'the Repel counter after 90 s of turning').toBe(50)
       const tile = await readTile()
       expect([tile.map, tile.x, tile.y], 'the player moved while turning').toEqual([36, 474, 294])
