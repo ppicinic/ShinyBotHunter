@@ -49,7 +49,8 @@ The first shiny always comes from HeartGold and the rest from SoulSilver. Every 
 ## What does it log?
 
 - Every attempt writes three encounters, one for each starter, under the milestone "1-1 Starters", with the name of the copy it was found in.
-- Every shiny starter it picks and saves is added to your caught Pokémon. If the pick or the save of a shiny does not go through, or its emulator stops answering, the hunt stops with that message and leaves the shiny's window open, not saved and not in your caught Pokémon; save it by hand in that window.
+- Every shiny starter it picks and saves is added to your caught Pokémon. If the pick or the save of a shiny does not go through, or its emulator stops answering, that emulator stops with that message and leaves the shiny's window open, not saved and not in your caught Pokémon; save it by hand in that window.
+- When an emulator stops with an error, the bot's log names its copy and the error. In the HeartGold stage the hunt stops with that error once the other windows have closed. In the SoulSilver stage that copy is not hunted again, its place stays empty until you start the hunt again, and the other windows hunt on.
 - How far the hunt has got (which stage, which shinies it has, which copies are done) is kept in the database. If you start the hunt again after cancelling it, it carries on from there.
 
 [Your data](../06-your-data.md) explains where these are kept.
@@ -82,6 +83,10 @@ To hunt the three starters again, delete the hunt's saved progress, then start i
 **You see** the hunt stop, and the bot's log shows "No ROM in the ROM folder identifies as Pokemon HeartGold. The starter hunt needs one."
 **It means** the bot found no HeartGold ROM in your ROM folder.
 **Do** put your HeartGold ROM in the ROM folder, as [Install](../01-install.md) describes, and start the hunt again.
+
+**You see** the hunt stop, and the bot's log shows "Every SoulSilver emulator stopped with an error; the log names each."
+**It means** every SoulSilver window stopped with an error, so none is left hunting.
+**Do** read the error the log shows for each copy above that line, close any window still open, and start the hunt again.
 
 **You see** Start refused with "Multi shiny hunting in HGSS can be the only active bot[s]."
 **It means** something else is running on the dashboard.
