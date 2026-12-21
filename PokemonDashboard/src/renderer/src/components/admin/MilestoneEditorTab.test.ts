@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BotDashboardState, PhaseInfo, StaticLocation, TreeOption } from '../../types/api'
-import {
-  anchorLines, sameMilestone, staticAnchorLine,
-  staticEncounterLine, toggleFile,
-  treeLine, treeRow
-} from './MilestoneEditorTab'
+import { anchorLines, staticAnchorLine, staticEncounterLine, treeLine, treeRow } from './MilestoneAnchorSection'
+import { sameMilestone, toggleFile } from './MilestoneEditorTab'
 import { markerLabels } from './MilestonePokemonSection'
 import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
 import { anchorRequest, botsOf } from './useMilestoneAnchor'

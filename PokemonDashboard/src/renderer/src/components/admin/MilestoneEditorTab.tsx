@@ -3,24 +3,19 @@ import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
 import type {
   AdminMetadata,
-  Anchor,
   GameRomInfo,
   LocationOption,
-  MilestoneAnchor,
   MilestoneLocation,
-  Modality,
   PhaseInfo,
   PhaseInfoResponse,
   PhasePokemonInfo,
-  SeedRow,
-  StaticLocation,
-  TreeChoice,
-  TreeOption
+  SeedRow
 } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
 import { saveRefusal, savePayload } from './milestoneSaveRules'
+import { MilestoneAnchorSection } from './MilestoneAnchorSection'
 import { MilestonePokemonSection } from './MilestonePokemonSection'
-import { BUTTON, INPUT, MilestoneSelectSection, SELECT } from './MilestoneSelectSection'
+import { MilestoneSelectSection } from './MilestoneSelectSection'
 import { useMilestoneAnchor } from './useMilestoneAnchor'
 
 // The reread after Attach or Detach is applied only to the milestone it was asked for, not to one opened meanwhile.
@@ -32,62 +27,6 @@ export function toggleFile(gameFiles: string[], handle: string, on: boolean): st
   const others = gameFiles.filter((f) => f !== handle)
   return on ? [...others, handle] : others
 }
-
-// Matches BotService.HowHunted's wording, so the editor, Bot Control and the backend log read the same: a headbutt milestone
-// is headbutted from its anchor whatever the range.
-export function anchorHunt(anchor: Anchor, modality: Modality | null): string {
-  if (modality === 'Headbutt') return 'headbutt'
-  if (anchor.xRange > 0) return `run left-right ±${anchor.xRange}`
-  if (anchor.yRange > 0) return `run up-down ±${anchor.yRange}`
-  return 'spin'
-}
-
-const tile = (a: Anchor): string => `map ${a.map} (${a.x}, ${a.y})`
-
-// The Anchor section's line, and with one set the generated spot it replaces, named as not used.
-export function anchorLines(set: MilestoneAnchor | null, generated: Anchor | null, modality: Modality | null): string[] {
-  if (set) {
-    const lines = [`Anchor: ${tile(set.anchor)}, facing ${set.facing}, ${anchorHunt(set.anchor, modality)}, set on this milestone`]
-    if (generated) lines.push(`Generated: ${tile(generated)}, ${anchorHunt(generated, modality)} (not used while one is set)`)
-    return lines
-  }
-  return [generated ? `Anchor: ${tile(generated)}, ${anchorHunt(generated, modality)}, generated` : 'No anchor: hunted where the bot stands']
-}
-
-// FR-12: the Anchor section's one line at a static location; the tile is the encounter's, from the game data.
-export function staticAnchorLine(s: StaticLocation): string {
-  return `Anchor: ${tile(s.anchor)}, facing ${s.facing.toLowerCase()}, from the game data`
-}
-
-// Bot Control's line under the Static Encounter drop-down: where the chosen encounter's hunt starts, or a prompt with none chosen.
-export function staticEncounterLine(s: StaticLocation | undefined): string {
-  return s ? `${staticAnchorLine(s)}. The bot walks there and saves before the first attempt.` : 'Pick an encounter to see where the hunt starts.'
-}
-
-const ANCHOR_HINT = 'Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it.'
-
-// The headbutt Anchor section's line: the tree chosen for each game file, by number, or the tree the bot faces at Start.
-export function treeLine(trees: TreeChoice[] | null | undefined): string {
-  return trees?.length
-    ? `Trees chosen: ${trees.map((t) => `${t.gameFile} tree ${t.tree + 1}`).join('; ')}`
-    : 'No tree chosen: on each game file, Start headbutts the tree the bot is facing.'
-}
-
-const KIND_LABELS: Record<NonNullable<TreeOption['kind']>, string> = { CommonTree: 'Common', RareTree: 'Rare', SecretTree: 'Secret' }
-
-// A tree list row's cells: its number, its kind on the bot's file (marked when it holds none of the rows still short), the
-// species that kind gives, and the stand.
-export function treeRow(t: TreeOption): { tree: string; kind: string; species: string; stand: string } {
-  const kind = t.kind ? KIND_LABELS[t.kind] : 'no Pokémon'
-  return {
-    tree: String(t.tree + 1),
-    kind: t.useful ? kind : `${kind}, not useful`,
-    species: t.species.join(', '),
-    stand: `(${t.stand.x}, ${t.stand.y}) facing ${t.facing}`
-  }
-}
-
-const TREE_HINT = "Lists the selected bot's trees from its trainer ID. Nothing is pressed. A pick is saved on the milestone at once, for that bot's game file only."
 
 const EMPTY_POKEMON = (): PhasePokemonInfo => ({
   name: '',
@@ -170,10 +109,7 @@ export function MilestoneEditorTab(): JSX.Element {
 
   const location = locations.find((l) => l.id === form?.location)
   const anchor = useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhase, form, openForm, setForm, location, isNewPhase, showFeedback })
-  const {
-    setAnchorBot, anchorHow, setAnchorHow, anchorRange, setAnchorRange, anchoring, treeList, anchorMsg, setAnchorMsg,
-    handleAnchor, handleTree, gameBots, botChoice, headbutt, chosenHere, unlisted
-  } = anchor
+  const { setAnchorBot, setAnchorMsg, anchoring } = anchor
 
   // The game's locations, for "New from game data" and for attaching
   useEffect(() => {
@@ -387,133 +323,15 @@ export function MilestoneEditorTab(): JSX.Element {
             onAdd={addPokemon}
           />
 
-          {/* FR-12: at a static location the tile is the encounter's, shown on a draft too, with nothing to set. */}
-          {staticAt && (
-            <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
-              <p className="text-xs text-slate-300">{staticAnchorLine(staticAt)}</p>
-              <p className="text-xs text-slate-500">
-                No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter.{' '}
-                {selectedGame === 'DP' || selectedGame === 'Pt'
-                  ? "The starter hunt makes each copy's save on it and starts every attempt from it."
-                  : 'The bot walks to it, turns, and saves once before the first attempt.'}
-              </p>
-            </div>
-          )}
-
-          {/* E-8: a new milestone has no Anchor section until its first Save. */}
-          {!isNewPhase && !staticAt && (
-            <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
-              {headbutt ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs text-slate-300">{treeLine(form.trees)}</p>
-                  {unlisted.map((c) => (
-                    <span key={c.gameFile} className="flex items-center gap-2">
-                      {/* The listed file's choice is missing from its list only when its tree has no stand any more. */}
-                      {c.gameFile === treeList?.gameFileName && (
-                        <span className="text-xs text-amber-400">{`${c.gameFile} tree ${c.tree + 1}: no stand any more; choose a tree again.`}</span>
-                      )}
-                      <button onClick={() => handleTree(c.gameFile, null)} disabled={anchoring || saving} className={BUTTON}>
-                        {`Clear ${c.gameFile}`}
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                anchorLines(form.anchor ?? null, location?.anchor ?? null, location?.modality ?? null).map((line, i) => (
-                  <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
-                ))
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-2 text-xs text-slate-500">
-                  Bot
-                  <select value={botChoice} onChange={(e) => setAnchorBot(e.target.value)} className={SELECT}>
-                    <option value="">Select an active bot...</option>
-                    {gameBots.map((b) => (
-                      <option key={b.pos} value={String(b.pos)}>{`#${b.pos} ${b.name}`}</option>
-                    ))}
-                  </select>
-                </label>
-                {!headbutt && (
-                  <>
-                    {([['leftRight', 'Run left-right'], ['upDown', 'Run up-down'], ['spin', 'Spin']] as const).map(([how, label]) => (
-                      <label key={how} className="flex items-center gap-1 text-xs text-slate-300">
-                        <input
-                          type="radio"
-                          name="anchor-how"
-                          checked={anchorHow === how}
-                          onChange={() => setAnchorHow(how)}
-                          className="accent-indigo-500"
-                        />
-                        {label}
-                      </label>
-                    ))}
-                    <label className="flex items-center gap-1 text-xs text-slate-500">
-                      Range
-                      <input
-                        type="number"
-                        min={1}
-                        value={anchorRange}
-                        onChange={(e) => setAnchorRange(Number(e.target.value))}
-                        disabled={anchorHow === 'spin'}
-                        className={`w-14 ${INPUT}`}
-                      />
-                    </label>
-                    <button
-                      onClick={() => handleAnchor(Number(botChoice), !!location?.anchor)}
-                      disabled={botChoice === '' || anchoring || saving}
-                      className={BUTTON}
-                    >
-                      Set anchor here
-                    </button>
-                    {form.anchor && (
-                      <button onClick={() => handleAnchor(null, !!location?.anchor)} disabled={anchoring || saving} className={BUTTON}>
-                        Clear
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-              {treeList && (
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left text-slate-500">
-                      <th className="font-normal pb-1 w-12">Tree</th>
-                      <th className="font-normal pb-1">Kind</th>
-                      <th className="font-normal pb-1">Pokémon</th>
-                      <th className="font-normal pb-1">Stand</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {treeList.trees.map((t) => {
-                      const cells = treeRow(t)
-                      return (
-                        <tr key={t.tree} data-testid="tree-row" className={`border-t border-slate-700/40 ${t.useful ? 'text-slate-300' : 'text-slate-500'}`}>
-                          <td data-testid="tree-number" className="py-1 pr-2">{cells.tree}</td>
-                          <td data-testid="tree-kind" className="py-1 pr-2">{cells.kind}</td>
-                          <td className="py-1 pr-2">{cells.species}</td>
-                          <td data-testid="tree-stand" className="py-1 pr-2">{cells.stand}</td>
-                          <td className="py-1 text-right whitespace-nowrap">
-                            {t.tree === chosenHere ? (
-                              <>
-                                <span className="mr-2">{`chosen for ${treeList.gameFileName}`}</span>
-                                <button onClick={() => handleTree(treeList.gameFileName, null)} disabled={anchoring || saving} className={BUTTON}>Clear</button>
-                              </>
-                            ) : (
-                              <button onClick={() => handleTree(treeList.gameFileName, t.tree)} disabled={anchoring || saving} className={BUTTON}>Pick</button>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              )}
-              <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? (headbutt ? TREE_HINT : ANCHOR_HINT)}</p>
-            </div>
-          )}
+          <MilestoneAnchorSection
+            anchor={anchor}
+            form={form}
+            location={location}
+            staticAt={staticAt}
+            isNewPhase={isNewPhase}
+            selectedGame={selectedGame}
+            saving={saving}
+          />
 
           <div className="pt-3 space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Game files</h3>
