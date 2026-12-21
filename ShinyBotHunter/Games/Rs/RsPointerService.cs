@@ -345,5 +345,7 @@ namespace ShinyBotHunter.Games.Rs
         // sPokeMenuOptionsOrder (u8[8]), the Pokémon submenu's entry ids in order; root;
         // observed Sapphire 1.2 and Ruby 1.2, 1.1 decomp only; QA: none yet: rs-pickup-take
         public uint PokemonMenuActions => 0x0202FFAA;
+
+        public uint SummaryMainCallback2 => 0x0809D865;
     }
 }
