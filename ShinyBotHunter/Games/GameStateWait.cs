@@ -181,8 +181,6 @@ namespace ShinyBotHunter.Games
 
         internal static Task<T> RepeatUntilAsync<T>(IBot bot, string macro, Func<Task<T>> until) => RepeatAsync(bot, macro, until);
 
-        internal static Task RunStableMacroAsync(IBot bot, string macro, CancellationToken ct = default) => SendAsync(bot, macro, ct);
-
         private static async Task<T> RepeatAsync<T>(IBot bot, string macro, Func<Task<T>> until)
         {
             bot.RunRepeatMacro(macro);
