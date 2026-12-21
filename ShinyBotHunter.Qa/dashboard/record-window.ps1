@@ -22,6 +22,7 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
     public static IntPtr FindByTitlePart(string part) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, l) => { if (!IsWindowVisible(h)) return true; var sb = new System.Text.StringBuilder(512); GetWindowText(h, sb, 512); if (sb.ToString().Contains(part)) { found = h; return false; } return true; }, IntPtr.Zero);
@@ -48,8 +49,10 @@ $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $ffmpeg
 $graph = "gfxcapture=hwnd=$($hwnd.ToInt64()):max_framerate=${Fps}:capture_border=1:capture_cursor=0,hwdownload,format=bgra,scale=iw*2:ih*2:flags=neighbor"
 # -fps_mode cfr and not the fps filter, which holds the first frame until the second and so makes the Output line below late.
+# The movflags, the flush and the 2 s keyframes keep a killed recording playable to within a few seconds of its last frame.
 $psi.Arguments = "-y -hide_banner -nostats -loglevel datetime+info -filter_complex `"$graph`" " +
-    "-r $Fps -fps_mode cfr -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p `"$OutFile`""
+    "-r $Fps -fps_mode cfr -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p " +
+    "-g 30 -movflags +frag_keyframe+delay_moov -flush_packets 1 `"$OutFile`""
 $psi.UseShellExecute = $false
 $psi.RedirectStandardInput = $true
 $psi.RedirectStandardError = $true
@@ -61,9 +64,10 @@ try {
         Get-ChildItem -Path $ShotDir -Filter "shot-*.request" -ErrorAction SilentlyContinue | ForEach-Object {
             $name = $_.BaseName.Substring(5)
             $hdc = $g.GetHdc()
-            $drawn = [Win]::PrintWindow($hwnd, $hdc, 2)
+            # PrintWindow waits for the window's thread, for good when it hangs, and the stop file would go unseen.
+            $drawn = -not [Win]::IsHungAppWindow($hwnd) -and [Win]::PrintWindow($hwnd, $hdc, 2)
             $g.ReleaseHdc($hdc)
-            # False once the window has closed: the bitmap still holds an older picture.
+            # False when the window hangs or has closed: the bitmap still holds an older picture.
             if ($drawn) { $bmp.Save((Join-Path $ShotDir "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png) }
             Remove-Item $_.FullName -Force
         }
@@ -78,7 +82,7 @@ finally {
     if ($killed) { $ff.Kill(); $ff.WaitForExit() }
     $log = $stderr.Result
     $log | Out-File -FilePath "$OutFile.log" -Append -Encoding utf8
-    if ($killed) { "ffmpeg killed 10 s after the stop: the window drew nothing after it, so the video does not play" | Out-File -FilePath "$OutFile.log" -Append -Encoding utf8 }
+    if ($killed) { "ffmpeg killed 10 s after the stop: the window drew nothing after it; the video plays to a few seconds before its last new picture" | Out-File -FilePath "$OutFile.log" -Append -Encoding utf8 }
     # The first and last frames' wall times (UTC), for compose-run-video.ps1: ffmpeg opens the output at the first frame.
     $opened = [regex]::Match($log, "(?m)^(\S+ \S+) Output #0")
     $counted = [regex]::Match($log, "(?m)^\S+ \S+ frame=\s*(\d+)")
