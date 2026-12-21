@@ -116,15 +116,31 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                     .Set(x => x.UpdatedUtc, DateTime.UtcNow),
                 new UpdateOptions { IsUpsert = true });
 
+        internal static UpdateDefinition<StarterHuntGameState> PendingShinyAdded(PendingShiny pending, Guid id, DateTime now)
+            => Builders<StarterHuntGameState>.Update
+                .Push(x => x.PendingShinies, pending)
+                .SetOnInsert(x => x.Id, id)
+                .Set(x => x.UpdatedUtc, now);
+
+        public Task AddPendingShinyAsync(GameFlavor game, string milestone, PendingShiny pending)
+            => collection.UpdateOneAsync(
+                KeyFor(game, milestone),
+                PendingShinyAdded(pending, Guid.NewGuid(), DateTime.UtcNow),
+                new UpdateOptions { IsUpsert = true });
+
+        internal static UpdateDefinition<StarterHuntGameState> StarterCompleted(CompletedFind find, Guid id, DateTime now)
+            => Builders<StarterHuntGameState>.Update
+                .AddToSet(x => x.CompletedStarters, find.Starter)
+                .Push(x => x.CompletedFinds, find)
+                .PullFilter(x => x.PendingShinies, p => p.RomHandle == find.CopyHandle)
+                .SetOnInsert(x => x.Id, id)
+                .Set(x => x.UpdatedUtc, now);
+
         // Also records which copy's save the shiny lives on, so it is found without opening save folders one by one.
         public Task MarkStarterCompletedAsync(GameFlavor game, string milestone, CompletedFind find)
             => collection.UpdateOneAsync(
                 KeyFor(game, milestone),
-                Builders<StarterHuntGameState>.Update
-                    .AddToSet(x => x.CompletedStarters, find.Starter)
-                    .Push(x => x.CompletedFinds, find)
-                    .SetOnInsert(x => x.Id, Guid.NewGuid())
-                    .Set(x => x.UpdatedUtc, DateTime.UtcNow),
+                StarterCompleted(find, Guid.NewGuid(), DateTime.UtcNow),
                 new UpdateOptions { IsUpsert = true });
 
         // Never hands out a retired copy or one a parked shiny is sitting on.
