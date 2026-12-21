@@ -20,7 +20,7 @@ actionSchema.ts 32
 api.ts 148
 apiClient.ts 20
 botPositions.ts 13
-dashboard-alive.spec.ts 53
+dashboard-alive.spec.ts 52
 dashboard-recent-windows.spec.ts 43
 dashboard-themes.spec.ts 21
 dppt-starter-cycle.spec.ts 29

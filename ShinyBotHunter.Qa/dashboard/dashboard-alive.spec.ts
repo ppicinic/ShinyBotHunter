@@ -11,8 +11,7 @@ type QaWindow = typeof window & {
 }
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
-// over the SignalR IPC channel by hand. driver.ts is not imported, because importing it creates an hgss-route33
-// run folder and its launchDashboard takes no --user-data-dir; the few pieces needed are copied here.
+// over the SignalR IPC channel by hand. The dashboard launch is copied here: driver.ts's takes no --user-data-dir.
 const repoDir = path.resolve(__dirname, '..', '..')
 const dashboardDir = path.join(repoDir, 'PokemonDashboard')
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
