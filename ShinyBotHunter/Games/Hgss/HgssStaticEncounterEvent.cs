@@ -385,7 +385,7 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<string?> PromptAsync(IBot bot, HgssPointerService addresses,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the circle script", scriptStale, logger, ct,
+            GameSnapshot ended = await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
@@ -413,7 +413,7 @@ namespace ShinyBotHunter.Games.Hgss
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -434,7 +434,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
+                await HgssFieldScript.PressThroughScriptAsync(bot, addresses, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
                 (GameSnapshot after, _) = await GameStateWait.PressThenUntilAsync(bot, bot.State, "H.X.6", "the start menu after X",
                     s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);
                 if (after.Script is null)
