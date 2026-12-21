@@ -117,15 +117,8 @@ namespace ShinyBotHunter.Persistence
             if (!gameCache.TryGetValue(game, out var cache)) return;
             foreach (var milestone in cache.ReleaseHeld(gameFileName))
             {
-                // A dashboard card never fails a hunt: the press has already started it, so a failed push is logged.
-                try
-                {
-                    await NotifyEncountersAsync(game, milestone, gameFileName);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Releasing the held phase count of {Game} {GameFile} {Milestone} was not pushed to the dashboard", game, gameFileName, milestone);
-                }
+                // Not caught: the cache is loaded, and a SignalR send logs a broken client instead of throwing.
+                await NotifyEncountersAsync(game, milestone, gameFileName);
             }
         }
 

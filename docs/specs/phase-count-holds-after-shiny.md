@@ -101,7 +101,7 @@ None.
 
 As designed, with two details:
 
-- A failed dashboard push after a release is logged with the game, game file and milestone and does not fail the press, as `AdminService.FollowHuntAsync` does for its card.
+- The dashboard push after a release is not caught (#1237): the cache is loaded and a SignalR send logs a broken client instead of throwing. A throw would fail the press and skip that press's remaining pushes and `AdminService.FollowHuntAsync`; the counts are already released in memory, and the next encounter pushes them.
 - `HeadbuttAvailabilityTests`' stub provider registers a `PokemonPersistenceService`, because a start in that test now reaches the release.
 - PC-4 says the milestone's count across all game files is released by the press "on the game file that found the shiny". As built, and as the Design section says, it is released by any press that releases a held count of that milestone on its game file; the count does not remember which game file found its shiny. The two differ in one sequence: file A finds a shiny and waits, file B finds a shiny on the same milestone (the all-files count is now held at 1 for B's phase), and A's press sets the all-files count to 0. The reviewer raised it; it is left as built for the owner to correct.
 
