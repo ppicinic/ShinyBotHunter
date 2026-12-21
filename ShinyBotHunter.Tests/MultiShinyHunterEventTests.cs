@@ -12,11 +12,23 @@ namespace ShinyBotHunter.Tests
         private const string SS = "Pokemon SoulSilver";
         private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(5);
 
-        private static Task<List<StarterPokemonData>> Run(int emulators, FakeStarterHunts fake, CancellationToken token)
+        private static Task<List<StarterPokemonData>> Run(int emulators, FakeStarterHunts fake, CancellationToken token) => Run(Hunter(emulators, fake), fake, token);
+
+        private static MultiShinyHunterEvent Hunter(int emulators, FakeStarterHunts fake) =>
+            new(emulators, TimeSpan.Zero, fake.Load, fake.Save, name => name, fake.CreateSave, fake.Hunt, fake.Alert, fake.NotifyStop, fake.Log);
+
+        private static Task<List<StarterPokemonData>> Run(MultiShinyHunterEvent hunter, FakeStarterHunts fake, CancellationToken token) =>
+            hunter.ExecuteWithResultAsync(fake.Shown, token);
+
+        private static Task Resume(MultiShinyHunterEvent hunter)
         {
-            MultiShinyHunterEvent hunter = new(emulators, TimeSpan.Zero, fake.Load, fake.Save, name => name, fake.CreateSave, fake.Hunt, fake.Alert, fake.NotifyStop, fake.Log);
-            return hunter.ExecuteWithResultAsync(new GameState { Profile = FakeBot.DefaultProfile() }, token);
+            GameState resume = new() { Profile = FakeBot.DefaultProfile() };
+            resume.State.Push(EventState.Resume);
+            return hunter.ExecuteWithResultAsync(resume, CancellationToken.None);
         }
+
+        private static readonly PokemonData Cyndaquil = new() { Species = 155, Name = "Cyndaquil", PID = 0x1234ABCD };
+        private static readonly PokemonData Totodile = new() { Species = 158, Name = "Totodile", PID = 0x5678EF01 };
 
         [Fact]
         public async Task StageTwo_StartsReadyIdsAtFirstPositions_ThenNewIds()
@@ -480,6 +492,341 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([(SS, 1, 0), (SS, 2, 1)], fake.Hunts.Order());
         }
 
+        [Fact]
+        public async Task StageOne_ParkedFind_StopsOthers_AlertsAndWaits_NothingRecorded()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            fake.For(HG, 1).Stop = "The save did not complete.";
+            using CancellationTokenSource stop = new();
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetResult(Cyndaquil);
+            await fake.For(HG, 2).SawCancel.Task.WaitAsync(HangGuard);
+
+            Assert.Equal([(155, "found on " + HG + "1, not saved: waiting for Resume")], fake.Alerts.Select(a => (a.Species, a.Verb)));
+            string sentence = Assert.Single(fake.Stops);
+            Assert.Contains("The save did not complete.", sentence);
+            Assert.Contains("press Resume", sentence);
+            Assert.All(fake.Saves, s => Assert.Empty(s.Found));
+            Assert.Equal(EventState.Waiting, fake.Shown.State.Peek());
+            Assert.Equal(1, fake.Refreshes);
+            await Assert.ThrowsAsync<TimeoutException>(() => run.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            Assert.DoesNotContain(fake.Calls, c => c.Handle == SS);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+        }
+
+        [Fact]
+        public async Task StageOne_ResumeSaves_RecordsAndMovesToStageTwo()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            fake.For(HG, 1).Stop = "The save did not complete.";
+            using CancellationTokenSource stop = new();
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetResult(Cyndaquil);
+            await fake.For(HG, 2).SawCancel.Task.WaitAsync(HangGuard);
+            await Resume(hunter).WaitAsync(HangGuard);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+
+            Assert.Contains(fake.Saves, s => s.State == ShinyStarterStates.HuntRestOfShinies && s.Found.SequenceEqual([(HG, "1", 155)]));
+            Assert.Empty(fake.Shown.State);
+            Assert.Single(fake.Alerts);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+        }
+
+        [Fact]
+        public async Task ResumeStopsAgain_StaysParked_NextResumeSaves()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntFirstShiny,
+                PokemonData = [],
+            });
+            int saveAgainCalls = 0;
+            fake.For(HG, 1).Stop = "The save did not complete.";
+            fake.For(HG, 1).SaveAgain = () => Task.FromResult<string?>(++saveAgainCalls == 1 ? "Cyndaquil is not in the party." : null);
+            using CancellationTokenSource stop = new();
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, stop.Token);
+            await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(HG, 1).Result.SetResult(Cyndaquil);
+            await fake.For(HG, 2).SawCancel.Task.WaitAsync(HangGuard);
+            await Resume(hunter).WaitAsync(HangGuard);
+
+            Assert.Equal(2, fake.Stops.Count);
+            Assert.Contains("Cyndaquil is not in the party.", fake.Stops[1]);
+            Assert.Equal(EventState.Waiting, fake.Shown.State.Peek());
+            Assert.All(fake.Saves, s => Assert.Empty(s.Found));
+
+            await Resume(hunter).WaitAsync(HangGuard);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            Assert.Contains(fake.Saves, s => s.Found.SequenceEqual([(HG, "1", 155)]));
+            Assert.Equal(2, saveAgainCalls);
+        }
+
+        [Fact]
+        public async Task StageTwo_Park_OthersKeepHunting_CopyRetired_PositionHeld()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false, [3] = false },
+            });
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            using CancellationTokenSource stop = new();
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+
+            Assert.False(fake.For(SS, 2).SawCancel.Task.IsCompleted);
+            Assert.All(fake.Saves, s => Assert.Empty(s.Found));
+            Assert.Equal([(SS, 1, 0), (SS, 2, 1)], fake.Hunts.Order());
+            Assert.Equal(EventState.Waiting, fake.Shown.State.Peek());
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+        }
+
+        [Fact]
+        public async Task StageTwo_ResumeSaves_RecordsAndRefillsItsPosition()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false, [3] = false },
+            });
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            using CancellationTokenSource stop = new();
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            await Resume(hunter).WaitAsync(HangGuard);
+            await fake.For(SS, 3).Started.Task.WaitAsync(HangGuard);
+
+            Assert.Contains(fake.Saves, s => s.Found.SequenceEqual([(SS, "1", 158)]));
+            Assert.Equal([(SS, 1, 0), (SS, 2, 1), (SS, 3, 0)], fake.Hunts.Order());
+            Assert.Empty(fake.Shown.State);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+        }
+
+        [Fact]
+        public async Task StageTwo_FinishedWhileParked_WaitsForResume_ThenEnds()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData =
+                [
+                    new() { PokemonData = new() { Species = 152 }, Game = SS, GameId = "0" },
+                    new() { PokemonData = new() { Species = 155 }, Game = SS, GameId = "0" },
+                ],
+                GameIds = new() { [1] = false, [2] = false },
+            });
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, CancellationToken.None);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Cyndaquil);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            fake.For(SS, 2).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.State == ShinyStarterStates.Finished).WaitAsync(HangGuard);
+
+            await Assert.ThrowsAsync<TimeoutException>(() => run.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            await Resume(hunter).WaitAsync(HangGuard);
+            var found = await run.WaitAsync(HangGuard);
+
+            Assert.Equal([(SS, "2", 158), (SS, "1", 155)], found.Skip(2).Select(f => (f.Game, f.GameId, (int)f.PokemonData.Species)));
+        }
+
+        [Fact]
+        public async Task CancelWhileParked_StopSentenceNamesOpenWindow_NotRecorded_Returns()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false },
+            });
+            int saveAgainCalls = 0;
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            fake.For(SS, 1).SaveAgain = () =>
+            {
+                saveAgainCalls++;
+                return Task.FromResult<string?>(null);
+            };
+            using CancellationTokenSource stop = new();
+
+            var run = Run(1, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            string sentence = fake.Stops[^1];
+            Assert.StartsWith(SS + "1: the hunt was cancelled", sentence);
+            Assert.Contains("left open", sentence);
+            Assert.Contains(fake.Log.Entries, e => e.Level == LogLevel.Error && e.Message.Contains(SS + "1"));
+            Assert.Equal(0, saveAgainCalls);
+            Assert.All(fake.Saves, s => Assert.Empty(s.Found));
+        }
+
+        [Fact]
+        public async Task ResumeAfterHuntEnded_FailsAtOnce()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false },
+            });
+            using CancellationTokenSource stop = new();
+            MultiShinyHunterEvent hunter = Hunter(1, fake);
+
+            var run = Run(hunter, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await run.WaitAsync(HangGuard);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Resume(hunter).WaitAsync(HangGuard));
+        }
+
+        [Fact]
+        public async Task ResumeUnreadWhenHuntEnds_Fails()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false },
+            });
+            int saveAgainCalls = 0;
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            fake.For(SS, 1).SaveAgain = () =>
+            {
+                saveAgainCalls++;
+                return Task.FromResult<string?>(null);
+            };
+            fake.For(SS, 2).OnCancel = OnCancel.Hold;
+            using CancellationTokenSource stop = new();
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            stop.Cancel();
+            await fake.For(SS, 2).SawCancel.Task.WaitAsync(HangGuard);
+            var resume = Resume(hunter);
+
+            await Assert.ThrowsAsync<TimeoutException>(() => resume.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            fake.For(SS, 2).Result.SetResult(null);
+            await run.WaitAsync(HangGuard);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => resume.WaitAsync(HangGuard));
+            Assert.Equal(0, saveAgainCalls);
+        }
+
+        [Fact]
+        public async Task ResumeRecordSaveThrows_ResumeFails_HuntStopsAfterOthersClose()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false },
+            });
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            fake.For(SS, 2).OnCancel = OnCancel.Hold;
+            IOException fails = new("The database did not answer.");
+            MultiShinyHunterEvent hunter = Hunter(2, fake);
+
+            var run = Run(hunter, fake, CancellationToken.None);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            fake.SaveFails = fails;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Resume(hunter).WaitAsync(HangGuard));
+            await fake.For(SS, 2).SawCancel.Task.WaitAsync(HangGuard);
+            await Assert.ThrowsAsync<TimeoutException>(() => run.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            fake.For(SS, 2).Result.SetResult(null);
+            var thrown = await Assert.ThrowsAsync<IOException>(() => run.WaitAsync(HangGuard));
+            Assert.Same(fails, thrown);
+        }
+
+        [Fact]
+        public async Task RetireSaveThrowsWhileParked_EachParkedFindGetsTheLeftOpenSentence()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false, [3] = false },
+            });
+            fake.For(SS, 1).Stop = "The save did not complete.";
+            fake.For(SS, 2).Stop = "The save did not complete.";
+            IOException fails = new("The database did not answer.");
+
+            var run = Run(3, fake, CancellationToken.None);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 3).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(Totodile);
+            await fake.SaveWhere(s => s.GameIds[1]).WaitAsync(HangGuard);
+            fake.SaveFails = fails;
+            fake.For(SS, 2).Result.SetResult(Cyndaquil);
+            var thrown = await Assert.ThrowsAsync<IOException>(() => run.WaitAsync(HangGuard));
+
+            Assert.Same(fails, thrown);
+            Assert.Contains(fake.Stops, s => s.StartsWith(SS + "1: the hunt stopped with the shiny Totodile") && s.Contains("left open"));
+            Assert.Contains(fake.Stops, s => s.StartsWith(SS + "2: the hunt stopped with the shiny Cyndaquil") && s.Contains("left open"));
+            Assert.True(fake.For(SS, 3).Result.Task.IsCanceled);
+        }
+
         private enum OnCancel { Throw, ReturnNull, Hold }
 
         private sealed class Placement
@@ -488,12 +835,15 @@ namespace ShinyBotHunter.Tests
             public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public TaskCompletionSource SawCancel { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public TaskCompletionSource<PokemonData?> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public string? Stop { get; set; }
+            public Func<Task<string?>> SaveAgain { get; set; } = () => Task.FromResult<string?>(null);
         }
 
         private sealed record Saved(ShinyStarterStates State, List<(string Game, string GameId, int Species)> Found, Dictionary<int, bool> GameIds);
 
-        private sealed class FakeStarterHunts(ShinyStarterGameState state)
+        private sealed class FakeStarterHunts
         {
+            private readonly ShinyStarterGameState state;
             // Guarded by sync: stage-two placements call in from pool threads; the properties hand out copies.
             private readonly Lock sync = new();
             private readonly Dictionary<(string Handle, int GameId), Placement> placements = [];
@@ -502,10 +852,19 @@ namespace ShinyBotHunter.Tests
             private readonly List<(Func<Saved, bool> Match, TaskCompletionSource Seen)> saveWaits = [];
             private readonly List<(int Species, PokemonData Pokemon, string Verb, int SavesBefore)> alerts = [];
             private readonly List<string> stops = [];
+            private int refreshes;
 
             public RecordingLogger<MultiShinyHunterEvent> Log { get; } = new();
 
             public Exception? SaveFails { get; set; }
+
+            public FakeStarterHunts(ShinyStarterGameState state)
+            {
+                this.state = state;
+                Shown = new() { Profile = FakeBot.DefaultProfile(), RefreshDashboard = Refresh };
+            }
+
+            public GameState Shown { get; }
 
             public List<(string Kind, string Handle, int GameId, int Position)> Calls
             {
@@ -546,6 +905,14 @@ namespace ShinyBotHunter.Tests
                 {
                     stops.Add(sentence);
                 }
+                return Task.CompletedTask;
+            }
+
+            public int Refreshes => Volatile.Read(ref refreshes);
+
+            public Task Refresh()
+            {
+                Interlocked.Increment(ref refreshes);
                 return Task.CompletedTask;
             }
 
@@ -606,7 +973,7 @@ namespace ShinyBotHunter.Tests
                 return Task.CompletedTask;
             }
 
-            public Task<PokemonData?> Hunt(string handle, int gameId, int position, CancellationToken token)
+            public async Task<StarterFind?> Hunt(string handle, int gameId, int position, CancellationToken token)
             {
                 lock (sync)
                 {
@@ -626,7 +993,8 @@ namespace ShinyBotHunter.Tests
                     placement.SawCancel.TrySetResult();
                 });
                 placement.Started.TrySetResult();
-                return placement.Result.Task;
+                PokemonData? shiny = await placement.Result.Task;
+                return shiny is null ? null : new StarterFind(new PersistPokemonData { PokemonData = shiny, Phase = state.Name, GameFileName = handle + gameId }, placement.Stop, placement.SaveAgain);
             }
         }
     }
