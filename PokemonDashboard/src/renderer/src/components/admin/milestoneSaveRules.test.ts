@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { PhaseInfo, RomVersion, SeedRow } from '../../types/api'
+import type { PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, nameTaken, savePayload } from './milestoneSaveRules'
+import { draftRows, nameTaken, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -118,5 +118,55 @@ describe('nameTaken', () => {
 
   it('is false for a free name', () => {
     expect(nameTaken([phase('1-4 Route 30')], 'Route 30 - Grass')).toBe(false)
+  })
+})
+
+describe('saveRefusal', () => {
+  const row = (name: string, speciesId: number): PhasePokemonInfo =>
+    ({ name, speciesId, amount: 1, formCode: '', requireSpecificForm: false, hasFemaleForm: false, hidden: false })
+  const named = (name: string, ...pokemon: PhasePokemonInfo[]): PhaseInfo => ({ ...phase(name), pokemon })
+  const emptyRow = 'Row 1 has no Pokémon: type its name or remove the row.'
+
+  it("refuses a new milestone's default empty Pokémon row", () => {
+    expect(saveRefusal(named('Jirachi', row('', 0)), true, [])).toBe(emptyRow)
+  })
+
+  it('refuses a row whose name is only spaces', () => {
+    expect(saveRefusal(named('Jirachi', row('  ', 0)), true, [])).toBe(emptyRow)
+  })
+
+  it('names the first empty row', () => {
+    expect(saveRefusal(named('Route 1', row('Pidgey', 16), row('', 0)), true, [])).toBe('Row 2 has no Pokémon: type its name or remove the row.')
+  })
+
+  it('refuses an empty row added to a draft', () => {
+    const payload = savePayload(phase(''), draft([seed('Pidgey', 16, 3)], { added: [row('', 0)] }), 'HGSS', 'Route 29 - Grass')
+    expect(saveRefusal(payload, true, [])).toBe('Row 2 has no Pokémon: type its name or remove the row.')
+  })
+
+  it('accepts a draft made from game data whose form still holds the default empty row', () => {
+    const form = named('', row('', 0))
+    expect(saveRefusal(savePayload(form, draft([seed('Pidgey', 16, 3)]), 'HGSS', 'Route 29 - Grass'), true, [])).toBeNull()
+  })
+
+  it('accepts a typed name with no species yet', () => {
+    expect(saveRefusal(named('Route 1', row('Pidgey', 0)), true, [])).toBeNull()
+  })
+
+  it('accepts a milestone with no rows', () => {
+    expect(saveRefusal(named('Training'), true, [])).toBeNull()
+  })
+
+  it('asks for a name first', () => {
+    expect(saveRefusal(named('', row('', 0)), true, [])).toBe('Milestone name is required')
+  })
+
+  it('refuses a taken name before an empty row', () => {
+    expect(saveRefusal(named('1-4 Route 30', row('', 0)), true, [phase('1-4 Route 30')]))
+      .toBe('A milestone named "1-4 Route 30" already exists; choose another name.')
+  })
+
+  it('lets a saved milestone keep its own name', () => {
+    expect(saveRefusal(named('1-4 Route 30', row('Pidgey', 16)), false, [phase('1-4 Route 30')])).toBeNull()
   })
 })

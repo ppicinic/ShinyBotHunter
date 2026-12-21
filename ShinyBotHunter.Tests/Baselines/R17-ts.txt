@@ -8,7 +8,7 @@ DevModeTab.tsx 4
 EmulatorCard.tsx 5
 LocationPanel.tsx 10
 MacroRecordTab.tsx 16
-MilestoneEditorTab.tsx 64
+MilestoneEditorTab.tsx 61
 PhaseCard.tsx 29
 PlanEditorTab.test.ts 6
 PlanEditorTab.tsx 26

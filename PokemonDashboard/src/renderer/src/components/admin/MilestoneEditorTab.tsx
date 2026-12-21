@@ -23,7 +23,7 @@ import type {
   TreeOption
 } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { nameTaken, rowKey, savePayload } from './milestoneSaveRules'
+import { rowKey, saveRefusal, savePayload } from './milestoneSaveRules'
 
 // Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
@@ -508,19 +508,13 @@ export function MilestoneEditorTab(): JSX.Element {
   const handleSave = async (): Promise<void> => {
     if (!form) return
     const phaseName = isNewPhase ? newPhaseName.trim() : selectedPhase
-    if (!phaseName) { showFeedback('Milestone name is required', true); return }
-    if (isNewPhase && nameTaken(availablePhases, phaseName)) {
-      showFeedback(`A milestone named "${phaseName}" already exists; choose another name.`, true)
-      return
-    }
-    // An empty milestone is legitimate: with no requirements UpdateMilestoneState treats it as
-    // already satisfied, so it never blocks a run. That makes it the catch-all bucket for training,
-    // keeping those encounters out of a real milestone's phase counters.
+    const payload = savePayload(form, draft, selectedGame, phaseName)
+    const refusal = saveRefusal(payload, isNewPhase, availablePhases)
+    if (refusal) { showFeedback(refusal, true); return }
 
     setSaving(true)
     setFeedback(null)
     try {
-      const payload = savePayload(form, draft, selectedGame, phaseName)
       const res = await api.updatePhaseInfo(apiUrl, selectedGame, phaseName, payload)
       if (!res.ok) {
         const text = await res.text()

@@ -40,3 +40,11 @@ export function savePayload(form: PhaseInfo, draft: Draft | null, gameName: stri
     ? { ...form, gameName, name, location: draft.location, pokemon: draftRows(draft) }
     : { ...form, gameName, name }
 }
+
+// No rows is allowed: a milestone with no requirements is already met, so it is the bucket for training encounters.
+export function saveRefusal(payload: PhaseInfo, isNew: boolean, phases: PhaseInfo[]): string | null {
+  if (!payload.name) return 'Milestone name is required'
+  if (isNew && nameTaken(phases, payload.name)) return `A milestone named "${payload.name}" already exists; choose another name.`
+  const empty = payload.pokemon.findIndex((p) => p.speciesId === 0 && p.name.trim() === '')
+  return empty === -1 ? null : `Row ${empty + 1} has no Pokémon: type its name or remove the row.`
+}
