@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
@@ -232,14 +231,14 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        private static async Task<(object? Refusal, PhaseInfoService Service)> Update(PhaseInfo phaseInfo)
+        private static async Task<(string Refusal, PhaseInfoService Service)> Update(PhaseInfo phaseInfo)
         {
             var service = new PhaseInfoService(Metadata(), null!);
             var controller = new PhaseMetadataController(service, null!, null!, null!, null!, null!, null!, null!, null!);
 
-            var result = await controller.UpdatePhaseInfoAsync(phaseInfo);
+            var e = await Assert.ThrowsAsync<ArgumentException>(() => controller.UpdatePhaseInfoAsync(phaseInfo));
 
-            return (Assert.IsType<BadRequestObjectResult>(result.Result).Value, service);
+            return (e.Message, service);
         }
 
         [Fact]
@@ -274,9 +273,7 @@ namespace ShinyBotHunter.Tests
         {
             var phaseInfo = new PhaseInfo { GameName = "Nope", Name = "Refused", Pokemon = [] };
 
-            var (refusal, _) = await Update(phaseInfo);
-
-            Assert.IsType<string>(refusal);
+            await Update(phaseInfo);
         }
 
         [Theory]

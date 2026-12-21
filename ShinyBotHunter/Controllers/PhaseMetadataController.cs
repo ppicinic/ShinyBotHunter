@@ -123,14 +123,7 @@ namespace ShinyBotHunter.Controllers
             {
                 return BadRequest($"{locationId} is not a location of {phaseInfo.GameName}");
             }
-            try
-            {
-                return Ok(await phaseInfoService.AddOrUpdatePhaseInfoAsync(phaseInfo));
-            }
-            catch (ArgumentException e)
-            {
-                return BadRequest(e.Message);
-            }
+            return Ok(await phaseInfoService.AddOrUpdatePhaseInfoAsync(phaseInfo));
         }
 
         // One entry per id across the game's versions; Anchor is the first version's, identical across versions today.
