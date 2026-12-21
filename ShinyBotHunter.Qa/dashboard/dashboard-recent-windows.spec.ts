@@ -49,7 +49,8 @@ const layoutLine = ({ file, before }: { file: string; before: Buffer | null }): 
   ['named', 'window-layout.json', before ? `${file} back from ${path.join(runDir, 'window-layout.before.json')}` : `${file}, absent before the run`]
 const readSubscriptions = (): Subscriptions | null => (fs.existsSync(SUBSCRIPTIONS) ? JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) : null)
 
-type Entry = { number: number; pokemon: Record<string, any> }
+type Row = { name: string; level: number; nature: number; shinyValue: number; ivHp: number; ivAtk: number; ivDef: number; ivSpAtk: number; ivSpDef: number; ivSpe: number }
+type Entry = { number: number; pokemon: Row }
 /** The game set's REST list (the card's GET phaseinfo), newest first. */
 async function latest(set: GameSet): Promise<Entry[]> {
   const route = `phaseinfo/${set.game}/${encodeURIComponent(set.phase)}/${encodeURIComponent(set.handle)}`
@@ -59,7 +60,7 @@ async function latest(set: GameSet): Promise<Entry[]> {
 }
 
 // A row as the card draws it: name, level, nature, shiny value and the six IVs (the running number is not shown).
-const signature = (p: Record<string, any>): string =>
+const signature = (p: Row): string =>
   `${p.name} Lv.${p.level} ${NATURES[p.nature]} SV ${p.shinyValue} ${[p.ivHp, p.ivAtk, p.ivDef, p.ivSpAtk, p.ivSpDef, p.ivSpe].join('/')}`
 
 async function shownRows(page: Page): Promise<string[]> {

@@ -195,7 +195,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(firstBlockSeed(hunt), 'the hunt save first block is not ECDD after the bot saves').toBe(SEED)
 
     // 12. Mongo: one new CaughtPokemon for the shiny. The backend queues the insert behind its cache load, so poll.
-    const findCaught = (): any => mongo(`(() => {
+    const findCaught = () => mongo(`(() => {
       const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
       return { count: d.length, last: d.at(-1)?.Pokemon }
     })()`)

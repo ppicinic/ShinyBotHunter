@@ -5,6 +5,11 @@ import { _electron, expect, test, type ElectronApplication, type Page } from '@p
 import { dropStaged, recordStaged, rest, settle, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
 
+type QaWindow = typeof window & {
+  __qaAlive?: number
+  api: { getSignalRState(): Promise<{ dashboardConfig: { gamePhases: { game: string; phase: string; gameName?: string | null; followsHunt?: boolean }[]; appearance: unknown } }> }
+}
+
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
 // over the SignalR IPC channel by hand. driver.ts is not imported, because importing it creates an hgss-route33
 // run folder and its launchDashboard takes no --user-data-dir; the few pieces needed are copied here.
@@ -210,7 +215,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await expect(admin.locator('[data-window="default"]')).toBeVisible({ timeout: 30_000 })
 
     // Reset to a known saved config, through the endpoints: the dashboard has no reset control.
-    const snapshot = await admin.evaluate(() => (window as any).api.getSignalRState())
+    const snapshot = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
     for (const s of snapshot.dashboardConfig.gamePhases) await post('unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
     await post('admin/appearance', DEFAULT_APPEARANCE)
     await post('updateRecentEncounterConfig', 10)
@@ -393,12 +398,12 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await pick('recent', 'Night theme', 'christmas-night', 'christmas-night')
     await expectTheme(recent, 'christmas')
     expect(Date.now(), 'the boundary passed during setup; rerun').toBeLessThan(boundary - 5_000)
-    await recent.evaluate(() => { (window as any).__qaAlive = 1 })
+    await recent.evaluate(() => { (window as QaWindow).__qaAlive = 1 })
     let navigations = 0
     recent.on('framenavigated', () => navigations++)
     const others = (): Promise<string[]> => Promise.all([admin, milestoneA, milestoneB, pickup].map(theme))
     const before = await others()
-    const appearance = (): Promise<unknown> => admin.evaluate(() => (window as any).api.getSignalRState().then((s: any) => s.dashboardConfig.appearance))
+    const appearance = (): Promise<unknown> => admin.evaluate(() => (window as QaWindow).api.getSignalRState().then((s) => s.dashboardConfig.appearance))
     const set = await appearance()
     // Keys typed on this PC during the wait would land in Admin's last focused select and change the appearance:
     // blur it and give the focus to Recent, which has no inputs.
@@ -409,7 +414,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     const switchedAt = Date.now()
     step(`Recent switched to christmas-night ${switchedAt - boundary} ms after the boundary`)
     expect(switchedAt, 'Recent switched before the boundary').toBeGreaterThanOrEqual(boundary - 1_000)
-    expect(await recent.evaluate(() => (window as any).__qaAlive), 'Recent reloaded at the switch').toBe(1)
+    expect(await recent.evaluate(() => (window as QaWindow).__qaAlive), 'Recent reloaded at the switch').toBe(1)
     expect(navigations, 'Recent navigated at the switch').toBe(0)
     // The scenario changes nothing during the wait; a change here came from input into the windows (keep hands off them).
     expect(await appearance(), 'the appearance changed during the wait, not by the scenario').toEqual(set)
@@ -423,7 +428,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       milestoneA = await windowByTitle(app!, `HGSS — ${PHASE_A}`, 60_000)
       milestoneB = await windowByTitle(app!, `HGSS — ${PHASE_B} (${DOTTED})`, 60_000)
       await expect.poll(async () => {
-        const state = await admin.evaluate(() => (window as any).api.getSignalRState())
+        const state = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
         return state.dashboardConfig.gamePhases
           .map((p: { game: string; phase: string; gameName?: string | null }) => [p.game, p.phase, p.gameName ?? null])
           .sort()
