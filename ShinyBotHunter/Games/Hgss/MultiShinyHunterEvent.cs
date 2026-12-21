@@ -174,11 +174,11 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (shiny is not null)
                     {
+                        await AlertAsync(shiny, handle + gameId, $"found and saved on {handle + gameId}");
                         gameState.PokemonData.Add(new StarterPokemonData() { PokemonData = shiny, Game = handle, GameId = gameId.ToString() });
                         gameState.State = ShinyStarterStates.HuntRestOfShinies;
                         await save(gameState);
                         await stage.CancelAsync();
-                        await AlertAsync(shiny, handle + gameId, $"found and saved on {handle + gameId}");
                     }
                 }
                 if (firstFault is not null)
@@ -240,7 +240,7 @@ namespace ShinyBotHunter.Games.Hgss
                     var (shiny, fault) = await OutcomeAsync(done, handle + finishedGameId, stage.Token);
                     if (fault is not null)
                     {
-                        if (!stage.IsCancellationRequested)
+                        if (!stage.IsCancellationRequested || fault is StarterLeftOpenException)
                         {
                             // Retired, its position not refilled: a window left open there still holds that position's ports.
                             gameState.GameIds[finishedGameId] = true;
@@ -249,6 +249,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (shiny is not null)
                     {
+                        await AlertAsync(shiny, handle + finishedGameId, $"found and saved on {handle + finishedGameId}");
                         gameState.PokemonData.Add(new StarterPokemonData() { Game = handle, GameId = finishedGameId.ToString(), PokemonData = shiny });
                         gameState.GameIds[finishedGameId] = true;
                         if (IsComplete())
@@ -260,8 +261,7 @@ namespace ShinyBotHunter.Games.Hgss
                         {
                             await stage.CancelAsync();
                         }
-                        await AlertAsync(shiny, handle + finishedGameId, $"found and saved on {handle + finishedGameId}");
-                        if (!stage.IsCancellationRequested)
+                        else if (!stage.IsCancellationRequested)
                         {
                             int placement = gameState.Placements[finishedGameId];
                             List<int> readyGameIds = gameState.GameIds.Where(x => !x.Value && !gameState.Placements.ContainsKey(x.Key)).Select(x => x.Key).OrderBy(x => x).ToList();

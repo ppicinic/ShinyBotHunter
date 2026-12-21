@@ -355,16 +355,18 @@ namespace ShinyBotHunter.Tests
             var run = Run(2, fake, stop.Token);
             await fake.For(HG, 1).Started.Task.WaitAsync(HangGuard);
             await fake.For(HG, 2).Started.Task.WaitAsync(HangGuard);
-            fake.For(HG, 2).Result.SetResult(new PokemonData { Species = 155 });
+            PokemonData saved = new() { Species = 155 };
+            fake.For(HG, 2).Result.SetResult(saved);
             await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
             stop.Cancel();
             await run.WaitAsync(HangGuard);
 
             var alert = Assert.Single(fake.Alerts);
-            Assert.Equal((155, "found and saved on " + HG + "2"), (alert.Species, alert.Verb));
-            Saved before = fake.Saves[alert.SavesBefore - 1];
-            Assert.Equal(ShinyStarterStates.HuntRestOfShinies, before.State);
-            Assert.Equal([(HG, "2", 155)], before.Found);
+            Assert.Same(saved, alert.Pokemon);
+            Assert.Equal("found and saved on " + HG + "2", alert.Verb);
+            Assert.Equal(0, alert.SavesBefore);
+            Assert.Equal(ShinyStarterStates.HuntRestOfShinies, fake.Saves[0].State);
+            Assert.Equal([(HG, "2", 155)], fake.Saves[0].Found);
         }
 
         [Fact]
@@ -381,16 +383,69 @@ namespace ShinyBotHunter.Tests
 
             var run = Run(1, fake, stop.Token);
             await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
-            fake.For(SS, 1).Result.SetResult(new PokemonData { Species = 158 });
+            PokemonData saved = new() { Species = 158 };
+            fake.For(SS, 1).Result.SetResult(saved);
             await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
             stop.Cancel();
             await run.WaitAsync(HangGuard);
 
             var alert = Assert.Single(fake.Alerts);
-            Assert.Equal((158, "found and saved on " + SS + "1"), (alert.Species, alert.Verb));
-            Saved before = fake.Saves[alert.SavesBefore - 1];
-            Assert.True(before.GameIds[1]);
-            Assert.Equal([(SS, "1", 158)], before.Found);
+            Assert.Same(saved, alert.Pokemon);
+            Assert.Equal("found and saved on " + SS + "1", alert.Verb);
+            Assert.Equal(0, alert.SavesBefore);
+            Assert.True(fake.Saves[0].GameIds[1]);
+            Assert.Equal([(SS, "1", 158)], fake.Saves[0].Found);
+        }
+
+        [Fact]
+        public async Task SavedFind_ProgressSaveThrows_AlertStillSent()
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false },
+            });
+            IOException fails = new("The database did not answer.");
+            fake.SaveFails = fails;
+
+            var run = Run(1, fake, CancellationToken.None);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetResult(new PokemonData { Species = 158 });
+            var thrown = await Assert.ThrowsAsync<IOException>(() => run.WaitAsync(HangGuard));
+
+            Assert.Same(fails, thrown);
+            Assert.Equal(["found and saved on " + SS + "1"], fake.Alerts.Select(a => a.Verb));
+            Assert.Empty(fake.Saves);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task StageTwo_FaultAfterCancel_RetiresOnlyALeftOpenCopy(bool leftOpen)
+        {
+            FakeStarterHunts fake = new(new ShinyStarterGameState
+            {
+                Name = "1-1 Starters",
+                State = ShinyStarterStates.HuntRestOfShinies,
+                PokemonData = [],
+                GameIds = new() { [1] = false, [2] = false },
+            });
+            fake.For(SS, 1).OnCancel = OnCancel.Hold;
+            using CancellationTokenSource stop = new();
+            Exception error = leftOpen ? new StarterLeftOpenException("Pokemon SoulSilver1: TakeStarter did not end with Totodile taken.", null)
+                : new HttpRequestException("The emulator closed the connection.");
+
+            var run = Run(2, fake, stop.Token);
+            await fake.For(SS, 1).Started.Task.WaitAsync(HangGuard);
+            await fake.For(SS, 2).Started.Task.WaitAsync(HangGuard);
+            stop.Cancel();
+            await fake.For(SS, 1).SawCancel.Task.WaitAsync(HangGuard);
+            fake.For(SS, 1).Result.SetException(error);
+            await run.WaitAsync(HangGuard);
+
+            Assert.Equal(leftOpen, fake.Saves.Any(s => s.GameIds[1]));
         }
 
         [Theory]
@@ -445,7 +500,7 @@ namespace ShinyBotHunter.Tests
             private readonly List<(string Kind, string Handle, int GameId, int Position)> calls = [];
             private readonly List<Saved> saves = [];
             private readonly List<(Func<Saved, bool> Match, TaskCompletionSource Seen)> saveWaits = [];
-            private readonly List<(int Species, string Verb, int SavesBefore)> alerts = [];
+            private readonly List<(int Species, PokemonData Pokemon, string Verb, int SavesBefore)> alerts = [];
             private readonly List<string> stops = [];
 
             public RecordingLogger<MultiShinyHunterEvent> Log { get; } = new();
@@ -466,7 +521,7 @@ namespace ShinyBotHunter.Tests
                 get { lock (sync) { return [.. saves]; } }
             }
 
-            public List<(int Species, string Verb, int SavesBefore)> Alerts
+            public List<(int Species, PokemonData Pokemon, string Verb, int SavesBefore)> Alerts
             {
                 get { lock (sync) { return [.. alerts]; } }
             }
@@ -480,7 +535,7 @@ namespace ShinyBotHunter.Tests
             {
                 lock (sync)
                 {
-                    alerts.Add((found.PokemonData.Species, verb, saves.Count));
+                    alerts.Add((found.PokemonData.Species, found.PokemonData, verb, saves.Count));
                 }
                 return Task.CompletedTask;
             }
