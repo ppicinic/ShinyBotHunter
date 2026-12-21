@@ -200,6 +200,29 @@ export async function armFreeze(copy: string, seed: number, from: number): Promi
   step(`${copy}: armed, 0x021D15A8 reads the seed ${hex8(seed)}`)
 }
 
+export async function shinyRead(copy: string, pid: number, from: number): Promise<{ species: number; name: string }> {
+  const read = await until(`${copy}'s SPID lines with the frozen PID ${pid} (${hex8(pid)})`, 3 * MINUTE, () => {
+    failOnCrash(from)
+    return spids(from, copy).find((x) => x.pid === pid) ?? null
+  }, [100])
+  step(`${copy} read the shiny first as species ${read.species}, ${NAMES[read.species]}`)
+  return { species: read.species, name: NAMES[read.species] }
+}
+
+export const shinyRows = (copy: string, pid: number): number[] => psql(config().pg, `SELECT "Species" FROM encounters WHERE "GameFileName" = '${copy}' ` +
+  `AND "Milestone" = '1-1 Starters' AND "PID" = ${pid | 0} AND "IsShiny" ORDER BY "Species"`).map(Number)
+
+export async function stoppedWithError(copy: string, from: number): Promise<void> {
+  const text = `[ShinyStarter] ${copy} stopped with an error.`
+  const entry = await until(text, 3 * MINUTE, () => {
+    failOnCrash(from)
+    return messagesSince(from, text)[0] ?? null
+  }, [1000])
+  const trace = (entry.Exception ?? '').split(/\r?\n/).slice(0, 3).map((l) => l.trim()).join(' / ')
+  step(`logged: ${entry.Message} / ${trace}`)
+  expect(/HttpRequestException|IOException/.test(entry.Exception ?? ''), `the exception on ${copy}'s error entry: ${trace}`).toBe(true)
+}
+
 export async function alertTitles(sinceIso: string, text: string): Promise<string[]> {
   const messages = (await discordGet(`channels/${config().channel}/messages?limit=50`)) as { timestamp: string; content?: string; embeds?: { title?: string }[] }[]
   const found = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(sinceIso))

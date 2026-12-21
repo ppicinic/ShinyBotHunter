@@ -1,47 +1,17 @@
-// hgss-starter-fault (#910): the HGSS starter hunt's failure path, on copies of its own 0-HG-Starter / 0-SS-Starter bases.
-// Run: npx playwright test hgss-starter-fault (about 20 minutes at 8 DS emulators); every phase is written to steps.log.
+// hgss-starter-fault: the older HGSS starter hunt's failure paths, on copies of its own 0-HG-Starter / 0-SS-Starter bases.
+// Run: npx playwright test hgss-starter-fault (about 25 minutes at 8 DS emulators); every phase is written to steps.log.
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
-import { mongo, psql, readMemory, readU32, shotAll, step, writeU8 } from './driver'
+import { dashboardState, mongo, shotAll, step } from './driver'
 import { cancelHunt, followEmulator } from './dppt-starter'
-import { decodeMon, MON_SIZE, rewritePid, shinyPidKeepingLow } from './egg-pid'
-import { caughtCount, failOnCrash, HG, killOwn, mark, messagesSince, ownEmuHawks, saveRamDir, setUp, spids, SS, startHunt, STARTERS, STATE, stateDoc, tearDown, until, watch } from './hgss-starter'
+import {
+  alertTitles, armFreeze, caughtCount, failOnCrash, HG, installStarterCheat, killOwn, mark, messagesSince, ownEmuHawks, readTrainer, saveRamDir, setUp,
+  shinyRead, shinyRows, spids, SS, starterSeed, startHunt, STARTERS, STATE, stateDoc, stoppedWithError, tearDown, until, watch
+} from './hgss-starter'
 import { config } from './milestones'
-import { MINUTE, shutdown, type Frame } from './static'
-
-const CRASH = /\[BotService\] Event 'HGSS Shiny Starter Hunt' crashed/
-const STILL_RECORDED = /Shiny (\S+) found on (\S+), but the emulator failed while saving it; it is still recorded as found\./
-const ANCHOR = 0x21d4158
-const PREVIEW = 0x1bc00
-
-async function freshPreviews(from: number): Promise<{ addr: number; raw: Buffer } | null> {
-  failOnCrash(from)
-  const anchor = await readU32(ANCHOR).catch(() => 0)
-  if (anchor < 0x02000000 || anchor >= 0x02400000) return null
-  const addr = anchor + PREVIEW
-  const raw = await readMemory(addr, 3 * MON_SIZE).catch(() => null)
-  if (!raw || raw.length !== 3 * MON_SIZE) return null
-  const mons = STARTERS.map((_, i) => decodeMon(raw.subarray(i * MON_SIZE, (i + 1) * MON_SIZE)))
-  if (!mons.every((m, i) => m.checksumValid && m.species === STARTERS[i])) return null
-  return spids(from).some((x) => x.pid === mons[2].pid) ? null : { addr: addr + 2 * MON_SIZE, raw: Buffer.from(raw.subarray(2 * MON_SIZE)) }
-}
-
-async function forceTotodile(from: number): Promise<{ oldPid: number; newPid: number }> {
-  const { addr, raw } = await until('position 0 to show three fresh starter previews (152, 155, 158, valid checksums)', 5 * MINUTE, () => freshPreviews(from), [50])
-  const mon = decodeMon(raw)
-  const newPid = shinyPidKeepingLow(mon.pid, mon.tid, mon.sid)
-  const rewritten = rewritePid(raw, newPid)
-  const check = decodeMon(rewritten)
-  expect([check.checksumValid, check.isShiny, check.species], 'the rewritten Totodile preview').toEqual([true, true, 158])
-  const differing = [...rewritten.keys()].filter((i) => rewritten[i] !== raw[i])
-  await Promise.all(differing.map((i) => writeU8(addr + i, rewritten[i])))
-  const after = await readMemory(addr, MON_SIZE)
-  step(`forced the Totodile preview on ${HG}1: PID ${mon.pid} -> ${newPid} (decimal, as the SPID line logs it), ${differing.length} bytes; ` +
-    `read back ${after.equals(rewritten) ? 'as written' : `as ${after.toString('hex')}`}`)
-  expect(after.equals(rewritten), 'the Totodile preview does not read back as written').toBe(true)
-  return { oldPid: mon.pid, newPid }
-}
+import { discordMode } from './rs-training'
+import { hex8, MINUTE, shutdown, type Frame } from './static'
 
 const frame: Frame = { backend: null, app: null }
 let stopFollowing = async (): Promise<void> => undefined
@@ -51,8 +21,8 @@ test.afterEach(async () => {
   await tearDown(frame)
 })
 
-test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, and a find whose save is killed stays recorded', async () => {
-  test.setTimeout(40 * MINUTE)
+test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shiny whose save is killed parks, Resume fails, Cancel leaves it', async () => {
+  test.setTimeout(45 * MINUTE)
   const launched = new Set<number>()
   const seeOwn = (): { pid: number; rom: string }[] => {
     const own = ownEmuHawks()
@@ -61,6 +31,7 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
   }
   try {
     const { admin, n } = await setUp(frame)
+    expect(await discordMode(), 'the backend is not logged in to Discord, so the alerts cannot be read').toBe(true)
     stopFollowing = followEmulator()
 
     step(`stage 0: the hunt makes ${HG}1..${n} and a new save in each (about 6 minutes at 8)`)
@@ -80,7 +51,7 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
     }
     await shotAll('01-stage0-done', { admin })
 
-    step(`run 1: every emulator reads its starters, then ${HG}2 is killed before any find`)
+    step(`run 1: every emulator reads its starters, then ${HG}2 is killed; the others hunt on`)
     launched.clear()
     await until(`${n} EmuHawks on ${HG}1..${n} and ${3 * n} SPID lines`, 5 * MINUTE, () => {
       failOnCrash(from)
@@ -88,68 +59,81 @@ test('hgss-starter-fault: a killed emulator stops the whole HGSS starter hunt, a
       const read = spids(from).length
       return roms.size === n && read >= 3 * n ? read : null
     }, [2000])
-    step(`stage 1 running: ${launched.size} EmuHawks`)
+    const trainer = await until(`${HG}1's trainer from its starter previews on position 0`, 2 * MINUTE, () => readTrainer(`${HG}1`, from), [500])
     const running = seeOwn()
     step(`own EmuHawks before the kill: ${JSON.stringify(running)}`)
-    expect(running.length, `own EmuHawks found by command line before the first kill (the backend launches ${n})`).toBe(n)
+    expect(running.length, `own EmuHawks found by command line before the kill (the backend launches ${n})`).toBe(n)
     const run1 = mark()
     killOwn(`${HG}2`)
-    const crash = await until('the crash line', 2 * MINUTE, () => messagesSince(run1, '').find((e) => CRASH.test(e.Message)) ?? null)
-    step(`logged: ${crash.Message} / ${(crash.Exception ?? '').split(/\r?\n/).slice(0, 5).map((l) => l.trim()).join(' / ')}`)
-    expect(crash.Exception ?? '', 'an HttpRequestException on the crash entry').toContain('HttpRequestException')
-    await expect(card, 'the hunt card after the crash').toHaveCount(0, { timeout: 2 * MINUTE })
-    await until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
-    const spidsAfterCrash = spids(from).length
-    await watch('no EmuHawk of this run, no new SPID line and State still 1', MINUTE, () => {
-      const own = seeOwn()
-      if (own.length > 0) return `EmuHawk relaunched: ${JSON.stringify(own)}`
-      if (spids(from).length !== spidsAfterCrash) return 'a new SPID line after the crash'
+    await stoppedWithError(`${HG}2`, run1)
+    const spidsAtError = spids(from).length
+    await watch(`the hunt running on without ${HG}2: no crash, ${HG}2 not relaunched, State 1`, MINUTE, () => {
+      if (messagesSince(from, `Event 'HGSS Shiny Starter Hunt' crashed`).length > 0) return 'the hunt crashed'
+      if (seeOwn().some((e) => e.rom === `${HG}2`)) return `${HG}2 relaunched`
       const state = stateDoc()?.State
       return state === 1 ? null : `State is ${state}`
     })
-    await shotAll('02-run1-stopped', { admin })
+    await expect(card, 'the hunt card after the kill').toBeVisible()
+    expect(spids(from).length - spidsAtError, 'SPID lines from the other copies in the minute after the kill').toBeGreaterThanOrEqual(3)
+    await shotAll('02-run1-running', { admin })
+    await cancelHunt(card)
+    await until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
 
-    step(`run 2: the hunt resumes stage 1; ${HG}1's Totodile preview is made shiny, and ${HG}1 is killed while it saves`)
+    const { seed, pid } = starterSeed(trainer.tid, trainer.sid)
+    installStarterCheat(`${HG}1`, seed)
+
+    step(`run 2: ${HG}1 armed; once it reads the shiny, ${HG}1 is killed before the save`)
     launched.clear()
     const run2 = await startHunt(admin)
-    const forced = await forceTotodile(run2.from)
-    const read = await until(`the SPID line for Totodile with PID ${forced.newPid} or ${forced.oldPid}`, 3 * MINUTE, () => {
-      failOnCrash(run2.from)
-      const pids = spids(run2.from).filter((x) => x.species === 158).map((x) => x.pid)
-      return pids.includes(forced.newPid) ? 'forced' : pids.includes(forced.oldPid) ? 'original' : null
-    }, [100])
-    expect(read, `the bot read the original preview PID ${forced.oldPid}: the rewrite did not land before the read`).toBe('forced')
+    await armFreeze(`${HG}1`, seed, run2.from)
+    const { name } = await shinyRead(`${HG}1`, pid, run2.from)
     killOwn(`${HG}1`)
-    const recorded = STILL_RECORDED.exec(await until('the still-recorded line', 2 * MINUTE, () => {
+    const left = await until('the left-on-screen line', 3 * MINUTE, () => {
       failOnCrash(run2.from)
-      return messagesSince(run2.from, '').find((e) => STILL_RECORDED.test(e.Message))?.Message ?? null
-    }))!
-    step(`logged: ${recorded[0]}`)
-    expect([recorded[1].toLowerCase(), recorded[2]], 'the still-recorded line').toEqual(['totodile', `${HG}1`])
-    await until('PhaseStates State 3 with the find, before Cancel (the hunt then waits for its emulators and pauses 20 s)', 2 * MINUTE, () => {
-      failOnCrash(run2.from)
-      return stateDoc()?.State === 3 ? 3 : null
-    }, [500])
+      return messagesSince(run2.from, `[ShinyStarter] Shiny ${name} found on ${HG}1 and left on screen: The emulator did not answer after the shiny was read (`)[0] ?? null
+    }, [1000])
+    step(`logged: ${left.Message}`)
+    await until('the other copies closed', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
+    await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is not Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
+    const run = run2.card.getByRole('button', { name: 'Run', exact: true })
+    await expect(run2.card, 'the card does not offer Resume').toContainText('Resume', { timeout: MINUTE })
+    await expect(run, 'the card has no Run').toBeVisible()
+    await expect.poll(async () => (await alertTitles(run2.at, `Shiny ${name} found on ${HG}1, not saved: waiting for Resume!`)).length,
+      { message: 'one park alert', timeout: MINUTE, intervals: [5000] }).toBe(1)
+    await expect.poll(async () => (await alertTitles(run2.at, `${HG}1 stopped before the shiny ${name} (PID ${hex8(pid)}) was saved: The emulator did not answer after the shiny was read`)).length,
+      { message: 'one park sentence', timeout: MINUTE, intervals: [5000] }).toBe(1)
+    expect(await alertTitles(run2.at, `found and saved on ${HG}1!`), 'a found-and-saved alert: the save finished before the kill; rerun').toEqual([])
+    expect(caughtCount(), 'a CaughtPokemon record: the save finished before the kill; rerun').toBe(0)
+    step(`PhaseStates: ${JSON.stringify(mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1, PokemonData: 1 })`)).slice(0, 600)}`)
+    expect(mongo(`db.PhaseStates.countDocuments({ ...${STATE}, State: 1, PokemonData: { $size: 0 } })`), 'State 1 with no find recorded').toBe(1)
+    expect(shinyRows(`${HG}1`, pid), `${HG}1's shiny encounters rows with PID ${pid}: one per preview`).toEqual(STARTERS)
+    await shotAll('03-parked', { admin })
+
+    step('Resume: the parked copy is gone, so the save cannot run')
+    await run.click()
+    await expect.poll(async () => (await alertTitles(run2.at, `${HG}1: Resume did not save the shiny ${name}: The emulator did not answer while saving the shiny (`))
+      .filter((t) => t.endsWith('It still waits for Resume.')).length, { message: 'one failed-Resume sentence', timeout: 3 * MINUTE, intervals: [5000] }).toBe(1)
+    failOnCrash(run2.from)
+    expect((await dashboardState())?.eventState, 'the hunt after the failed Resume').toBe('Waiting')
+    await expect(run2.card, 'the card after the failed Resume').toContainText('Resume')
+    expect(caughtCount(), 'CaughtPokemon after the failed Resume').toBe(0)
+    await shotAll('04-resume-failed', { admin })
+
+    step('Cancel at the park')
     await cancelHunt(run2.card)
-    await until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
-    step(`run 2 launched ${launched.size} EmuHawks`)
+    const cancelled = `${HG}1: the hunt was cancelled with the shiny ${name} (PID ${hex8(pid)}) not saved`
+    await expect.poll(() => messagesSince(run2.from, `[ShinyStarter] ${cancelled}; its window is left open.`).length,
+      { message: 'the Cancel line', timeout: MINUTE, intervals: [1000] }).toBe(1)
+    await expect.poll(async () => (await alertTitles(run2.at, `${cancelled}. Its window is left open`)).length,
+      { message: 'one Cancel sentence', timeout: MINUTE, intervals: [5000] }).toBe(1)
     await watch(`no EmuHawk of this run, no ${SS}1.nds and no crash`, MINUTE, () => {
       const own = seeOwn()
       if (own.length > 0) return `EmuHawk relaunched: ${JSON.stringify(own)}`
-      if (fs.existsSync(path.join(config().romDir, `${SS}1.nds`))) return `stage 3 started: ${SS}1.nds exists`
-      return messagesSince(run2.from, '').find((e) => CRASH.test(e.Message))?.Message ?? null
+      if (fs.existsSync(path.join(config().romDir, `${SS}1.nds`))) return `stage 2 started: ${SS}1.nds exists`
+      return messagesSince(from, `Event 'HGSS Shiny Starter Hunt' crashed`)[0]?.Message ?? null
     })
-    await shotAll('03-run2-stopped', { admin })
-
-    step('run 2 records: the hunt state, the encounter row, and no caught record')
-    step(`PhaseStates: ${JSON.stringify(mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1, PokemonData: 1 })`)).slice(0, 600)}`)
-    const find = `{ ...${STATE}, State: 3, PokemonData: { $size: 1, $elemMatch: { 'PokemonData.PID': ${forced.newPid}, 'PokemonData.Species': 158, GameId: '1', Game: '${HG}' } } }`
-    expect(mongo(`db.PhaseStates.countDocuments(${find})`), 'the hunt state holds State 3 and the one find').toBe(1)
-    step(`${HG}1's Totodile rows: ${JSON.stringify(psql(config().pg, `SELECT "PID","IsShiny","Milestone" FROM encounters WHERE "GameFileName" = '${HG}1' AND "Species" = 158`))}`)
-    await expect.poll(() => Number(psql(config().pg, `SELECT count(*) FROM encounters WHERE "GameFileName" = '${HG}1' AND "Milestone" = '1-1 Starters' ` +
-      `AND "PID" = ${forced.newPid | 0} AND "Species" = 158 AND "IsShiny"`)[0]), { message: 'the shiny Totodile encounters row', timeout: MINUTE, intervals: [2000] }).toBe(1)
-    expect(caughtCount(), 'a CaughtPokemon record: the save was not killed in time, so FlushSave ran').toBe(0)
-    step('the find is in PhaseStates and encounters, and not in CaughtPokemon')
+    expect([stateDoc()?.State, caughtCount()], 'State and CaughtPokemon after the Cancel').toEqual([1, 0])
+    await shotAll('05-cancelled', { admin })
     await stopFollowing()
     await shutdown(frame, admin)
   } catch (e) {
