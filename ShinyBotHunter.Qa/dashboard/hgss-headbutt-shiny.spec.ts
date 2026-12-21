@@ -161,11 +161,11 @@ test('HGSS Headbutt shiny: wild-shiny armed after two cycles reaches a headbutt 
       const [latest] = await discordGet(`channels/${channel}/messages?limit=1`)
       title = latest?.embeds?.[0]?.title ?? latest?.content ?? 'none'
       sentAt = latest?.timestamp ?? ''
-      if (title.includes(`Shiny ${name} encountered`) && Date.parse(sentAt) > Date.parse(armAt)) break
+      if (title.includes(`Shiny ${name} found on ${ROM}!`) && Date.parse(sentAt) > Date.parse(armAt)) break
       await sleep(5000)
     }
     step(`Discord latest: "${title}" at ${sentAt}`)
-    expect(title, 'the latest shiny-channel message is not the alert').toContain(`Shiny ${name} encountered`)
+    expect(title, 'the latest shiny-channel message is not the alert').toContain(`Shiny ${name} found on ${ROM}!`)
     expect(Date.parse(sentAt), 'the alert is older than the arm').toBeGreaterThan(Date.parse(armAt))
 
     // 14. First cancel clears the event; the position stays and is idle again.

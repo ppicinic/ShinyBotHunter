@@ -96,11 +96,10 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     const run = run2.card.getByRole('button', { name: 'Run', exact: true })
     await expect(run2.card, 'the card does not offer Resume').toContainText('Resume', { timeout: MINUTE })
     await expect(run, 'the card has no Run').toBeVisible()
-    await expect.poll(async () => (await alertTitles(run2.at, `Shiny ${name} found on ${HG}1, not saved: waiting for Resume!`)).length,
+    await expect.poll(async () => (await alertTitles(run2.at, `Shiny ${name} found on ${HG}1!`)).length,
       { message: 'one park alert', timeout: MINUTE, intervals: [5000] }).toBe(1)
     await expect.poll(async () => (await alertTitles(run2.at, `${HG}1 stopped before the shiny ${name} (PID ${hex8(pid)}) was saved: The emulator did not answer after the shiny was read`)).length,
       { message: 'one park sentence', timeout: MINUTE, intervals: [5000] }).toBe(1)
-    expect(await alertTitles(run2.at, `found and saved on ${HG}1!`), 'a found-and-saved alert: the save finished before the kill; rerun').toEqual([])
     expect(caughtCount(), 'a CaughtPokemon record: the save finished before the kill; rerun').toBe(0)
     step(`PhaseStates: ${JSON.stringify(mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1, PokemonData: 1 })`)).slice(0, 600)}`)
     expect(mongo(`db.PhaseStates.countDocuments({ ...${STATE}, State: 1, PokemonData: { $size: 0 } })`), 'State 1 with no find recorded').toBe(1)

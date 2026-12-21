@@ -110,9 +110,9 @@ test('HGSS Togepi Egg shiny: one tile off the start, the walk and save, the egg\
       const messages = (await discordGet(`channels/${channel}/messages?limit=20`)) as { timestamp: string; embeds?: { title?: string }[] }[]
       const titles = messages.filter((m) => Date.parse(m.timestamp) > Date.parse(runStart)).map((m) => m.embeds?.[0]?.title ?? '')
       step(`Discord embed titles since the Run: ${JSON.stringify(titles)}`)
-      return titles.filter((t) => t.includes('Shiny Togepi hatched!'))
+      return titles.filter((t) => t.includes(`Shiny Togepi found on ${ROM}!`))
     }
-    await expect.poll(async () => (await alerts()).length, { message: 'no "Shiny Togepi hatched!" alert since the Run', timeout: MINUTE, intervals: [5000] })
+    await expect.poll(async () => (await alerts()).length, { message: `no "Shiny Togepi found on ${ROM}!" alert since the Run`, timeout: MINUTE, intervals: [5000] })
       .toBeGreaterThan(0)
 
     const findCaught = (): { count: number; last: { PID: number; Species: number; IsShiny: boolean } } => mongo(`(() => {
