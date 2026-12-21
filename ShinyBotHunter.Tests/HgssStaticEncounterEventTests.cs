@@ -196,7 +196,7 @@ namespace ShinyBotHunter.Tests
                 Script(Printing, 0), Script(Printing, 2), Script(Printing), Script(MenuChoice), Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            await HgssNavigatorEvent.PressThroughScriptAsync(Recording(reader, presses), Table, "the script", Long, NullLogger.Instance, CancellationToken.None,
+            await HgssFieldScript.PressThroughScriptAsync(Recording(reader, presses), Table, "the script", Long, NullLogger.Instance, CancellationToken.None,
                 pressA: HoldA, pressB: HoldB);
 
             Assert.Equal([HoldA, Yes, HoldB], presses);

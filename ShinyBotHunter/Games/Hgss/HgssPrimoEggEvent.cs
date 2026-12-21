@@ -160,7 +160,7 @@ namespace ShinyBotHunter.Games.Hgss
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
             logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "Primo's script after the egg", ScriptStale, logger, ct);
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "Primo's script after the egg", ScriptStale, logger, ct);
 
             PokemonState party = await reader.GetPartyState(bot);
             for (int i = 0; i < party.PartySize; i++)
@@ -176,13 +176,13 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, CancellationToken ct)
         {
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
             await WaitForEasyChatAsync(ct);
             int first = 2 * (prompt - 1);
             await easyChat.EnterAsync(0, password[first], ct);
             await easyChat.EnterAsync(1, password[first + 1], ct);
             await easyChat.ConfirmAsync(ct);
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
             logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);

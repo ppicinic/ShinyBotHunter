@@ -70,13 +70,14 @@ HgssEasyChatInput.cs 17
 HgssEasyChatInputTests.cs 8
 HgssEggHatch.cs 4
 HgssEggHatchTests.cs 4
+HgssFieldScript.cs 11
 HgssFieldSystemStateReader.cs 27
 HgssFieldSystemStateReaderTests.cs 26
 HgssHeadbuttEncounterEvent.cs 10
 HgssHeadbuttEncounterEventTests.cs 6
 HgssMilestoneDataTests.cs 7
 HgssMilestoneProcessor.cs 10
-HgssNavigatorEvent.cs 62
+HgssNavigatorEvent.cs 51
 HgssNavigatorEventTests.cs 26
 HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12

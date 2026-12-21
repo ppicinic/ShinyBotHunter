@@ -71,7 +71,7 @@ namespace ShinyBotHunter.Games.Hgss
                     return Park(state, $"The thing in front of you is not a headbutt tree (script {started.Script}).", logger);
                 }
 
-                GameSnapshot end = await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the headbutt script", ScriptStale, logger, ct, LeftTheScript);
+                GameSnapshot end = await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "the headbutt script", ScriptStale, logger, ct, LeftTheScript);
                 bool battle = end.Screen != GameScreen.FieldFree;
                 logger.LogInformation("[Headbutt] start=script {Script} presses={Presses} end={End} return={Return}", started.Script, presses, battle ? "battle" : "nothing", returned);
                 if (battle)
