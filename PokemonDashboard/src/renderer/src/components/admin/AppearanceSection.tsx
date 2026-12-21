@@ -112,27 +112,27 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
   const handleTheme = (row: string, theme: string): void => {
     if (theme === '') {
       setPending(row, false)
-      removeWindow(row)
+      void removeWindow(row)
       return
     }
-    postChoice(row, { ...currentChoice(row), theme })
+    void postChoice(row, { ...currentChoice(row), theme })
   }
 
   const handleSwitch = (row: string, on: boolean): void => {
     setPending(row, on)
     const choice = currentChoice(row)
-    if (!on && choice?.night) postChoice(row, { theme: choice.theme })
+    if (!on && choice?.night) void postChoice(row, { theme: choice.theme })
   }
 
   const handleNight = (row: string, night: string): void => {
     setPending(row, false)
-    postChoice(row, { ...(currentChoice(row) as ThemeChoice), night })
+    void postChoice(row, { ...(currentChoice(row) as ThemeChoice), night })
   }
 
   const handleTime = (field: 'dayStart' | 'nightStart', value: string): void => {
     // The backend applies no fallback on the POST body, so a cleared field is not posted
     if (value === '') return
-    post({ ...(latest.current as Appearance), [field]: value })
+    void post({ ...(latest.current as Appearance), [field]: value })
   }
 
   const namesOf = (kind: WindowInfo['kind']): string[] => openWindows.filter((w) => w.kind === kind).map((w) => w.name)
@@ -210,7 +210,7 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
               value={appearance.animations[kind]}
               onChange={(e) => {
                 const current = latest.current as Appearance
-                post({ ...current, animations: { ...current.animations, [kind]: e.target.value as AnimationLevel } })
+                void post({ ...current, animations: { ...current.animations, [kind]: e.target.value as AnimationLevel } })
               }}
               className={selectClass}
             >
@@ -256,7 +256,7 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
             <span className="text-sm text-white flex-1 opacity-50">{windowLabel(row)}</span>
             <span className="text-xs text-slate-400 opacity-50">{themeLabel(appearance.windows[row].theme)}</span>
             <button
-              onClick={() => removeWindow(row)}
+              onClick={() => void removeWindow(row)}
               className="text-xs text-red-400 hover:text-red-300 transition-colors"
             >
               Remove

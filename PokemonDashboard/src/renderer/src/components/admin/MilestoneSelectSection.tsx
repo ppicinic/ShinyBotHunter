@@ -185,7 +185,7 @@ export function MilestoneSelectSection({
           {form.location ? (
             <div className="flex items-center gap-2">
               <span className="flex-1 text-xs text-slate-300">Location: {locationName(form.location)}</span>
-              <button onClick={() => onLocation(null)} className={BUTTON}>Detach</button>
+              <button onClick={() => void onLocation(null)} className={BUTTON}>Detach</button>
             </div>
           ) : (
             <>
@@ -198,7 +198,7 @@ export function MilestoneSelectSection({
                   suggested={suggested}
                   placeholder={suggested ? undefined : 'Pick a location...'}
                 />
-                <button onClick={() => onLocation(attachChoice)} disabled={!attachChoice} className={BUTTON}>
+                <button onClick={() => void onLocation(attachChoice)} disabled={!attachChoice} className={BUTTON}>
                   Attach to a location
                 </button>
               </div>

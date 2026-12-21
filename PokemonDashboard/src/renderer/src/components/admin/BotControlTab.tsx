@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import * as api from '../../services/apiClient'
-import type { AdminMetadata, BotDashboardState, BotMilestones, EmulatorState, EventArgumentOptions, GameFlavor, GameRomInfo, LocationOption, PartySlotInfo, PhaseInfo } from '../../types/api'
+import type { AdminMetadata, BotDashboardState, BotMilestones, EventArgumentOptions, GameFlavor, GameRomInfo, LocationOption, PartySlotInfo, PhaseInfo } from '../../types/api'
 import { buildLegBody, initialParamsFor, LEG_PARAM_KEYS, legsVisible, visibleParamNames } from './actionSchema'
 import { botPositionsReducer, initialBotPositions } from './botPositions'
 import { EmulatorCard } from './EmulatorCard'
@@ -106,7 +106,7 @@ export function BotControlTab(): JSX.Element {
     await Promise.all(
       entries.map(async ([posStr, emulatorState]) => {
         const pos = Number(posStr)
-        const es = emulatorState as EmulatorState
+        const es = emulatorState
         if (ACTIONABLE_STATES.has(es.eventState)) {
           const milestones = loadMilestones(pos)
           try {
@@ -179,16 +179,16 @@ export function BotControlTab(): JSX.Element {
       .then((data: AdminMetadata) => setMetadata(data))
       .catch((err) => console.error('Failed to load metadata:', err))
 
-    loadDashboardState()
+    void loadDashboardState()
   }, [apiUrl, loadDashboardState])
 
   // Subscribe to SignalR ReceiveDashboardState push updates
   useEffect(() => {
     if (!signalR) return
-    const unsub = signalR.onDashboardState(async (state: BotDashboardState) => {
+    const unsub = signalR.onDashboardState((state: BotDashboardState) => {
       dispatch({ type: 'stateReceived', state })
       setLoadingState(false)
-      await fetchBotActionsForState(state)
+      void fetchBotActionsForState(state)
     })
     return unsub
   }, [signalR, fetchBotActionsForState])
@@ -360,9 +360,9 @@ export function BotControlTab(): JSX.Element {
 
   const activePositions = Object.entries(positions.botState).map(([pos, state]) => ({
     pos: Number(pos),
-    name: (state as EmulatorState).name,
-    eventState: (state as EmulatorState).eventState,
-    gameFlavor: (state as EmulatorState).gameFlavor
+    name: state.name,
+    eventState: state.eventState,
+    gameFlavor: state.gameFlavor
   }))
 
   // The last message shows next to the position or top-level action it came from.
@@ -407,9 +407,9 @@ export function BotControlTab(): JSX.Element {
                 inFlight={positions.posInFlight[pos]}
                 confirmingCancel={confirmCancelPos === pos}
                 onConfirmCancel={setConfirmCancelPos}
-                onCancel={() => handleCancelAction(pos)}
-                onRun={(action) => handleRunBotAction(pos, action)}
-                onReloadParty={() => loadParty(pos)}
+                onCancel={() => void handleCancelAction(pos)}
+                onRun={(action) => void handleRunBotAction(pos, action)}
+                onReloadParty={() => void loadParty(pos)}
                 dispatch={dispatch}
                 feedback={renderFeedback(pos)}
               />
@@ -448,7 +448,7 @@ export function BotControlTab(): JSX.Element {
                 onLegChange={(index, param, value) => handleTopLegChange(action.name, index, param, value)}
                 onAddLeg={(current) => handleTopAddLeg(action, current)}
                 onRemoveLeg={(index) => handleTopRemoveLeg(action.name, index)}
-                onStart={() => handleStartAction(action)}
+                onStart={() => void handleStartAction(action)}
                 feedback={renderFeedback(action.name)}
               />
             ))}
