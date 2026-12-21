@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
+using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -76,6 +77,50 @@ namespace ShinyBotHunter.Tests
             var trees = new BsonArray { new BsonDocument { { "GameFile", "HeartGold 1" }, { "Tree", 2 } } };
 
             Assert.Equal(new BsonDocument("$set", new BsonDocument("Trees", trees)), Render(PhaseInfoStore.TreesUpdate([new TreeChoice("HeartGold 1", 2)])));
+        }
+
+        [Fact]
+        public void TwoFindsInOneWave_EachWritePushesOnlyItsOwnPendingShiny()
+        {
+            var now = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc);
+            PendingShiny first = new() { Starter = "Torchic", RomHandle = "Ruby1", RecordingName = "Ruby", PID = 0x80000001, Species = 280, FoundUtc = now };
+            PendingShiny second = new() { Starter = "Torchic", RomHandle = "Ruby2", RecordingName = "Ruby", PID = 0x12345678, Species = 280, FoundUtc = now };
+
+            static BsonDocument Expected(string romHandle, long pid, DateTime now) => new()
+            {
+                { "$push", new BsonDocument("PendingShinies", new BsonDocument
+                    {
+                        { "Starter", "Torchic" }, { "RomHandle", romHandle }, { "RecordingName", "Ruby" },
+                        { "PID", pid }, { "Species", 280 }, { "FoundUtc", now },
+                    }) },
+                { "$setOnInsert", new BsonDocument("_id", new BsonBinaryData(Id, GuidRepresentation.Standard)) },
+                { "$set", new BsonDocument("UpdatedUtc", now) },
+            };
+
+            Assert.Equal(Expected("Ruby1", 0x80000001, now), Render(StarterHuntStateStore.PendingShinyAdded(first, Id, now)));
+            Assert.Equal(Expected("Ruby2", 0x12345678, now), Render(StarterHuntStateStore.PendingShinyAdded(second, Id, now)));
+        }
+
+        [Fact]
+        public void StarterCompleted_AddsTheStarterAndPullsOnlyItsCopysPendingShiny()
+        {
+            var now = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc);
+            CompletedFind find = new() { Starter = "Torchic", CopyHandle = "Ruby2", RecordingName = "Ruby", PID = 0x80000001, Species = 280, CaughtUtc = now };
+
+            var expected = new BsonDocument
+            {
+                { "$addToSet", new BsonDocument("CompletedStarters", "Torchic") },
+                { "$push", new BsonDocument("CompletedFinds", new BsonDocument
+                    {
+                        { "Starter", "Torchic" }, { "CopyHandle", "Ruby2" }, { "RecordingName", "Ruby" },
+                        { "PID", 0x80000001L }, { "Species", 280 }, { "CaughtUtc", now },
+                    }) },
+                { "$pull", new BsonDocument("PendingShinies", new BsonDocument("RomHandle", "Ruby2")) },
+                { "$setOnInsert", new BsonDocument("_id", new BsonBinaryData(Id, GuidRepresentation.Standard)) },
+                { "$set", new BsonDocument("UpdatedUtc", now) },
+            };
+
+            Assert.Equal(expected, Render(StarterHuntStateStore.StarterCompleted(find, Id, now)));
         }
 
         [Fact]
