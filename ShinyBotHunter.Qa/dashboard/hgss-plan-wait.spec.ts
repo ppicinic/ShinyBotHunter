@@ -72,7 +72,7 @@ test('hgss-plan-wait: a Wait presses nothing, and the idle in-game clock turning
     } catch (e) {
       const last = backendLog().filter((l) => PLAN_PICK.test(l) || PLAN_STALE.test(l)).at(-1)
       throw new Error(`the in-game hour did not turn over from Monday 9h within ${minutes} minutes of Run while the player stood idle in the Wait `
-        + `(the stale sentence would come only after 65 minutes); the last [Plan] line: ${last?.trim()}; ${(e as Error).message.split('\n')[0]}`)
+        + `(the stale sentence would come only after 65 minutes); the last [Plan] line: ${last?.trim()}; ${(e as Error).message.split('\n')[0]}`, { cause: e })
     }
     expect(fields(PLAN_PICK, day.line), 'the pick at 10:00').toEqual([PLAN.name, 'Monday', '10', R32])
     const log = backendLog()

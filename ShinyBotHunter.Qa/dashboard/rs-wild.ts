@@ -627,7 +627,7 @@ export async function withCrashText<T>(criterion: string, wait: () => Promise<T>
     const log = backendLog()
     const at = log.findIndex((l) => CRASHED.test(l))
     const text = at === -1 ? 'no crash line in backend.log' : log.slice(at, at + 8).join('\n')
-    throw new Error(`${criterion}: ${(e as Error).message}\nthe backend's exception:\n${text}`)
+    throw new Error(`${criterion}: ${(e as Error).message}\nthe backend's exception:\n${text}`, { cause: e })
   }
 }
 

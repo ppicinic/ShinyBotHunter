@@ -72,7 +72,7 @@ async function hunt(admin: Page, mode: Mode, pages: Record<string, Page>): Promi
     try {
       failOnStop(backendLog())
     } catch (e) {
-      throw new Error(`"no stop or crash line" (${mode.mode}): ${(e as Error).message}`)
+      throw new Error(`"no stop or crash line" (${mode.mode}): ${(e as Error).message}`, { cause: e })
     }
   }
   while (Date.now() < end) {
