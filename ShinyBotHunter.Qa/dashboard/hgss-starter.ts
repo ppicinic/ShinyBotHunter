@@ -13,10 +13,10 @@ import { hex8, MINUTE, startFrame, type Frame } from './static'
 
 export const HG = '0-HG-Starter'
 export const SS = '0-SS-Starter'
-export const SOURCES = { [HG]: 'HG-Route32.nds', [SS]: 'Pokemon SoulSilver.nds' }
+const SOURCES = { [HG]: 'HG-Route32.nds', [SS]: 'Pokemon SoulSilver.nds' }
 export const STATE = `{ Name: '1-1 Starters', Game: 0 }`
 export const STARTERS = [152, 155, 158]
-export const NAMES: Record<number, string> = { 152: 'Chikorita', 155: 'Cyndaquil', 158: 'Totodile' }
+const NAMES: Record<number, string> = { 152: 'Chikorita', 155: 'Cyndaquil', 158: 'Totodile' }
 const CRASH = /\[BotService\] Event 'HGSS Shiny Starter Hunt' crashed/
 const SPID = /^SPID: (\d+), PID: (\d+)$/
 const ANCHOR = 0x21d4158
@@ -27,7 +27,7 @@ const OWN_ROM = /^(\d+)\|.*[\\/](0-(?:HG|SS)-Starter\d*)\.nds"(?:\s|$)/
 const ours = (file: string): boolean => file.startsWith(HG) || file.startsWith(SS)
 export const saveRamDir = (): string => path.join(config().bizHawkDir, 'NDS', 'SaveRAM')
 const cheatDir = (): string => path.join(config().bizHawkDir, 'NDS', 'Cheats')
-export const ownFiles = (): string[] => [config().romDir, saveRamDir(), cheatDir()]
+const ownFiles = (): string[] => [config().romDir, saveRamDir(), cheatDir()]
   .flatMap((dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(ours).map((f) => path.join(dir, f)) : []))
 export const stateDoc = (): { State: number } | null => mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1 })`)
 export const caughtCount = (): number => mongo(`db.CaughtPokemon.countDocuments({ GameFileName: /^0-(HG|SS)-Starter/ })`)
@@ -60,7 +60,7 @@ export function ownEmuHawks(): { pid: number; rom: string }[] {
   })
 }
 
-export function dsEmulators(): number {
+function dsEmulators(): number {
   const secrets = spawnSync('dotnet', ['user-secrets', 'list', '--project', path.join(repoDir, 'ShinyBotHunter')], { encoding: 'utf8' }).stdout
   const appsettings = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter', 'appsettings.json'), 'utf8')
   const found = /^ApplicationSettings:MaxEmulators:DS = (\d+)\s*$/m.exec(secrets) ?? /"MaxEmulators"\s*:\s*\{[^}]*"DS"\s*:\s*(\d+)/.exec(appsettings)
@@ -186,12 +186,13 @@ export function installStarterCheat(copy: string, seed: number): void {
   step(`cheat written: ${file}, 0x021D15A8 frozen at ${hex8(seed)}; EmuHawk loads it disabled, armed by the hotkey`)
 }
 
-export async function armFreeze(copy: string, seed: number, from: number): Promise<void> {
-  const emulator = await until(`${copy}'s EmuHawk with its game running (0x021D15A8 on position 0 answering, not 0)`, 3 * MINUTE, async () => {
+export async function armFreeze(copy: string, seed: number, from: number, n: number): Promise<void> {
+  const emulator = await until(`all ${n} EmuHawks up and ${copy}'s game running (0x021D15A8 on position 0 answering, not 0)`, 5 * MINUTE, async () => {
     failOnCrash(from)
-    const own = ownEmuHawks().find((e) => e.rom === copy)
-    return own && (await readU32(RNG_STATE).catch(() => 0)) !== 0 ? own : null
-  }, [100])
+    const all = ownEmuHawks()
+    const own = all.find((e) => e.rom === copy)
+    return own && all.length === n && (await readU32(RNG_STATE).catch(() => 0)) !== 0 ? own : null
+  }, [500])
   const hotkey = sendCheatHotkey(emulator.pid)
   expect(hotkey.sent, `${copy}'s EmuHawk ${emulator.pid} was not the foreground window when the hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
   await expect.poll(() => readU32(RNG_STATE).catch(() => -1), {

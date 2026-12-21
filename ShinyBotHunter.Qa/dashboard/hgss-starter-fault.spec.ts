@@ -52,7 +52,6 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     await shotAll('01-stage0-done', { admin })
 
     step(`run 1: every emulator reads its starters, then ${HG}2 is killed; the others hunt on`)
-    launched.clear()
     await until(`${n} EmuHawks on ${HG}1..${n} and ${3 * n} SPID lines`, 5 * MINUTE, () => {
       failOnCrash(from)
       const roms = new Set(seeOwn().map((e) => e.rom))
@@ -83,9 +82,8 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     installStarterCheat(`${HG}1`, seed)
 
     step(`run 2: ${HG}1 armed; once it reads the shiny, ${HG}1 is killed before the save`)
-    launched.clear()
     const run2 = await startHunt(admin)
-    await armFreeze(`${HG}1`, seed, run2.from)
+    await armFreeze(`${HG}1`, seed, run2.from, n)
     const { name } = await shinyRead(`${HG}1`, pid, run2.from)
     killOwn(`${HG}1`)
     const left = await until('the left-on-screen line', 3 * MINUTE, () => {

@@ -22,6 +22,13 @@ const exists = (file: string): boolean => fs.existsSync(file)
 const romOf = (copy: string): string => path.join(config().romDir, `${copy}.nds`)
 const saveOf = (copy: string): string => path.join(saveRamDir(), `${copy}.SaveRAM`)
 const stateCount = (query: string): number => mongo(`db.PhaseStates.countDocuments({ ...${STATE}, ${query} })`)
+const newSaveStops = (since: number): string[] => messagesSince(since, '').filter((e) => `${e.Message}\n${e.Exception ?? ''}`.includes(NEW_SAVE_STOP))
+  .map((e) => `${e.Message} ${(e.Exception ?? '').split(/\r?\n/)[0]}`)
+function failOnStops(since: number): void {
+  const stops = [...newSaveStops(since), ...messagesSince(since, ERROR).map((e) => `${e.Message} ${(e.Exception ?? '').split(/\r?\n/)[0]}`)]
+  if (stops.length > 0) throw new Error(`a copy stopped: ${stops.join(' | ')}`)
+  failOnCrash(since)
+}
 
 test.afterEach(async () => {
   await stopFollowing()
@@ -45,21 +52,20 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     step(`stage 0, the new save: the hunt makes ${HG}1..${n} and a new save in each (about 6 minutes at 8)`)
     const { card, from } = await startHunt(admin)
     await until('PhaseStates State 1 (stage 0 done)', 12 * MINUTE, () => {
-      failOnCrash(from)
+      failOnStops(from)
       if (stateDoc()?.State === 1) return 1
       seeOwn()
       return null
     }, [5000])
     step(`stage 0 done: ${launched.size} EmuHawks ran on the copies`)
     expect(launched.size, 'EmuHawks launched in stage 0').toBe(n)
-    expect(messagesSince(from, NEW_SAVE_STOP).map((e) => e.Message), 'a CreateNewSave stop in stage 0').toEqual([])
+    expect(newSaveStops(from), 'a CreateNewSave stop in stage 0').toEqual([])
     for (let id = 1; id <= n; id++) {
       for (const file of [romOf(`${HG}${id}`), saveOf(`${HG}${id}`)]) expect(exists(file), `stage 0 did not make ${file}`).toBe(true)
     }
     await shotAll('01-stage0-done', { admin })
 
     step(`run A: every new HeartGold save loads to the starter screen and reads three previews`)
-    launched.clear()
     await until(`${n} EmuHawks on ${HG}1..${n}, each with 3 SPID lines`, 5 * MINUTE, () => {
       failOnCrash(from)
       const roms = new Set(seeOwn().map((e) => e.rom))
@@ -73,9 +79,8 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     installStarterCheat(`${HG}1`, hg.seed)
 
     step(`run B: ${HG}1 armed; its shiny is found, saved and alerted, then stage 2 makes the SoulSilver saves`)
-    launched.clear()
     const runB = await startHunt(admin)
-    await armFreeze(`${HG}1`, hg.seed, runB.from)
+    await armFreeze(`${HG}1`, hg.seed, runB.from, n)
     const hgShiny = await shinyRead(`${HG}1`, hg.pid, runB.from)
     await expect.poll(async () => (await alertTitles(runB.at, `Shiny ${hgShiny.name} found and saved on ${HG}1!`)).length,
       { message: 'one found-and-saved alert for HeartGold', timeout: 3 * MINUTE, intervals: [5000] }).toBe(1)
@@ -91,11 +96,11 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
 
     step(`stage 2, the SoulSilver new saves: ${SS}1..${n}, each saved and hunting`)
     await until(`${n} EmuHawks on ${SS}1..${n}, each with 3 SPID lines`, 15 * MINUTE, () => {
-      failOnCrash(runB.from)
+      failOnStops(runB.from)
       const roms = new Set(seeOwn().map((e) => e.rom).filter((r) => r.startsWith(SS)))
       return roms.size === n && Array.from({ length: n }, (_, i) => spids(runB.from, `${SS}${i + 1}`).length >= 3).every((ok) => ok) ? true : null
     }, [5000])
-    expect(messagesSince(runB.from, NEW_SAVE_STOP).map((e) => e.Message), 'a CreateNewSave stop in stage 2').toEqual([])
+    expect(newSaveStops(runB.from), 'a CreateNewSave stop in stage 2').toEqual([])
     expect(messagesSince(runB.from, ERROR).map((e) => e.Message), 'a copy stopped with an error in run B').toEqual([])
     for (let id = 1; id <= n; id++) {
       for (const file of [romOf(`${SS}${id}`), saveOf(`${SS}${id}`)]) expect(exists(file), `stage 2 did not make ${file}`).toBe(true)
@@ -108,9 +113,8 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     await shotAll('03-soulsilver-saves', { admin })
 
     step(`run C: ${SS}1 armed; its shiny is found, saved and alerted, and placement 0 refilled by ${SS}${n + 1}`)
-    launched.clear()
     const runC = await startHunt(admin)
-    await armFreeze(`${SS}1`, ss.seed, runC.from)
+    await armFreeze(`${SS}1`, ss.seed, runC.from, n)
     const ssShiny = await shinyRead(`${SS}1`, ss.pid, runC.from)
     await expect.poll(async () => (await alertTitles(runC.at, `Shiny ${ssShiny.name} found and saved on ${SS}1!`)).length,
       { message: 'one found-and-saved alert for SoulSilver', timeout: 3 * MINUTE, intervals: [5000] }).toBe(1)
