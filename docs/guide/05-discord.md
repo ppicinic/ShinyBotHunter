@@ -16,10 +16,10 @@ When Discord is set up, the bot posts seven kinds of message:
 - A **milestone complete**, in the same channel and mentioning the same role, when a milestone a wild or chained hunt, or a plan's step, is working on becomes complete on the game file: the role mention and `<milestone> is complete on <game file>.`, the same in a plan as outside one. There is one message per milestone per hunt, and none for a milestone that was already complete when the hunt started. In a plan each step is its own hunt, so a milestone told complete in one step is not told again by a later step of the same milestone, which starts with it already complete.
 - A **stop notice**, in the same channel and mentioning the same role, when a hunt stops with a Pokémon in the game that is not recorded yet:
   - a wild hunt's save after a catch stops: `<file>: the save after the catch stopped. <stop> The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.` See [Wild and chained encounters](04-hunts/01-wild-encounter.md#if-it-stops-early) and [Ruby and Sapphire wild encounters](04-hunts/08-rs-wild-encounter.md#the-save-after-a-catch-is-not-confirmed).
-  - a static or Primo egg hunt's save of its shiny stops: `<file>: the hunt stopped before the shiny was saved. <stop> The shiny is in the party and still on the emulator; it is not recorded yet. The hunt is waiting: press Resume once the game stands in the field, or save by hand and then press Resume.` See [Static encounter hunt](04-hunts/07-static-encounter.md#when-the-shinys-save-fails) and [Primo egg hunt](04-hunts/06-primo-egg.md#when-the-shinys-save-fails).
+  - a static, Primo egg or Togepi egg hunt's save of its shiny stops: `<file>: the hunt stopped before the shiny was saved. <stop> The shiny is in the party and still on the emulator; it is not recorded yet. The hunt is waiting: press Resume once the game stands in the field, or save by hand and then press Resume.` See [Static encounter hunt](04-hunts/07-static-encounter.md#when-the-shinys-save-fails), [Primo egg hunt](04-hunts/06-primo-egg.md#when-the-shinys-save-fails) and [Togepi egg hunt](04-hunts/04-togepi-egg.md#when-the-shinys-save-fails).
   - any hunt holding such a Pokémon crashes or is cancelled: `<file>: event '<name>' stopped with <Pokémon> in the game and not recorded. Press Resume once the game stands in the field to record it.`
 
-  A Cancel that lands while a wild, static or Primo egg hunt saves a Pokémon, and that save then stops, sends two notices: the hunt's and the one for the cancel.
+  A Cancel that lands while a wild, static, Primo egg or Togepi egg hunt saves a Pokémon, and that save then stops, sends two notices: the hunt's and the one for the cancel.
 - A **new-move question**, in a second channel, when a Pokémon in training wants to learn a fifth move. You answer it with buttons.
 
 The two channels are separate settings. You can use one channel for both.
@@ -55,7 +55,7 @@ The bot asks Discord for every intent when it connects, so all three switches mu
 
 In your server, make:
 
-1. A text channel for shiny alerts (trainer stops in all four games, the Ruby and Sapphire stops after a faint, a wild hunt's stopped save after a catch, a static or Primo egg hunt's stopped save after its shiny, a hunt cancelled or crashed with a Pokémon not yet recorded, and milestone messages go there too).
+1. A text channel for shiny alerts (trainer stops in all four games, the Ruby and Sapphire stops after a faint, a wild hunt's stopped save after a catch, a static, Primo egg or Togepi egg hunt's stopped save after its shiny, a hunt cancelled or crashed with a Pokémon not yet recorded, and milestone messages go there too).
 2. A text channel for new-move questions, or use the shiny-alert channel for both.
 3. A role for the bot to mention in each shiny alert. Give it to everyone who wants to be pinged. The mention is a role mention, so it has to be a role, not a person.
 
@@ -136,7 +136,7 @@ When the backend starts, its window shows `Discord bot token is not configured. 
 From then on:
 
 - Shiny alerts are dropped. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>>`, where the number is the id of the role to mention. The line does not name the Pokémon.
-- Trainer stops (Ruby and Sapphire hunts, and HeartGold and SoulSilver walks), run-failed stops, the starter hunt's not-female resets, a wild hunt's stopped save after a catch, a static or Primo egg hunt's stopped save after its shiny, the notice of a hunt cancelled or crashed with a Pokémon not yet recorded and milestone messages are dropped too; the bot still stops and waits, and the hunt goes on after a milestone message. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>> A trainer battle started on <map>.`, or the same with the run-failed, none-able-to-battle, stopped-save, not-recorded or milestone sentence.
+- Trainer stops (Ruby and Sapphire hunts, and HeartGold and SoulSilver walks), run-failed stops, the starter hunt's not-female resets, a wild hunt's stopped save after a catch, a static, Primo egg or Togepi egg hunt's stopped save after its shiny, the notice of a hunt cancelled or crashed with a Pokémon not yet recorded and milestone messages are dropped too; the bot still stops and waits, and the hunt goes on after a milestone message. The backend's window shows `Discord is not logged in; dropping message: <@&<role id>> A trainer battle started on <map>.`, or the same with the run-failed, none-able-to-battle, stopped-save, not-recorded or milestone sentence.
 - New-move questions are answered **Do Not Learn** for you. The backend's window shows `Discord is not logged in; <name> will not learn <move>.`, and the bot walks the game through declining the move.
 
 ## What if Discord does not work?

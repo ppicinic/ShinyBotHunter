@@ -391,7 +391,7 @@ The hunt carries on. When and why a hunt waits is on its page: [Ruby and Sapphir
 
 You see a green message such as `Cancelled position 1`. What happens depends on what the entry was doing:
 
-- **Running an action on an emulator**: the action stops. The emulator stays open and its entry stays, ready for a new action. If the action holds a Pokémon that is in the game but not recorded yet (a caught wild target being checked or saved, or a shiny from a static hunt or Primo's egg), it waits for you instead, with only **Resume**: Resume records the Pokémon once the game stands in the field. Cancel it again to drop it.
+- **Running an action on an emulator**: the action stops. The emulator stays open and its entry stays, ready for a new action. If the action holds a Pokémon that is in the game but not recorded yet (a caught wild target being checked or saved, or a shiny from a static hunt, Primo's egg or the Togepi egg), it waits for you instead, with only **Resume**: Resume records the Pokémon once the game stands in the field. Cancel it again to drop it.
 - **Waiting for you on an emulator**: the waiting action is dropped. The emulator stays open.
 - **Doing nothing**: the emulator closes and its entry goes away.
 - **A hunt started from the Start Action list**: the hunt stops and its entry goes away, even while it is waiting for you.
