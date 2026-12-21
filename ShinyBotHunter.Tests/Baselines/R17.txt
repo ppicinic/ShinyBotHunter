@@ -77,12 +77,14 @@ HgssHeadbuttEncounterEvent.cs 10
 HgssHeadbuttEncounterEventTests.cs 6
 HgssMilestoneDataTests.cs 7
 HgssMilestoneProcessor.cs 10
-HgssNavigatorEvent.cs 51
+HgssNavigatorEvent.cs 31
 HgssNavigatorEventTests.cs 26
 HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12
 HgssPlanEvent.cs 25
 HgssPointerService.cs 141
+HgssPoisonWatch.cs 15
+HgssPokemonCenter.cs 5
 HgssPrimoEggEvent.cs 23
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3
