@@ -200,7 +200,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                     if (waveSize >= 1) break;
                     waiter = resumeHappened.Task;
                 }
-                logger.LogInformation("[StarterHunt] All emulator slots are held by parked shinies or windows left open; resume one to continue.");
+                logger.LogInformation("[StarterHunt] All emulator slots are held by parked shinies or windows left open; resume a parked shiny to continue, or stop the hunt if none is parked.");
                 await waiter.WaitAsync(cancellationToken);
             }
             if (cancellationToken.IsCancellationRequested) return;

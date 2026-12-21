@@ -80,7 +80,7 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
                 {
                     starter = await AttemptAsync(state.Milestone, cancellationToken);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     throw new StarterOnScreenException(
                         $"{context.GameName} stopped and its window is left open: the starter on screen may be a shiny. " +
