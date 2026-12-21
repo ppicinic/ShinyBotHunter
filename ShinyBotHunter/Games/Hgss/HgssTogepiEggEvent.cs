@@ -4,10 +4,10 @@ using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
-using System.Diagnostics;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -30,13 +30,15 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly GameFlavor flavor;
         private readonly string phase;
         private readonly PokemonStateReader reader;
-        private readonly PathfindingService pathfindingService;
         private readonly PokemonPersistenceService persistenceService;
         private readonly ShinyAlertService shinyAlertService;
         private readonly Func<Task> refreshDashboard;
         private readonly EggHuntConfig config;
+        private readonly StaticLocation location;
+        private readonly HgssSession session;
         private readonly HgssPointerService addresses;
         private readonly HgssEggHatch hatch;
+        private readonly HgssNavigatorEvent navigator;
         private readonly ILogger<HgssTogepiEggEvent> logger;
 
         private EggHuntState state = EggHuntState.NotStarted;
@@ -44,19 +46,22 @@ namespace ShinyBotHunter.Games.Hgss
         public HgssTogepiEggEvent(IBot bot, GameFlavor flavor, string phase, IServiceProvider provider, Func<Task> refreshDashboard)
         {
             this.bot = bot;
-            this.addresses = new HgssSession(bot).Addresses;
+            this.session = new HgssSession(bot);
+            this.addresses = session.Addresses;
             this.flavor = flavor;
             this.phase = phase;
             this.refreshDashboard = refreshDashboard;
             this.reader = provider.GetRequiredService<PokemonStateReader>();
-            this.pathfindingService = bot.Profile.Pathfinding!;
             this.persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
             this.shinyAlertService = provider.GetRequiredService<ShinyAlertService>();
             this.logger = provider.GetRequiredService<ILogger<HgssTogepiEggEvent>>();
             // Loaded per run, not at boot, so the corridor can be corrected without a restart. Throws on anything
             // unmeasured, so it runs at construction, before the dashboard reports the event as started.
             this.config = EggHuntConfig.Load(EggHuntConfig.DefaultPath);
+            this.location = new StaticLocation("Togepi egg", "", StaticKind.Egg, config.EggSpecies,
+                new Anchor(config.StartMapId, config.StartX, config.StartY, 0, 0), config.StartFacingDirection, true);
             this.hatch = new HgssEggHatch(bot, addresses, reader, HatchStale, provider.GetRequiredService<ILogger<HgssEggHatch>>());
+            this.navigator = new HgssNavigatorEvent(reader, shinyAlertService, provider.GetRequiredService<ILogger<HgssNavigatorEvent>>());
         }
 
         internal static async Task<(IBotEvent Event, GameState State, string Name)> StartTogepiEggAsync(HuntStart start)
@@ -87,13 +92,25 @@ namespace ShinyBotHunter.Games.Hgss
 
             try
             {
-                await EnsureStartPositionAsync(cancellationToken);
-                if (cancellationToken.IsCancellationRequested) return null;
+                // Resume after a parked shiny: the save alone, from the free field the operator left.
+                if (gameState.TargetPokemon is { } unsaved)
+                {
+                    if (await SaveShinyAsync(gameState) is null)
+                    {
+                        state = EggHuntState.Complete;
+                    }
+                    await RefreshDashboardAsync();
+                    return state == EggHuntState.Complete ? unsaved.PokemonData : null;
+                }
+
+                await EnsureStartPositionAsync(bot, addresses, location, async () =>
+                    $"the navigator in {await HgssPrimoEggEvent.NavigateAsync(bot, navigator, location.Anchor.Map, location.Anchor.X, location.Anchor.Y, cancellationToken)}",
+                    logger, cancellationToken);
 
                 while (!cancellationToken.IsCancellationRequested)
                 {
-                    uint eggPid = await ReceiveEggAsync(cancellationToken);
-                    if (cancellationToken.IsCancellationRequested) break;
+                    SetState(EggHuntState.ReceivingEgg);
+                    uint eggPid = await ReceiveEggAsync(bot, reader, config, logger, cancellationToken);
 
                     SetState(EggHuntState.Hatching);
                     await hatch.PaceUntilHatchAsync(BuildPaceMacro(), cancellationToken);
@@ -112,9 +129,15 @@ namespace ShinyBotHunter.Games.Hgss
 
                     if (hatched.IsShiny)
                     {
-                        await SaveAndFinishAsync(persistPokemon);
+                        // Read by the Resume task, which starts only after this teardown, under the slot gate. No lock.
+                        gameState.TargetPokemon = persistPokemon;
+                        logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", hatched.Name);
+                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
+                        if (await SaveShinyAsync(gameState) is not null)
+                        {
+                            return null;
+                        }
                         state = EggHuntState.Complete;
-                        CompleteState(gameState);
                         await RefreshDashboardAsync();
                         return hatched;
                     }
@@ -139,121 +162,96 @@ namespace ShinyBotHunter.Games.Hgss
 
         // ReceiveTogepiEgg is a fixed input trace from one tile and facing, so the event walks there once and saves,
         // making it the reset point. Already there: no walk and no save, so a correct save is never rewritten.
-        private async Task EnsureStartPositionAsync(CancellationToken cancellationToken)
+        internal static async Task EnsureStartPositionAsync(IBot bot, HgssPointerService a, StaticLocation location, Func<Task<string>> walk,
+            ILogger logger, CancellationToken cancellationToken)
         {
             await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
 
+            Anchor start = location.Anchor;
             ushort mapId = await bot.Overworld.GetMapIdAsync(cancellationToken);
             (short x, short y) = await bot.Overworld.GetPositionAsync(cancellationToken);
             Direction facing = await bot.Overworld.GetFacingAsync(cancellationToken);
 
-            if (mapId == config.StartMapId && x == config.StartX && y == config.StartY && facing == config.StartFacingDirection)
+            if (mapId == start.Map && x == start.X && y == start.Y && facing == location.Facing)
             {
-                logger.LogInformation("[TogepiEgg] Already at the start position (map={Map} ({X},{Y}) facing={Facing}).", mapId, x, y, config.StartFacingDirection);
+                logger.LogInformation("[TogepiEgg] Already at the start position (map={Map} ({X},{Y}) facing={Facing}).", mapId, x, y, location.Facing);
                 return;
             }
 
             // No cross-map routing: the save is meant to be in this area, so another map is not fixed by walking.
-            if (mapId != config.StartMapId)
+            if (mapId != start.Map)
             {
                 throw new InvalidOperationException(
-                    $"Bot is on map {mapId} but the hunt starts on map {config.StartMapId}. Load a save in the right area before starting this hunt.");
+                    $"Bot is on map {mapId} but the hunt starts on map {start.Map}. Load a save in the right area before starting this hunt.");
             }
 
-            if (x != config.StartX || y != config.StartY)
+            logger.LogInformation("[TogepiEgg] At map={Map} ({X},{Y}) facing={Facing}; going to the start tile ({StartX},{StartY}) and saving so soft resets return here.",
+                mapId, x, y, facing, start.X, start.Y);
+            if (await HgssStaticStart.RunAsync(bot, a, location, walk, logger, cancellationToken) is { } stop)
             {
-                logger.LogInformation("[TogepiEgg] At map={Map} ({X},{Y}); walking to the start tile ({StartX},{StartY}).", mapId, x, y, config.StartX, config.StartY);
-                string? walk = pathfindingService.Pathfind(mapId, x, y, config.StartX, config.StartY, new Capability(), (byte)facing);
-                if (walk is null)
-                {
-                    throw new InvalidOperationException(
-                        $"No route from ({x},{y}) to the start tile ({config.StartX},{config.StartY}) on map {mapId}.");
-                }
-                await GameStateWait.RunStableMacroAsync(bot, walk, cancellationToken);
-                await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
-
-                (x, y) = await bot.Overworld.GetPositionAsync(cancellationToken);
-                if (x != config.StartX || y != config.StartY)
-                {
-                    throw new InvalidOperationException(
-                        $"Walked to the start tile but ended up at ({x},{y}) instead of ({config.StartX},{config.StartY}).");
-                }
-                facing = await bot.Overworld.GetFacingAsync(cancellationToken);
+                throw new InvalidOperationException(stop);
             }
-
-            if (facing != config.StartFacingDirection)
-            {
-                // A short tap turns in place rather than stepping; only safe because the facing differs, since tapping
-                // the direction already faced would walk off the tile.
-                await GameStateWait.RunStableMacroAsync(bot, $"T.{config.StartFacingDirection};W.5", cancellationToken);
-            }
-
-            await Task.Delay(config.StartPositionSettleMs, cancellationToken);
-
-            logger.LogInformation("[TogepiEgg] At the start position; saving so soft resets return here.");
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro), cancellationToken);
-            await bot.FlushSave();
-            await Task.Delay(config.PostSaveDelayMs, cancellationToken);
         }
 
         // Returns the egg's PID, which the hatched pokemon keeps and is identified by later.
-        private async Task<uint> ReceiveEggAsync(CancellationToken cancellationToken)
+        internal static async Task<uint> ReceiveEggAsync(IBot bot, PokemonStateReader reader, EggHuntConfig config, ILogger logger, CancellationToken cancellationToken)
         {
-            SetState(EggHuntState.ReceivingEgg);
-            // The macro opens by pressing A immediately, so it has to start from a settled overworld.
             await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
-            await Task.Delay(config.StartPositionSettleMs, cancellationToken);
+            // A failed trace also ends on a free field, so only an egg past the count before the macro passes (R1).
+            int before = (await reader.GetPartyState(bot)).PartySize;
 
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.ReceiveEggMacro), cancellationToken);
-
-            var sw = Stopwatch.StartNew();
-            while (!cancellationToken.IsCancellationRequested)
+            var (received, last) = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.ReceiveEggMacro),
+                () => GameStateWait.TryUntilAsync(
+                    async () => (Game: await bot.State.ReadAsync(cancellationToken), Party: await TryReadPartyAsync(bot, reader, logger)),
+                    v => v.Game.Screen == GameScreen.FieldFree && NewEggSlot(v.Party, before, config.EggSpecies) is not null,
+                    null, null, cancellationToken, TimeSpan.FromMilliseconds(config.EggWaitTimeoutMs)), cancellationToken);
+            if (!received)
             {
-                PokemonData?[]? party = await TryReadPartyAsync();
-                if (party is not null)
-                {
-                    for (int i = 0; i < party.Length; i++)
-                    {
-                        var mon = party[i]!;
-                        if (mon.IsEgg && mon.Species == config.EggSpecies)
-                        {
-                            logger.LogInformation("[TogepiEgg] Egg in party slot {Slot}, pid={Pid:X8}, ivs=0x{Ivs:X8}.", i + 1, mon.PID, mon.IVs);
-                            return mon.PID;
-                        }
-                    }
-                }
-                if (sw.ElapsedMilliseconds > config.EggWaitTimeoutMs)
-                {
-                    throw new InvalidOperationException(
-                        $"No species {config.EggSpecies} egg appeared in the party {config.EggWaitTimeoutMs}ms after the '{config.ReceiveEggMacro}' macro finished. " +
-                        "The macro is most likely a placeholder, out of sync with the save file, or ended before the NPC handed the egg over.");
-                }
-                await Task.Delay(GameStateWait.PollIntervalMs, cancellationToken);
+                string party = last.Party is null ? "did not read" : $"holds species {string.Join(", ", last.Party.Select(m => m!.Species))}";
+                throw new InvalidOperationException(
+                    $"No new species {config.EggSpecies} egg with a free field {config.EggWaitTimeoutMs}ms after the '{config.ReceiveEggMacro}' macro ended: " +
+                    $"the screen stayed {last.Game}, and the party held {before} before the macro and {party} after it. " +
+                    "The macro is most likely out of step with the save file.");
             }
-            return 0;
+
+            int slot = NewEggSlot(last.Party, before, config.EggSpecies)!.Value;
+            PokemonData egg = last.Party![slot]!;
+            logger.LogInformation("[TogepiEgg] Egg in party slot {Slot}, pid={Pid:X8}, ivs=0x{Ivs:X8}.", slot + 1, egg.PID, egg.IVs);
+            return egg.PID;
         }
 
-        private async Task SaveAndFinishAsync(PersistPokemonData persistPokemon)
+        private static int? NewEggSlot(PokemonData?[]? party, int before, int species)
         {
-            logger.LogInformation("[TogepiEgg] Shiny {Name}. Saving.", persistPokemon.PokemonData.Name);
-            await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
-
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SaveMacro));
-            await persistenceService.AddCaughtPokemonAsync(persistPokemon);
-            await Task.Delay(1000);
-            await bot.FlushSave();
-            await Task.Delay(config.PostSaveDelayMs);
+            if (party is null)
+            {
+                return null;
+            }
+            for (int i = before; i < party.Length; i++)
+            {
+                if (party[i]!.IsEgg && party[i]!.Species == species)
+                {
+                    return i;
+                }
+            }
+            return null;
         }
 
         private async Task SoftResetAsync(CancellationToken cancellationToken)
         {
             SetState(EggHuntState.SoftResetting);
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.SoftResetMacro), cancellationToken);
-            await Task.Delay(config.SoftResetDelayMs, cancellationToken);
+            if (await session.SoftResetAsync(config.SoftResetMacro, null, cancellationToken) is { } introStop)
+            {
+                throw new InvalidOperationException(introStop);
+            }
+            await session.ContinueAsync(config.ContinueMacro, logger, cancellationToken);
 
-            await GameStateWait.RunStableMacroAsync(bot, MacroRegistry.Instance.GetMacro(flavor, config.ContinueMacro), cancellationToken);
-            await Task.Delay(config.PostContinueDelayMs, cancellationToken);
-            await Overworld.WaitForReadyAsync(bot.State, logger, cancellationToken);
+            string? where = await HgssPrimoEggEvent.WrongPlaceAsync(bot.Overworld, location, cancellationToken);
+            if (where is not null)
+            {
+                throw new InvalidOperationException(
+                    $"After the soft reset the player is on {where}, not on the Togepi egg's start, map {location.Anchor.Map}, tile ({location.Anchor.X}, {location.Anchor.Y}), " +
+                    $"facing {location.Facing.ToString().ToLowerInvariant()}.");
+            }
         }
 
         // The M command holds a direction until the coordinate lands, so one entry per end is a complete round trip.
@@ -267,9 +265,13 @@ namespace ShinyBotHunter.Games.Hgss
             return $"M.Left.{config.HatchLow}.{addresses.TrainerX};M.Right.{config.HatchHigh}.{addresses.TrainerX}";
         }
 
+        private Task<string?> SaveShinyAsync(GameState gameState)
+            => HgssPrimoEggEvent.SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
+                HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
+
         // Not the bytes read here: the emulator re-reads every slot once per frame until the party validates, while
         // an HTTP retry gives up in the overworld reload after the hatch, when the party is unreadable for many frames.
-        private async Task<PokemonData?[]?> TryReadPartyAsync()
+        private static async Task<PokemonData?[]?> TryReadPartyAsync(IBot bot, PokemonStateReader reader, ILogger logger)
         {
             try
             {
@@ -306,18 +308,6 @@ namespace ShinyBotHunter.Games.Hgss
             else
             {
                 gameState.SwapState(EventState.Running);
-            }
-        }
-
-        private static void CompleteState(GameState gameState)
-        {
-            if (gameState.State.Count == 0)
-            {
-                gameState.State.Push(EventState.Complete);
-            }
-            else
-            {
-                gameState.SwapState(EventState.Complete);
             }
         }
 
