@@ -7,6 +7,7 @@ Playwright specs that drive the real backend, dashboard and emulators. What each
 Once per machine:
 
 - `npm ci` in this folder, then `npx playwright install ffmpeg` (Playwright's own ffmpeg, for its videos).
+- ffmpeg 8.1 or later on the PATH, for the emulator's video: `record-window.ps1` uses its `gfxcapture` filter. With an older one a scenario still runs and takes its screenshots, but it has no `emulator.mp4`: `emulator.mp4.log` names the missing filter and `steps.log` shows the recorder's non-zero exit.
 - The backend's user secrets: local Mongo and Postgres (a spec refuses any other address before its first write), `ROMBaseDirectory` and `BizHawkBaseDirectory`. `qa.ps1 run` and the specs read the two folders from the secrets, then `ShinyBotHunter/appsettings.json`.
 - The QA games in a `qa` folder inside the ROM folder. `run` copies them into the ROM folder before a set and removes them after it, each only while it is still the same file; a file that is already there is left alone.
 - The pristine saves in `../shinybothunterqasaves/`, beside the main checkout. A scenario's note in `qa.ps1 list` names a save it needs beyond the usual ones.
