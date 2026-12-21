@@ -10,6 +10,8 @@ using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents.StarterHunt
 {
+    public sealed class StarterOnScreenException(string message, Exception inner) : InvalidOperationException(message, inner);
+
     // A shiny parks the hunt and hands the emulator back for the battle to be played by hand; Resume saves and ends it.
     public class StarterHuntEvent : AbstractBotEvent<PokemonData?>
     {
@@ -73,7 +75,17 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
+                PokemonData starter;
+                try
+                {
+                    starter = await AttemptAsync(state.Milestone, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new StarterOnScreenException(
+                        $"{context.GameName} stopped and its window is left open: the starter on screen may be a shiny. " +
+                        "If it is, play the battle and save by hand; then close the window.", ex);
+                }
 
                 if (await ReportResetAsync(starter, entry, lastVerdict, alerts.NotifyStopAsync, logger))
                 {
