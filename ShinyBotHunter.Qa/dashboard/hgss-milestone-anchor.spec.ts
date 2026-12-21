@@ -83,6 +83,7 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     expect(filled[3], 'the filled Run macro').toMatch(/^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/)
     // A battle can begin on the step the cancel lands in, and Cancel flees nothing, so the bot is closed and launched again.
     await cancelEventAndBot(card, () => shotAll('03-healed-and-back', pages))
+    expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak after the first hunt').toBe(true)
     const backAt = backendLog().findIndex((l, i) => i > arrivalAt && CLEARING.test(l))
 
     // 4. The walks: every warp ends on its destination, the gatehouse door crossed going, the doors crossed on the heal trip;

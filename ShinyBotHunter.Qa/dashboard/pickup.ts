@@ -67,8 +67,10 @@ export async function readPartyRam(): Promise<PartyMon[]> {
       if (record.length < MON_SIZE) bad.push(`slot ${i + 1} is short (${record.length} bytes)`)
       else if (!decodeMon(record).checksumValid) bad.push(`slot ${i + 1} has a bad checksum`)
     }
-    throw new Error(`no valid party from RAM within ${PARTY_RETRY_FRAMES} frames: ApiHawk answered ${answer.length} bytes ` +
-      `(${answer.subarray(0, 16).toString('hex')}); one raw read: count ${count}, ${bad.join(', ') || 'no bad checksum'}`)
+    const tried = answer.length === 1 && answer[0] === 0xff ? ` in ${PARTY_RETRY_FRAMES} frames` : ''
+    const anchorRead = anchor.length === 4 ? `0x${base.toString(16).padStart(8, '0')}` : `short (${anchor.length} bytes)`
+    throw new Error(`no valid party from RAM${tried}: ApiHawk answered ${answer.length} bytes (${answer.subarray(0, 16).toString('hex')}); ` +
+      `one raw read: anchor ${anchorRead}, count ${count}, ${bad.join(', ') || 'no bad checksum'}`)
   }
   return Array.from({ length: answer[0] }, (_, i) => {
     const mon = decodeMon(answer.subarray(1 + i * MON_SIZE, 1 + (i + 1) * MON_SIZE))
