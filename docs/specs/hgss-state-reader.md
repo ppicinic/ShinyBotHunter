@@ -297,7 +297,7 @@ Every task that touched a read, a wait or a press ran its scenarios on the real 
 |---|---|---|
 | `hgss-route33` (exists, #107; `ShinyBotHunter.Qa/dashboard/hgss-route33.spec.ts`) | `hgss.qa-route33` | R1, R2, R3, R5, R8, R9; NFR-1 |
 | `hgss-route33-train` (exists, #111; one level-up through the UI, new move declined) | `hgss.qa-route33` | R6, R7: scripts, turn, exp prompts 11/13, move-learn 21 and 34 on the decline path |
-| `hgss-route33-train-replace` (#154) | `Pokemon HeartGold2` clone (lead one EXP short, move pending), answering yes with Tackle | R7: getter 23 and the learned path |
+| `hgss-route33-train-replace` (#154) | `HG-TrainReplace`, staged per run from `HG-Route32.nds` with `hgss.qa-route33-movelearn` (lead one EXP short, move pending), answering yes with Tackle | R7: getter 23 and the learned path |
 | `hgss-route33-train-free` (#154) | `Pokemon HeartGold9` (the same lead with three moves) | R7: the in-battle free slot, no press after 13 |
 | `hgss-route33-evolve` (#137) | `Pokemon HeartGold3` clone | R4, R13; the evolution scene states 3 and 12 |
 | `hgss-route33-evolve-learn` (#139, #149) | `Pokemon HeartGold4` (Totodile Lv 20, four moves; Ice Fang offered to Croconaw), declining | the post-evolution decline on the evolution scene states 15, 17, 21, 35, 36 |

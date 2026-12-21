@@ -28,7 +28,7 @@ $logPath = Join-Path $runsDir 'qa.log'
 $stagedPath = Join-Path $runsDir 'qa-staged.txt'
 $watched = @('EmuHawk', 'Dolphin', 'ShinyBotHunter')
 # Specs that run several emulators at once: only these wait for a League match to end (the owner, 2026-12-16).
-$SeveralEmulators = @('hgss-starter-fault', 'dppt-starter-queue', 'rs-jirachi-*')
+$SeveralEmulators = @('hgss-starter-*', 'dppt-starter-queue', 'rs-jirachi-*')
 
 # Variants, and notes on a spec's defaults (a key without ':').
 $Scenarios = [ordered]@{

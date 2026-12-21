@@ -295,10 +295,10 @@ function powershell(script: string): string {
 }
 
 /**
- * Focuses EmuHawk and, only when it then holds the foreground, sends Ctrl+Shift+F12 (Toggle All Cheats in the QA install).
+ * Focuses EmuHawk (process `pid` when given) and, only when it then holds the foreground, sends Ctrl+Shift+F12 (Toggle All Cheats in the QA install).
  * `sent` is false when another window kept the foreground; `foreground` names that window's process and title.
  */
-export function sendCheatHotkey(): { sent: boolean; foreground: string } {
+export function sendCheatHotkey(pid?: number): { sent: boolean; foreground: string } {
   const out = powershell(`
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -311,7 +311,7 @@ public static class K {
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
 }
 '@
-$h = (Get-Process EmuHawk | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
+$h = (Get-Process ${pid === undefined ? 'EmuHawk' : `-Id ${pid}`} | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
 [void][K]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
 $fg = [K]::GetForegroundWindow()
 if ($fg -ne $h) {
