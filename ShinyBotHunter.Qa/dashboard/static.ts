@@ -187,8 +187,8 @@ export async function startFrame(frame: Frame): Promise<Page> {
 }
 
 /**
- * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (hgss-wild-speed: the window
- * recorder slows the emulator); returns the card once the overworld has faded in.
+ * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (hgss-wild-speed: a timed run,
+ * without the recorder's load); returns the card once the overworld has faded in.
  */
 export async function launchBot(admin: Page, rom: string, recording: string, record = true): Promise<Locator> {
   const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')

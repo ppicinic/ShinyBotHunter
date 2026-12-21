@@ -342,7 +342,7 @@ export async function cancelHunt(card: Locator): Promise<void> {
 
 /**
  * Starts the emulator recorder each time an EmuHawk appears and stops it when none runs, polled every second, so each
- * launch gets its own `emulator*.mp4`; QA_DPPT_RECORD=off records nothing (the window recorder slows the emulator). Returns
+ * launch gets its own `emulator*.mp4`; QA_DPPT_RECORD=off records nothing, for a timed run. Returns
  * the call that ends the polling and stops the recorder; call it before the teardown.
  */
 export function followEmulator(): () => Promise<void> {

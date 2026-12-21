@@ -328,8 +328,8 @@ export function offered(card: Locator): Locator {
 }
 
 /**
- * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (rs-wild-speed: the window
- * recorder slows the emulator); returns the card once the player is on the start tile.
+ * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (rs-wild-speed: a timed run,
+ * without the recorder's load); returns the card once the player is on the start tile.
  */
 export async function launchRs(admin: Page, rom: string, recording: string, record = true): Promise<Locator> {
   const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')

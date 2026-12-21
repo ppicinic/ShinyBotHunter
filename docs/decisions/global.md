@@ -225,7 +225,7 @@ Option B. The QA harness writes the cheat file for the ROM under test, loaded di
 
 ## QA recording uses PrintWindow, not ffmpeg gdigrab
 
-Status: Accepted; refines "QA captures from outside the emulator"
+Status: Accepted; refines "QA captures from outside the emulator"; **Superseded** in part by [QA video uses ffmpeg's gfxcapture; PrintWindow only for screenshots](#qa-video-uses-ffmpegs-gfxcapture-printwindow-only-for-screenshots) (the video)
 Date: 2026-10-20
 
 ### Context
@@ -422,3 +422,32 @@ Every shiny alert is titled `:sparkles: Shiny <name> found on <copy>! :sparkles:
 - The title never says what to do next. The HeartGold and SoulSilver starter hunt's stop messages for a shiny that waits for Resume or is left on screen are unchanged.
 - On the Diamond, Pearl, Platinum, Ruby and Sapphire starter hunt the shiny alert is the only Discord message at a park; no stop sentence is sent there. The alert is how that hunt says on Discord that it parks on a shiny. The instruction (play out the battle, then press Resume) is in the backend's log, and the card shows Waiting with Resume.
 - A QA scenario that checks a shiny alert waits for that exact title.
+
+## QA video uses ffmpeg's gfxcapture; PrintWindow only for screenshots
+
+Status: Accepted; supersedes in part [QA recording uses PrintWindow, not ffmpeg gdigrab](#qa-recording-uses-printwindow-not-ffmpeg-gdigrab)
+Date: 2026-12-21
+
+### Context
+The owner: "If you were recording the emulator you slowed it down. The way you record causes fps drops." `PrintWindow` makes the window's own thread draw, and BizHawk emulates on that thread, so a video taken with it 15 times a second takes time from the game. ffmpeg's `gfxcapture` filter (Windows Graphics Capture) takes the composed picture without asking the window to draw. Measured on 2026-12-21, 1800 frames a run in one Platinum emulator (#1304):
+
+| Recorder | Frames a second |
+|---|---|
+| none | 59.77 and 59.82 |
+| `PrintWindow` | 53.34 and 51.96 |
+| `gfxcapture` | 59.81 and 59.80 |
+
+`gfxcapture` showed the game in its right colours on Platinum, HeartGold and Sapphire, and on a covered, moved and restored window.
+
+### Options considered
+- **`gfxcapture` for the video, `PrintWindow` for a requested screenshot.** Chosen.
+- **`PrintWindow` at a lower rate.** The loss gets smaller but stays, and the video is choppier.
+- **Screenshots from ffmpeg too.** It needs a second output, and a scenario needs a picture taken after it asked, of a screen shown for well under a second.
+
+### Decision
+`record-window.ps1` records with `gfxcapture` and calls `PrintWindow` only when a scenario asks for a screenshot. `gdigrab` stays out.
+
+### Consequences
+- Emulator recordings need ffmpeg 8.1 or later. There is no fallback in the script: with an older one a run has screenshots and no emulator video.
+- In a whole scenario the same day, `dppt-starter-newsave:pt`'s new save took 335.9 s with no recorder and 336.0 s with this one, against 360.8 to 381.9 s with the `PrintWindow` video.
+- A screenshot asked for after the emulator has closed is not written, where it used to be the last picture.
