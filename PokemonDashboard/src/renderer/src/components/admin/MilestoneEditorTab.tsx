@@ -14,6 +14,7 @@ import type {
 import type { Draft } from './milestoneSaveRules'
 import { saveRefusal, savePayload } from './milestoneSaveRules'
 import { MilestoneAnchorSection } from './MilestoneAnchorSection'
+import { MilestoneGameFilesSection } from './MilestoneGameFilesSection'
 import { MilestonePokemonSection } from './MilestonePokemonSection'
 import { MilestoneSelectSection } from './MilestoneSelectSection'
 import { useMilestoneAnchor } from './useMilestoneAnchor'
@@ -21,11 +22,6 @@ import { useMilestoneAnchor } from './useMilestoneAnchor'
 // The reread after Attach or Detach is applied only to the milestone it was asked for, not to one opened meanwhile.
 export function sameMilestone(open: PhaseInfo, reread: PhaseInfo): boolean {
   return open.gameName === reread.gameName && open.name === reread.name
-}
-
-export function toggleFile(gameFiles: string[], handle: string, on: boolean): string[] {
-  const others = gameFiles.filter((f) => f !== handle)
-  return on ? [...others, handle] : others
 }
 
 const EMPTY_POKEMON = (): PhasePokemonInfo => ({
@@ -285,27 +281,11 @@ export function MilestoneEditorTab(): JSX.Element {
   return (
     <div className="p-3 space-y-4">
       <MilestoneSelectSection
-        availableGames={availableGames}
-        availablePhases={availablePhases}
-        selectedGame={selectedGame}
-        selectedPhase={selectedPhase}
-        isNewPhase={isNewPhase}
-        newPhaseName={newPhaseName}
-        locations={locations}
-        draft={draft}
-        setDraft={setDraft}
-        form={form}
-        isReadOnly={isReadOnly}
-        attachChoice={attachChoice}
-        setAttachChoice={setAttachChoice}
-        suggested={suggested}
-        onGameChange={handleGameChange}
-        onSelectPhase={handleSelectPhase}
-        onNewFromData={handleNewFromData}
-        onNewPhase={handleNewPhase}
-        startDraft={startDraft}
-        onNewPhaseNameChange={handleNewPhaseNameChange}
-        onLocation={handleLocation}
+        availableGames={availableGames} availablePhases={availablePhases} selectedGame={selectedGame} selectedPhase={selectedPhase}
+        isNewPhase={isNewPhase} newPhaseName={newPhaseName} locations={locations} draft={draft} setDraft={setDraft} form={form}
+        isReadOnly={isReadOnly} attachChoice={attachChoice} setAttachChoice={setAttachChoice} suggested={suggested}
+        onGameChange={handleGameChange} onSelectPhase={handleSelectPhase} onNewFromData={handleNewFromData} onNewPhase={handleNewPhase}
+        startDraft={startDraft} onNewPhaseNameChange={handleNewPhaseNameChange} onLocation={handleLocation}
       />
 
       {loadingPhase ? (
@@ -313,52 +293,16 @@ export function MilestoneEditorTab(): JSX.Element {
       ) : form !== null ? (
         <div>
           <MilestonePokemonSection
-            draft={draft}
-            setDraft={setDraft}
-            form={form}
-            setForm={setForm}
-            savedLocation={savedLocation}
-            isReadOnly={isReadOnly}
-            staticAt={staticAt}
-            onAdd={addPokemon}
+            draft={draft} setDraft={setDraft} form={form} setForm={setForm} savedLocation={savedLocation} isReadOnly={isReadOnly}
+            staticAt={staticAt} onAdd={addPokemon}
           />
 
           <MilestoneAnchorSection
-            anchor={anchor}
-            form={form}
-            location={location}
-            staticAt={staticAt}
-            isNewPhase={isNewPhase}
-            selectedGame={selectedGame}
+            anchor={anchor} form={form} location={location} staticAt={staticAt} isNewPhase={isNewPhase} selectedGame={selectedGame}
             saving={saving}
           />
 
-          <div className="pt-3 space-y-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Game files</h3>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {gameRoms.map((rom) => (
-                <label key={rom.handle} className="flex items-center gap-1.5 text-xs text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={form.gameFiles.includes(rom.handle)}
-                    onChange={(e) => setForm((prev) => prev && { ...prev, gameFiles: toggleFile(prev.gameFiles, rom.handle, e.target.checked) })}
-                    className="accent-indigo-500"
-                  />
-                  {rom.handle}
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">None ticked: offered on every game file.</p>
-            <label className="flex items-center gap-1.5 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={form.archived}
-                onChange={(e) => setForm((prev) => prev && { ...prev, archived: e.target.checked })}
-                className="accent-indigo-500"
-              />
-              Archived: hide from the launch form
-            </label>
-          </div>
+          <MilestoneGameFilesSection form={form} setForm={setForm} gameRoms={gameRoms} />
 
           {/* Save button */}
           <div className="pt-2">
