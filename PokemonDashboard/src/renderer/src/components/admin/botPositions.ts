@@ -113,7 +113,7 @@ export function botPositionsReducer(state: BotPositionsState, change: BotPositio
       const { pos, action } = change
       if (!action.legParameters) return state
       const prev = state.botChainLegs
-      const legs = [...(prev[pos]?.[action.name] ?? []), initialParamsFor(action.legParameters!)]
+      const legs = [...(prev[pos]?.[action.name] ?? []), initialParamsFor(action.legParameters)]
       return { ...state, botChainLegs: { ...prev, [pos]: { ...prev[pos], [action.name]: legs } } }
     }
 

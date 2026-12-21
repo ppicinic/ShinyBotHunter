@@ -150,8 +150,8 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
     }
 
     // Fetch immediately on mount, then on interval
-    fetchRate()
-    const timer = setInterval(fetchRate, pollingInterval)
+    void fetchRate()
+    const timer = setInterval(() => void fetchRate(), pollingInterval)
     return () => clearInterval(timer)
   }, [config?.apiUrl, game, phase, gameName, pollingInterval])
 

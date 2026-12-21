@@ -89,7 +89,7 @@ export function WindowLayoutTab(): JSX.Element {
                         Reset
                       </button>
                       <button
-                        onClick={() => applyRow(w.name)}
+                        onClick={() => void applyRow(w.name)}
                         disabled={!isDirty}
                         className="px-2 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 text-white text-xs rounded transition-colors"
                       >

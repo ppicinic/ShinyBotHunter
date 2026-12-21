@@ -131,7 +131,7 @@ export function useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhas
     api.getTrees(apiUrl, selectedGame, selectedPhase, Number(botChoice))
       .then(async (r) => {
         if (!r.ok) throw new Error((await r.text()) || `Server returned ${r.status}`)
-        return r.json()
+        return r.json() as Promise<{ gameFileName: string; trees: TreeOption[] }>
       })
       .then((data: { gameFileName: string; trees: TreeOption[] }) => { if (current) setTreeList(data) })
       .catch((err) => { if (current) setAnchorMsg({ msg: err instanceof Error ? err.message : 'Failed to read the trees', isError: true }) })
