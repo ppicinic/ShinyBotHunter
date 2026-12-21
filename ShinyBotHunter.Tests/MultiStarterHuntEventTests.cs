@@ -58,6 +58,7 @@ namespace ShinyBotHunter.Tests
             Assert.True(calls.IndexOf(("save", "1-1 Turtwig")) < calls.FindIndex(c => c.Kind == "open"));
             Assert.Equal([D1, D2], fake.Completions.Select(c => c.Find.CopyHandle).Order());
             Assert.Equal(2, fake.Alerts.Count);
+            Assert.Equal([D1, D2], fake.Alerts.Select(a => a.GameFileName).Order());
             Assert.True(hunter.QueueFinished);
         }
 
@@ -254,7 +255,7 @@ namespace ShinyBotHunter.Tests
             private readonly List<(string Milestone, PendingShiny Shiny)> pending = [];
             private readonly List<(string Milestone, CompletedFind Find)> completions = [];
             private readonly List<string> retired = [];
-            private readonly List<(PersistPokemonData Shiny, string Sentence)> alerts = [];
+            private readonly List<PersistPokemonData> alerts = [];
             private readonly List<(int Count, TaskCompletionSource Seen)> alertWaits = [];
             private readonly List<string> stops = [];
             private int retiredCalls;
@@ -291,7 +292,7 @@ namespace ShinyBotHunter.Tests
                 get { lock (sync) { return [.. completions]; } }
             }
 
-            public List<(PersistPokemonData Shiny, string Sentence)> Alerts
+            public List<PersistPokemonData> Alerts
             {
                 get { lock (sync) { return [.. alerts]; } }
             }
@@ -395,11 +396,11 @@ namespace ShinyBotHunter.Tests
                 return Task.CompletedTask;
             }
 
-            public Task Alert(PersistPokemonData shiny, string sentence)
+            public Task Alert(PersistPokemonData shiny)
             {
                 lock (sync)
                 {
-                    alerts.Add((shiny, sentence));
+                    alerts.Add(shiny);
                     foreach (var wait in alertWaits.Where(w => alerts.Count >= w.Count))
                     {
                         wait.Seen.TrySetResult();

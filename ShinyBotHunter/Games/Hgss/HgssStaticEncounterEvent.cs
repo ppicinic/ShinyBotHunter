@@ -169,7 +169,7 @@ namespace ShinyBotHunter.Games.Hgss
                     () => refusal(cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
-                    p => shinyAlertService.NotifyTargetFoundAsync(p, "received"),
+                    p => shinyAlertService.NotifyTargetFoundAsync(p),
                     persistenceService.AddCaughtPokemonAsync,
                     shinyAlertService.NotifyStopAsync,
                     logger, cancellationToken) is null;

@@ -159,15 +159,15 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public async Task AlertParked_SendsOneAlertNamingTheCopy()
         {
-            var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Pt-Shiny1" };
-            var sent = new List<(PersistPokemonData Shiny, string Verb)>();
+            var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Platinum (2)" };
+            var sent = new List<PersistPokemonData>();
 
-            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (p, verb) => { sent.Add((p, verb)); return Task.CompletedTask; }, NullLogger.Instance);
+            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", p => { sent.Add(p); return Task.CompletedTask; }, NullLogger.Instance);
 
-            var (alerted, verb) = Assert.Single(sent);
-            Assert.Same(shiny, alerted);
-            Assert.Contains("Pt-Shiny1", verb);
-            Assert.Contains("Resume", verb);
+            PersistPokemonData alerted = Assert.Single(sent);
+            Assert.Same(shiny.PokemonData, alerted.PokemonData);
+            Assert.Equal("Pt-Shiny1", alerted.GameFileName);
+            Assert.Equal("Platinum (2)", shiny.GameFileName);
         }
 
         [Fact]
@@ -175,7 +175,7 @@ namespace ShinyBotHunter.Tests
         {
             var shiny = new PersistPokemonData { PokemonData = Starter(ShinyPid, Female), Phase = "Route 201 - Chimchar", GameFileName = "Pt-Shiny1" };
 
-            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", (_, _) => throw new ChannelClosedException(), NullLogger.Instance);
+            await MultiStarterHuntEvent.AlertParkedAsync(shiny, "Pt-Shiny1", _ => throw new ChannelClosedException(), NullLogger.Instance);
         }
 
         [Fact]

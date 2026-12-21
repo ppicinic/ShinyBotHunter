@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly Func<string, string> romHandleFor;
         private readonly Func<string, int, int, Task> createSave;
         private readonly Func<string, int, int, CancellationToken, Task<StarterFind?>> hunt;
-        private readonly Func<PersistPokemonData, string, Task> alert;
+        private readonly Func<PersistPokemonData, Task> alert;
         private readonly Func<string, Task> notifyStop;
         private readonly ILogger<MultiShinyHunterEvent> logger;
         private readonly Channel<TaskCompletionSource> resumes = Channel.CreateUnbounded<TaskCompletionSource>();
@@ -68,7 +68,7 @@ namespace ShinyBotHunter.Games.Hgss
             Func<ShinyStarterGameState, Task> save, Func<string, string> romHandleFor,
             Func<string, int, int, Task> createSave,
             Func<string, int, int, CancellationToken, Task<StarterFind?>> hunt,
-            Func<PersistPokemonData, string, Task> alert, Func<string, Task> notifyStop,
+            Func<PersistPokemonData, Task> alert, Func<string, Task> notifyStop,
             ILogger<MultiShinyHunterEvent> logger)
         {
             this.maxEmulators = maxEmulators;
@@ -208,7 +208,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (find is { Stop: null })
                     {
-                        await AlertAsync(find.Shiny.PokemonData, handle + gameId, $"found and saved on {handle + gameId}");
+                        await AlertAsync(find.Shiny.PokemonData, handle + gameId);
                         await Record(gameId, find.Shiny.PokemonData);
                         await stage.CancelAsync();
                     }
@@ -313,7 +313,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (find is { Stop: null })
                     {
-                        await AlertAsync(find.Shiny.PokemonData, handle + finishedGameId, $"found and saved on {handle + finishedGameId}");
+                        await AlertAsync(find.Shiny.PokemonData, handle + finishedGameId);
                         await Record(finishedGameId, find.Shiny.PokemonData);
                     }
                     else if (find is not null)
@@ -377,7 +377,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             PokemonData shiny = find.Shiny.PokemonData;
             parked.Add((find, gameId, copy));
-            await AlertAsync(shiny, copy, $"found on {copy}, not saved: waiting for Resume");
+            await AlertAsync(shiny, copy);
             await SendAsync(() => notifyStop($"{copy} stopped before the shiny {shiny.Name} (PID {shiny.PID:X8}) was saved: {find.Stop} Its window is left open and it is not recorded as caught. " +
                 "If it is not in your party, take it by hand; then stand in the field and press Resume."), copy);
             if (parked.Count == 1)
@@ -450,17 +450,17 @@ namespace ShinyBotHunter.Games.Hgss
                         : $" A shiny {shiny.Name} (PID {shiny.PID:X8}) is in that game, not saved: take and save it by hand, then close the window.")), copy);
                     if (shiny is not null)
                     {
-                        await AlertAsync(shiny, copy, $"found on {copy}, not saved: its window is left open");
+                        await AlertAsync(shiny, copy);
                     }
                 }
                 return (null, ex);
             }
         }
 
-        private Task AlertAsync(PokemonData shiny, string copy, string verb)
+        private Task AlertAsync(PokemonData shiny, string copy)
         {
             PersistPokemonData found = new() { PokemonData = shiny, Game = GameFlavor.HGSS, Phase = gameState.Name, GameFileName = copy };
-            return SendAsync(() => alert(found, verb), copy);
+            return SendAsync(() => alert(found), copy);
         }
 
         private async Task SendAsync(Func<Task> send, string copy)
