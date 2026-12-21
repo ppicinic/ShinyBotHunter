@@ -47,7 +47,7 @@ export class IpcSignalRService {
     this.dashboardConfigHandlers.forEach((h) => h(snapshot.dashboardConfig))
   }
 
-  async stop(): Promise<void> {
+  stop(): void {
     this.unsubscribers.forEach((unsub) => unsub())
     this.unsubscribers = []
   }

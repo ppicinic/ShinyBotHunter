@@ -73,7 +73,7 @@ function sanitizeBoundsPartial(input: unknown): Partial<WindowBounds> {
   return result
 }
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   app.setAppUserModelId('com.pokemon.dashboard')
 
   const config = loadConfig()

@@ -15,7 +15,7 @@ export function PickupWindow({ gameFileName }: PickupWindowProps): JSX.Element {
     const unsubscribe = window.api.onPickupItems((pushed) => {
       if (pushed.gameFileName === gameFileName) setTally(pushed)
     })
-    window.api.getPickupItems(gameFileName).then(setTally)
+    void window.api.getPickupItems(gameFileName).then(setTally)
     return unsubscribe
   }, [gameFileName])
 

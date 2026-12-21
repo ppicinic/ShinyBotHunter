@@ -137,7 +137,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
       configRef.current = cfg
       setConfig(cfg)
     }
-    loadConfig()
+    void loadConfig()
   }, [])
 
   useEffect(() => {
@@ -146,12 +146,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
 
   // A response for a subscription that has gone since, after a follows-the-hunt move for one, matches nothing
   const rereadMilestones = (apiUrl: string, targets: SubscriptionState[]): void => {
-    targets.forEach(async (target) => {
+    const reread = async (target: SubscriptionState): Promise<void> => {
       const result = await fetchWrappedPhaseInfo(apiUrl, target.game, target.phase, target.gameName)
       if (result !== null && result !== 'notFound') {
         setSubscriptions((prev) => applyReread(prev, target, result))
       }
-    })
+    }
+    targets.forEach((target) => void reread(target))
   }
 
   // The bot's clock, the hunt ending, and an attach, detach or edit of the rows made in another window push nothing, so every milestone,
@@ -217,7 +218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
       const { subscriptions: synced, added } = syncSubscriptions(currentSubs, dashboardConfig.gamePhases)
 
       // Fetch phase info for new subs
-      added.forEach(async (fresh) => {
+      const fetchFresh = async (fresh: SubscriptionState): Promise<void> => {
         // Fetch phase info + initial encounter data from REST API
         const result = await fetchWrappedPhaseInfo(cfg.apiUrl, fresh.game, fresh.phase, fresh.gameName)
         if (result === 'notFound') {
@@ -245,7 +246,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
             setRecentByGame((prev) => ({ ...prev, [game]: latestEncounters }))
           }
         }
-      })
+      }
+      added.forEach((fresh) => void fetchFresh(fresh))
 
       return synced
     })
