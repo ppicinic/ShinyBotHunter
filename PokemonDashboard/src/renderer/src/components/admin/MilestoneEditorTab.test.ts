@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { BotDashboardState, PhaseInfo, StaticLocation, TreeOption } from '../../types/api'
 import {
-  anchorLines, anchorRequest, botsOf, markerLabels, sameMilestone, staticAnchorLine,
+  anchorLines, anchorRequest, botsOf, sameMilestone, staticAnchorLine,
   staticEncounterLine, toggleFile,
   treeLine, treeRow
 } from './MilestoneEditorTab'
+import { markerLabels } from './MilestonePokemonSection'
 import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
 
 function phase(name: string): PhaseInfo {
