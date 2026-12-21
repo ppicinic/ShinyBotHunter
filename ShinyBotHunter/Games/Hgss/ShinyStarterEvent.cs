@@ -9,6 +9,11 @@ namespace ShinyBotHunter.Games.Hgss
 {
     public sealed record StarterFind(PersistPokemonData Shiny, string? Stop, Func<Task<string?>> SaveAgain);
 
+    public sealed class StarterLeftOpenException(string message, PokemonData? shiny) : InvalidOperationException(message)
+    {
+        public PokemonData? Shiny { get; } = shiny;
+    }
+
     public class HgssShinyStarterEvent : AbstractBotEvent<StarterFind?>
     {
         // CreateNewSave's save stands here; free on it with no sub-app and no party, the starter screen never opened.
@@ -68,7 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
                                 $"and three valid previews; the reads stayed the same for {stale.TotalSeconds:0.#} s, last seen {last.Seen}. " +
                                 "The emulator is left open: a starter may be on screen.";
                             logger.LogError("[ShinyStarter] {Stop}", stop);
-                            throw new InvalidOperationException(stop);
+                            throw new StarterLeftOpenException(stop, starters.FirstOrDefault(s => s.IsShiny));
                         }
                         logger.LogWarning("[ShinyStarter] {Game}: SelectStarterFull never opened the starter screen ({Seen}); soft resetting.", bot.GameFileName, last.Seen);
                     }

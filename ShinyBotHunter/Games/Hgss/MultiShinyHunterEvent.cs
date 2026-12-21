@@ -1,9 +1,11 @@
 ﻿using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 using System.Runtime.ExceptionServices;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -17,6 +19,8 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly Func<string, string> romHandleFor;
         private readonly Func<string, int, int, Task> createSave;
         private readonly Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt;
+        private readonly Func<PersistPokemonData, string, Task> alert;
+        private readonly Func<string, Task> notifyStop;
         private readonly ILogger<MultiShinyHunterEvent> logger;
 
 
@@ -33,7 +37,7 @@ namespace ShinyBotHunter.Games.Hgss
             } 
         }
 
-        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ILogger<MultiShinyHunterEvent> logger)
+        public MultiShinyHunterEvent(IOptions<ApplicationSettings> appSettings, BotFactory botFactory, HgssShinyStarterEventFactory shinyStarterEventFactory, ShinyStarterStateStore store, RomInfoService romInfoService, ShinyAlertService alerts, ILogger<MultiShinyHunterEvent> logger)
             : this(
                 appSettings.Value.MaxEmulatorsFor(ConsoleType.DS.ToString()),
                 TimeSpan.FromSeconds(5),
@@ -55,10 +59,12 @@ namespace ShinyBotHunter.Games.Hgss
                     StarterFind? find = await shinyStarterEventFactory.CreateEvent(bot, GameFlavor.HGSS).ExecuteWithResultAsync(new GameState { Profile = bot.Profile }, token);
                     if (find is { Stop: { } stop })
                     {
-                        throw new InvalidOperationException(stop);
+                        throw new StarterLeftOpenException(stop, find.Shiny.PokemonData);
                     }
                     return find?.Shiny.PokemonData;
                 },
+                alerts.NotifyTargetFoundAsync,
+                alerts.NotifyStopAsync,
                 logger)
         {
         }
@@ -67,6 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
             Func<ShinyStarterGameState, Task> save, Func<string, string> romHandleFor,
             Func<string, int, int, Task> createSave,
             Func<string, int, int, CancellationToken, Task<PokemonData?>> hunt,
+            Func<PersistPokemonData, string, Task> alert, Func<string, Task> notifyStop,
             ILogger<MultiShinyHunterEvent> logger)
         {
             this.maxEmulators = maxEmulators;
@@ -76,6 +83,8 @@ namespace ShinyBotHunter.Games.Hgss
             this.romHandleFor = romHandleFor;
             this.createSave = createSave;
             this.hunt = hunt;
+            this.alert = alert;
+            this.notifyStop = notifyStop;
             this.logger = logger;
         }
 
@@ -165,6 +174,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (shiny is not null)
                     {
+                        await AlertAsync(shiny, handle + gameId, $"found and saved on {handle + gameId}");
                         gameState.PokemonData.Add(new StarterPokemonData() { PokemonData = shiny, Game = handle, GameId = gameId.ToString() });
                         gameState.State = ShinyStarterStates.HuntRestOfShinies;
                         await save(gameState);
@@ -230,7 +240,7 @@ namespace ShinyBotHunter.Games.Hgss
                     var (shiny, fault) = await OutcomeAsync(done, handle + finishedGameId, stage.Token);
                     if (fault is not null)
                     {
-                        if (!stage.IsCancellationRequested)
+                        if (!stage.IsCancellationRequested || fault is StarterLeftOpenException)
                         {
                             // Retired, its position not refilled: a window left open there still holds that position's ports.
                             gameState.GameIds[finishedGameId] = true;
@@ -239,6 +249,7 @@ namespace ShinyBotHunter.Games.Hgss
                     }
                     else if (shiny is not null)
                     {
+                        await AlertAsync(shiny, handle + finishedGameId, $"found and saved on {handle + finishedGameId}");
                         gameState.PokemonData.Add(new StarterPokemonData() { Game = handle, GameId = finishedGameId.ToString(), PokemonData = shiny });
                         gameState.GameIds[finishedGameId] = true;
                         if (IsComplete())
@@ -296,7 +307,34 @@ namespace ShinyBotHunter.Games.Hgss
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
             {
                 logger.LogError(ex, "[ShinyStarter] {Copy} stopped with an error.", copy);
+                if (ex is StarterLeftOpenException { Shiny: var shiny })
+                {
+                    await SendAsync(() => notifyStop($"{copy} stopped and its window is left open: {ex.Message}" + (shiny is null ? ""
+                        : $" A shiny {shiny.Name} (PID {shiny.PID:X8}) is in that game, not saved: take and save it by hand, then close the window.")), copy);
+                    if (shiny is not null)
+                    {
+                        await AlertAsync(shiny, copy, $"found on {copy}, not saved: its window is left open");
+                    }
+                }
                 return (null, ex);
+            }
+        }
+
+        private Task AlertAsync(PokemonData shiny, string copy, string verb)
+        {
+            PersistPokemonData found = new() { PokemonData = shiny, Game = GameFlavor.HGSS, Phase = gameState.Name, GameFileName = copy };
+            return SendAsync(() => alert(found, verb), copy);
+        }
+
+        private async Task SendAsync(Func<Task> send, string copy)
+        {
+            try
+            {
+                await send();
+            }
+            catch (ChannelClosedException ex)
+            {
+                logger.LogWarning(ex, "[ShinyStarter] A Discord message about {Copy} was not sent.", copy);
             }
         }
 

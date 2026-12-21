@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs, ShinyBotHunter/Games/Hgss/ShinyStarterEvent.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Shiny Starter Hunt" HGSS mode, "HGSS Shiny Starter Hunt"), ShinyBotHunter/BotControl/BotService.cs (ExecuteNewBotOrSpecialEventUnderGate, StarterHuntMode, StartAsync, GetTopLevelOptions), ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs (StartHgssStarterHuntAsync), ShinyBotHunter/Games/Hgss/HgssCreateSaveEvent.cs, ShinyBotHunter/Emulators/GameContext.cs (GameName, RomExtension), ShinyBotHunter/ApplicationSettings.cs (MaxEmulatorsFor), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx (Game choice label, Start button), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (Mode shown as Game), ShinyBotHunter/Phases/HGSS/Starters.json, ShinyBotHunter/Milestones/PhaseInfoService.cs (files under Phases loaded as fixed milestones), ShinyBotHunter/GameIdentity/GameFlavor.cs (HGSS is 0), docs/guide/06-your-data.md; MultiShinyHunterEvent.cs, ShinyStarterEvent.cs and HgssCreateSaveEvent.cs call neither ShinyAlertService nor DiscordBotService -->
+<!-- Derived from: ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs, ShinyBotHunter/Games/Hgss/ShinyStarterEvent.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Shiny Starter Hunt" HGSS mode, "HGSS Shiny Starter Hunt"), ShinyBotHunter/BotControl/BotService.cs (ExecuteNewBotOrSpecialEventUnderGate, StarterHuntMode, StartAsync, GetTopLevelOptions), ShinyBotHunter/Games/Hgss/MultiShinyHunterEvent.cs (StartHgssStarterHuntAsync), ShinyBotHunter/Games/Hgss/HgssCreateSaveEvent.cs, ShinyBotHunter/Emulators/GameContext.cs (GameName, RomExtension), ShinyBotHunter/ApplicationSettings.cs (MaxEmulatorsFor), PokemonDashboard/src/renderer/src/components/admin/TopLevelActionForm.tsx (Game choice label, Start button), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (Mode shown as Game), ShinyBotHunter/Phases/HGSS/Starters.json, ShinyBotHunter/Milestones/PhaseInfoService.cs (files under Phases loaded as fixed milestones), ShinyBotHunter/GameIdentity/GameFlavor.cs (HGSS is 0), docs/guide/06-your-data.md, ShinyBotHunter/Discord/ShinyAlertService.cs (NotifyTargetFoundAsync, NotifyStopAsync) -->
 # HeartGold and SoulSilver starter hunt
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -35,7 +35,7 @@ How the action form works in general is on [the dashboard page](../03-dashboard.
 1. In each window, the bot goes to the choice of starter.
 2. It reads all three starters and writes all three to the encounter log.
 3. If none of them is shiny, it soft resets and tries again.
-4. If one is shiny, it moves to that one (left for Chikorita, right for Cyndaquil, and it stays on the middle one for Totodile), saves the game with it, and records it as caught. Then it closes that window.
+4. If one is shiny, it moves to that one (left for Chikorita, right for Cyndaquil, and it stays on the middle one for Totodile), saves the game with it, and records it as caught. Then it closes that window and posts a shiny alert to Discord.
 
 ## The two stages
 
@@ -49,13 +49,16 @@ The first shiny always comes from HeartGold and the rest from SoulSilver. Every 
 ## What does it log?
 
 - Every attempt writes three encounters, one for each starter, under the milestone "1-1 Starters", with the name of the copy it was found in.
-- Every shiny starter it picks and saves is added to your caught Pokémon. If the pick or the save of a shiny does not go through, or its emulator stops answering, that emulator stops with that message and leaves the shiny's window open, not saved and not in your caught Pokémon; save it by hand in that window.
+- Every shiny starter it picks and saves is added to your caught Pokémon. If the pick or the save of a shiny does not go through, or its emulator stops answering, that emulator stops with that message and leaves the shiny's window open, not saved and not in your caught Pokémon; save it by hand in that window. The same happens when the choice of starter does not come up as expected: the window is left open with whatever is on screen.
 - When an emulator stops with an error, the bot's log names its copy and the error. In the HeartGold stage the hunt stops with that error once the other windows have closed. In the SoulSilver stage that copy is not hunted again, its place stays empty until you start the hunt again, and the other windows hunt on.
 - How far the hunt has got (which stage, which shinies it has, which copies are done) is kept in the database. If you start the hunt again after cancelling it, it carries on from there.
 
 [Your data](../06-your-data.md) explains where these are kept.
 
-This hunt posts nothing to Discord.
+This hunt posts to Discord's shiny-alert channel:
+
+- a shiny alert for every shiny it saves, titled `✨ Shiny <name> found and saved on <copy>! ✨`, where `<copy>` is the copy's name: the ROM file's name followed by the copy's number;
+- a message when an emulator stops and leaves its window open: `<copy> stopped and its window is left open:` followed by the reason. If a shiny is in that game, the message adds `A shiny <name> (PID <pid>) is in that game, not saved: take and save it by hand, then close the window.`, and a shiny alert titled `✨ Shiny <name> found on <copy>, not saved: its window is left open! ✨` follows.
 
 ## How does it stop?
 
@@ -83,6 +86,14 @@ To hunt the three starters again, delete the hunt's saved progress, then start i
 **You see** the hunt stop, and the bot's log shows "No ROM in the ROM folder identifies as Pokemon HeartGold. The starter hunt needs one."
 **It means** the bot found no HeartGold ROM in your ROM folder.
 **Do** put your HeartGold ROM in the ROM folder, as [Install](../01-install.md) describes, and start the hunt again.
+
+**You see** the hunt stop, and the bot's log shows "No ROM in the ROM folder identifies as Pokemon SoulSilver. The starter hunt needs one."
+**It means** the bot found no SoulSilver ROM in your ROM folder when the SoulSilver stage began.
+**Do** put your SoulSilver ROM in the ROM folder, as [Install](../01-install.md) describes, and start the hunt again. It carries on with the SoulSilver stage.
+
+**You see** a Discord message `<copy> stopped and its window is left open:` followed by the reason.
+**It means** that emulator stopped with its game still on screen, perhaps with a starter on it.
+**Do** look in that window. If the message names a shiny, take it and save the game by hand. Then close the window before you start the hunt again: a new window in its place would use its connection. The bot does not count a shiny you take by hand, so it still hunts that starter.
 
 **You see** the hunt stop, and the bot's log shows "Every SoulSilver emulator stopped with an error; the log names each."
 **It means** every SoulSilver window stopped with an error, so none is left hunting.
