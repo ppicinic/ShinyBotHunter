@@ -46,7 +46,7 @@ export type Spid = { copy: string; species: number; pid: number }
 export function spids(from: number, copy?: string): Spid[] {
   return entriesSince(from).flatMap((e) => {
     const m = SPID.exec(e.Message)
-    const scope = e.Scopes?.find((s): s is { emulator: string } => typeof s === 'object' && s !== null && 'emulator' in s)
+    const scope = e.Scopes?.findLast((s): s is { emulator: string } => typeof s === 'object' && s !== null && 'emulator' in s)
     return m && (copy === undefined || scope?.emulator === copy) ? [{ copy: scope?.emulator ?? '', species: Number(m[1]), pid: Number(m[2]) }] : []
   })
 }
@@ -187,11 +187,12 @@ export function installStarterCheat(copy: string, seed: number): void {
 }
 
 export async function armFreeze(copy: string, seed: number, from: number, n: number): Promise<void> {
-  const emulator = await until(`all ${n} EmuHawks up and ${copy}'s game running (0x021D15A8 on position 0 answering, not 0)`, 5 * MINUTE, async () => {
+  const lastUp = `Using http://127.0.0.1:${20000 + 2 * (n - 1)}/`
+  const emulator = await until(`all ${n} EmuHawks up, the last one's "${lastUp}" logged and ${copy}'s game running (0x021D15A8 on position 0 answering, not 0)`, 5 * MINUTE, async () => {
     failOnCrash(from)
     const all = ownEmuHawks()
     const own = all.find((e) => e.rom === copy)
-    return own && all.length === n && (await readU32(RNG_STATE).catch(() => 0)) !== 0 ? own : null
+    return own && all.length === n && messagesSince(from, lastUp).length > 0 && (await readU32(RNG_STATE).catch(() => 0)) !== 0 ? own : null
   }, [500])
   const hotkey = sendCheatHotkey(emulator.pid)
   expect(hotkey.sent, `${copy}'s EmuHawk ${emulator.pid} was not the foreground window when the hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
