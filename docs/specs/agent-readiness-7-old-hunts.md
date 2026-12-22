@@ -103,3 +103,6 @@ None yet.
 - 2026-12-21: item 7: the QA driver's wire JSON stays untyped under an exported \`Json\` type (typing it reaches about 47 spec files; not in this phase); every lint rule is an error with no exemption (#1239 plan review).
 - 2026-12-21: item 9: every shiny alert is titled `Shiny <name> found on <copy>!`, and a shiny reset past under RequireFemale sends nothing to Discord (owner; #1299, the decision [One shiny alert title; nothing on Discord for a shiny reset past](../decisions/global.md#one-shiny-alert-title-nothing-on-discord-for-a-shiny-reset-past)).
 - 2026-12-21: two tasks added on the owner's word during the regression: the QA recorder no longer slows the emulator (#1304), and a DPPt new save may take 6.5 minutes (NFR-2 of dppt-starter-hunt.md, #1305).
+- 2026-12-22: #1312 added from the regression: the starter scenarios matched no log line to its copy, because the check read the event's log scope and not the copy's.
+- 2026-12-22: #1313 added from the regression: two QA teardowns deleted their encounters and left the matching `encounter_counts` rows.
+- 2026-12-22: #1314 added (found at #1313's planning): a clean stop waits until each store queue's loop has finished its last item.

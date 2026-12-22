@@ -12,6 +12,8 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
         private readonly IDbContextFactory<PokemonDbContext> _contextFactory;
         private readonly ILogger<PostgreSQLEncounterDao> _logger;
         private Channel<List<PersistPokemonData>> ProducerQueue { get; }
+        // Set once by Init, read by DisposeAsync; Startup calls one after the other.
+        private Task _writer = Task.CompletedTask;
 
         public PostgreSQLEncounterDao(IDbContextFactory<PokemonDbContext> contextFactory, ILogger<PostgreSQLEncounterDao> logger)
         {
@@ -22,7 +24,7 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
 
         public void Init()
         {
-            _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(PostgreSQLEncounterDao)));
+            _writer = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(PostgreSQLEncounterDao)));
             var checkStarted = false;
             _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(() =>
             {
@@ -198,7 +200,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             using var _context = await _contextFactory.CreateDbContextAsync();
             var cutoff = DateTime.UtcNow.AddHours(-24);
 
-            // Bins are ordered and disjoint, so the first bin's MIN and the last bin's MAX are the window bounds.
             var hourlyData = await _context.Database
                 .SqlQuery<EncounterBin>($@"
             SELECT 
@@ -256,7 +257,7 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
         public async ValueTask DisposeAsync()
         {
             ProducerQueue.Writer.TryComplete();
-            await ProducerQueue.Reader.Completion;
+            await _writer;
         }
     }
 }
