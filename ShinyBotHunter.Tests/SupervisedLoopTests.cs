@@ -1,5 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Persistence.PostgreSQL;
+using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
@@ -70,6 +75,84 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(new[] { 2, 3 }, processed);
             Assert.Single(logger.Entries);
+        }
+
+        [Fact]
+        public async Task EncounterDao_DisposeAsync_WaitsForTheItemBeingWritten()
+        {
+            var logger = new RecordingLogger<PostgreSQLEncounterDao>();
+            var contexts = new HeldContextFactory();
+            var dao = new PostgreSQLEncounterDao(contexts, logger);
+            dao.Init();
+            await dao.WriteToQueueAsync([]);
+            // The writer and the counts check each ask for one context.
+            Assert.True(await contexts.Asked.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(await contexts.Asked.WaitAsync(TimeSpan.FromSeconds(5)));
+
+            var stop = dao.DisposeAsync().AsTask();
+
+            Assert.False(stop.IsCompleted);
+            contexts.Released.SetResult();
+            await stop.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains(nameof(PostgreSQLEncounterDao)));
+        }
+
+        [Fact]
+        public async Task PersistenceService_DisposeAsync_WaitsForTheEncounterBeingProcessed()
+        {
+            var encounterDao = new HeldEncounterDao();
+            var service = new PokemonPersistenceService(encounterDao, null!, NullLogger<PokemonPersistenceService>.Instance);
+            service.Init();
+            await service.AddEncounterAsync(new PersistPokemonData { PokemonData = new PokemonData(), Game = GameFlavor.RS, Phase = "x", GameFileName = "fake.gba" });
+            await encounterDao.AskedForRs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var stop = service.DisposeAsync().AsTask();
+
+            Assert.False(stop.IsCompleted);
+            encounterDao.Released.SetResult();
+            await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        private class HeldContextFactory : IDbContextFactory<PokemonDbContext>
+        {
+            public SemaphoreSlim Asked { get; } = new(0);
+            public TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public PokemonDbContext CreateDbContext() => throw new NotSupportedException();
+
+            public async Task<PokemonDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+            {
+                Asked.Release();
+                await Released.Task;
+                throw new InvalidOperationException("no database");
+            }
+        }
+
+        private class HeldEncounterDao : IEncounterDao
+        {
+            public TaskCompletionSource AskedForRs { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public async Task<List<CountRow>> GetCountsAsync(GameFlavor game)
+            {
+                // The warm-up is held on HGSS, the first game, so this RS call is the encounter loop's.
+                if (game == GameFlavor.RS)
+                {
+                    AskedForRs.TrySetResult();
+                }
+                await Released.Task;
+                throw new InvalidOperationException("no database");
+            }
+
+            public Task<List<ProgressRow>> GetPhaseProgressAsync(GameFlavor game) => throw new NotSupportedException();
+
+            public Task<double> GetEncountersPerHour(GameFlavor game, string phase, string? gameFileName) => throw new NotSupportedException();
+
+            public void Init() => throw new NotSupportedException();
+
+            public Task WriteToQueueAsync(List<PersistPokemonData> encounters) => throw new NotSupportedException();
+
+            public ValueTask DisposeAsync() => throw new NotSupportedException();
         }
 
         private class RecordingLogger : ILogger
