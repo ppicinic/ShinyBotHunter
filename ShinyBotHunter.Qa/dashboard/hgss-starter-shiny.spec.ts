@@ -136,6 +136,12 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
       return exists(romOf(`${SS}${n + 2}`)) ? `placement 1 refilled: ${SS}${n + 2}.nds exists` : null
     })
     expect(spids(kill).length - spidsAtError, 'SPID lines from the other copies in the minute after the kill').toBeGreaterThanOrEqual(3)
+    await until(`${SS}${n + 1}'s new save made and its 3 SPID lines`, 5 * MINUTE, () => {
+      failOnCrash(runC.from)
+      const stops = newSaveStops(runC.from)
+      if (stops.length > 0) throw new Error(`a new save stopped: ${stops.join(' | ')}`)
+      return spids(runC.from, `${SS}${n + 1}`).length >= 3 ? true : null
+    }, [2000])
     expect(messagesSince(runC.from, ERROR).map((e) => e.Message), 'the error entries in run C').toEqual([`[ShinyStarter] ${SS}2 ${ERROR}`])
     await shotAll('05-soulsilver-retired', { admin })
     await cancelHunt(runC.card)
