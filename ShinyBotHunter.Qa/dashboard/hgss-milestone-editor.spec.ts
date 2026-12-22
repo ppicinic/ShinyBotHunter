@@ -135,7 +135,10 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await shotAll('01-route30-both', pages)
     for (const version of ['HeartGold', 'SoulSilver'] as const) {
       await admin.getByRole('button', { name: `${version} only`, exact: true }).click()
-      const only = await rowsShown((await seedRows(ROUTE30, 'LivingDex', version)).length, `"${version} only: that version's seed"`)
+      const seeded = await seedRows(ROUTE30, 'LivingDex', version)
+      await expect.poll(async () => (await editorRows(admin)).map(view), { message: `"${version} only: that version's seed"`, timeout: 30_000 })
+        .toEqual(seeded.map(seedView))
+      const only = await editorRows(admin)
       expect(only.filter((r) => !r.requireForm).length, `"${version} only: 6 any-form rows"`).toBe(6)
       expect(only.filter((r) => r.version !== 'both' && r.version !== version), `${version} only: rows of the other version`).toEqual([])
     }
