@@ -30,8 +30,9 @@ const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'su
 const FOE = /(\S+), isShiny: (True|False)\s*$/
 const OWN_CAUGHT = `{ GameFileName: ${JSON.stringify(HANDLE)} }`
 const OWN_ROWS = `FROM encounters WHERE "GameFileName" = '${HANDLE}'`
+const OWN_COUNTS = `FROM encounter_counts WHERE "GameFileName" = '${HANDLE}'`
 const CAUGHT_LINE = ['named', 'mongo', `CaughtPokemon ${OWN_CAUGHT}`]
-const ROWS_LINE = ['named', 'postgres', OWN_ROWS]
+const ROWS_LINE = ['named', 'postgres', `${OWN_ROWS}; ${OWN_COUNTS}`]
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 
 const ANCHOR = 0x021d4158
@@ -301,9 +302,9 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
       dropStaged(...CHEAT_LINE)
       const docs = mongo(`db.CaughtPokemon.deleteMany(${OWN_CAUGHT}).deletedCount`)
       dropStaged(...CAUGHT_LINE)
-      const rows = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1) SELECT count(*) FROM d`)[0]
+      const [rows, counts] = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1), c AS (DELETE ${OWN_COUNTS} RETURNING 1) SELECT (SELECT count(*) FROM d), (SELECT count(*) FROM c)`)[0].split('|')
       dropStaged(...ROWS_LINE)
-      step(`cleanup: cheat removed, ${docs} CaughtPokemon documents and ${rows} encounters rows of ${HANDLE} deleted`)
+      step(`cleanup: cheat removed, ${docs} CaughtPokemon documents, ${rows} encounters rows and ${counts} encounter_counts rows of ${HANDLE} deleted`)
     })
     const left = [
       ...fs.readdirSync(config().romDir).filter((f) => f.startsWith(`${HANDLE}.`)),
@@ -312,7 +313,8 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
       ...(mongo(`db.PhaseInfos.countDocuments({ GameName: 'HGSS', Name: ${JSON.stringify(NAME)} })`) > 0 ? [`milestone ${NAME}`] : []),
       ...(fs.readFileSync(SUBSCRIPTIONS, 'utf8').includes(`"${HANDLE}"`) ? [`a subscription of ${HANDLE}`] : []),
       ...(mongo(`db.CaughtPokemon.countDocuments(${OWN_CAUGHT})`) > 0 ? ['CaughtPokemon documents'] : []),
-      ...(Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS}`)[0]) > 0 ? ['encounters rows'] : [])
+      ...(Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS}`)[0]) > 0 ? ['encounters rows'] : []),
+      ...(Number(psql(config().pg, `SELECT count(*) ${OWN_COUNTS}`)[0]) > 0 ? ['encounter_counts rows'] : [])
     ]
     step(`leftovers: ${left.length === 0 ? 'none' : left.join('; ')}`)
     expect(left, 'left behind').toEqual([])

@@ -31,11 +31,13 @@ const ownFiles = (): string[] => [config().romDir, saveRamDir(), cheatDir()]
   .flatMap((dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(ours).map((f) => path.join(dir, f)) : []))
 export const stateDoc = (): { State: number } | null => mongo(`db.PhaseStates.findOne(${STATE}, { _id: 0, State: 1 })`)
 export const caughtCount = (): number => mongo(`db.CaughtPokemon.countDocuments({ GameFileName: /^0-(HG|SS)-Starter/ })`)
-const OWN_ROWS = `FROM encounters WHERE "GameFileName" LIKE '${HG}%' OR "GameFileName" LIKE '${SS}%'`
+const OWN_FILES = `WHERE "GameFileName" LIKE '${HG}%' OR "GameFileName" LIKE '${SS}%'`
+const OWN_ROWS = `FROM encounters ${OWN_FILES}`
+const OWN_COUNTS = `FROM encounter_counts ${OWN_FILES}`
 const rowCount = (): number => Number(psql(config().pg, `SELECT count(*) ${OWN_ROWS}`)[0])
 const STATE_LINE = ['named', 'mongo', `PhaseStates ${STATE}`]
 const CAUGHT_LINE = ['named', 'mongo', 'CaughtPokemon { GameFileName: /^0-(HG|SS)-Starter/ }']
-const ROWS_LINE = ['named', 'postgres', OWN_ROWS]
+const ROWS_LINE = ['named', 'postgres', `${OWN_ROWS}; ${OWN_COUNTS}`]
 const cheatLines: string[][] = []
 let staged = false
 
@@ -239,7 +241,7 @@ export async function tearDown(frame: Frame): Promise<void> {
     return
   }
   const left: string[] = []
-  step('teardown: the dashboard, this run\'s EmuHawks and backend, then its files, hunt state, caught records and encounters rows')
+  step('teardown: the dashboard, this run\'s EmuHawks and backend, then its files, hunt state, caught records, encounters and encounter_counts rows')
   if (frame.app) await frame.app.close().catch(() => undefined)
   for (const e of ownEmuHawks()) killTree(e.pid)
   if (frame.backend && frame.backend.exitCode === null) killTree(frame.backend.pid!)
@@ -264,9 +266,9 @@ export async function tearDown(frame: Frame): Promise<void> {
     dropStaged(...STATE_LINE)
     const caught = mongo(`db.CaughtPokemon.deleteMany({ GameFileName: /^0-(HG|SS)-Starter/ }).deletedCount`)
     dropStaged(...CAUGHT_LINE)
-    const rows = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1) SELECT count(*) FROM d`)[0]
+    const [rows, counts] = psql(config().pg, `WITH d AS (DELETE ${OWN_ROWS} RETURNING 1), c AS (DELETE ${OWN_COUNTS} RETURNING 1) SELECT (SELECT count(*) FROM d), (SELECT count(*) FROM c)`)[0].split('|')
     dropStaged(...ROWS_LINE)
-    step(`teardown: deleted ${states} PhaseStates, ${caught} CaughtPokemon, ${rows} encounters rows`)
+    step(`teardown: deleted ${states} PhaseStates, ${caught} CaughtPokemon, ${rows} encounters rows, ${counts} encounter_counts rows`)
   } catch (e) {
     left.push(`database cleanup: ${(e as Error).message}`)
   }
