@@ -24,11 +24,6 @@ test.afterEach(async () => {
 test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shiny whose save is killed parks, Resume fails, Cancel leaves it', async () => {
   test.setTimeout(45 * MINUTE)
   const launched = new Set<number>()
-  const seeOwn = (): { pid: number; rom: string }[] => {
-    const own = ownEmuHawks()
-    for (const e of own) launched.add(e.pid)
-    return own
-  }
   try {
     const { admin, n } = await setUp(frame)
     expect(await discordMode(), 'the backend is not logged in to Discord, so the alerts cannot be read').toBe(true)
@@ -38,8 +33,9 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     const { card, from } = await startHunt(admin)
     await until('PhaseStates State 1 (stage 0 done)', 12 * MINUTE, () => {
       failOnCrash(from)
+      const listedBeforeState = ownEmuHawks()
       if (stateDoc()?.State === 1) return 1
-      seeOwn()
+      for (const e of listedBeforeState) launched.add(e.pid)
       return null
     }, [5000])
     step(`stage 0 done: ${launched.size} EmuHawks ran on the copies`)
@@ -54,12 +50,12 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     step(`run 1: every emulator reads its starters, then ${HG}2 is killed; the others hunt on`)
     await until(`${n} EmuHawks on ${HG}1..${n} and ${3 * n} SPID lines`, 5 * MINUTE, () => {
       failOnCrash(from)
-      const roms = new Set(seeOwn().map((e) => e.rom))
+      const roms = new Set(ownEmuHawks().map((e) => e.rom))
       const read = spids(from).length
       return roms.size === n && read >= 3 * n ? read : null
     }, [2000])
     const trainer = await until(`${HG}1's trainer from its starter previews on position 0`, 2 * MINUTE, () => readTrainer(`${HG}1`, from), [500])
-    const running = seeOwn()
+    const running = ownEmuHawks()
     step(`own EmuHawks before the kill: ${JSON.stringify(running)}`)
     expect(running.length, `own EmuHawks found by command line before the kill (the backend launches ${n})`).toBe(n)
     const run1 = mark()
@@ -68,7 +64,7 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     const spidsAtError = spids(from).length
     await watch(`the hunt running on without ${HG}2: no crash, ${HG}2 not relaunched, State 1`, MINUTE, () => {
       if (messagesSince(from, `Event 'HGSS Shiny Starter Hunt' crashed`).length > 0) return 'the hunt crashed'
-      if (seeOwn().some((e) => e.rom === `${HG}2`)) return `${HG}2 relaunched`
+      if (ownEmuHawks().some((e) => e.rom === `${HG}2`)) return `${HG}2 relaunched`
       const state = stateDoc()?.State
       return state === 1 ? null : `State is ${state}`
     })
@@ -76,7 +72,7 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     expect(spids(from).length - spidsAtError, 'SPID lines from the other copies in the minute after the kill').toBeGreaterThanOrEqual(3)
     await shotAll('02-run1-running', { admin })
     await cancelHunt(card)
-    await until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
+    await until('no EmuHawk of this run', 3 * MINUTE, () => (ownEmuHawks().length === 0 ? true : null), [2000])
 
     const { seed, pid } = starterSeed(trainer.tid, trainer.sid)
     installStarterCheat(`${HG}1`, seed)
@@ -91,7 +87,7 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
       return messagesSince(run2.from, `[ShinyStarter] Shiny ${name} found on ${HG}1 and left on screen: The emulator did not answer after the shiny was read (`)[0] ?? null
     }, [1000])
     step(`logged: ${left.Message}`)
-    await until('the other copies closed', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
+    await until('the other copies closed', 3 * MINUTE, () => (ownEmuHawks().length === 0 ? true : null), [2000])
     await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is not Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
     const run = run2.card.getByRole('button', { name: 'Run', exact: true })
     await expect(run2.card, 'the card does not offer Resume').toContainText('Resume', { timeout: MINUTE })
@@ -124,7 +120,7 @@ test('hgss-starter-fault: a killed HeartGold copy leaves the hunt running; a shi
     await expect.poll(async () => (await alertTitles(run2.at, `${cancelled}. Its window is left open`)).length,
       { message: 'one Cancel sentence', timeout: MINUTE, intervals: [5000] }).toBe(1)
     await watch(`no EmuHawk of this run, no ${SS}1.nds and no crash`, MINUTE, () => {
-      const own = seeOwn()
+      const own = ownEmuHawks()
       if (own.length > 0) return `EmuHawk relaunched: ${JSON.stringify(own)}`
       if (fs.existsSync(path.join(config().romDir, `${SS}1.nds`))) return `stage 2 started: ${SS}1.nds exists`
       return messagesSince(from, `Event 'HGSS Shiny Starter Hunt' crashed`)[0]?.Message ?? null

@@ -38,12 +38,7 @@ test.afterEach(async () => {
 test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, saved and alerted on each, and a SoulSilver copy retired by a fault', async () => {
   test.setTimeout(80 * MINUTE)
   const launched = new Set<number>()
-  const seeOwn = (): { pid: number; rom: string }[] => {
-    const own = ownEmuHawks()
-    for (const e of own) launched.add(e.pid)
-    return own
-  }
-  const allGone = (): Promise<true> => until('no EmuHawk of this run', 3 * MINUTE, () => (seeOwn().length === 0 ? true : null), [2000])
+  const allGone = (): Promise<true> => until('no EmuHawk of this run', 3 * MINUTE, () => (ownEmuHawks().length === 0 ? true : null), [2000])
   try {
     const { admin, n } = await setUp(frame)
     expect(await discordMode(), 'the backend is not logged in to Discord, so the alerts cannot be read').toBe(true)
@@ -53,8 +48,9 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     const { card, from } = await startHunt(admin)
     await until('PhaseStates State 1 (stage 0 done)', 12 * MINUTE, () => {
       failOnStops(from)
+      const listedBeforeState = ownEmuHawks()
       if (stateDoc()?.State === 1) return 1
-      seeOwn()
+      for (const e of listedBeforeState) launched.add(e.pid)
       return null
     }, [5000])
     step(`stage 0 done: ${launched.size} EmuHawks ran on the copies`)
@@ -68,7 +64,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     step(`run A: every new HeartGold save loads to the starter screen and reads three previews`)
     await until(`${n} EmuHawks on ${HG}1..${n}, each with 3 SPID lines`, 5 * MINUTE, () => {
       failOnCrash(from)
-      const roms = new Set(seeOwn().map((e) => e.rom))
+      const roms = new Set(ownEmuHawks().map((e) => e.rom))
       return roms.size === n && Array.from({ length: n }, (_, i) => spids(from, `${HG}${i + 1}`).length >= 3).every((ok) => ok) ? true : null
     }, [2000])
     expect(messagesSince(from, ERROR).map((e) => e.Message), 'a copy stopped with an error in stage 1').toEqual([])
@@ -89,7 +85,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
       `{ 'PokemonData.PID': ${hg.pid}, 'PokemonData.Species': ${hgShiny.species}, GameId: '1', Game: '${HG}' } }`) === 1 ? true : null), [2000])
     expect(caughtCount(), 'CaughtPokemon after the HeartGold find').toBe(1)
     expect(shinyRows(`${HG}1`, hg.pid), `${HG}1's shiny encounters rows with PID ${hg.pid}: one per preview`).toEqual(STARTERS)
-    await until(`${HG}1's EmuHawk closed after its save`, 3 * MINUTE, () => (seeOwn().some((e) => e.rom === `${HG}1`) ? null : true), [1000])
+    await until(`${HG}1's EmuHawk closed after its save`, 3 * MINUTE, () => (ownEmuHawks().some((e) => e.rom === `${HG}1`) ? null : true), [1000])
     expect(recordsInSave(saveOf(`${HG}1`), hex8(hg.pid), hgShiny.species), `${HG}1's SaveRAM holds no record with PID ${hex8(hg.pid)}: the in-game save`)
       .toBeGreaterThan(0)
     await shotAll('02-heartgold-found', { admin })
@@ -97,7 +93,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     step(`stage 2, the SoulSilver new saves: ${SS}1..${n}, each saved and hunting`)
     await until(`${n} EmuHawks on ${SS}1..${n}, each with 3 SPID lines`, 15 * MINUTE, () => {
       failOnStops(runB.from)
-      const roms = new Set(seeOwn().map((e) => e.rom).filter((r) => r.startsWith(SS)))
+      const roms = new Set(ownEmuHawks().map((e) => e.rom).filter((r) => r.startsWith(SS)))
       return roms.size === n && Array.from({ length: n }, (_, i) => spids(runB.from, `${SS}${i + 1}`).length >= 3).every((ok) => ok) ? true : null
     }, [5000])
     expect(newSaveStops(runB.from), 'a CreateNewSave stop in stage 2').toEqual([])
@@ -124,7 +120,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     expect(shinyRows(`${SS}1`, ss.pid), `${SS}1's shiny encounters rows with PID ${ss.pid}: one per preview`).toEqual(STARTERS)
     await until(`${SS}${n + 1} made and launched on placement 0`, 3 * MINUTE, () => {
       failOnCrash(runC.from)
-      return exists(romOf(`${SS}${n + 1}`)) && seeOwn().some((e) => e.rom === `${SS}${n + 1}`) ? true : null
+      return exists(romOf(`${SS}${n + 1}`)) && ownEmuHawks().some((e) => e.rom === `${SS}${n + 1}`) ? true : null
     }, [2000])
     await shotAll('04-soulsilver-found', { admin })
 
@@ -136,7 +132,7 @@ test('hgss-starter-shiny: new saves on both games, a frozen-RNG shiny found, sav
     const spidsAtError = spids(kill).length
     await watch(`no crash, ${SS}2 not relaunched and no ${SS}${n + 2}.nds`, MINUTE, () => {
       if (messagesSince(from, CRASH).length > 0) return 'the hunt crashed'
-      if (seeOwn().some((e) => e.rom === `${SS}2`)) return `${SS}2 relaunched`
+      if (ownEmuHawks().some((e) => e.rom === `${SS}2`)) return `${SS}2 relaunched`
       return exists(romOf(`${SS}${n + 2}`)) ? `placement 1 refilled: ${SS}${n + 2}.nds exists` : null
     })
     expect(spids(kill).length - spidsAtError, 'SPID lines from the other copies in the minute after the kill').toBeGreaterThanOrEqual(3)
