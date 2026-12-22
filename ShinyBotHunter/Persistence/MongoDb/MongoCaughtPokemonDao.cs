@@ -13,6 +13,8 @@ namespace ShinyBotHunter.Persistence.MongoDb
         private IMongoCollection<CaughtPokemon> _caughtPokemon;
         private readonly ILogger<MongoCaughtPokemonDao> _logger;
         private Channel<CaughtPokemon> ProducerQueue { get; set; }
+        // Set once by Init, read by DisposeAsync; Startup calls one after the other.
+        private Task _writer = Task.CompletedTask;
         public MongoCaughtPokemonDao(MongoDbConnection dbConnection, ILogger<MongoCaughtPokemonDao> logger) {
             _logger = logger;
             _caughtPokemon = dbConnection.GetDatabase().GetCollection<CaughtPokemon>("CaughtPokemon");
@@ -38,7 +40,7 @@ namespace ShinyBotHunter.Persistence.MongoDb
 
         public void Init()
         {
-            _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(MongoCaughtPokemonDao)));
+            _writer = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessAsync, _logger, nameof(MongoCaughtPokemonDao)));
         }
 
         private async Task ProcessAsync()
@@ -52,7 +54,7 @@ namespace ShinyBotHunter.Persistence.MongoDb
         public async ValueTask DisposeAsync()
         {
             ProducerQueue.Writer.TryComplete();
-            await ProducerQueue.Reader.Completion;
+            await _writer;
         }
 
         public async Task<List<CaughtPokemon>> GetAllCaughtShiniesAsync(GameFlavor game)
