@@ -157,7 +157,7 @@ Each time the bot starts, it compares `encounter_counts` with `encounters` in th
 
 1. Stop the bot: type `end` in its window and press Enter.
 
-   The dashboard reads the totals when the bot starts. If the bot is left running, encounters it records during the rebuild wait a moment and are still counted, but the dashboard shows the old totals until the bot is started again.
+   The dashboard reads the totals when the bot starts. If the bot is left running, an encounter it is recording just as the rebuild starts can be counted twice, and the next start then says that the totals differ. The dashboard also shows the old totals until the bot is started again.
 
 2. In a terminal in the repository folder, run:
 

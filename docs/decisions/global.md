@@ -1,7 +1,7 @@
 # Decisions: Global
 
 Status: Living document
-Last updated: 2026-12-21
+Last updated: 2026-12-23
 
 Project-wide decisions that are not tied to one feature. Feature-specific decisions live in their own file in this folder (for example `persistence.md`, `bot-engine.md`, `dashboard.md`), created when the first decision for that area is made. A decision is never deleted; when it changes, mark the old section **Superseded** and link to the new one.
 
@@ -451,3 +451,28 @@ The owner: "If you were recording the emulator you slowed it down. The way you r
 - Emulator recordings need ffmpeg 8.1 or later. There is no fallback in the script: with an older one a run has screenshots and no emulator video.
 - In a whole scenario the same day, `dppt-starter-newsave:pt`'s new save took 335.9 s with no recorder and 336.0 s with this one, against 360.8 to 381.9 s with the `PrintWindow` video.
 - A screenshot asked for after the emulator has closed is not written, where it used to be the last picture.
+
+## Encounter rows are committed before their counts
+
+Status: Accepted; supersedes in part the 2026-12-10 row "Query speed: totals come from a counts table" of the [Agent readiness plan's Decisions](../plans/2026-12-agent-readiness.md#decisions)
+Date: 2026-12-23 (owner, relayed by the plan session)
+
+### Context
+Since Phase 6 (#1214) `PostgreSQLEncounterDao.ProcessAsync` wrote each batch's `encounters` rows and its `encounter_counts` upserts in one transaction. When an upsert failed, the rows rolled back with it, the supervised loop logged the fault and went on, and that batch of encounters was lost. The owner: "im not sure i like it in one transaction. the encounter rows are the source of truth so i think we should run that first. i wouldn't want to lose source of truth over a count that can drift and rebuilt later."
+
+### Options considered
+- **One transaction (Phase 6).** The totals can never differ from the rows, and a failed total loses the encounters it counts.
+- **The rows first, the counts after.** Chosen.
+- **A catch or a retry around the upserts as well.** Not needed: the supervised loop already logs the exception and goes on to the next batch, and the start check and `--rebuildcounts` already find and repair a difference.
+
+### Decision
+A batch's encounter rows are committed first, on their own. Its upserts run after, each committed by itself. This replaces "updated in the same transaction as the encounter insert". The rest of that row stands: the totals are a Postgres table, and the encounter table is the source of truth.
+
+### Consequences
+- A failed upsert, or a backend killed between the rows and their upserts, leaves the totals behind the rows. The upserts still to come in that batch are skipped too, so its later rows are stored and not counted.
+- The running dashboard still shows the right counts, because its cache was raised before the write. After a restart it reads the low totals.
+- The check at start reports the difference and `--rebuildcounts` repairs it. Nothing repairs it by itself.
+- "Exact by construction", in the plan's row on continuous aggregates, no longer holds as written. That row's choice, no continuous aggregate, stands.
+- The check is one statement and reads one snapshot. A snapshot between a batch's rows and its last upsert reports a difference that is gone a moment later. The check runs once, right at start, so this is possible and not expected; a rebuild then does no harm.
+- A rebuild beside a running bot can count an encounter twice: its row is committed before the rebuild locks `encounters`, and its upsert reaches `encounter_counts` after the rebuild has asked to drop the old table. The upsert waits and then adds to the new table, which already counts the row. The next start's check finds it. The guide says to stop the bot first.
+- A failed insert still drops its batch, as before.

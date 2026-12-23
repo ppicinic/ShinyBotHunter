@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.PostgreSQL;
 using ShinyBotHunter.Pokemon;
+using System.Data.Common;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
@@ -98,6 +101,31 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task EncounterDao_AFailedCount_KeepsTheRowsAndGoesOnToTheNextBatch()
+        {
+            var logger = new RecordingLogger<PostgreSQLEncounterDao>();
+            var writes = new RecordedWrites();
+            var options = new DbContextOptionsBuilder<PokemonDbContext>()
+                .UseNpgsql("Host=database.invalid")
+                .AddInterceptors(writes)
+                .Options;
+            var dao = new PostgreSQLEncounterDao(new PooledDbContextFactory<PokemonDbContext>(options), logger);
+            await dao.WriteToQueueAsync([Encounter("a1"), Encounter("a2")]);
+            await dao.WriteToQueueAsync([Encounter("b1"), Encounter("b2")]);
+            await dao.DisposeAsync();
+
+            await BackgroundLoop.RunSupervisedAsync(dao.ProcessAsync, logger, "test").WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(["rows a1,a2", "count a1", "rows b1,b2", "count b1", "count b2"], writes.Writes);
+            var entry = Assert.Single(logger.Entries);
+            Assert.Equal(LogLevel.Error, entry.Level);
+            Assert.Same(writes.Failure, entry.Exception);
+
+            static PersistPokemonData Encounter(string gameFileName) =>
+                new() { PokemonData = new PokemonData(), Game = GameFlavor.RS, Phase = "x", GameFileName = gameFileName };
+        }
+
+        [Fact]
         public async Task PersistenceService_DisposeAsync_WaitsForTheEncounterBeingProcessed()
         {
             var encounterDao = new HeldEncounterDao();
@@ -125,6 +153,28 @@ namespace ShinyBotHunter.Tests
                 Asked.Release();
                 await Released.Task;
                 throw new InvalidOperationException("no database");
+            }
+        }
+
+        private class RecordedWrites : ISaveChangesInterceptor, IDbConnectionInterceptor, IDbCommandInterceptor
+        {
+            public List<string> Writes { get; } = [];
+            public InvalidOperationException Failure { get; } = new("count refused");
+
+            public ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default) =>
+                ValueTask.FromResult(InterceptionResult.Suppress());
+
+            public ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                var files = eventData.Context!.ChangeTracker.Entries<PersistPokemonDataDao>().Select(e => e.Entity.GameFileName).ToList();
+                Writes.Add($"rows {string.Join(',', files)}");
+                return ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(files.Count));
+            }
+
+            public ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                Writes.Add($"count {command.Parameters[2].Value}");
+                return Writes.Count == 2 ? throw Failure : ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(1));
             }
         }
 

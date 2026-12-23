@@ -84,6 +84,8 @@ Every scenario has passed on this branch. Most passes are on earlier tips than t
 
 #1314 (`bae69ad0`) changed how every store queue ends on a clean stop. These passed on it or later: `hgss-wild-catch-resume` (all three), `hgss-starter-fault`, `hgss-starter-shiny`, `hgss-headbutt`, `rs-jirachi-setup-refusals`, `rs-jirachi-shiny` and `rs-jirachi-soak`. The other scenarios last passed before it, every Diamond, Pearl and Platinum one among them.
 
+#1324 changed how every batch of encounters is written: the rows are committed first and their counts after. No emulator scenario has run since. What covers it is a run of the real writer on a throwaway database container, whose source and output are in the task's PR, and `ci-local -Smoke`, which starts the bot and reads its endpoints but records no encounter.
+
 What the regression found, each fixed in the phase:
 
 - In the product: a shiny alert's title differed by hunt (#1299), a clean stop could lose the last queued encounter (#1314), and Dolphin's update dialog stopped the Jirachi hunt (#1319).
@@ -142,3 +144,4 @@ None yet.
 - 2026-12-22: #1318 and #1319 added from the regression: the Jirachi shiny scenario never armed its cheat, and Dolphin's update dialog stopped the hunt.
 - 2026-12-23: the regression is complete; Results added; status Implemented on the feature branch.
 - 2026-12-23: Results name the carry-overs, the scenarios run after #1314 and the untyped `Json` (the plan session's review).
+- 2026-12-23: #1324 added (owner, relayed by the plan session): encounter rows are committed before their counts, so a failed count no longer loses the batch.

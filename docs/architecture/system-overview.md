@@ -1,7 +1,7 @@
 # System Architecture Overview
 
 Status: Draft
-Last updated: 2026-12-20
+Last updated: 2026-12-23
 Related: [Engineering principles](../engineering-principles.md), [Code review 2026-10](../reviews/2026-10-code-review.md), [Improvement plan](../plans/2026-10-cleanup-and-hardening.md)
 
 ## 1. What the system does
@@ -135,12 +135,12 @@ The action model is data-driven: `EventArgumentOptions` describes an action's re
 
 | Store | Data | Access |
 |---|---|---|
-| PostgreSQL + TimescaleDB | `encounters` hypertable in 30-day chunks, one row per encounter (species, PID, IVs, shiny flag, milestone, game file name, timestamp). `encounter_counts`, one row per game, milestone, game file, form and species with its encounter and shiny totals, written in the insert's transaction, checked at start and rebuilt by `--rebuildcounts`. Six EF migrations. | `PostgreSQLEncounterDao` via `IDbContextFactory<PokemonDbContext>` |
+| PostgreSQL + TimescaleDB | `encounters` hypertable in 30-day chunks, one row per encounter (species, PID, IVs, shiny flag, milestone, game file name, timestamp). `encounter_counts`, one row per game, milestone, game file, form and species with its encounter and shiny totals, written after the insert is committed, checked at start and rebuilt by `--rebuildcounts`. Six EF migrations. | `PostgreSQLEncounterDao` via `IDbContextFactory<PokemonDbContext>` |
 | MongoDB | `CaughtPokemon` (shinies actually caught), `PhaseInfos` (milestone definitions seeded from `Phases/*.json`, each with its optional `Location`, a location id of the generated data, its ticked `GameFiles`, none meaning every file, `Archived`, and `Anchor`, the anchor set on the milestone (`{ Anchor: { Map, X, Y, XRange, YRange }, Facing }`, written only by the anchor routes, kept by `updatePhaseInfo`, absent when none is set), and `Trees`, the headbutt tree chosen per game file (`[{ GameFile, Tree }]`, `Tree` the index in the location's tree list, written only by the tree routes, kept by `updatePhaseInfo`, absent when none is chosen); a document without them reads as no location, none ticked, not archived, no anchor and no tree chosen; a row may hold `Hidden`, not drawn on the counts card, absent meaning false and false not written), `PokemonMetadata` (species/forms scraped from PokeAPI), `PhaseStates` (HGSS and RS hunt state, incl. `StarterHuntStateStore`), `DashboardConfig` (one document, `_id` `dashboard`, no longer written: read only at start to copy the subscriptions, the count and an old `appearance` to the per-PC files when they are missing), `Plans` (one document per game and plan name, shared between that game's files: rules of times of day, weekdays and a step body, the `NewEventArguments` Bot Control posts for that action, where an empty list matches any value; a default step; and `EndWhenComplete`; a save replaces the document, and no index or seed, so a database without it has no plans; it replaced `HuntPlans`, which nothing reads) | The DAOs with the raw driver, and three stores: `StarterHuntStateStore` and `ShinyStarterStateStore` for `PhaseStates`, `PhaseInfoStore` for `PhaseInfos`; R12 fails any other use of the driver |
 | Files | ROMs and save copies under `ROMBaseDirectory`; macro YAML under `Macro/Configs/{flavor}/`; event configs under `Configs/Events/` | |
 
 ### Write path
-Bot event detects an encounter and calls `PokemonPersistenceService.AddEncounterAsync`. That posts to an unbounded `Channel`; a single consumer loop updates the in-memory counts cache, forwards to the DAO's own channel (which writes each batch and its `encounter_counts` upserts in one transaction), then notifies SignalR groups and Discord. Catches follow the same shape through `MongoCaughtPokemonDao`.
+Bot event detects an encounter and calls `PokemonPersistenceService.AddEncounterAsync`. That posts to an unbounded `Channel`; a single consumer loop updates the in-memory counts cache, forwards to the DAO's own channel (which commits each batch's rows, then runs its `encounter_counts` upserts), then notifies SignalR groups and Discord. Catches follow the same shape through `MongoCaughtPokemonDao`.
 
 This single-consumer channel design is the right one for this project and should be kept. The four loops are supervised by `BackgroundLoop.RunSupervisedAsync` (a fault is logged and the loop restarts), and the cold load is the grouped build described next. At a clean stop each loop is awaited to its end, the service's first and then the two DAOs', so the last item is written or its failure logged.
 
@@ -351,3 +351,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-16: section 4's configuration gains the smoke run's `--smoke` layer and refusal (#1165, epic #1161).
 - 2026-12-17: `IBot` is no longer an `ICommandClient`; hunts press through the `GameStateWait` operations, and the raw sends are called only in `Bot`, `GameStateWait` and `W.60` (#1190).
 - 2026-12-20: section 4 and the read path: each game's counts load in the background at start (#1216, epic #1210).
+- 2026-12-23: the stores row and the write path: a batch's encounter rows are committed before its counts (#1324, epic #1228).

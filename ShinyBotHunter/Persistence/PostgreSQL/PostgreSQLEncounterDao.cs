@@ -95,7 +95,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             await foreach (var item in ProducerQueue.Reader.ReadAllAsync())
             {
                 using var context = await _contextFactory.CreateDbContextAsync();
-                await using var transaction = await context.Database.BeginTransactionAsync();
                 var rows = item.Select(pokemonData => new PersistPokemonDataDao(pokemonData)).ToList();
                 await context.AddRangeAsync(rows);
                 await context.SaveChangesAsync();
@@ -108,7 +107,6 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             SET ""Encounters"" = ""encounter_counts"".""Encounters"" + EXCLUDED.""Encounters"",
                 ""ShinyEncounters"" = ""encounter_counts"".""ShinyEncounters"" + EXCLUDED.""ShinyEncounters""");
                 }
-                await transaction.CommitAsync();
             }
         }
 
