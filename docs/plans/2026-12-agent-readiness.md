@@ -697,7 +697,7 @@ No runtime package, store or tier is added. Phase 6 adds one table and one index
 | Baselines hide real problems | Baselines only shrink; the test fails if a file is added to one |
 | The plan outgrows the problem (principle 2.18) | Six phases; phases 1 and 2 stand on their own and can be the whole plan; Phase 6 is independent |
 | Agents suppress a rule to get past it | `#pragma warning disable` and `eslint-disable` are themselves banned outside generated code |
-| The counts table drifts from the encounter rows | The rows are committed first, so only the totals can be behind; startup check that logs loudly; rebuild command; the raw rows stay the source of truth |
+| The counts table drifts from the encounter rows | The rows are committed first, so only the totals can be wrong; startup check that logs loudly; rebuild command; the raw rows stay the source of truth |
 | The spike's data is synthetic, so real timings differ | Task 6.1 measures production first; the equality check runs on a real dump |
 | A move changes stored data or the wire format | Nothing stored or sent depends on a namespace (survey in "Source layout"); classes are moved, never renamed; `Persistence/PostgreSQL/` and `Migrations/` stay put; EF pending-changes check after each move |
 | Half the backend moving collides with other work in flight | Feature freeze until the plan is complete; bug fixes branch from the latest version tag and are carried forward onto the moved files |
