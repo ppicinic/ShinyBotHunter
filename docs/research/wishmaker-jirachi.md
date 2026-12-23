@@ -54,7 +54,7 @@ One hour unattended on 2026-10-24: 23 cycles, 23 Jirachi, no stalls, no retries,
 
 - The disc's own requirements were not probed: no Pokédex, no free slot, or a save that already received Jirachi.
 - Why the `GBA Core/Reset` hotkey never fires. The UI Automation invoke by item name replaces it and depends on neither focus nor item order; a Dolphin fork with a command socket, like ApiHawk, would be the cleaner long-term answer and the owner already maintains an emulator fork.
-- The menu cursor byte at `0x80D0ED38` held its address on seven boots of Dolphin 2609a; another Dolphin version or a different disc revision has not been tried.
+- The menu cursor byte at `0x80D0ED38` held its address on seven boots of Dolphin 2609a; on 2606a it read right on two runs too (2026-12-23), up to the power prompt, where the GBA reset fails for another reason ([What diverged](../specs/wishmaker-jirachi.md#what-diverged)). A different disc revision has not been tried.
 - A "waiting for A" byte for the instruction screens, so the presses are gated per screen instead of once per 1.5 s until the power prompt.
 - Keeping Dolphin running between cycles (the disc offers "back to the beginning") would save about 15 s; the GBA save would need Unload ROM, replace file, Load ROM.
 - How much the RTC fields in section 0 widen the reachable seed band, and whether BizHawk's RTC should run.

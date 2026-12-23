@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 6: Query Speed
 
-Status: Implemented on `feature/agent-readiness-6-query-speed` (P1 to P6, and the #1224 follow-up); not yet on `main`. The owner's answer on production reads is pending (Open questions)
-Last updated: 2026-12-19
+Status: Implemented (P1 to P6, and the #1224 follow-up), on `main` since 2026-12-20. The owner's answer on production reads is pending (Open questions)
+Last updated: 2026-12-23
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md) (Phase 6, "Query speed spike", the query-speed rows of "Decisions"), [Count queries spec](count-queries.md), [Feature workflow](feature-workflow.md), [System overview](../architecture/system-overview.md)
 
 ## Summary

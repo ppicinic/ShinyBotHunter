@@ -96,6 +96,7 @@ The bot posts a shiny alert when:
 - a wild or chained encounter finds the Pokémon it is hunting;
 - the Togepi egg hunt hatches a shiny;
 - the Primo egg hunt hatches a shiny;
+- the Static Encounter hunt finds a shiny;
 - the Wishmaker Jirachi hunt gets a shiny Jirachi;
 - a starter hunt parks a shiny: one alert per parked shiny, sent when it parks;
 - the HeartGold and SoulSilver starter hunt saves a shiny, parks a shiny whose pick or save did not go through until you press Resume, or one of its emulators stops with a shiny on screen and its window left open.

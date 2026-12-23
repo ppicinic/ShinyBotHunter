@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 7: Old Hunts, Open Bugs and Large Files
 
-Status: In progress on feature/agent-readiness-7-old-hunts (epic #1228). Go-ahead from the owner 2026-12-20
-Last updated: 2026-12-21
+Status: Implemented on `feature/agent-readiness-7-old-hunts` (epic #1228); not yet on `main`. Go-ahead from the owner 2026-12-20
+Last updated: 2026-12-23
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md), [Checked presses](agent-readiness-3b-presses.md), [Game session spec](game-session.md) (the "stable macro" list), [Press readings](../research/press-readings.md)
 
 ## Summary
@@ -76,7 +76,26 @@ The owner, 2026-12-20: "I wonder if more unit tests are needed for the UI but in
 
 A full regression runs at the end of the phase, on the feature tip, every scenario, the Discord-click and foreground-hotkey ones deferred from the earlier phases included. For each bug it finds, the orchestrator creates a task and fixes it in this phase, through the usual loop, and the failed scenarios run again; the phase is not complete while one is open (owner, 2026-12-20).
 
-The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`). The older HGSS starter hunt and the new save have none; each needs one, or is a listed gap.
+The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`). The older HGSS starter hunt and the new save had none; #1280 added `hgss-starter-fault` and `hgss-starter-shiny`, whose stage 0 makes the new saves.
+
+### Results (2026-12-21 to 2026-12-23)
+
+Every scenario has passed on this branch. Most passes are on earlier tips than the last one: a fix reran the scenarios it touched, not the whole set. The last two, `rs-jirachi-shiny` and `rs-jirachi-soak`, passed on `dae56ab6`.
+
+What the regression found, each fixed in the phase:
+
+- In the product: a shiny alert's title differed by hunt (#1299), a clean stop could lose the last queued encounter (#1314), and Dolphin's update dialog stopped the Jirachi hunt (#1319).
+- In the QA code: #1302, #1304, #1308, #1309, #1312, #1313, #1318.
+- In a limit: a DPPt new save may take 6.5 minutes, not 6 (#1305, the owner).
+- On the QA PC: the local database lacked Phase 6's three migrations, and Dolphin was 2606a, not 2609a ([Wishmaker Jirachi](wishmaker-jirachi.md#what-diverged)).
+
+Known gaps, none seen to fail:
+
+- `hgss-plan-night` can meet a battle between its cancel and its plan Start, the race fixed in `hgss-milestone-anchor` (#1302).
+- Several specs and `writeLeadExtension` in `milestones.ts` make one raw checksum read, which can hit the frame in which the party is decrypted.
+- `rs-jirachi-soak` passed on exactly its floor of 20 rows. The floor is from before the summary view; at 174 to 192 s a cycle the hour holds 19, and the 20th comes from the cycle the scenario waits out.
+- The static scenarios' `02-summary-emulator.png` is often white, because it is taken as the summary fades in. Their checks read RAM.
+- Recorded runs from before #1304 ran slow, by about 4 % on RS and 12 % on DS, because the old recorder slowed the emulator, so their durations read long. The two speed scenarios run with no recorder and are not affected.
 
 ## Decisions (owner, 2026-12-20)
 
@@ -106,3 +125,5 @@ None yet.
 - 2026-12-22: #1312 added from the regression: the starter scenarios matched no log line to its copy, because the check read the event's log scope and not the copy's.
 - 2026-12-22: #1313 added from the regression: two QA teardowns deleted their encounters and left the matching `encounter_counts` rows.
 - 2026-12-22: #1314 added (found at #1313's planning): a clean stop waits until each store queue's loop has finished its last item.
+- 2026-12-22: #1318 and #1319 added from the regression: the Jirachi shiny scenario never armed its cheat, and Dolphin's update dialog stopped the hunt.
+- 2026-12-23: the regression is complete; Results added; status Implemented on the feature branch.
