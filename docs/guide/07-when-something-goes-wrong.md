@@ -329,7 +329,7 @@ Each message appears in the backend's window. Up to the Bonus Disc it stops the 
 | `Waited for start cursor <n> after Down on the start menu <n> -> <n>; the game state stayed <state>` (or Up) | The start-menu cursor did not move to the entry the bot needed, after a second press, so it stopped rather than press the wrong one. On the disc's copy, the hunt waits instead of stopping. |
 | `Jirachi not in the RAM party: party size <n>, slot <n> is species <n>.` | After the transfer, Jirachi was not in the party. The hunt waits with BizHawk open. |
 | `Jirachi PID <x> is not the <y> that seed <s> predicts: the disc read a different save than the hunt wrote. It is shiny.` (or `It is not shiny.`) | The Bonus Disc read a different save from the one the hunt just wrote. The hunt waits with BizHawk open; the Jirachi is not recorded, and a shiny one still sends the Discord alert. |
-| `Bonus Disc: timed out after <n> s waiting for the transfer (the .sav to change and phase >= <n>); .sav mtime <time> before the reset, <time> last; <bytes>.` | The Bonus Disc did not finish sending Jirachi to the game within 90 seconds. |
+| `Bonus Disc: timed out after <n> s waiting for the transfer (the .sav to change and phase >= <n>); .sav mtime <time> before the reset, <time> last; <bytes>.` | The Bonus Disc did not finish sending Jirachi to the game within 90 seconds. On Dolphin 2606a this happens every time: use 2609a, the version on the [Install](01-install.md) page. |
 
 The Bonus Disc steps have their own time limits: about a minute to reach the Jirachi entry and the gift, about a minute to reach the "turn on the power" prompt, and 90 seconds for the transfer itself.
 

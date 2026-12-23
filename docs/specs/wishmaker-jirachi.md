@@ -1,7 +1,7 @@
 # Spec: Wishmaker Jirachi hunt
 
 Status: Implemented (epic #163, 2026-10-26). FR-1 to FR-20 and NFR-1 to NFR-3 are built, with FR-17 and FR-18 as rewritten on 2026-10-25 (the summary view and the RAM read, W8, #188). `rs-jirachi-setup-refusals` and `rs-jirachi-soak` passed on `feature/wishmaker-jirachi`. `rs-jirachi-shiny` passed on 2026-10-26, so the shiny path is proven end to end. Run folders are under [QA](#qa); divergences are under [What diverged](#what-diverged).
-Last updated: 2026-10-26
+Last updated: 2026-12-23
 Owner: Phil
 Related: [research: the spike](../research/wishmaker-jirachi.md) (the source for every address, timing and rule here), [decisions](../decisions/wishmaker-jirachi.md), [game profile spec](game-profile.md), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md), plan [phase 7](../plans/2026-10-cleanup-and-hardening.md#phase-7-wishmaker-jirachi-hunt)
 
@@ -135,6 +135,8 @@ Results (run folders on the dev PC under `ShinyBotHunter.Qa/dashboard/qa-runs/`,
   - Two earlier attempts were harness faults, not product faults. Run 1 failed on a mongosh warning before launch. Run 2 reached the park but read Mongo before the queued insert landed.
 - `rs-jirachi-shiny` rerun under a screen recording, on tip 76254cd, passed 2026-10-26 09:36 to 09:40 UTC (`20261026-093609-rs-jirachi-shiny-recorded`, `shiny-cycle.mp4`); same result.
 - `rs-jirachi-saves` (#195) passed 2026-10-26 on `task/195-saves-to-qa` in under a second (1 test); it writes no run folder.
+- `rs-jirachi-shiny` on tip dae56ab6 with Dolphin 2609a, passed 2026-12-23 08:26 to 08:29 UTC (`20261223-082605`): the cheat armed by the hotkey, seed `ECDD`, `987ED636` shiny in the row, the `CaughtPokemon` and the alert, parked in Waiting.
+- `rs-jirachi-soak` on the same tip, one hour, passed 2026-12-23 08:29 to 09:33 UTC (`20261223-082955`): 20 Jirachi rows with 20 distinct PIDs, every prediction equal; cycle gaps 174 to 192 s; first-block counter 82 to 124; the cancel during the Dolphin half left nothing running.
 
 ## Suggested task split
 
@@ -174,6 +176,9 @@ Where the build differs from this spec as first written (2026-10-25). The statem
 - FR-17 (#1233): the result side's held presses with fixed waits, the 3 s summary hold and the four B back to the field are gone. Each press on the way to the summary is confirmed on the byte the readings name, the summary is on view by its callback 2 with the fade off, the hold counts 180 frames, and a non-shiny closes EmuHawk at the summary (the owner's ruling, 2026-12-20). A failed check after the result EmuHawk answers parks with it open instead of closing it with the Jirachi unread.
 - FR-18 (#697, #1233): the catch was recorded under `{GameName}-WISHMKR`, the result ROM's name, while the encounter was under `{GameName}`, so the milestone did not see the catch. The encounter and the catch now share one record under `{GameName}`. The QA results above that say `-WISHMKR` are from before this change.
 
+- FR-16, Dolphin's version (2026-12-23): on 2606a, which ships Qt 6.5.1, the four Downs stop on the disabled e-Reader entry, so Return does nothing, the menu stays open and the hunt stops after 90 s waiting for the transfer (seen in a picture of run `20261223-031345`). 2609a ships Qt 6.8.3 and the same presses reach Reset (run `20261223-082605`, transfer in 64 s). The bot does not check the version.
+- The 2026-10-26 statement that the shiny cheat is "installed enabled" no longer holds: the QA install loads cheats disabled, and `rs-jirachi-shiny` arms it with the hotkey in the first save's start menu (#1318).
+
 ## Open questions
 
 - Resolved by the owner (2026-10-26): `rs-jirachi-shiny` runs the real cycle on a crafted copy of `rs.qa-jirachi` and keeps the crafted seed through the bot's own in-game saves with a QA-only BizHawk cheat. Across the soak's 42 saves only six bytes of section 0 moved: play time minutes, seconds and frames (`0x10` to `0x12`) and the berry-tree RTC stamp (`0xA2` to `0xA4`); the cheat freezes those fields (plus hours `0x0E` and the stamp's day `0xA0`) in `gSaveBlock2` at their crafted values, so the game writes a section 0 whose checksum stays `ECDD` and the disc returns the shiny Jirachi `987ED636` for real. The cheat lives under `ShinyBotHunter.Qa/Cheats/` and is installed enabled for the run only; the bot is unchanged. The scenario may drive the backend's REST directly instead of the Electron UI. It asserts the stop on the shiny: the encounter row, the Mongo `CaughtPokemon` document, the Discord alert, the event in `Waiting`, EmuHawk parked at the summary and no Dolphin. Earlier options considered: pin play time at its maximum, or change the acceptance; both dropped.
@@ -184,6 +189,7 @@ Where the build differs from this spec as first written (2026-10-25). The statem
 
 ## Changelog
 
+- 2026-12-23: the Dolphin version FR-16 needs, and how the shiny cheat is armed; What diverged.
 - 2026-12-22 (#1319): `Dolphin.ini` turns Dolphin's update check off; What diverged.
 - 2026-12-20 (#1233): FR-17 checked on the bytes the press readings name, with the park after a failed check on the result side; the cycle diagram; What diverged.
 - 2026-12-20 (#1233): FR-8, FR-9 and FR-10 checked on the bytes the press readings name; What diverged.

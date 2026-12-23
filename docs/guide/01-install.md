@@ -18,7 +18,7 @@ Install these programs first. After each one, run its check in a new terminal.
 | PostgreSQL, with the TimescaleDB extension | Records every encounter. | `psql --version` prints a version |
 | MongoDB, on its usual address `localhost:27017` | Holds the Pokemon data, your milestones and your caught Pokemon. | `mongod --version` prints a version |
 | The Microsoft Visual C++ redistributable (x64) | BizHawk needs it to start. | |
-| Dolphin 2609a | Wishmaker Jirachi hunt only. | |
+| Dolphin 2609a | Wishmaker Jirachi hunt only. Not 2606a: the bot cannot reset the Game Boy Advance on it, so no Jirachi arrives. | |
 
 If building ApiHawk fails on a PC without Visual Studio because the .NET Framework 4.8 reference assemblies are missing, install the .NET Framework 4.8 Developer Pack and build again. (A later release may ship ApiHawk prebuilt, which removes this step.)
 

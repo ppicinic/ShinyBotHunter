@@ -22,11 +22,11 @@ Every line is in the `hgss-usa-rev0/wild-shiny.cht` column order: address, value
 ## Arming
 
 - **Loads disabled.** The QA install has `DisableOnLoad`, so the enabled `1` in each line does not arm it; the Toggle All Cheats hotkey (Ctrl+Shift+F12) does. The scenario sends it once, on the hunt's EmuHawk, when the start menu is open for the first save. The result EmuHawk loads the same file, disabled, and never gets the hotkey.
-- **Not in the free field.** The QA install binds the GBA's Select to Shift. In the free field Select opens "An item in the BAG can be registered on SELECT", which locks the field until A and would crash the hunt. In the start menu and the save dialog Select does nothing: this is read from the pokeruby decompilation, not yet seen on the emulator.
+- **Not in the free field.** The QA install binds the GBA's Select to Shift. In the free field Select opens "An item in the BAG can be registered on SELECT", which locks the field until A and would crash the hunt. In the start menu and the save dialog Select does nothing: read from the pokeruby decompilation, and seen on the emulator on 2026-12-23, when the save after the hotkey went through.
 - **The deadline.** For a first save into the first block, the cheat must be on before the game writes the save, about 3 s after the `SaveGame` post (0.27 s after the START line in run `20261223-023757`). A later hotkey shows as a seed other than `ECDD` at the scenario's hold point. When the first save goes to the second block, the bot saves again into the first, so there is more time.
 - **The check.** Before the hotkey the fields must have moved off the crafted values, which are in RAM from the load. After it, two reads 1.5 s apart must return them exactly.
 
-The hotkey arming has not been run yet; the run below did not use it.
+The hotkey arming passed on 2026-12-23 (run `20261223-082605`): the fields had moved before it and read the crafted values twice after it, the save had seed `ECDD`, and the disc returned `987ED636`. The 2026-10-26 run below did not use it.
 
 ## Verified (2026-10-26, run `20261026-090332-rs-jirachi-shiny`)
 
