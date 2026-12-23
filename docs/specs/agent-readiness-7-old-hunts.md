@@ -82,6 +82,8 @@ The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirach
 
 Every scenario has passed on this branch. Most passes are on earlier tips than the last one: a fix reran the scenarios it touched, not the whole set. The last two, `rs-jirachi-shiny` and `rs-jirachi-soak`, passed on `dae56ab6`.
 
+#1314 (`bae69ad0`) changed how every store queue ends on a clean stop. These passed on it or later: `hgss-wild-catch-resume` (all three), `hgss-starter-fault`, `hgss-starter-shiny`, `hgss-headbutt`, `rs-jirachi-setup-refusals`, `rs-jirachi-shiny` and `rs-jirachi-soak`. The other scenarios last passed before it, every Diamond, Pearl and Platinum one among them.
+
 What the regression found, each fixed in the phase:
 
 - In the product: a shiny alert's title differed by hunt (#1299), a clean stop could lose the last queued encounter (#1314), and Dolphin's update dialog stopped the Jirachi hunt (#1319).
@@ -89,7 +91,20 @@ What the regression found, each fixed in the phase:
 - In a limit: a DPPt new save may take 6.5 minutes, not 6 (#1305, the owner).
 - On the QA PC: the local database lacked Phase 6's three migrations, and Dolphin was 2606a, not 2609a ([Wishmaker Jirachi](wishmaker-jirachi.md#what-diverged)).
 
+Carried over from earlier phases, and what the regression showed:
+
+| Carry-over | Result |
+|---|---|
+| The encounter on the last step back to the anchor (#1024) | Gap. No walk in the regression ended in a battle on its last step, so the fix rests on the 2026-12-16 readings and its unit tests |
+| `rs-starter` on Ruby | Gap. It runs on Sapphire only; on Ruby, `rs-wild-ruby` passed |
+| The navigator on SoulSilver | Covered on one map: `hgss-plan-weekday:ss` walked back to its anchor on Route 30, past a trainer. Its walk across maps was planned but cancelled at the start |
+| A headbutt that gives no Pokémon | Gap. All 42 headbutts in the regression gave one. `hgss-headbutt-dead-tree` covers only the refusal at the Start |
+| Reading C, the egg hatch frame by frame (#1148) | Gap as a reading: it needs a save with an egg one step from hatching. The hatch itself passed in the two Togepi scenarios, `hgss-primo-egg-hatch` and `hgss-primo-egg-shiny` |
+| `qa.ps1 clean` after a stopped run | Covered by two real stops, of `hgss-starter-shiny` and `rs-jirachi-soak` on 2026-12-22. It named what it left each time |
+
 Known gaps, none seen to fail:
+
+- Item 7 took the lint warnings to 0, but the QA driver's wire JSON is still untyped: `Json` in `driver.ts` is `any` under another name (#1239).
 
 - `hgss-plan-night` can meet a battle between its cancel and its plan Start, the race fixed in `hgss-milestone-anchor` (#1302).
 - Several specs and `writeLeadExtension` in `milestones.ts` make one raw checksum read, which can hit the frame in which the party is decrypted.
@@ -127,3 +142,4 @@ None yet.
 - 2026-12-22: #1314 added (found at #1313's planning): a clean stop waits until each store queue's loop has finished its last item.
 - 2026-12-22: #1318 and #1319 added from the regression: the Jirachi shiny scenario never armed its cheat, and Dolphin's update dialog stopped the hunt.
 - 2026-12-23: the regression is complete; Results added; status Implemented on the feature branch.
+- 2026-12-23: Results name the carry-overs, the scenarios run after #1314 and the untyped `Json` (the plan session's review).
