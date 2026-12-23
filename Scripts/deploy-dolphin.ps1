@@ -3,9 +3,10 @@
 # The bot launches Dolphin with -u on that folder, so it gets its own user directory and the
 # operator's own Dolphin settings are never touched. The files set the integrated GBA on port 2
 # with this machine's BIOS, background input, and GCPad1 driven by the bot's DSU (cemuhook) pad
-# server; in this Dolphin build the DSU server list key is Entries, not Servers. The ini files carry
-# no comments because Dolphin drops them when it rewrites its config on exit, so the reasons live
-# here. The ROM and the saves path are not set here: they are chosen per launch.
+# server, and turn the update check off (an empty UpdateTrack), because its dialog blocks the GBA
+# window's context menu; in this Dolphin build the DSU server list key is Entries, not Servers. The
+# ini files carry no comments because Dolphin drops them when it rewrites its config on exit, so the
+# reasons live here. The ROM and the saves path are not set here: they are chosen per launch.
 #
 # Paths come from the same sources the backend reads: appsettings.json, then user secrets
 # (flat "ApplicationSettings:<Key>" entries, as dotnet user-secrets set writes them) on top.

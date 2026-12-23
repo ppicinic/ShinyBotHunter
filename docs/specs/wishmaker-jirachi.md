@@ -102,7 +102,7 @@ Every arrow out of a wait has a timeout from the config; an exhausted timeout en
 
 ### Dolphin configuration the script installs
 
-`Dolphin.ini`: `[Core] SIDevice0 = 6` (standard pad), `SIDevice1 = 13` (integrated GBA, port 2); `[GBA] BIOS = <GbaBiosPath>`, `SavesInRomPath = False`, `Threads = True`; `[Input] BackgroundInput = True`; `[Interface] ConfirmStop = False`; `[Analytics] Enabled = False`, `PermissionAsked = True` (no usage statistics dialog). `DSUClient.ini`: `[Server] Enabled = True`, `Entries = DSU1:127.0.0.1:26760;` (this build's key is `Entries`). `GCPadNew.ini`: `[GCPad1] Device = DSUClient/0/DSU1`, A `Cross`, B `Circle`, Start `Options`, D-Pad `Pad N/S/E/W`, Main Stick `Left X-/X+/Y-/Y+`. The ROM and saves path are per launch (FR-12).
+`Dolphin.ini`: `[Core] SIDevice0 = 6` (standard pad), `SIDevice1 = 13` (integrated GBA, port 2); `[GBA] BIOS = <GbaBiosPath>`, `SavesInRomPath = False`, `Threads = True`; `[Input] BackgroundInput = True`; `[Interface] ConfirmStop = False`; `[AutoUpdate] UpdateTrack =` (empty: no update check, so no "Update available" dialog); `[Analytics] Enabled = False`, `PermissionAsked = True` (no usage statistics dialog). `DSUClient.ini`: `[Server] Enabled = True`, `Entries = DSU1:127.0.0.1:26760;` (this build's key is `Entries`). `GCPadNew.ini`: `[GCPad1] Device = DSUClient/0/DSU1`, A `Cross`, B `Circle`, Start `Options`, D-Pad `Pad N/S/E/W`, Main Stick `Left X-/X+/Y-/Y+`. The ROM and saves path are per launch (FR-12).
 
 ### What stays in the spike's write-up, not here
 
@@ -157,7 +157,7 @@ QA runs once, on the feature branch, after W6 (owner's decision 2026-10-25); W4 
 Where the build differs from this spec as first written (2026-10-25). The statements above are corrected in place; this list keeps the record.
 
 - W3, FR-7, FR-8: the RS `ContinueGame` macro was already on `main` (b2d59d6), so W3 (#166) closed with no change; FR-8 moved to W5 (#177), and FR-7's QA is every soak cycle.
-- FR-2: `Dolphin.ini` also carries `[Analytics] PermissionAsked = True`, which suppresses the usage statistics dialog (W1b, #175). The deploy script refuses to run while Dolphin runs, and builds the `Dolphin.exe` path without `Join-Path` (#172).
+- FR-2: `Dolphin.ini` also carries `[Analytics] PermissionAsked = True`, which suppresses the usage statistics dialog (W1b, #175), and an empty `[AutoUpdate] UpdateTrack`, which turns the update check off: its modal "Update available" dialog kept the GBA2 window from opening its context menu, and the hunt timed out on its first cycle (#1319). The deploy script refuses to run while Dolphin runs, and builds the `Dolphin.exe` path without `Join-Path` (#172).
 - FR-6: `SectionOffset` finds a section by its footer id and signature. The two spike saves, `rs-rev0-base.SaveRAM` and `rs-seed-ecdd.sav`, were unit fixtures in `ShinyBotHunter.Tests/Saves/` (#171); W10 (#195) deleted them, rewrote the unit tests on synthetic saves, and moved the real-save values to the QA check `rs-jirachi-saves`, which reads the saves from `../shinybothunterqasaves/rs/` ([decision](../decisions/wishmaker-jirachi.md#real-save-tests-are-qa-unit-tests-build-their-saves)).
 - FR-8: the EmuHawk ready wait (an anchor read that answers) has no settle delay after it; the bounded A-plus-check retry (10 checks) covers a continue macro that runs early (#177).
 - FR-9: "the first block's counter increased" compares the highest section counter in the block at `0x0000` before and after the save (#177). The start menu is confirmed live by a cursor probe, with the spike's held presses and waits, because the menu bytes keep their last values after the menu closes and a Start press the game ate passed the plain check; that bug stopped the first soak run in the second save (W5e, #184).
@@ -184,6 +184,7 @@ Where the build differs from this spec as first written (2026-10-25). The statem
 
 ## Changelog
 
+- 2026-12-22 (#1319): `Dolphin.ini` turns Dolphin's update check off; What diverged.
 - 2026-12-20 (#1233): FR-17 checked on the bytes the press readings name, with the park after a failed check on the result side; the cycle diagram; What diverged.
 - 2026-12-20 (#1233): FR-8, FR-9 and FR-10 checked on the bytes the press readings name; What diverged.
 - 2026-12-20 (#697, #1233): FR-18's catch is recorded under `{GameName}`, the encounter's game file; What diverged.
