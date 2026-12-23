@@ -94,7 +94,7 @@ pickup.ts 26
 primo-password.ts 12
 rs-jirachi-saves.spec.ts 6
 rs-jirachi-setup-refusals.spec.ts 9
-rs-jirachi-shiny.spec.ts 25
+rs-jirachi-shiny.spec.ts 23
 rs-jirachi-soak.spec.ts 14
 rs-milestone-anchor.spec.ts 23
 rs-milestone-seed.spec.ts 10
