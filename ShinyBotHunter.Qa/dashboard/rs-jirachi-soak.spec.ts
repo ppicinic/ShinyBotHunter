@@ -3,13 +3,15 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import {
-  backendLines, dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, psql, repoDir, runDir,
-  settings, sha256, shotAll, sleep, startBackend, step, stopBackend, windowByTitle
+  backendLines, dashboardDir, dolphinRunning, emuHawkRunning, killDolphin, killEmuHawk, killTree, launchDashboard, ownEmulators, psql, repoDir,
+  runDir, settings, sha256, shotAll, sleep, startBackend, step, stopBackend, windowByTitle
 } from './driver'
+import { config } from './milestones'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
 const SAVERAM = path.join('C:\\BizHawk-2.11', 'GBA', 'SaveRAM')
 const HUNT_SAVE = path.join(SAVERAM, `${ROM}.SaveRAM`)
+const HUNT_SAVE_BAK = HUNT_SAVE + '.bak'
 const BACKUP = HUNT_SAVE + '.wishmaker.bak'
 const RESULT_SAVE = path.join(SAVERAM, `${ROM}-WISHMKR.SaveRAM`)
 // Beside the main checkout, found through git so a worktree resolves it too.
@@ -61,6 +63,7 @@ test('RS Wishmaker Jirachi through the dashboard: one hour of cycles, cancel dur
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
   const { pg } = settings()
+  const absentBefore = [path.join(config().romDir, `${ROM}-WISHMKR.gba`), HUNT_SAVE_BAK].filter((f) => !fs.existsSync(f))
   try {
     // 1. Install the pristine hunt save; the backup, the result save and BizHawk's .bak of it left by an earlier run are QA artefacts.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE + '.bak']) {
@@ -172,14 +175,22 @@ test('RS Wishmaker Jirachi through the dashboard: one hour of cycles, cancel dur
     expect(after - before, 'first-block counter delta above 2 x (rows + 1)').toBeLessThanOrEqual(2 * (rows.length + 1))
     expect(fs.existsSync(RESULT_SAVE), `missing ${RESULT_SAVE}`).toBe(true)
   } finally {
-    // Leave nothing running, keep the end state as evidence, then put the pristine save back. This hunt saves
+    // The backend first, so it cannot launch another emulator; then the end state is kept as evidence. This hunt saves
     // in-game by design, so the restored hash replaces the usual "save equals .bak" check.
+    if (backend && backend.exitCode === null) killTree(backend.pid!)
     if (emuHawkRunning()) killEmuHawk()
     if (dolphinRunning()) killDolphin()
     if (app) await app.close().catch(() => undefined)
-    if (backend && backend.exitCode === null) killTree(backend.pid!)
+    await expect.poll(() => [...ownEmulators('EmuHawk.exe').own, ...ownEmulators('Dolphin.exe').own].map((e) => e.pid), {
+      message: `this run's emulators are still running: ${HUNT_SAVE} is not restored to qa-jirachi, and left where present: ${absentBefore.join(', ')}`,
+      timeout: 60_000
+    }).toEqual([])
     for (const file of [HUNT_SAVE, BACKUP, RESULT_SAVE]) {
       if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
+    }
+    for (const file of absentBefore.filter((f) => fs.existsSync(f))) {
+      fs.rmSync(file)
+      step(`removed ${file}, not there before the run`)
     }
     fs.copyFileSync(PRISTINE, HUNT_SAVE)
     step(`hunt save restored: sha256 ${sha256(HUNT_SAVE)}, pristine sha256 ${sha256(PRISTINE)}`)

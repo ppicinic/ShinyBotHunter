@@ -4,17 +4,19 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32,
-  recordStaged, repoDir, rest, runDir, sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend,
+  backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, ownEmulators, psql, readU16,
+  readU32, recordStaged, repoDir, rest, runDir, sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend,
   stopRecorder, waitForLine
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
+import { config } from './milestones'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
 const RESULT_ROM = `${ROM}-WISHMKR`
 const BIZHAWK = 'C:\\BizHawk-2.11'
 const SAVERAM = path.join(BIZHAWK, 'GBA', 'SaveRAM')
 const HUNT_SAVE = path.join(SAVERAM, `${ROM}.SaveRAM`)
+const HUNT_SAVE_BAK = HUNT_SAVE + '.bak'
 const BACKUP = HUNT_SAVE + '.wishmaker.bak'
 const RESULT_SAVE = path.join(SAVERAM, `${RESULT_ROM}.SaveRAM`)
 const RESULT_SAVE_BAK = RESULT_SAVE + '.bak'
@@ -63,6 +65,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
   const { pg, channel } = settings()
+  const absentBefore = [path.join(config().romDir, `${RESULT_ROM}.gba`), HUNT_SAVE_BAK].filter((f) => !fs.existsSync(f))
   try {
     // 1. Stale artefacts of an earlier run.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, CHEAT]) {
@@ -245,11 +248,19 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
       dropStaged(...cheatLine)
       step(`cheat removed: ${CHEAT}`)
     }
+    await expect.poll(() => [...ownEmulators('EmuHawk.exe').own, ...ownEmulators('Dolphin.exe').own].map((e) => e.pid), {
+      message: `this run's emulators are still running: ${HUNT_SAVE} is not restored to qa-jirachi, and left where present: ${[BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, ...absentBefore].join(', ')}`,
+      timeout: 60_000
+    }).toEqual([])
     for (const file of [HUNT_SAVE, BACKUP, RESULT_SAVE, RESULT_SAVE_BAK]) {
       if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
     }
     for (const file of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK]) {
       if (fs.existsSync(file)) fs.rmSync(file)
+    }
+    for (const file of absentBefore.filter((f) => fs.existsSync(f))) {
+      fs.rmSync(file)
+      step(`removed ${file}, not there before the run`)
     }
     fs.copyFileSync(PRISTINE, HUNT_SAVE)
     step(`hunt save restored: sha256 ${sha256(HUNT_SAVE)}, pristine sha256 ${sha256(PRISTINE)}`)
