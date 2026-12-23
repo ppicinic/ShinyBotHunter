@@ -99,13 +99,12 @@ Carried over from earlier phases, and what the regression showed:
 | `rs-starter` on Ruby | Gap. It runs on Sapphire only; on Ruby, `rs-wild-ruby` passed |
 | The navigator on SoulSilver | Covered on one map: `hgss-plan-weekday:ss` walked back to its anchor on Route 30, past a trainer. Its walk across maps was planned but cancelled at the start |
 | A headbutt that gives no Pokémon | Gap. All 42 headbutts in the regression gave one. `hgss-headbutt-dead-tree` covers only the refusal at the Start |
-| Reading C, the egg hatch frame by frame (#1148) | Gap as a reading: it needs a save with an egg one step from hatching. The hatch itself passed in the two Togepi scenarios, `hgss-primo-egg-hatch` and `hgss-primo-egg-shiny` |
+| Reading C, the egg hatch frame by frame (#1148) | Gap as a reading: it was to be taken on a new save with an egg one step from hatching, which was not made. The hatch itself passed in the two Togepi scenarios, `hgss-primo-egg-hatch` and `hgss-primo-egg-shiny` |
 | `qa.ps1 clean` after a stopped run | Covered by two real stops, of `hgss-starter-shiny` and `rs-jirachi-soak` on 2026-12-22. It named what it left each time |
 
 Known gaps, none seen to fail:
 
 - Item 7 took the lint warnings to 0, but the QA driver's wire JSON is still untyped: `Json` in `driver.ts` is `any` under another name (#1239).
-
 - `hgss-plan-night` can meet a battle between its cancel and its plan Start, the race fixed in `hgss-milestone-anchor` (#1302).
 - Several specs and `writeLeadExtension` in `milestones.ts` make one raw checksum read, which can hit the frame in which the party is decrypted.
 - `rs-jirachi-soak` passed on exactly its floor of 20 rows. The floor is from before the summary view; at 174 to 192 s a cycle the hour holds 19, and the 20th comes from the cycle the scenario waits out.
