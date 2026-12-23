@@ -76,7 +76,7 @@ The owner, 2026-12-20: "I wonder if more unit tests are needed for the UI but in
 
 A full regression runs at the end of the phase, on the feature tip, every scenario, the Discord-click and foreground-hotkey ones deferred from the earlier phases included. For each bug it finds, the orchestrator creates a task and fixes it in this phase, through the usual loop, and the failed scenarios run again; the phase is not complete while one is open (owner, 2026-12-20).
 
-The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`). The older HGSS starter hunt and the new save have none; each needs one, or is a listed gap.
+The Togepi egg and Wishmaker have scenarios (`hgss-togepi-egg-hatch`, `rs-jirachi-*`). The older HGSS starter hunt and the new save had none; #1280 added `hgss-starter-fault` and `hgss-starter-shiny`, whose stage 0 makes the new saves.
 
 ### Results (2026-12-21 to 2026-12-23)
 
@@ -86,6 +86,7 @@ What the regression found, each fixed in the phase:
 
 - In the product: a shiny alert's title differed by hunt (#1299), a clean stop could lose the last queued encounter (#1314), and Dolphin's update dialog stopped the Jirachi hunt (#1319).
 - In the QA code: #1302, #1304, #1308, #1309, #1312, #1313, #1318.
+- In a limit: a DPPt new save may take 6.5 minutes, not 6 (#1305, the owner).
 - On the QA PC: the local database lacked Phase 6's three migrations, and Dolphin was 2606a, not 2609a ([Wishmaker Jirachi](wishmaker-jirachi.md#what-diverged)).
 
 Known gaps, none seen to fail:
@@ -94,7 +95,7 @@ Known gaps, none seen to fail:
 - Several specs and `writeLeadExtension` in `milestones.ts` make one raw checksum read, which can hit the frame in which the party is decrypted.
 - `rs-jirachi-soak` passed on exactly its floor of 20 rows. The floor is from before the summary view; at 174 to 192 s a cycle the hour holds 19, and the 20th comes from the cycle the scenario waits out.
 - The static scenarios' `02-summary-emulator.png` is often white, because it is taken as the summary fades in. Their checks read RAM.
-- Timed QA figures from before #1304 read low, by about 4 % on RS and 12 % on DS, because the old recorder slowed the emulator.
+- Recorded runs from before #1304 ran slow, by about 4 % on RS and 12 % on DS, because the old recorder slowed the emulator, so their durations read long. The two speed scenarios run with no recorder and are not affected.
 
 ## Decisions (owner, 2026-12-20)
 

@@ -11,7 +11,7 @@ The Pokémon is decided when it is handed over after the cutscene, so the reset 
 
 It is three of the four choices of the **Static Encounter** action: `Dialga (Sinjoh Ruins)`, `Palkia (Sinjoh Ruins)` and `Giratina (Sinjoh Ruins)`. The fourth, `Slugma (Primo's egg)`, is the [Primo egg hunt](06-primo-egg.md).
 
-The circle, the cutscene and the summary were tested on HeartGold (English) before the hunt became a Static Encounter choice. The walk to (16, 14), the turn and the bot's own saves (at the start and on a shiny) are new and have not yet run on an emulator. SoulSilver is untested and may stop at the summary.
+The circle, the cutscene and the summary were tested on HeartGold (English) before the hunt became a Static Encounter choice. The walk to (16, 14), the turn and the bot's own saves (at the start and on a shiny) were tested on HeartGold after it. SoulSilver is untested and may stop at the summary.
 
 **On SoulSilver the save's values read the same as on HeartGold.** The start menu's, the save app's, the save counter's and the last good sector's values the bot reads during its save were read on SoulSilver through real saves (the save's presses replayed, and the game's own save after a catch), and are HeartGold's; the same save has run on SoulSilver after a wild catch, and this hunt's has not yet. The bot presses the Save touch before it reads any of them, so if a value still read differently, the save would stop partway with a "Waited for" message (see [If it stops early](#if-it-stops-early)), and closing the save screen is then yours to do by hand:
 
