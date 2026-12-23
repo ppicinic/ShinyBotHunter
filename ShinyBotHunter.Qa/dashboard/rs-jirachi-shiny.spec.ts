@@ -5,7 +5,8 @@ import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
   backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32,
-  recordStaged, repoDir, rest, runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  recordStaged, repoDir, rest, runDir, sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend,
+  stopRecorder, waitForLine
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
 
@@ -100,28 +101,22 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(Object.keys(JSON.parse(startBody)), 'the event is not at position 0').toEqual(['0'])
     step(`event started at ${runStart}`)
 
-    // 5. Once the save is loaded (trainer "Phil", TID 39541 at gSaveBlock2), the fields read the crafted values
-    //    twice, 1.5 s apart. Play time only runs after CONTINUE, so this shows the crafted values are in RAM, not
-    //    that the cheat holds them; the proof is the ECDD seed of step 6, logged after field play and two saves.
-    const loadDeadline = Date.now() + 3 * MINUTE
-    let loaded = false
-    while (!loaded) {
-      expect(crashed(), 'the event crashed; see backend.log').toEqual([])
-      if (Date.now() > loadDeadline) throw new Error('gSaveBlock2 did not read "Phil" / 39541 within 3 min')
-      try {
-        loaded = (await readU32(GSAVEBLOCK2)) === 0xe0dddcca && (await readU16(GSAVEBLOCK2 + 0x0a)) === 39541
-      } catch {
-        // EmuHawk is still coming up.
-      }
-      if (!loaded) await sleep(1000)
-    }
-    step(`gSaveBlock2 at ${GSAVEBLOCK2.toString(16)} verified: name Phil, TID 39541`)
+    // 5. The cheat, armed in the first save's start menu: the hotkey's Shift is the GBA's Select, which opens a message
+    //    in the free field and, by the decompilation, does nothing in the start menu and the save dialog.
+    await waitForLine(/\[StartMenu\] START, \d+ ms: confirmed by the start menu taking keys/, 1, 3 * MINUTE,
+      { failOn: () => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) })
+    const before = await readFields()
+    step(`fields before the hotkey ${show(before)}`)
+    expect(before, 'the fields still read the crafted values before the hotkey: the cheat loaded armed, or play time is not running').not.toEqual(crafted.fields)
+    const hotkey = sendCheatHotkey()
+    expect(hotkey.sent, `EmuHawk was not the foreground window when the arming hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
     const first = await readFields()
     await settle(1500, 'measurement: the interval between two reads')
     const second = await readFields()
-    step(`frozen fields read ${show(first)} then ${show(second)}`)
-    expect(first, 'the cheat is not active at load').toEqual(crafted.fields)
-    expect(second, 'the cheat is not holding the fields').toEqual(crafted.fields)
+    const seen = `before the hotkey ${show(before)}, after it ${show(first)} then ${show(second)}, crafted ${show(crafted.fields)}`
+    step(`frozen fields: ${seen}`)
+    expect(first, `the cheat is not armed: ${seen}`).toEqual(crafted.fields)
+    expect(second, `the cheat is not holding the fields: ${seen}`).toEqual(crafted.fields)
 
     // 6. Hold point: the first cycle's seed. Anything but ECDD stops here; the finally tears down, no second cycle.
     let lastRead: Frozen | null = second
