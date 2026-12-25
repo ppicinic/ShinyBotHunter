@@ -129,7 +129,7 @@ Not worked out yet: where the current species are read from (party and boxes of 
 ## Conditions
 
 - No new package, store or tier. The evolution data is PKHeX's, already referenced.
-- A milestone saved before this feature counts each row by itself, as it does now, until its switch is turned on.
+- A milestone saved before this feature counts each row by itself, as it does now, until its switch is turned on. The one change is the target bug under "What is wrong today": it is fixed for every milestone, saved ones included (the owner, 2026-12-25: "Fix and fix it for all milestones"). With the switch on or off, a shiny is a target when any row it fills is still short.
 - The bot refuses to start on a database that a migration has not brought up to date, and names the migration step (the owner, 2026-12-25). Today it hunts on and stores nothing.
 - The bot's catch decision, the milestone's completion and the card read one count. A difference between them is a bug.
 - The guide's milestone pages change in the same PRs as the editor and the card.
