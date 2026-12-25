@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, StaticLocation } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { rowKey } from './milestoneSaveRules'
+import { evolutionsCover, rowKey } from './milestoneSaveRules'
 import { INPUT } from './MilestoneSelectSection'
 
 // A row's markers. A milestone with no row met at only one or two times carries none (Ruby and Sapphire, a location met
@@ -58,6 +58,11 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
     })
   }
 
+  const setEvolutionsCover = (on: boolean): void => {
+    if (draft) setDraft((d) => d && { ...d, evolutionsCover: on })
+    else setForm((prev) => prev && { ...prev, evolutionsCover: on })
+  }
+
   // Each row's markers and version mark: a draft's from its seed, a saved milestone's looked up by key, since adding or
   // removing rows shifts positions.
   const marks = new Map((savedLocation?.rows ?? []).map((r) => [r.key, r]))
@@ -112,6 +117,18 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
         )}
       </div>
 
+      <label className="flex items-center gap-1 mb-2 text-xs text-slate-400 select-none">
+        <input
+          type="checkbox"
+          data-testid="evolutions-cover"
+          checked={evolutionsCover(form, draft)}
+          onChange={(e) => setEvolutionsCover(e.target.checked)}
+          disabled={isReadOnly}
+          className="accent-indigo-500 disabled:opacity-50"
+        />
+        Later evolutions cover earlier ones
+      </label>
+
       {rows.length === 0 ? (
         <p className="text-slate-500 text-sm">No Pokémon defined.</p>
       ) : (
@@ -121,8 +138,8 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
               <th className="font-normal pb-1">Pokémon</th>
               <th className="font-normal pb-1">When</th>
               <th className="font-normal pb-1">Version</th>
-              {/* 0 is meaningful: the pokemon is tracked in the phase stats but not required,
-                  so it never blocks the milestone and the bot never stops for it. */}
+              {/* 0 is meaningful: the pokemon is tracked in the phase stats but not required, so it never blocks
+                  the milestone, and the bot stops for it only when it counts for another row that is short. */}
               <th className="font-normal pb-1 w-16">Amount</th>
               <th className="font-normal pb-1 w-16 text-center">Hide</th>
               <th />
@@ -204,8 +221,8 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
       )}
       <p className="mt-1 text-xs text-slate-500">
         {staticAt
-          ? 'One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, never a target.'
-          : 'Amount 0: shown and counted, never a target. Hide: not drawn on the counts card.'}
+          ? 'One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, not required.'
+          : 'Amount 0: shown and counted, not required. Hide: not drawn on the counts card.'}
       </p>
     </>
   )
