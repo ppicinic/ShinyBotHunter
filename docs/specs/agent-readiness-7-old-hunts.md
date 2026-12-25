@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 7: Old Hunts, Open Bugs and Large Files
 
-Status: Implemented on `feature/agent-readiness-7-old-hunts` (epic #1228); not yet on `main`. Go-ahead from the owner 2026-12-20
-Last updated: 2026-12-23
+Status: Implemented, on `main` (epic #1228). Go-ahead from the owner 2026-12-20
+Last updated: 2026-12-24
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md), [Checked presses](agent-readiness-3b-presses.md), [Game session spec](game-session.md) (the "stable macro" list), [Press readings](../research/press-readings.md)
 
 ## Summary
@@ -84,7 +84,7 @@ Every scenario has passed on this branch. Most passes are on earlier tips than t
 
 #1314 (`bae69ad0`) changed how every store queue ends on a clean stop. These passed on it or later: `hgss-wild-catch-resume` (all three), `hgss-starter-fault`, `hgss-starter-shiny`, `hgss-headbutt`, `rs-jirachi-setup-refusals`, `rs-jirachi-shiny` and `rs-jirachi-soak`. The other scenarios last passed before it, every Diamond, Pearl and Platinum one among them.
 
-#1324 changed how every batch of encounters is written: the rows are committed first and their counts after. No emulator scenario has run since. What covers it is a run of the real writer on a throwaway database container, whose source and output are in the task's PR, and `ci-local -Smoke`, which starts the bot and reads its endpoints but records no encounter.
+#1324 changed how every batch of encounters is written: the rows are committed first and their counts after. One emulator scenario has run since, on the owner's word: `hgss-wild-catch-resume` on HeartGold passed on `1b692c34` (2026-12-24, run `20261225-044446`). Read once a second during the run, the stored rows and their counts were equal at every change, up to 4 encounters and 2 shinies. The failure path is covered by a run of the real writer on a throwaway database container, whose source and output are in the task's PR. `ci-local -Smoke` starts the bot and records no encounter.
 
 What the regression found, each fixed in the phase:
 
@@ -145,3 +145,4 @@ None yet.
 - 2026-12-23: the regression is complete; Results added; status Implemented on the feature branch.
 - 2026-12-23: Results name the carry-overs, the scenarios run after #1314 and the untyped `Json` (the plan session's review).
 - 2026-12-23: #1324 added (owner, relayed by the plan session): encounter rows are committed before their counts, so a failed count no longer loses the batch.
+- 2026-12-24: `hgss-wild-catch-resume` passed after #1324; Results say so. Merged to `main` on the owner's word.
