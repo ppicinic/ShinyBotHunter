@@ -16,6 +16,7 @@ export interface Draft {
   seed: SeedRow[]
   edited: Record<string, number>
   editedHide: Record<string, boolean>
+  evolutionsCover: boolean | null
   removed: string[]
   added: PhasePokemonInfo[]
 }
@@ -35,9 +36,13 @@ export function draftRows(draft: Draft): PhasePokemonInfo[] {
   return [...seeded, ...draft.added]
 }
 
+export function evolutionsCover(form: PhaseInfo, draft: Draft | null): boolean {
+  return draft ? draft.evolutionsCover ?? draft.preset === 'LivingDex' : form.evolutionsCover ?? false
+}
+
 export function savePayload(form: PhaseInfo, draft: Draft | null, gameName: string, name: string): PhaseInfo {
   return draft
-    ? { ...form, gameName, name, location: draft.location, pokemon: draftRows(draft) }
+    ? { ...form, gameName, name, location: draft.location, pokemon: draftRows(draft), evolutionsCover: evolutionsCover(form, draft) }
     : { ...form, gameName, name }
 }
 

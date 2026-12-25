@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
+import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, nameTaken, saveRefusal, savePayload } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, nameTaken, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -22,7 +22,7 @@ function seed(name: string, speciesId: number, amount: number, version: RomVersi
 }
 
 function draft(rows: SeedRow[], patch: Partial<Draft> = {}): Draft {
-  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, removed: [], added: [], ...patch }
+  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, evolutionsCover: null, removed: [], added: [], ...patch }
 }
 
 const amounts = (d: Draft): [string, number][] => draftRows(d).map((r) => [r.formCode, r.amount])
@@ -91,6 +91,27 @@ describe('draftRows', () => {
   })
 })
 
+describe('evolutionsCover', () => {
+  it('on for a Living dex draft, off for each other preset', () => {
+    const presets: GoalPreset[] = ['LivingDex', 'None', 'FemaleForms', 'VersionExclusives']
+    expect(presets.map((preset) => evolutionsCover(phase(''), draft([], { preset })))).toEqual([true, false, false, false])
+  })
+
+  it('a switch clicked by hand survives a change of preset and of version', () => {
+    const off = draft([], { evolutionsCover: false })
+    const on = draft([], { preset: 'None', evolutionsCover: true })
+    expect(evolutionsCover(phase(''), { ...off, version: 'HeartGold' })).toBe(false)
+    expect(evolutionsCover(phase(''), { ...on, preset: 'FemaleForms', version: 'HeartGold' })).toBe(true)
+  })
+
+  it('a saved milestone shows its stored switch, and off when stored without one or new and empty', () => {
+    expect(evolutionsCover({ ...phase('Route 30'), evolutionsCover: true }, null)).toBe(true)
+    expect(evolutionsCover({ ...phase('Route 30'), evolutionsCover: false }, null)).toBe(false)
+    expect(evolutionsCover(phase('Route 30'), null)).toBe(false)
+    expect(evolutionsCover(phase(''), null)).toBe(false)
+  })
+})
+
 describe('savePayload', () => {
   it('a milestone from game data saves the draft\'s rows and its location', () => {
     const payload = savePayload(phase(''), draft([seed('Pidgey', 16, 3)], { location: '35-land' }), 'HGSS', 'Route 31 - Grass')
@@ -102,6 +123,17 @@ describe('savePayload', () => {
   it('a milestone from game data saves its Hide ticks', () => {
     const payload = savePayload(phase(''), draft(zubat([0, 0, 0], [false, true, true]), { editedHide: { zubat: false } }), 'HGSS', 'Route 32 - Grass')
     expect(payload.pokemon.map((p) => p.hidden)).toEqual([false, false, true])
+  })
+
+  it('a draft saves its switch', () => {
+    expect(savePayload(phase(''), draft([]), 'HGSS', 'Route 30 - Grass').evolutionsCover).toBe(true)
+    expect(savePayload(phase(''), draft([], { evolutionsCover: false }), 'HGSS', 'Route 30 - Grass').evolutionsCover).toBe(false)
+  })
+
+  it("a saved milestone keeps its switch and each row's own choice", () => {
+    const weedle = { name: 'Weedle', speciesId: 13, amount: 3, formCode: 'weedle', requireSpecificForm: false, hasFemaleForm: false, hidden: false }
+    const form = { ...phase('Route 30'), evolutionsCover: true, pokemon: [weedle, { ...weedle, coveredBy: [] }, { ...weedle, coveredBy: [{ speciesId: 14, upTo: 1 }] }] }
+    expect(savePayload(form, null, 'HGSS', 'Route 30')).toEqual(form)
   })
 
   it('a saved milestone saves its form rows, location, game files and archived', () => {

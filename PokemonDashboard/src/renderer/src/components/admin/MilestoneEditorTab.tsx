@@ -193,7 +193,7 @@ export function MilestoneEditorTab(): JSX.Element {
 
   // A new location starts the draft over, its name prefilled; the version and preset stay.
   const startDraft = (location: LocationOption): void => {
-    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, editedHide: {}, removed: [], added: [] }))
+    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, editedHide: {}, evolutionsCover: null, removed: [], added: [] }))
     setNewPhaseName(location.name)
   }
 

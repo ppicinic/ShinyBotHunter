@@ -160,6 +160,12 @@ export interface PhasePokemonInfo {
   hasFemaleForm: boolean
   // Not drawn on the counts card; false when stored without it
   hidden: boolean
+  coveredBy?: CoverCap[] | null
+}
+
+export interface CoverCap {
+  speciesId: number
+  upTo: number
 }
 
 export interface PhaseInfo {
@@ -178,6 +184,7 @@ export interface PhaseInfo {
   anchor?: MilestoneAnchor | null
   // At a headbutt location, the tree chosen per game file; null or absent when none. Written only by the tree routes.
   trees?: TreeChoice[] | null
+  evolutionsCover?: boolean
 }
 
 // Matches C# TreeChoice (Goal.cs): tree is the 0-based index in the location's tree list, shown as tree + 1.
@@ -226,7 +233,14 @@ export interface MilestoneLocation {
 
 // A row of GET /api/milestones/{game}/locations/{locationId}/seed: the row to save, plus the only version it is met in
 // (null: both) and when it is met, in Morning, Day, Night order
-export interface SeedRow extends PhasePokemonInfo {
+export interface SeedRow {
+  name: string
+  speciesId: number
+  amount: number
+  formCode: string
+  requireSpecificForm: boolean
+  hasFemaleForm: boolean
+  hidden: boolean
   version: RomVersion | null
   times: PlanTime[]
 }

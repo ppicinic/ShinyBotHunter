@@ -33,6 +33,7 @@ namespace ShinyBotHunter.Tests
             ["RecentEncounter"] = typeof(RecentEncounter),
             ["PokemonData"] = typeof(PokemonData),
             ["PhasePokemonInfo"] = typeof(PhasePokemonInfo),
+            ["CoverCap"] = typeof(CoverCap),
             ["PhaseInfo"] = typeof(PhaseInfo),
             ["TreeChoice"] = typeof(TreeChoice),
             ["GameMetadata"] = typeof(GameMetadata),
