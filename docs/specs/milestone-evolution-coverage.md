@@ -130,7 +130,6 @@ Not worked out yet: where the current species are read from (party and boxes of 
 
 - No new package, store or tier. The evolution data is PKHeX's, already referenced.
 - A milestone saved before this feature counts each row by itself, as it does now, until its switch is turned on. The one change is the target bug under "What is wrong today": it is fixed for every milestone, saved ones included (the owner, 2026-12-25: "Fix and fix it for all milestones"). With the switch on or off, a shiny is a target when any row it fills is still short.
-- The bot refuses to start on a database that a migration has not brought up to date, and names the migration step. Nothing is added for a PostgreSQL that does not answer: the milestone list and the cards already fail then (the owner, 2026-12-25).
 - The bot's catch decision, the milestone's completion and the card read one count. A difference between them is a bug.
 - The guide's milestone pages change in the same PRs as the editor and the card.
 - Production: the `encounter_counts` migration and the original-species backfill are the only writes to production data, each named in the release notes and run on the owner's word.
@@ -151,4 +150,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-24: the owner's answers to the five open questions written in; the two directions of the rule stated apart.
 - 2026-12-24: the owner confirmed the branch rule; no open questions.
 - 2026-12-25: the go-ahead; Parts 1 to 3 started.
-- 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used; no start on a database that is behind. Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning.
+- 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used. A start check for a database that is behind was considered and dropped: "Unneeded overengineering". Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning.
