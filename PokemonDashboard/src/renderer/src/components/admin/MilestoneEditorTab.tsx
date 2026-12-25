@@ -76,8 +76,9 @@ export function MilestoneEditorTab(): JSX.Element {
   const [feedback, setFeedback] = useState<{ msg: string; isError: boolean } | null>(null)
 
   const showFeedback = (msg: string, isError = false): void => {
-    setFeedback({ msg, isError })
-    if (!isError) setTimeout(() => setFeedback(null), 3000)
+    const shown = { msg, isError }
+    setFeedback(shown)
+    if (!isError) setTimeout(() => setFeedback((f) => (f === shown ? null : f)), 3000)
   }
 
   const showLocation = (data: PhaseInfoResponse): void => {
