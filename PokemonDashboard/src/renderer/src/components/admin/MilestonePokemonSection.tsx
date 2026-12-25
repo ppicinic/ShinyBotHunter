@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, RowDefault, StaticLocation } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { evolutionsCover, rowKey } from './milestoneSaveRules'
+import { evolutionsCover, renamed, rowKey } from './milestoneSaveRules'
 import { INPUT } from './MilestoneSelectSection'
 
 // A row's markers. A milestone with no row met at only one or two times carries none (Ruby and Sapphire, a location met
@@ -165,7 +165,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                   <input
                     type="text"
                     value={row.pokemon.name}
-                    onChange={(e) => row.patch({ name: e.target.value })}
+                    onChange={(e) => row.patch(renamed(row.pokemon, e.target.value))}
                     placeholder="e.g. Rattata"
                     disabled={isReadOnly || row.seeded}
                     className={`w-full ${INPUT} ${hiddenText(row)}`}

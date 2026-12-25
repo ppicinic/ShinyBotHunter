@@ -9,6 +9,10 @@ export function rowKey(p: PhasePokemonInfo): string {
   return p.requireSpecificForm ? p.formCode : `#${p.speciesId}`
 }
 
+export function renamed(row: PhasePokemonInfo, name: string): Partial<PhasePokemonInfo> {
+  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', coveredBy: null }
+}
+
 export interface Draft {
   location: string
   version: RomVersion | null

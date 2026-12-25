@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, evolutionsCover, nameTaken, saveRefusal, savePayload } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, nameTaken, renamed, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -139,6 +139,16 @@ describe('savePayload', () => {
     const pidgey = { name: 'Pidgey', speciesId: 16, amount: 2, formCode: 'pidgey', requireSpecificForm: false, hasFemaleForm: false, hidden: true }
     const form = { ...phase('1-4 Route 30'), pokemon: [pidgey], location: '34-land', gameFiles: ['HG-1'], archived: true }
     expect(savePayload(form, null, 'HGSS', '1-4 Route 30')).toEqual(form)
+  })
+})
+
+describe('renamed', () => {
+  it("another name over a saved row drops the old Pokémon's species, form code and own list", () => {
+    const golbat = { name: 'Golbat', speciesId: 42, amount: 2, formCode: 'golbat', requireSpecificForm: false, hasFemaleForm: true, hidden: true, coveredBy: [{ speciesId: 169, upTo: 1 }] }
+    const typed = { ...golbat, ...renamed(golbat, 'Weedl') }
+    expect(typed).toEqual({ ...golbat, name: 'Weedl', speciesId: 0, formCode: '', coveredBy: null })
+    const withForm = { ...typed, formCode: 'weedle' }
+    expect({ ...withForm, ...renamed(withForm, 'Weedle') }).toEqual({ ...withForm, name: 'Weedle' })
   })
 })
 
