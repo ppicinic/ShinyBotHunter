@@ -11,7 +11,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, readMemory, readU32, recordStaged, repoDir, rest, runDir, settings,
+  backendLines, backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, readMemory, readU32, recordStaged, repoDir, rest, runDir, runMacro, settings,
   sha256, settle, sleep,
   startEmulatorRecorder, step, stopRecorder, SUBSCRIPTIONS, toS16, waitForLine, windowByTitle, type Json, type Res
 } from './driver'
@@ -44,6 +44,7 @@ const made = {
   kept: [] as { game: Game; name: string; fields: Record<string, unknown> }[],
   subscriptions: [] as Subscription[],
   phaseIds: [] as string[],
+  caught: [] as string[],
   clock: null as { config: string; aside: string; asideSha: string | null } | null,
   lines: [] as string[][],
   // The card window's video, saved by cardWindow once the dashboard closes; awaited by the teardown.
@@ -96,6 +97,7 @@ const planText = (game: Game, name: string): string => `Plans ${JSON.stringify({
 const milestoneText = (game: Game, name: string): string => `PhaseInfos ${JSON.stringify({ GameName: game, Name: name })}`
 const keptText = ({ game, name, fields }: { game: Game; name: string; fields: Record<string, unknown> }): string =>
   `${milestoneText(game, name)} back to ${JSON.stringify(fields)}, unsetting any of ${Object.keys(fields).join(', ')} not listed`
+const caughtText = (filter: string): string => `CaughtPokemon ${filter}`
 const phaseText = (id: string): string => `PhaseInfos {"_id":BinData(4,"${id}")}`
 const subscriptionText = (s: Subscription): string =>
   [s.game, s.phase, s.gameName, s.followsHunt ? '(follows the hunt)' : null].filter((v) => v).join(' ')
@@ -363,12 +365,10 @@ async function closeEmuHawk(): Promise<void> {
 /**
  * The finally, on every outcome. Up to two cancels through the card, the recorder and the dashboard closed, the card's
  * video saved, EmuHawk asked to close, then the scenario's own `cleanup` (a cheat file, say). Once EmuHawk has exited: the
- * backend's tree killed, every staged copy unstaged and the clock config removed. Then, from Mongo (after the backend, which
- * caches milestones): the plans this run made, the fields keepExisting saved put back and the milestones this run made; from
- * this PC's subscriptions.json (after the backend, which writes it): the subscriptions it wrote; from Mongo again: the phases
- * it imported. If EmuHawk still runs after 60 s, the backend,
- * EmuHawk, the copies and the clock config are left (EmuHawk writes its config on close) and the steps log says so. Every
- * part is tried; the failures are thrown together at the end.
+ * backend's tree killed, every staged copy unstaged and the clock config removed. Then, after the backend (it caches the
+ * milestones and writes the subscriptions), all this run put in Mongo and subscriptions.json is removed and the fields
+ * keepExisting saved are put back. If EmuHawk still runs after 60 s, the backend, EmuHawk, the copies and the clock config are
+ * left (EmuHawk writes its config on close). Every part is tried; the failures are thrown together at the end.
  */
 export async function teardown(frame: Frame, cleanup?: () => Promise<void> | void): Promise<void> {
   const failures: string[] = []
@@ -464,6 +464,16 @@ export async function teardown(frame: Frame, cleanup?: () => Promise<void> | voi
     })
   }
   if (made.phaseIds.length > 0) await attempt('the imported phases', () => removePhases([...made.phaseIds]))
+  if (made.caught.length > 0) {
+    await attempt('the seeded caught records', () => {
+      for (const filter of made.caught) {
+        const deleted = mongo(`db.CaughtPokemon.deleteMany(${filter}).deletedCount`)
+        drop('named', 'mongo', caughtText(filter))
+        step(`teardown: ${deleted} seeded caught records deleted`)
+      }
+      made.caught = []
+    })
+  }
   if (failures.length > 0) throw new Error(`teardown: ${failures.join('; ')}`)
 }
 
@@ -575,7 +585,7 @@ export type Preset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
 export type Version = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
 // A saved milestone's row as updatePhaseInfo takes it (PhasePokemonInfo); the server fills the name, species and form code.
-export type MilestoneRow = { name: string; speciesId: number; amount: number; formCode: string; requireSpecificForm: boolean; hidden?: boolean }
+export type MilestoneRow = { name: string; speciesId: number; amount: number; formCode: string; requireSpecificForm: boolean; hidden?: boolean; gender?: 1 | 2 }
 // A plan step's body is the one Bot Control posts to bot/startAction (NewEventArguments: EventName, PhaseName, ...).
 export type PlanStep = { times: ('Morning' | 'Day' | 'Night')[]; weekdays: Weekday[]; arguments: Record<string, unknown> }
 export type Plan = { name: string; rules: PlanStep[]; default: Record<string, unknown>; endWhenComplete: boolean }
@@ -612,8 +622,8 @@ export function claimMilestone(game: Game, name: string): void {
  * Saves a milestone through updatePhaseInfo, claimed first. Without `pokemon` its rows are the location's seed at `preset`
  * (Living dex by default), for both versions, any-form rows only (anyFormRows).
  */
-export async function putMilestone({ game, name, location, gameFiles, archived, pokemon, preset = 'LivingDex' }: {
-  game: Game; name: string; location: string | null; gameFiles: string[]; archived: boolean; pokemon?: MilestoneRow[]; preset?: Preset
+export async function putMilestone({ game, name, location, gameFiles, archived, pokemon, preset = 'LivingDex', evolutionsCover = false }: {
+  game: Game; name: string; location: string | null; gameFiles: string[]; archived: boolean; pokemon?: MilestoneRow[]; preset?: Preset; evolutionsCover?: boolean
 }): Promise<Res> {
   claimMilestone(game, name)
   let rows = pokemon
@@ -622,7 +632,7 @@ export async function putMilestone({ game, name, location, gameFiles, archived, 
     expect(seeded.status, `the seed of ${location} at ${preset}`).toBe(200)
     rows = anyFormRows(seeded.json.rows).map(({ name: n, speciesId, amount, formCode, requireSpecificForm }) => ({ name: n, speciesId, amount, formCode, requireSpecificForm }))
   }
-  return rest('POST', `updatePhaseInfo/${game}/${q(name)}`, { gameName: game, name, pokemon: rows, isStatic: false, location, gameFiles, archived })
+  return rest('POST', `updatePhaseInfo/${game}/${q(name)}`, { gameName: game, name, pokemon: rows, isStatic: false, location, gameFiles, archived, evolutionsCover })
 }
 
 /**
@@ -723,6 +733,22 @@ export function removePhases(ids: string[]): void {
   for (const id of ids) drop('named', 'mongo', phaseText(id))
 }
 
+type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2; n: number }
+// Before the backend starts: it reads the caught records once. With TID and SID 0 a PID of n * 0x10001 is shiny; n's low byte must agree with the gender.
+export function seedCaught(game: 'HGSS' | 'RS', file: string, milestone: string, catches: SeededCatch[]): void {
+  requireLocal()
+  const pid = (n: number): string => `NumberLong('${n * 0x10001}')`
+  const filter = `{ GameFileName: ${JSON.stringify(file)}, 'Pokemon.PID': { $in: [${catches.map((c) => pid(c.n)).join(', ')}] } }`
+  record('named', 'mongo', caughtText(filter))
+  made.caught.push(filter)
+  const left = mongo(`db.CaughtPokemon.deleteMany(${filter}).deletedCount`)
+  const docs = catches.map(({ species, name, formCode, gender, n }) =>
+    `{ _id: UUID(), Pokemon: { PID: ${pid(n)}, Species: ${species}, Gender: ${gender}, FormCode: ${JSON.stringify(formCode)}, Name: ${JSON.stringify(name)}, TID: 0, SID: 0 }, ` +
+    `Game: ${game === 'HGSS' ? 0 : 1}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
+  mongo(`db.CaughtPokemon.insertMany([${docs.join(', ')}]).acknowledged`)
+  step(`caught records seeded for ${file} (${left} left by an earlier run deleted): ${JSON.stringify(catches)}`)
+}
+
 // --- Postgres -------------------------------------------------------------------------------------------------
 
 /** The milestone's encounters rows on the file since `sinceIso`, oldest first (headbutt.ts encounterRows). */
@@ -773,6 +799,24 @@ export async function seen(pattern: RegExp, n: number, ms: number, { waiting = f
     }
   })
   return { line, at: Date.now() }
+}
+
+// The touch on Run the bot's flee makes. The field position reads (0, 0) in a battle; a failed escape brings the menu back.
+export async function fleeWhileParked(): Promise<void> {
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    expect((await dashboardState())?.eventState, 'the bot is not parked while the scenario flees').toBe('Waiting')
+    await runMacro('S.125.175.3')
+    const deadline = Date.now() + 10_000
+    while (Date.now() < deadline) {
+      if (toS16(await readU32(Y_ADDR)) > 0) {
+        step(`fled the parked battle with touch ${attempt}`)
+        return
+      }
+      await sleep(250)
+    }
+    step(`touch ${attempt} on Run: still in the battle after 10 s (a failed escape, or the touch not taken)`)
+  }
+  throw new Error('the parked battle did not end after 12 touches on Run')
 }
 
 // --- windows, from Electron's main ----------------------------------------------------------------------------
