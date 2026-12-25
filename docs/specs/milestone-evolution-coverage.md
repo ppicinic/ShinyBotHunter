@@ -80,13 +80,14 @@ Mock: sections 1 and 2 of the [mock page](milestone-evolution-coverage-mock.html
 
 - One switch on the milestone, "Later evolutions cover earlier ones". On when the Living Dex goal fills the rows. Off is today's behaviour, every row by itself, and is what every saved milestone has until someone turns it on.
 - Amount stays editable on every row.
-- A read-only "Covered by" on each row names its next evolution and the most it may cover.
-- Opening a row gives three choices: follow the evolution line; count this row by itself; or the operator's own list of what evolves from it, with a cap each. A reset puts the amount and the list back to the default; a saved row at 0 stays at 0, since a hidden evolution row and one set to 0 by hand look alike. A choice never changes the amount. The override is in the first version (the owner, 2026-12-24).
-- A row left on the default stores nothing new. Only a row on "by itself" or "own list" stores its choice on the milestone.
+- A read-only "Covered by" on each row names its next evolution and the most it may cover. At amount 0 the default amount stands in for the row's, so Pidgeotto at 0 reads `Pidgeot, up to 1`; `Nothing` is left for a row by itself and for limits of 0.
+- A grey line under it, shown whether the cell is open or closed, names the species before it when a spare one can fill this row: `+ spare Weedle` on Kakuna, `Spare Kakuna` alone on Beedrill, `Spare male Kirlia` on Gallade. There is none for Silcoon and Cascoon, nor when the earlier row's limit for this species is 0 or that row counts by itself. The server says which species and gender (`spareFrom` and `spareGender` of the defaults).
+- Opening a row gives three choices: follow the evolution line; count this row by itself; or "My own limits", a cap for each species it evolves into next. A reset puts the amount and the limits back to the default; a saved row at 0 stays at 0, since a hidden evolution row and one set to 0 by hand look alike. A choice never changes the amount. The override is in the first version (the owner, 2026-12-24).
+- A row left on the default stores nothing new. Only a row on "by itself" or "My own limits" stores its choice on the milestone.
 
 Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0. That is one named exception in the default amounts and caps; the counting rule has none, and a reset gives the same values.
 
-At a wild place, the Living Dex goal also adds an any-form row for each later evolution that cannot be met there in either version, at amount 0 and with **Hide** ticked. At 0 it never holds the milestone open and changes no other row's count. Shedinja gets none: only a Shedinja fills it. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
+At a wild place, the Living Dex goal also adds an any-form row for each later evolution that cannot be met there in either version, at amount 0 and with **Hide** ticked. At 0 it never holds the milestone open, and left on the default it changes no other row's count. A choice stored on a row at 0 counts: catches pass through it by its own limits, and its other slots come from the default amount (the owner, 2026-12-25: "the number to catch on that section being 0 shouldn't effect"). Of two rows of one species, one above 0 is read before one at 0. Shedinja gets none: only a Shedinja fills it. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
 
 ### On the card
 
@@ -169,3 +170,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-25: the go-ahead; Parts 1 to 3 started.
 - 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used. A start check for a database that is behind was considered and dropped: "Unneeded overengineering". Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning. The hidden rows are at 0, not at the default amount: at the default they needed rules of their own for a milestone shared by two versions and for the switch turned off.
 - 2026-12-25: Parts 1 to 3 implemented; the QA results and known gaps written in.
+- 2026-12-25: after the owner tried the editor: a row at 0 keeps its place in the line and its choice counts; the cell names the spare of the species before it; "My own list" is named "My own limits".
