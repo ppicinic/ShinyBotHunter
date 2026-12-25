@@ -112,13 +112,14 @@ export function MilestoneEditorTab(): JSX.Element {
   // The game's locations, for "New from game data" and for attaching, and its rows' defaults, for Covered by
   useEffect(() => {
     if (!apiUrl || !selectedGame) return
+    let current = true
     setLocations([])
     api.getLocations(apiUrl, selectedGame)
       .then((r) => {
         if (!r.ok) throw new Error(`Server returned ${r.status} for the locations`)
         return r.json()
       })
-      .then((data: LocationOption[]) => setLocations(data))
+      .then((data: LocationOption[]) => { if (current) setLocations(data) })
       .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the locations', true))
     setDefaults({})
     api.getRowDefaults(apiUrl, selectedGame)
@@ -126,8 +127,9 @@ export function MilestoneEditorTab(): JSX.Element {
         if (!r.ok) throw new Error(`Server returned ${r.status} for the evolutions`)
         return r.json()
       })
-      .then((data: Record<string, RowDefault>) => setDefaults(data))
+      .then((data: Record<string, RowDefault>) => { if (current) setDefaults(data) })
       .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the evolutions', true))
+    return () => { current = false }
   }, [apiUrl, selectedGame])
 
   // Load phase info when selection changes (and not creating new)
