@@ -13,8 +13,8 @@ This feature makes a milestone count an evolution line as one set of slots, lets
 ## What is wrong today
 
 - `GoalPresets.Entries` set a Living Dex row's amount to the size of the whole family (fixed by #1330) for every member. The male-look rows and the Female Forms preset used the same count.
-- `PhaseTarget.IsPhaseTarget` answers on the first row that matches the species. A female on a Female Forms milestone, and a male on a Living Dex milestone whose any-form row is full, are therefore never targets, though the milestone still needs them.
-- "Is this row still short" is worked out in three places, each on its own row only: `PhaseTarget.IsPhaseTarget` (decides whether a shiny is a target; counts caught without a shiny filter), `MilestoneRows.Short` (decides whether the milestone is complete; shiny only), and `PhaseCard.tsx` (draws `caught/amount` from the counts it is sent).
+- `PhaseTarget.IsPhaseTarget` answered on the first row that matched the species (fixed by #1332). A female on a Female Forms milestone, and a male on a Living Dex milestone whose any-form row is full, were therefore never targets, though the milestone still needed them.
+- "Is this row still short" was worked out in three places, each on its own row only (#1332 moved the first two to the one count; the card follows with #1333 and #1334): `PhaseTarget.IsPhaseTarget` (decides whether a shiny is a target; counts caught without a shiny filter), `MilestoneRows.Short` (decides whether the milestone is complete; shiny only), and `PhaseCard.tsx` (draws `caught/amount` from the counts it is sent).
 - A row can require a gender only where the species has two looks, because the requirement is the form code and `GetFormCode` adds `;f` only then. Ruby and Sapphire show no female looks, so they have no gender rows at all.
 - A caught record keeps the species it had when it was caught. After it evolves, the milestone still counts it as the old species.
 
