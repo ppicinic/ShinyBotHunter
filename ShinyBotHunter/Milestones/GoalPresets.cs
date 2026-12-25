@@ -14,6 +14,8 @@ namespace ShinyBotHunter.Milestones
         VersionExclusives
     }
 
+    public record RowDefault(string Name, int Amount, List<CoverCap> CoveredBy);
+
     public static class GoalPresets
     {
         private const ushort Unown = 201;
@@ -78,6 +80,23 @@ namespace ShinyBotHunter.Milestones
             var filled = Fills(tree, (ushort)species).Where(f => CanBe(f, gender) && (!looksOnly || TwoLooks(game, f, metadata))).ToList();
             var caps = tree.Forward.GetForward((ushort)species, 0).ToArray().Select(e => new CoverCap(e.Species, filled.Intersect(Fills(tree, e.Species)).Count()));
             return (filled.Count, caps.ToList());
+        }
+
+        internal static Dictionary<string, RowDefault> Defaults(GameFlavor game, PokemonMetadataService metadata)
+        {
+            var defaults = new Dictionary<string, RowDefault>();
+            int maxSpecies = game == GameFlavor.RS ? PersonalTable.RS.MaxSpeciesID : PersonalTable.HGSS.MaxSpeciesID;
+            for (int species = 1; species <= maxSpecies; species++)
+            {
+                byte[] genders = TwoLooks(game, species, metadata) ? [AnyGender, Male, Female] : [AnyGender];
+                foreach (byte gender in genders)
+                {
+                    var (amount, caps) = Default(game, species, gender, metadata);
+                    var entry = new GoalEntry(species, gender == AnyGender ? null : metadata.GetFormCode((ushort)species, gender, 0), amount);
+                    defaults[entry.Key] = new RowDefault(metadata.GetPokemonMetadata(species).PokemonName, amount, caps);
+                }
+            }
+            return defaults;
         }
 
         internal static bool CanBe(int species, byte gender) => gender switch
