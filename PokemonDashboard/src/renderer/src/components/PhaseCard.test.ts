@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { GameEncounterResponse, GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, PlanTime } from '../types/api'
+import type { GameEncounterResponse, GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, PlanTime, RowCount } from '../types/api'
 import { PhaseCard, phaseCardRows } from './PhaseCard'
 
 function counts(encounters: number, shinyEncounters: number, shiniesCaught: number): { encounters: number; shinyEncounters: number; shiniesCaught: number } {
@@ -12,9 +12,18 @@ function pokemon(name: string, speciesId: number): PhasePokemonInfo {
   return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false, hidden: false }
 }
 
-function card(rows: PhasePokemonInfo[], location: MilestoneLocation | null, encounterData: GameEncounterResponse | null = null): string {
+function sent(count: number, caught = count, fromLater = 0, fromEarlier = 0): RowCount {
+  return { count, caught, fromLater, fromEarlier }
+}
+
+function card(
+  rows: PhasePokemonInfo[],
+  location: MilestoneLocation | null,
+  encounterData: GameEncounterResponse | null = null,
+  rowCounts: Record<string, RowCount> = {}
+): string {
   const phaseInfo = { gameName: 'HGSS', name: 'Route 30', pokemon: rows, isStatic: false, location: null, gameFiles: [], archived: false }
-  const subscription = { game: 'HGSS', phase: 'Route 30', gameName: 'HG-QA', encounterData, phaseInfo, rowNames: rows.map((r) => r.name), location, notFound: false }
+  const subscription = { game: 'HGSS', phase: 'Route 30', gameName: 'HG-QA', encounterData, rowCounts, phaseInfo, rowNames: rows.map((r) => r.name), location, notFound: false }
   return renderToStaticMarkup(createElement(PhaseCard, { subscription }))
 }
 
@@ -116,6 +125,64 @@ describe('PhaseCard', () => {
     expect(header(html)).toMatch(/phase-encounter-count"[^>]*>25</)
     expect(footer(html)).toMatch(/Phase: <span[^>]*>9<\/span>/)
   })
+
+  it('draws the sent count over the amount, with the split on hover', () => {
+    const rows = [
+      { ...pokemon('Weedle', 13), amount: 3 },
+      { ...pokemon('Kakuna', 14), amount: 2 },
+      pokemon('Beedrill', 15),
+      { ...pokemon('Pidgey', 16), amount: 3 }
+    ]
+
+    const html = card(rows, null, null, { '#13': sent(2, 0, 2), '#14': sent(2, 1, 1), '#15': sent(1), '#16': sent(3, 1, 1, 1) })
+
+    expect(html).toContain('>Progress</th>')
+    expect(html).toMatch(/<span title="0 caught · 2 from later evolutions" class="[^"]*border-dotted[^"]*">2\/3<\/span>/)
+    expect(html).toMatch(/<span title="1 caught · 1 from later evolutions" class="[^"]*border-dotted[^"]*">2\/2<\/span>/)
+    expect(html).toContain('<span>1/1</span>')
+    expect(html).toMatch(/<span title="1 caught · 1 from later evolutions · 1 from earlier evolutions" class="[^"]*border-dotted[^"]*">3\/3<\/span>/)
+    expect(html.match(/✓/g)).toHaveLength(3)
+  })
+
+  it('a row of its own catches has no underline and no hover', () => {
+    const html = card([{ ...pokemon('Pidgey', 16), amount: 2 }], null, null, { '#16': sent(1) })
+
+    expect(html).toContain('<span>1/2</span>')
+    expect(html).not.toContain('border-dotted')
+  })
+
+  it('a row with no count sent reads 0', () => {
+    const html = card([pokemon('Pidgey', 16)], null)
+
+    expect(html).toContain('<span>0/1</span>')
+    expect(html).not.toContain('✓')
+  })
+
+  it('a row at 0 reads tracked and is never complete', () => {
+    const rows = [{ ...pokemon('Pidgey', 16), amount: 0 }, { ...pokemon('Rattata', 19), amount: 0 }]
+
+    const html = card(rows, null, null, { '#16': sent(2) })
+
+    expect(html).toMatch(/<div>2<span[^>]*>tracked<\/span>/)
+    expect(html).toMatch(/<div>0<span[^>]*>tracked<\/span>/)
+    expect(html).not.toContain('✓')
+  })
+
+  it('a count above the amount is complete', () => {
+    const html = card([{ ...pokemon('Pidgey', 16), amount: 2 }], null, null, { '#16': sent(3) })
+
+    expect(html).toContain('<span>3/2</span>')
+    expect(html).toContain('✓')
+  })
+
+  it('a caught spare is not missed', () => {
+    const encounterData = { gameSpecificResponse: { 'HG-QA': { pokemonEncounters: { '#16': counts(20, 3, 3) } } } } as unknown as GameEncounterResponse
+
+    const html = card([pokemon('Pidgey', 16)], null, encounterData, { '#16': sent(1) })
+
+    expect(html).toContain('<span>1/1</span>')
+    expect(html).not.toContain('missed')
+  })
 })
 
 describe('phaseCardRows', () => {
@@ -133,9 +200,9 @@ describe('phaseCardRows', () => {
     const result = phaseCardRows(pokemon, ['Spinarak', 'Bidoof', 'Bidoof'], phaseData, scopedData, null)
 
     expect(result).toEqual([
-      { key: '#167', name: 'Spinarak', sprite: 'spinarak', genderSymbol: '', amount: 2, caught: 1, encountersHere: 4, encountersOnFile: 10, missed: 2, share: null },
-      { key: 'bidoof;f', name: 'Bidoof', sprite: 'bidoof;f', genderSymbol: '♀', amount: 1, caught: 1, encountersHere: 2, encountersOnFile: 6, missed: 0, share: null },
-      { key: 'bidoof', name: 'Bidoof', sprite: 'bidoof', genderSymbol: '♂', amount: 0, caught: 0, encountersHere: 0, encountersOnFile: 7, missed: 0, share: null }
+      { key: '#167', name: 'Spinarak', sprite: 'spinarak', genderSymbol: '', amount: 2, encountersHere: 4, encountersOnFile: 10, missed: 2, share: null },
+      { key: 'bidoof;f', name: 'Bidoof', sprite: 'bidoof;f', genderSymbol: '♀', amount: 1, encountersHere: 2, encountersOnFile: 6, missed: 0, share: null },
+      { key: 'bidoof', name: 'Bidoof', sprite: 'bidoof', genderSymbol: '♂', amount: 0, encountersHere: 0, encountersOnFile: 7, missed: 0, share: null }
     ])
   })
 

@@ -240,6 +240,7 @@ export interface SubscriptionState {
   phase: string
   gameName: string | null
   encounterData: GameEncounterResponse | null
+  rowCounts: Record<string, RowCount>
   phaseInfo: PhaseInfo | null
   rowNames: string[]
   location: MilestoneLocation | null

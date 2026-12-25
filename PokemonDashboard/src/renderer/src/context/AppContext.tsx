@@ -9,6 +9,7 @@ import type {
   GameEncounterResponse,
   PhaseInfoResponse,
   RecentEncounter,
+  RowCount,
   SubscriptionState
 } from '../types/api'
 
@@ -69,7 +70,7 @@ export function syncSubscriptions(
   const kept = current.filter((sub) => gamePhases.some((gp) => sameSubscription(gp, sub)))
   const added: SubscriptionState[] = []
   for (const { game, phase, gameName } of gamePhases) {
-    const sub = { game, phase, gameName: gameName ?? null, encounterData: null, phaseInfo: null, rowNames: [], location: null, notFound: false }
+    const sub = { game, phase, gameName: gameName ?? null, encounterData: null, rowCounts: {}, phaseInfo: null, rowNames: [], location: null, notFound: false }
     if (!kept.some((s) => sameSubscription(s, sub)) && !added.some((s) => sameSubscription(s, sub))) {
       added.push(sub)
     }
@@ -84,20 +85,27 @@ function receivesPush(sub: SubscriptionState, response: GameEncounterResponse, g
     (sub.gameName === null || sub.gameName in response.gameSpecificResponse)
 }
 
+function rowCountsFor(gameName: string | null, data: GameEncounterResponse): Record<string, RowCount> {
+  return gameName ? data.gameSpecificResponse[gameName].rowCounts : data.rowCounts
+}
+
 export function applyEncounters(
   subs: SubscriptionState[],
   response: GameEncounterResponse,
   game: string,
   phase: string
 ): SubscriptionState[] {
-  return subs.map((sub) => (receivesPush(sub, response, game, phase) ? { ...sub, encounterData: response } : sub))
+  return subs.map((sub) => (receivesPush(sub, response, game, phase)
+    ? { ...sub, encounterData: response, rowCounts: rowCountsFor(sub.gameName, response) }
+    : sub))
 }
 
-// A re-read's rows, names and location, which the card pairs by position, so all come from the one response. The counts stay the
-// push's, so a late response cannot roll them back.
+// The card pairs rows, names and location by position, so all come from the one response, and the row counts with them: a save changes
+// those and pushes nothing. The encounter counts stay the push's, so a late response cannot roll them back.
 export function applyReread(subs: SubscriptionState[], target: SubscriptionState, response: PhaseInfoResponse): SubscriptionState[] {
   const { phaseInfo, rowNames, location } = response
-  return subs.map((sub) => (sameSubscription(sub, target) ? { ...sub, phaseInfo, rowNames, location } : sub))
+  const rowCounts = rowCountsFor(target.gameName, response.data)
+  return subs.map((sub) => (sameSubscription(sub, target) ? { ...sub, phaseInfo, rowNames, location, rowCounts } : sub))
 }
 
 // The milestones with a location a push reaches: their shares change at the first encounter of a new time of day, so they are read again
@@ -230,6 +238,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): JSX.El
             phaseInfo: result.phaseInfo,
             rowNames: result.rowNames,
             encounterData: result.data,
+            rowCounts: rowCountsFor(fresh.gameName, result.data),
             location: result.location
           }
           setSubscriptions((prev) =>
