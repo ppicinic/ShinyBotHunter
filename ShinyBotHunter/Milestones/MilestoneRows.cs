@@ -29,8 +29,8 @@ namespace ShinyBotHunter.Milestones
                 ? versionMilestones.SingleOrDefault(m => m.Id == id)
                 : null;
 
-        internal static bool IsPhaseComplete(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon)
-            => rows.All(r => !MilestoneRows.Short(r, caughtPokemon));
+        internal static bool IsPhaseComplete(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonMetadataService metadata)
+            => MilestoneCount.Of(phase, rows, fileCaught.Select(c => c.Pokemon), metadata).Zip(rows, (count, row) => count.Count >= row.Amount).All(done => done);
 
         public static SlotCondition TimeOfDay(int hour) => hour switch
         {
