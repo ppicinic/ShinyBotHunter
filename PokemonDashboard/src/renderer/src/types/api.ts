@@ -55,7 +55,7 @@ export interface PhaseEncounterResponse {
   pokemonEncounters: Record<string, PokemonCounts>
   // Number of pokemon encountered since the last shiny seen for this milestone
   phaseCount: number
-  // The waiting shiny's form code and `#species`, or empty: its catch is not yet checked
+  // The waiting shiny's form code, `#species` and, when it has a gender, `#species;m` or `#species;f`; or empty: its catch is not yet checked
   waitingKeys: string[]
 }
 
@@ -155,6 +155,7 @@ export interface PhasePokemonInfo {
   amount: number
   formCode: string
   requireSpecificForm: boolean
+  gender?: 0 | 1 | 2
   // Derived server-side: lets a male form be told apart from a genderless one, which the form code
   // alone cannot express (only ";f" is ever appended).
   hasFemaleForm: boolean
