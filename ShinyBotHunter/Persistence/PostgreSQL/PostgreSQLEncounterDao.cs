@@ -43,11 +43,11 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                 var keys = await context.Database
                     .SqlQuery<int>($@"
             SELECT COUNT(*)::int AS ""Value""
-            FROM (SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"",
+            FROM (SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender"",
                          COUNT(*) AS ""Encounters"", COUNT(*) FILTER (WHERE ""IsShiny"") AS ""ShinyEncounters""
                   FROM ""encounters""
-                  GROUP BY 1, 2, 3, 4, 5) e
-            FULL JOIN ""encounter_counts"" c USING (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"")
+                  GROUP BY 1, 2, 3, 4, 5, 6) e
+            FULL JOIN ""encounter_counts"" c USING (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender"")
             WHERE e.""Encounters"" IS DISTINCT FROM c.""Encounters"" OR e.""ShinyEncounters"" IS DISTINCT FROM c.""ShinyEncounters""")
                     .SingleAsync();
                 if (keys > 0)
@@ -73,12 +73,12 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
             await context.Database.ExecuteSqlRawAsync(@"
             LOCK TABLE encounters IN SHARE MODE;
             CREATE TABLE encounter_counts_new AS
-                SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"",
+                SELECT ""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender"",
                        COUNT(*) AS ""Encounters"", COUNT(*) FILTER (WHERE ""IsShiny"") AS ""ShinyEncounters""
                 FROM encounters
-                GROUP BY 1, 2, 3, 4, 5;
+                GROUP BY 1, 2, 3, 4, 5, 6;
             ALTER TABLE encounter_counts_new
-                ADD CONSTRAINT ""PK_encounter_counts_new"" PRIMARY KEY (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species""),
+                ADD CONSTRAINT ""PK_encounter_counts_new"" PRIMARY KEY (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender""),
                 ALTER COLUMN ""Encounters"" SET NOT NULL,
                 ALTER COLUMN ""ShinyEncounters"" SET NOT NULL;
             DROP TABLE encounter_counts;
@@ -101,9 +101,9 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                 foreach (var row in rows)
                 {
                     await context.Database.ExecuteSqlAsync($@"
-            INSERT INTO ""encounter_counts"" (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Encounters"", ""ShinyEncounters"")
-            VALUES ({(int)row.Game}, {row.Milestone}, {row.GameFileName}, {row.FormCode}, {row.Species}, 1, {(row.IsShiny ? 1 : 0)})
-            ON CONFLICT (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"") DO UPDATE
+            INSERT INTO ""encounter_counts"" (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender"", ""Encounters"", ""ShinyEncounters"")
+            VALUES ({(int)row.Game}, {row.Milestone}, {row.GameFileName}, {row.FormCode}, {row.Species}, {row.Gender}, 1, {(row.IsShiny ? 1 : 0)})
+            ON CONFLICT (""Game"", ""Milestone"", ""GameFileName"", ""FormCode"", ""Species"", ""Gender"") DO UPDATE
             SET ""Encounters"" = ""encounter_counts"".""Encounters"" + EXCLUDED.""Encounters"",
                 ""ShinyEncounters"" = ""encounter_counts"".""ShinyEncounters"" + EXCLUDED.""ShinyEncounters""");
                 }
@@ -119,6 +119,7 @@ namespace ShinyBotHunter.Persistence.PostgreSQL
                    ""GameFileName"" AS ""GameFileName"",
                    ""FormCode"" AS ""FormCode"",
                    ""Species""::int AS ""Species"",
+                   ""Gender""::int AS ""Gender"",
                    ""Encounters"" AS ""Encounters"",
                    ""ShinyEncounters"" AS ""ShinyEncounters""
             FROM ""encounter_counts""

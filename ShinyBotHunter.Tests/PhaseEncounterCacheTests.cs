@@ -162,6 +162,19 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void Increment_FemaleShiny_WaitsOnItsGenderKeyToo()
+        {
+            var shiny = Encounter("P1", "F1", true);
+            shiny.PokemonData.Gender = 2;
+            var cache = Build(new List<ProgressRow>(), shiny);
+
+            cache.Increment(shiny, 1);
+
+            Assert.Equal(new[] { "a", "#1", "#1;f" }, cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].Waiting);
+            Assert.Equal(new[] { "a", "#1", "#1;f" }, cache.PhaseEncounterCache["P1"].Waiting);
+        }
+
+        [Fact]
         public void Increment_NextEncounter_EndsTheWait()
         {
             var shiny = Encounter("P1", "F1", true);

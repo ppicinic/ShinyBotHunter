@@ -253,7 +253,7 @@ namespace ShinyBotHunter.Persistence
             return cache;
         }
 
-        // Every row counts under its form code and its "#species" key, at game and phase level, on the game node and
+        // Every row counts under each of its keys (CacheLoadRequest.Keys), at game and phase level, on the game node and
         // its ROM copy's node. Single writer on an unpublished tree.
         internal static GameEncounterCache BuildGameCache(List<CountRow> counts, List<ProgressRow> progress, List<CaughtPokemon> caught)
         {
@@ -263,19 +263,19 @@ namespace ShinyBotHunter.Persistence
             };
             foreach (var row in counts)
             {
-                AddCounts(cache, row.Milestone, row.FormCode, row.Species, row.Encounters, row.ShinyEncounters, 0);
-                AddCounts(cache.GameLevelCache.GetOrAdd(row.GameFileName, _ => new GameEncounterCacheBase()), row.Milestone, row.FormCode, row.Species, row.Encounters, row.ShinyEncounters, 0);
+                AddCounts(cache, row.Milestone, row.FormCode, row.Species, row.Gender, row.Encounters, row.ShinyEncounters, 0);
+                AddCounts(cache.GameLevelCache.GetOrAdd(row.GameFileName, _ => new GameEncounterCacheBase()), row.Milestone, row.FormCode, row.Species, row.Gender, row.Encounters, row.ShinyEncounters, 0);
             }
             foreach (var caughtPokemon in caught)
             {
-                AddCounts(cache, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, 0, 0, 1);
+                AddCounts(cache, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, caughtPokemon.Pokemon.Gender, 0, 0, 1);
                 // A document without GameFileName (before 2026-05-01) loads it as null and counts for the game only.
                 if (string.IsNullOrEmpty(caughtPokemon.GameFileName))
                 {
                     continue;
                 }
                 var fileNode = cache.GameLevelCache.GetOrAdd(caughtPokemon.GameFileName, _ => new GameEncounterCacheBase());
-                AddCounts(fileNode, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, 0, 0, 1);
+                AddCounts(fileNode, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, caughtPokemon.Pokemon.Gender, 0, 0, 1);
                 fileNode.CaughtPokemon.Add(caughtPokemon);
             }
             foreach (var row in progress)
@@ -288,18 +288,16 @@ namespace ShinyBotHunter.Persistence
             return cache;
         }
 
-        private static void AddCounts(GameEncounterCacheBase node, string phase, string formCode, int species, long encounters, long shinyEncounters, long caught)
+        private static void AddCounts(GameEncounterCacheBase node, string phase, string formCode, int species, int gender, long encounters, long shinyEncounters, long caught)
         {
-            string speciesKey = CacheLoadRequest.SpeciesKey(species);
+            var keys = CacheLoadRequest.Keys(formCode, species, gender);
             var phaseNode = node.PhaseEncounterCache.GetOrAdd(phase, _ => new PhaseEncounterCache());
             PokemonCounts[] targets =
             [
                 node.AllPokemonCounts,
-                node.PokemonEncounterCache.GetOrAdd(formCode, _ => new PokemonCounts()),
-                node.PokemonEncounterCache.GetOrAdd(speciesKey, _ => new PokemonCounts()),
                 phaseNode.AllPokemonCounts,
-                phaseNode.PokemonEncounterCache.GetOrAdd(formCode, _ => new PokemonCounts()),
-                phaseNode.PokemonEncounterCache.GetOrAdd(speciesKey, _ => new PokemonCounts()),
+                .. keys.Select(key => node.PokemonEncounterCache.GetOrAdd(key, _ => new PokemonCounts())),
+                .. keys.Select(key => phaseNode.PokemonEncounterCache.GetOrAdd(key, _ => new PokemonCounts())),
             ];
             foreach (var target in targets)
             {
@@ -364,8 +362,7 @@ namespace ShinyBotHunter.Persistence
             HashSet<string> gameNames = new HashSet<string>();
             foreach(var pokemon in pokemonData)
             {
-                formCodes.Add(pokemon.PokemonData.FormCode);
-                formCodes.Add(SpeciesKey(pokemon.PokemonData.Species));
+                formCodes.UnionWith(Keys(pokemon.PokemonData.FormCode, pokemon.PokemonData.Species, pokemon.PokemonData.Gender));
                 phases.Add(pokemon.Phase);
                 gameNames.Add(pokemon.GameFileName);
             }
@@ -375,6 +372,9 @@ namespace ShinyBotHunter.Persistence
         }
 
         public static string SpeciesKey(int speciesId) => "#" + speciesId;
+        public static string GenderKey(int speciesId, int gender) => SpeciesKey(speciesId) + (gender == 2 ? ";f" : ";m");
+        internal static string[] Keys(string formCode, int speciesId, int gender) =>
+            gender == 0 ? [formCode, SpeciesKey(speciesId)] : [formCode, SpeciesKey(speciesId), GenderKey(speciesId, gender)];
 
         public GameFlavor Game { get; private set; }
         public List<string> FormCodes { get; private set;  }
@@ -402,7 +402,7 @@ namespace ShinyBotHunter.Persistence
         public PokemonCounts AllPokemonCounts { get; set; } = new();
         public Dictionary<string, PokemonCounts> PokemonEncounters { get; set; } = new();
         public int PhaseCount { get; set; } = 0;
-        // The form code and "#species" key of the shiny whose catch is not yet checked, or empty.
+        // The keys (CacheLoadRequest.Keys) of the shiny whose catch is not yet checked, or empty.
         public string[] WaitingKeys { get; set; } = [];
     }
 
@@ -476,8 +476,10 @@ namespace ShinyBotHunter.Persistence
         internal void Increment(PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(encounter);
-            PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(encounter);
-            PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(encounter);
+            foreach (var key in CacheLoadRequest.Keys(encounter.PokemonData.FormCode, encounter.PokemonData.Species, encounter.PokemonData.Gender))
+            {
+                PokemonEncounterCache[key].Increment(encounter);
+            }
             PhaseEncounterCache[encounter.Phase].Increment(encounter);
         }
         internal virtual void Increment(CaughtPokemon caughtPokemon, PersistPokemonData encounter)
@@ -485,8 +487,10 @@ namespace ShinyBotHunter.Persistence
             AllPokemonCounts.Increment(caughtPokemon, encounter);
             CaughtPokemon.Add(caughtPokemon);
             PhaseEncounterCache[encounter.Phase].Increment(caughtPokemon, encounter);
-            PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(caughtPokemon, encounter);
-            PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(caughtPokemon, encounter);
+            foreach (var key in CacheLoadRequest.Keys(encounter.PokemonData.FormCode, encounter.PokemonData.Species, encounter.PokemonData.Gender))
+            {
+                PokemonEncounterCache[key].Increment(caughtPokemon, encounter);
+            }
         }
     }
 
@@ -500,7 +504,7 @@ namespace ShinyBotHunter.Persistence
         private int phaseCount = 0;
         // The last encounter counted here was a shiny: a finished phase, kept until Release or the next Increment.
         private bool held = false;
-        // The shiny last counted here whose catch is not yet checked: its form code and species key, or empty.
+        // The shiny last counted here whose catch is not yet checked: its keys (CacheLoadRequest.Keys), or empty.
         // Replaced, never changed in place, so Waiting can hand out the array.
         private string[] waiting = [];
         public int PhaseCount { get { lock (phaseLock) return phaseCount; } }
@@ -518,8 +522,10 @@ namespace ShinyBotHunter.Persistence
         internal void Increment(PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(encounter);
-            PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(encounter);
-            PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(encounter);
+            foreach (var key in CacheLoadRequest.Keys(encounter.PokemonData.FormCode, encounter.PokemonData.Species, encounter.PokemonData.Gender))
+            {
+                PokemonEncounterCache[key].Increment(encounter);
+            }
             lock (phaseLock)
             {
                 if (held)
@@ -528,7 +534,7 @@ namespace ShinyBotHunter.Persistence
                 }
                 phaseCount++;
                 held = encounter.CountsAsShiny;
-                waiting = encounter.CountsAsShiny ? [encounter.PokemonData.FormCode, CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)] : [];
+                waiting = encounter.CountsAsShiny ? CacheLoadRequest.Keys(encounter.PokemonData.FormCode, encounter.PokemonData.Species, encounter.PokemonData.Gender) : [];
             }
         }
 
@@ -564,8 +570,10 @@ namespace ShinyBotHunter.Persistence
         internal void Increment(CaughtPokemon caughtPokemon, PersistPokemonData encounter)
         {
             AllPokemonCounts.Increment(caughtPokemon, encounter);
-            PokemonEncounterCache[encounter.PokemonData.FormCode].Increment(caughtPokemon, encounter);
-            PokemonEncounterCache[CacheLoadRequest.SpeciesKey(encounter.PokemonData.Species)].Increment(caughtPokemon, encounter);
+            foreach (var key in CacheLoadRequest.Keys(encounter.PokemonData.FormCode, encounter.PokemonData.Species, encounter.PokemonData.Gender))
+            {
+                PokemonEncounterCache[key].Increment(caughtPokemon, encounter);
+            }
             lock (phaseLock) waiting = [];
         }
     }
