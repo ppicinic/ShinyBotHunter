@@ -389,6 +389,11 @@ namespace ShinyBotHunter.Persistence
         public Dictionary<string, GameEncounterResponseBase> GameSpecificResponse { get; set; } = new();
     }
 
+    public record RowCount(int Caught, int FromLater, int FromEarlier)
+    {
+        public int Count => Caught + FromLater + FromEarlier;
+    }
+
     public class GameEncounterResponseBase
     {
         public PokemonCounts AllPokemonCounts { get; set; } = new();
@@ -396,6 +401,7 @@ namespace ShinyBotHunter.Persistence
         public Dictionary<string, PokemonCounts> PokemonEncounters { get; set; } = new();
         public Dictionary<string, PhaseEncounterResponse> PhaseEncounters { get; set; } = new();
         public CaughtPokemon[] CaughtPokemons { get; set; } = [];
+        public Dictionary<string, RowCount> RowCounts { get; set; } = new();
     }
     public class PhaseEncounterResponse
     {

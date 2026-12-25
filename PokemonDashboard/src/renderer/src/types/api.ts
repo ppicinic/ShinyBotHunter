@@ -67,6 +67,13 @@ export interface CaughtPokemon {
   gameFileName: string
 }
 
+export interface RowCount {
+  count: number
+  caught: number
+  fromLater: number
+  fromEarlier: number
+}
+
 // C# GameEncounterResponseBase — base encounter data (game-level or game-file-level)
 export interface GameEncounterResponseBase {
   allPokemonCounts: PokemonCounts
@@ -76,6 +83,7 @@ export interface GameEncounterResponseBase {
   phaseEncounters: Record<string, PhaseEncounterResponse>
   // C# CaughtPokemon[] — caught shinies for this scope
   caughtPokemons: CaughtPokemon[]
+  rowCounts: Record<string, RowCount>
 }
 
 export interface GameEncounterResponse extends GameEncounterResponseBase {
