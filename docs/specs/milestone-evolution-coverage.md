@@ -86,7 +86,7 @@ Mock: sections 1 and 2 of the [mock page](milestone-evolution-coverage-mock.html
 
 Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0. That is one named exception in the default amounts and caps; the counting rule has none, and a reset gives the same values.
 
-At a wild place, the Living Dex goal also adds an any-form row for each later evolution that cannot be met there in either version, at amount 0 and with **Hide** ticked. At 0 it never holds the milestone open and changes no other row's count. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
+At a wild place, the Living Dex goal also adds an any-form row for each later evolution that cannot be met there in either version, at amount 0 and with **Hide** ticked. At 0 it never holds the milestone open and changes no other row's count. Shedinja gets none: only a Shedinja fills it. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
 
 ### On the card
 
