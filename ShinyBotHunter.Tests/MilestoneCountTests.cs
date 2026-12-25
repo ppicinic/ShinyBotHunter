@@ -1,8 +1,6 @@
-using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
@@ -370,30 +368,6 @@ namespace ShinyBotHunter.Tests
             AssertLine(line, gender, "WKB", "1/3 1/2 1/1");
             AssertLine(line, gender, "WWWWW", "5/3 0/2 0/1");
             Assert.Equal("1/3 0/2 0/1", Shown(line, Catch(Species(gender, 'W'), gender), Catch(Species(gender, 'W'), gender, shiny: false)));
-        }
-
-        [Fact]
-        public void SwitchOff_ProductionMilestones_ShortAsToday()
-        {
-            var phases = BsonSerializer.Deserialize<List<PhaseInfo>>(
-                File.ReadAllText(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "production-phases.json")));
-
-            Assert.Equal(20, phases.Count);
-            foreach (var phase in phases)
-            {
-                PhaseInfoService.Normalize(phase, Metadata);
-                foreach (var row in phase.Pokemon)
-                {
-                    foreach (int count in new[] { 0, row.Amount - 1, row.Amount }.Where(n => n >= 0))
-                    {
-                        var caught = Catch(row.SpeciesId, count: count);
-                        caught.ForEach(p => p.FormCode = row.FormCode);
-                        var stored = caught.Select(p => new CaughtPokemon { Pokemon = p, Phase = phase.Name, GameFileName = "file" }).ToList();
-                        Assert.Equal(phase.Pokemon.Select(r => MilestoneRows.Short(r, stored)),
-                            Count(phase, caught).Zip(phase.Pokemon, (c, r) => c.Count < r.Amount));
-                    }
-                }
-            }
         }
 
         [Fact]

@@ -107,14 +107,38 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Wanted_RowsStillShort()
         {
-            PhasePokemonInfo[] rows = [Row("Pidgey", Pidgey, 1), Row("Rattata", Rattata, 0), Row("Hoothoot", Hoothoot, 1)];
+            var phase = new PhaseInfo { Name = "1", Pokemon = [Row("Pidgey", Pidgey, 1), Row("Rattata", Rattata, 0), Row("Hoothoot", Hoothoot, 1)] };
+            HashSet<int> Wanted(params IEnumerable<CaughtPokemon> caught) => MilestoneRows.Wanted(phase, phase.Pokemon, caught, [Pidgey, Rattata, Hoothoot], Metadata());
 
-            Assert.Equal([Pidgey, Hoothoot], MilestoneRows.Wanted(rows, []));
-            Assert.Equal([Hoothoot], MilestoneRows.Wanted(rows, [Caught("Pidgey", Pidgey, File)]));
-            Assert.Equal([Pidgey, Hoothoot], MilestoneRows.Wanted(rows, [Caught("Pidgey", Pidgey, File, shiny: false)]));
+            Assert.Equal([Pidgey, Hoothoot], Wanted());
+            Assert.Equal([Hoothoot], Wanted(Caught("Pidgey", Pidgey, File)));
+            Assert.Equal([Pidgey, Hoothoot], Wanted(Caught("Pidgey", Pidgey, File, shiny: false)));
             // The caller passes the file's catches, as PhaseTarget and the picker do.
             var otherFile = new[] { Caught("Pidgey", Pidgey, "Pokemon HeartGold") };
-            Assert.Equal([Pidgey, Hoothoot], MilestoneRows.Wanted(rows, otherFile.Where(c => c.GameFileName == File)));
+            Assert.Equal([Pidgey, Hoothoot], Wanted(otherFile.Where(c => c.GameFileName == File)));
+        }
+
+        [Fact]
+        public void Wanted_SwitchOn_AnEvolutionOfAShortRow()
+        {
+            HashSet<int> Wanted(bool evolutionsCover, PhasePokemonInfo[] rows, params CaughtPokemon[] caught) => MilestoneRows.Wanted(
+                new PhaseInfo { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover, Pokemon = [.. rows] }, rows, caught, [Weedle, Kakuna, Beedrill, Pidgey], Metadata());
+
+            Assert.Equal([Weedle, Kakuna, Beedrill], Wanted(true, [Row("Weedle", Weedle, 3)]));
+            Assert.Equal([Weedle], Wanted(false, [Row("Weedle", Weedle, 3)]));
+            Assert.Equal([Weedle], Wanted(true, [Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 2), Row("Beedrill", Beedrill, 1)],
+                Caught("Kakuna", Kakuna, File), Caught("Kakuna", Kakuna, File)));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Wanted_OnlyTheFemaleRowShort(bool evolutionsCover)
+        {
+            var phase = new PhaseInfo { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover, Pokemon = [Row("Heracross", Heracross, 0),
+                new() { Name = "Heracross", SpeciesId = Heracross, Amount = 1, FormCode = "heracross;f", RequireSpecificForm = true }] };
+
+            Assert.Equal([Heracross], MilestoneRows.Wanted(phase, phase.Pokemon, [], [Heracross], Metadata(Heracross)));
         }
 
         [Fact]
@@ -123,8 +147,23 @@ namespace ShinyBotHunter.Tests
             var phase = new PhaseInfo { Name = "1-4 Route 30", Location = "34-land", Pokemon = [Row("Weedle", Weedle), Row("Pidgey", Pidgey)] };
             CaughtPokemon[] caught = [Caught("Pidgey", Pidgey, File)];
 
-            Assert.True(MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.HeartGold), caught));
-            Assert.False(MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught));
+            Assert.True(MilestoneRows.IsPhaseComplete(phase, MilestoneRows.Counted(phase, Hgss, RomVersion.HeartGold), caught, Metadata()));
+            Assert.False(MilestoneRows.IsPhaseComplete(phase, MilestoneRows.Counted(phase, Hgss, RomVersion.SoulSilver), caught, Metadata()));
+        }
+
+        private const int Beedrill = 15;
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void IsPhaseComplete_SwitchOn_LineDoneByCoverage(bool evolutionsCover)
+        {
+            var phase = new PhaseInfo { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover,
+                Pokemon = [Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 2), Row("Beedrill", Beedrill, 1)] };
+            var three = Enumerable.Range(0, 3).Select(_ => Caught("Weedle", Weedle, File)).ToList();
+
+            Assert.False(MilestoneRows.IsPhaseComplete(phase, phase.Pokemon, three.Take(2), Metadata()));
+            Assert.Equal(evolutionsCover, MilestoneRows.IsPhaseComplete(phase, phase.Pokemon, three, Metadata()));
         }
 
         [Fact]
@@ -164,7 +203,7 @@ namespace ShinyBotHunter.Tests
             var counted = MilestoneRows.Counted(phase, Hgss, version);
 
             Assert.Equal(phase.Pokemon, counted);
-            Assert.False(MilestoneRows.IsPhaseComplete(counted, [Caught("Rattata", Rattata, File)]));
+            Assert.False(MilestoneRows.IsPhaseComplete(phase, counted, [Caught("Rattata", Rattata, File)], Metadata()));
             Assert.DoesNotContain(Whismur, MilestoneRows.Shares(route32, HgssRates.Compute, Seen(12))!.Value.Species.Keys);
             Assert.Empty(PhaseInfoService.Times([route32], Whismur));
             Assert.False(PhaseInfoService.HiddenNow(null, version, [], SlotCondition.Day));

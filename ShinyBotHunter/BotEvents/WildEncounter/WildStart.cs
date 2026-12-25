@@ -4,6 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.BotEvents.WildEncounter
@@ -455,8 +456,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, headbutt: true, pickup: false);
             uint trainerId = await HeadbuttTrainerIdAsync(bot, party!, logger);
             var caught = await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor);
-            var wanted = MilestoneRows.Wanted(MilestoneRows.Counted(phase, bot.Profile.Milestones, provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version),
-                caught.Where(c => c.GameFileName == bot.GameFileName));
+            var wanted = MilestoneRows.Wanted(phase, MilestoneRows.Counted(phase, bot.Profile.Milestones, provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version),
+                caught.Where(c => c.GameFileName == bot.GameFileName), generated.Slots.Select(s => s.Species), provider.GetRequiredService<PokemonMetadataService>());
             return (bot.GameFileName, HeadbuttTrees.Options(generated, trainerId, wanted));
         }
 

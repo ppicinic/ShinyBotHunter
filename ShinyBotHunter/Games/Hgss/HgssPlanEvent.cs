@@ -7,6 +7,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -115,7 +116,8 @@ namespace ShinyBotHunter.Games.Hgss
             if (start.Provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, body.PhaseName!) is { } phase)
             {
                 var caught = (await start.Provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor)).Where(c => c.GameFileName == bot.GameFileName);
-                complete = MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phase, bot.Profile.Milestones, start.Provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version), caught);
+                complete = MilestoneRows.IsPhaseComplete(phase, MilestoneRows.Counted(phase, bot.Profile.Milestones, start.Provider.GetRequiredService<RomInfoService>().GetByHandle(bot.GameFileName)?.Version), caught,
+                    start.Provider.GetRequiredService<PokemonMetadataService>());
             }
             if (!complete)
             {

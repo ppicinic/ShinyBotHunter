@@ -2,6 +2,7 @@ using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -18,19 +19,36 @@ namespace ShinyBotHunter.Milestones
             return phase.Pokemon.Where(r => here.Slots.Any(s => s.Species == r.SpeciesId) || !anyVersion.Contains(r.SpeciesId)).ToList();
         }
 
-        public static bool Short(PhasePokemonInfo row, IEnumerable<CaughtPokemon> fileCaught)
-            => fileCaught.Count(x => x.Pokemon.IsShiny && (row.RequireSpecificForm ? x.Pokemon.FormCode == row.FormCode : x.Pokemon.Name == row.Name)) < row.Amount;
+        public static HashSet<int> Wanted(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught,
+            IEnumerable<int> species, PokemonMetadataService metadata)
+        {
+            return species.Where(s => IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Male), metadata)
+                || IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Female), metadata)).ToHashSet();
 
-        public static HashSet<int> Wanted(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught)
-            => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
+            PokemonData ShinyOf(int s, byte gender) => new()
+            {
+                Name = metadata.GetPokemonMetadata(s).PokemonName,
+                Species = (ushort)s,
+                Gender = gender,
+                FormCode = metadata.GetFormCode((ushort)s, gender, 0)
+            };
+        }
 
         internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
             => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
                 ? versionMilestones.SingleOrDefault(m => m.Id == id)
                 : null;
 
-        internal static bool IsPhaseComplete(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon)
-            => rows.All(r => !MilestoneRows.Short(r, caughtPokemon));
+        internal static bool IsPhaseComplete(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonMetadataService metadata)
+            => MilestoneCount.Of(phase, rows, fileCaught.Select(c => c.Pokemon), metadata).Zip(rows, (count, row) => count.Count >= row.Amount).All(done => done);
+
+        internal static bool IsTarget(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonData pokemon, PokemonMetadataService metadata)
+        {
+            var caught = fileCaught.Select(c => c.Pokemon).ToList();
+            var before = MilestoneCount.Of(phase, rows, caught, metadata);
+            var after = MilestoneCount.Of(phase, rows, [.. caught, pokemon], metadata);
+            return rows.Where((row, i) => before[i].Count < row.Amount && after[i].Count > before[i].Count).Any();
+        }
 
         public static SlotCondition TimeOfDay(int hour) => hour switch
         {
