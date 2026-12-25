@@ -144,11 +144,13 @@ describe('PhaseCard', () => {
     expect(html.match(/✓/g)).toHaveLength(3)
   })
 
-  it('a row of its own catches has no underline and no hover', () => {
-    const html = card([{ ...pokemon('Pidgey', 16), amount: 2 }], null, null, { '#16': sent(1) })
+  it('a row filled only by earlier evolutions says so on hover', () => {
+    const rows = [{ ...pokemon('Weedle', 13), amount: 3 }, { ...pokemon('Kakuna', 14), amount: 2 }]
 
-    expect(html).toContain('<span>1/2</span>')
-    expect(html).not.toContain('border-dotted')
+    const html = card(rows, null, null, { '#13': sent(3), '#14': sent(2, 0, 0, 2) })
+
+    expect(html).toContain('<span>3/3</span>')
+    expect(html).toMatch(/<span title="0 caught · 2 from earlier evolutions" class="[^"]*border-dotted[^"]*">2\/2<\/span>/)
   })
 
   it('a row with no count sent reads 0', () => {
