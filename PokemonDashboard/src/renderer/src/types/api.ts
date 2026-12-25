@@ -168,6 +168,12 @@ export interface CoverCap {
   upTo: number
 }
 
+export interface RowDefault {
+  name: string
+  amount: number
+  coveredBy: CoverCap[]
+}
+
 export interface PhaseInfo {
   gameName: string
   name: string

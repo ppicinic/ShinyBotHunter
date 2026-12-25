@@ -34,6 +34,7 @@ namespace ShinyBotHunter.Tests
             ["PokemonData"] = typeof(PokemonData),
             ["PhasePokemonInfo"] = typeof(PhasePokemonInfo),
             ["CoverCap"] = typeof(CoverCap),
+            ["RowDefault"] = typeof(RowDefault),
             ["PhaseInfo"] = typeof(PhaseInfo),
             ["TreeChoice"] = typeof(TreeChoice),
             ["GameMetadata"] = typeof(GameMetadata),

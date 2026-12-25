@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, StaticLocation } from '../../types/api'
+import type { MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, RowDefault, StaticLocation } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
 import { evolutionsCover, rowKey } from './milestoneSaveRules'
 import { INPUT } from './MilestoneSelectSection'
@@ -10,6 +10,16 @@ export function markerLabels(times: PlanTime[], anyTimed: boolean): string[] {
   if (!anyTimed || times.length === 0) return []
   if (times.length === 3) return ['all day']
   return times.map((t) => t.toLowerCase())
+}
+
+export function coveredByText(row: PhasePokemonInfo, defaults: Record<string, RowDefault>): string {
+  const entry = defaults[rowKey(row)]
+  if (!entry) return ''
+  return (row.coveredBy ?? entry.coveredBy)
+    .map((c) => ({ name: defaults[`#${c.speciesId}`].name, upTo: Math.min(c.upTo, row.amount) }))
+    .filter((c) => c.upTo > 0)
+    .map((c) => `${c.name}, up to ${c.upTo}`)
+    .join('; ')
 }
 
 const isTimed = (times: PlanTime[]): boolean => times.length === 1 || times.length === 2
@@ -33,7 +43,7 @@ interface EditorRow {
   remove: () => void
 }
 
-export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedLocation, isReadOnly, staticAt, onAdd }: {
+export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedLocation, isReadOnly, staticAt, defaults, onAdd }: {
   draft: Draft | null
   setDraft: Dispatch<SetStateAction<Draft | null>>
   form: PhaseInfo
@@ -41,6 +51,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
   savedLocation: MilestoneLocation | null
   isReadOnly: boolean
   staticAt: StaticLocation | null
+  defaults: Record<string, RowDefault>
   onAdd: () => void
 }): JSX.Element {
   const updatePokemon = (idx: number, patch: Partial<PhasePokemonInfo>): void => {
@@ -58,6 +69,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
     })
   }
 
+  const covers = evolutionsCover(form, draft)
   const setEvolutionsCover = (on: boolean): void => {
     if (draft) setDraft((d) => d && { ...d, evolutionsCover: on })
     else setForm((prev) => prev && { ...prev, evolutionsCover: on })
@@ -121,7 +133,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
         <input
           type="checkbox"
           data-testid="evolutions-cover"
-          checked={evolutionsCover(form, draft)}
+          checked={covers}
           onChange={(e) => setEvolutionsCover(e.target.checked)}
           disabled={isReadOnly}
           className="accent-indigo-500 disabled:opacity-50"
@@ -142,6 +154,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                   the milestone, and the bot stops for it only when it counts for another row that is short. */}
               <th className="font-normal pb-1 w-16">Amount</th>
               <th className="font-normal pb-1 w-16 text-center">Hide</th>
+              {covers && <th className="font-normal pb-1 w-32">Covered by</th>}
               <th />
             </tr>
           </thead>
@@ -203,6 +216,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                     className="accent-indigo-500 disabled:opacity-50"
                   />
                 </td>
+                {covers && <td className="py-1 pr-2 text-slate-400">{coveredByText(row.pokemon, defaults)}</td>}
                 <td className="py-1">
                   {!isReadOnly && (
                     <button

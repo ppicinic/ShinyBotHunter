@@ -9,6 +9,7 @@ import type {
   PhaseInfo,
   PhaseInfoResponse,
   PhasePokemonInfo,
+  RowDefault,
   SeedRow
 } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
@@ -52,6 +53,7 @@ export function MilestoneEditorTab(): JSX.Element {
   const [metadata, setMetadata] = useState<AdminMetadata | null>(null)
   const [roms, setRoms] = useState<GameRomInfo[]>([])
   const [locations, setLocations] = useState<LocationOption[]>([])
+  const [defaults, setDefaults] = useState<Record<string, RowDefault>>({})
   const [selectedGame, setSelectedGame] = useState<string>('')
   const [selectedPhase, setSelectedPhase] = useState<string>('')
   const [isNewPhase, setIsNewPhase] = useState(false)
@@ -107,7 +109,7 @@ export function MilestoneEditorTab(): JSX.Element {
   const anchor = useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhase, form, openForm, setForm, location, isNewPhase, showFeedback })
   const { setAnchorBot, setAnchorMsg, anchoring } = anchor
 
-  // The game's locations, for "New from game data" and for attaching
+  // The game's locations, for "New from game data" and for attaching, and its rows' defaults, for Covered by
   useEffect(() => {
     if (!apiUrl || !selectedGame) return
     setLocations([])
@@ -118,6 +120,14 @@ export function MilestoneEditorTab(): JSX.Element {
       })
       .then((data: LocationOption[]) => setLocations(data))
       .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the locations', true))
+    setDefaults({})
+    api.getRowDefaults(apiUrl, selectedGame)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Server returned ${r.status} for the evolutions`)
+        return r.json()
+      })
+      .then((data: Record<string, RowDefault>) => setDefaults(data))
+      .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the evolutions', true))
   }, [apiUrl, selectedGame])
 
   // Load phase info when selection changes (and not creating new)
@@ -294,7 +304,7 @@ export function MilestoneEditorTab(): JSX.Element {
         <div>
           <MilestonePokemonSection
             draft={draft} setDraft={setDraft} form={form} setForm={setForm} savedLocation={savedLocation} isReadOnly={isReadOnly}
-            staticAt={staticAt} onAdd={addPokemon}
+            staticAt={staticAt} defaults={defaults} onAdd={addPokemon}
           />
 
           <MilestoneAnchorSection
