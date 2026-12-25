@@ -77,8 +77,8 @@ namespace ShinyBotHunter.Milestones
         {
             var tree = EvolutionTree.GetEvolutionTree(LegalityService.ContextFor(game));
             var looksOnly = gender != AnyGender && TwoLooks(game, species, metadata);
-            var filled = Fills(tree, (ushort)species).Where(f => CanBe(f, gender) && (!looksOnly || TwoLooks(game, f, metadata))).ToList();
-            var caps = tree.Forward.GetForward((ushort)species, 0).ToArray().Select(e => new CoverCap(e.Species, filled.Intersect(Fills(tree, e.Species)).Count()));
+            var filled = Fills(game, species).Where(f => CanBe(f, gender) && (!looksOnly || TwoLooks(game, f, metadata))).ToList();
+            var caps = tree.Forward.GetForward((ushort)species, 0).ToArray().Select(e => new CoverCap(e.Species, filled.Intersect(Fills(game, e.Species)).Count()));
             return (filled.Count, caps.ToList());
         }
 
@@ -126,7 +126,7 @@ namespace ShinyBotHunter.Milestones
         internal static bool TwoLooks(GameFlavor game, int species, PokemonMetadataService metadata)
             => game != GameFlavor.RS && metadata.GetPokemonMetadata(species).HasFemaleForm;
 
-        private static GameFlavor Flavor(RomVersion version) => version switch
+        internal static GameFlavor Flavor(RomVersion version) => version switch
         {
             RomVersion.HeartGold or RomVersion.SoulSilver => GameFlavor.HGSS,
             RomVersion.Ruby or RomVersion.Sapphire => GameFlavor.RS,
@@ -134,8 +134,9 @@ namespace ShinyBotHunter.Milestones
             _ => GameFlavor.DP
         };
 
-        private static List<ushort> Fills(EvolutionTree tree, ushort species)
-            => [species, .. tree.Forward.GetEvolutions(species, 0).Select(e => e.Species).Where(s => s != Shedinja)];
+        internal static List<int> Fills(GameFlavor game, int species)
+            => [species, .. EvolutionTree.GetEvolutionTree(LegalityService.ContextFor(game)).Forward.GetEvolutions((ushort)species, 0)
+                .Select(e => (int)e.Species).Where(s => s != Shedinja)];
 
         private static IEnumerable<int> SlotSpecies(IReadOnlyList<Milestone> milestones)
             => milestones.SelectMany(m => m.Slots).Select(s => s.Species).Distinct();
