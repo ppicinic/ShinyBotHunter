@@ -1,7 +1,7 @@
 # Milestone Amounts: Evolution Lines, Gender Rows and Resync
 
-Status: Draft, written with the owner on 2026-12-24. His answers of that day are written in and no question is open. No code until his go-ahead, and not before Phase 7 of the agent readiness plan is on `main`
-Last updated: 2026-12-24
+Status: In progress on `feature/milestone-evolution-coverage`: Parts 1 to 3. Written with the owner on 2026-12-24; his go-ahead 2026-12-25, relayed by the plan session. Part 4 is later and is not planned here
+Last updated: 2026-12-25
 Related: [Milestone builder rework](milestone-builder-rework.md), [Hide and autofill in the editor](milestone-editor-hide-and-autofill.md), [Count queries](count-queries.md), [Mock](milestone-evolution-coverage-mock.html)
 
 ## Summary
@@ -139,3 +139,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-24: first draft, from the owner's messages of that day and the three mocks.
 - 2026-12-24: the owner's answers to the five open questions written in; the two directions of the rule stated apart.
 - 2026-12-24: the owner confirmed the branch rule; no open questions.
+- 2026-12-25: the go-ahead; Parts 1 to 3 started.
