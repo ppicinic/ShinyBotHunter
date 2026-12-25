@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -7,6 +8,7 @@ using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
@@ -194,7 +196,7 @@ namespace ShinyBotHunter.Tests
                 Script(Printing, 0), Script(Printing, 2), Script(Printing), Script(MenuChoice), Script(Printing, 0), Script(Printing, 2), Script(Printing), Free);
 
             List<string> presses = [];
-            await HgssNavigatorEvent.PressThroughScriptAsync(Recording(reader, presses), Table, "the script", Long, NullLogger.Instance, CancellationToken.None,
+            await HgssFieldScript.PressThroughScriptAsync(Recording(reader, presses), Table, "the script", Long, NullLogger.Instance, CancellationToken.None,
                 pressA: HoldA, pressB: HoldB);
 
             Assert.Equal([HoldA, Yes, HoldB], presses);
@@ -578,6 +580,14 @@ namespace ShinyBotHunter.Tests
             };
 
             public int Count(string call) => Calls.Count(c => c.Call == call);
+
+            public List<string> Told { get; } = [];
+
+            public Task Tell(string sentence)
+            {
+                Told.Add(sentence);
+                return Task.CompletedTask;
+            }
         }
 
         private static StaticEncounterConfig Config() => StaticEncounterConfig.Load(StaticEncounterConfig.DefaultPath);
@@ -612,7 +622,7 @@ namespace ShinyBotHunter.Tests
         {
             boundaries ??= new Boundaries(NotShinyPid, NotOneArceus);
             return HgssStaticEncounterEvent.HuntAsync(state, bot, config, cutsceneStale ?? TimeSpan.FromSeconds(200), DialgaLocation, config.Find(483), anchorWalk, WalkMacro,
-                boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"), NullLogger.Instance,
+                boundaries.Checks, boundaries.ReadParty, boundaries.Record("addEncounter"), boundaries.Record("alert"), boundaries.Record("addCaught"), boundaries.Tell, NullLogger.Instance,
                 CancellationToken.None);
         }
 
@@ -751,13 +761,15 @@ namespace ShinyBotHunter.Tests
             List<string> presses = [];
             FakeBot bot = HuntingBot(presses, new PressedReader([Free], [Free]), partyCount: 2, at: (14, 13, Direction.Left));
             GameState state = Running();
+            Boundaries boundaries = new(NotShinyPid, NotOneArceus);
 
-            string? stop = await HuntAsync(state, bot, Config(), anchorWalk: AnchorWalk);
+            string? stop = await HuntAsync(state, bot, Config(), boundaries, anchorWalk: AnchorWalk);
 
             Assert.Equal($"The walk to Sinjoh Ruins - Dialga's anchor ended on map 522, tile (14, 13), the walk {AnchorWalk}; " +
                 "the anchor is map 522, tile (16, 14).", stop);
             Assert.Equal(EventState.None, state.State.Peek());
             Assert.Equal([AnchorWalk], presses);
+            Assert.Empty(boundaries.Told);
         }
 
         [Fact]
@@ -966,6 +978,7 @@ namespace ShinyBotHunter.Tests
             Assert.Same(alerted, boundaries.Calls.Single(c => c.Call == "addCaught").Mon);
             Assert.Equal(EventState.Complete, state.State.Peek());
             Assert.Null(state.TargetPokemon);
+            Assert.Empty(boundaries.Told);
         }
 
         [Fact]
@@ -985,6 +998,9 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, boundaries.Count("addCaught"));
             Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
             Assert.Contains("clear", bot.Macros);
+            string told = Assert.Single(boundaries.Told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. Waited for the start menu after B from the party list", told);
+            Assert.Contains("Resume", told);
         }
 
         // A shiny before its save, or after a park as Resume leaves it: the shiny kept and the top swapped to Running.
@@ -1005,7 +1021,7 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), boundaries.Tell,
                 Stale, Stale, NullLogger.Instance);
 
             Assert.Equal($"Waited for the save counter to rise to 23 after the second A; the game state stayed {StartMenuAt(7)}, " +
@@ -1016,6 +1032,10 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, boundaries.Count("addCaught"));
             Assert.DoesNotContain(Macro("SoftResetHeld"), presses);
             Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            string told = Assert.Single(boundaries.Told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. ", told);
+            Assert.Contains(stop!, told);
+            Assert.Contains("Resume", told);
         }
 
         [Fact]
@@ -1025,13 +1045,17 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), boundaries.Tell,
                 Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
             Assert.Equal(0, boundaries.Count("addCaught"));
+            string told = Assert.Single(boundaries.Told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. ", told);
+            Assert.Contains(stop!, told);
+            Assert.Contains("Resume", told);
         }
 
         [Fact]
@@ -1050,6 +1074,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(ShinyPid, boundaries.Calls[0].Mon!.PID);
             Assert.Equal(EventState.Complete, state.State.Peek());
             Assert.Null(state.TargetPokemon);
+            Assert.Empty(boundaries.Told);
         }
 
         [Fact]
@@ -1060,7 +1085,7 @@ namespace ShinyBotHunter.Tests
             Boundaries boundaries = new(ShinyPid);
             GameState state = Parked();
 
-            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"),
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), boundaries.Tell,
                 Stale, Stale, NullLogger.Instance);
 
             Assert.StartsWith("Waited for a free field to save from; the game state stayed", stop);
@@ -1068,6 +1093,28 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(boundaries.Calls);
             Assert.Equal(EventState.Waiting, state.State.Peek());
             Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            string told = Assert.Single(boundaries.Told);
+            Assert.StartsWith("fake.nds: the hunt stopped before the shiny was saved. ", told);
+            Assert.Contains(stop!, told);
+            Assert.Contains("Resume", told);
+        }
+
+        [Fact]
+        public async Task AParkWhoseNoticeCannotBeSentStillParks()
+        {
+            FakeBot bot = new(Task.CompletedTask) { ChainBlocks = _ => throw FakeBot.HttpClientTimeoutAfterRetries(), State = new ScriptedReader(Free) };
+            Boundaries boundaries = new(ShinyPid);
+            GameState state = Parked();
+            ChannelClosedException closed = new();
+            RecordingLogger<HgssStaticEncounterEvent> logger = new();
+
+            string? stop = await HgssStaticEncounterEvent.SaveShinyAsync(state, bot, Table, DialgaLocation, boundaries.Record("addCaught"), _ => throw closed,
+                Stale, Stale, logger);
+
+            Assert.StartsWith("The emulator did not answer during the save (TaskCanceledException:", stop);
+            Assert.Equal(EventState.Waiting, state.State.Peek());
+            Assert.Equal(ShinyPid, state.TargetPokemon!.PokemonData.PID);
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning && e.Exception == closed);
         }
     }
 }

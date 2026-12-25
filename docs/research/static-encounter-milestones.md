@@ -223,6 +223,42 @@ The same `R974-HG` copy on the same ports, 20 launches in a row. Each launch did
 
 All 20 launches answered on both ports (first answer 2,427 to 2,520 ms), reached the free field and read save counter 19, the staged save's. Every flush answered `flushed`, and the SaveRAM stayed 524,288 bytes. The exit was a kill, not the launcher's `CloseMainWindow`: a graceful close rewrites `config.ini` (its recent-ROM list), which these readings may not touch. So EmuHawk's own exit-time SaveRAM write is not covered.
 
+### 8. A new save posted on the intro gate (#1229, 2026-12-20)
+
+The readings #1229's plan asked for. Method as reading 7: EmuHawk started directly with ApiHawk, no backend, one EmuHawk at a time, every sample one cmd 0x05 chain read (one per frame), no memory written. Copies `research-HG-new.nds` (from `HG-Route32.nds`, header `POKEMON HG` / `IPKE`) and `research-SS-new.nds` (from the SoulSilver ROM, `POKEMON SS` / `IPGE`), each booted with no SaveRAM file; the runtime game code read back `IPKE` and `IPGE`. EmuHawk ran on a copy of `config.ini` passed with `--config` (only its NDS SaveRAM path made absolute); the owner's file was not touched. "LaunchAsync returns" is timed as the code times it: the main window found as `BizHawkApiHawkLauncher` finds it, then 5 s. Counts are `gSystem.vblankCounter`, as in reading 7. Boots: 5 on HeartGold and 3 on SoulSilver posted on the gate, 1 HeartGold control posted before it. Scripts and logs: session scratchpad `p7r\`, not committed.
+
+#### 8a. N1: the intro gate on a boot with no save
+
+| | HeartGold (`IPKE`), 5 boots | SoulSilver (`IPGE`), 3 boots |
+|---|---|---|
+| The gate (reading 7a's two hops) first reads true at count | 223, 5 of 5 | 223, 3 of 3 |
+| ... after LaunchAsync returns | 1,986 to 2,052 ms | 1,986 to 2,053 ms |
+| Samples before it, none of them true | 119 to 123 | 119 to 123 |
+| `exec` on every sample before it | `0x021E6C09` (the intro), `skipAllowed` 0 | the same |
+| `[0x021D4158]` (the field) before it | 0 on every sample | the same |
+| The macro's first A taken (`introSkipped`, `data + 0x08`, set) at count | 225 (4), 227 (1) | 225 (2), 227 (1) |
+
+So on a boot with no save the gate is the same as on a boot with one (reading 7a): it reads true about 2.0 s after LaunchAsync returns, far inside `IntroDeadline` (35 s), never earlier and never under another `exec`, and an A posted after the first true read is taken.
+
+#### 8b. N2: `CreateNewSave` posted on the gate's first true read
+
+`CreateNewSave` (231 steps, from the YAML files as `MacroRegistry` joins them) was posted right after the polled chain read that first returned the gate true, as `WaitForIntroAsync` then `PressThenAsync` will. Every frame from the post until 10 s after the macro's reply read the snapshot's screen (the reader's classification, ported), the save counter `[[0x021D4158] + 0x0C] + 0x23010`, the last good sector `+ 0x2330A`, the map and the tile.
+
+| | HeartGold (`IPKE`), 5 boots | SoulSilver (`IPGE`), 3 boots |
+|---|---|---|
+| Macro reply after the post | 213,595 to 213,701 ms | 213,595 to 213,921 ms |
+| Save counter 0 → 1 | 19.80 to 19.82 s before the reply | 19.80 to 19.99 s before |
+| Last good sector 0 → 1 (the write's end) | 4.04 to 4.06 s before the reply | 4.04 to 4.06 s before |
+| Free field, counter 1, sector 1 all hold from | 10 to 30 ms before the reply (the macro's final B closes the menu) | 13 to 29 ms before |
+| At the reply and 10 s later | free field, counter 1, sector 1, 5 of 5 | the same, 3 of 3 |
+| End map, tile, facing | map 61, (8, 5), facing 0 (up), 5 of 5 | the same, 3 of 3 |
+| State changes in the 10 s after the reply | none | none |
+
+- **A post on the gate saves.** The macro's later waits, tuned with the first A on the intro's second scene (reading 7c), still land when the first A skips the first scene: 8 of 8 boots ended on a saved new game, on the same tile. The write took 15.76 s from the counter's rise (15.95 s once on SoulSilver), as in reading 7c.
+- **When all three hold.** They already hold when the reply comes, every boot. A check after the reply passes on its first read; nothing in the 10 s after it changed.
+- **The control** (HeartGold, 1 boot): posted the moment LaunchAsync returned, at count 107, before the gate. The first A was dropped (`introSkipped` set only at count 231, by the macro's second A). From 14.6 s after the post to the end the state never changed: the main overlay manager's `exec` `0x021E5995` (one of the new game's intro screens: in the good boots the order is the main menu `0x022289D5`, then `0x021E5919`, then `0x021E5995`, then the field), `[0x021D4158]` 0, so the snapshot reads `Transitioning` and the save chain stops at its first hop (status 1, a null pointer) for both the counter and the sector. Nothing was saved. So the check cannot pass on this drift, and the unchanged snapshot lets a stale bound end the wait.
+- The new save's tile, map 61 (8, 5) facing up, is where #1230's starter readings start (`press-readings.md`, "The HGSS starter hunt").
+
 ## Not established
 
 1. The save's first A has a gate only through the save app's block, whose pointer chain was seen in one session (reading 3).

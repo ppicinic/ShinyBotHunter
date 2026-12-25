@@ -9,8 +9,6 @@ namespace ShinyBotHunter.Games.Hgss
         // Walks to the NPC, clears the dialogue to holding the egg, and ends standing on the pacing corridor.
         public string ReceiveEggMacro { get; set; } = "ReceiveTogepiEgg";
 
-        public string SaveMacro { get; set; } = "SaveGame";
-
         // Randomized: a soft reset lands on the title screen at the same frame every time, so fixed waits would advance
         // the RNG the same each attempt; the W.R[min,max] waits start each attempt from a different seed.
         public string ContinueMacro { get; set; } = "ContinueGameWithRandom";
@@ -32,20 +30,7 @@ namespace ShinyBotHunter.Games.Hgss
         public int HatchLow { get; set; }
         public int HatchHigh { get; set; }
 
-        // The walk macro reports done a frame or two before the step animation ends and input is accepted again;
-        // starting the receive macro on that frame drops its first press.
-        public int StartPositionSettleMs { get; set; } = 1000;
-
         public int EggWaitTimeoutMs { get; set; } = 60000;
-
-        // Time for the console to come back up after a soft reset, before the continue macro.
-        public int SoftResetDelayMs { get; set; } = 15000;
-
-        // Time for the save to finish loading after the continue macro.
-        public int PostContinueDelayMs { get; set; } = 4000;
-
-        // Safety margin after a save so the flush lands before anything else happens.
-        public int PostSaveDelayMs { get; set; } = 10000;
 
         public static EggHuntConfig Load(string path)
         {

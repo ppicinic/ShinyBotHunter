@@ -164,7 +164,7 @@ function openCardWindow({ name, kind, title, query }: OpenCardWindowOptions): vo
   })
 
   win.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    void shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
@@ -193,9 +193,9 @@ function openCardWindow({ name, kind, title, query }: OpenCardWindowOptions): vo
 
   const qs = new URLSearchParams(query).toString()
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?${qs}`)
+    void win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?${qs}`)
   } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'), { query })
+    void win.loadFile(join(__dirname, '../renderer/index.html'), { query })
   }
 }
 

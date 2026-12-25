@@ -4,16 +4,19 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
 import {
-  backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, psql, readU16, readU32,
-  recordStaged, repoDir, rest, runDir, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder
+  backendLines, backendLog, discordGet, dolphinRunning, dropStaged, emuHawkRunning, killDolphin, killEmuHawk, killTree, mongo, ownEmulators, psql, readU16,
+  readU32, recordStaged, repoDir, rest, runDir, sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startBackend, startEmulatorRecorder, step, stopBackend,
+  stopRecorder, waitForLine
 } from './driver'
 import { craftSeed, firstBlockSeed, GSAVEBLOCK2, liveBlock, partyCount, partySlot, sections, cheatFile, type Frozen } from './jirachi-seed'
+import { config } from './milestones'
 
 const ROM = 'Pokemon - Sapphire Version (USA, Europe) (Rev 2)'
 const RESULT_ROM = `${ROM}-WISHMKR`
 const BIZHAWK = 'C:\\BizHawk-2.11'
 const SAVERAM = path.join(BIZHAWK, 'GBA', 'SaveRAM')
 const HUNT_SAVE = path.join(SAVERAM, `${ROM}.SaveRAM`)
+const HUNT_SAVE_BAK = HUNT_SAVE + '.bak'
 const BACKUP = HUNT_SAVE + '.wishmaker.bak'
 const RESULT_SAVE = path.join(SAVERAM, `${RESULT_ROM}.SaveRAM`)
 const RESULT_SAVE_BAK = RESULT_SAVE + '.bak'
@@ -30,7 +33,7 @@ const MINUTE = 60 * 1000
 const crashed = (): string[] => backendLines(/\[BotService\] Event '.*' crashed/)
 const hex8 = (pid: number): string => (pid >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
-const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${RESULT_ROM}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PID, 16)}') }`
+const caughtFilter = `{ Phase: '${PHASE}', GameFileName: '${ROM}', 'Pokemon.PID': NumberLong('${parseInt(SHINY_PID, 16)}') }`
 
 /** The frozen fields as they are in RAM now. */
 async function readFields(): Promise<Frozen> {
@@ -62,6 +65,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
   expect(dolphinRunning(), 'a Dolphin is already running; close it first').toBe(false)
   expect(fs.existsSync(PRISTINE), `missing ${PRISTINE}`).toBe(true)
   const { pg, channel } = settings()
+  const absentBefore = [path.join(config().romDir, `${RESULT_ROM}.gba`), HUNT_SAVE_BAK].filter((f) => !fs.existsSync(f))
   try {
     // 1. Stale artefacts of an earlier run.
     for (const stale of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, CHEAT]) {
@@ -100,28 +104,22 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(Object.keys(JSON.parse(startBody)), 'the event is not at position 0').toEqual(['0'])
     step(`event started at ${runStart}`)
 
-    // 5. Once the save is loaded (trainer "Phil", TID 39541 at gSaveBlock2), the fields read the crafted values
-    //    twice, 1.5 s apart. Play time only runs after CONTINUE, so this shows the crafted values are in RAM, not
-    //    that the cheat holds them; the proof is the ECDD seed of step 6, logged after field play and two saves.
-    const loadDeadline = Date.now() + 3 * MINUTE
-    let loaded = false
-    while (!loaded) {
-      expect(crashed(), 'the event crashed; see backend.log').toEqual([])
-      if (Date.now() > loadDeadline) throw new Error('gSaveBlock2 did not read "Phil" / 39541 within 3 min')
-      try {
-        loaded = (await readU32(GSAVEBLOCK2)) === 0xe0dddcca && (await readU16(GSAVEBLOCK2 + 0x0a)) === 39541
-      } catch {
-        // EmuHawk is still coming up.
-      }
-      if (!loaded) await sleep(1000)
-    }
-    step(`gSaveBlock2 at ${GSAVEBLOCK2.toString(16)} verified: name Phil, TID 39541`)
+    // 5. The cheat, armed in the first save's start menu: the hotkey's Shift is the GBA's Select, which opens a message
+    //    in the free field and, by the decompilation, does nothing in the start menu and the save dialog.
+    await waitForLine(/\[StartMenu\] START, \d+ ms: confirmed by the start menu taking keys/, 1, 3 * MINUTE,
+      { failOn: () => expect(crashed(), 'the event crashed; see backend.log').toEqual([]) })
+    const before = await readFields()
+    step(`fields before the hotkey ${show(before)}`)
+    expect(before, 'the fields still read the crafted values before the hotkey: the cheat loaded armed, or play time is not running').not.toEqual(crafted.fields)
+    const hotkey = sendCheatHotkey()
+    expect(hotkey.sent, `EmuHawk was not the foreground window when the arming hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
     const first = await readFields()
     await settle(1500, 'measurement: the interval between two reads')
     const second = await readFields()
-    step(`frozen fields read ${show(first)} then ${show(second)}`)
-    expect(first, 'the cheat is not active at load').toEqual(crafted.fields)
-    expect(second, 'the cheat is not holding the fields').toEqual(crafted.fields)
+    const seen = `before the hotkey ${show(before)}, after it ${show(first)} then ${show(second)}, crafted ${show(crafted.fields)}`
+    step(`frozen fields: ${seen}`)
+    expect(first, `the cheat is not armed: ${seen}`).toEqual(crafted.fields)
+    expect(second, `the cheat is not holding the fields: ${seen}`).toEqual(crafted.fields)
 
     // 6. Hold point: the first cycle's seed. Anything but ECDD stops here; the finally tears down, no second cycle.
     let lastRead: Frozen | null = second
@@ -195,7 +193,7 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
     expect(firstBlockSeed(hunt), 'the hunt save first block is not ECDD after the bot saves').toBe(SEED)
 
     // 12. Mongo: one new CaughtPokemon for the shiny. The backend queues the insert behind its cache load, so poll.
-    const findCaught = (): any => mongo(`(() => {
+    const findCaught = () => mongo(`(() => {
       const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
       return { count: d.length, last: d.at(-1)?.Pokemon }
     })()`)
@@ -250,11 +248,19 @@ test('RS Wishmaker Jirachi shiny: a crafted ECDD save and a QA cheat give a real
       dropStaged(...cheatLine)
       step(`cheat removed: ${CHEAT}`)
     }
+    await expect.poll(() => [...ownEmulators('EmuHawk.exe').own, ...ownEmulators('Dolphin.exe').own].map((e) => e.pid), {
+      message: `this run's emulators are still running: ${HUNT_SAVE} is not restored to qa-jirachi, and left where present: ${[BACKUP, RESULT_SAVE, RESULT_SAVE_BAK, ...absentBefore].join(', ')}`,
+      timeout: 60_000
+    }).toEqual([])
     for (const file of [HUNT_SAVE, BACKUP, RESULT_SAVE, RESULT_SAVE_BAK]) {
       if (fs.existsSync(file)) fs.copyFileSync(file, path.join(runDir, path.basename(file)))
     }
     for (const file of [BACKUP, RESULT_SAVE, RESULT_SAVE_BAK]) {
       if (fs.existsSync(file)) fs.rmSync(file)
+    }
+    for (const file of absentBefore.filter((f) => fs.existsSync(f))) {
+      fs.rmSync(file)
+      step(`removed ${file}, not there before the run`)
     }
     fs.copyFileSync(PRISTINE, HUNT_SAVE)
     step(`hunt save restored: sha256 ${sha256(HUNT_SAVE)}, pristine sha256 ${sha256(PRISTINE)}`)

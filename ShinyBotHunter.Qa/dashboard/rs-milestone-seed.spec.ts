@@ -61,16 +61,17 @@ test('rs-milestone-seed: no Female forms on RS, Route 102 for both versions and 
 
     await expect(admin.locator('table:has(th:text-is("Version")) th:text-is("Hide")'), '"the table has one Hide column"').toHaveCount(1)
 
-    // Route 102: seven rows for both versions (five shared, Seedot and Lotad marked), six for each version.
+    // Route 102: seven rows for both versions (five shared, Seedot and Lotad marked); six for each, so a version is waited for by its names.
     const both = await rowsShown(7, '"Both versions gives 7 rows"')
     step(`Route 102, both versions: ${JSON.stringify(both)}`)
     expect(both.map((r) => r.name).sort(), 'Route 102\'s species').toEqual([...SHARED, 'Seedot', 'Lotad'].sort())
     for (const r of both) expect(r.version, `the version mark of ${r.name}`).toBe(VERSION[r.name] ?? 'both')
     await shotAll('01-route102-both', pages)
-    for (const [version, other] of [['Ruby', 'Lotad'], ['Sapphire', 'Seedot']]) {
+    for (const [own, version] of Object.entries(VERSION)) {
       await admin.getByRole('button', { name: `${version} only`, exact: true }).click()
-      const only = await rowsShown(6, `"${version} only gives 6"`)
-      expect(only.map((r) => r.name), `${version} only: no ${other}`).not.toContain(other)
+      await expect.poll(async () => (await editorRows(admin)).map((r) => r.name).sort(), { message: `"${version} only gives 6: the shared five and ${own}"`, timeout: 30_000 })
+        .toEqual([...SHARED, own].sort())
+      await rowsShown(6, `"${version} only gives 6"`)
     }
     await admin.getByRole('button', { name: 'Both versions', exact: true }).click()
     await rowsShown(7, 'back to both versions')

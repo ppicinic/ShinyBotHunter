@@ -1,15 +1,15 @@
 ﻿using Microsoft.Extensions.Options;
-using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
-using System.Threading.Channels;
 
 namespace ShinyBotHunter.BotEvents.StarterHunt
 {
+    public sealed class StarterOnScreenException(string message, Exception inner) : InvalidOperationException(message, inner);
+
     // A shiny parks the hunt and hands the emulator back for the battle to be played by hand; Resume saves and ends it.
     public class StarterHuntEvent : AbstractBotEvent<PokemonData?>
     {
@@ -26,7 +26,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
         private readonly PokemonStateReader reader;
         private readonly PokemonPersistenceService persistence;
         private readonly LegalityService legality;
-        private readonly ShinyAlertService alerts;
         private readonly IStarterHuntSteps steps;
         private readonly StarterSaveFiles saveFiles;
         private readonly ushort expectedSpecies;
@@ -46,7 +45,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
             this.reader = provider.GetRequiredService<PokemonStateReader>();
             this.persistence = provider.GetRequiredService<PokemonPersistenceService>();
             this.legality = provider.GetRequiredService<LegalityService>();
-            this.alerts = provider.GetRequiredService<ShinyAlertService>();
             this.logger = provider.GetRequiredService<ILogger<StarterHuntEvent>>();
             var settings = provider.GetRequiredService<IOptions<ApplicationSettings>>().Value;
 
@@ -73,10 +71,24 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                PokemonData starter = await AttemptAsync(state.Milestone, cancellationToken);
-
-                if (await ReportResetAsync(starter, entry, lastVerdict, alerts.NotifyStopAsync, logger))
+                PokemonData starter;
+                try
                 {
+                    starter = await AttemptAsync(state.Milestone, cancellationToken);
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new StarterOnScreenException(
+                        $"{context.GameName} stopped and its window is left open: the starter on screen may be a shiny. " +
+                        "If it is, play the battle and save by hand; then close the window.", ex);
+                }
+
+                if (ResetLine(starter, entry, lastVerdict) is { } line)
+                {
+                    if (line.Length > 0)
+                    {
+                        logger.LogInformation("{Line}", line);
+                    }
                     await steps.SoftResetAsync(cancellationToken);
                     continue;
                 }
@@ -110,10 +122,11 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             // Gender comes from the same PID as shininess, so a hunt that needs a female (only a female passes the
             // species on without a Ditto, and RS has none) folds it into the keep condition.
-            if (IsNotFemaleDiscard(starter, entry))
+            if (entry.RequireFemale && starter.Gender != 2)
             {
                 // A deliberate discard of a real shiny, said as loudly as possible; the encounter row already has it.
-                return $"[StarterHunt] {NotFemaleSentence(starter, entry)}";
+                return $"[StarterHunt] !!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
+                    "not female and RequireFemale is set. Resetting past it, as configured.";
             }
 
             // An illegal shiny is not kept: a catch no real game could produce corrupts the data the hunt collects, so
@@ -125,39 +138,6 @@ namespace ShinyBotHunter.BotEvents.StarterHunt
 
             return null;
         }
-
-        internal static async Task<bool> ReportResetAsync(PokemonData starter, StarterHuntEntry entry, LegalityResult? verdict, Func<string, Task> tell, ILogger logger)
-        {
-            if (ResetLine(starter, entry, verdict) is not { } line)
-            {
-                return false;
-            }
-            if (line.Length > 0)
-            {
-                logger.LogInformation("{Line}", line);
-            }
-
-            // An illegal shiny never reaches Discord, whichever line it was logged under.
-            if (IsNotFemaleDiscard(starter, entry) && (verdict is null || verdict.IsLegal))
-            {
-                try
-                {
-                    await tell(NotFemaleSentence(starter, entry));
-                }
-                catch (ChannelClosedException ex)
-                {
-                    logger.LogWarning(ex, "[StarterHunt] The not-female message was not sent; resetting anyway.");
-                }
-            }
-            return true;
-        }
-
-        private static bool IsNotFemaleDiscard(PokemonData starter, StarterHuntEntry entry) =>
-            starter.IsShiny && entry.RequireFemale && starter.Gender != 2;
-
-        private static string NotFemaleSentence(PokemonData starter, StarterHuntEntry entry) =>
-            $"!!! {entry.RecordingName}: SHINY {starter.Name} PID {starter.PID:X8} is " +
-            "not female and RequireFemale is set. Resetting past it, as configured.";
 
         // Returns the Pokemon or throws: a reset that never learned what it was could be over a shiny.
         private async Task<PokemonData> AttemptAsync(string milestone, CancellationToken cancellationToken)

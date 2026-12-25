@@ -60,21 +60,16 @@ namespace ShinyBotHunter.Games
                 // Logged, not rethrown: the launcher below must still close EmuHawk.
                 logger.LogWarning(ex, "[Bot] Final save flush failed for {Handle}, disposing anyway: ", GameFileName);
             }
-            try
-            {
-                await memoryClient.DisposeAsync();
-            }
-            catch { }
-            try
-            {
-                await commandClient.DisposeAsync();
-            }
-            catch { }
+            await memoryClient.DisposeAsync();
+            await commandClient.DisposeAsync();
             try
             {
                 await launcher.DisposeAsync();
             }
-            catch { }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "[Bot] Closing the emulator for {Handle} failed: ", GameFileName);
+            }
         }
 
         public string GameFileName => this.launcher.GameFileName;

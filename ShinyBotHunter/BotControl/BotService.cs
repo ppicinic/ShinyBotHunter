@@ -6,6 +6,7 @@ using ShinyBotHunter.BotEvents.StarterHunt;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Discord;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
@@ -36,7 +37,7 @@ namespace ShinyBotHunter.BotControl
             this.romInfoService = romInfoService;
             // Display slots and ports are one pool for all consoles: the ceiling is the sum of the per-console budgets.
             slots = new EmulatorSlotRegistry(appSettings.Value.TotalMaxEmulators);
-            runner = new BotEventRunner(slots, RefreshDashboardState, runnerLogger);
+            runner = new BotEventRunner(slots, RefreshDashboardState, s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), runnerLogger);
             this.botFactory = botFactory;
             this.provider = provider;
             this.hubContext = hubContext;
@@ -264,17 +265,17 @@ namespace ShinyBotHunter.BotControl
 
         private async Task<Dictionary<int, EmulatorState>> ResumeAsync(NewEventArguments args, int pos)
         {
-            if (slots.Entries[pos].Event is MultiStarterHuntEvent multiHunt)
+            if (slots.Entries[pos].Event is { } multiHunt and (MultiStarterHuntEvent or MultiShinyHunterEvent))
             {
                 // Resume is a call into the running hunt, not a restart. Awaited under the gate, so a second Resume
                 // click settles the next parked shiny rather than the same one, and a fault fails this request.
                 var resumeState = new GameState { Profile = slots.Entries[pos].GameState!.Profile, RefreshDashboard = RefreshDashboardState, Target = new ShinyTarget() };
                 resumeState.State.Push(EventState.Resume);
-                await multiHunt.ExecuteWithResultAsync(resumeState, CancellationToken.None);
+                await multiHunt.ExecuteAsync(resumeState, CancellationToken.None);
                 Dictionary<int, EmulatorState> state = GetBotDashboardState();
                 // The teardown removes the entry only once it takes the gate this request holds; an answer carrying the
                 // entry can land after the teardown's push and leave a card for a hunt that is gone.
-                if (multiHunt.QueueFinished) state.Remove(pos);
+                if (multiHunt is MultiStarterHuntEvent { QueueFinished: true }) state.Remove(pos);
                 await hubContext.Clients.All.ReceiveDashboardState(state);
                 return state;
             }
@@ -447,7 +448,7 @@ namespace ShinyBotHunter.BotControl
             Task? eventTask = botEvent.EventTask;
             IBot? bot = botEvent.Bot;
             if(gameState is not null && gameState.State.TryPeek(out var top) && top == EventState.Waiting
-                && (eventTask is null || botEvent.Event is MultiStarterHuntEvent))
+                && (eventTask is null || botEvent.Event is MultiStarterHuntEvent or MultiShinyHunterEvent))
             {
                 return [EventRegistry.Get("Resume").Options];
             }

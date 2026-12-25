@@ -15,7 +15,7 @@ import {
 const HANDLE = 'HG-Seed'
 const MILESTONE = 'QA Dialga'
 const SLUGMA = "Slugma (Primo's egg)"
-// MilestoneEditorTab.staticAnchorLine, with each location's Anchor and Facing from Data/HGSS/static-encounters.json.
+// MilestoneAnchorSection.staticAnchorLine, with each location's Anchor and Facing from Data/HGSS/static-encounters.json.
 const STAGE_ANCHOR = 'Anchor: map 522 (16, 14), facing up, from the game data'
 const PRIMO_ANCHOR = 'Anchor: map 158 (12, 12), facing up, from the game data'
 // The Static section of GET milestones/HGSS/locations, in its order: PhaseMetadataController.GetLocations sorts a kind by

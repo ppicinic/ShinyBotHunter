@@ -189,7 +189,7 @@ test('Static Encounter Slugma (Primo\'s egg) shiny: one save at Primo, the egg\'
     expect(Date.parse(sentAt), 'the Slugma alert is older than the Run').toBeGreaterThan(Date.parse(runStart))
 
     // 9. Mongo: one new CaughtPokemon for the copy, the shiny. The insert is queued, so poll.
-    const findCaught = (): any => mongo(`(() => {
+    const findCaught = () => mongo(`(() => {
       const d = db.CaughtPokemon.find(${caughtFilter}).toArray()
       return { count: d.length, last: d.at(-1)?.Pokemon }
     })()`)

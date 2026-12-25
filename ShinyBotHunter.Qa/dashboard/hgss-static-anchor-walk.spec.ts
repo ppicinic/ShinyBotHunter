@@ -24,7 +24,7 @@ const ANCHOR: Tile = { map: 522, x: 16, y: 14, facing: 'up' }
 // Reading 5's start (docs/research/static-encounter-milestones.md): one step up onto (16, 13), on Giratina's walk, then
 // two left onto (14, 13).
 const OFF_ANCHOR: Tile = { map: 522, x: 14, y: 13, facing: 'left' }
-// A pathfinder walk: M.<direction>.<coordinate>.<address> segments (PathfindingService.FormatMove). The exact walk is
+// A pathfinder walk: M.<direction>.<coordinate>.<address> segments (MacroWriter.FormatMove). The exact walk is
 // logged, not pinned: reading 5's came from the navigator, not Pathfind.
 const WALK_MACRO = /^M\.\w+\.\d+\.\d+(;M\.\w+\.\d+\.\d+)*$/
 

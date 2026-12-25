@@ -58,7 +58,7 @@ export function planBody(form: PlanForm, game: GameFlavor, steps: EventArgumentO
   const args = (s: StepForm): StepArguments => {
     const body = stepArguments(schemaOf(steps, s.action), s.params)
     const fill = fillOf(s.action, s.params['PhaseName'], milestones)
-    if (!fill || body.encounterType !== fill.EncounterType || String(body.xRange ?? 0) !== fill.xRange || String(body.yRange ?? 0) !== fill.yRange) return body
+    if (!fill || body.encounterType !== fill.EncounterType || String((body.xRange as number | undefined) ?? 0) !== fill.xRange || String((body.yRange as number | undefined) ?? 0) !== fill.yRange) return body
     const unedited = { ...body }
     delete unedited.encounterType
     delete unedited.xRange
@@ -341,13 +341,13 @@ export function PlanEditorTab(): JSX.Element {
           className={`flex-1 placeholder-slate-500 ${SELECT}`}
         />
         {editing !== null && name !== '' && name !== editing && (
-          <button type="button" data-testid="plan-rename" onClick={() => rename(editing)} disabled={busy} className={BUTTON}>Rename</button>
+          <button type="button" data-testid="plan-rename" onClick={() => void rename(editing)} disabled={busy} className={BUTTON}>Rename</button>
         )}
         {nameTaken && <span className="text-xs text-amber-400">already a plan</span>}
         {editing !== null && (confirmingDelete ? (
           <span className="flex items-center gap-1.5">
             <span className="text-xs text-slate-300">Delete?</span>
-            <button type="button" data-testid="plan-delete-yes" onClick={() => remove(editing)} disabled={busy} className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors font-semibold">Yes</button>
+            <button type="button" data-testid="plan-delete-yes" onClick={() => void remove(editing)} disabled={busy} className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors font-semibold">Yes</button>
             <button type="button" data-testid="plan-delete-no" onClick={() => setConfirmingDelete(false)} className="text-xs text-slate-400 hover:text-slate-300 transition-colors">No</button>
           </span>
         ) : (
@@ -422,7 +422,7 @@ export function PlanEditorTab(): JSX.Element {
         <button
           type="button"
           data-testid="plan-save"
-          onClick={() => save()}
+          onClick={() => void save()}
           disabled={busy || saveName === '' || nameTaken}
           className="px-2 py-0.5 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 text-white text-xs rounded transition-colors"
         >

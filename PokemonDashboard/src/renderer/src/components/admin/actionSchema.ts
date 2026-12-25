@@ -204,7 +204,7 @@ export function paramsFromArguments(schema: EventArgumentOptions, args: Record<s
     const key = Object.keys(args).find((k) => k.toLowerCase() === param.toLowerCase())
     const value = key === undefined ? null : args[key]
     if (value === null || value === undefined) continue
-    params[param] = String(value)
+    params[param] = `${value as string | number | boolean}`
   }
   return params
 }

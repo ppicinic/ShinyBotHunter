@@ -3,7 +3,7 @@
 // those lines, so they live here once; the HGSS frame (launch, cancel, teardown) stays copied in
 // each spec, as the other specs do.
 import { expect, type Locator } from '@playwright/test'
-import { readMemory, readU32 } from './driver'
+import { apiHawk, readMemory } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 
 // ABILITY_PICKUP, include/constants/abilities.h.
@@ -12,6 +12,7 @@ export const ABILITY_PICKUP = 53
 const ANCHOR_ADDR = 0x21d4158
 const PARTY_COUNT_OFFSET = -0x23f44
 const PARTY_OFFSET = -0x23f40
+const PARTY_RETRY_FRAMES = 120
 
 // Every visit writes it at the party list, the first visit included; a heal decision makes no visit, its later return
 // decision does.
@@ -42,23 +43,39 @@ export function parseTrip(line: string): number | null {
 }
 
 export type PartyMon = { slot: number; species: number; ability: number; heldItem: number }
-/** The party from RAM through egg-pid.ts's decodeMon, slots 1-based; fails on a bad checksum, naming the slot. */
+/** The party from RAM through egg-pid.ts's decodeMon, slots 1-based; fails when no frame has a valid party, naming the slots. */
 export async function readPartyRam(): Promise<PartyMon[]> {
-  // A plain read can tear a record the game is updating (the bot's own read is the validated one), so retry the whole read.
-  for (let attempt = 1; ; attempt++) {
-    const anchor = await readU32(ANCHOR_ADDR)
-    const count = (await readMemory(anchor + PARTY_COUNT_OFFSET, 1))[0]
-    const party: PartyMon[] = []
-    let badSlot = 0
-    for (let i = 0; i < count && badSlot === 0; i++) {
-      const mon = decodeMon(await readMemory(anchor + PARTY_OFFSET + i * MON_SIZE, MON_SIZE))
-      if (!mon.checksumValid) badSlot = i + 1
-      else party.push({ slot: i + 1, species: mon.species, ability: mon.ability, heldItem: mon.heldItem })
+  // The game decrypts a record in place on some frames, so ApiHawk reads the whole party in one frame and retries on the next.
+  const body = Buffer.alloc(30)
+  body.writeUInt8(4, 0)
+  body.writeUInt32LE(ANCHOR_ADDR, 1)
+  body.writeInt32LE(PARTY_COUNT_OFFSET, 9)
+  body.writeInt32LE(PARTY_OFFSET, 13)
+  body.writeInt32LE(MON_SIZE, 17)
+  body.writeInt32LE(MON_SIZE, 21)
+  body.writeUInt8(6, 25)
+  body.writeUInt16LE(PARTY_RETRY_FRAMES, 26)
+  const answer = await apiHawk(body)
+  if (answer.length !== 1 + answer[0] * MON_SIZE) {
+    const anchor = await readMemory(ANCHOR_ADDR, 4)
+    const base = anchor.length === 4 ? anchor.readUInt32LE(0) : 0
+    const count = (await readMemory((base + PARTY_COUNT_OFFSET) >>> 0, 1))[0]
+    const records = await readMemory((base + PARTY_OFFSET) >>> 0, 6 * MON_SIZE)
+    const bad: string[] = []
+    for (let i = 0; i < Math.min(count, 6); i++) {
+      const record = records.subarray(i * MON_SIZE, (i + 1) * MON_SIZE)
+      if (record.length < MON_SIZE) bad.push(`slot ${i + 1} is short (${record.length} bytes)`)
+      else if (!decodeMon(record).checksumValid) bad.push(`slot ${i + 1} has a bad checksum`)
     }
-    if (badSlot === 0) return party
-    if (attempt === 10) throw new Error(`party slot ${badSlot} read from RAM has a bad checksum`)
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    const tried = answer.length === 1 && answer[0] === 0xff ? ` in ${PARTY_RETRY_FRAMES} frames` : ''
+    const anchorRead = anchor.length === 4 ? `0x${base.toString(16).padStart(8, '0')}` : `short (${anchor.length} bytes)`
+    throw new Error(`no valid party from RAM${tried}: ApiHawk answered ${answer.length} bytes (${answer.subarray(0, 16).toString('hex')}); ` +
+      `one raw read: anchor ${anchorRead}, count ${count}, ${bad.join(', ') || 'no bad checksum'}`)
   }
+  return Array.from({ length: answer[0] }, (_, i) => {
+    const mon = decodeMon(answer.subarray(1 + i * MON_SIZE, 1 + (i + 1) * MON_SIZE))
+    return { slot: i + 1, species: mon.species, ability: mon.ability, heldItem: mon.heldItem }
+  })
 }
 
 /** The 1-based slots of the Pickup members holding an item. */

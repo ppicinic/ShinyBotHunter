@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -7,13 +8,17 @@ using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Controllers;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests
 {
@@ -253,6 +258,52 @@ namespace ShinyBotHunter.Tests
             Assert.Contains("HasChainedEncounter", ex.Message);
             // No GameState was assigned, so no event was built.
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Fact]
+        public async Task ParkedHgssStarterHunt_OffersResume()
+        {
+            var hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
+                MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
+            ShinyStarterGameState progress = new() { Name = "1-1 Starters", State = ShinyStarterStates.HuntFirstShiny, PokemonData = [] };
+            StarterFind parked = new(new PersistPokemonData { PokemonData = new() { Species = 155 }, Phase = progress.Name, GameFileName = "Pokemon HeartGold1" },
+                "The save did not complete.", () => Task.FromResult<string?>(null));
+            MultiShinyHunterEvent hunter = new(1, TimeSpan.Zero, () => Task.FromResult(progress), _ => Task.CompletedTask, name => name, (_, _, _) => Task.CompletedTask,
+                (_, _, _, _) => Task.FromResult<StarterFind?>(parked), _ => Task.CompletedTask, _ => Task.CompletedTask, NullLogger<MultiShinyHunterEvent>.Instance);
+            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
+            var provider = new ServiceCollection().AddSingleton(new GameProfiles(hgss)).AddSingleton(hunter).BuildServiceProvider();
+            PushedHub hub = new();
+            var service = new BotService(settings, new FakeBotFactory(settings, Task.CompletedTask, null), provider, hub, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+
+            await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "HGSS Shiny Starter Hunt" });
+            await hub.Pushed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(["Resume"], service.GetAvailableActions(0).Select(a => a.Name));
+            await service.CancelBotOrEventAsync(0);
+        }
+
+        private sealed class PushedHub : IHubContext<ElectronHub, IElectronClient>, IHubClients<IElectronClient>, IElectronClient
+        {
+            public TaskCompletionSource Pushed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public IHubClients<IElectronClient> Clients => this;
+            public IGroupManager Groups => null!;
+            public IElectronClient All => this;
+            public IElectronClient AllExcept(IReadOnlyList<string> excludedConnectionIds) => this;
+            public IElectronClient Client(string connectionId) => this;
+            IElectronClient IHubClients<IElectronClient>.Clients(IReadOnlyList<string> connectionIds) => this;
+            public IElectronClient Group(string groupName) => this;
+            public IElectronClient GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => this;
+            IElectronClient IHubClients<IElectronClient>.Groups(IReadOnlyList<string> groupNames) => this;
+            public IElectronClient User(string userId) => this;
+            public IElectronClient Users(IReadOnlyList<string> userIds) => this;
+            public Task RecieveEncounters(GameEncounterResponse pokemon) => Task.CompletedTask;
+            public Task ReceiveDashboardConfig(DashboardConfig config) => Task.CompletedTask;
+            public Task ReceiveDashboardState(Dictionary<int, EmulatorState> state)
+            {
+                Pushed.TrySetResult();
+                return Task.CompletedTask;
+            }
+            public Task ReceivePickupItems(PickupItemsResponse items) => Task.CompletedTask;
         }
 
         [Fact]

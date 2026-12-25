@@ -52,7 +52,7 @@ namespace ShinyBotHunter.Tests
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
         private static Task PressThrough(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the script", Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssFieldScript.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the script", Stale, NullLogger.Instance, CancellationToken.None);
 
         // The Pokerus heal trace (pointer-discovery.md): the last three boxes are the closing and Pokerus boxes.
         [Fact]
@@ -236,7 +236,7 @@ namespace ShinyBotHunter.Tests
         ];
 
         private static Task<GameSnapshot> PressThroughHeadbutt(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the headbutt script", Stale, NullLogger.Instance, CancellationToken.None, HgssHeadbuttEncounterEvent.LeftTheScript);
+            => HgssFieldScript.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the headbutt script", Stale, NullLogger.Instance, CancellationToken.None, HgssHeadbuttEncounterEvent.LeftTheScript);
 
         [Fact]
         public async Task HeadbuttLoopEndsOnTheBattleScreen()
@@ -301,7 +301,7 @@ namespace ShinyBotHunter.Tests
         [MemberData(nameof(SignSnapshots))]
         public void IsSignOnlyAtTheTwoSignNatives(GameSnapshot snapshot, bool sign)
         {
-            Assert.Equal(sign, HgssNavigatorEvent.IsSign(snapshot, Table));
+            Assert.Equal(sign, HgssFieldScript.IsSign(snapshot, Table));
         }
 
         [Fact]
@@ -309,7 +309,7 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(Script(null, 9), Script(SlideIn, 9), Script(SlideIn, 9), Script(null, 9), Script(SignWait, 9));
 
-            GameSnapshot end = await HgssNavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot end = await HgssFieldScript.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Script(SignWait, 9), end);
         }
@@ -339,7 +339,7 @@ namespace ShinyBotHunter.Tests
         [MemberData(nameof(ChallengeSnapshots))]
         public void IsTrainerChallengeOnlyOnTheApproachScript(GameSnapshot snapshot, bool challenge)
         {
-            Assert.Equal(challenge, HgssNavigatorEvent.IsTrainerChallenge(snapshot, Table));
+            Assert.Equal(challenge, HgssFieldScript.IsTrainerChallenge(snapshot, Table));
         }
 
         [Fact]
@@ -347,7 +347,7 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(ChallengeStep, ChallengeQuiet, ChallengeArrow);
 
-            GameSnapshot end = await HgssNavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot end = await HgssFieldScript.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(ChallengeStep, end);
         }
@@ -358,13 +358,13 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(
                 ChildTask(FadeTask), new GameSnapshot(GameScreen.Transitioning, null, null, null, null), ChildTask(FadeTask), Free);
 
-            GameSnapshot end = await HgssNavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot end = await HgssFieldScript.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(Free, end);
         }
 
         private static Task CloseSign(ScriptedReader reader, List<string> presses)
-            => HgssNavigatorEvent.CloseSignAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssFieldScript.CloseSignAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task BoardIsClosedWithOneBAtTheWaitNative()
@@ -451,7 +451,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private static Task WaitForGatehouse(HgssOverworldReader overworld, List<string> presses)
-            => HgssNavigatorEvent.WaitForWarpAsync(new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = overworld, Pressed = presses.Add }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
+            => HgssSegmentWalk.WaitForWarpAsync(new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = overworld, Pressed = presses.Add }, [97], 1, 7, Stale, NullLogger.Instance, CancellationToken.None);
 
         [Fact]
         public async Task DoorWaitNamesTheNextNodesMap()
@@ -480,7 +480,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { State = new ScriptedReader(Free), Overworld = StandingOn(73, 488, 264) };
             Stopwatch elapsed = Stopwatch.StartNew();
 
-            GameSnapshot? end = await HgssNavigatorEvent.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot? end = await HgssSegmentWalk.WaitForStallAsync(bot, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Null(end);
             Assert.True(elapsed.Elapsed >= TimeSpan.FromMilliseconds(2500), $"returned after {elapsed.Elapsed}");
@@ -502,13 +502,13 @@ namespace ShinyBotHunter.Tests
         {
             ScriptedReader reader = new(ChildTask(FadeTask), RepelPrinting, RepelWaiting);
 
-            GameSnapshot end = await HgssNavigatorEvent.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
+            GameSnapshot end = await HgssFieldScript.WaitForFieldFreeOrSignAsync(reader, Table, NullLogger.Instance, CancellationToken.None);
 
             Assert.Equal(RepelPrinting, end);
         }
 
         private static Task CloseRepel(IGameStateReader reader, List<string> presses, TimeSpan confirm)
-            => HgssNavigatorEvent.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
+            => HgssFieldScript.CloseRepelMessageAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, Stale, confirm,
                 NullLogger.Instance, CancellationToken.None);
 
         [Fact]
@@ -786,6 +786,86 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
 
+        [Fact]
+        public async Task SignAtTheSegmentsEndIsClosedPenalisedAndPassed()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            List<string> presses = [];
+            string? last = null;
+            int sends = 0;
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask, hgss)
+            {
+                State = new FuncReader(() => last is null || last == B || sends > 4 ? Free : Script(SignWait, 9)),
+                Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = Settled,
+                MacroDone = () => sends <= 3 && bot.Macros.Count < sends ? new TaskCompletionSource().Task : Task.CompletedTask,
+                Pressed = macro =>
+                {
+                    presses.Add(macro);
+                    last = macro;
+                    if (!macro.StartsWith("M."))
+                        return;
+                    sends++;
+                    if (sends == 4)
+                        MoveTo(memory, 474, 292);
+                    if (sends == 5)
+                        MoveTo(memory, 471, 292);
+                },
+            };
+            GameState state = Returning(bot, (474, 294), (474, 292), (471, 292));
+            RecordingLogger<HgssNavigatorEvent> log = new();
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string first = Segment(bot, 474, 294, 474, 292);
+            Assert.Equal([first, B, first, B, first, B, first, B, Segment(bot, 474, 292, 471, 292)], presses);
+            Assert.Equal(["clear", "clear", "clear"], bot.Macros);
+            Assert.Equal(75, state.TilePenalties[Route32][(474, 294)]);
+            Assert.Equal(25, state.TilePenalties[Route32][(474, 292)]);
+            Assert.DoesNotContain(log.Entries, e => e.Message.Contains("abandoning the route"));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+        }
+
+        [Fact]
+        public async Task FourthSignOnOneSegmentAbandonsTheRoute()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            List<string> presses = [];
+            string? last = null;
+            int sends = 0;
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+            FakeBot bot = null!;
+            bot = new FakeBot(Task.CompletedTask, hgss)
+            {
+                State = new FuncReader(() => last is null || last == B ? Free : Script(SignWait, 9)),
+                Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = Settled,
+                MacroDone = () => bot.Macros.Count < sends ? new TaskCompletionSource().Task : Task.CompletedTask,
+                Pressed = macro =>
+                {
+                    presses.Add(macro);
+                    last = macro;
+                    if (macro.StartsWith("M."))
+                        sends++;
+                },
+            };
+            GameState state = Returning(bot, (474, 294), (471, 292));
+            RecordingLogger<HgssNavigatorEvent> log = new();
+
+            await new HgssNavigatorEvent(new PokemonStateReader(), _ => Task.CompletedTask, log).ExecuteWithResultAsync(state, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token);
+
+            string segment = Segment(bot, 474, 294, 471, 292);
+            Assert.Equal([segment, B, segment, B, segment, B, segment, B], presses);
+            Assert.Equal(["clear", "clear", "clear", "clear"], bot.Macros);
+            Assert.Equal(75, state.TilePenalties[Route32][(474, 294)]);
+            Assert.Contains((LogLevel.Warning, "[Navigator] Segment 0 blocked 3 times; abandoning the route."), log.Entries.Select(e => (e.Level, e.Message)));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+        }
+
         private sealed class HpStatusPidParser : IPokemonParser
         {
             public PokemonData? Parse(byte[] raw) => new PokemonData
@@ -1053,7 +1133,7 @@ namespace ShinyBotHunter.Tests
         private const uint EncounterTask = 0x020551B9;
 
         private static Task<GameSnapshot> WaitSettled(IGameStateReader reader, Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> stepEnd)
-            => HgssNavigatorEvent.WaitForSegmentSettledAsync(reader, new HgssSession(new FakeBot(Task.CompletedTask) { ChainBlocks = stepEnd }), Stale,
+            => HgssSegmentWalk.WaitForSegmentSettledAsync(reader, new HgssSession(new FakeBot(Task.CompletedTask) { ChainBlocks = stepEnd }), Stale,
                 NullLogger.Instance, CancellationToken.None);
 
         [Theory]

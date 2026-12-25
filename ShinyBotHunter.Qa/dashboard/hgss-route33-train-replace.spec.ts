@@ -6,14 +6,15 @@ import {
   backendLines, backendLog, dashboardDir, emuHawkRunning, killEmuHawk, killTree, launchDashboard, readParty, readU32, rest, runDir, runMacro,
   sha256, shotAll, shownSubscriptions, startBackend, startEmulatorRecorder, step, stopBackend, stopRecorder, toS16, windowByTitle
 } from './driver'
+import { assertLocalStores, saveOf, stageCopy, unstage } from './milestones'
 
 // A PKHeX copy of the Route 33 save: lead Bulbasaur Lv 14, one experience point short of Lv 15, which offers Take Down,
 // with four moves (Tackle, Growl, Leech Seed, Vine Whip). The operator clicks Tackle in Discord, then Confirm Choice, and
 // the bot forgets it on the battle's forget-move screen.
-const ROM = 'Pokemon HeartGold2'
+const ROM = 'HG-TrainReplace'
 // Take Down (36) in slot 0, where Tackle (33) was.
 const MOVES_AFTER = '36, 45, 73, 22'
-const SAVE = path.join('C:\\BizHawk-2.11', 'NDS', 'SaveRAM', `${ROM}.SaveRAM`)
+const SAVE = saveOf(ROM)
 const LEAD_NAME = 'Bulbasaur'
 const LEAD_LEVEL = 14
 const Y_ADDR = 0x21da6fc
@@ -25,6 +26,8 @@ test('HGSS Route 33 through the dashboard: train the lead one level, replace Tac
   let app: ElectronApplication | null = null
   // Before the try, so the finally block never kills an emulator this run did not start.
   expect(emuHawkRunning(), 'an EmuHawk is already running; close it first').toBe(false)
+  assertLocalStores()
+  stageCopy(ROM, { rom: 'HG-Route32.nds', save: 'hgss.qa-route33-movelearn' })
   try {
     // 1. Build the dashboard so out/ carries the current test ids.
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
@@ -197,5 +200,6 @@ test('HGSS Route 33 through the dashboard: train the lead one level, replace Tac
       const same = fs.readFileSync(SAVE).equals(fs.readFileSync(SAVE + '.bak'))
       step(`after teardown: SaveRAM ${same ? 'equals' : 'DIFFERS FROM'} .bak (SaveRAM sha256 ${sha256(SAVE)}, .bak sha256 ${sha256(SAVE + '.bak')})`)
     }
+    unstage(ROM)
   }
 })

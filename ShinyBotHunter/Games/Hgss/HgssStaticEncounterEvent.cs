@@ -8,6 +8,7 @@ using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 using System.Diagnostics;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -168,8 +169,9 @@ namespace ShinyBotHunter.Games.Hgss
                     () => refusal(cancellationToken),
                     () => reader.GetPartyState(bot),
                     persistenceService.AddEncounterAsync,
-                    p => shinyAlertService.NotifyTargetFoundAsync(p, "received"),
+                    p => shinyAlertService.NotifyTargetFoundAsync(p),
                     persistenceService.AddCaughtPokemonAsync,
+                    shinyAlertService.NotifyStopAsync,
                     logger, cancellationToken) is null;
                 return complete;
             }
@@ -220,14 +222,14 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<string?> HuntAsync(GameState state, IBot bot, StaticEncounterConfig config, TimeSpan cutsceneStale, StaticLocation location,
             StaticEncounterConfig.Entry encounter, string anchorWalk, string circleWalk, Func<Task<string?>> checks, Func<Task<PokemonState>> readParty,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> alert, Func<PersistPokemonData, Task> addCaught,
-            ILogger logger, CancellationToken ct)
+            Func<string, Task> notifyStop, ILogger logger, CancellationToken ct)
         {
             var session = new HgssSession(bot);
             var addresses = session.Addresses;
             // Resume after a parked shiny: the save alone, from the free field the operator left.
             if (state.TargetPokemon is not null)
             {
-                return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
+                return await SaveShinyAsync(state, bot, addresses, location, addCaught, notifyStop, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
             }
             logger.LogInformation("[Static] {Name}: species {Species}, circle ({SpotX}, {SpotY}) on map {Map}; " +
                 "walk to the anchor: {AnchorWalk}; from the anchor facing {Facing}: {CircleWalk}",
@@ -286,7 +288,7 @@ namespace ShinyBotHunter.Games.Hgss
                         // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         state.TargetPokemon = persist;
                         await FinishAsync(bot, addresses, persist, alert, MenuStale, logger, ct);
-                        return await SaveShinyAsync(state, bot, addresses, location, addCaught, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
+                        return await SaveShinyAsync(state, bot, addresses, location, addCaught, notifyStop, HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger);
                     }
                     if (await ResetAsync(bot, session, config, ((short)location.Anchor.X, (short)location.Anchor.Y, location.Facing), checks, MenuStale, logger, ct) is { } resetStop)
                     {
@@ -302,9 +304,24 @@ namespace ShinyBotHunter.Games.Hgss
                     bot.ClearMacro();
                     logger.LogWarning(ex, "[Static] parked: {Stop}", ex.Message);
                     state.SwapState(EventState.Waiting);
+                    await TellParkedAsync(notifyStop, bot.GameFileName, ex.Message, logger);
                     return ex.Message;
                 }
                 return Stop(state, bot, ex.Message, logger);
+            }
+        }
+
+        internal static async Task TellParkedAsync(Func<string, Task> notifyStop, string gameFileName, string stop, ILogger logger)
+        {
+            string sentence = $"{gameFileName}: the hunt stopped before the shiny was saved. {stop} The shiny is in the party and still on the emulator; it is not recorded yet. " +
+                "The hunt is waiting: press Resume once the game stands in the field, or save by hand and then press Resume.";
+            try
+            {
+                await notifyStop(sentence);
+            }
+            catch (ChannelClosedException ex)
+            {
+                logger.LogWarning(ex, "The stop notice was not sent: {Sentence}", sentence);
             }
         }
 
@@ -368,7 +385,7 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<string?> PromptAsync(IBot bot, HgssPointerService addresses,
             TimeSpan scriptStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
-            GameSnapshot ended = await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the circle script", scriptStale, logger, ct,
+            GameSnapshot ended = await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "the circle script", scriptStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative || s.Screen == GameScreen.FieldFree, HoldA, HoldB);
             if (ended.Screen == GameScreen.FieldFree)
             {
@@ -396,7 +413,7 @@ namespace ShinyBotHunter.Games.Hgss
             TimeSpan cutsceneStale, TimeSpan menuStale, ILogger logger, CancellationToken ct)
         {
             Stopwatch cutscene = Stopwatch.StartNew();
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "the cutscene to reach the nickname question", cutsceneStale, logger, ct,
                 s => s.Native == addresses.MenuChoiceNative, HoldA, HoldB);
             int count = await ReadPartyCountAsync(memory, addresses, ct);
             if (count != 2)
@@ -417,7 +434,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             for (int round = 1; round <= StartMenuRounds; round++)
             {
-                await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
+                await HgssFieldScript.PressThroughScriptAsync(bot, addresses, scene, scriptStale, logger, ct, pressA: HoldA, pressB: HoldB);
                 (GameSnapshot after, _) = await GameStateWait.PressThenUntilAsync(bot, bot.State, "H.X.6", "the start menu after X",
                     s => s.Screen == GameScreen.FieldTask && (s.TaskFunction == addresses.StartMenuTask && s.Script is null && s.StartMenuState == addresses.StartMenuIdle || s.Script is not null), menuStale, logger, ct);
                 if (after.Script is null)
@@ -500,7 +517,7 @@ namespace ShinyBotHunter.Games.Hgss
         // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
         // so Resume saves again.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, StaticLocation location,
-            Func<PersistPokemonData, Task> addCaught,
+            Func<PersistPokemonData, Task> addCaught, Func<string, Task> notifyStop,
             TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
             string? stop;
@@ -519,6 +536,7 @@ namespace ShinyBotHunter.Games.Hgss
                 bot.ClearMacro();
                 logger.LogWarning(transport, "[Static] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
+                await TellParkedAsync(notifyStop, bot.GameFileName, stop, logger);
                 return stop;
             }
             await addCaught(state.TargetPokemon!);

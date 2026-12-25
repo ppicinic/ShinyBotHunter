@@ -31,7 +31,7 @@ async function hunt(admin: Page, mode: Mode, pages: Record<string, Page>): Promi
     try {
       failOnStop(backendLog())
     } catch (e) {
-      throw new Error(`"NFR-1 in both modes" (${mode.mode}): ${(e as Error).message}`)
+      throw new Error(`"NFR-1 in both modes" (${mode.mode}): ${(e as Error).message}`, { cause: e })
     }
     await new Promise((resolve) => setTimeout(resolve, Math.min(5000, end - Date.now())))
   }
@@ -135,7 +135,7 @@ test('RS Wild Encounter speed: NFR-1 over a timed hunt by Spin, then one by Run 
         try {
           checkFlee(chunks[k], k + 1)
         } catch (e) {
-          throw new Error(`${mode}: ${(e as Error).message}`)
+          throw new Error(`${mode}: ${(e as Error).message}`, { cause: e })
         }
       }
       step(`${mode}: encounters 2 to ${chunks.length} fled cleanly`)

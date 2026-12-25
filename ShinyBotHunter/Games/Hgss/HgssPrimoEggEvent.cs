@@ -73,7 +73,7 @@ namespace ShinyBotHunter.Games.Hgss
                 // Resume after a parked shiny: the save alone, from the free field the operator left.
                 if (gameState.TargetPokemon is { } unsaved)
                 {
-                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
+                    complete = await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
                         HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is null;
                     await refreshDashboard();
                     return complete ? unsaved.PokemonData : null;
@@ -116,8 +116,8 @@ namespace ShinyBotHunter.Games.Hgss
                         // cleared EventTask under the slot gate; ResumeAsync holds that gate too. No lock.
                         gameState.TargetPokemon = persistPokemon;
                         logger.LogInformation("[PrimoEgg] Shiny {Name}. Saving.", hatched.Name);
-                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon, "hatched");
-                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync,
+                        await shinyAlertService.NotifyTargetFoundAsync(persistPokemon);
+                        if (await SaveShinyAsync(gameState, bot, addresses, persistenceService.AddCaughtPokemonAsync, shinyAlertService.NotifyStopAsync,
                             HgssStaticStart.Stale, HgssStaticStart.WriteStale, logger) is not null)
                         {
                             return null;
@@ -160,7 +160,7 @@ namespace ShinyBotHunter.Games.Hgss
                 throw new InvalidOperationException($"Primo gave no egg: {refusal}.");
             logger.LogInformation("[PrimoEgg] outcome {Outcome} (party count)", vars[ResultVar]);
 
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, "Primo's script after the egg", ScriptStale, logger, ct);
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, "Primo's script after the egg", ScriptStale, logger, ct);
 
             PokemonState party = await reader.GetPartyState(bot);
             for (int i = 0; i < party.PartySize; i++)
@@ -176,13 +176,13 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task<ushort[]> PromptAsync(int prompt, string waitingFor, ushort[] password, CancellationToken ct)
         {
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, waitingFor, ScriptStale, logger, ct, EasyChatOpened);
             await WaitForEasyChatAsync(ct);
             int first = 2 * (prompt - 1);
             await easyChat.EnterAsync(0, password[first], ct);
             await easyChat.EnterAsync(1, password[first + 1], ct);
             await easyChat.ConfirmAsync(ct);
-            await HgssNavigatorEvent.PressThroughScriptAsync(bot, addresses, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
+            await HgssFieldScript.PressThroughScriptAsync(bot, addresses, $"Primo's script after prompt {prompt}", ScriptStale, logger, ct, AtMessage(addresses));
             ushort[] vars = await ReadSpecialVarsAsync(bot, addresses, ct);
             CheckWords(vars, prompt, password);
             logger.LogInformation("[PrimoEgg] after prompt {Prompt}: 0x{FirstVar:X4}={FirstValue} 0x{SecondVar:X4}={SecondValue}", prompt, 0x8000 + first, vars[first], 0x8001 + first, vars[first + 1]);
@@ -314,7 +314,7 @@ namespace ShinyBotHunter.Games.Hgss
         // Uncancellable. A failed gate parks the hunt in Waiting with the shiny kept and nothing recorded or reset,
         // so Resume saves again.
         internal static async Task<string?> SaveShinyAsync(GameState state, IBot bot, HgssPointerService a, Func<PersistPokemonData, Task> addCaught,
-            TimeSpan stale, TimeSpan writeStale, ILogger logger)
+            Func<string, Task> notifyStop, TimeSpan stale, TimeSpan writeStale, ILogger logger)
         {
             string? stop;
             Exception? transport = null;
@@ -332,6 +332,7 @@ namespace ShinyBotHunter.Games.Hgss
                 bot.ClearMacro();
                 logger.LogWarning(transport, "[PrimoEgg] parked: {Stop}", stop);
                 state.SwapState(EventState.Waiting);
+                await HgssStaticEncounterEvent.TellParkedAsync(notifyStop, bot.GameFileName, stop, logger);
                 return stop;
             }
             await addCaught(state.TargetPokemon!);

@@ -20,8 +20,11 @@ namespace ShinyBotHunter.Persistence
         private List<INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>> notifies;
         private Channel<List<PersistPokemonData>> EncounterChannel { get; set; }
         private ConcurrentBag<PokemonData> CaughtPokemon { get; set; }
-        // Catches and wait ends, run in order by one consumer: a wait's end never overtakes the catch queued before it.
+        // Catches and wait ends (a Resume's catch check finished on a game file), run in order by one consumer: a wait's end never overtakes the catch queued before it.
         private Channel<Func<Task>> CaughtChannel { get; set; }
+        // Set once by Init, read by DisposeAsync; Startup calls one after the other.
+        private Task _encounterLoop = Task.CompletedTask;
+        private Task _catchLoop = Task.CompletedTask;
         // Written once per game under that game's load lock; read lock-free. Nodes are added with GetOrAdd; counts
         // change through Interlocked, the phase count under its PhaseEncounterCache lock.
         private ConcurrentDictionary<GameFlavor, GameEncounterCache> gameCache = new();
@@ -54,7 +57,6 @@ namespace ShinyBotHunter.Persistence
             await CaughtChannel.Writer.WriteAsync(() => RecordCatchAsync(pokemonData));
         }
 
-        // The catch check on Resume finished on this game file. Queued behind any catch the check recorded.
         public async Task EndWaitAsync(GameFlavor game, string gameFileName, string milestone)
         {
             await CaughtChannel.Writer.WriteAsync(() => EndWaitNowAsync(game, gameFileName, milestone));
@@ -68,8 +70,8 @@ namespace ShinyBotHunter.Persistence
 
         public void Init()
         {
-            _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessEncounterAsync, _logger, nameof(ProcessEncounterAsync)));
-            _ = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessCatchesAsync, _logger, nameof(ProcessCatchesAsync)));
+            _encounterLoop = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessEncounterAsync, _logger, nameof(ProcessEncounterAsync)));
+            _catchLoop = Task.Run(() => BackgroundLoop.RunSupervisedAsync(ProcessCatchesAsync, _logger, nameof(ProcessCatchesAsync)));
             _ = Task.Run(async () =>
             {
                 foreach (var game in Enum.GetValues<GameFlavor>())
@@ -117,15 +119,8 @@ namespace ShinyBotHunter.Persistence
             if (!gameCache.TryGetValue(game, out var cache)) return;
             foreach (var milestone in cache.ReleaseHeld(gameFileName))
             {
-                // A dashboard card never fails a hunt: the press has already started it, so a failed push is logged.
-                try
-                {
-                    await NotifyEncountersAsync(game, milestone, gameFileName);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Releasing the held phase count of {Game} {GameFile} {Milestone} was not pushed to the dashboard", game, gameFileName, milestone);
-                }
+                // Not caught: the cache is loaded, and a SignalR send logs a broken client instead of throwing.
+                await NotifyEncountersAsync(game, milestone, gameFileName);
             }
         }
 
@@ -343,9 +338,9 @@ namespace ShinyBotHunter.Persistence
         public async ValueTask DisposeAsync()
         {
             EncounterChannel.Writer.TryComplete();
-            await EncounterChannel.Reader.Completion;
+            await _encounterLoop;
             CaughtChannel.Writer.TryComplete();
-            await CaughtChannel.Reader.Completion;
+            await _catchLoop;
         }
     }
 

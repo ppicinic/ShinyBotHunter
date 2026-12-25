@@ -125,7 +125,8 @@ export async function readParty(): Promise<PartySlot[]> {
   return res.ok ? ((await res.json()) as PartySlot[]) : []
 }
 
-export type Res = { status: number; text: string; json: any }
+export type Json = ReturnType<typeof JSON.parse>
+export type Res = { status: number; text: string; json: Json }
 // Not locked: specs run on one worker, one test at a time.
 let storesLocal = false
 const backends: Proc[] = []
@@ -138,7 +139,7 @@ export async function rest(method: string, route: string, body?: unknown): Promi
     method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body)
   })
   const text = await res.text()
-  let json: any
+  let json: Json
   try {
     json = JSON.parse(text)
   } catch {
@@ -148,7 +149,7 @@ export async function rest(method: string, route: string, body?: unknown): Promi
   return { status: res.status, text, json }
 }
 
-export const dashboardState = async (): Promise<any> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
+export const dashboardState = async (): Promise<Json> => (await (await fetch(`${API}/bot/getDashboardState`)).json())['0']
 
 // Not locked: specs run on one worker, one test at a time.
 let settingsRead: ReturnType<typeof settings> | null = null
@@ -178,7 +179,7 @@ export function psql(env: NodeJS.ProcessEnv, sql: string): string[] {
 }
 
 const MONGOSH = path.join(process.env.LOCALAPPDATA!, 'Programs', 'mongosh', 'mongosh.exe')
-export function mongo(script: string): any {
+export function mongo(script: string): Json {
   const { mongoUri } = settings()
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^MONGO/i.test(key)))
   const res = spawnSync(MONGOSH, [mongoUri, '--norc', '--quiet', '--eval', `print(EJSON.stringify(${script}))`], { encoding: 'utf8', env })
@@ -186,7 +187,7 @@ export function mongo(script: string): any {
   return JSON.parse(res.stdout.trim().split(/\r?\n/).at(-1)!)
 }
 
-export async function discordGet(route: string): Promise<any> {
+export async function discordGet(route: string): Promise<Json> {
   const res = await fetch(`https://discord.com/api/v10/${route}`, { headers: { Authorization: `Bot ${settings().discordToken}` } })
   if (!res.ok) throw new Error(`Discord GET ${route.split('?')[0]}: HTTP ${res.status}`)
   return res.json()
@@ -294,10 +295,10 @@ function powershell(script: string): string {
 }
 
 /**
- * Focuses EmuHawk and, only when it then holds the foreground, sends Ctrl+Shift+F12 (Toggle All Cheats in the QA install).
+ * Focuses EmuHawk (process `pid` when given) and, only when it then holds the foreground, sends Ctrl+Shift+F12 (Toggle All Cheats in the QA install).
  * `sent` is false when another window kept the foreground; `foreground` names that window's process and title.
  */
-export function sendCheatHotkey(): { sent: boolean; foreground: string } {
+export function sendCheatHotkey(pid?: number): { sent: boolean; foreground: string } {
   const out = powershell(`
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -310,7 +311,7 @@ public static class K {
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
 }
 '@
-$h = (Get-Process EmuHawk | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
+$h = (Get-Process ${pid === undefined ? 'EmuHawk' : `-Id ${pid}`} | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
 [void][K]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
 $fg = [K]::GetForegroundWindow()
 if ($fg -ne $h) {

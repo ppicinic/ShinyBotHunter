@@ -17,7 +17,7 @@ namespace ShinyBotHunter.Discord
             this.appSettings = appSettings.Value;
         }
 
-        public async Task NotifyTargetFoundAsync(PersistPokemonData persistPokemonData, string verb = "encountered")
+        public async Task NotifyTargetFoundAsync(PersistPokemonData persistPokemonData)
         {
             var pokemon = persistPokemonData.PokemonData;
 
@@ -33,7 +33,7 @@ namespace ShinyBotHunter.Discord
             EmbedBuilder eb = new EmbedBuilder();
             eb.WithColor(Color.Gold);
             eb.WithThumbnailUrl(attachment);
-            eb.WithTitle($":sparkles: Shiny {pokemon.Name} {verb}! :sparkles:");
+            eb.WithTitle(Title(persistPokemonData));
             eb.AddField("Nature", PokemonData.NATURE_NAMES[pokemon.Nature]);
             eb.AddField("Shiny Value", pokemon.ShinyValue);
             eb.AddField($"IVs ({ivSum})", $"```╔═══╤═══╤═══╤═══╤═══╤═══╗\r\n║HP │ATK│DEF│SPA│SPD│SPE║\r\n╠═══╪═══╪═══╪═══╪═══╪═══╣\r\n║{PadIv(pokemon.IVHp)} │{PadIv(pokemon.IVAtk)} │{PadIv(pokemon.IVDef)} │{PadIv(pokemon.IVSpAtk)} │{PadIv(pokemon.IVSpDef)} │{PadIv(pokemon.IVSpe)} ║\r\n╚═══╧═══╧═══╧═══╧═══╧═══╝```");
@@ -54,6 +54,9 @@ namespace ShinyBotHunter.Discord
             GuildId = appSettings.DiscordGuildId,
             ChannelId = appSettings.ShinyLogChannel,
         });
+
+        internal static string Title(PersistPokemonData found) =>
+            $":sparkles: Shiny {found.PokemonData.Name} found on {found.GameFileName}! :sparkles:";
 
         private static string PadIv(byte iv) => iv < 10 ? $"0{iv}" : $"{iv}";
     }

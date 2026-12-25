@@ -46,8 +46,6 @@
             _logger.LogInformation("[{Name}] Using {BaseUrl}", _name, _baseUrl);
         }
 
-        protected abstract void Disconnect();
-
         private static bool IsTransient(Exception ex, CancellationToken ct)
         {
             if (ex is HttpRequestException) return true;
@@ -93,7 +91,6 @@
 
         public virtual ValueTask DisposeAsync()
         {
-            try { Disconnect(); } catch { }
             _http.Dispose();
             _disposed = true;
             return ValueTask.CompletedTask;

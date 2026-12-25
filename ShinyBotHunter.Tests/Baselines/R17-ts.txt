@@ -8,8 +8,9 @@ DevModeTab.tsx 4
 EmulatorCard.tsx 5
 LocationPanel.tsx 10
 MacroRecordTab.tsx 16
-MilestoneEditorTab.test.ts 3
-MilestoneEditorTab.tsx 76
+MilestoneAnchorSection.tsx 6
+MilestoneEditorTab.tsx 20
+MilestonePokemonSection.tsx 7
 PhaseCard.tsx 29
 PlanEditorTab.test.ts 6
 PlanEditorTab.tsx 26
@@ -19,7 +20,7 @@ actionSchema.ts 32
 api.ts 148
 apiClient.ts 20
 botPositions.ts 13
-dashboard-alive.spec.ts 53
+dashboard-alive.spec.ts 52
 dashboard-recent-windows.spec.ts 43
 dashboard-themes.spec.ts 21
 dppt-starter-cycle.spec.ts 29
@@ -39,7 +40,7 @@ hgss-headbutt-greyed.spec.ts 19
 hgss-headbutt-shiny.spec.ts 27
 hgss-headbutt-sideways.spec.ts 21
 hgss-headbutt.spec.ts 22
-hgss-milestone-anchor.spec.ts 17
+hgss-milestone-anchor.spec.ts 16
 hgss-milestone-complete.spec.ts 26
 hgss-milestone-editor.spec.ts 38
 hgss-milestone-existing.spec.ts 19
@@ -93,7 +94,7 @@ pickup.ts 26
 primo-password.ts 12
 rs-jirachi-saves.spec.ts 6
 rs-jirachi-setup-refusals.spec.ts 9
-rs-jirachi-shiny.spec.ts 25
+rs-jirachi-shiny.spec.ts 23
 rs-jirachi-soak.spec.ts 14
 rs-milestone-anchor.spec.ts 23
 rs-milestone-seed.spec.ts 10
@@ -138,5 +139,6 @@ sprites.ts 16
 static.ts 82
 theme.test.ts 4
 theme.ts 28
+useMilestoneAnchor.ts 9
 windowContracts.ts 10
 windowManager.ts 8

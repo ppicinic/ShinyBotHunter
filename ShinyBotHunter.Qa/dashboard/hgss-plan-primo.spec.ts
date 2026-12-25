@@ -136,7 +136,7 @@ async function walkIn(pickN: number, c0: number, pages: Record<string, Page>): P
   const from = fields(RETURNING, returning!)
   expect(from.slice(0, 5), 'the walk to the anchor').toEqual(['158', '12', '12', '36', '474'])
   expect(['293', '294', '295'], `the walk to the anchor starts at y ${from[5]}`).toContain(from[5])
-  // HgssNavigatorEvent.WaitForWarpAsync through the Center's door: a wait to map 158 that ended there with the field free.
+  // HgssSegmentWalk.WaitForWarpAsync through the Center's door: a wait to map 158 that ended there with the field free.
   const door = walk.filter((l) => WARP.test(l)).some((l) => {
     const [dest, on, rest] = fields(WARP, l)
     return dest.split('/').includes('158') && on === '158' && /Screen = FieldFree/.test(rest)

@@ -29,13 +29,6 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
-      'preserve-caught-error': 'warn',
-      'no-useless-assignment': 'warn'
-    }
-  },
-  {
     files: ['**/*.ts'],
     ignores: ['driver.ts'],
     rules: { 'no-restricted-syntax': r15(SHARED) }

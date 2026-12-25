@@ -47,7 +47,7 @@ export function DashboardConfigTab(): JSX.Element {
 
   // The tab unmounts when not shown; main owns the switch, so read it back on every mount
   useEffect(() => {
-    window.api.getPickupWindows().then(setPickupWindowsOn)
+    void window.api.getPickupWindows().then(setPickupWindowsOn)
   }, [])
 
   // Keep recentCount in sync when dashboardConfig updates from SignalR
@@ -59,7 +59,7 @@ export function DashboardConfigTab(): JSX.Element {
   // array, and an edit in progress must survive the pushes that do not change the list.
   const pushedRecentWindows = JSON.stringify(dashboardConfig.recentWindows)
   useEffect(() => {
-    setRecentWindows(JSON.parse(pushedRecentWindows))
+    setRecentWindows(JSON.parse(pushedRecentWindows) as RecentWindowSetting[])
   }, [pushedRecentWindows])
 
   // Update phase dropdown when game changes
@@ -201,7 +201,7 @@ export function DashboardConfigTab(): JSX.Element {
                   {follows && <span className="text-slate-400 text-xs ml-2">· follows the hunt</span>}
                 </span>
                 <button
-                  onClick={() => handleRemoveSubscription(game, phase, gameName, follows)}
+                  onClick={() => void handleRemoveSubscription(game, phase, gameName, follows)}
                   disabled={loading}
                   className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors"
                 >
@@ -262,7 +262,7 @@ export function DashboardConfigTab(): JSX.Element {
             {fileHasFollowsHunt ? 'Follows the hunt (this file has one)' : "Follows the hunt (and a running plan's steps)"}
           </label>
           <button
-            onClick={handleAddSubscription}
+            onClick={() => void handleAddSubscription()}
             disabled={loading || !selectedGame || !selectedPhase}
             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors"
           >
@@ -289,7 +289,7 @@ export function DashboardConfigTab(): JSX.Element {
             className="w-20 bg-card-border text-white text-sm rounded px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
           />
           <button
-            onClick={handleUpdateRecentCount}
+            onClick={() => void handleUpdateRecentCount()}
             disabled={loading}
             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors"
           >
@@ -346,7 +346,7 @@ export function DashboardConfigTab(): JSX.Element {
             Add window
           </button>
           <button
-            onClick={handleSaveRecentWindows}
+            onClick={() => void handleSaveRecentWindows()}
             disabled={loading}
             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors"
           >
@@ -369,7 +369,7 @@ export function DashboardConfigTab(): JSX.Element {
             type="checkbox"
             checked={pickupWindowsOn}
             disabled={loading}
-            onChange={(e) => handlePickupWindowsChange(e.target.checked)}
+            onChange={(e) => void handlePickupWindowsChange(e.target.checked)}
           />
           Pickup items windows
         </label>

@@ -12,14 +12,10 @@
   "startX": 6,
   "startY": 9,
   "startFacing": "Up",
-  "startPositionSettleMs": 1000,
 
   // The corridor the bot paces to rack up steps. Absolute tile coordinates on the chosen axis.
   // ReceiveTogepiEgg already ends standing on it.
   "hatchAxis": "x",
   "hatchLow": 458,
-  "hatchHigh": 500,
-
-  "softResetDelayMs": 15000,
-  "postContinueDelayMs": 4000
+  "hatchHigh": 500
 }

@@ -187,8 +187,8 @@ export async function startFrame(frame: Frame): Promise<Page> {
 }
 
 /**
- * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (hgss-wild-speed: the window
- * recorder slows the emulator); returns the card once the overworld has faded in.
+ * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (hgss-wild-speed: a timed run,
+ * without the recorder's load); returns the card once the overworld has faded in.
  */
 export async function launchBot(admin: Page, rom: string, recording: string, record = true): Promise<Locator> {
   const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
@@ -341,9 +341,8 @@ const SUMMARY_LOADING = [0, 1]
 export async function waitForSummary(resultsBefore: number, timeoutMs: number, shot: string): Promise<void> {
   const deadline = Date.now() + timeoutMs
   let initSeenAt = 0
-  let last = { init: 0, state: 0 }
   while (true) {
-    last = await readApp()
+    const last = await readApp()
     if (last.init === SUMMARY_INIT && initSeenAt === 0) initSeenAt = Date.now()
     if (last.init === SUMMARY_INIT && !SUMMARY_LOADING.includes(last.state)) {
       fs.writeFileSync(path.join(runDir, `shot-${shot}-emulator.request`), '')

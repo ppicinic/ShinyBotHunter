@@ -1,10 +1,10 @@
 import * as fs from 'fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, rest, shotAll, step } from './driver'
+import { backendLog, shotAll, step } from './driver'
 import { MINUTE, readTile } from './static'
 import {
   ANCHOR_HUNT, assertLocalStores, cancelEventAndBot, cardWindow, CLEARING, clockConfig, HEAL_TRIP, HEALING, launchHgss, putMilestone, rowsFor,
-  RUN_FROM, saveOf, seen, shutdown, stageCopy, startFrame, startWild, subscribe, teardown, WILD, type Frame
+  RUN_FROM, saveOf, seen, shutdown, stageCopy, startFrame, startWild, subscribe, teardown, WILD, writeLeadExtension, type Frame
 } from './milestones'
 
 // #525 Q1c, row hgss-milestone-anchor (FR-23, FR-38; B2a's battle on a walk and heal trip back to the anchor), on the saved
@@ -48,7 +48,7 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     expect((await putMilestone({ game: 'HGSS', name: MILESTONE, location: ROUTE30, gameFiles: [HANDLE], archived: false })).status, `${MILESTONE} saved`).toBe(200)
     expect((await subscribe({ game: 'HGSS', phase: MILESTONE, gameName: HANDLE })).status, 'the fixed card').toBeLessThan(300)
     const pages: Record<string, Page> = { admin, card: await cardWindow(frame.app!, `HGSS — ${MILESTONE} (${HANDLE})`) }
-    const card: Locator = await launchHgss(admin, HANDLE, { clock: true })
+    let card: Locator = await launchHgss(admin, HANDLE, { clock: true })
     expect(await readTile(), 'not the save\'s start tile').toEqual({ map: 36, x: 474, y: 294, facing: 'up' })
     await shotAll('01-launched', pages)
 
@@ -78,18 +78,13 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     await seen(HEALING, 1, 10 * MINUTE)
     const back = await seen(CLEARING, 2, 15 * MINUTE)
     expect(back.line, 'the walk back to the anchor').toMatch(/arrived back at start/)
-    // Cancelled at once through the REST cancel, the quickest, before a training battle (Metapod evolves at 10).
-    expect((await rest('POST', 'bot/cancelAction', 0)).status).toBe(200)
-    await expect(card.getByRole('button', { name: WILD, exact: true })).toBeVisible({ timeout: MINUTE })
-    step('event cancelled after the walk back')
+    const filled = RUN_FROM.exec((await seen(RUN_FROM, 1, MINUTE)).line)!
+    expect([filled[1], filled[2]], 'the filled Run\'s tile').toEqual(['556', '376'])
+    expect(filled[3], 'the filled Run macro').toMatch(/^M\.Right\.560\.\d+(:\S+)?;M\.Left\.552\.\d+$/)
+    // A battle can begin on the step the cancel lands in, and Cancel flees nothing, so the bot is closed and launched again.
+    await cancelEventAndBot(card, () => shotAll('03-healed-and-back', pages))
+    expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak after the first hunt').toBe(true)
     const backAt = backendLog().findIndex((l, i) => i > arrivalAt && CLEARING.test(l))
-    const tile = await readTile()
-    step(`tile after the cancel: ${JSON.stringify(tile)}`)
-    if (tile.x === 0 && tile.y === 0) throw new Error('a training battle started before the cancel landed (the position reads (0, 0) in a battle): a rerun, not a bot failure')
-    // The run line from (556, 376) may have started before the cancel; the player is on it.
-    expect([tile.map, tile.y], 'not on Route 30\'s run line after the walk back').toEqual([34, 376])
-    expect(Math.abs(tile.x - 556), 'not on Route 30\'s run line after the walk back').toBeLessThanOrEqual(4)
-    await shotAll('03-healed-and-back', pages)
 
     // 4. The walks: every warp ends on its destination, the gatehouse door crossed going, the doors crossed on the heal trip;
     // the battles on the walks went on with no park and no stall.
@@ -108,12 +103,16 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
 
     // 5. A second Start with no train mode and a typed range: left-right 2 from the anchor's tile (edits win), and three
     // encounters there.
+    card = await launchHgss(admin, HANDLE, { clock: true })
+    await writeLeadExtension({ hp: 30 })
     const runsBefore = count(RUN_FROM)
-    const foesFrom = backendLog().length
-    const second = await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', xRange: 2 })
+    const startFrom = backendLog().length
+    await startWild(card, { phase: MILESTONE, target: 'ShinyTarget', mode: 'Run', xRange: 2 })
     const typed = ANCHOR_HUNT.exec((await seen(ANCHOR_HUNT, 2, MINUTE)).line)!
     expect(typed.slice(1, 7), 'the second anchor line').toEqual(['Route 30 - Grass', '34', '556', '376', 'run left-right ±2', 'generated'])
-    const run = RUN_FROM.exec((await seen(RUN_FROM, runsBefore + 1, 5 * MINUTE)).line)!
+    const ran = await seen(RUN_FROM, runsBefore + 1, 15 * MINUTE)
+    const foesFrom = backendLog().findIndex((l, i) => i >= startFrom && RUN_FROM.test(l))
+    const run = RUN_FROM.exec(ran.line)!
     expect([run[1], run[2]], 'the Run\'s tile').toEqual(['556', '376'])
     expect(run[3], 'the Run macro').toMatch(/^M\.Right\.558\.\d+(:\S+)?;M\.Left\.554\.\d+$/)
     await expect.poll(() => count(FOE, foesFrom), { timeout: 10 * MINUTE, intervals: [2000] }).toBeGreaterThanOrEqual(3)
@@ -123,8 +122,8 @@ test('HGSS milestone anchor: Route 30 - Grass from Route 32 walks through the ga
     // 6. Nothing was saved in game; the documented shutdown writes the encounters.
     expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'SaveRAM differs from its .bak').toBe(true)
     await shutdown(frame, admin)
-    const rows = rowsFor(HANDLE, MILESTONE, second)
-    expect(rows.length, `fewer than 3 rows under ${MILESTONE} since the second Start`).toBeGreaterThanOrEqual(3)
+    const rows = rowsFor(HANDLE, MILESTONE, new Date(ran.at).toISOString())
+    expect(rows.length, `fewer than 3 rows under ${MILESTONE} since the second hunt's Run`).toBeGreaterThanOrEqual(3)
     for (const r of rows) expect(ROUTE30_DAY, `species ${r.species} is not in HG Route 30's day table`).toContain(r.species)
     step(`first Start at ${runStart}, ${rowsFor(HANDLE, MILESTONE, runStart).length} rows under ${MILESTONE} in all`)
   } finally {

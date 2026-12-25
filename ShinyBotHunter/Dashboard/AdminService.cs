@@ -117,15 +117,15 @@ namespace ShinyBotHunter.Dashboard
                 gamePhases.Remove(card);
                 gamePhases.Add(card with { phase = phase });
             }
-            // A dashboard card never stops or fails a hunt: a failed push or save is logged; the move stays in memory.
+            // A failed write of the subscriptions file is logged, not thrown: the move is pushed and stays in memory.
             try
             {
                 await UpdateDashboardsAsync();
                 await SaveAsync(saveSubscriptions);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                logger.LogError(ex, "Moving the follows-the-hunt card of {Game} {GameFile} to {Phase} was not pushed or saved", game, gameFileName, phase);
+                logger.LogError(ex, "Moving the follows-the-hunt card of {Game} {GameFile} to {Phase} was not saved", game, gameFileName, phase);
             }
         }
 

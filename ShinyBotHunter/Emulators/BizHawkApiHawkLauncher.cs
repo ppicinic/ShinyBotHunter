@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -156,7 +157,14 @@ namespace ShinyBotHunter.Emulators
                 var exitTask = _process.WaitForExitAsync();
                 if (await Task.WhenAny(exitTask, Task.Delay(2 * 60 * 1000)) != exitTask)
                 {
-                    try { _process.Kill(entireProcessTree: true); } catch { }
+                    try
+                    {
+                        _process.Kill(entireProcessTree: true);
+                    }
+                    catch (Exception ex) when (ex is Win32Exception or AggregateException)
+                    {
+                        _logger.LogWarning(ex, "The emulator did not close in 2 min and could not be killed: ");
+                    }
                     await Task.WhenAny(_process.WaitForExitAsync(), Task.Delay(60_000));
                 }
 
