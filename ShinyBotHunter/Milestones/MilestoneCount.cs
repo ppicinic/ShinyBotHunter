@@ -14,11 +14,11 @@ namespace ShinyBotHunter.Milestones
         public static List<RowCount> Of(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<PokemonData> caught, PokemonMetadataService metadata)
         {
             var shiny = caught.Where(p => p.IsShiny).ToList();
-            var genders = rows.Select(r => phase.EvolutionsCover && r.Amount > 0 ? GenderOf(r, phase.Game, metadata) : null).ToList();
-            var placed = genders.OfType<byte>().Distinct().ToDictionary(g => g, g => Place(phase.Game, g,
+            var genders = rows.Select(r => phase.EvolutionsCover ? GenderOf(r, phase.Game, metadata) : null).ToList();
+            var placed = genders.Where((_, i) => rows[i].Amount > 0).OfType<byte>().Distinct().ToDictionary(g => g, g => Place(phase.Game, g,
                 rows.Where((_, i) => genders[i] == g).ToList(),
                 shiny.Where(p => g == GoalPresets.AnyGender || p.Gender == g).ToList(), metadata));
-            return rows.Select((row, i) => genders[i] is { } gender
+            return rows.Select((row, i) => row.Amount > 0 && genders[i] is { } gender
                 ? Split(row, placed[gender])
                 : new RowCount(shiny.Count(p => row.RequireSpecificForm ? p.FormCode == row.FormCode
                     : p.Name == row.Name && (row.Gender == GoalPresets.AnyGender || p.Gender == row.Gender)), 0, 0)).ToList();
@@ -48,7 +48,7 @@ namespace ShinyBotHunter.Milestones
         private static Dictionary<int, Slots> Place(GameFlavor game, byte gender, List<PhasePokemonInfo> rows, List<PokemonData> caught, PokemonMetadataService metadata)
         {
             var line = new Dictionary<int, Slots>();
-            rows.ForEach(r => Add(r.SpeciesId));
+            rows.Where(r => r.Amount > 0).ToList().ForEach(r => Add(r.SpeciesId));
             var fits = caught.SelectMany(p => Reach(p, Add(p.Species), 0)).ToLookup(f => f.Slots, f => (f.Pokemon, f.Steps));
             var open = line.Values.OrderByDescending(s => s.Becomes).ThenByDescending(s => s.HasRow).ThenBy(s => s.Species)
                 .SelectMany(s => Enumerable.Repeat(s, s.Own)).ToList();
@@ -69,10 +69,11 @@ namespace ShinyBotHunter.Milestones
                 {
                     return known;
                 }
-                var row = rows.FirstOrDefault(r => r.SpeciesId == species);
+                var row = rows.FirstOrDefault(r => r.SpeciesId == species && r.Amount > 0);
+                var stored = (row ?? rows.FirstOrDefault(r => r.SpeciesId == species))?.CoveredBy;
                 var (amount, caps) = GoalPresets.Default(game, species, gender, metadata);
                 var links = caps.Select(c => (Next: Add(c.SpeciesId),
-                    Cap: row?.CoveredBy is { } own ? own.FirstOrDefault(o => o.SpeciesId == c.SpeciesId)?.UpTo ?? 0 : c.UpTo)).ToList();
+                    Cap: stored is { } own ? own.FirstOrDefault(o => o.SpeciesId == c.SpeciesId)?.UpTo ?? 0 : c.UpTo)).ToList();
                 bool someStay = new[] { GoalPresets.Male, GoalPresets.Female }.Any(g => (gender == GoalPresets.AnyGender || gender == g)
                     && GoalPresets.CanBe(species, g) && !caps.Any(c => Moves(species, g, c.SpeciesId)));
                 int ownSlots = (row?.Amount ?? amount) - links.Sum(l => Math.Min(l.Cap, l.Next.Held));
@@ -98,7 +99,7 @@ namespace ShinyBotHunter.Milestones
                 .SelectMany(l => Reach(pokemon, l.Next, steps + 1))];
 
         // The game never shows which of Silcoon and Cascoon a Wurmple becomes.
-        private static bool Moves(int species, byte gender, int next) => species != Wurmple && GoalPresets.CanBe(next, gender);
+        internal static bool Moves(int species, byte gender, int next) => species != Wurmple && GoalPresets.CanBe(next, gender);
 
         private sealed class Slots(int species, bool hasRow, int own, List<(Slots Next, int Cap)> links)
         {

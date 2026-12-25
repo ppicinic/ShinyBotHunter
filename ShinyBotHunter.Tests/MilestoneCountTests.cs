@@ -374,6 +374,59 @@ namespace ShinyBotHunter.Tests
         [InlineData(Any)]
         [InlineData(Male)]
         [InlineData(Female)]
+        public void RowAtZero_ByItself_CutsTheLine(byte gender)
+        {
+            var line = Line(gender, k: 0);
+            line.Pokemon[1].CoveredBy = [];
+
+            AssertLine(line, gender, "B", "0/3 0/0 1/1");
+            AssertLine(line, gender, "KB", "1/3 1/0 1/1");
+            AssertLine(line, gender, "WWW", "3/3 0/0 0/1");
+        }
+
+        [Fact]
+        public void RowAtZero_OwnLimits_PassOnlyWhatTheyAllow()
+        {
+            var own = Milestone(Row(Ralts, 3, coveredBy: [new CoverCap(Kirlia, 2)]),
+                Row(Kirlia, 0, coveredBy: [new CoverCap(Gardevoir, 1), new CoverCap(Gallade, 0)]), Row(Gardevoir, 0), Row(Gallade, 0));
+            own.Pokemon[1].Hidden = true;
+            var line = Milestone(Row(Ralts, 3, coveredBy: [new CoverCap(Kirlia, 2)]), Row(Kirlia, 0), Row(Gardevoir, 0), Row(Gallade, 0));
+
+            Assert.Equal("0/3 0/0 0/0 1/0", Shown(own, Catch(Gallade, Male)));
+            Assert.Equal("1/3 0/0 1/0 0/0", Shown(own, Catch(Gardevoir, Female)));
+            Assert.Equal("1/3 0/0 0/0 1/0", Shown(line, Catch(Gallade, Male)));
+        }
+
+        [Fact]
+        public void SecondRowAtZero_IsNotRead()
+        {
+            var line = Line(Any);
+            line.Pokemon.Insert(0, Row(Kakuna, 0, coveredBy: []));
+
+            AssertLine(line, Any, "KB", "1/0 2/3 2/2 1/1");
+            AssertLine(line, Any, "B", "0/0 1/3 1/2 1/1");
+        }
+
+        [Fact]
+        public void TwoRowsAtZero_TheFirstIsRead()
+        {
+            var line = Milestone(Row(Weedle, 3), Row(Kakuna, 0, coveredBy: []), Row(Kakuna, 0));
+
+            AssertLine(line, Any, "B", "0/3 0/0 0/0");
+        }
+
+        [Fact]
+        public void GenderRowAtZero_IsReadForItsGenderOnly()
+        {
+            var line = Milestone(Row(Weedle, 3), Row(Weedle, 3, Female), Row(Kakuna, 0, Female, []));
+
+            Assert.Equal("1/3 0/3 0/0", Shown(line, Catch(Beedrill, Female)));
+        }
+
+        [Theory]
+        [InlineData(Any)]
+        [InlineData(Male)]
+        [InlineData(Female)]
         public void NextRowHoldsFewerThanTheCap_RowCanStillFinish(byte gender)
         {
             var line = Line(gender, k: 1);
