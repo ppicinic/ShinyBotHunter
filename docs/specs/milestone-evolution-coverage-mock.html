@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone coverage mocks</title>
+<style>
+body{background:#0f172a;color:#e2e8f0;font-family:Segoe UI,system-ui,sans-serif;font-size:14px;margin:0;padding:20px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:18px;font-weight:500;margin:0 0 4px}
+h2{font-size:14px;font-weight:500;color:#94a3b8;margin:28px 0 8px}
+.mk{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-weight:400;color:#94a3b8;text-align:left;padding:4px 0;font-size:13px}
+td{padding:8px 8px 8px 0;border-top:1px solid #334155;vertical-align:middle}
+.box{display:inline-block;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:4px 10px;min-width:28px;text-align:center}
+.sel{display:inline-block;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:5px 12px}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:#1e3a5f;color:#93c5fd;margin:2px 4px 2px 0}
+.hint{font-size:12px;color:#94a3b8}
+.btn{display:inline-block;border:1px solid #475569;border-radius:6px;padding:5px 10px;font-size:13px}
+.chk{display:inline-block;width:14px;height:14px;border:1px solid #64748b;border-radius:3px;vertical-align:-2px}
+.chk.on{background:#3b82f6;border-color:#3b82f6}
+.rad{display:inline-block;width:13px;height:13px;border:1px solid #64748b;border-radius:50%;vertical-align:-2px;margin-right:8px}
+.rad.on{border:4px solid #3b82f6;width:7px;height:7px}
+.panel{background:#0f172a;border-radius:8px;padding:14px;margin-top:6px}
+.panel div.opt{margin-bottom:6px}
+.sub{margin:4px 0 6px 24px}
+.sub span.n{display:inline-block;width:90px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cd{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px}
+.cd .t{font-size:13px;color:#94a3b8}
+.cd .v{font-size:20px;font-weight:500;margin:2px 0}
+.done{color:#4ade80}
+.pip{display:inline-block;width:18px;height:18px;border-radius:4px;margin-right:4px;vertical-align:middle;box-sizing:border-box}
+.p-c{background:#22c55e}
+.p-v{background:#1e3a5f;border:1px solid #60a5fa}
+.p-o{border:1px dashed #94a3b8}
+.legend{font-size:12px;color:#94a3b8;margin-top:12px}
+.legend .pip{width:12px;height:12px}
+.note{font-size:13px;color:#cbd5e1;margin:8px 0 0}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Milestone coverage: three mocks</h1>
+<div class="hint">Static drawings of a proposal. Nothing here is built.</div>
+
+<h2>1 · Milestone editor: set it up</h2>
+<div class="mk">
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+<span class="hint">Goal</span><span class="sel">Living Dex ▾</span>
+<span style="margin-left:auto"><span class="chk on"></span>&nbsp; Later evolutions cover earlier ones</span>
+</div>
+<table>
+<thead><tr><th style="width:20%">Pokémon</th><th style="width:16%">Amount</th><th>Covered by</th><th style="width:10%">Hide</th><th style="width:6%"></th></tr></thead>
+<tbody>
+<tr><td>Weedle</td><td><span class="box">3</span></td><td><span class="chip">Kakuna, up to 2</span></td><td><span class="chk"></span></td><td>▾</td></tr>
+<tr><td>Kakuna</td><td><span class="box">2</span></td><td><span class="chip">Beedrill, up to 1</span></td><td><span class="chk"></span></td><td>▾</td></tr>
+<tr><td>Beedrill</td><td><span class="box">1</span></td><td><span class="hint">Nothing evolves into it here</span></td><td><span class="chk"></span></td><td>▾</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">Choosing the goal fills in the amounts and the "Covered by" column. Each row names only the next evolution: Beedrill reaches Weedle through Kakuna, never directly, so nothing is counted twice. Amount stays editable. The switch turns the whole thing off for this milestone.</p>
+
+<h2>2 · Override one row (opened with the arrow)</h2>
+<div class="mk">
+<table>
+<tbody>
+<tr><td style="width:20%;border-top:0">Nincada</td><td style="width:26%;border-top:0"><span class="box">2</span> <span class="hint">default 2</span></td><td style="border-top:0"><span class="chip">Ninjask, up to 1</span></td><td style="width:6%;border-top:0">▴</td></tr>
+</tbody>
+</table>
+<div class="panel">
+<div style="margin-bottom:10px">What covers Nincada</div>
+<div class="opt"><span class="rad"></span>From the evolution line</div>
+<div class="opt"><span class="rad"></span>Nothing: count this row on its own</div>
+<div class="opt"><span class="rad on"></span>My own list</div>
+<div class="sub"><span class="n">Ninjask</span> <span class="hint">up to</span> <span class="box">1</span> &nbsp;<span class="btn">✕</span></div>
+<div class="sub"><span class="n">Shedinja</span> <span class="hint">up to</span> <span class="box">0</span> &nbsp;<span class="btn">✕</span></div>
+<div class="sub" style="margin-top:12px"><span class="btn">+ Add Pokémon</span> &nbsp;<span class="btn">Reset row to default</span></div>
+</div>
+</div>
+<p class="note">Three choices per row: follow the evolution line, count the row alone, or your own list of what evolves from it, with a cap each. Reset puts the amount and the list back.</p>
+
+<h2>3 · Milestone card (today's layout) after catching 1 shiny Kakuna and 1 shiny Beedrill</h2>
+<div class="mk" style="padding:0;overflow:hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#172033;border-bottom:1px solid #334155">
+<div><span style="font-size:12px;color:#64748b;margin-right:8px">HeartGold-1</span><span style="font-weight:600">Ilex Forest</span></div>
+<div style="font-size:12px;color:#94a3b8">Encounters: <span style="color:#fff;font-weight:600">18,402</span> &nbsp;<span style="color:#facc15;font-weight:600">✨ 2</span></div>
+</div>
+<div style="padding:4px 8px">
+<table class="card">
+<thead><tr><th style="width:70px"></th><th>Name</th><th>Milestone Encounters</th><th>Game Encounters</th><th>Shinies Caught</th></tr></thead>
+<tbody>
+<tr><td><span class="spr"></span></td><td><b>Weedle</b><div class="hint">50.00 %</div></td><td>9,210</td><td>9,210</td><td><span class="tipwrap">2/3</span></td></tr>
+<tr class="ok"><td><span class="spr"></span></td><td><b>Kakuna</b> <span class="tick">✓</span><div class="hint">30.00 %</div></td><td>5,540</td><td>5,540</td><td class="g">2/2</td></tr>
+<tr class="ok"><td><span class="spr"></span></td><td><b>Beedrill</b> <span class="tick">✓</span><div class="hint">5.00 %</div></td><td>921</td><td>921</td><td class="g">1/1</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display:flex;justify-content:flex-end;gap:16px;padding:6px 12px;border-top:1px solid #334155;background:#172033;font-size:12px;color:#94a3b8">
+<span>Phase: <span style="color:#fff;font-weight:600">4,117</span></span><span>Rate: <span style="color:#fff;font-weight:600">812.40/hr</span></span>
+</div>
+</div>
+<p class="note">Same card as today: same columns, header and footer. The number is the count toward the amount: caught plus what later evolutions cover. Nothing is written under it. A dotted underline marks a number that includes covered slots. Hovering it shows the split in a small bubble, which goes away when the mouse leaves:</p>
+<div style="margin:8px 0 0"><span class="tipwrap">2/3</span> &nbsp;→&nbsp; <span class="tip">0 caught · 2 from later evolutions</span></div>
+<style>
+table.card th{text-align:center;font-size:12px;font-weight:500;padding-bottom:4px}
+table.card td{text-align:center;border-top:1px solid #33415566;padding:8px 6px}
+table.card tr.ok td{background:#14532d33}
+.spr{display:inline-block;width:44px;height:44px;border-radius:50%;background:#334155}
+.tick{font-size:12px;padding:1px 6px;border-radius:4px;background:#15803d80;color:#86efac;margin-left:6px}
+.g{color:#4ade80}
+.tipwrap{position:relative;display:inline-block;border-bottom:1px dotted #64748b}
+.tip{display:inline-block;white-space:nowrap;background:#020617;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:12px;color:#cbd5e1;font-weight:400}
+</style>
+</div>
+</body>
+</html>
