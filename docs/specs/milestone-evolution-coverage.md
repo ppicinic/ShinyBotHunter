@@ -86,7 +86,7 @@ Mock: sections 1 and 2 of the [mock page](milestone-evolution-coverage-mock.html
 
 Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0. That is one named exception in the default amounts and caps; the counting rule has none, and a reset gives the same values.
 
-The Living Dex goal also adds a row for each later evolution that cannot be met at that place, at its default amount and with **Hide** ticked. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
+At a wild place, the Living Dex goal also adds an any-form row for each later evolution that cannot be met there in either version, at amount 0 and with **Hide** ticked. At 0 it never holds the milestone open and changes no other row's count. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
 
 ### On the card
 
@@ -150,4 +150,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-24: the owner's answers to the five open questions written in; the two directions of the rule stated apart.
 - 2026-12-24: the owner confirmed the branch rule; no open questions.
 - 2026-12-25: the go-ahead; Parts 1 to 3 started.
-- 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used. A start check for a database that is behind was considered and dropped: "Unneeded overengineering". Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning.
+- 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used. A start check for a database that is behind was considered and dropped: "Unneeded overengineering". Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning. The hidden rows are at 0, not at the default amount: at the default they needed rules of their own for a milestone shared by two versions and for the switch turned off.
