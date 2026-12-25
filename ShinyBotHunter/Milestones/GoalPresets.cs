@@ -19,6 +19,9 @@ namespace ShinyBotHunter.Milestones
         private const int UnownLetters = 28;
         private const byte Male = 1, Female = 2;
 
+        // One Nincada gives both Ninjask and Shedinja, so Shedinja is never a further entry for it to fill.
+        private const ushort Shedinja = 292;
+
         public static IReadOnlyList<GoalEntry> Entries(GoalPreset preset, RomVersion version,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, PokemonMetadataService metadata)
         {
@@ -39,14 +42,14 @@ namespace ShinyBotHunter.Milestones
             {
                 GoalPreset.None => [],
 
-                // A species with two looks also has its male form at the number of its family with two looks;
-                // its female form is at 0, so it has no entry.
+                // The female form is at 0, so it has no entry.
                 GoalPreset.LivingDex => species.SelectMany(s => s == Unown
                     ? Enumerable.Range(0, UnownLetters).Select(i => new GoalEntry(Unown, metadata.GetFormCode(Unown, 0, i), 1))
                     : TwoLooks(version, s, metadata)
-                        ? [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count),
-                           new GoalEntry(s, metadata.GetFormCode(s, Male, 0), Family(tree, s, maxSpecies).Count(f => TwoLooks(version, f, metadata)))]
-                        : [new GoalEntry(s, null, Family(tree, s, maxSpecies).Count)]).ToList(),
+                        ? [new GoalEntry(s, null, Fills(tree, s).Count),
+                           new GoalEntry(s, metadata.GetFormCode(s, Male, 0),
+                               Fills(tree, s).Count(f => TwoLooks(version, f, metadata) && !PersonalTable.HGSS[f].OnlyFemale))]
+                        : [new GoalEntry(s, null, Fills(tree, s).Count)]).ToList(),
 
                 GoalPreset.FemaleForms when version is RomVersion.Ruby or RomVersion.Sapphire
                     => throw new ArgumentException($"{version} has no female forms preset"),
@@ -54,7 +57,7 @@ namespace ShinyBotHunter.Milestones
                 GoalPreset.FemaleForms => species.Where(s => TwoLooks(version, s, metadata)).SelectMany(s => new[]
                 {
                     new GoalEntry(s, metadata.GetFormCode(s, Female, 0),
-                        Family(tree, s, maxSpecies).Count(f => TwoLooks(version, f, metadata))),
+                        Fills(tree, s).Count(f => TwoLooks(version, f, metadata))),
                     new GoalEntry(s, metadata.GetFormCode(s, Male, 0), 0)
                 }).ToList(),
 
@@ -88,21 +91,8 @@ namespace ShinyBotHunter.Milestones
         private static bool TwoLooks(RomVersion version, int species, PokemonMetadataService metadata)
             => version is not (RomVersion.Ruby or RomVersion.Sapphire) && metadata.GetPokemonMetadata(species).HasFemaleForm;
 
-        private static List<ushort> Family(EvolutionTree tree, ushort species, int maxSpecies)
-        {
-            var root = tree.GetBaseSpeciesForm(species, 0);
-            var family = new HashSet<ushort> { root.Item1 };
-            var next = new Queue<(ushort Species, byte Form)>([root]);
-            while (next.TryDequeue(out var node))
-            {
-                foreach (var evolution in tree.Forward.GetEvolutions(node.Species, node.Form))
-                {
-                    if (family.Add(evolution.Item1))
-                        next.Enqueue(evolution);
-                }
-            }
-            return family.Where(s => s <= maxSpecies).ToList();
-        }
+        private static List<ushort> Fills(EvolutionTree tree, ushort species)
+            => [species, .. tree.Forward.GetEvolutions(species, 0).Select(e => e.Species).Where(s => s != Shedinja)];
 
         private static IEnumerable<int> SlotSpecies(IReadOnlyList<Milestone> milestones)
             => milestones.SelectMany(m => m.Slots).Select(s => s.Species).Distinct();

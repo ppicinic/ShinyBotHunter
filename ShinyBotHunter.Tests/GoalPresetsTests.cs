@@ -10,6 +10,10 @@ namespace ShinyBotHunter.Tests
         private const int Pidgey = 16, Pidgeot = 18, Rattata = 19, Raichu = 26, Vulpix = 37, Zubat = 41, Golbat = 42, Crobat = 169;
         private const int Growlithe = 58, Onix = 95, Eevee = 133, Ledyba = 165, Aipom = 190, Wooper = 194, Unown = 201;
         private const int Zangoose = 335, Seviper = 336;
+        private const int Weedle = 13, Kakuna = 14, Beedrill = 15, Pikachu = 25, NidoranF = 29, Hitmonlee = 106, Hitmonchan = 107;
+        private const int Pichu = 172, Tyrogue = 236, Hitmontop = 237, Wurmple = 265, Silcoon = 266, Cascoon = 268;
+        private const int Ralts = 280, Kirlia = 281, Nincada = 290, Ninjask = 291, Shedinja = 292, Roselia = 315, Snorunt = 361;
+        private const int Shinx = 403, Luxio = 404, Burmy = 412, Combee = 415, Vespiquen = 416;
 
         // Production's PokemonMetadata HasFemaleForm, species 1 to 493 (read-only export, 2026-11-25).
         private static readonly HashSet<int> HasFemaleForm =
@@ -53,12 +57,18 @@ namespace ShinyBotHunter.Tests
 
         private static int AnyForm(IEnumerable<GoalEntry> entries, int species) => entries.Single(e => e.Species == species && e.FormCode is null).Amount;
 
+        private static int MaleForm(IEnumerable<GoalEntry> entries, int species)
+            => entries.Single(e => e.Species == species && e.FormCode is not null && !e.FormCode.EndsWith(";f")).Amount;
+
+        private static int FemaleForm(IEnumerable<GoalEntry> entries, int species)
+            => entries.Single(e => e.Species == species && e.FormCode?.EndsWith(";f") == true).Amount;
+
         // TID 0, SID 0 and PID 0 give shiny value 0; PID 0x00080000 gives 8, not shiny.
         private static PokemonData Pokemon(int species, string formCode, bool shiny = true)
             => new PokemonData { Species = (ushort)species, FormCode = formCode, PID = shiny ? 0u : 0x00080000u };
 
         [Fact]
-        public void HgssLivingDex_EverySpeciesAtLineSize()
+        public void HgssLivingDex_EverySpeciesAtWhatItFills()
         {
             var entries = GoalPresets.Entries(GoalPreset.LivingDex, RomVersion.SoulSilver, Hgss, Metadata());
 
@@ -70,22 +80,22 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["unown-a", "unown-z", "unown-exclamation", "unown-question"],
                 new[] { letters[0], letters[25], letters[26], letters[27] }.Select(e => e.FormCode));
             Assert.Equal(3, AnyForm(entries, Pidgey));
-            Assert.Equal(3, AnyForm(entries, Pidgeot));
+            Assert.Equal(1, AnyForm(entries, Pidgeot));
             Assert.Equal(3, AnyForm(entries, Zubat));
-            Assert.Equal(3, AnyForm(entries, Crobat));
-            Assert.Equal(3, AnyForm(entries, Raichu));
+            Assert.Equal(1, AnyForm(entries, Crobat));
+            Assert.Equal(1, AnyForm(entries, Raichu));
             Assert.Equal(2, AnyForm(entries, Ledyba));
             Assert.Equal(2, AnyForm(entries, Onix));
             Assert.Equal(8, AnyForm(entries, Eevee));
             Assert.Equal(2, AnyForm(entries, Aipom));
             Assert.Contains(new GoalEntry(Zubat, "zubat", 2), entries);
-            Assert.Contains(new GoalEntry(Golbat, "golbat", 2), entries);
+            Assert.Contains(new GoalEntry(Golbat, "golbat", 1), entries);
             Assert.DoesNotContain(entries, e => (e.Species == Crobat || e.Species == Onix) && e.FormCode is not null);
             Assert.DoesNotContain(entries, e => e.FormCode?.EndsWith(";f") == true);
         }
 
         [Fact]
-        public void RsLivingDex_EverySpeciesAtLineSize()
+        public void RsLivingDex_EverySpeciesAtWhatItFills()
         {
             var entries = GoalPresets.Entries(GoalPreset.LivingDex, RomVersion.Ruby, Rs, Metadata());
 
@@ -100,18 +110,62 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void HgssFemaleForms_FemaleAtFemaleFamilyCount_MaleAtZero()
+        public void HgssFemaleForms_FemaleAtWhatSheFills_MaleAtZero()
         {
             var entries = GoalPresets.Entries(GoalPreset.FemaleForms, RomVersion.HeartGold, Hgss, Metadata());
 
             Assert.Equal(2 * HasFemaleForm.Count, entries.Count);
             Assert.Equal(new[] { new GoalEntry(Zubat, "zubat;f", 2), new GoalEntry(Zubat, "zubat", 0) }, entries.Where(e => e.Species == Zubat));
-            Assert.Equal(new[] { new GoalEntry(Golbat, "golbat;f", 2), new GoalEntry(Golbat, "golbat", 0) }, entries.Where(e => e.Species == Golbat));
+            Assert.Equal(new[] { new GoalEntry(Golbat, "golbat;f", 1), new GoalEntry(Golbat, "golbat", 0) }, entries.Where(e => e.Species == Golbat));
             Assert.Equal(2, entries.Single(e => e.FormCode == "wooper;f").Amount);
             Assert.Equal(2, entries.Single(e => e.FormCode == "ledyba;f").Amount);
             Assert.Equal(2, entries.Single(e => e.FormCode == "rattata;f").Amount);
             Assert.DoesNotContain(entries, e => e.Species == Crobat);
             Assert.DoesNotContain(entries, e => e.Species == Pidgey);
+        }
+
+        [Theory]
+        [InlineData(RomVersion.HeartGold)]
+        [InlineData(RomVersion.SoulSilver)]
+        [InlineData(RomVersion.Ruby)]
+        [InlineData(RomVersion.Sapphire)]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        [InlineData(RomVersion.Platinum)]
+        public void LivingDex_SpeciesAndWhatItEvolvesInto(RomVersion version)
+        {
+            var entries = GoalPresets.Entries(GoalPreset.LivingDex, version, Hgss, Metadata());
+
+            Assert.Equal([3, 2, 1], new[] { Weedle, Kakuna, Beedrill }.Select(s => AnyForm(entries, s)));
+            Assert.Equal([2, 1, 1], new[] { Nincada, Ninjask, Shedinja }.Select(s => AnyForm(entries, s)));
+            Assert.Equal([3, 2, 1], new[] { Pichu, Pikachu, Raichu }.Select(s => AnyForm(entries, s)));
+            Assert.Equal([5, 2, 2], new[] { Wurmple, Silcoon, Cascoon }.Select(s => AnyForm(entries, s)));
+            Assert.Equal([4, 1, 1, 1], new[] { Tyrogue, Hitmonlee, Hitmonchan, Hitmontop }.Select(s => AnyForm(entries, s)));
+        }
+
+        [Fact]
+        public void LivingDex_OnlyTheGamesOwnEvolutions()
+        {
+            var ruby = GoalPresets.Entries(GoalPreset.LivingDex, RomVersion.Ruby, Rs, Metadata());
+            var heartGold = GoalPresets.Entries(GoalPreset.LivingDex, RomVersion.HeartGold, Hgss, Metadata());
+
+            int[] species = [Eevee, Snorunt, Ralts, Kirlia, Roselia];
+            Assert.Equal([6, 2, 3, 2, 1], species.Select(s => AnyForm(ruby, s)));
+            Assert.Equal([8, 3, 4, 3, 2], species.Select(s => AnyForm(heartGold, s)));
+        }
+
+        [Fact]
+        public void GenderRows_OnlyWhatThatGenderCanBecome()
+        {
+            var livingDex = GoalPresets.Entries(GoalPreset.LivingDex, RomVersion.HeartGold, Hgss, Metadata());
+            var femaleForms = GoalPresets.Entries(GoalPreset.FemaleForms, RomVersion.HeartGold, Hgss, Metadata());
+
+            Assert.Equal(2, AnyForm(livingDex, Combee));
+            Assert.Equal([1, 3, 2, 1], new[] { Combee, Shinx, Luxio, Eevee }.Select(s => MaleForm(livingDex, s)));
+            Assert.Equal([2, 1, 3, 3, 2], new[] { Combee, Vespiquen, NidoranF, Shinx, Luxio }.Select(s => FemaleForm(femaleForms, s)));
+            int[] neverMale = [NidoranF, 30, 31, 113, 115, 124, 238, 241, 242, 314, 380, 413, Vespiquen, 440, 478, 488];
+            Assert.All(neverMale, s => Assert.Equal(0, MaleForm(livingDex, s)));
+            Assert.DoesNotContain(livingDex.Concat(femaleForms), e => e.Species is Burmy or Snorunt && e.FormCode is not null);
         }
 
         [Fact]
@@ -154,7 +208,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(RomVersion.Diamond)]
         [InlineData(RomVersion.Pearl)]
         [InlineData(RomVersion.Platinum)]
-        public void DpptLivingDex_EverySpeciesAtLineSize(RomVersion version)
+        public void DpptLivingDex_EverySpeciesAtWhatItFills(RomVersion version)
         {
             var entries = GoalPresets.Entries(GoalPreset.LivingDex, version, version == RomVersion.Platinum ? Pt : Dp, Metadata());
 
@@ -165,7 +219,7 @@ namespace ShinyBotHunter.Tests
             Assert.All(letters, e => Assert.Equal(1, e.Amount));
             Assert.Equal(3, AnyForm(entries, Zubat));
             Assert.Contains(new GoalEntry(Zubat, "zubat", 2), entries);
-            Assert.Contains(new GoalEntry(Golbat, "golbat", 2), entries);
+            Assert.Contains(new GoalEntry(Golbat, "golbat", 1), entries);
             Assert.DoesNotContain(entries, e => e.FormCode?.EndsWith(";f") == true);
         }
 
@@ -173,7 +227,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(RomVersion.Diamond)]
         [InlineData(RomVersion.Pearl)]
         [InlineData(RomVersion.Platinum)]
-        public void DpptFemaleForms_FemaleAtFemaleFamilyCount_MaleAtZero(RomVersion version)
+        public void DpptFemaleForms_FemaleAtWhatSheFills_MaleAtZero(RomVersion version)
         {
             var entries = GoalPresets.Entries(GoalPreset.FemaleForms, version, version == RomVersion.Platinum ? Pt : Dp, Metadata());
 
