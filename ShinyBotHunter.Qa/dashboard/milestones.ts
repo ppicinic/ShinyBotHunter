@@ -575,7 +575,7 @@ export type Preset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
 export type Version = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire'
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
 // A saved milestone's row as updatePhaseInfo takes it (PhasePokemonInfo); the server fills the name, species and form code.
-export type MilestoneRow = { name: string; speciesId: number; amount: number; formCode: string; requireSpecificForm: boolean }
+export type MilestoneRow = { name: string; speciesId: number; amount: number; formCode: string; requireSpecificForm: boolean; hidden?: boolean }
 // A plan step's body is the one Bot Control posts to bot/startAction (NewEventArguments: EventName, PhaseName, ...).
 export type PlanStep = { times: ('Morning' | 'Day' | 'Night')[]; weekdays: Weekday[]; arguments: Record<string, unknown> }
 export type Plan = { name: string; rules: PlanStep[]; default: Record<string, unknown>; endWhenComplete: boolean }
@@ -588,11 +588,11 @@ export const seed = (game: Game, location: string, preset: Preset, version?: Ver
   rest('GET', `milestones/${game}/locations/${q(location)}/seed?preset=${preset}${version ? `&version=${version}` : ''}`)
 
 /**
- * A seed's rows without the Male and Female rows #653 added after an HGSS species with two looks: one row a species (Unown one a
- * letter), as the seed gave at None and Living dex before, which the fixtures were written against.
+ * A seed's rows without an HGSS two-look species' Male and Female rows and without Living dex's hidden rows at 0 for the
+ * evolutions the place does not have: one row a species met there (Unown one a letter), which the fixtures are written against.
  */
 export const anyFormRows = <R extends MilestoneRow & { hasFemaleForm: boolean }>(rows: R[]): R[] =>
-  rows.filter((r) => !(r.hasFemaleForm && r.requireSpecificForm))
+  rows.filter((r) => !(r.hasFemaleForm && r.requireSpecificForm) && !(r.hidden && r.amount === 0))
 
 /**
  * Records a saved milestone as this run's, for the teardown to delete; fails at once if a milestone of that game and name
