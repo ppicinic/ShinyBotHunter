@@ -1,4 +1,4 @@
-import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
+import type { CoverCap, GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, RowDefault, SeedRow } from '../../types/api'
 
 // A new milestone's name may not be a saved one's: the save route upserts by name, so it would replace that milestone.
 export function nameTaken(phases: PhaseInfo[], name: string): boolean {
@@ -20,6 +20,7 @@ export interface Draft {
   seed: SeedRow[]
   edited: Record<string, number>
   editedHide: Record<string, boolean>
+  editedCover: Record<string, CoverCap[] | null>
   evolutionsCover: boolean | null
   removed: string[]
   added: PhasePokemonInfo[]
@@ -35,9 +36,20 @@ export function draftRows(draft: Draft): PhasePokemonInfo[] {
       formCode: r.formCode,
       requireSpecificForm: r.requireSpecificForm,
       hasFemaleForm: r.hasFemaleForm,
-      hidden: draft.editedHide[rowKey(r)] ?? r.hidden
+      hidden: draft.editedHide[rowKey(r)] ?? r.hidden,
+      coveredBy: draft.editedCover[rowKey(r)]
     }))
   return [...seeded, ...draft.added]
+}
+
+export function resetDraftRow(draft: Draft, key: string): Draft {
+  const without = <T>(edits: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(edits).filter(([k]) => k !== key))
+  return { ...draft, edited: without(draft.edited), editedCover: without(draft.editedCover) }
+}
+
+export function resetAmount(row: PhasePokemonInfo, entry: RowDefault, isStatic: boolean): number {
+  if (row.amount === 0) return 0
+  return isStatic ? 1 : entry.amount
 }
 
 export function evolutionsCover(form: PhaseInfo, draft: Draft | null): boolean {

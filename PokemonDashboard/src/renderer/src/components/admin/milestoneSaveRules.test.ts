@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, evolutionsCover, nameTaken, renamed, saveRefusal, savePayload } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, nameTaken, renamed, resetAmount, resetDraftRow, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -22,7 +22,7 @@ function seed(name: string, speciesId: number, amount: number, version: RomVersi
 }
 
 function draft(rows: SeedRow[], patch: Partial<Draft> = {}): Draft {
-  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, evolutionsCover: null, removed: [], added: [], ...patch }
+  return { location: '34-land', version: null, preset: 'LivingDex', seed: rows, edited: {}, editedHide: {}, editedCover: {}, evolutionsCover: null, removed: [], added: [], ...patch }
 }
 
 const amounts = (d: Draft): [string, number][] => draftRows(d).map((r) => [r.formCode, r.amount])
@@ -84,10 +84,53 @@ describe('draftRows', () => {
     expect(ticks(d)).toEqual([true, false, false])
   })
 
+  it("a row's choice is saved, by itself as an empty list and an own list with its zeros", () => {
+    const own = [{ speciesId: 291, upTo: 1 }, { speciesId: 292, upTo: 0 }]
+    const d = draft([seed('Kakuna', 14, 2), seed('Nincada', 290, 2)], { editedCover: { '#14': [], '#290': own } })
+    expect(draftRows(d).map((r) => r.coveredBy)).toEqual([[], own])
+  })
+
+  it('a row that follows the line stores no choice', () => {
+    const d = draft([seed('Weedle', 13, 3), seed('Kakuna', 14, 2)], { editedCover: { '#14': null } })
+    expect(draftRows(d).map((r) => r.coveredBy ?? null)).toEqual([null, null])
+  })
+
+  it('a choice survives a reseed, an amount of 0 and the switch off', () => {
+    const d = draft([seed('Kakuna', 14, 2)], { editedCover: { '#14': [] } })
+    expect(draftRows({ ...d, preset: 'None', seed: [seed('Kakuna', 14, 0)] })[0]).toMatchObject({ amount: 0, coveredBy: [] })
+    expect(draftRows({ ...d, evolutionsCover: false })[0].coveredBy).toEqual([])
+  })
+
   it('drops version and times from each row', () => {
     const [row] = draftRows(draft([seed('Weedle', 13, 3, 'SoulSilver')]))
     expect('version' in row).toBe(false)
     expect('times' in row).toBe(false)
+  })
+})
+
+describe('resetDraftRow', () => {
+  it('the row follows the preset again, now and after a change of preset; its Hide tick and the other rows stay', () => {
+    const d = draft([seed('Weedle', 13, 3), seed('Kakuna', 14, 2)], {
+      edited: { '#13': 5, '#14': 4 }, editedHide: { '#13': true }, editedCover: { '#13': [], '#14': [] }
+    })
+    const reset = resetDraftRow(d, '#13')
+    expect(draftRows(reset)).toMatchObject([{ amount: 3, hidden: true, coveredBy: undefined }, { amount: 4, coveredBy: [] }])
+    expect(amounts({ ...reset, preset: 'None', seed: [seed('Weedle', 13, 0), seed('Kakuna', 14, 0)] })).toEqual([['weedle', 0], ['kakuna', 4]])
+  })
+})
+
+describe('resetAmount', () => {
+  const weedle = (amount: number): PhasePokemonInfo =>
+    ({ name: 'Weedle', speciesId: 13, amount, formCode: 'weedle', requireSpecificForm: false, hasFemaleForm: false, hidden: false })
+  const entry = { name: 'Weedle', amount: 3, coveredBy: [{ speciesId: 14, upTo: 2 }] }
+
+  it("the species' default, or 1 at a static place", () => {
+    expect([5, 1].map((amount) => resetAmount(weedle(amount), entry, false))).toEqual([3, 3])
+    expect(resetAmount(weedle(2), entry, true)).toBe(1)
+  })
+
+  it('a row at 0 stays at 0', () => {
+    expect([false, true].map((isStatic) => resetAmount(weedle(0), entry, isStatic))).toEqual([0, 0])
   })
 })
 
