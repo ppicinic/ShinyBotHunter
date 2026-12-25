@@ -81,7 +81,7 @@ Mock: sections 1 and 2 of the [mock page](milestone-evolution-coverage-mock.html
 - One switch on the milestone, "Later evolutions cover earlier ones". On when the Living Dex goal fills the rows. Off is today's behaviour, every row by itself, and is what every saved milestone has until someone turns it on.
 - Amount stays editable on every row.
 - A read-only "Covered by" on each row names its next evolution and the most it may cover.
-- Opening a row gives three choices: follow the evolution line; count this row by itself; or the operator's own list of what evolves from it, with a cap each. A reset puts the amount and the list back to the default. The override is in the first version (the owner, 2026-12-24).
+- Opening a row gives three choices: follow the evolution line; count this row by itself; or the operator's own list of what evolves from it, with a cap each. A reset puts the amount and the list back to the default; a saved row at 0 stays at 0, since a hidden evolution row and one set to 0 by hand look alike. A choice never changes the amount. The override is in the first version (the owner, 2026-12-24).
 - A row left on the default stores nothing new. Only a row on "by itself" or "own list" stores its choice on the milestone.
 
 Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0. That is one named exception in the default amounts and caps; the counting rule has none, and a reset gives the same values.
@@ -106,7 +106,7 @@ Mock: section 3, drawn on the real card.
 
 The owner, 2026-12-24: "We also need a female requirement for gen3 and dppt requirement even if no form. As such we may want a male requirement as well for viewing sake. cause of breeding in those games."
 
-- A row gets a gender choice: Any, Female or Male, for every species that has genders, in every game. For a species with two looks it is the form row that exists today.
+- A row counts any gender, or requires Female or Male, for every species that has genders, in every game. For a species with two looks the gender row is the form row that exists today. In the editor, `+ ♀` and `+ ♂` buttons on the any-gender row add a gender row of its own at the end of the list, at amount 1; an existing row does not change its gender.
 - A male row at amount 0 is "tracked, not required", which the card already draws.
 - A caught Pokémon counts toward its species' Any row and toward its gender's row, as the male-look rows work today.
 - The slot rule runs per gender: gender survives evolution, so a female Beedrill covers a female Kakuna slot.
