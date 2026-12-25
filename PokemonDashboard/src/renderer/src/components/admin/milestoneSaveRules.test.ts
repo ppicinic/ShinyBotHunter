@@ -68,8 +68,8 @@ describe('genderRows', () => {
   const amountsByKey = (byKey: Record<string, number>): Record<string, RowDefault> =>
     Object.fromEntries(Object.entries(byKey).map(([key, amount]) => [key, { name: key, amount, coveredBy: [] }]))
   const hgss = amountsByKey({ '#13': 3, '#13;m': 3, '#13;f': 3, '#41': 3, zubat: 2, 'zubat;f': 2, '#100': 2, '#113': 2, '#113;m': 0, '#113;f': 2 })
-  const zubat = saved('Zubat', 41, { hasFemaleForm: true })
-  const zubatMale = { ...zubat, requireSpecificForm: true }
+  const zubat = saved('Zubat', 41)
+  const zubatMale = { ...zubat, requireSpecificForm: true, hasFemaleForm: true }
   const zubatFemale = { ...zubatMale, formCode: 'zubat;f' }
 
   it('a one-look species gets gender rows at 1, shown and with no list of its own', () => {

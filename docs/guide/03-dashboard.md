@@ -208,9 +208,9 @@ With **Later evolutions cover earlier ones** ticked, click the row's **Covered b
 A choice does not change the row's **Amount**, so check it:
 
 - By itself, Kakuna at 2 needs two Kakuna or spare Weedle; a Beedrill no longer counts. Type 1 if you want one.
-- On your own list, set the most and the amount together. With Kakuna lowered from 2 to 1 and Weedle still at 3, the row needs two Weedle instead of one. To need one Weedle and one Kakuna or Beedrill, set the amount to 2.
+- On your own list, set the most and the amount together. With Kakuna lowered from 2 to 1 and Weedle still at 3, the row needs two Weedle instead of one. To need one Weedle and one more of the line, set the amount to 2.
 
-**Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
+**Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one, or on a row you added, it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
 
 ### A female or a male row
 
@@ -218,7 +218,7 @@ To ask for a female or a male, click **+ ♀** or **+ ♂** on the Pokémon's fi
 
 A button is there only for a gender the Pokémon can have and that has no row yet. A Pokémon with a female form gets its row with **Require form** ticked, except on Ruby and Sapphire. A Pokémon you typed yourself has the buttons after **Save Milestone**. No preset adds these rows, except the male and female form rows described above.
 
-The buttons are on the first row only: to keep just a female row, set the first row to 0, or add the female row before you remove the first.
+To keep just a female row, set the first row to 0, or add the female row before you remove the first.
 
 ### After Save
 
