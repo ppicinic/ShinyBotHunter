@@ -148,14 +148,14 @@ Every milestone is one you save here. There are two ways to start one, and both 
 3. In **Load species of**, pick **Both versions** or one version: **HeartGold only** and **SoulSilver only**, **Ruby only** and **Sapphire only**, **Diamond only** and **Pearl only**, or **Platinum only**. It starts at **Both versions**.
 4. In **Preset**, pick how the amounts and the **Hide** ticks are filled. It starts at **Living dex**. The rows are the same under every preset, except Unown's: one row for each Pokémon of the place that accepts any form, and on HeartGold and SoulSilver, Diamond and Pearl, and Platinum, for a Pokémon with a female form, a male row and a female row after it (**Require form** ticked, the female row's form code ending `;f`). Ruby and Sapphire have only the any-form rows. Unown is 28 letter rows under **Living dex**, and one any-form row under every other preset. A static place has one any-form row, its Pokémon, at 1 under **Living dex** and 0 under every other preset: the game gives that Pokémon once per save. You can change the amount.
    - **None (all 0)**: every amount is 0, nothing hidden.
-   - **Living dex**: each any-form row counts the Pokémon itself plus each one it can still evolve into in that game: Weedle 3, Kakuna 2, Beedrill 1. Nincada is 2, because one Nincada gives both Ninjask and Shedinja. A male row counts only those of them that have a female form and can be male, and a female row is at 0. For Zubat: 3 any form, 2 male (Zubat and Golbat; Crobat has no female form), 0 female. For Golbat: 2, 1, 0. The male row of a Pokémon that is never male, such as Nidoran♀, is at 0. Unown is one row per letter, 28 in all, at 1 each. Nothing hidden.
+   - **Living dex**: each any-form row counts the Pokémon itself plus each one it can still evolve into in that game: Weedle 3, Kakuna 2, Beedrill 1. Nincada is 2, because one Nincada gives both Ninjask and Shedinja. A male row counts only those of them that have a female form and can be male, and a female row is at 0. For Zubat: 3 any form, 2 male (Zubat and Golbat; Crobat has no female form), 0 female. For Golbat: 2, 1, 0. The male row of a Pokémon that is never male, such as Nidoran♀, is at 0. Unown is one row per letter, 28 in all, at 1 each. Nothing hidden. It also ticks **Later evolutions cover earlier ones** (see [Later evolutions cover earlier ones](#later-evolutions-cover-earlier-ones)).
    - **Female forms** (not on Ruby and Sapphire): a female row counts the Pokémon itself and each one it can still evolve into, only those with a female form (Zubat 2, Golbat 1); the male row at 0, and that Pokémon's any-form row at 0 and hidden. A Pokémon with no female form keeps its any-form row at 0, shown.
    - **Version exclusives**: an any-form row at 1 for each Pokémon that one version has in the wild and the other has nowhere in the game (with one version picked, only that version's), and 0 for the rest; every male and female row at 0 and hidden. Not on Platinum, which has no second version.
 5. The name box is filled with the place's name. Change it if you like.
 6. Change the rows: type another **Amount**, tick or untick **Hide**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount and its **Hide** tick can change.
 7. Click **Save Milestone**. Nothing is stored before that, as the line under the button says.
 
-Picking another version or preset fills the amounts and the **Hide** ticks again, but keeps every amount you typed, every **Hide** tick you changed, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts and the Hide ticks. One you changed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
+Picking another version or preset fills the amounts and the **Hide** ticks again, but keeps every amount you typed, every **Hide** tick you changed, **Later evolutions cover earlier ones** as you left it if you clicked it, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts and the Hide ticks. One you changed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
 
 The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **Hide**:
 
@@ -165,7 +165,7 @@ The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **
 
 A milestone with no location shows both columns empty.
 
-At a static place the line under the rows reads "One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, never a target." in place of the usual hint, and the **Anchor** section shows straight away, before the first **Save Milestone** (see [The anchor](#the-anchor)). The counts window of a milestone at a static place shows no shares.
+At a static place the line under the rows reads "One row, at 1: the game gives this Pokémon once per save. Amount 0: shown and counted, not required." in place of the usual hint, and the **Anchor** section shows straight away, before the first **Save Milestone** (see [The anchor](#the-anchor)). The counts window of a milestone at a static place shows no shares.
 
 On a game file of one version, a row only the other version has at that place is not a target and does not hold the milestone back.
 
@@ -185,6 +185,17 @@ The milestone remembers its place: that gives its hunt an anchor to start from, 
 
 A milestone made this way has no location: it is hunted where your character stands until you set an anchor on it (see [The anchor](#the-anchor)), and its counts window shows no shares. You can [attach it to a location](#game-files-archived-and-the-location) once it is saved.
 
+### Later evolutions cover earlier ones
+
+Above the rows, **Later evolutions cover earlier ones** makes an evolution line count together. Unticked, every row counts only its own Pokémon. Ticked, with Weedle 3, Kakuna 2 and Beedrill 1:
+
+- A Kakuna you catch counts for Kakuna and for Weedle, up to 2 of Weedle's 3. An evolution counts even when the milestone has no row for it: a Beedrill counts for Weedle and Kakuna on a milestone that lists only those two.
+- The first Weedle counts for Weedle only. A second one also counts for Kakuna, and a third for Beedrill, so three Weedle finish the line. Evolving them is up to you.
+- At Wurmple's **Living dex** amount of 5, only the first Wurmple counts on its row: five Wurmple are 1 of 5, and the bot does not stop for a second one. The game never shows whether a Wurmple becomes Silcoon or Cascoon, so a spare one is never counted as either. Catch those yourself; they count for Wurmple too. In the same way only the first male Combee counts, because males never evolve.
+- A row at a lower amount follows the same rule, so a row at 1 is finished by one of its evolutions caught on that game file. At a static place, one shiny Magcargo on the file finishes a `Violet City - Primo's Slugma Egg` milestone at 1, and a plan skips its step.
+
+**Living dex** ticks it and the other presets untick it, unless you clicked it yourself. A **New empty** milestone, and one you saved before the bot had this switch, has it unticked until you tick it and click **Save Milestone**.
+
 ### After Save
 
 You see `Saved "NAME" successfully`, with your milestone's name, and the name is now in the second list.
@@ -192,10 +203,10 @@ You see `Saved "NAME" successfully`, with your milestone's name, and the name is
 - A name another milestone of the game already has is refused before anything is saved: `A milestone named "NAME" already exists; choose another name.`
 - A Pokémon row left without a name is refused before anything is saved: `Row N has no Pokémon: type its name or remove the row.`
 - A Pokémon name the bot does not know is refused before anything is saved: `"NAME" is not a Pokémon name.`
-- **Amount 0** means the Pokémon is counted but never required, so it never stops the bot. To leave a Pokémon out, set it to 0 or remove its row. **Hide** keeps a row off the counts windows only. The line under the rows says both: "Amount 0: shown and counted, never a target. Hide: not drawn on the counts card."
+- **Amount 0** means the Pokémon is counted but never required, so it never stops the bot, except an evolution that counts for a row still short (see [Later evolutions cover earlier ones](#later-evolutions-cover-earlier-ones)). To leave a Pokémon out, set it to 0 or remove its row. **Hide** keeps a row off the counts windows only. The line under the rows says both: "Amount 0: shown and counted, not required. Hide: not drawn on the counts card."
 - A milestone with no Pokémon at all is allowed. It is the place to file training encounters, so they stay out of your real milestones' counts.
 - To change a milestone, pick it in the second list, edit the rows, and click **Save Milestone**. Its name cannot be changed: make a new one instead.
-- A milestone that shows "This milestone is loaded from disk: its Pokémon cannot be edited." came with the bot. Its game files, **Archived** and location can still be changed.
+- A milestone that shows "This milestone is loaded from disk: its Pokémon cannot be edited." came with the bot. **Later evolutions cover earlier ones** is greyed out too. Its game files, **Archived** and location can still be changed.
 
 Milestones are stored in the bot's database; see [Your data](06-your-data.md). Always make and change them here.
 

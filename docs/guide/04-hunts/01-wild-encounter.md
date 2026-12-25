@@ -259,7 +259,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 
 ## How does it stop?
 
-- **It finishes.** The milestone's shiny Pokémon are all caught in this game file, and any Target Level is reached. The bot walks home and the hunt completes. With NoTarget, reaching the Target Level is enough. A plan's step that finishes is skipped until the next Run; when the whole plan ends is its **Plan ends** setting, see [When the plan ends](#when-the-plan-ends).
+- **It finishes.** Every row of the milestone has its amount in this game file, and any Target Level is reached. The bot walks home and the hunt completes. With NoTarget, reaching the Target Level is enough. A plan's step that finishes is skipped until the next Run; when the whole plan ends is its **Plan ends** setting, see [When the plan ends](#when-the-plan-ends).
 - **It finishes where it stands.** It could not find a way home, or a way to a Pokémon Center.
 - **It waits for you.** It found a Pokémon you are hunting for (see above). Or the Pokémon fighting fainted: take over in the emulator, then press **Resume**. Or the game stopped changing for too long while the bot waited for it. Or your character is off the run line, or off the tile it turns on. Or the field stayed locked for 15 s with no battle. Or it found no way to the milestone's anchor. Or, with Headbutt, the tree gave no Pokémon, there was no headbutt tree in front of you, or the bot could not get you back to the tile you started on. Or, with Pickup, a Pokémon still held an item after a trip, or a step of the trip took too long (see [If it stops early](#if-it-stops-early)).
 - **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes.
