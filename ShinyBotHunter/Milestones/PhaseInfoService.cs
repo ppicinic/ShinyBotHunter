@@ -202,7 +202,8 @@ namespace ShinyBotHunter.Milestones
             GameFiles = phaseInfo.GameFiles,
             Archived = phaseInfo.Archived,
             Anchor = phaseInfo.Anchor,
-            Trees = KeptTrees(phaseInfo, location)
+            Trees = KeptTrees(phaseInfo, location),
+            EvolutionsCover = phaseInfo.EvolutionsCover
         };
 
         // A copy with Anchor replaced, for the same reason.
@@ -345,6 +346,7 @@ namespace ShinyBotHunter.Milestones
         [BsonIgnoreIfNull] public MilestoneAnchor? Anchor { get; set; }
         // At most one headbutt tree per game file; null when none is chosen, and then not written.
         [BsonIgnoreIfNull] public List<TreeChoice>? Trees { get; set; }
+        [BsonIgnoreIfDefault] public bool EvolutionsCover { get; set; }
     }
 
     public class PhasePokemonInfo
@@ -356,6 +358,7 @@ namespace ShinyBotHunter.Milestones
         public bool RequireSpecificForm { get; set; } = false;
         // Not drawn on the counts card; a row stored without it reads false, and false is never written.
         [BsonIgnoreIfDefault] public bool Hidden { get; set; }
+        [BsonIgnoreIfNull] public List<CoverCap>? CoveredBy { get; set; }
 
         // Filled on the way out, never stored: it tells a male form from a genderless one, which the form code cannot
         // (GetFormCode only appends ";f").
