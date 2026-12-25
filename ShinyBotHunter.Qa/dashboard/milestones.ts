@@ -733,7 +733,7 @@ export function removePhases(ids: string[]): void {
   for (const id of ids) drop('named', 'mongo', phaseText(id))
 }
 
-export type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2; n: number }
+type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2; n: number }
 // Before the backend starts: it reads the caught records once. With TID and SID 0 a PID of n * 0x10001 is shiny; n's low byte must agree with the gender.
 export function seedCaught(game: 'HGSS' | 'RS', file: string, milestone: string, catches: SeededCatch[]): void {
   requireLocal()

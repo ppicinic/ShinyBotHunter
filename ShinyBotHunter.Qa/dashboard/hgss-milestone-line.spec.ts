@@ -1,10 +1,10 @@
-// Milestone counts with evolutions (docs/specs/milestone-evolution-coverage.md, Testing and QA): one hunt on a SoulSilver copy
+// Milestone counts with evolutions (docs/specs/milestone-evolution-coverage.md, QA): one hunt on a SoulSilver copy
 // with caught records seeded, four stages, each judged on the shinies it ran from and the one it stopped at.
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, dropStaged, psql, readU16, recordStaged, repoDir, sendCheatHotkey, settle, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, dropStaged, psql, readU16, recordStaged, repoDir, sendCheatHotkey, shotAll, sleep, step } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, config, fleeWhileParked, launchHgss, putMilestone, saveOf, seedCaught, seen, setAnchorHere,
   shutdown, stageCopy, startFrame, startWild, subscribe, teardown, unsubscribe, type Frame, type MilestoneRow, type Subscription
@@ -152,7 +152,6 @@ test('hgss-milestone-line: the counts with evolutions, on the card and in the hu
     ]
     for (const [i, [stage, stops, amounts, evolutionsCover]] of stages.entries()) {
       await fleeWhileParked()
-      await settle(3000, 'after the flee; the awaited state is not known')
       foes = count(FOE)
       const since = await save(amounts, evolutionsCover)
       await card.getByRole('button', { name: 'Run', exact: true }).click()

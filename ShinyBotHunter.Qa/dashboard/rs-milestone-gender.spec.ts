@@ -1,4 +1,4 @@
-// Gender rows on Sapphire (docs/specs/milestone-evolution-coverage.md, Testing and QA): with the female Wurmple row short, the
+// Gender rows on Sapphire (docs/specs/milestone-evolution-coverage.md, QA): with the female Wurmple row short, the
 // cheat's male Wurmple is run from while the male row is full, and stops the hunt once that row's amount is raised.
 import { expect, test, type Page } from '@playwright/test'
 import { backendLog, dashboardState, mongo, shotAll, step } from './driver'
@@ -55,6 +55,7 @@ test('rs-milestone-gender: a full male row is run from with the female row short
     await assertUnarmed()
     await expect.poll(progress, { message: 'the card before Run', timeout: MINUTE })
       .toEqual({ Wurmple: `${males + 1}tracked`, 'Wurmple♀': '1/2', 'Wurmple♂': males === 0 ? '0tracked' : `${males}/${males}` })
+    const malesBefore = (await readCard(pages.card))['Wurmple♂'].encounters
     await shotAll('01-before-run', pages)
 
     await startWild(card, { mode: 'Spin' }, undefined, { milestone: NAME, target: 'PhaseTarget' })
@@ -78,7 +79,7 @@ test('rs-milestone-gender: a full male row is run from with the female row short
       .toEqual({ Wurmple: `${males + 1}tracked`, 'Wurmple♀': '1/2', 'Wurmple♂': `${males}/${males + 1}` })
     const met = await readCard(pages.card)
     step(`the card at the stop: ${JSON.stringify(met)}`)
-    expect(met['Wurmple♂'].encounters, 'the male row holds both shiny males').toBeGreaterThanOrEqual(2)
+    expect(met['Wurmple♂'].encounters, 'the male row gained both shiny males').toBeGreaterThanOrEqual(malesBefore + 2)
     expect(met['Wurmple♀'].encounters + met['Wurmple♂'].encounters, 'the female and the male row add up to the any row').toBe(met['Wurmple'].encounters)
     await shotAll('02-stopped', pages)
 
