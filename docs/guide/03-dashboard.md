@@ -207,7 +207,7 @@ With **Later evolutions cover earlier ones** ticked, click the row's **Covered b
 
 A choice does not change the row's **Amount**, so check it:
 
-- By itself, the row needs its whole amount in its own Pokémon: Kakuna at 2 needs two Kakuna, or spare Weedle. Type 1 if you want one.
+- By itself, Kakuna at 2 needs two Kakuna or spare Weedle; a Beedrill no longer counts. Type 1 if you want one.
 - On your own list, raise the amount with the most. A Golbat female row at 1 starts with Crobat at 0. With Crobat at 1 and the amount still 1, one female Golbat or one female Crobat finishes the row. To need both a female Golbat and a female Crobat, set the amount to 2.
 
 **Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
