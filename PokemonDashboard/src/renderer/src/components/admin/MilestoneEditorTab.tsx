@@ -292,13 +292,15 @@ export function MilestoneEditorTab(): JSX.Element {
 
   return (
     <div className="p-3 space-y-4">
-      <MilestoneSelectSection
-        availableGames={availableGames} availablePhases={availablePhases} selectedGame={selectedGame} selectedPhase={selectedPhase}
-        isNewPhase={isNewPhase} newPhaseName={newPhaseName} locations={locations} draft={draft} setDraft={setDraft} form={form}
-        isReadOnly={isReadOnly} attachChoice={attachChoice} setAttachChoice={setAttachChoice} suggested={suggested}
-        onGameChange={handleGameChange} onSelectPhase={handleSelectPhase} onNewFromData={handleNewFromData} onNewPhase={handleNewPhase}
-        startDraft={startDraft} onNewPhaseNameChange={handleNewPhaseNameChange} onLocation={handleLocation}
-      />
+      <fieldset disabled={saving} className="min-w-0">
+        <MilestoneSelectSection
+          availableGames={availableGames} availablePhases={availablePhases} selectedGame={selectedGame} selectedPhase={selectedPhase}
+          isNewPhase={isNewPhase} newPhaseName={newPhaseName} locations={locations} draft={draft} setDraft={setDraft} form={form}
+          isReadOnly={isReadOnly} attachChoice={attachChoice} setAttachChoice={setAttachChoice} suggested={suggested}
+          onGameChange={handleGameChange} onSelectPhase={handleSelectPhase} onNewFromData={handleNewFromData} onNewPhase={handleNewPhase}
+          startDraft={startDraft} onNewPhaseNameChange={handleNewPhaseNameChange} onLocation={handleLocation}
+        />
+      </fieldset>
 
       {loadingPhase ? (
         <p className="text-slate-500 text-sm">Loading milestone...</p>
