@@ -2,6 +2,7 @@
 using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
@@ -37,8 +38,6 @@ namespace ShinyBotHunter.Controllers
             this.botService = botService;
         }
 
-        private static string Key(PhasePokemonInfo pokemon) => pokemon.RequireSpecificForm ? pokemon.FormCode : CacheLoadRequest.SpeciesKey(pokemon.SpeciesId);
-
         internal static List<string> RowNames(PhaseInfo phaseInfo, PokemonMetadataService metadata)
             => phaseInfo.Pokemon.Select(p => metadata.RowName(p.SpeciesId, p.RequireSpecificForm ? p.FormCode : null)).ToList();
 
@@ -54,8 +53,10 @@ namespace ShinyBotHunter.Controllers
             {
                 return NotFound();
             }
-            var rsp = await pokemonPersistenceService.DashboardLoadRequestAsync(new CacheLoadRequest(gameFlavor, phaseInfo.Pokemon.Select(Key).ToList(),
+            var rsp = await pokemonPersistenceService.DashboardLoadRequestAsync(new CacheLoadRequest(gameFlavor, phaseInfo.Pokemon.Select(NotificationService.RowKey).ToList(),
                 [phase], gameFileName is null ? [] : [gameFileName]));
+            NotificationService.AddRowCounts(rsp, phaseInfo, gameProfiles.Get(gameFlavor).Milestones,
+                gameFileName is null ? null : romInfoService.GetByHandle(gameFileName)?.Version, pokemonMetadataService);
             var seen = gameFileName is null ? null : liveRates.Seen(gameFileName);
             SlotCondition? timeOfDay = seen?.Inputs.Hour is int h ? MilestoneRows.TimeOfDay(h) : null;
             return Ok(new
@@ -105,7 +106,7 @@ namespace ShinyBotHunter.Controllers
                     var only = PhaseInfoService.OnlyVersion(milestones, at, r.Pokemon.SpeciesId);
                     return new
                     {
-                        Key = Key(r.Pokemon),
+                        Key = NotificationService.RowKey(r.Pokemon),
                         Version = only,
                         r.Times,
                         Share = share?.Share * MilestoneRows.GenderFraction(r.Pokemon, pokemonMetadataService),
