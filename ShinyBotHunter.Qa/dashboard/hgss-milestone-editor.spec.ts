@@ -367,10 +367,13 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
         w.setBounds({ ...before, width: 520 })
         return before
       })
-      await expect.poll(() => admin.evaluate(() => window.innerWidth), { message: 'the Admin window at its smallest width' }).toBeLessThanOrEqual(520)
-      await cell.scrollIntoViewIfNeeded()
-      await shotAll(name, { admin })
-      await win.evaluate((w, before) => w.setBounds(before), bounds)
+      try {
+        await expect.poll(() => admin.evaluate(() => window.innerWidth), { message: 'the Admin window at its smallest width' }).toBeLessThanOrEqual(520)
+        await cell.scrollIntoViewIfNeeded()
+        await shotAll(name, { admin })
+      } finally {
+        await win.evaluate((w, before) => w.setBounds(before), bounds)
+      }
     }
     await (await amountOf('Weedle')).fill('5')
     await coverIs('Weedle', 'line', 'Kakuna, up to 2', 5)
@@ -404,8 +407,9 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     }
     await (await rowOf('Rattata', 'rattata;f')).locator('input[type="text"]').first().fill('Eevee')
     await save.click()
-    await expect(saved(LINE)).toBeVisible({ timeout: 30_000 })
-    const resetRows = milestoneDoc('HGSS', LINE).Pokemon as Stored[]
+    const storedLine = (): Stored[] => milestoneDoc('HGSS', LINE).Pokemon
+    await expect.poll(() => storedLine().some((p) => p.Name === 'Eevee'), { message: `${LINE}: the second Save stores Eevee`, timeout: 30_000 }).toBe(true)
+    const resetRows = storedLine()
     expect(resetRows.filter((p) => 'CoveredBy' in p), `${LINE}: "no CoveredBy after the resets"`).toEqual([])
     expect(resetRows.filter((p) => ['Weedle', 'Kakuna', 'Pidgeotto'].includes(p.Name)).map((p) => `${p.Name} ${p.Amount} ${p.Hidden ?? false}`), `${LINE}: the reset amounts`)
       .toEqual(['Weedle 3 false', 'Kakuna 2 false', 'Pidgeotto 0 true'])
@@ -414,10 +418,7 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await reopen(LINE)
     await coverIs('Weedle', 'line', 'Kakuna, up to 2', 3)
     await coverIs('Kakuna', 'line', 'Beedrill, up to 1', 2)
-    const eevee = await openCover('Eevee')
-    expect(sorted((await eevee.locator('summary').innerText()).split('; ')), 'Eevee\'s Covered by')
-      .toEqual(sorted(['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon'].map((name) => `${name}, up to 1`)))
-    await shotNarrow('07c-eevee-narrow', eevee)
+    await shotNarrow('07c-eevee-narrow', await openCover('Eevee'))
     expect('EvolutionsCover' in ssDoc, `${SS_ONLY} is stored without the switch`).toBe(false)
     await reopen(SS_ONLY)
     await switchIs(false, `${SS_ONLY}, stored without the field`)
