@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { CoverCap, MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, RowDefault, StaticLocation } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { evolutionsCover, renamed, resetAmount, resetDraftRow, rowKey } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, genderRows, genderSign, renamed, resetAmount, resetDraftRow, rowKey } from './milestoneSaveRules'
 import { BUTTON, INPUT } from './MilestoneSelectSection'
 
 // A row's markers. A milestone with no row met at only one or two times carries none (Ruby and Sapphire, a location met
@@ -90,7 +90,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
   isReadOnly: boolean
   staticAt: StaticLocation | null
   defaults: Record<string, RowDefault>
-  onAdd: () => void
+  onAdd: (pokemon?: PhasePokemonInfo) => void
 }): JSX.Element {
   const updatePokemon = (idx: number, patch: Partial<PhasePokemonInfo>): void => {
     setForm((prev) => {
@@ -152,6 +152,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
         patch: (patch) => updatePokemon(i, patch),
         remove: () => removePokemon(i)
       }))
+  const pokemon = draft ? draftRows(draft) : form.pokemon
 
   return (
     <>
@@ -161,7 +162,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
         </h3>
         {!isReadOnly && (
           <button
-            onClick={onAdd}
+            onClick={() => onAdd()}
             className="text-xs px-2 py-1 bg-indigo-700 hover:bg-indigo-600 text-white rounded transition-colors"
           >
             + Add
@@ -199,7 +200,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {rows.map((row, i) => (
               <tr key={row.key} className="border-t border-slate-700/40 align-top">
                 <td className="py-1 pr-2 space-y-1">
                   <input
@@ -229,6 +230,17 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                       />
                       Require form
                     </label>
+                    {genderSign(row.pokemon) && <span className="text-slate-400">{genderSign(row.pokemon)}</span>}
+                    {!isReadOnly && genderRows(pokemon[i], pokemon, defaults).map((added) => (
+                      <button
+                        key={genderSign(added)}
+                        onClick={() => onAdd(added)}
+                        className={`whitespace-nowrap ${BUTTON}`}
+                        title={genderSign(added) === '♀' ? 'Add a female row' : 'Add a male row'}
+                      >
+                        + {genderSign(added)}
+                      </button>
+                    ))}
                   </div>
                 </td>
                 <td className="py-1 pr-2">

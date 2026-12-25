@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
+import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, RowDefault, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, evolutionsCover, genderSign, nameTaken, renamed, resetAmount, resetDraftRow, rowKey, saveRefusal, savePayload } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, genderRows, genderSign, nameTaken, renamed, resetAmount, resetDraftRow, rowKey, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -61,6 +61,47 @@ describe('genderSign', () => {
       saved('Weedle', 13, { requireSpecificForm: true, gender: 2 })
     ]
     expect(rows.map(genderSign)).toEqual(['', '', ''])
+  })
+})
+
+describe('genderRows', () => {
+  const amountsByKey = (byKey: Record<string, number>): Record<string, RowDefault> =>
+    Object.fromEntries(Object.entries(byKey).map(([key, amount]) => [key, { name: key, amount, coveredBy: [] }]))
+  const hgss = amountsByKey({ '#13': 3, '#13;m': 3, '#13;f': 3, '#41': 3, zubat: 2, 'zubat;f': 2, '#100': 2, '#113': 2, '#113;m': 0, '#113;f': 2 })
+  const zubat = saved('Zubat', 41, { hasFemaleForm: true })
+  const zubatMale = { ...zubat, requireSpecificForm: true }
+  const zubatFemale = { ...zubatMale, formCode: 'zubat;f' }
+
+  it('a one-look species gets gender rows at 1, shown and with no list of its own', () => {
+    const weedle = saved('Weedle', 13, { amount: 3, hidden: true, coveredBy: [] })
+    const female = saved('Weedle', 13, { gender: 2, coveredBy: null })
+    const male = saved('Weedle', 13, { gender: 1, coveredBy: null })
+    expect(genderRows(weedle, [weedle], hgss)).toEqual([female, male])
+    expect(genderRows(weedle, [weedle, female], hgss)).toEqual([male])
+    expect(genderRows(zubat, [zubat], amountsByKey({ '#41': 3, '#41;m': 3, '#41;f': 3 })).map(rowKey)).toEqual(['#41;f', '#41;m'])
+  })
+
+  it('a two-look species gets back only the form row it lacks', () => {
+    expect(genderRows(zubat, [zubat, zubatMale], hgss)).toEqual([{ ...zubatFemale, coveredBy: null }])
+    expect(genderRows(zubat, [zubat, zubatFemale], hgss)).toEqual([{ ...zubatMale, coveredBy: null }])
+    expect(genderRows(zubat, [zubat, zubatMale, zubatFemale], hgss)).toEqual([])
+  })
+
+  it('none for a genderless species, a gender at 0, a gender or form row, an unknown species, or before the defaults arrive', () => {
+    const keys = (row: PhasePokemonInfo, defaults = hgss): string[] => genderRows(row, [row], defaults).map(rowKey)
+    expect(keys(saved('Voltorb', 100))).toEqual([])
+    expect(keys(saved('Chansey', 113))).toEqual(['#113;f'])
+    expect(keys(saved('Weedle', 13, { gender: 2 }))).toEqual([])
+    expect(keys(zubatMale)).toEqual([])
+    expect(keys(saved('', 0))).toEqual([])
+    expect(keys(saved('Weedle', 13), {})).toEqual([])
+  })
+
+  it('an added female row is saved with its gender and survives a change of preset', () => {
+    const d = draft([seed('Weedle', 13, 3)])
+    const [female] = genderRows(draftRows(d)[0], draftRows(d), hgss)
+    const none = { ...d, preset: 'None' as const, seed: [seed('Weedle', 13, 0)], added: [female] }
+    expect(savePayload(phase(''), none, 'HGSS', 'Route 30 - Grass').pokemon).toMatchObject([{ amount: 0 }, { speciesId: 13, amount: 1, gender: 2, requireSpecificForm: false }])
   })
 })
 
