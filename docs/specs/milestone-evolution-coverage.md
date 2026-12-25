@@ -12,7 +12,8 @@ This feature makes a milestone count an evolution line as one set of slots, lets
 
 ## What is wrong today
 
-- `GoalPresets.Entries` sets a Living Dex row's amount to `Family(...).Count`, the whole family, for every member. The male-look rows and the Female Forms preset use the same count.
+- `GoalPresets.Entries` set a Living Dex row's amount to the size of the whole family (fixed by #1330) for every member. The male-look rows and the Female Forms preset used the same count.
+- `PhaseTarget.IsPhaseTarget` answers on the first row that matches the species. A female on a Female Forms milestone, and a male on a Living Dex milestone whose any-form row is full, are therefore never targets, though the milestone still needs them.
 - "Is this row still short" is worked out in three places, each on its own row only: `PhaseTarget.IsPhaseTarget` (decides whether a shiny is a target; counts caught without a shiny filter), `MilestoneRows.Short` (decides whether the milestone is complete; shiny only), and `PhaseCard.tsx` (draws `caught/amount` from the counts it is sent).
 - A row can require a gender only where the species has two looks, because the requirement is the form code and `GetFormCode` adds `;f` only then. Ruby and Sapphire show no female looks, so they have no gender rows at all.
 - A caught record keeps the species it had when it was caught. After it evolves, the milestone still counts it as the old species.
@@ -40,6 +41,12 @@ One rule gives all of them:
 3. The most evolved are placed first, so a Beedrill takes the Beedrill slot before a Kakuna can.
 4. A row's count is the number of filled slots among its own and its later evolutions'. The row is done when that reaches its amount.
 
+The catches are placed so that they fill as many slots as they can; the order above decides between placements that fill equally many. This matters only where an evolution needs a gender: a female Kirlia stays a Kirlia when a male one is there to become the Gallade.
+
+Hand-edited amounts get no rule of their own. The owner, 2026-12-25, on a line set to 1, 1 and 1: "it should work as it works for normal 3 2 1. Dont add special rules for a wierdly programmed milestone". So one Beedrill finishes that line.
+
+An evolution counts even when the milestone has no row for it: a caught Beedrill counts for Kakuna and Weedle on a milestone that lists only those two (the owner, 2026-12-25).
+
 | Caught | Weedle (3) | Kakuna (2) | Beedrill (1) |
 |---|---|---|---|
 | 1 Kakuna | 1/3 | 1/2 | 0/1 |
@@ -55,7 +62,8 @@ The owner, 2026-12-24, on earlier catches completing later rows: it "is fine but
 - **A later evolution counts for an earlier row at once.** The first Kakuna caught is 1/3 on Weedle, up to the cap (2).
 - **An earlier catch counts for a later row only when it is spare.** The first Weedle fills Weedle's own slot and counts for nothing else. The second is spare and fills Kakuna's slot; the third fills Beedrill's. So one Weedle is Weedle 1/3, Kakuna 0/2, Beedrill 0/1; two Weedle are 2/3, 1/2, 0/1; three finish the line.
 - A spare fills the nearest open slot first (Kakuna's before Beedrill's).
-- **A spare Wurmple counts for nothing above it.** Which of Silcoon and Cascoon it becomes is fixed by the individual and the bot cannot tell, so Wurmple rows above are filled only by catching them. Silcoon and Cascoon still count for the Wurmple row at once.
+- **A spare Wurmple counts for nothing above it.** Which of Silcoon and Cascoon it becomes is fixed by the individual and the game never shows it, so the rows above are filled only by catching them. Silcoon and Cascoon still count for the Wurmple row at once. Only the first Wurmple counts on Wurmple's own row, whatever its amount: five are 1/5, and a second is not a target.
+- **What a player cannot know, the count does not use,** even where memory holds it. The owner, 2026-12-25: "A human doesnt know the wurmple so we cant count it. Anything where a human wouldnt know counts like this." A gender is on the screen, so the gender-locked evolutions below are not such a case.
 - Where the operator chooses the branch (Eevee, Gloom, Poliwhirl, Slowpoke, Clamperl), a spare fills any open slot among them. Where the evolution needs a gender (Combee, Burmy, Kirlia to Gallade, Snorunt to Froslass), a spare fills only a slot its gender can reach.
 
 The branch points were proposed by the plan session and confirmed by the owner, 2026-12-24: "Yes that branch rule is fine".
@@ -76,7 +84,9 @@ Mock: sections 1 and 2 of the [mock page](milestone-evolution-coverage-mock.html
 - Opening a row gives three choices: follow the evolution line; count this row by itself; or the operator's own list of what evolves from it, with a cap each. A reset puts the amount and the list back to the default. The override is in the first version (the owner, 2026-12-24).
 - A row left on the default stores nothing new. Only a row on "by itself" or "own list" stores its choice on the milestone.
 
-Shedinja is handled with the override and no special case: Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0.
+Nincada's amount is 2, Ninjask covers up to 1, Shedinja up to 0. That is one named exception in the default amounts and caps; the counting rule has none, and a reset gives the same values.
+
+The Living Dex goal also adds a row for each later evolution that cannot be met at that place, at its default amount and with **Hide** ticked. A Weedle and Kakuna route gets a hidden Beedrill row (the owner, 2026-12-25: "it should be hidden visually with Hide by default if that mon, ie beedrill cant be encountered on that route").
 
 ### On the card
 
@@ -119,14 +129,15 @@ Not worked out yet: where the current species are read from (party and boxes of 
 ## Conditions
 
 - No new package, store or tier. The evolution data is PKHeX's, already referenced.
-- A milestone saved before this feature behaves exactly as it does now until its switch is turned on.
+- A milestone saved before this feature counts each row by itself, as it does now, until its switch is turned on.
+- The bot refuses to start on a database that a migration has not brought up to date, and names the migration step (the owner, 2026-12-25). Today it hunts on and stores nothing.
 - The bot's catch decision, the milestone's completion and the card read one count. A difference between them is a bug.
 - The guide's milestone pages change in the same PRs as the editor and the card.
 - Production: the `encounter_counts` migration and the original-species backfill are the only writes to production data, each named in the release notes and run on the owner's word.
 
 ## QA
 
-- Hermetic tests hold the rule: every line of the table above, one and two Weedle alone, a spare Wurmple, a chosen branch (Eevee), a gender-locked evolution, Nincada with its override, a row counted by itself, the switch off, and each of those per gender.
+- Hermetic tests hold the rule: every line of the table above, one and two Weedle alone, a spare Wurmple, a chosen branch (Eevee), a gender-locked evolution, Nincada, a row counted by itself, the switch off, and each of those per gender.
 - Emulator QA at the end of the feature, through `Scripts\qa.ps1`: a scenario that seeds caught records on a QA copy and reads the card and the bot's target decision for a line; one for a female row on Ruby or Sapphire; the editor scenarios for the switch, an override and a reset.
 - Part 4 gets its own scenarios when it is planned.
 
@@ -140,3 +151,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-24: the owner's answers to the five open questions written in; the two directions of the rule stated apart.
 - 2026-12-24: the owner confirmed the branch rule; no open questions.
 - 2026-12-25: the go-ahead; Parts 1 to 3 started.
+- 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used; no start on a database that is behind. Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning.
