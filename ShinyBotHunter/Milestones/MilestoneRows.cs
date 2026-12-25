@@ -90,13 +90,18 @@ namespace ShinyBotHunter.Milestones
         {
             ushort species = (ushort)row.SpeciesId;
             string male = metadata.GetFormCode(species, 1, 0), female = metadata.GetFormCode(species, 2, 0);
-            if (!row.RequireSpecificForm || male == female)
-            {
-                return 1;
-            }
+            byte gender = !row.RequireSpecificForm ? row.Gender
+                : male == female ? GoalPresets.AnyGender
+                : row.FormCode == female ? GoalPresets.Female
+                : row.FormCode == male ? GoalPresets.Male : GoalPresets.AnyGender;
             var ratio = PersonalTable.HGSS[species];
             double femaleFraction = ratio.OnlyFemale ? 1 : ratio.Gender / 256.0;
-            return row.FormCode == female ? femaleFraction : row.FormCode == male ? 1 - femaleFraction : 1;
+            return gender switch
+            {
+                GoalPresets.Female => femaleFraction,
+                GoalPresets.Male => 1 - femaleFraction,
+                _ => 1
+            };
         }
 
         // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates takes rod slots.

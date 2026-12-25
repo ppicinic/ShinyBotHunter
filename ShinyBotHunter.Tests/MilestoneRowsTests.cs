@@ -141,6 +141,25 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([Heracross], MilestoneRows.Wanted(phase, phase.Pokemon, [], [Heracross], Metadata(Heracross)));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void IsTarget_GenderRow_OnlyItsGender(bool evolutionsCover)
+        {
+            var phase = new PhaseInfo { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover, Pokemon = [Row("Weedle", Weedle, 0), Row("Weedle", Weedle, 1)] };
+            phase.Pokemon[1].Gender = 2;
+            CaughtPokemon female = Caught("Weedle", Weedle, File), male = Caught("Weedle", Weedle, File);
+            (female.Pokemon.Gender, male.Pokemon.Gender) = (2, 1);
+            bool IsTarget(CaughtPokemon shiny, params CaughtPokemon[] caught) => MilestoneRows.IsTarget(phase, phase.Pokemon, caught, shiny.Pokemon, Metadata());
+
+            Assert.True(IsTarget(female));
+            Assert.False(IsTarget(male));
+            Assert.False(IsTarget(female, female));
+            Assert.False(IsTarget(male, female));
+            Assert.False(MilestoneRows.IsPhaseComplete(phase, phase.Pokemon, [male], Metadata()));
+            Assert.True(MilestoneRows.IsPhaseComplete(phase, phase.Pokemon, [female], Metadata()));
+        }
+
         [Fact]
         public void IsPhaseComplete_OtherVersionRowDoesNotHoldItBack()
         {
@@ -527,6 +546,15 @@ namespace ShinyBotHunter.Tests
             var metadata = Metadata(Chansey);
 
             Assert.Equal([1.0, 0, 1], GenderRows(metadata, Chansey).Select(r => MilestoneRows.GenderFraction(r, metadata)));
+        }
+
+        [Fact]
+        public void GenderFraction_OneLookGenderRows()
+        {
+            PhasePokemonInfo any = Row("Pidgey", Pidgey), male = Row("Pidgey", Pidgey), female = Row("Pidgey", Pidgey);
+            (male.Gender, female.Gender) = (1, 2);
+
+            Assert.Equal([1, 129.0 / 256, 127.0 / 256], new[] { any, male, female }.Select(r => MilestoneRows.GenderFraction(r, Metadata())));
         }
 
         [Fact]
