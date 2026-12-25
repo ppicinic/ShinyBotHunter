@@ -10,7 +10,7 @@ export function rowKey(p: PhasePokemonInfo): string {
 }
 
 export function renamed(row: PhasePokemonInfo, name: string): Partial<PhasePokemonInfo> {
-  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', coveredBy: null }
+  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', requireSpecificForm: false, coveredBy: null }
 }
 
 export interface Draft {

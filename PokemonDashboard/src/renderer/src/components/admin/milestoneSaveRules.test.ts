@@ -186,10 +186,10 @@ describe('savePayload', () => {
 })
 
 describe('renamed', () => {
-  it("another name over a saved row drops the old Pokémon's species, form code and own list", () => {
-    const golbat = { name: 'Golbat', speciesId: 42, amount: 2, formCode: 'golbat', requireSpecificForm: false, hasFemaleForm: true, hidden: true, coveredBy: [{ speciesId: 169, upTo: 1 }] }
+  it("another name over a saved row drops the old Pokémon's species, form and own list", () => {
+    const golbat = { name: 'Golbat', speciesId: 42, amount: 2, formCode: 'golbat', requireSpecificForm: true, hasFemaleForm: true, hidden: true, coveredBy: [{ speciesId: 169, upTo: 1 }] }
     const typed = { ...golbat, ...renamed(golbat, 'Weedl') }
-    expect(typed).toEqual({ ...golbat, name: 'Weedl', speciesId: 0, formCode: '', coveredBy: null })
+    expect(typed).toEqual({ ...golbat, name: 'Weedl', speciesId: 0, formCode: '', requireSpecificForm: false, coveredBy: null })
     const withForm = { ...typed, formCode: 'weedle' }
     expect({ ...withForm, ...renamed(withForm, 'Weedle') }).toEqual({ ...withForm, name: 'Weedle' })
   })
