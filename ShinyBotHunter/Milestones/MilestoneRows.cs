@@ -2,6 +2,7 @@ using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -31,6 +32,14 @@ namespace ShinyBotHunter.Milestones
 
         internal static bool IsPhaseComplete(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonMetadataService metadata)
             => MilestoneCount.Of(phase, rows, fileCaught.Select(c => c.Pokemon), metadata).Zip(rows, (count, row) => count.Count >= row.Amount).All(done => done);
+
+        internal static bool IsTarget(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonData pokemon, PokemonMetadataService metadata)
+        {
+            var caught = fileCaught.Select(c => c.Pokemon).ToList();
+            var before = MilestoneCount.Of(phase, rows, caught, metadata);
+            var after = MilestoneCount.Of(phase, rows, [.. caught, pokemon], metadata);
+            return rows.Where((row, i) => before[i].Count < row.Amount && after[i].Count > before[i].Count).Any();
+        }
 
         public static SlotCondition TimeOfDay(int hour) => hour switch
         {

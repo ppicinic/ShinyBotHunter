@@ -1,6 +1,5 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -172,8 +171,8 @@ namespace ShinyBotHunter.Tests
 
             Assert.Single(MilestonePicker.List([plain], Hgss, RomVersion.SoulSilver, File, [], Metadata()));
             Assert.Empty(MilestonePicker.List([archived], Hgss, RomVersion.SoulSilver, File, [], Metadata()));
-            Assert.True(PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(plain, Hgss, RomVersion.SoulSilver), [], pidgey));
-            Assert.True(PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(archived, Hgss, RomVersion.SoulSilver), [], pidgey));
+            Assert.True(MilestoneRows.IsTarget(plain, MilestoneRows.Counted(plain, Hgss, RomVersion.SoulSilver), [], pidgey, Metadata()));
+            Assert.True(MilestoneRows.IsTarget(archived, MilestoneRows.Counted(archived, Hgss, RomVersion.SoulSilver), [], pidgey, Metadata()));
         }
 
         [Fact]

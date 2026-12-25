@@ -1,6 +1,5 @@
 using MongoDB.Bson.Serialization;
 using PKHeX.Core;
-using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
@@ -13,13 +12,13 @@ namespace ShinyBotHunter.Tests
     {
         private const string File = "Pokemon SoulSilver";
 
-        private static PokemonMetadataService Metadata()
+        private static PokemonMetadataService Metadata(params int[] twoLooks)
         {
             var metadata = new PokemonMetadataService(null!);
             for (ushort id = 1; id <= 493; id++)
             {
                 string name = SpeciesName.GetSpeciesName(id, (int)LanguageID.English);
-                metadata.Seed(new PokemonMetadata { Id = id, PokemonName = name, PokeApiName = name.ToLowerInvariant() });
+                metadata.Seed(new PokemonMetadata { Id = id, PokemonName = name, PokeApiName = name.ToLowerInvariant(), HasFemaleForm = twoLooks.Contains(id) });
             }
             return metadata;
         }
@@ -34,8 +33,8 @@ namespace ShinyBotHunter.Tests
         }
 
         // TID 0, SID 0 and PID 0 give shiny value 0, so every Pokemon made here is shiny.
-        private static PokemonData Shiny(string name, int species, string formCode)
-            => new() { Name = name, Species = (ushort)species, FormCode = formCode };
+        private static PokemonData Shiny(string name, int species, string formCode, byte gender = 0)
+            => new() { Name = name, Species = (ushort)species, FormCode = formCode, Gender = gender };
 
         private static CaughtPokemon Caught(PokemonData pokemon) => new() { Pokemon = pokemon, Phase = "phase", GameFileName = File };
 
@@ -83,7 +82,7 @@ namespace ShinyBotHunter.Tests
                             var pokemon = Shiny(entry.Name, entry.SpeciesId, formCode);
 
                             bool expected = MainIsTarget(phase, caught, pokemon);
-                            Assert.Equal(expected, PhaseTarget.IsPhaseTarget(phase.Pokemon, caught, pokemon));
+                            Assert.Equal(expected, MilestoneRows.IsTarget(phase, phase.Pokemon, caught, pokemon, metadata));
                             cases++;
                             targets += expected ? 1 : 0;
                         }
@@ -105,7 +104,7 @@ namespace ShinyBotHunter.Tests
 
         // As PhaseTarget.IsTargetAsync decides: the rows that count on a file of this version, and that file's catches.
         private static bool IsTarget(PhaseInfo phase, RomVersion version, IEnumerable<CaughtPokemon> caught, PokemonData pokemon)
-            => PhaseTarget.IsPhaseTarget(MilestoneRows.Counted(phase, Hgss, version), caught.Where(c => c.GameFileName == File), pokemon);
+            => MilestoneRows.IsTarget(phase, MilestoneRows.Counted(phase, Hgss, version), caught.Where(c => c.GameFileName == File), pokemon, Metadata());
 
         private static CaughtPokemon CaughtOn(string gameFileName, string name, int species)
             => new() { Pokemon = Shiny(name, species, name.ToLowerInvariant()), Phase = "1-4 Route 30", GameFileName = gameFileName };
@@ -141,6 +140,100 @@ namespace ShinyBotHunter.Tests
         {
             Assert.DoesNotContain(Hgss[version].Single(m => m.Id == "34-land").Slots, s => s.Species == Growlithe);
             Assert.True(IsTarget(Route30Milestone(Row("Growlithe", Growlithe, 1)), version, [], Shiny("Growlithe", Growlithe, "growlithe")));
+        }
+
+        private const int Rattata = 19, Raticate = 20, Zubat = 41, Golbat = 42;
+        private const byte Male = 1, Female = 2;
+
+        private static PhasePokemonInfo FormRow(string name, int species, string formCode, int amount)
+            => new() { Name = name, SpeciesId = species, Amount = amount, FormCode = formCode, RequireSpecificForm = true };
+
+        private static PhaseInfo Milestone(bool evolutionsCover, params PhasePokemonInfo[] rows)
+            => new() { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover, Pokemon = [.. rows] };
+
+        private static bool IsTarget(PhaseInfo phase, PokemonData[] caught, PokemonData pokemon, PokemonMetadataService metadata)
+            => MilestoneRows.IsTarget(phase, phase.Pokemon, caught.Select(Caught), pokemon, metadata);
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FemaleRowShort_OtherRowsAtZero_FemaleIsATarget(bool evolutionsCover)
+        {
+            var metadata = Metadata(Rattata, Raticate);
+            var phase = Milestone(evolutionsCover, Row("Rattata", Rattata, 0), FormRow("Rattata", Rattata, "rattata", 0), FormRow("Rattata", Rattata, "rattata;f", 2));
+            PokemonData male = Shiny("Rattata", Rattata, "rattata", Male), female = Shiny("Rattata", Rattata, "rattata;f", Female);
+
+            Assert.True(IsTarget(phase, [], female, metadata));
+            Assert.True(IsTarget(phase, [Shiny("Rattata", Rattata, "rattata;f", Female)], female, metadata));
+            Assert.False(IsTarget(phase, [Shiny("Rattata", Rattata, "rattata;f", Female), Shiny("Rattata", Rattata, "rattata;f", Female)], female, metadata));
+            Assert.False(IsTarget(phase, [], male, metadata));
+            Assert.False(IsTarget(phase, [Shiny("Rattata", Rattata, "rattata;f", Female)], male, metadata));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnyFormRowFull_MaleRowShort_MaleIsATarget(bool evolutionsCover)
+        {
+            var metadata = Metadata(Zubat, Golbat);
+            var phase = Milestone(evolutionsCover, Row("Zubat", Zubat, 3), FormRow("Zubat", Zubat, "zubat", 2));
+            PokemonData Zubats(byte gender) => Shiny("Zubat", Zubat, gender == Female ? "zubat;f" : "zubat", gender);
+            PokemonData[] females = [Zubats(Female), Zubats(Female), Zubats(Female)];
+
+            Assert.True(IsTarget(phase, females, Zubats(Male), metadata));
+            Assert.True(IsTarget(phase, [.. females, Zubats(Male)], Zubats(Male), metadata));
+            Assert.False(IsTarget(phase, [.. females, Zubats(Male), Zubats(Male)], Zubats(Male), metadata));
+            Assert.False(IsTarget(phase, females, Zubats(Female), metadata));
+        }
+
+        private const int Kakuna = 14, Beedrill = 15, Wurmple = 265, Ralts = 280, Kirlia = 281, Gardevoir = 282, Combee = 415, Vespiquen = 416, Gallade = 475;
+
+        private static PokemonData[] Shinies(string name, int species, int count, byte gender = Male)
+            => Enumerable.Range(0, count).Select(_ => Shiny(name, species, name.ToLowerInvariant(), gender)).ToArray();
+
+        [Fact]
+        public void SwitchOn_TargetWhenItRaisesAShortRow()
+        {
+            var metadata = Metadata();
+            var line = Milestone(true, Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 2), Row("Beedrill", Beedrill, 1));
+            PokemonData weedle = Shinies("Weedle", Weedle, 1)[0], kakuna = Shinies("Kakuna", Kakuna, 1)[0], beedrill = Shinies("Beedrill", Beedrill, 1)[0];
+            bool[] Targets(PokemonData[] caught) => [.. new[] { weedle, kakuna, beedrill }.Select(p => IsTarget(line, caught, p, metadata))];
+
+            Assert.Equal([true, true, true], Targets([]));
+            Assert.Equal([true, true, true], Targets(Shinies("Weedle", Weedle, 1)));
+            Assert.Equal([true, false, false], Targets(Shinies("Kakuna", Kakuna, 2)));
+            Assert.Equal([false, false, false], Targets(Shinies("Weedle", Weedle, 3)));
+
+            Assert.True(IsTarget(Milestone(true, Row("Weedle", Weedle, 3)), [], kakuna, metadata));
+            Assert.False(IsTarget(Milestone(false, Row("Weedle", Weedle, 3)), [], kakuna, metadata));
+            Assert.True(IsTarget(Milestone(true, Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 0)), [], kakuna, metadata));
+            Assert.False(IsTarget(Milestone(false, Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 0)), [], kakuna, metadata));
+
+            var wurmple = Shinies("Wurmple", Wurmple, 1);
+            Assert.False(IsTarget(Milestone(true, Row("Wurmple", Wurmple, 5)), wurmple, Shinies("Wurmple", Wurmple, 1)[0], metadata));
+
+            var combee = Milestone(true, Row("Combee", Combee, 2), Row("Vespiquen", Vespiquen, 1));
+            Assert.False(IsTarget(combee, Shinies("Combee", Combee, 1), Shinies("Combee", Combee, 1)[0], metadata));
+            Assert.True(IsTarget(combee, Shinies("Combee", Combee, 1), Shinies("Combee", Combee, 1, Female)[0], metadata));
+        }
+
+        [Fact]
+        public void SwitchOn_PlacementIsRedoneWithTheNewShiny()
+        {
+            var line = Milestone(true, Row("Ralts", Ralts, 4), Row("Kirlia", Kirlia, 3), Row("Gardevoir", Gardevoir, 1), Row("Gallade", Gallade, 1));
+
+            Assert.True(IsTarget(line, [.. Shinies("Ralts", Ralts, 2, Female), .. Shinies("Kirlia", Kirlia, 1)], Shinies("Kirlia", Kirlia, 1, Female)[0], Metadata()));
+        }
+
+        [Fact]
+        public void NonShinyRecord_IsNoCatch()
+        {
+            var phase = Milestone(false, Row("Pidgey", Pidgey, 1));
+            var nonShiny = Shiny("Pidgey", Pidgey, "pidgey");
+            nonShiny.PID = 0x00080000;
+
+            Assert.True(IsTarget(phase, [nonShiny], Shiny("Pidgey", Pidgey, "pidgey"), Metadata()));
+            Assert.False(MilestoneRows.IsPhaseComplete(phase, phase.Pokemon, [Caught(nonShiny)], Metadata()));
         }
     }
 }
