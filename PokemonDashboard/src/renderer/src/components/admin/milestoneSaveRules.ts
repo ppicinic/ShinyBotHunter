@@ -6,11 +6,17 @@ export function nameTaken(phases: PhaseInfo[], name: string): boolean {
 }
 
 export function rowKey(p: PhasePokemonInfo): string {
-  return p.requireSpecificForm ? p.formCode : `#${p.speciesId}`
+  return p.requireSpecificForm ? p.formCode : `#${p.speciesId}${['', ';m', ';f'][p.gender ?? 0]}`
+}
+
+export function genderSign(p: PhasePokemonInfo): '♀' | '♂' | '' {
+  const key = rowKey(p)
+  if (key.endsWith(';f')) return '♀'
+  return key.endsWith(';m') || (p.requireSpecificForm && p.hasFemaleForm) ? '♂' : ''
 }
 
 export function renamed(row: PhasePokemonInfo, name: string): Partial<PhasePokemonInfo> {
-  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', requireSpecificForm: false, coveredBy: null }
+  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', requireSpecificForm: false, gender: 0, coveredBy: null }
 }
 
 export interface Draft {

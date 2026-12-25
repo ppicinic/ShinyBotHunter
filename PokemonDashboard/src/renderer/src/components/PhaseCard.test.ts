@@ -242,6 +242,22 @@ describe('phaseCardRows', () => {
     expect(result.map((r) => [r.key, r.genderSymbol])).toEqual([['#41', ''], ['zubat', '♂'], ['zubat;f', '♀']])
   })
 
+  it('a gender row is counted and signed by its key', () => {
+    const rows: PhasePokemonInfo[] = [pokemon('Weedle', 13), { ...pokemon('Weedle', 13), gender: 2 }, { ...pokemon('Weedle', 13), gender: 1 }]
+    const phaseData = {
+      pokemonEncounters: { '#13': counts(9, 1, 0), '#13;f': counts(4, 1, 0), '#13;m': counts(5, 0, 0) },
+      waitingKeys: ['weedle', '#13', '#13;f']
+    } as unknown as PhaseEncounterResponse
+    const scopedData = {
+      pokemonEncounters: { '#13': counts(30, 2, 0), '#13;f': counts(14, 1, 0), '#13;m': counts(16, 1, 0) }
+    } as unknown as GameEncounterResponseBase
+
+    const result = phaseCardRows(rows, ['Weedle', 'Weedle', 'Weedle'], phaseData, scopedData, null)
+
+    expect(result.map((r) => [r.key, r.genderSymbol, r.encountersHere, r.encountersOnFile, r.missed]))
+      .toEqual([['#13', '', 9, 30, 1], ['#13;f', '♀', 4, 14, 0], ['#13;m', '♂', 5, 16, 1]])
+  })
+
   it('keeps every row without a location', () => {
     const result = phaseCardRows([pokemon('Pidgey', 16), pokemon('Hoothoot', 163), pokemon('Rattata', 19)], ['Pidgey', 'Hoothoot', 'Rattata'], undefined, undefined, null)
 

@@ -11,7 +11,7 @@ MacroRecordTab.tsx 16
 MilestoneAnchorSection.tsx 6
 MilestoneEditorTab.tsx 20
 MilestonePokemonSection.tsx 7
-PhaseCard.tsx 29
+PhaseCard.tsx 23
 PlanEditorTab.test.ts 6
 PlanEditorTab.tsx 26
 RecentPokemonCard.tsx 5
