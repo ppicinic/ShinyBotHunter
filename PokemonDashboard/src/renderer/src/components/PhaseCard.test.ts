@@ -14,7 +14,7 @@ function pokemon(name: string, speciesId: number): PhasePokemonInfo {
 
 function card(rows: PhasePokemonInfo[], location: MilestoneLocation | null, encounterData: GameEncounterResponse | null = null): string {
   const phaseInfo = { gameName: 'HGSS', name: 'Route 30', pokemon: rows, isStatic: false, location: null, gameFiles: [], archived: false }
-  const subscription = { game: 'HGSS', phase: 'Route 30', gameName: 'HG-QA', encounterData, phaseInfo, rowNames: rows.map((r) => r.name), location, notFound: false }
+  const subscription = { game: 'HGSS', phase: 'Route 30', gameName: 'HG-QA', encounterData, rowCounts: {}, phaseInfo, rowNames: rows.map((r) => r.name), location, notFound: false }
   return renderToStaticMarkup(createElement(PhaseCard, { subscription }))
 }
 
