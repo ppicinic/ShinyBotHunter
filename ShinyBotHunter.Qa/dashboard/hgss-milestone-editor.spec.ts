@@ -354,6 +354,8 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
       await expect(cell.locator('summary'), `${name}'s Covered by`).toHaveText(text)
       await expect(await amountOf(name), `${name}'s amount`).toHaveValue(String(amount))
     }
+    const spareIs = async (name: string, text: string): Promise<void> =>
+      expect((await rowOf(name)).locator('td').nth(5).locator(':scope > div'), `${name}'s spare line`).toHaveText(text)
     const reopen = async (name: string): Promise<void> => {
       await milestoneSelect.selectOption(ANY)
       await expect(admin.getByText(/^Location: none\./), `${ANY} did not load`).toBeVisible({ timeout: 30_000 })
@@ -375,6 +377,9 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
         await win.evaluate((w, before) => w.setBounds(before), bounds)
       }
     }
+    for (const [name, text] of [['Weedle', ''], ['Kakuna', '+ spare Weedle'], ['Beedrill', 'Spare Kakuna'], ['Pidgeotto', '+ spare Pidgey'], ['Pidgeot', 'Spare Pidgeotto']] as const) {
+      await spareIs(name, text)
+    }
     await (await amountOf('Weedle')).fill('5')
     await coverIs('Weedle', 'line', 'Kakuna, up to 2', 5)
     const weedle = await openCover('Weedle')
@@ -383,6 +388,8 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await coverIs('Weedle', 'own', 'Kakuna, up to 1', 5)
     await (await openCover('Kakuna')).locator('select').selectOption('itself')
     await coverIs('Kakuna', 'itself', 'Nothing', 2)
+    await spareIs('Kakuna', '+ spare Weedle')
+    await spareIs('Beedrill', '')
     await shotNarrow('07b-line-narrow', weedle)
     await nameInput.fill(LINE)
     claimMilestone('HGSS', LINE)
@@ -401,10 +408,11 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
     await coverIs('Weedle', 'own', 'Kakuna, up to 1', 5)
     await coverIs('Kakuna', 'itself', 'Nothing', 2)
     await coverIs('Pidgey', 'line', 'Pidgeotto, up to 2', 3)
-    for (const [name, text, amount] of [['Weedle', 'Kakuna, up to 2', 3], ['Kakuna', 'Beedrill, up to 1', 2], ['Pidgeotto', 'Nothing', 0]] as const) {
+    for (const [name, text, amount] of [['Weedle', 'Kakuna, up to 2', 3], ['Kakuna', 'Beedrill, up to 1', 2], ['Pidgeotto', 'Pidgeot, up to 1', 0]] as const) {
       await (await openCover(name)).getByRole('button', { name: 'Reset row to default', exact: true }).click()
       await coverIs(name, 'line', text, amount)
     }
+    await spareIs('Beedrill', 'Spare Kakuna')
     await (await rowOf('Rattata', 'rattata;f')).locator('input[type="text"]').first().fill('Eevee')
     await save.click()
     const storedLine = (): Stored[] => milestoneDoc('HGSS', LINE).Pokemon
