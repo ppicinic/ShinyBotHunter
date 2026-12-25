@@ -173,6 +173,8 @@ export interface RowDefault {
   name: string
   amount: number
   coveredBy: CoverCap[]
+  spareFrom?: string | null
+  spareGender?: 1 | 2 | null
 }
 
 export interface PhaseInfo {

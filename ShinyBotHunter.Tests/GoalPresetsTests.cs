@@ -316,5 +316,46 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(2, defaults["#290"].Amount);
             Assert.Equal([new CoverCap(Ninjask, 1), new CoverCap(Shedinja, 0)], defaults["#290"].CoveredBy);
         }
+
+        [Theory]
+        [InlineData("#14", "#13", null)]
+        [InlineData("#14;f", "#13;f", null)]
+        [InlineData("#13", null, null)]
+        [InlineData("#266", null, null)]
+        [InlineData("#268;m", null, null)]
+        [InlineData("#267", "#266", null)]
+        [InlineData("#282", "#281", null)]
+        [InlineData("#475", "#281", GoalPresets.Male)]
+        [InlineData("#475;m", "#281;m", null)]
+        [InlineData("#475;f", null, null)]
+        [InlineData("#478", "#361", GoalPresets.Female)]
+        [InlineData("species-478;f", "#361;f", null)]
+        [InlineData("species-478", null, null)]
+        [InlineData("#416", "#415", GoalPresets.Female)]
+        [InlineData("species-416;f", "species-415;f", null)]
+        [InlineData("#292", "#290", null)]
+        [InlineData("#101", "#100", null)]
+        [InlineData("#30", "#29", null)]
+        [InlineData("species-25", "#172;m", null)]
+        [InlineData("#169;f", "golbat;f", null)]
+        public void Defaults_WhereASpareComesFrom(string key, string? from, byte? gender)
+        {
+            var entry = GoalPresets.Defaults(GameFlavor.HGSS, Metadata())[key];
+
+            Assert.Equal((from, gender), (entry.SpareFrom, entry.SpareGender));
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.HGSS)]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        [InlineData(GameFlavor.RS)]
+        public void Defaults_ASpareComesFromAnEntryThatLeadsToIt(GameFlavor game)
+        {
+            var defaults = GoalPresets.Defaults(game, Metadata());
+
+            Assert.All(defaults.Values.Where(e => e.SpareFrom is not null),
+                e => Assert.Contains(defaults[e.SpareFrom!].CoveredBy, c => defaults[$"#{c.SpeciesId}"].Name == e.Name));
+        }
     }
 }
