@@ -434,7 +434,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((1.0, (string?)null), shares.Species[Unown]);
         }
 
-        private const int Venusaur = 3, NidoranM = 32;
+        private const int Venusaur = 3, NidoranM = 32, Chansey = 113, Combee = 415;
 
         // A species' any-form, Male and Female rows as GoalPresets.Rows seeds them for a species with two looks.
         private static PhasePokemonInfo[] GenderRows(PokemonMetadataService metadata, int species)
@@ -463,12 +463,14 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(expected * 127 / 256, shown[2], 6);
         }
 
-        [Fact]
-        public void GenderFraction_EighthFemaleSpecies()
+        [Theory]
+        [InlineData(Venusaur)]
+        [InlineData(Combee)]
+        public void GenderFraction_EighthFemaleSpecies(int species)
         {
-            var metadata = Metadata(Venusaur);
+            var metadata = Metadata(species);
 
-            Assert.Equal([1, 225.0 / 256, 31.0 / 256], GenderRows(metadata, Venusaur).Select(r => MilestoneRows.GenderFraction(r, metadata)));
+            Assert.Equal([1, 225.0 / 256, 31.0 / 256], GenderRows(metadata, species).Select(r => MilestoneRows.GenderFraction(r, metadata)));
         }
 
         // Threshold 0: no PID's low byte is below it. Seeded with two looks so it has a Female row to read.
@@ -478,6 +480,14 @@ namespace ShinyBotHunter.Tests
             var metadata = Metadata(NidoranM);
 
             Assert.Equal([1.0, 1, 0], GenderRows(metadata, NidoranM).Select(r => MilestoneRows.GenderFraction(r, metadata)));
+        }
+
+        [Fact]
+        public void GenderFraction_AlwaysFemaleSpecies_MaleRowZero()
+        {
+            var metadata = Metadata(Chansey);
+
+            Assert.Equal([1.0, 0, 1], GenderRows(metadata, Chansey).Select(r => MilestoneRows.GenderFraction(r, metadata)));
         }
 
         [Fact]

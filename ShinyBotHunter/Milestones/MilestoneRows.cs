@@ -1,3 +1,4 @@
+using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
@@ -65,7 +66,7 @@ namespace ShinyBotHunter.Milestones
             }), survive);
         }
 
-        // GetGender makes a Pokémon female when its PID's low byte is below the threshold: female is threshold / 256.
+        // GetGender makes a Pokémon female when its PID's low byte is below the ratio: female is ratio / 256, or 1 at 254.
         // The lead's Cute Charm, which changes the gender odds in the game, is not modelled.
         internal static double GenderFraction(PhasePokemonInfo row, PokemonMetadataService metadata)
         {
@@ -75,7 +76,8 @@ namespace ShinyBotHunter.Milestones
             {
                 return 1;
             }
-            double femaleFraction = PokemonMetadataService.GenderThresholds[species] / 256.0;
+            var ratio = PersonalTable.HGSS[species];
+            double femaleFraction = ratio.OnlyFemale ? 1 : ratio.Gender / 256.0;
             return row.FormCode == female ? femaleFraction : row.FormCode == male ? 1 - femaleFraction : 1;
         }
 
