@@ -351,19 +351,22 @@ export async function launchRs(admin: Page, rom: string, recording: string, reco
 export type Mode = { mode: 'Spin' } | { mode: 'Run'; yRange: number } | { mode: 'Run'; xRange: number }
 
 /**
- * On the card's Wild Encounter form: fails naming the milestone if it is not offered, sets ShinyTarget and the mode,
+ * On the card's Wild Encounter form: fails naming the milestone if it is not offered, sets the target and the mode,
  * runs `beforeRun` on the form, clicks Run and returns the ISO time of the click.
  */
-export async function startWild(card: Locator, mode: Mode, beforeRun?: () => Promise<void>): Promise<string> {
+export async function startWild(
+  card: Locator, mode: Mode, beforeRun?: () => Promise<void>,
+  { milestone = PHASE, target = 'ShinyTarget' }: { milestone?: string; target?: 'ShinyTarget' | 'PhaseTarget' } = {}
+): Promise<string> {
   const picker = offered(card)
   const phase = card.getByTestId('param-PhaseName').locator('select')
   try {
-    await expect(phase.locator(`option[value="${PHASE}"]`)).toHaveCount(1, { timeout: 30_000 })
+    await expect(phase.locator(`option[value="${milestone}"]`)).toHaveCount(1, { timeout: 30_000 })
   } catch {
-    throw new Error(`no RS \`${PHASE}\` milestone is offered; write it to Mongo (qa-automation.md, Phases)`)
+    throw new Error(`no RS \`${milestone}\` milestone is offered; write it to Mongo (qa-automation.md, Phases)`)
   }
-  await phase.selectOption(PHASE)
-  await card.getByTestId('param-TargetType').locator('select').selectOption('ShinyTarget')
+  await phase.selectOption(milestone)
+  await card.getByTestId('param-TargetType').locator('select').selectOption(target)
   await card.getByTestId('param-EncounterType').locator('select').selectOption(mode.mode)
   if ('yRange' in mode) await card.getByTestId('param-yRange').locator('input').fill(String(mode.yRange))
   if ('xRange' in mode) await card.getByTestId('param-xRange').locator('input').fill(String(mode.xRange))

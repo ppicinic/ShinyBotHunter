@@ -41,7 +41,7 @@ hgss-headbutt-shiny.spec.ts 27
 hgss-headbutt-sideways.spec.ts 21
 hgss-headbutt.spec.ts 22
 hgss-milestone-anchor.spec.ts 16
-hgss-milestone-complete.spec.ts 26
+hgss-milestone-complete.spec.ts 21
 hgss-milestone-editor.spec.ts 38
 hgss-milestone-existing.spec.ts 19
 hgss-milestone-refusals.spec.ts 25
