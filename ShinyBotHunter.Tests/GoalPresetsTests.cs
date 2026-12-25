@@ -14,6 +14,7 @@ namespace ShinyBotHunter.Tests
         private const int Pichu = 172, Tyrogue = 236, Hitmontop = 237, Wurmple = 265, Silcoon = 266, Cascoon = 268;
         private const int Ralts = 280, Kirlia = 281, Nincada = 290, Ninjask = 291, Shedinja = 292, Roselia = 315, Snorunt = 361;
         private const int Shinx = 403, Luxio = 404, Burmy = 412, Combee = 415, Vespiquen = 416;
+        private const int Voltorb = 100, Kangaskhan = 115, Giratina = 487;
 
         // Production's PokemonMetadata HasFemaleForm, species 1 to 493 (read-only export, 2026-11-25).
         private static readonly HashSet<int> HasFemaleForm =
@@ -262,8 +263,41 @@ namespace ShinyBotHunter.Tests
         {
             var formCodes = HasFemaleForm.Select(s => Slugs.GetValueOrDefault(s, $"species-{s}")).SelectMany(code => new[] { code, $"{code};f" });
 
-            Assert.Equal(Enumerable.Range(1, 493).Select(s => $"#{s}").Concat(formCodes).Order(), GoalPresets.Defaults(GameFlavor.HGSS, Metadata()).Keys.Order());
-            Assert.Equal(Enumerable.Range(1, 386).Select(s => $"#{s}").Order(), GoalPresets.Defaults(GameFlavor.RS, Metadata()).Keys.Order());
+            var hgss = GoalPresets.Defaults(GameFlavor.HGSS, Metadata()).Keys;
+            var rs = GoalPresets.Defaults(GameFlavor.RS, Metadata()).Keys;
+
+            Assert.Equal(Enumerable.Range(1, 493).Select(s => $"#{s}").Concat(formCodes).Order(), hgss.Where(k => !k.StartsWith('#') || !k.Contains(';')).Order());
+            Assert.Equal(Enumerable.Range(1, 386).Select(s => $"#{s}").Order(), rs.Where(k => !k.Contains(';')).Order());
+            Assert.Equal(["#13", "#13;f", "#13;m"], hgss.Where(k => k.Split(';')[0] == "#13").Order());
+            Assert.Equal(["#41", "zubat", "zubat;f"], hgss.Where(k => k.Split(';')[0] is "#41" or "zubat").Order());
+            Assert.Equal(["#41", "#41;f", "#41;m"], rs.Where(k => k.Split(';')[0] is "#41" or "zubat").Order());
+        }
+
+        [Fact]
+        public void Defaults_GenderlessSpecies_HasNoGenderKey()
+        {
+            var keys = GoalPresets.Defaults(GameFlavor.HGSS, Metadata()).Keys;
+
+            Assert.All(new[] { Voltorb, Unown, Shedinja, Giratina }, s => Assert.Equal([$"#{s}"], keys.Where(k => k.Split(';')[0] == $"#{s}")));
+        }
+
+        [Fact]
+        public void Defaults_AGenderTheSpeciesCannotHave_IsAtZero()
+        {
+            var defaults = GoalPresets.Defaults(GameFlavor.HGSS, Metadata());
+
+            foreach (int species in Enumerable.Range(1, 493).Where(s => !PKHeX.Core.PersonalTable.HGSS[s].Genderless))
+            {
+                var (male, female) = HasFemaleForm.Contains(species)
+                    ? (Slugs.GetValueOrDefault(species, $"species-{species}"), $"{Slugs.GetValueOrDefault(species, $"species-{species}")};f")
+                    : ($"#{species};m", $"#{species};f");
+                Assert.Equal(GoalPresets.CanBe(species, GoalPresets.Male), defaults[male].Amount > 0);
+                Assert.Equal(GoalPresets.CanBe(species, GoalPresets.Female), defaults[female].Amount > 0);
+            }
+            Assert.Equal(0, defaults[$"#{Hitmonlee};f"].Amount);
+            Assert.Equal(0, defaults[$"species-{Kangaskhan}"].Amount);
+            Assert.Equal(3, defaults["#13;f"].Amount);
+            Assert.Equal([new CoverCap(Kakuna, 2)], defaults["#13;f"].CoveredBy);
         }
 
         [Fact]

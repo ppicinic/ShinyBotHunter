@@ -162,7 +162,7 @@ The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **
 - **When**: `morning`, `day` or `night` for when the Pokémon can be met there, or `all day`. It is shown only when some Pokémon of the place can be met at some times of day only, so never on Ruby and Sapphire, which have no clock. An evolution added by **Living dex** shows nothing here.
 - **Version**: the version that has the Pokémon there, when only one does, or `both`, which an evolution added by **Living dex** also shows.
 - **Hide**: ticked, the row is not drawn on the counts windows. It still counts in **Encounters** and **Phase**, and a hidden row with an amount above 0 is still wanted: the hunt still stops for it and the milestone is not complete without it. A hidden row's name and form code are greyed. Every row has it, of a new milestone and of a saved one, unticked unless the preset ticks it; on a milestone loaded from disk it is greyed out.
-- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It reads `Nothing` when no evolution may fill any, as for a row at 0. Click it to [change what covers the row](#change-what-covers-one-row). It is empty for a Pokémon that does not evolve further, and, until you click **Save Milestone**, for a row you added or typed another name on.
+- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It reads `Nothing` when no evolution may fill any, as for a row at 0. Click it to [change what covers the row](#change-what-covers-one-row). It is empty for a Pokémon that does not evolve further, and, until you click **Save Milestone**, for a row you added with **+ Add** or typed another name on.
 
 A milestone with no location shows **When** and **Version** empty.
 
@@ -208,9 +208,17 @@ With **Later evolutions cover earlier ones** ticked, click the row's **Covered b
 A choice does not change the row's **Amount**, so check it:
 
 - By itself, Kakuna at 2 needs two Kakuna or spare Weedle; a Beedrill no longer counts. Type 1 if you want one.
-- On your own list, raise the amount with the most. A Golbat female row at 1 starts with Crobat at 0. With Crobat at 1 and the amount still 1, one female Golbat or one female Crobat finishes the row. To need both a female Golbat and a female Crobat, set the amount to 2.
+- On your own list, set the most and the amount together. With Kakuna lowered from 2 to 1 and Weedle still at 3, the row needs two Weedle instead of one. To need one Weedle and one more of the line, set the amount to 2.
 
-**Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
+**Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one, or on a row you added, it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
+
+### A female or a male row
+
+To ask for a female or a male, click **+ ♀** or **+ ♂** on the Pokémon's first row, the one that accepts any form. It adds a row at the end of the list, at 1, that counts only that gender. The first row still counts both. Set a row to 0 to count without requiring it.
+
+A button is there only for a gender the Pokémon can have and that has no row yet. A Pokémon with a female form gets its row with **Require form** ticked, except on Ruby and Sapphire. A Pokémon you typed yourself has the buttons after **Save Milestone**. No preset adds these rows, except the male and female form rows described above.
+
+To keep just a female row, set the first row to 0, or add the female row before you remove the first.
 
 ### After Save
 
@@ -315,7 +323,7 @@ A plan is saved per game and shared by every HeartGold and SoulSilver game file.
 5. Optional: tick **Follows the hunt (and a running plan's steps)** to make a window that follows that game file's hunt (see below). It is greyed out until you pick a game file.
 6. Click **Add**.
 
-A counts window opens for that milestone, and it is listed under **Active Subscriptions**. The window shows one row per row of the milestone, except a row ticked **Hide** in the Milestone Editor, which is never drawn, with the columns **Name**, **Milestone Encounters**, **Game Encounters** and **Progress**. A row at amount 0 reads `tracked` beside its catches. Its counts are read again at each encounter. A row for one Unown letter is named with its letter, such as `Unown (A)`; every other row shows the Pokémon's name, and a row for its female or male form adds ♀ or ♂ after the name. The Milestone Editor shows and saves the plain name. If the bot knows no milestone by that name, the window says `Milestone "NAME" was not found.`
+A counts window opens for that milestone, and it is listed under **Active Subscriptions**. The window shows one row per row of the milestone, except a row ticked **Hide** in the Milestone Editor, which is never drawn, with the columns **Name**, **Milestone Encounters**, **Game Encounters** and **Progress**. A row at amount 0 reads `tracked` beside its catches. Its counts are read again at each encounter. A row for one Unown letter is named with its letter, such as `Unown (A)`; every other row shows the Pokémon's name, and a female or male row adds ♀ or ♂ after the name. The Milestone Editor shows and saves the plain name. If the bot knows no milestone by that name, the window says `Milestone "NAME" was not found.`
 
 **Progress** is the row's count over its amount, such as `2/3`. It is green with a ✓ when the amount is reached. With **Later evolutions cover earlier ones** ticked on the milestone, the count includes evolutions. Only a number that includes one has a dotted underline; resting the mouse on it shows the split, such as `0 caught · 2 from later evolutions`. `from earlier evolutions` are spare catches you still have to evolve. After you save the milestone, an open window shows the new counts within a minute.
 

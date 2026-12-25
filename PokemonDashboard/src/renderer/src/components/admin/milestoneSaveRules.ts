@@ -6,11 +6,25 @@ export function nameTaken(phases: PhaseInfo[], name: string): boolean {
 }
 
 export function rowKey(p: PhasePokemonInfo): string {
-  return p.requireSpecificForm ? p.formCode : `#${p.speciesId}`
+  return p.requireSpecificForm ? p.formCode : `#${p.speciesId}${['', ';m', ';f'][p.gender ?? 0]}`
+}
+
+export function genderSign(p: PhasePokemonInfo): '♀' | '♂' | '' {
+  const key = rowKey(p)
+  if (key.endsWith(';f')) return '♀'
+  return key.endsWith(';m') || (p.requireSpecificForm && p.hasFemaleForm) ? '♂' : ''
+}
+
+export function genderRows(row: PhasePokemonInfo, rows: PhasePokemonInfo[], defaults: Record<string, RowDefault>): PhasePokemonInfo[] {
+  if (row.requireSpecificForm || row.gender) return []
+  const added = { ...row, amount: 1, hidden: false, coveredBy: null }
+  const form = { ...added, requireSpecificForm: true, hasFemaleForm: true }
+  return [{ ...added, gender: 2 as const }, { ...form, formCode: `${row.formCode};f` }, { ...added, gender: 1 as const }, form]
+    .filter((r) => defaults[rowKey(r)]?.amount > 0 && !rows.some((o) => rowKey(o) === rowKey(r)))
 }
 
 export function renamed(row: PhasePokemonInfo, name: string): Partial<PhasePokemonInfo> {
-  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', requireSpecificForm: false, coveredBy: null }
+  return row.speciesId === 0 ? { name } : { name, speciesId: 0, formCode: '', requireSpecificForm: false, gender: 0, coveredBy: null }
 }
 
 export interface Draft {

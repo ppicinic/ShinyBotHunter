@@ -239,9 +239,9 @@ export function MilestoneEditorTab(): JSX.Element {
     }
   }
 
-  const addPokemon = (): void => {
-    if (draft) setDraft((d) => d && { ...d, added: [...d.added, EMPTY_POKEMON()] })
-    else setForm((prev) => prev ? { ...prev, pokemon: [...prev.pokemon, EMPTY_POKEMON()] } : prev)
+  const addPokemon = (pokemon = EMPTY_POKEMON()): void => {
+    if (draft) setDraft((d) => d && { ...d, added: [...d.added, pokemon] })
+    else setForm((prev) => prev ? { ...prev, pokemon: [...prev.pokemon, pokemon] } : prev)
   }
 
   // ── save ─────────────────────────────────────────────────────

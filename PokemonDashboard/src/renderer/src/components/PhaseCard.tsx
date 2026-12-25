@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, RowCount, SubscriptionState } from '../types/api'
 import { useAppContext } from '../context/AppContext'
 import * as api from '../services/apiClient'
+import { genderSign, rowKey } from './admin/milestoneSaveRules'
 import { PokemonSprite } from './PokemonSprite'
 import { WindowCloseButton } from './WindowChrome'
 
@@ -42,31 +43,18 @@ export function phaseCardRows(
     if (pkmn.hidden) return []
     const at = location?.rows[i]
     if (at && (at.hiddenNow || at.share === 0)) return []
-    // A row that pins a form counts only that form (male and female, or Unown's 28,
-    // stay separate); a row that accepts any form counts the whole species. Must match
-    // CacheLoadRequest.SpeciesKey on the server, which decides what got cached.
-    const countKey = pkmn.requireSpecificForm ? pkmn.formCode : `#${pkmn.speciesId}`
+    const countKey = rowKey(pkmn)
     const phaseCounts = phaseData?.pokemonEncounters?.[countKey]
     const totalCounts = scopedData?.pokemonEncounters?.[countKey]
     const shiniesCaught = totalCounts?.shiniesCaught ?? 0
     const shiniesEncountered = totalCounts?.shinyEncounters ?? 0
     // Missed = shiny encounters not caught, less one still waiting for its catch check
     const shiniesMissed = Math.max(0, shiniesEncountered - shiniesCaught - (phaseData?.waitingKeys?.includes(countKey) ? 1 : 0))
-    // Only shown when the row actually pins a form -- otherwise it accepts either
-    // gender and marking it would be a lie. Within a pinned row, ";f" is the only thing
-    // ever encoded, so a plain code means male when the species has a female form.
-    const genderSymbol = !pkmn.requireSpecificForm
-      ? ''
-      : pkmn.formCode.endsWith(';f')
-        ? '♀'
-        : pkmn.hasFemaleForm
-          ? '♂'
-          : ''
     return [{
       key: countKey,
       name: rowNames[i],
       sprite: pkmn.formCode,
-      genderSymbol,
+      genderSymbol: genderSign(pkmn),
       amount: pkmn.amount,
       encountersHere: phaseCounts?.encounters ?? 0,
       encountersOnFile: totalCounts?.encounters ?? 0,

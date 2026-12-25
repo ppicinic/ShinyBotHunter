@@ -88,12 +88,13 @@ namespace ShinyBotHunter.Milestones
             int maxSpecies = game == GameFlavor.RS ? PersonalTable.RS.MaxSpeciesID : PersonalTable.HGSS.MaxSpeciesID;
             for (int species = 1; species <= maxSpecies; species++)
             {
-                byte[] genders = TwoLooks(game, species, metadata) ? [AnyGender, Male, Female] : [AnyGender];
+                byte[] genders = PersonalTable.HGSS[species].Genderless ? [AnyGender] : [AnyGender, Male, Female];
                 foreach (byte gender in genders)
                 {
                     var (amount, caps) = Default(game, species, gender, metadata);
-                    var entry = new GoalEntry(species, gender == AnyGender ? null : metadata.GetFormCode((ushort)species, gender, 0), amount);
-                    defaults[entry.Key] = new RowDefault(metadata.GetPokemonMetadata(species).PokemonName, amount, caps);
+                    var key = gender == AnyGender ? CacheLoadRequest.SpeciesKey(species)
+                        : TwoLooks(game, species, metadata) ? metadata.GetFormCode((ushort)species, gender, 0) : CacheLoadRequest.GenderKey(species, gender);
+                    defaults[key] = new RowDefault(metadata.GetPokemonMetadata(species).PokemonName, amount, caps);
                 }
             }
             return defaults;

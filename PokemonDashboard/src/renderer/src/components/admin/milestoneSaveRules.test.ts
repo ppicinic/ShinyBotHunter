@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, SeedRow } from '../../types/api'
+import type { GoalPreset, PhaseInfo, PhasePokemonInfo, RomVersion, RowDefault, SeedRow } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { draftRows, evolutionsCover, nameTaken, renamed, resetAmount, resetDraftRow, saveRefusal, savePayload } from './milestoneSaveRules'
+import { draftRows, evolutionsCover, genderRows, genderSign, nameTaken, renamed, resetAmount, resetDraftRow, rowKey, saveRefusal, savePayload } from './milestoneSaveRules'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -34,6 +34,76 @@ const zubat = (amount: [number, number, number], hidden: [boolean, boolean, bool
   seed('Zubat', 41, amount[1], version, 'zubat', hidden[1], true),
   seed('Zubat', 41, amount[2], version, 'zubat;f', hidden[2], true)
 ]
+
+function saved(name: string, speciesId: number, patch: Partial<PhasePokemonInfo> = {}): PhasePokemonInfo {
+  return { name, speciesId, amount: 1, formCode: name.toLowerCase(), requireSpecificForm: false, hasFemaleForm: false, hidden: false, ...patch }
+}
+
+describe('rowKey', () => {
+  it('a gender row, a form row and the any-form row differ', () => {
+    const rows = [saved('Weedle', 13), saved('Weedle', 13, { gender: 0 }), saved('Weedle', 13, { gender: 1 }), saved('Weedle', 13, { gender: 2 })]
+    expect(rows.map(rowKey)).toEqual(['#13', '#13', '#13;m', '#13;f'])
+    expect(rowKey(saved('Zubat', 41, { formCode: 'zubat;f', requireSpecificForm: true, gender: 1 }))).toBe('zubat;f')
+  })
+})
+
+describe('genderSign', () => {
+  it('♀ and ♂ for gender rows and for form rows', () => {
+    const form = { requireSpecificForm: true, hasFemaleForm: true }
+    const rows = [saved('Weedle', 13, { gender: 2 }), saved('Weedle', 13, { gender: 1 }), saved('Zubat', 41, { ...form, formCode: 'zubat;f' }), saved('Zubat', 41, form)]
+    expect(rows.map(genderSign)).toEqual(['♀', '♂', '♀', '♂'])
+  })
+
+  it('none for an any-form row, an Unown letter and a required form that also has a gender', () => {
+    const rows = [
+      saved('Zubat', 41, { hasFemaleForm: true }),
+      saved('Unown', 201, { formCode: 'unown-f', requireSpecificForm: true }),
+      saved('Weedle', 13, { requireSpecificForm: true, gender: 2 })
+    ]
+    expect(rows.map(genderSign)).toEqual(['', '', ''])
+  })
+})
+
+describe('genderRows', () => {
+  const amountsByKey = (byKey: Record<string, number>): Record<string, RowDefault> =>
+    Object.fromEntries(Object.entries(byKey).map(([key, amount]) => [key, { name: key, amount, coveredBy: [] }]))
+  const hgss = amountsByKey({ '#13': 3, '#13;m': 3, '#13;f': 3, '#41': 3, zubat: 2, 'zubat;f': 2, '#100': 2, '#113': 2, '#113;m': 0, '#113;f': 2 })
+  const zubat = saved('Zubat', 41)
+  const zubatMale = { ...zubat, requireSpecificForm: true, hasFemaleForm: true }
+  const zubatFemale = { ...zubatMale, formCode: 'zubat;f' }
+
+  it('a one-look species gets gender rows at 1, shown and with no list of its own', () => {
+    const weedle = saved('Weedle', 13, { amount: 3, hidden: true, coveredBy: [] })
+    const female = saved('Weedle', 13, { gender: 2, coveredBy: null })
+    const male = saved('Weedle', 13, { gender: 1, coveredBy: null })
+    expect(genderRows(weedle, [weedle], hgss)).toEqual([female, male])
+    expect(genderRows(weedle, [weedle, female], hgss)).toEqual([male])
+    expect(genderRows(zubat, [zubat], amountsByKey({ '#41': 3, '#41;m': 3, '#41;f': 3 })).map(rowKey)).toEqual(['#41;f', '#41;m'])
+  })
+
+  it('a two-look species gets back only the form row it lacks', () => {
+    expect(genderRows(zubat, [zubat, zubatMale], hgss)).toEqual([{ ...zubatFemale, coveredBy: null }])
+    expect(genderRows(zubat, [zubat, zubatFemale], hgss)).toEqual([{ ...zubatMale, coveredBy: null }])
+    expect(genderRows(zubat, [zubat, zubatMale, zubatFemale], hgss)).toEqual([])
+  })
+
+  it('none for a genderless species, a gender at 0, a gender or form row, an unknown species, or before the defaults arrive', () => {
+    const keys = (row: PhasePokemonInfo, defaults = hgss): string[] => genderRows(row, [row], defaults).map(rowKey)
+    expect(keys(saved('Voltorb', 100))).toEqual([])
+    expect(keys(saved('Chansey', 113))).toEqual(['#113;f'])
+    expect(keys(saved('Weedle', 13, { gender: 2 }))).toEqual([])
+    expect(keys(zubatMale)).toEqual([])
+    expect(keys(saved('', 0))).toEqual([])
+    expect(keys(saved('Weedle', 13), {})).toEqual([])
+  })
+
+  it('an added female row is saved with its gender and survives a change of preset', () => {
+    const d = draft([seed('Weedle', 13, 3)])
+    const [female] = genderRows(draftRows(d)[0], draftRows(d), hgss)
+    const none = { ...d, preset: 'None' as const, seed: [seed('Weedle', 13, 0)], added: [female] }
+    expect(savePayload(phase(''), none, 'HGSS', 'Route 30 - Grass').pokemon).toMatchObject([{ amount: 0 }, { speciesId: 13, amount: 1, gender: 2, requireSpecificForm: false }])
+  })
+})
 
 describe('draftRows', () => {
   it('takes the seed\'s amounts', () => {
@@ -186,10 +256,10 @@ describe('savePayload', () => {
 })
 
 describe('renamed', () => {
-  it("another name over a saved row drops the old Pokémon's species, form and own list", () => {
-    const golbat = { name: 'Golbat', speciesId: 42, amount: 2, formCode: 'golbat', requireSpecificForm: true, hasFemaleForm: true, hidden: true, coveredBy: [{ speciesId: 169, upTo: 1 }] }
+  it("another name over a saved row drops the old Pokémon's species, form, gender and own list", () => {
+    const golbat = { name: 'Golbat', speciesId: 42, amount: 2, formCode: 'golbat', requireSpecificForm: true, hasFemaleForm: true, gender: 2 as const, hidden: true, coveredBy: [{ speciesId: 169, upTo: 1 }] }
     const typed = { ...golbat, ...renamed(golbat, 'Weedl') }
-    expect(typed).toEqual({ ...golbat, name: 'Weedl', speciesId: 0, formCode: '', requireSpecificForm: false, coveredBy: null })
+    expect(typed).toEqual({ ...golbat, name: 'Weedl', speciesId: 0, formCode: '', requireSpecificForm: false, gender: 0, coveredBy: null })
     const withForm = { ...typed, formCode: 'weedle' }
     expect({ ...withForm, ...renamed(withForm, 'Weedle') }).toEqual({ ...withForm, name: 'Weedle' })
   })
