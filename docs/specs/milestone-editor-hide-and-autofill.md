@@ -55,11 +55,11 @@ The owner tried the feature tip by hand on 2026-11-29. His words:
 | Preset | Any-form row | Male row | Female row |
 |---|---|---|---|
 | None | 0, shown | 0, shown | 0, shown |
-| Living dex | the size of the species' family (Zubat 3), shown | the family members with two looks (Zubat 2: Zubat and Golbat), shown | 0, shown |
-| Female forms (HGSS only) | 0, hidden for a species with two looks; 0, shown for one without | 0, shown | the family members with two looks (Zubat 2), shown |
+| Living dex | the species itself and everything it can evolve into in that game (Zubat 3, Golbat 2, Crobat 1), shown | those of them with two looks that can be male (Zubat 2: Zubat and Golbat; Golbat 1), shown | 0, shown |
+| Female forms (HGSS only) | 0, hidden for a species with two looks; 0, shown for one without | 0, shown | the species itself and what it can evolve into, those with two looks (Zubat 2, Golbat 1), shown |
 | Version exclusives | 1 where the species is in this version's tables and in none of the other version's, over the whole game (with both versions loaded, either version's), else 0; shown | 0, hidden | 0, hidden |
 
-A species with one look whose family has a member with two (Onix, with Steelix) gets only its any-form row, at the family size.
+A species with one look that evolves into one with two (Onix, into Steelix) gets only its any-form row, at the same count (Onix 2) (changed 2026-12-25, see the changelog; before that every row counted the whole family, so Golbat and Crobat were 3 as Zubat is).
 
 ### Labels
 
@@ -408,3 +408,4 @@ The end-of-feature QA runs once on the feature tip (the scenarios the H5 issue's
 - 2026-11-29 (H5, #657, after H11e and H12): status line; As built E-9 to E-15 from the merged code, with the editor's and Bot Control's texts; E-11's automatic choice marked withdrawn; What diverged 25 to 27; the Evidence rows for `hgss-headbutt-anchor`'s steps as the scenario now is.
 - 2026-11-30 (H5, #657): "Male and Female rows' shares" added from #692, #693 and #694: the gender split of a Male or Female row's share, two decimals on the card, and the known limits (Cute Charm, Unown letter rows).
 - 2026-11-30 (H5, #657): the Evidence table filled from the end-of-feature run of 2026-11-30, all 28 variants passed, with the regression and speed results.
+- 2026-12-25 (MC-1, #1330): the preset table's amounts count the species itself and what it can evolve into, in place of its whole family, from [milestone amounts](milestone-evolution-coverage.md) Part 1. Nincada is 2, and the male row of a species that is never male is 0.
