@@ -19,11 +19,20 @@ namespace ShinyBotHunter.Milestones
             return phase.Pokemon.Where(r => here.Slots.Any(s => s.Species == r.SpeciesId) || !anyVersion.Contains(r.SpeciesId)).ToList();
         }
 
-        public static bool Short(PhasePokemonInfo row, IEnumerable<CaughtPokemon> fileCaught)
-            => fileCaught.Count(x => x.Pokemon.IsShiny && (row.RequireSpecificForm ? x.Pokemon.FormCode == row.FormCode : x.Pokemon.Name == row.Name)) < row.Amount;
+        public static HashSet<int> Wanted(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught,
+            IEnumerable<int> species, PokemonMetadataService metadata)
+        {
+            return species.Where(s => IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Male), metadata)
+                || IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Female), metadata)).ToHashSet();
 
-        public static HashSet<int> Wanted(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught)
-            => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
+            PokemonData ShinyOf(int s, byte gender) => new()
+            {
+                Name = metadata.GetPokemonMetadata(s).PokemonName,
+                Species = (ushort)s,
+                Gender = gender,
+                FormCode = metadata.GetFormCode((ushort)s, gender, 0)
+            };
+        }
 
         internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
             => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
