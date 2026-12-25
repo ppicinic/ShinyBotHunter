@@ -256,5 +256,31 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Empty(GoalPresets.Entries(GoalPreset.None, RomVersion.HeartGold, Hgss, Metadata()));
         }
+
+        [Fact]
+        public void Defaults_OneEntryPerRowKey()
+        {
+            var formCodes = HasFemaleForm.Select(s => Slugs.GetValueOrDefault(s, $"species-{s}")).SelectMany(code => new[] { code, $"{code};f" });
+
+            Assert.Equal(Enumerable.Range(1, 493).Select(s => $"#{s}").Concat(formCodes).Order(), GoalPresets.Defaults(GameFlavor.HGSS, Metadata()).Keys.Order());
+            Assert.Equal(Enumerable.Range(1, 386).Select(s => $"#{s}").Order(), GoalPresets.Defaults(GameFlavor.RS, Metadata()).Keys.Order());
+        }
+
+        [Fact]
+        public void Defaults_NamesAmountsAndCaps()
+        {
+            var defaults = GoalPresets.Defaults(GameFlavor.HGSS, Metadata());
+
+            Assert.Equal("Species 13", defaults["#13"].Name);
+            Assert.Equal(3, defaults["#13"].Amount);
+            Assert.Equal([new CoverCap(Kakuna, 2)], defaults["#13"].CoveredBy);
+            Assert.Equal(1, defaults["#15"].Amount);
+            Assert.Empty(defaults["#15"].CoveredBy);
+            Assert.Equal("Species 41", defaults["zubat"].Name);
+            Assert.Equal(2, defaults["zubat"].Amount);
+            Assert.Equal([new CoverCap(Golbat, 1)], defaults["zubat"].CoveredBy);
+            Assert.Equal(2, defaults["#290"].Amount);
+            Assert.Equal([new CoverCap(Ninjask, 1), new CoverCap(Shedinja, 0)], defaults["#290"].CoveredBy);
+        }
     }
 }

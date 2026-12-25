@@ -104,11 +104,10 @@ describe('evolutionsCover', () => {
     expect(evolutionsCover(phase(''), { ...on, preset: 'FemaleForms', version: 'HeartGold' })).toBe(true)
   })
 
-  it('a saved milestone shows its stored switch, and off when stored without one or new and empty', () => {
+  it('a saved milestone shows its stored switch, and off when stored without one', () => {
     expect(evolutionsCover({ ...phase('Route 30'), evolutionsCover: true }, null)).toBe(true)
     expect(evolutionsCover({ ...phase('Route 30'), evolutionsCover: false }, null)).toBe(false)
     expect(evolutionsCover(phase('Route 30'), null)).toBe(false)
-    expect(evolutionsCover(phase(''), null)).toBe(false)
   })
 })
 

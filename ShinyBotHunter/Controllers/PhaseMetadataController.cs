@@ -176,6 +176,10 @@ namespace ShinyBotHunter.Controllers
             });
         }
 
+        [HttpGet("milestones/{game}/defaults")]
+        public ActionResult<Dictionary<string, RowDefault>> GetDefaults(string game)
+            => Ok(GoalPresets.Defaults(Enum.Parse<GameFlavor>(game), pokemonMetadataService));
+
         [HttpPut("milestones/{game}/{name}/location/{locationId}")]
         public async Task<ActionResult> AttachLocationAsync(string game, string name, string locationId)
         {
