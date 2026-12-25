@@ -11,6 +11,7 @@ namespace ShinyBotHunter.Tests
     {
         private const byte Any = 0, Male = 1, Female = 2;
         private const int Poliwhirl = 61, Poliwrath = 62, Politoed = 186, Eevee = 133, Espeon = 196, Unown = 201;
+        private const int Weedle = 13, Kakuna = 14, Beedrill = 15, Zubat = 41, Golbat = 42, Crobat = 169;
         private const int Wurmple = 265, Silcoon = 266, Beautifly = 267, Cascoon = 268, Dustox = 269;
         private const int Ralts = 280, Kirlia = 281, Gardevoir = 282, Gallade = 475, Nincada = 290, Ninjask = 291, Shedinja = 292;
         private const int Snorunt = 361, Glalie = 362, Froslass = 478, Burmy = 412, Wormadam = 413, Mothim = 414, Combee = 415, Vespiquen = 416;
@@ -38,15 +39,20 @@ namespace ShinyBotHunter.Tests
             return metadata;
         }
 
-        private static PhasePokemonInfo Row(int species, int amount, byte gender = Any, List<CoverCap>? coveredBy = null) => new()
+        private static PhasePokemonInfo Row(int species, int amount, byte gender = Any, List<CoverCap>? coveredBy = null, GameFlavor game = GameFlavor.HGSS)
         {
-            SpeciesId = species,
-            Name = Metadata.GetPokemonMetadata(species).PokemonName,
-            Amount = amount,
-            FormCode = Metadata.GetFormCode((ushort)species, gender, 0),
-            RequireSpecificForm = gender != Any,
-            CoveredBy = coveredBy
-        };
+            bool form = gender != Any && GoalPresets.TwoLooks(game, species, Metadata);
+            return new()
+            {
+                SpeciesId = species,
+                Name = Metadata.GetPokemonMetadata(species).PokemonName,
+                Amount = amount,
+                FormCode = Metadata.GetFormCode((ushort)species, form ? gender : Any, 0),
+                RequireSpecificForm = form,
+                Gender = form ? Any : gender,
+                CoveredBy = coveredBy
+            };
+        }
 
         private static PhaseInfo Milestone(params PhasePokemonInfo[] rows) => new() { GameName = "HGSS", Name = "1", EvolutionsCover = true, Pokemon = [.. rows] };
 
@@ -112,6 +118,54 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Equal(new RowCount(0, 2, 0), Count(Line(gender), LineCatch(gender, "KB"))[0]);
             Assert.Equal(new RowCount(0, 0, 1), Count(Line(gender), LineCatch(gender, "WW"))[1]);
+        }
+
+        [Theory]
+        [InlineData(Male, Female)]
+        [InlineData(Female, Male)]
+        public void GenderRow_OneLook_DocTable(byte gender, byte other)
+        {
+            var line = Milestone(Row(Weedle, 3, gender), Row(Kakuna, 2, gender), Row(Beedrill, 1, gender));
+            List<PokemonData> others = [.. Catch(Weedle, other, 3), .. Catch(Kakuna, other, 2), .. Catch(Beedrill, other)];
+
+            Assert.Equal("1/3 1/2 0/1", Shown(line, others, Catch(Kakuna, gender)));
+            Assert.Equal("2/3 2/2 1/1", Shown(line, others, Catch(Kakuna, gender, 2)));
+            Assert.Equal("2/3 2/2 1/1", Shown(line, others, Catch(Kakuna, gender), Catch(Beedrill, gender)));
+            Assert.Equal("2/3 2/2 1/1", Shown(line, others, Catch(Kakuna, gender, 2), Catch(Beedrill, gender)));
+            Assert.Equal("3/3 2/2 1/1", Shown(line, others, Catch(Weedle, gender, 3)));
+            Assert.Equal("1/3 0/2 0/1", Shown(line, others, Catch(Weedle, gender)));
+            Assert.Equal("2/3 1/2 0/1", Shown(line, others, Catch(Weedle, gender, 2)));
+        }
+
+        [Fact]
+        public void GenderRow_SwitchOff_CountsItsGender()
+        {
+            var phase = Milestone(Row(Weedle, 3), Row(Weedle, 2, Female), Row(Weedle, 0, Male));
+            phase.EvolutionsCover = false;
+
+            Assert.Equal("3/3 2/2 1/0", Shown(phase, Catch(Weedle, Female, 2), Catch(Weedle, Male), Catch(Weedle, Female, shiny: false)));
+        }
+
+        [Fact]
+        public void RubySapphire_TwoLookSpecies_CountsByGenderRow()
+        {
+            var on = Milestone(Row(Zubat, 3, Female, game: GameFlavor.RS), Row(Golbat, 2, Female, game: GameFlavor.RS), Row(Crobat, 1, Female, game: GameFlavor.RS));
+            on.GameName = "RS";
+            var off = new PhaseInfo { GameName = "RS", Name = "1", Pokemon = on.Pokemon };
+
+            Assert.Equal("zubat;f", Catch(Zubat, Female)[0].FormCode);
+            Assert.Equal("3/3 2/2 1/1", Shown(on, Catch(Zubat, Female, 3)));
+            Assert.Equal("3/3 0/2 0/1", Shown(off, Catch(Zubat, Female, 3)));
+            Assert.Equal("0/3 0/2 0/1", Shown(on, Catch(Zubat, Male, 3)));
+            Assert.Equal("0/3 0/2 0/1", Shown(off, Catch(Zubat, Male, 3)));
+        }
+
+        [Fact]
+        public void GenderRow_GenderLocked()
+        {
+            var line = Milestone(Row(Kirlia, 2, Female), Row(Gardevoir, 1, Female), Row(Gallade, 1, Male));
+
+            Assert.Equal("2/2 1/1 0/1", Shown(line, Catch(Kirlia, Female, 2)));
         }
 
         [Fact]
@@ -394,8 +448,7 @@ namespace ShinyBotHunter.Tests
         {
             for (int species = 1; species <= last; species++)
             {
-                byte[] genders = GoalPresets.TwoLooks(game, species, Metadata) ? [Any, Male, Female] : [Any];
-                foreach (byte gender in genders)
+                foreach (byte gender in new[] { Any, Male, Female })
                 {
                     var (amount, caps) = GoalPresets.Default(game, species, gender, Metadata);
                     Assert.True(amount == 0 || caps.Sum(c => c.UpTo) == amount - 1, $"{species}, gender {gender}");

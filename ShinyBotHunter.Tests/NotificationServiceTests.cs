@@ -104,6 +104,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void RowKey_IsOneOfThePokemonsKeys()
+        {
+            PhasePokemonInfo any = Row(Weedle, 1), female = Row(Weedle, 1), male = Row(Weedle, 1);
+            (female.Gender, male.Gender) = (2, 1);
+
+            Assert.Equal(["#13", "#13;f", "#13;m", "rattata;f"],
+                new[] { any, female, male, Row(Rattata, 1, female: true) }.Select(NotificationService.RowKey));
+            Assert.Contains(NotificationService.RowKey(female), CacheLoadRequest.Keys("weedle", Weedle, 2));
+            Assert.DoesNotContain(NotificationService.RowKey(female), CacheLoadRequest.Keys("weedle", Weedle, 1));
+        }
+
+        [Fact]
         public void RowCounts_HiddenAndZeroRows_AreSent()
         {
             var response = Response(Caught(Weedle, FileA), Caught(Pidgey, FileA), Caught(Pidgey, FileA));

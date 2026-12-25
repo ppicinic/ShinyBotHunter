@@ -365,12 +365,13 @@ namespace ShinyBotHunter.Milestones
         public int Amount { get; set; } = 0;
         public string FormCode { get; set; } = "";
         public bool RequireSpecificForm { get; set; } = false;
+        // 0 any, 1 male, 2 female; set only where the species has one look in this game, else the form row says it.
+        [BsonIgnoreIfDefault] public byte Gender { get; set; }
         // Not drawn on the counts card; a row stored without it reads false, and false is never written.
         [BsonIgnoreIfDefault] public bool Hidden { get; set; }
         [BsonIgnoreIfNull] public List<CoverCap>? CoveredBy { get; set; }
 
-        // Filled on the way out, never stored: it tells a male form from a genderless one, which the form code cannot
-        // (GetFormCode only appends ";f").
+        // Filled on the way out, never stored: it tells a male form from a genderless one, which the form code cannot.
         [BsonIgnore]
         public bool HasFemaleForm { get; set; } = false;
     }

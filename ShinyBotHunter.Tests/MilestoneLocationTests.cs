@@ -86,6 +86,7 @@ namespace ShinyBotHunter.Tests
         {
             var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
             phase.EvolutionsCover = true;
+            phase.Pokemon[0].Gender = 2;
             phase.Pokemon[1].CoveredBy = [];
             phase.Pokemon[2].CoveredBy = [new CoverCap(17, 2)];
             return phase;
@@ -94,6 +95,7 @@ namespace ShinyBotHunter.Tests
         private static void AssertRowChoices(PhaseInfo phase)
         {
             Assert.True(phase.EvolutionsCover);
+            Assert.Equal(2, phase.Pokemon[0].Gender);
             Assert.Null(phase.Pokemon[0].CoveredBy);
             Assert.Empty(phase.Pokemon[1].CoveredBy!);
             Assert.Equal([new CoverCap(17, 2)], phase.Pokemon[2].CoveredBy!);

@@ -55,7 +55,8 @@ namespace ShinyBotHunter.Dashboard
             }
         }
 
-        internal static string RowKey(PhasePokemonInfo row) => row.RequireSpecificForm ? row.FormCode : CacheLoadRequest.SpeciesKey(row.SpeciesId);
+        internal static string RowKey(PhasePokemonInfo row) => row.RequireSpecificForm ? row.FormCode
+            : row.Gender == GoalPresets.AnyGender ? CacheLoadRequest.SpeciesKey(row.SpeciesId) : CacheLoadRequest.GenderKey(row.SpeciesId, row.Gender);
 
         internal static void AddRowCounts(GameEncounterResponse response, PhaseInfo phase,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? fileVersion, PokemonMetadataService metadata)

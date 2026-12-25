@@ -20,14 +20,15 @@ namespace ShinyBotHunter.Milestones
                 shiny.Where(p => g == GoalPresets.AnyGender || p.Gender == g).ToList(), metadata));
             return rows.Select((row, i) => genders[i] is { } gender
                 ? Split(row, placed[gender])
-                : new RowCount(shiny.Count(p => row.RequireSpecificForm ? p.FormCode == row.FormCode : p.Name == row.Name), 0, 0)).ToList();
+                : new RowCount(shiny.Count(p => row.RequireSpecificForm ? p.FormCode == row.FormCode
+                    : p.Name == row.Name && (row.Gender == GoalPresets.AnyGender || p.Gender == row.Gender)), 0, 0)).ToList();
         }
 
         private static byte? GenderOf(PhasePokemonInfo row, GameFlavor game, PokemonMetadataService metadata)
         {
             if (!row.RequireSpecificForm)
             {
-                return GoalPresets.AnyGender;
+                return row.Gender;
             }
             if (!GoalPresets.TwoLooks(game, row.SpeciesId, metadata))
             {
