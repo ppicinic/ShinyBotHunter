@@ -67,7 +67,7 @@ namespace ShinyBotHunter.Tests
             var phases = ProductionPhases();
 
             Assert.Equal(20, phases.Count);
-            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees")));
+            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees") || d.Contains("EvolutionsCover")));
             Assert.All(phases, p => Assert.Null(p.Location));
             Assert.All(phases, p => Assert.Null(p.Anchor));
             Assert.All(phases, p => Assert.Null(p.Trees));
@@ -75,6 +75,61 @@ namespace ShinyBotHunter.Tests
             Assert.All(phases, p => Assert.False(p.Archived));
             Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
             Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.False(r.Hidden));
+            Assert.All(stored.SelectMany(d => d["Pokemon"].AsBsonArray), r => Assert.False(r.AsBsonDocument.Contains("CoveredBy")));
+            Assert.All(phases, p => Assert.False(p.EvolutionsCover));
+            Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.Null(r.CoveredBy));
+        }
+
+        private static PhaseInfo WithRowChoices()
+        {
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.EvolutionsCover = true;
+            phase.Pokemon[1].CoveredBy = [];
+            phase.Pokemon[2].CoveredBy = [new CoverCap(17, 2)];
+            return phase;
+        }
+
+        private static void AssertRowChoices(PhaseInfo phase)
+        {
+            Assert.True(phase.EvolutionsCover);
+            Assert.Null(phase.Pokemon[0].CoveredBy);
+            Assert.Empty(phase.Pokemon[1].CoveredBy!);
+            Assert.Equal([new CoverCap(17, 2)], phase.Pokemon[2].CoveredBy!);
+        }
+
+        [Fact]
+        public void WithLocation_WithAnchor_WithTrees_KeepTheSwitchAndRowChoices()
+        {
+            var phase = WithRowChoices();
+            var anchor = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
+
+            AssertRowChoices(PhaseInfoService.WithLocation(phase, "34-land"));
+            AssertRowChoices(PhaseInfoService.WithLocation(phase, null));
+            AssertRowChoices(PhaseInfoService.WithAnchor(phase, anchor));
+            AssertRowChoices(PhaseInfoService.WithAnchor(phase, null));
+            AssertRowChoices(PhaseInfoService.WithTrees(phase, [new TreeChoice("HG-Headbutt", 3)]));
+            AssertRowChoices(PhaseInfoService.WithTrees(phase, null));
+        }
+
+        [Fact]
+        public void PhaseInfo_WebJsonRoundTrip_KeepsTheSwitchAndRowChoices()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+            AssertRowChoices(JsonSerializer.Deserialize<PhaseInfo>(JsonSerializer.Serialize(WithRowChoices(), options), options)!);
+        }
+
+        [Fact]
+        public void Milestone_BsonRoundTrip_DefaultsWriteNothing()
+        {
+            var document = WithRowChoices().ToBsonDocument();
+            var off = ProductionPhases().Single(p => p.Name == "1-4 Route 30").ToBsonDocument();
+
+            AssertRowChoices(BsonSerializer.Deserialize<PhaseInfo>(document));
+            Assert.False(document["Pokemon"][0].AsBsonDocument.Contains("CoveredBy"));
+            Assert.Equal(new BsonArray(), document["Pokemon"][1]["CoveredBy"]);
+            Assert.False(off.Contains("EvolutionsCover"));
+            Assert.All(off["Pokemon"].AsBsonArray, r => Assert.False(r.AsBsonDocument.Contains("CoveredBy")));
         }
 
         [Fact]
