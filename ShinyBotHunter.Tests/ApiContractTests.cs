@@ -27,6 +27,7 @@ namespace ShinyBotHunter.Tests
             ["PokemonCounts"] = typeof(PokemonCounts),
             ["PhaseEncounterResponse"] = typeof(PhaseEncounterResponse),
             ["CaughtPokemon"] = typeof(CaughtPokemon),
+            ["RowCount"] = typeof(RowCount),
             ["GameEncounterResponseBase"] = typeof(GameEncounterResponseBase),
             ["GameEncounterResponse"] = typeof(GameEncounterResponse),
             ["RecentEncounter"] = typeof(RecentEncounter),

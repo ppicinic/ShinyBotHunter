@@ -1,15 +1,11 @@
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
     public record CoverCap(int SpeciesId, int UpTo);
-
-    public record RowCount(int Caught, int FromLater, int FromEarlier)
-    {
-        public int Count => Caught + FromLater + FromEarlier;
-    }
 
     public static class MilestoneCount
     {
