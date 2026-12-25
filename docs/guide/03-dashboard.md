@@ -152,17 +152,17 @@ Every milestone is one you save here. There are two ways to start one, and both 
    - **Female forms** (not on Ruby and Sapphire): a female row counts the Pokémon itself and each one it can still evolve into, only those with a female form (Zubat 2, Golbat 1); the male row at 0, and that Pokémon's any-form row at 0 and hidden. A Pokémon with no female form keeps its any-form row at 0, shown.
    - **Version exclusives**: an any-form row at 1 for each Pokémon that one version has in the wild and the other has nowhere in the game (with one version picked, only that version's), and 0 for the rest; every male and female row at 0 and hidden. Not on Platinum, which has no second version.
 5. The name box is filled with the place's name. Change it if you like.
-6. Change the rows: type another **Amount**, tick or untick **Hide**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount and its **Hide** tick can change.
+6. Change the rows: type another **Amount**, tick or untick **Hide**, click the cross at the end of a row to remove it, or click **+ Add** for a row of your own. A row from the game's data keeps its Pokémon and form; only its amount, its **Hide** tick and what covers it can change.
 7. Click **Save Milestone**. Nothing is stored before that, as the line under the button says.
 
-Picking another version or preset fills the amounts and the **Hide** ticks again, but keeps every amount you typed, every **Hide** tick you changed, **Later evolutions cover earlier ones** as you left it if you clicked it, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts and the Hide ticks. One you changed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
+Picking another version or preset fills the amounts and the **Hide** ticks again, but keeps every amount you typed, every **Hide** tick you changed, every **Covered by** choice you made, **Later evolutions cover earlier ones** as you left it if you clicked it, every row you removed and every row you added; the hint beside **Preset** reads "Fills the amounts and the Hide ticks. One you changed yourself is kept." Picking another location starts over, with that place's name in the name box; the version and preset stay.
 
 The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **Hide**, and **Covered by** while [Later evolutions cover earlier ones](#later-evolutions-cover-earlier-ones) is ticked:
 
-- **When**: `morning`, `day` or `night` for when the Pokémon can be met there, or `all day`. It is shown only when some Pokémon of the place can be met at some times of day only, so never on Ruby and Sapphire, which have no clock.
+- **When**: `morning`, `day` or `night` for when the Pokémon can be met there, or `all day`. It is shown only when some Pokémon of the place can be met at some times of day only, so never on Ruby and Sapphire, which have no clock. An evolution added by **Living dex** shows nothing here.
 - **Version**: the version that has the Pokémon there, when only one does, or `both`, which an evolution added by **Living dex** also shows.
 - **Hide**: ticked, the row is not drawn on the counts windows. It still counts in **Encounters** and **Phase**, and a hidden row with an amount above 0 is still wanted: the hunt still stops for it and the milestone is not complete without it. A hidden row's name and form code are greyed. Every row has it, of a new milestone and of a saved one, unticked unless the preset ticks it; on a milestone loaded from disk it is greyed out.
-- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It cannot be typed in. It is empty for a Pokémon with no later evolution to count, for a row at 0, and for a row you added until you click **Save Milestone**.
+- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It reads `Nothing` when no evolution may fill any, as for a row at 0. Click it to [change what covers the row](#change-what-covers-one-row). It is empty for a Pokémon that does not evolve further, and, until you click **Save Milestone**, for a row you added or typed another name on.
 
 A milestone with no location shows **When** and **Version** empty.
 
@@ -196,6 +196,21 @@ Above the rows, **Later evolutions cover earlier ones** makes an evolution line 
 - A row at a lower amount follows the same rule, so a row at 1 is finished by one of its evolutions caught on that game file. At a static place, one shiny Magcargo on the file finishes a `Violet City - Primo's Slugma Egg` milestone at 1, and a plan skips its step.
 
 **Living dex** ticks it and the other presets untick it, unless you clicked it yourself. A **New empty** milestone, and one you saved before the bot had this switch, has it unticked until you tick it and click **Save Milestone**.
+
+### Change what covers one row
+
+With **Later evolutions cover earlier ones** ticked, click the row's **Covered by** cell and pick:
+
+- **Evolution line**: the default.
+- **Nothing: count this row by itself**: the row and its next evolution no longer count for each other. On Kakuna this also cuts Beedrill off from Weedle, because a Beedrill reaches Weedle only through Kakuna. The row before it is not changed: Weedle and Kakuna still count for each other.
+- **My own list**: each Pokémon it evolves into next, with the most it may cover. 0 is none.
+
+A choice does not change the row's **Amount**, so check it:
+
+- By itself, Kakuna at 2 needs two Kakuna or spare Weedle; a Beedrill no longer counts. Type 1 if you want one.
+- On your own list, raise the amount with the most. A Golbat female row at 1 starts with Crobat at 0. With Crobat at 1 and the amount still 1, one female Golbat or one female Crobat finishes the row. To need both a female Golbat and a female Crobat, set the amount to 2.
+
+**Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
 
 ### After Save
 

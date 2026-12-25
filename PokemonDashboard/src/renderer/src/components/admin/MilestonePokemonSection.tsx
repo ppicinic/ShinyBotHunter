@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, RowDefault, StaticLocation } from '../../types/api'
+import type { CoverCap, MilestoneLocation, PhaseInfo, PhasePokemonInfo, PlanTime, RomVersion, RowDefault, StaticLocation } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
-import { evolutionsCover, rowKey } from './milestoneSaveRules'
-import { INPUT } from './MilestoneSelectSection'
+import { evolutionsCover, renamed, resetAmount, resetDraftRow, rowKey } from './milestoneSaveRules'
+import { BUTTON, INPUT } from './MilestoneSelectSection'
 
 // A row's markers. A milestone with no row met at only one or two times carries none (Ruby and Sapphire, a location met
 // all day), nor does a row met at no time here.
@@ -41,6 +41,44 @@ interface EditorRow {
   seeded: boolean
   patch: (patch: Partial<PhasePokemonInfo>) => void
   remove: () => void
+  reset?: () => void
+}
+
+function CoveredByCell({ row, defaults, isStatic }: { row: EditorRow; defaults: Record<string, RowDefault>; isStatic: boolean }): JSX.Element | null {
+  const entry = defaults[rowKey(row.pokemon)]
+  if (!entry || entry.coveredBy.length === 0) return null
+  const own = row.pokemon.coveredBy ?? null
+  const choices: Record<string, CoverCap[] | null> = { line: null, itself: [], own: entry.coveredBy }
+  const reset = row.reset ?? (() => row.patch({ amount: resetAmount(row.pokemon, entry, isStatic), coveredBy: null }))
+  return (
+    <details data-testid="covered-by">
+      <summary className="cursor-pointer">{coveredByText(row.pokemon, defaults) || 'Nothing'}</summary>
+      <div className="mt-1 space-y-1">
+        <select
+          value={own === null ? 'line' : own.length === 0 ? 'itself' : 'own'}
+          onChange={(e) => row.patch({ coveredBy: choices[e.target.value] })}
+          className={`w-full ${INPUT}`}
+        >
+          <option value="line">Evolution line</option>
+          <option value="itself">Nothing: count this row by itself</option>
+          <option value="own">My own list</option>
+        </select>
+        {own?.map((c) => (
+          <label key={c.speciesId} className="flex items-center gap-1">
+            <span className="flex-1">{defaults[`#${c.speciesId}`].name}, up to</span>
+            <input
+              type="number"
+              min={0}
+              value={c.upTo}
+              onChange={(e) => row.patch({ coveredBy: own.map((o) => (o === c ? { ...o, upTo: Number(e.target.value) } : o)) })}
+              className={`w-12 ${INPUT}`}
+            />
+          </label>
+        ))}
+        <button onClick={reset} className={BUTTON}>Reset row to default</button>
+      </div>
+    </details>
+  )
 }
 
 export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedLocation, isReadOnly, staticAt, defaults, onAdd }: {
@@ -85,14 +123,16 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
           const key = rowKey(r)
           return {
             key,
-            pokemon: { ...r, amount: draft.edited[key] ?? r.amount, hidden: draft.editedHide[key] ?? r.hidden },
+            pokemon: { ...r, amount: draft.edited[key] ?? r.amount, hidden: draft.editedHide[key] ?? r.hidden, coveredBy: draft.editedCover[key] },
             mark: r,
             seeded: true,
             patch: (patch) => {
               if (patch.amount !== undefined) setDraft((d) => d && { ...d, edited: { ...d.edited, [key]: patch.amount! } })
               if (patch.hidden !== undefined) setDraft((d) => d && { ...d, editedHide: { ...d.editedHide, [key]: patch.hidden! } })
+              if (patch.coveredBy !== undefined) setDraft((d) => d && { ...d, editedCover: { ...d.editedCover, [key]: patch.coveredBy! } })
             },
-            remove: () => setDraft((d) => d && { ...d, removed: [...d.removed, key] })
+            remove: () => setDraft((d) => d && { ...d, removed: [...d.removed, key] }),
+            reset: () => setDraft((d) => d && resetDraftRow(d, key))
           }
         }),
         ...draft.added.map((a, i): EditorRow => ({
@@ -165,7 +205,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                   <input
                     type="text"
                     value={row.pokemon.name}
-                    onChange={(e) => row.patch({ name: e.target.value })}
+                    onChange={(e) => row.patch(renamed(row.pokemon, e.target.value))}
                     placeholder="e.g. Rattata"
                     disabled={isReadOnly || row.seeded}
                     className={`w-full ${INPUT} ${hiddenText(row)}`}
@@ -216,7 +256,11 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                     className="accent-indigo-500 disabled:opacity-50"
                   />
                 </td>
-                {covers && <td className="py-1 pr-2 text-slate-400">{coveredByText(row.pokemon, defaults)}</td>}
+                {covers && (
+                  <td className="py-1 pr-2 text-slate-400">
+                    <CoveredByCell row={row} defaults={defaults} isStatic={staticAt !== null} />
+                  </td>
+                )}
                 <td className="py-1">
                   {!isReadOnly && (
                     <button
