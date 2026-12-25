@@ -152,6 +152,7 @@ Eleven scenarios ran on `99490e1a`, on the owner's word, and all passed. Two run
 Known gaps, none seen to fail:
 
 - In the female-forms part of `hgss-milestone-line` no shiny male Ledyba appeared before the female it stopped for, so running from the look that is not needed was seen only in its Living Dex part, on females.
+- No shiny female was met on Ruby or Sapphire, so a stop for a female row there was not seen. `rs-milestone-gender` stopped at a male for the male row, with the female row still short.
 - The tooltip on a dotted number, in a counts window that was not clicked first, was not looked at. The scenario checks that the text is there.
 - That a Save greys the editor's fields has no automatic test.
 - That v0.1.10 and older do not start once a milestone stores the new fields was read in the code, not tried.
