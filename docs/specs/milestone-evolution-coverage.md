@@ -1,6 +1,6 @@
 # Milestone Amounts: Evolution Lines, Gender Rows and Resync
 
-Status: In progress on `feature/milestone-evolution-coverage`: Parts 1 to 3. Written with the owner on 2026-12-24; his go-ahead 2026-12-25, relayed by the plan session. Part 4 is later and is not planned here
+Status: Parts 1 to 3 implemented on `feature/milestone-evolution-coverage` (epic #1329), not yet on `main`. Written with the owner on 2026-12-24; his go-ahead 2026-12-25, relayed by the plan session. Part 4 is later and is not planned here
 Last updated: 2026-12-25
 Related: [Milestone builder rework](milestone-builder-rework.md), [Hide and autofill in the editor](milestone-editor-hide-and-autofill.md), [Count queries](count-queries.md), [Mock](milestone-evolution-coverage-mock.html)
 
@@ -140,6 +140,22 @@ Not worked out yet: where the current species are read from (party and boxes of 
 - Emulator QA at the end of the feature, through `Scripts\qa.ps1`: a scenario that seeds caught records on a QA copy and reads the card and the bot's target decision for a line; one for a female row on Ruby or Sapphire; the editor scenarios for the switch, an override and a reset.
 - Part 4 gets its own scenarios when it is planned.
 
+### Results (2026-12-25)
+
+Eleven scenarios ran on `99490e1a`, on the owner's word, and all passed. Two runs were stopped on his word; the hunt each cut off ran again from its start.
+
+- The feature's own: `hgss-milestone-line`, `rs-milestone-gender`, `hgss-milestone-editor`, `rs-milestone-seed`.
+- Regressions: `hgss-static-milestone-seed`, `dashboard-themes` (against `0306c455`), `rs-wild-missed-count`, `hgss-milestone-complete`, `hgss-milestone-existing`, `hgss-wild-catch-resume`, `hgss-headbutt-anchor`.
+- `EncounterCountsGender` was applied to the local QA database first: 11,680 encounters and 222 shinies before and after, in the log and in the counts.
+- Found in the screenshots: with Covered by shown, the Admin window at its smallest width cut off the numbers in the Amount boxes. Fixed with a minimum width, and `hgss-milestone-editor` passed again with the fix.
+
+Known gaps, none seen to fail:
+
+- In the female-forms part of `hgss-milestone-line` no shiny male Ledyba appeared before the female it stopped for, so running from the look that is not needed was seen only in its Living Dex part, on females.
+- The tooltip on a dotted number, in a counts window that was not clicked first, was not looked at. The scenario checks that the text is there.
+- That a Save greys the editor's fields has no automatic test.
+- That v0.1.10 and older do not start once a milestone stores the new fields was read in the code, not tried.
+
 ## Open questions
 
 None. Answered 2026-12-24: earlier catches cover later rows, defined as above, with the branch rule as written; saved milestones are updated by hand; the split shows on hover on the card; no gender requirement by default in any game; the per-row override is in the first version.
@@ -151,3 +167,4 @@ None. Answered 2026-12-24: earlier catches cover later rows, defined as above, w
 - 2026-12-24: the owner confirmed the branch rule; no open questions.
 - 2026-12-25: the go-ahead; Parts 1 to 3 started.
 - 2026-12-25: the owner's answers written in: an evolution with no row counts, and Living Dex adds it as a hidden row; no rule for hand-edited amounts; only the first Wurmple counts on its row; what a player cannot know is not used. A start check for a database that is behind was considered and dropped: "Unneeded overengineering". Also the placement on gender-locked lines, Nincada's one exception, and the target bug found in planning. The hidden rows are at 0, not at the default amount: at the default they needed rules of their own for a milestone shared by two versions and for the switch turned off.
+- 2026-12-25: Parts 1 to 3 implemented; the QA results and known gaps written in.

@@ -256,7 +256,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                     value={row.pokemon.amount}
                     onChange={(e) => row.patch({ amount: Number(e.target.value) })}
                     disabled={isReadOnly}
-                    className={`w-full ${INPUT}`}
+                    className={`w-full min-w-14 ${INPUT}`}
                   />
                 </td>
                 <td className="py-1 pr-2 text-center">
