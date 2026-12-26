@@ -44,6 +44,8 @@ namespace ShinyBotHunter.Tests
             ["MilestoneAnchor"] = typeof(MilestoneAnchor),
             ["PickerMilestone"] = typeof(PickerMilestone),
             ["BotMilestones"] = typeof(BotMilestones),
+            ["ResyncChange"] = typeof(ResyncChange),
+            ["ResyncDraft"] = typeof(ResyncDraft),
             ["GameRomInfo"] = typeof(GameRomInfo),
             ["MacroRecordResult"] = typeof(MacroRecordResult),
             ["MacroRecordStatus"] = typeof(MacroRecordStatus),

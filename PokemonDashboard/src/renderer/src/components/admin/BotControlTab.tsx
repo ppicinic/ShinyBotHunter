@@ -8,7 +8,7 @@ import { EmulatorCard } from './EmulatorCard'
 import { boxParams, TopLevelActionForm } from './TopLevelActionForm'
 
 // C# EventState names (IBotEvent.cs) in which a position can take a new action
-const ACTIONABLE_STATES = new Set(['None', 'Waiting', 'Complete'])
+export const ACTIONABLE_STATES = new Set(['None', 'Waiting', 'Complete'])
 
 export function BotControlTab(): JSX.Element {
   const { config, signalR } = useAppContext()

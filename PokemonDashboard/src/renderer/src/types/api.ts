@@ -362,6 +362,21 @@ export interface BotMilestones {
   milestones: PickerMilestone[]
 }
 
+export interface ResyncChange {
+  from: string | null
+  to: string
+  caughtAs: string | null
+  milestone: string
+  pid: string
+}
+
+export interface ResyncDraft {
+  changes: ResyncChange[]
+  matching: number
+  notFound: number
+  stored: boolean
+}
+
 // ============================================================
 // Detected ROMs (GET /api/getAllGames, POST /api/refreshGames)
 // Matches C# GameRomInfo in AdminController.cs
