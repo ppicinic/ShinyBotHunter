@@ -1,6 +1,6 @@
 # Resync: caught Pokémon follow what they evolved into
 
-Status: draft, written with the owner on 2026-12-25. No code before his go-ahead
+Status: approved, in progress on `feature/caught-resync`, which starts from `feature/milestone-evolution-coverage`. The owner's go-ahead, 2026-12-25: "do the resync that mock looks good"
 Last updated: 2026-12-25
 Related: [Milestone amounts: evolution lines](milestone-evolution-coverage.md) (this was its Part 4), [HGSS state reader](hgss-state-reader.md), [Mock](caught-resync-mock.html)
 
@@ -50,17 +50,12 @@ The tab says "Save your game first". The read is of the running game, so an evol
 | Ruby, Sapphire | read today | read today; the address is from the source only, so QA checks it |
 | Diamond, Pearl, Platinum | read today | **not mapped**. 18 boxes of 30 in Platinum's source; the address has to be found on the emulator |
 
-## Open questions
+## Two choices
 
-**Q1. A milestone with "Later evolutions cover earlier ones" unticked, which is every milestone saved before that switch.** Each row there counts only its own species. Resyncing a caught Weedle into a Kakuna would empty its Weedle row, and the bot would hunt a Weedle again.
+Both were put to the owner on 2026-12-25 with the recommendation below. He gave the go-ahead without answering them, so the recommendations stand until he says otherwise.
 
-- A (recommended): with the switch off, rows count what each Pokémon was caught as, so a finished milestone stays finished. With it on, rows count what it is now.
-- B: rows always count what it is now, and the draft names each milestone that would open again.
-
-**Q2. Diamond, Pearl and Platinum.** The only catches the bot records there today are starters.
-
-- A (recommended): Ruby, Sapphire, HeartGold and SoulSilver first; the three others as the last task of the same feature, once their box address is found.
-- B: without them.
+- **A milestone with "Later evolutions cover earlier ones" unticked**, which is every milestone saved before that switch, counts what each Pokémon was caught as. Its rows count only their own species, so counting the current one would empty the Weedle row after a Weedle became a Kakuna, and the bot would hunt a Weedle again. With the switch on, rows count what each Pokémon is now.
+- **Diamond, Pearl and Platinum** are the last task, once their box address is found on the emulator. The only catches the bot records there today are starters. Until then the tab says it cannot read that game's boxes.
 
 ## Not in this feature
 
