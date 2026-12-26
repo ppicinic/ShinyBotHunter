@@ -36,7 +36,7 @@ The tab says "Save your game first". The read is of the running game, so an evol
 - **Match.** The same PID, and the species seen is one the record's species can evolve into in that game, by one step or more. The same species is "already matches". Anything else, a species that is not a later evolution included, is left alone.
 - **Not found.** A record whose Pokémon is in neither the party nor a box (day care, traded, released) is left alone (4).
 - **Update.** Species, name, form and gender take the values seen. Gender is included because an Azurill can change gender when it evolves in these games. Everything else stays as at the catch: level, IVs, nickname, milestone.
-- **Original.** The record keeps what it was caught as (species, name, form, gender), written at its first change only: Weedle → Kakuna → Beedrill keeps Weedle. A record without it was never changed, so existing records need no one-time update.
+- **Original.** The record keeps the Pokémon as it was caught, written at its first change only: Weedle → Kakuna → Beedrill keeps Weedle. A record without it was never changed, so existing records need no one-time update.
 - **Shedinja.** A Nincada record becomes Ninjask only, never Shedinja. A Shedinja seen with the PID of a record caught as Nincada on this file gets a record of its own, once, with the same milestone and Nincada as its original. The games copy the Nincada, PID included, and change the species (`CreateShedinja` in the Ruby and Emerald sources, `EVO_LEVEL_SHEDINJA` in Platinum's); HGSS's source has not been read, so its QA run checks it.
 - **Totals do not move.** Encounters, shinies and the shinies caught of a milestone stay as they were. A Shedinja record fills its row but is not one more shiny caught: the card shows missed shinies as encountered minus caught, so counting it would hide a real miss.
 - **Commit stores what was reviewed.** It reads the game again and compares. If the changes are no longer the same, it stores nothing and shows the new draft. A commit that fails halfway is finished by pressing **Resync** again, since changes already stored then match.
@@ -54,7 +54,7 @@ The tab says "Save your game first". The read is of the running game, so an evol
 
 Both were put to the owner on 2026-12-25 with the recommendation below. He gave the go-ahead without answering them, so the recommendations stand until he says otherwise.
 
-- **A milestone with "Later evolutions cover earlier ones" unticked**, which is every milestone saved before that switch, counts what each Pokémon was caught as. Its rows count only their own species, so counting the current one would empty the Weedle row after a Weedle became a Kakuna, and the bot would hunt a Weedle again. With the switch on, rows count what each Pokémon is now.
+- **A milestone with "Later evolutions cover earlier ones" unticked**, which is every milestone saved before that switch, counts what each Pokémon was caught as. Its rows count only their own species, so counting the current one would empty the Weedle row after a Weedle became a Kakuna, and the bot would hunt a Weedle again. With the switch on, rows count what each Pokémon is now. A Shedinja record counts as a Shedinja either way: as a Nincada it would fill a Nincada row a second time from one catch.
 - **Diamond, Pearl and Platinum** are the last task, once their box address is found on the emulator. The only catches the bot records there today are starters. Until then the tab says it cannot read that game's boxes.
 
 ## Not in this feature
