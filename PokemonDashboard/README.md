@@ -98,7 +98,7 @@ Produces a Windows NSIS installer in `release/`. The `config.json` is bundled al
 |---|---|
 | **Phase Card** | Shows encounter counts, shiny counts, and caught/required progress for each Pokemon in the active phase. One card per active subscription. |
 | **Recent Pokemon Card** | Shows the most recently encountered Pokemon with full stats (IVs, ShinyValue, nature, etc.). |
-| **Admin Card** | Tabbed admin panel. Dashboard Config tab manages active game+phase subscriptions via REST API. Bot Control, Milestone Editor and Window Layout tabs, plus Dev Mode when the backend enables macro recording. |
+| **Admin Card** | Tabbed admin panel. Dashboard Config tab manages active game+phase subscriptions via REST API. Bot Control, Milestone Editor, Plan Editor, Resync and Window Layout tabs, plus Dev Mode when the backend enables macro recording. |
 
 ### One window per card
 

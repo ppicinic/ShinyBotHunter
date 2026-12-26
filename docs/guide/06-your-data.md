@@ -96,7 +96,7 @@ Each row of the `encounters` table is one Pokémon the bot met. The column names
    You see a prompt with the database name, such as `ShinyBotHunter>`.
 3. Paste one of the commands below and press Enter.
 
-   **Caught shinies.** Each record holds the full Pokémon (under `Pokemon`), the game as 0 or 1 (`Game`), the milestone (`Phase`) and the game file (`GameFileName`).
+   **Caught shinies.** Each record holds the full Pokémon (under `Pokemon`), the game as 0 or 1 (`Game`), the milestone (`Phase`) and the game file (`GameFileName`). One changed by a [resync](03-dashboard.md#resync-after-an-evolution) also holds the Pokémon as it was caught (`Original`).
 
    ```
    db.CaughtPokemon.find()
