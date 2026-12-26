@@ -5,6 +5,7 @@ using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 using System.Text.Json;
 
 namespace ShinyBotHunter.Tests
@@ -31,14 +32,14 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void Profiles_DeclareTheStarterHuntOnly_WithTheGen4Parser()
+        public void Profiles_DeclareTheStarterHuntAndTheBoxRead_WithTheGen4Parser()
         {
-            var starterHuntOnly = new GameCapabilities(
+            var starterHuntAndBoxes = new GameCapabilities(
                 HasOverworldNavigation: false,
                 HasWildEncounters: false,
                 HasTraining: false,
                 HasEggs: false,
-                CanReadBoxes: false,
+                CanReadBoxes: true,
                 HasSoftResetStarterHunt: true,
                 HasShinyStarterHunt: false,
                 HasWishmakerJirachi: false);
@@ -48,8 +49,8 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(GameFlavor.DP, dp.Flavor);
             Assert.Equal(GameFlavor.Pt, pt.Flavor);
-            Assert.Equal(starterHuntOnly, dp.Capabilities);
-            Assert.Equal(starterHuntOnly, pt.Capabilities);
+            Assert.Equal(starterHuntAndBoxes, dp.Capabilities);
+            Assert.Equal(starterHuntAndBoxes, pt.Capabilities);
             Assert.IsType<Gen4PokemonParser>(dp.Parser);
             Assert.IsType<Gen4PokemonParser>(pt.Parser);
         }
@@ -102,6 +103,30 @@ namespace ShinyBotHunter.Tests
             Assert.False(parsed.IsCorrupt);
             Assert.Equal(387, parsed.Species);
             Assert.Equal(pid, parsed.PID);
+        }
+
+        [Theory]
+        [InlineData("DP", "dp-party-slot1.bin", 0xB9D06DB8u, 0x02106FACu, 0x19318u)]
+        [InlineData("Pt", "pt-party-slot1.bin", 0x1E87716Cu, 0x02101D2Cu, 0x19F24u)]
+        public async Task BoxRead_FindsAPokemonInTheLastSlotOfTheLastBox(string flavor, string file, uint pid, uint anchor, uint storage)
+        {
+            const uint SaveBase = 0x02271000;
+            const int BoxPokemonSize = 136;
+            var metadata = new PokemonMetadataService(null!);
+            metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
+            GameProfile profile = flavor == "DP" ? DpptProfile.CreateDp(metadata) : DpptProfile.CreatePt(metadata);
+            byte[] boxed = File.ReadAllBytes(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", file))[..BoxPokemonSize];
+            FakeMemoryClient memory = new(partySize: 0);
+            memory.Place(anchor, BitConverter.GetBytes(SaveBase));
+            memory.Place(SaveBase + storage + 539 * BoxPokemonSize, boxed);
+
+            PokemonState state = await new PokemonStateReader().GetPokemonState(memory, profile, profile.Addresses(null, flavor == "DP" ? 5 : 1));
+
+            Assert.Equal(18, state.BoxPokemon.Length);
+            Assert.All(state.BoxPokemon, box => Assert.Equal(30, box.Length));
+            Assert.Equal(pid, state.BoxPokemon[17][29]?.PID);
+            Assert.Single(state.BoxPokemon.SelectMany(box => box), p => p is not null);
+            Assert.Equal([(SaveBase + storage, 73440)], memory.ByteReads);
         }
 
         [Theory]
