@@ -482,16 +482,16 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task BattleAdvance_Dropped_NoSecondPress_StaleStopNamesTheWindow()
+        public async Task BattleAdvance_DroppedTwice_NoThirdPress_StaleStopNamesTheWindow()
         {
             GameSnapshot waiting = Message();
-            Battle battle = Start(new PressedReader([Locked, Turn, waiting], [waiting]));
+            Battle battle = Start(new PressedReader([Locked, Turn, waiting], [waiting], [waiting]));
 
-            string? stop = await battle.RunAsync(stale: Short);
+            string? stop = await battle.RunAsync(cursorWait: Short, stale: RepairWait);
 
-            Assert.Contains("the battle window to leave 8", stop);
+            Assert.Contains("the battle window leaving 8 after BattleAdvance at window 8", stop);
             Assert.Contains(waiting.ToString(), stop);
-            Assert.Equal(["Advance"], battle.Presses);
+            Assert.Equal(["Advance", "Advance"], battle.Presses);
             Assert.Equal([EventState.Waiting], battle.State.State);
         }
 
@@ -1018,7 +1018,7 @@ namespace ShinyBotHunter.Tests
         {
             "FIGHT", "move A", "direction", "box page 1", "box page 2", "Yes", "B", "Stop learning", "Down", "forget A",
             "to POKéMON", "POKéMON A", "party Down", "slot A", "SHIFT", "No at Use next", "send-out Down", "send-out slot A", "SEND OUT",
-            "RUN Down",
+            "RUN Down", "advance", "scene text",
         };
 
         private static (GameSnapshot[][] Stages, int After, GameSnapshot Changed, Action<Battle> Setup) RepairCase(string name) => name switch
@@ -1044,6 +1044,8 @@ namespace ShinyBotHunter.Tests
             "SEND OUT" => (FaintFlee(1, 1, Escaped(1)), 9, Popup(1, fade: 1), LeadFaints),
             "RUN Down" => ([.. FaintFlee(1, 1)[..^1], [TMenu(0, battler: 1), TMenu(1, battler: 1)], [TMenu(1, battler: 1), TMenu(3, battler: 1)], .. Escaped(1)],
                 11, Turn, LeadFaints),
+            "advance" => (FightStages(0), 1, Message() with { Outcome = BattleOutcome.Won }, _ => { }),
+            "scene text" => (Evolves(0, [[Scene(14, 8), Scene(14, 0), Free]]), WonPresses.Length + 1, Scene(14, 8) with { PartyMonIndex = 1 }, _ => { }),
             _ => throw new ArgumentException(name),
         };
 

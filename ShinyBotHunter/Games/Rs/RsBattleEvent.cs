@@ -242,10 +242,9 @@ namespace ShinyBotHunter.Games.Rs
                     {
                         int? window = s.TextPrinter;
                         string scene = s.Screen == GameScreen.Evolution ? $" in the evolution scene of slot {s.PartyMonIndex} at data[0] {s.Prompt}" : "";
-                        (GameSnapshot advanced, int advance) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleAdvance"),
-                            $"the battle window to leave {window}", x => x.TextPrinter != window, stale, logger, ct);
+                        (_, int advance) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleAdvance"), $"BattleAdvance{scene} at window {window}",
+                            $"the battle window leaving {window}", s, x => x.TextPrinter != window, cursorWait, stale, logger, ct);
                         presses += advance;
-                        logger.LogInformation("[RsBattle] BattleAdvance{Scene} at window {Window}, {Ms} ms: {Advanced}", scene, window, since.ElapsedMilliseconds, advanced);
                         continue;
                     }
                     if (s.Screen == GameScreen.BattleExpPrompt)
