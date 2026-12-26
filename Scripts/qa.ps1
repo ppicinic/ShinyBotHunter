@@ -108,6 +108,7 @@ $Areas = [ordered]@{
     'jirachi'     = @{ paths = 'ShinyBotHunter/Games/Rs/WishmakerJirachi*.cs', 'ShinyBotHunter/Configs/Events/WishmakerJirachi.json', 'ShinyBotHunter/Emulators/Dolphin/**'; specs = 'rs-jirachi-*' }
     'plan'        = @{ paths = 'ShinyBotHunter/BotEvents/Plans/**', 'ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs'; specs = 'hgss-plan-*' }
     'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs'; specs = '*-milestone-*', '*-rates-*' }
+    'resync'      = @{ paths = 'ShinyBotHunter/Milestones/CaughtResync.cs', 'ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs', 'ShinyBotHunter/Games/PokemonStateReader.cs', 'PokemonDashboard/src/renderer/src/components/admin/ResyncTab.tsx'; specs = 'caught-resync' }
     'dashboard'   = @{ paths = 'PokemonDashboard/src/**', 'ShinyBotHunter/Dashboard/**'; specs = 'dashboard-*' }
 }
 
