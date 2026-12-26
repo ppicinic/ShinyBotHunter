@@ -1,5 +1,6 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
@@ -10,6 +11,9 @@ namespace ShinyBotHunter.Milestones
     public static class MilestoneCount
     {
         private const int Wurmple = 265;
+
+        internal static IEnumerable<PokemonData> InputFor(PhaseInfo phase, IEnumerable<CaughtPokemon> caught)
+            => caught.Select(c => phase.EvolutionsCover ? c.Pokemon : c.AsCaught);
 
         public static List<RowCount> Of(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<PokemonData> caught, PokemonMetadataService metadata)
         {

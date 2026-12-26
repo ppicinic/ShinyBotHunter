@@ -127,6 +127,31 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void RowCounts_EvolvedCatch_FollowsTheSwitch()
+        {
+            var evolved = new CaughtPokemon
+            {
+                Pokemon = Caught(Kakuna, FileA).Pokemon,
+                Original = Caught(Weedle, FileA).Pokemon,
+                Phase = "1",
+                GameFileName = FileA
+            };
+            Dictionary<string, RowCount> Counts(bool evolutionsCover, params PhasePokemonInfo[] rows)
+            {
+                var phase = Phase(rows);
+                phase.EvolutionsCover = evolutionsCover;
+                var response = Response(evolved);
+                NotificationService.AddRowCounts(response, phase, null, null, Metadata);
+                Assert.Equal(response.RowCounts, response.GameSpecificResponse[FileA].RowCounts);
+                return response.RowCounts;
+            }
+
+            Assert.Equal(new Dictionary<string, RowCount> { ["#13"] = new(1, 0, 0), ["#14"] = new(0, 0, 0) }, Counts(false, Row(Weedle, 3), Row(Kakuna, 2)));
+            Assert.Equal(new Dictionary<string, RowCount> { ["#13"] = new(0, 1, 0), ["#14"] = new(1, 0, 0) }, Counts(true, Row(Weedle, 3), Row(Kakuna, 2)));
+            Assert.Equal(0, Counts(true, Row(Weedle, 0))["#13"].Count);
+        }
+
+        [Fact]
         public void RowCounts_SamePokemonTwice_DoesNotThrow()
         {
             var response = Response(Caught(Pidgey, FileA));
