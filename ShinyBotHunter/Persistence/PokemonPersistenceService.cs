@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Persistence
         private readonly ConcurrentDictionary<GameFlavor, SemaphoreSlim> loadLocks = new();
         private List<INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>> notifies;
         private Channel<List<PersistPokemonData>> EncounterChannel { get; set; }
-        // Catches, wait ends (a Resume's catch check finished on a game file) and a resync's stored records, run in order by one consumer, the only writer of a loaded cache's caught bags, which never waits for a database: a wait's end never overtakes the catch queued before it.
+        // Catches, wait ends (a Resume's catch check finished on a game file) and a resync's stored records, run in order by one consumer, the only writer of a loaded cache's caught bags: a wait's end never overtakes the catch queued before it.
         private Channel<Func<Task>> CaughtChannel { get; set; }
         // Set once by Init, read by DisposeAsync; Startup calls one after the other.
         private Task _encounterLoop = Task.CompletedTask;

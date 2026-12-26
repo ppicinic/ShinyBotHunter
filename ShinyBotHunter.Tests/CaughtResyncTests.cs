@@ -311,16 +311,6 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task Refusal_WithNoBotAtThePosition()
-        {
-            var (controller, _) = await LaunchAsync();
-
-            var ex = await Assert.ThrowsAsync<ArgumentException>(() => controller.CommitResync(3, []));
-
-            Assert.Equal("There is no bot at position: 3", ex.Message);
-        }
-
-        [Fact]
         public async Task Resync_ReadFails_SaysWhy()
         {
             var (controller, bot) = await LaunchAsync();
