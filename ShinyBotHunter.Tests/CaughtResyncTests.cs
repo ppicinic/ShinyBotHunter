@@ -311,6 +311,40 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task Refusal_WithNoBotAtThePosition()
+        {
+            var (controller, _) = await LaunchAsync();
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => controller.GetResync(1));
+
+            Assert.Equal("There is no bot at position: 1", ex.Message);
+        }
+
+        private sealed class WeedleParser : IPokemonParser
+        {
+            public PokemonData? Parse(byte[] raw) => Weedle;
+        }
+
+        [Fact]
+        public async Task Commit_BotClosedDuringTheRead_IsRefused()
+        {
+            var boxesOnly = new GameCapabilities(false, false, false, false, CanReadBoxes: true, false, false, false);
+            var (controller, bot) = await LaunchAsync(new GameProfile(GameFlavor.HGSS, boxesOnly, [0], FakeBot.DefaultProfile().Addresses, new WeedleParser(), battleParser: null));
+            bot.PartyBlocks = [[1]];
+            Task? closed = null;
+            bot.Memory = (_, length) =>
+            {
+                closed ??= controller.CancelAction(0);
+                return new byte[length];
+            };
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => controller.CommitResync(0, []));
+
+            Assert.True(closed!.IsCompletedSuccessfully);
+            Assert.Equal("There is no bot at position: 0", ex.Message);
+        }
+
+        [Fact]
         public async Task Resync_ReadFails_SaysWhy()
         {
             var (controller, bot) = await LaunchAsync();
