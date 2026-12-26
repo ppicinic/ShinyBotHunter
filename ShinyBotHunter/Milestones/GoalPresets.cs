@@ -14,7 +14,7 @@ namespace ShinyBotHunter.Milestones
         VersionExclusives
     }
 
-    public record RowDefault(string Name, int Amount, List<CoverCap> CoveredBy);
+    public record RowDefault(string Name, int Amount, List<CoverCap> CoveredBy, string? SpareFrom = null, byte? SpareGender = null);
 
     public static class GoalPresets
     {
@@ -86,18 +86,25 @@ namespace ShinyBotHunter.Milestones
         {
             var defaults = new Dictionary<string, RowDefault>();
             int maxSpecies = game == GameFlavor.RS ? PersonalTable.RS.MaxSpeciesID : PersonalTable.HGSS.MaxSpeciesID;
+            var earlier = Enumerable.Range(1, maxSpecies)
+                .SelectMany(s => Default(game, s, AnyGender, metadata).Caps.Select(c => (From: s, To: c.SpeciesId))).ToDictionary(l => l.To, l => l.From);
             for (int species = 1; species <= maxSpecies; species++)
             {
                 byte[] genders = PersonalTable.HGSS[species].Genderless ? [AnyGender] : [AnyGender, Male, Female];
                 foreach (byte gender in genders)
                 {
                     var (amount, caps) = Default(game, species, gender, metadata);
-                    var key = gender == AnyGender ? CacheLoadRequest.SpeciesKey(species)
-                        : TwoLooks(game, species, metadata) ? metadata.GetFormCode((ushort)species, gender, 0) : CacheLoadRequest.GenderKey(species, gender);
-                    defaults[key] = new RowDefault(metadata.GetPokemonMetadata(species).PokemonName, amount, caps);
+                    byte[] caught = earlier.TryGetValue(species, out int from)
+                        ? [.. new[] { Male, Female }.Where(g => CanBe(from, g) && (gender == AnyGender || gender == g))] : [];
+                    var evolving = caught.Where(g => MilestoneCount.Moves(from, g, species)).ToList();
+                    defaults[Key(species, gender)] = new RowDefault(metadata.GetPokemonMetadata(species).PokemonName, amount, caps,
+                        evolving.Count > 0 ? Key(from, gender) : null, caught.Length == 2 && evolving.Count == 1 ? evolving[0] : null);
                 }
             }
             return defaults;
+
+            string Key(int species, byte gender) => gender == AnyGender ? CacheLoadRequest.SpeciesKey(species)
+                : TwoLooks(game, species, metadata) ? metadata.GetFormCode((ushort)species, gender, 0) : CacheLoadRequest.GenderKey(species, gender);
         }
 
         internal static bool CanBe(int species, byte gender) => gender switch

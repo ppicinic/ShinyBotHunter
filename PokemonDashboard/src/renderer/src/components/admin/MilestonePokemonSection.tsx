@@ -16,10 +16,21 @@ export function coveredByText(row: PhasePokemonInfo, defaults: Record<string, Ro
   const entry = defaults[rowKey(row)]
   if (!entry) return ''
   return (row.coveredBy ?? entry.coveredBy)
-    .map((c) => ({ name: defaults[`#${c.speciesId}`].name, upTo: Math.min(c.upTo, row.amount) }))
+    .map((c) => ({ name: defaults[`#${c.speciesId}`].name, upTo: Math.min(c.upTo, row.amount || entry.amount) }))
     .filter((c) => c.upTo > 0)
     .map((c) => `${c.name}, up to ${c.upTo}`)
     .join('; ')
+}
+
+export function spareText(row: PhasePokemonInfo, rows: PhasePokemonInfo[], defaults: Record<string, RowDefault>): string {
+  const entry = defaults[rowKey(row)]
+  if (!entry?.spareFrom) return ''
+  const earlier = defaults[entry.spareFrom]
+  const earlierRows = rows.filter((r) => rowKey(r) === entry.spareFrom)
+  const limits = (earlierRows.find((r) => r.amount > 0) ?? earlierRows[0])?.coveredBy ?? earlier.coveredBy
+  if (!limits.some((c) => c.speciesId === row.speciesId && c.upTo > 0)) return ''
+  const gender = ['', 'male ', 'female '][entry.spareGender ?? 0]
+  return `${entry.coveredBy.length > 0 ? '+ spare' : 'Spare'} ${gender}${earlier.name}`
 }
 
 const isTimed = (times: PlanTime[]): boolean => times.length === 1 || times.length === 2
@@ -61,7 +72,7 @@ function CoveredByCell({ row, defaults, isStatic }: { row: EditorRow; defaults: 
         >
           <option value="line">Evolution line</option>
           <option value="itself">Nothing: count this row by itself</option>
-          <option value="own">My own list</option>
+          <option value="own">My own limits</option>
         </select>
         {own?.map((c) => (
           <label key={c.speciesId} className="flex items-center gap-1">
@@ -271,6 +282,7 @@ export function MilestonePokemonSection({ draft, setDraft, form, setForm, savedL
                 {covers && (
                   <td className="py-1 pr-2 text-slate-400">
                     <CoveredByCell row={row} defaults={defaults} isStatic={staticAt !== null} />
+                    <div className="text-slate-500 [details+&]:pl-3.5">{spareText(row.pokemon, pokemon, defaults)}</div>
                   </td>
                 )}
                 <td className="py-1">

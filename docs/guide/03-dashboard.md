@@ -162,7 +162,7 @@ The rows have the columns **Pokémon**, **When**, **Version**, **Amount** and **
 - **When**: `morning`, `day` or `night` for when the Pokémon can be met there, or `all day`. It is shown only when some Pokémon of the place can be met at some times of day only, so never on Ruby and Sapphire, which have no clock. An evolution added by **Living dex** shows nothing here.
 - **Version**: the version that has the Pokémon there, when only one does, or `both`, which an evolution added by **Living dex** also shows.
 - **Hide**: ticked, the row is not drawn on the counts windows. It still counts in **Encounters** and **Phase**, and a hidden row with an amount above 0 is still wanted: the hunt still stops for it and the milestone is not complete without it. A hidden row's name and form code are greyed. Every row has it, of a new milestone and of a saved one, unticked unless the preset ticks it; on a milestone loaded from disk it is greyed out.
-- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It reads `Nothing` when no evolution may fill any, as for a row at 0. Click it to [change what covers the row](#change-what-covers-one-row). It is empty for a Pokémon that does not evolve further, and, until you click **Save Milestone**, for a row you added with **+ Add** or typed another name on.
+- **Covered by**: the Pokémon it evolves into next, and the most of its amount each may fill, such as `Kakuna, up to 2` for Weedle 3. It reads `Nothing` when no evolution may fill any. Click it to [change what covers the row](#change-what-covers-one-row). A grey line names the Pokémon before it, when a spare one can fill this row: `+ spare Weedle` on Kakuna, or `Spare Kakuna` alone on Beedrill, which evolves no further. It says so when only one gender can, such as `Spare male Kirlia` on Gallade. There is no such line on Silcoon and Cascoon, or when the row before it does not let this Pokémon cover it. The cell is empty for a Pokémon that has neither, and, until you click **Save Milestone**, for a row you added with **+ Add** or typed another name on. A row at 0 keeps its place in the line, so its cell shows the same: Pidgeotto at 0 reads `Pidgeot, up to 1`, and a Pidgeot still counts for Pidgey through it. The row's own number is only how many of that Pokémon you caught.
 
 A milestone with no location shows **When** and **Version** empty.
 
@@ -190,7 +190,7 @@ A milestone made this way has no location: it is hunted where your character sta
 
 Above the rows, **Later evolutions cover earlier ones** makes an evolution line count together. Unticked, every row counts only its own Pokémon. Ticked, with Weedle 3, Kakuna 2 and Beedrill 1:
 
-- A Kakuna you catch counts for Kakuna and for Weedle, up to 2 of Weedle's 3. An evolution counts even when the milestone has no row for it: a Beedrill counts for Weedle and Kakuna on a milestone that lists only those two.
+- A Kakuna you catch counts for Kakuna and for Weedle, up to 2 of Weedle's 3. An evolution counts even when the milestone has no row for it, or has it at 0: a Beedrill counts for Weedle and Kakuna on a milestone that lists only those two.
 - The first Weedle counts for Weedle only. A second one also counts for Kakuna, and a third for Beedrill, so three Weedle finish the line. Evolving them is up to you.
 - At Wurmple's **Living dex** amount of 5, only the first Wurmple counts on its row: five Wurmple are 1 of 5, and the bot does not stop for a second one. The game never shows whether a Wurmple becomes Silcoon or Cascoon, so a spare one is never counted as either. Catch those yourself; they count for Wurmple too. In the same way only the first male Combee counts, because males never evolve.
 - A row at a lower amount follows the same rule, so a row at 1 is finished by one of its evolutions caught on that game file. At a static place, one shiny Magcargo on the file finishes a `Violet City - Primo's Slugma Egg` milestone at 1, and a plan skips its step.
@@ -203,12 +203,14 @@ With **Later evolutions cover earlier ones** ticked, click the row's **Covered b
 
 - **Evolution line**: the default.
 - **Nothing: count this row by itself**: the row and its next evolution no longer count for each other. On Kakuna this also cuts Beedrill off from Weedle, because a Beedrill reaches Weedle only through Kakuna. The row before it is not changed: Weedle and Kakuna still count for each other.
-- **My own list**: each Pokémon it evolves into next, with the most it may cover. 0 is none.
+- **My own limits**: each Pokémon it evolves into next, with the most it may cover. 0 is none.
+
+A choice on a row at 0 counts too, hidden or not. For example, you have a Gallade but still want every Ralts of a milestone where Kirlia is at 0: on Kirlia, pick **My own limits** and set Gallade to 0. A Gallade then no longer counts for Ralts, and a Gardevoir still does.
 
 A choice does not change the row's **Amount**, so check it:
 
 - By itself, Kakuna at 2 needs two Kakuna or spare Weedle; a Beedrill no longer counts. Type 1 if you want one.
-- On your own list, set the most and the amount together. With Kakuna lowered from 2 to 1 and Weedle still at 3, the row needs two Weedle instead of one. To need one Weedle and one more of the line, set the amount to 2.
+- With your own limits, set the most and the amount together. With Kakuna lowered from 2 to 1 and Weedle still at 3, the row needs two Weedle instead of one. To need one Weedle and one more of the line, set the amount to 2.
 
 **Reset row to default** puts the row back on the evolution line and its amount back to the default. On a new milestone that is what the preset fills in. On a saved one, or on a row you added, it is the Pokémon itself plus each one it can still evolve into (Weedle 3), or 1 at a static place, and a row at 0 stays at 0.
 
