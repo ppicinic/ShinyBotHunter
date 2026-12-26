@@ -1,5 +1,6 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokemon;
 
@@ -201,6 +202,20 @@ namespace ShinyBotHunter.Tests
 
             AssertDraft(draft, [new("Kakuna", "Beedrill", "Weedle", "Route 116", "0B77E3A9")], 0, 0);
             Assert.Equal("Weedle", Assert.Single(records).Original!.Name);
+        }
+
+        [Fact]
+        public async Task Store_FailsHalfway_KeepsWhatWasStored()
+        {
+            var records = Draft([Record(Nincada), Record(Weedle, milestone: "Route 117")], Ninjask, Shedinja, Kakuna).Records;
+            List<CaughtPokemon>? kept = null;
+
+            await Assert.ThrowsAsync<IOException>(() => PokemonPersistenceService.StoreResyncAsync(records,
+                r => r == records[1] ? Task.FromException(new IOException("no database")) : Task.CompletedTask,
+                stored => { kept = stored; return Task.CompletedTask; }));
+
+            Assert.Equal(3, records.Count);
+            Assert.Equal([records[0]], kept);
         }
     }
 }

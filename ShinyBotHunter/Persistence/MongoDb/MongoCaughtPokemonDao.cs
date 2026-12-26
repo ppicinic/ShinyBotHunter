@@ -12,13 +12,13 @@ namespace ShinyBotHunter.Persistence.MongoDb
     {
         private IMongoCollection<CaughtPokemon> _caughtPokemon;
         private readonly ILogger<MongoCaughtPokemonDao> _logger;
-        private Channel<CaughtPokemon> ProducerQueue { get; set; }
+        private Channel<Func<Task>> ProducerQueue { get; set; }
         // Set once by Init, read by DisposeAsync; Startup calls one after the other.
         private Task _writer = Task.CompletedTask;
         public MongoCaughtPokemonDao(MongoDbConnection dbConnection, ILogger<MongoCaughtPokemonDao> logger) {
             _logger = logger;
             _caughtPokemon = dbConnection.GetDatabase().GetCollection<CaughtPokemon>("CaughtPokemon");
-            ProducerQueue = Channel.CreateUnbounded<CaughtPokemon>();
+            ProducerQueue = Channel.CreateUnbounded<Func<Task>>();
         }
 
         public CaughtPokemon CreateCaughtPokemonEntry(PersistPokemonData pokemon)
@@ -35,7 +35,26 @@ namespace ShinyBotHunter.Persistence.MongoDb
 
         public async Task AddCaughtPokemon(CaughtPokemon pokemon)
         {
-            await ProducerQueue.Writer.WriteAsync(pokemon);
+            await ProducerQueue.Writer.WriteAsync(() => _caughtPokemon.InsertOneAsync(pokemon));
+        }
+
+        public async Task SaveAsync(CaughtPokemon pokemon)
+        {
+            var stored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await ProducerQueue.Writer.WriteAsync(async () =>
+            {
+                try
+                {
+                    await _caughtPokemon.ReplaceOneAsync(Builders<CaughtPokemon>.Filter.Eq(x => x.Id, pokemon.Id), pokemon, new ReplaceOptions { IsUpsert = true });
+                    stored.SetResult();
+                }
+                catch (Exception e)
+                {
+                    stored.SetException(e);
+                    throw;
+                }
+            });
+            await stored.Task;
         }
 
         public void Init()
@@ -45,9 +64,9 @@ namespace ShinyBotHunter.Persistence.MongoDb
 
         private async Task ProcessAsync()
         {
-            await foreach(var pokemon in ProducerQueue.Reader.ReadAllAsync())
+            await foreach(var write in ProducerQueue.Reader.ReadAllAsync())
             {
-                await _caughtPokemon.InsertOneAsync(pokemon);
+                await write();
             }
         }
 

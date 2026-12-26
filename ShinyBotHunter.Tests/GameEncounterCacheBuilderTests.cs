@@ -450,6 +450,30 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void ReplaceCaught_LeavesTheTotalsAlone()
+        {
+            var nincada = Record(Pokemon("Nincada", 290), null);
+            var zubat = Record(Pokemon("Zubat", 41), null);
+            var cache = PokemonPersistenceService.BuildGameCache([new("P1", "F1", "nincada", 290, 1, 10, 1)], [], [nincada, zubat]);
+            var file = cache.GameLevelCache["F1"];
+            var shiny = new PersistPokemonData() { PokemonData = Pokemon("Nincada", 290), Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
+            cache.Increment(shiny, 1);
+            string Totals() => JsonSerializer.Serialize(new object[] { cache.AllPokemonCounts, cache.PokemonEncounterCache, cache.PhaseEncounterCache,
+                file.AllPokemonCounts, file.PokemonEncounterCache, file.PhaseEncounterCache });
+            string before = Totals();
+            var ninjask = Record(Pokemon("Ninjask", 291), nincada.Pokemon);
+            ninjask.Id = nincada.Id;
+            var shedinja = Record(Pokemon("Shedinja", 292, gender: 0), nincada.Pokemon);
+
+            cache.ReplaceCaught([ninjask, shedinja]);
+            file.ReplaceCaught([ninjask, shedinja]);
+
+            Assert.All(new[] { cache.CaughtPokemon, file.CaughtPokemon }, bag => Assert.Equivalent(new[] { zubat, ninjask, shedinja }, bag, strict: true));
+            Assert.Equal(before, Totals());
+            Assert.Equal(["nincada", "#290", "#290;m"], file.PhaseEncounterCache["P1"].Waiting);
+        }
+
+        [Fact]
         public void Increment_CountsUnderTheGenderKey()
         {
             var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), new List<ProgressRow>(), new List<CaughtPokemon>());
