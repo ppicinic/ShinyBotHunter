@@ -1,8 +1,19 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotControl;
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.Controllers;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
+using System.Text.Json;
 
 namespace ShinyBotHunter.Tests
 {
@@ -216,6 +227,118 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(3, records.Count);
             Assert.Equal([records[0]], kept);
+        }
+
+        [Fact]
+        public async Task Commit_GameChangedSinceTheDraft_StoresNothingAndReturnsTheNewDraft()
+        {
+            var caught = Record(Weedle);
+            var reviewed = Draft([caught], Kakuna).Draft.Changes.ToList();
+            var (draft, records) = Draft([caught], Beedrill);
+            int stores = 0;
+
+            var answer = await CaughtResync.CommitAsync(draft, records, reviewed, _ => { stores++; return Task.CompletedTask; });
+
+            Assert.Equal(0, stores);
+            AssertDraft(answer, [new("Weedle", "Beedrill", null, "Route 116", "0B77E3A9")], 0, 0);
+        }
+
+        [Fact]
+        public async Task Commit_SameChanges_Stores()
+        {
+            CaughtPokemon[] caught = [Record(Nincada), Record(Weedle, milestone: "Route 117")];
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            var reviewed = JsonSerializer.Deserialize<List<ResyncChange>>(JsonSerializer.Serialize(Draft(caught, Ninjask, Shedinja, Kakuna).Draft.Changes, options), options);
+            var (draft, records) = Draft(caught.Reverse(), Kakuna, Shedinja, Ninjask);
+            List<CaughtPokemon>? stored = null;
+
+            var answer = await CaughtResync.CommitAsync(draft, records, reviewed, changed => { stored = changed; return Task.CompletedTask; });
+
+            Assert.Equal(3, reviewed!.Count);
+            Assert.True(answer.Stored);
+            Assert.Same(records, stored);
+        }
+
+        [Fact]
+        public async Task Draft_NeverStores()
+        {
+            var (draft, records) = Draft([Record(Weedle)], Kakuna);
+
+            var answer = await CaughtResync.CommitAsync(draft, records, null, _ => throw new InvalidOperationException("stored"));
+
+            Assert.Same(draft, answer);
+        }
+
+        private const string HuntRuns = "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.";
+
+        private sealed class FinishedEvent : IBotEvent
+        {
+            public Task ExecuteAsync(GameState state, CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+
+        [Fact]
+        public void Refusal_WhileAHuntRuns()
+        {
+            var entry = new BotAndOrEvent(new FakeBot(Task.CompletedTask));
+            Assert.Null(BotService.ResyncRefusal(entry));
+
+            (entry.Event, entry.EventTask) = (new FinishedEvent(), Task.CompletedTask);
+            Assert.Equal(HuntRuns, BotService.ResyncRefusal(entry));
+
+            entry.EventTask = null;
+            Assert.Null(BotService.ResyncRefusal(entry));
+        }
+
+        private static async Task<(BotController Controller, FakeBot Bot)> LaunchAsync(GameProfile? profile = null)
+        {
+            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
+            var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            var service = new BotService(settings, factory, provider, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+            await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
+            return (new BotController(service), factory.Bots[0]);
+        }
+
+        [Fact]
+        public async Task Refusal_ForAGameWithoutBoxes()
+        {
+            var (controller, bot) = await LaunchAsync(DpptProfile.CreatePt(new PokemonMetadataService(null!)));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetResync(0));
+
+            Assert.Equal("The boxes of this game cannot be read yet, so Resync does not work on it.", ex.Message);
+            Assert.Equal(0, bot.PartyReads);
+        }
+
+        [Fact]
+        public async Task Refusal_WithNoBotAtThePosition()
+        {
+            var (controller, _) = await LaunchAsync();
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => controller.CommitResync(3, []));
+
+            Assert.Equal("There is no bot at position: 3", ex.Message);
+        }
+
+        [Fact]
+        public async Task Resync_ReadFails_SaysWhy()
+        {
+            var (controller, bot) = await LaunchAsync();
+            bot.PartyReadError = new PartyReadUnavailableException("Box 1, slot 1 still read as corrupt after 2 s of re-reads.");
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetResync(0));
+
+            Assert.Equal("fake.nds: the party and boxes could not be read. Box 1, slot 1 still read as corrupt after 2 s of re-reads.", ex.Message);
+        }
+
+        [Fact]
+        public async Task Resync_EmptyParty_IsRefused()
+        {
+            var (controller, _) = await LaunchAsync();
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetResync(0));
+
+            Assert.Equal("fake.nds: the party and boxes could not be read. The party is empty; try again once the game is in the field.", ex.Message);
         }
     }
 }

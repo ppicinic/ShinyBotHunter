@@ -62,5 +62,16 @@ namespace ShinyBotHunter.Milestones
                 });
             }
         }
+
+        internal static async Task<ResyncDraft> CommitAsync(ResyncDraft draft, List<CaughtPokemon> records, List<ResyncChange>? reviewed,
+            Func<List<CaughtPokemon>, Task> store)
+        {
+            if (reviewed is null || !draft.Changes.SequenceEqual(reviewed))
+            {
+                return draft;
+            }
+            await store(records);
+            return draft with { Stored = true };
+        }
     }
 }
