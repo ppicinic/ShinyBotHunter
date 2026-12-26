@@ -337,6 +337,56 @@ namespace ShinyBotHunter.BotControl
             return wild.TreeOptionsAsync(pos, bot, game, name);
         }
 
+        internal static string? ResyncRefusal(BotAndOrEvent entry) => entry switch
+        {
+            { EventTask: not null } => "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.",
+            { Bot.Profile.Capabilities.CanReadBoxes: false } => "The boxes of this game cannot be read yet, so Resync does not work on it.",
+            _ => null
+        };
+
+        private IBot BotForResync(int pos)
+        {
+            if (!slots.Entries.TryGetValue(pos, out var entry) || entry.Bot is not { } bot)
+            {
+                throw new ArgumentException($"There is no bot at position: {pos}");
+            }
+            return ResyncRefusal(entry) is { } refusal ? throw new InvalidOperationException(refusal) : bot;
+        }
+
+        public async Task<ResyncDraft> ResyncAsync(int pos, List<ResyncChange>? reviewed = null)
+        {
+            IBot bot = BotForResync(pos);
+            List<PokemonData> seen = await ReadPartyAndBoxesAsync(bot);
+            await slots.Gate.WaitAsync();
+            try
+            {
+                BotForResync(pos);
+                var persistence = provider.GetRequiredService<PokemonPersistenceService>();
+                var (draft, records) = CaughtResync.Draft(bot.GameFlavor, bot.GameFileName, await persistence.GetCaughtPokemonAsync(bot.GameFlavor), seen);
+                return await CaughtResync.CommitAsync(draft, records, reviewed, changed => persistence.StoreResyncAsync(bot.GameFlavor, bot.GameFileName, changed,
+                    provider.GetRequiredService<PhaseInfoService>().GetAllPhases([bot.GameFlavor])[bot.GameFlavor].Select(m => m.Name)));
+            }
+            finally
+            {
+                slots.Gate.Release();
+            }
+        }
+
+        private async Task<List<PokemonData>> ReadPartyAndBoxesAsync(IBot bot)
+        {
+            string unread = $"{bot.GameFileName}: the party and boxes could not be read.";
+            PokemonState state;
+            try
+            {
+                state = await provider.GetRequiredService<PokemonStateReader>().GetPokemonState(bot);
+            }
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex))
+            {
+                throw new InvalidOperationException($"{unread} {ex.Message}", ex);
+            }
+            return state.PartySize == 0 ? throw new InvalidOperationException($"{unread} The party is empty; try again once the game is in the field.") : state.ToList();
+        }
+
         // Headbutt and Pickup come from the cached party read, made once per idle period, or again on the next call
         // while the read fails: the read is started under the gate and awaited outside it.
         public async Task<List<EventArgumentOptions>> GetBotActionsAsync(int pos)

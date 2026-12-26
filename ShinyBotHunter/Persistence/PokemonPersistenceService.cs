@@ -19,8 +19,7 @@ namespace ShinyBotHunter.Persistence
         private readonly ConcurrentDictionary<GameFlavor, SemaphoreSlim> loadLocks = new();
         private List<INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>> notifies;
         private Channel<List<PersistPokemonData>> EncounterChannel { get; set; }
-        private ConcurrentBag<PokemonData> CaughtPokemon { get; set; }
-        // Catches and wait ends (a Resume's catch check finished on a game file), run in order by one consumer: a wait's end never overtakes the catch queued before it.
+        // Catches, wait ends (a Resume's catch check finished on a game file) and a resync's stored records, run in order by one consumer, the only writer of a loaded cache's caught bags: a wait's end never overtakes the catch queued before it.
         private Channel<Func<Task>> CaughtChannel { get; set; }
         // Set once by Init, read by DisposeAsync; Startup calls one after the other.
         private Task _encounterLoop = Task.CompletedTask;
@@ -39,7 +38,6 @@ namespace ShinyBotHunter.Persistence
             EncounterChannel = Channel.CreateUnbounded<List<PersistPokemonData>>();
             CaughtChannel = Channel.CreateUnbounded<Func<Task>>();
             notifies = new List<INotify<EncounterNotification, CacheLoadRequest, GameEncounterResponse>>();
-            CaughtPokemon = new ConcurrentBag<PokemonData>();
         }
 
         public async Task AddEncounterAsync(PersistPokemonData pokemonData)
@@ -143,6 +141,54 @@ namespace ShinyBotHunter.Persistence
             await AddCatchToCacheAsync(pokemon, caughtPokemon);
             await _caughtPokemonDao.AddCaughtPokemon(caughtPokemon);
             await NotifyEncountersAsync(caughtPokemon.Game, caughtPokemon.Phase, caughtPokemon.GameFileName);
+        }
+
+        public async Task StoreResyncAsync(GameFlavor game, string gameFileName, List<CaughtPokemon> records, IEnumerable<string> milestones)
+        {
+            await StoreResyncAsync(records, _caughtPokemonDao.SaveAsync, stored => ReplaceCaughtAsync(game, gameFileName, stored));
+            foreach (var milestone in milestones)
+            {
+                await NotifyEncountersAsync(game, milestone, gameFileName);
+            }
+        }
+
+        internal static async Task StoreResyncAsync(List<CaughtPokemon> records, Func<CaughtPokemon, Task> save, Func<List<CaughtPokemon>, Task> replaceCaught)
+        {
+            var stored = new List<CaughtPokemon>();
+            try
+            {
+                foreach (var record in records)
+                {
+                    await save(record);
+                    stored.Add(record);
+                }
+            }
+            finally
+            {
+                await replaceCaught(stored);
+            }
+        }
+
+        private async Task ReplaceCaughtAsync(GameFlavor game, string gameFileName, List<CaughtPokemon> stored)
+        {
+            var replaced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await CaughtChannel.Writer.WriteAsync(() =>
+            {
+                try
+                {
+                    var cache = gameCache[game];
+                    cache.ReplaceCaught(stored);
+                    cache.GameLevelCache[gameFileName].ReplaceCaught(stored);
+                    replaced.SetResult();
+                    return Task.CompletedTask;
+                }
+                catch (Exception e)
+                {
+                    replaced.SetException(e);
+                    throw;
+                }
+            });
+            await replaced.Task;
         }
 
         public async Task<GameEncounterResponse> DashboardLoadRequestAsync(CacheLoadRequest request)
@@ -480,6 +526,12 @@ namespace ShinyBotHunter.Persistence
         public ConcurrentDictionary<string, PhaseEncounterCache> PhaseEncounterCache { get; set; } = new();
         public ConcurrentDictionary<string, PokemonCounts> PokemonEncounterCache { get; set; } = new();
         public ConcurrentBag<CaughtPokemon> CaughtPokemon { get; set; } = new();
+
+        internal void ReplaceCaught(List<CaughtPokemon> records)
+        {
+            var ids = records.Select(r => r.Id).ToHashSet();
+            CaughtPokemon = new ConcurrentBag<CaughtPokemon>([.. CaughtPokemon.Where(c => !ids.Contains(c.Id)), .. records]);
+        }
 
         internal void Increment(PersistPokemonData encounter)
         {
