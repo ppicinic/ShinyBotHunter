@@ -118,14 +118,7 @@ No preset adds a gender requirement. The owner, 2026-12-24: "Gender requirement 
 
 ## Part 4: Resync caught Pokémon to their current species (later)
 
-The owner, 2026-12-24: "we should have a resync where we update the caught pokemon in mongo with their current species. (We should track original species id as well this might need a migration.) We can match resync by having logic to compare PIDs and the species id must be something it can evolve from. There is an edge case with shedinja. This can be a follow up feature."
-
-- A caught record gains its original species beside its current one. Mongo needs no schema change; the existing records need a one-time backfill, original = current. That is a write to production data and waits for the owner's word at the time.
-- A resync reads the Pokémon the save holds, matches each to a caught record with the same PID whose species it can have evolved from, and updates the record's current species.
-- With Part 2 on, nothing else changes: an evolved Weedle is then a caught Kakuna and fills the Kakuna slot.
-- Shedinja: it appears beside Ninjask from one Nincada. Whether it carries the Nincada's PID, so that one record matches two Pokémon, has to be read on a save before this part is planned.
-
-Not worked out yet: where the current species are read from (party and boxes of the save, by which read), and what starts a resync (a button, or each Resume). Those are for this part's own planning, after Parts 1 to 3.
+Moved to a spec of its own on 2026-12-25: [Resync](caught-resync.md).
 
 ## Conditions
 
