@@ -95,8 +95,8 @@ async function resync(frame: Frame, admin: Page, half: Half): Promise<void> {
   const bot = await half.launch()
   const draft = admin.getByTestId('resync-draft')
   const countOf = (m: Mon, stored: boolean): number => ((m === was) === stored ? 0 : 1)
-  const rowsAre = async (stored: boolean): Promise<void> => {
-    for (const m of rows) await expect(pages.card.locator('tbody tr', { hasText: m.name }).locator('td').nth(4), `${m.name} on the card`).toHaveText(`${countOf(m, stored)}tracked`, { timeout: 30_000 })
+  const rowsAre = async (stored: boolean, timeout: number): Promise<void> => {
+    for (const m of rows) await expect(pages.card.locator('tbody tr', { hasText: m.name }).locator('td').nth(4), `${m.name} on the card`).toHaveText(`${countOf(m, stored)}tracked`, { timeout })
   }
   const changes = became.map((m, i) => (i === 0 ? `${was.name} → ${m.name}` : `New${m.name}from the same ${was.name}`))
   const readDraft = async (): Promise<void> => {
@@ -106,7 +106,7 @@ async function resync(frame: Frame, admin: Page, half: Half): Promise<void> {
     await expect(draft.locator('p'), `${handle}: the counts line`).toHaveText(half.counts)
   }
   const fileCounts = async (): Promise<Json> => (await phaseInfo(game, milestone, handle)).json.data.gameSpecificResponse[handle]
-  await rowsAre(false)
+  await rowsAre(false, 30_000)
   const before = caughtOf(handle)
   const { allPokemonCounts, pokemonEncounters } = await fileCounts()
   expect(allPokemonCounts.shiniesCaught, `${handle}: the seeded catches are counted`).toBe(Object.keys(before).length)
@@ -127,7 +127,7 @@ async function resync(frame: Frame, admin: Page, half: Half): Promise<void> {
   const firstPush = (): Promise<Json> => pushes.evaluate((got, name) => got.find((p) => p.phase === name), milestone)
   await expect.poll(async () => (await firstPush())?.response.gameSpecificResponse[handle].rowCounts ?? {}, { message: `the row counts in the first push of ${milestone}`, timeout: 30_000 })
     .toMatchObject(Object.fromEntries(rows.map((m) => [`#${m.species}`, { count: countOf(m, true) }])))
-  await rowsAre(true)
+  await rowsAre(true, 5_000)
 
   const oldId = Object.keys(before).find((id) => before[id].Pokemon.Species === was.species)!
   const { [oldId]: old, ...others } = before
