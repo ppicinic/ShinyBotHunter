@@ -20,7 +20,7 @@ namespace ShinyBotHunter.Games.Dppt
                 HasWildEncounters: false,
                 HasTraining: false,
                 HasEggs: false,
-                CanReadBoxes: false,
+                CanReadBoxes: true,
                 HasSoftResetStarterHunt: true,
                 HasShinyStarterHunt: false,
                 HasWishmakerJirachi: false),

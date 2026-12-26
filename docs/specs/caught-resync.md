@@ -48,7 +48,7 @@ The tab says "Save your game first". The read is of the running game, so an evol
 | --- | --- | --- |
 | HeartGold, SoulSilver | read today | read today |
 | Ruby, Sapphire | read today | read today; seen on the emulator for the first slot of box 1 only, so QA checks the last slot of the last box |
-| Diamond, Pearl, Platinum | read today | **not mapped**. 18 boxes of 30 in Platinum's source; the address has to be found on the emulator |
+| Diamond, Pearl, Platinum | read today | mapped: 18 boxes of 30. The address is worked out from the decompiled sources and two save files and **not read on the emulator yet** ([research](../research/dppt-starter.md#the-pc-boxes)) |
 
 ## Two choices
 

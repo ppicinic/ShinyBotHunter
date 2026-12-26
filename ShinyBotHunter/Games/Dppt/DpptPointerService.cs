@@ -3,7 +3,7 @@ using ShinyBotHunter.Emulators;
 namespace ShinyBotHunter.Games.Dppt
 {
     // US revision 5 for Diamond and Pearl, US revision 1 for Platinum (dppt-starter.md "Memory", "The pointer chain",
-    // "The name screen"). Pearl shares Diamond's statics; battle, enemy, box-size members are unmapped, unread, throw.
+    // "The name screen"). Pearl shares Diamond's statics; battle and enemy members are unmapped, unread, throw.
     public class DpptPointerService : IPointerService
     {
         public static readonly DpptPointerService Dp = new()
@@ -11,6 +11,7 @@ namespace ShinyBotHunter.Games.Dppt
             Anchor = 0x02106FAC,
             PartySize = 0xD2A8,
             PartySlots = 0xD2AC,
+            BoxLayout = new(0x19318, 18, 30, 30 * 136),
             RunWatchX = 0x021CEF70,
             RunWatchY = 0x021CEF78,
             FieldSystem = 0x021C5A08,
@@ -31,6 +32,7 @@ namespace ShinyBotHunter.Games.Dppt
             Anchor = 0x02101D2C,
             PartySize = 0xD090,
             PartySlots = 0xD094,
+            BoxLayout = new(0x19F24, 18, 30, 30 * 136),
             RunWatchX = 0x021C5CE4,
             RunWatchY = 0x021C5CEC,
             FieldSystem = 0x021C07DC,
@@ -103,8 +105,10 @@ namespace ShinyBotHunter.Games.Dppt
         // Layout flag, not an address.
         public PokemonScheme PokemonScheme => PokemonScheme.Gen4;
 
-        // Box storage is not mapped.
-        public BoxLayout? BoxLayout => null;
+        // PC boxes from B, 18 x 30, unpadded; PCBoxes.boxMons; offset; from decomps and save files, not observed
+        public BoxLayout? BoxLayout { get; private init; }
+
+        public int BoxPokemonSize => 136;
 
         public uint BattlePokemon => throw NotMapped(nameof(BattlePokemon));
 
@@ -115,8 +119,6 @@ namespace ShinyBotHunter.Games.Dppt
         public uint EnemyCount => throw NotMapped(nameof(EnemyCount));
 
         public uint Enemy => throw NotMapped(nameof(Enemy));
-
-        public int BoxPokemonSize => throw NotMapped(nameof(BoxPokemonSize));
 
         private static NotSupportedException NotMapped(string member) => new($"{member} is not mapped on Diamond, Pearl or Platinum.");
     }

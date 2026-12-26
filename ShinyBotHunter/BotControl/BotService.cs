@@ -337,12 +337,9 @@ namespace ShinyBotHunter.BotControl
             return wild.TreeOptionsAsync(pos, bot, game, name);
         }
 
-        internal static string? ResyncRefusal(BotAndOrEvent entry) => entry switch
-        {
-            { EventTask: not null } => "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.",
-            { Bot.Profile.Capabilities.CanReadBoxes: false } => "The boxes of this game cannot be read yet, so Resync does not work on it.",
-            _ => null
-        };
+        internal static string? ResyncRefusal(BotAndOrEvent entry) => entry.EventTask is null
+            ? null
+            : "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.";
 
         private IBot BotForResync(int pos)
         {
