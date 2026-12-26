@@ -340,6 +340,23 @@ export async function cancelHunt(card: Locator): Promise<void> {
   step('hunt cancelled; its card is gone')
 }
 
+export async function launchDppt(admin: Page, flavor: Flavor, handle: string, tile: Tile): Promise<Locator> {
+  await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+  const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
+  await expect(launch.locator(`option[value="${handle}"]`), `${handle} is not offered to Launch Bot + Continue`).toBeAttached({ timeout: 30_000 })
+  await launch.locator('select').selectOption(handle)
+  const start = launch.getByRole('button', { name: 'Start', exact: true })
+  await start.click()
+  const card = admin.getByTestId('emulator-card-0')
+  await expect(card).toBeVisible({ timeout: 5 * MINUTE })
+  await expect(start, `${handle}: the launch has not returned, so the field is not free`).toBeVisible({ timeout: 5 * MINUTE })
+  const want = JSON.stringify(tile)
+  await expect.poll(async () => JSON.stringify(await readTile(flavor).catch(() => null)), { message: `Launch Bot + Continue did not put ${handle} on ${want}`, timeout: 3 * MINUTE, intervals: [500] })
+    .toBe(want)
+  step(`${handle} continued onto ${want}`)
+  return card
+}
+
 /**
  * Starts the emulator recorder each time an EmuHawk appears and stops it when none runs, polled every second, so each
  * launch gets its own `emulator*.mp4`; QA_DPPT_RECORD=off records nothing, for a timed run. Returns
