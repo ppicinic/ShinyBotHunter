@@ -64,10 +64,10 @@ namespace ShinyBotHunter.Tests
 
         private static string Confirm => Macro("BattleConfirm");
 
-        // BattleAdvance and BattleConfirm are the same macro text, so a press is named by its macro and its screen.
+        // Several presses share one macro text, so a press is named by its macro and its screen.
         private static string Name(string macro, GameSnapshot at) => (macro, at.Screen) switch
         {
-            ("H.A.2", GameScreen.BattleMessage) => "Advance",
+            ("H.A.4", GameScreen.BattleMessage) => "Advance",
             ("H.A.2", GameScreen.BattleMenu) => at.Prompt switch { 0 => "Fight", 2 => "ToPokemon", _ => "Confirm" },
             ("H.Right.2;H.Down.2", GameScreen.BattleMenu) => "ToRun",
             ("H.Right.2", GameScreen.BattleMenu) => "Right",
@@ -89,7 +89,7 @@ namespace ShinyBotHunter.Tests
             ("H.A.2", GameScreen.OtherApp) when at.TaskFunction == InputTask && at.AppState == 0 => $"Forget{at.Prompt}",
             // In the evolution scene: A at a text wait (named by data[0]) and the scene's own yes/no. Any other B there
             // falls through to the default name, which no expected press list holds.
-            ("H.A.2", GameScreen.Evolution) when at.Question is null && at.TextPrinter == 8 => $"SceneText{at.Prompt}",
+            ("H.A.4", GameScreen.Evolution) when at.Question is null && at.TextPrinter == 8 => $"SceneText{at.Prompt}",
             ("H.A.2", GameScreen.Evolution) when at.Question == 5 => "SceneYes",
             ("H.B.2", GameScreen.Evolution) when at.Question == 5 => "SceneNo",
             ("H.A.2", GameScreen.Evolution) when at.Question == 10 => "SceneStopYes",
@@ -384,7 +384,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void MacrosAreTheResearchedHolds()
         {
-            Assert.Equal("H.A.2", Macro("BattleAdvance"));
+            Assert.Equal("H.A.4", Macro("BattleAdvance"));
             Assert.Equal("H.Right.2;H.Down.2", Macro("BattleCursorToRun"));
             Assert.Equal("H.A.2", Macro("BattleConfirm"));
             // "T." is a one-frame tap.
