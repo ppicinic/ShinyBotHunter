@@ -149,7 +149,7 @@ Eleven scenarios ran on `99490e1a`, on the owner's word, and all passed. Two run
 - Regressions: `hgss-static-milestone-seed`, `dashboard-themes` (against `0306c455`), `rs-wild-missed-count`, `hgss-milestone-complete`, `hgss-milestone-existing`, `hgss-wild-catch-resume`, `hgss-headbutt-anchor`.
 - `EncounterCountsGender` was applied to the local QA database first: 11,680 encounters and 222 shinies before and after, in the log and in the counts.
 - Found in the screenshots: with Covered by shown, the Admin window at its smallest width cut off the numbers in the Amount boxes. Fixed with a minimum width, and `hgss-milestone-editor` passed again with the fix.
-- After the last change to the editor (#1361, rows at 0 and the spare line) `hgss-milestone-editor` ran once more on 2026-12-26 and passed, and its narrow screenshot shows the new line fits. The hunts were not run again after it.
+- After the last change to the editor (#1361, rows at 0 and the spare line) `hgss-milestone-editor` ran once more on 2026-12-25 and passed, and its narrow screenshot shows the new line fits. The hunts were not run again after it.
 
 Known gaps, none seen to fail:
 
