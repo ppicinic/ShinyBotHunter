@@ -298,7 +298,7 @@ Added 2026-12-25 for Resync (#1368). **The box addresses are worked out, not rea
 | The box block follows the general block | at `0xC100` | at `0xCF2C` | both decomps; both save files |
 | Size of the box block, footer included | `0x121E0` | `0x121E4` | both save files: block index 1, the CRC16 matches |
 | Party slot 1 in the general block | `0x98` | `0xA0` | PKHeX (`SAV4DP`, `SAV4Pt`) |
-| Party slot 1 from the anchor | `B + 0xD2AC` | `B + 0xD094` | read, see "Memory" |
+| Party slot 1 from the anchor | `B + 0xD2AC` | `B + 0xD094` | read on Diamond and Platinum, see "Memory"; not on Pearl |
 | Current box | `B + 0x19314` | `B + 0x19F20` | worked out |
 | **Box 1 slot 1** | **`B + 0x19318`** | **`B + 0x19F24`** | worked out: party slot 1 from the anchor, less its place in the general block, plus the block's size, plus 4 |
 | Box 18 slot 30 | `B + 0x2B170` | `B + 0x2BD7C` | worked out: 539 slots on |
