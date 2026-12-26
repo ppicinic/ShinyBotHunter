@@ -24,6 +24,10 @@ function dataSum(save: Buffer, start: number, id: number): number {
   for (let w = 0; w < SECTION_DATA_SIZES[id]; w += 4) sum = (sum + save.readUInt32LE(start + w)) >>> 0
   return sum
 }
+export function writeChecksum(save: Buffer, id: number): void {
+  const start = liveSection(save, id)
+  save.writeUInt16LE(fold(dataSum(save, start, id)), start + 0xff6)
+}
 export function sections(save: Buffer, block: number): { start: number; id: number; stored: number; counter: number; signed: boolean; valid: boolean }[] {
   return Array.from({ length: 14 }, (_, i) => {
     const start = block + i * 0x1000
@@ -41,7 +45,7 @@ export function liveBlock(save: Buffer): number {
   return b !== undefined && (a === undefined || b >= a) ? 0xe000 : 0
 }
 export const firstBlockSeed = (save: Buffer): number => sections(save, 0).find((s) => s.id === 0)!.stored
-const liveSection = (save: Buffer, id: number): number => sections(save, liveBlock(save)).find((s) => s.id === id)!.start
+export const liveSection = (save: Buffer, id: number): number => sections(save, liveBlock(save)).find((s) => s.id === id)!.start
 export const partyCount = (save: Buffer): number => save[liveSection(save, 1) + 0x234]
 export function partySlot(save: Buffer, i: number): { pid: number; tid: number; sid: number } {
   const slot = liveSection(save, 1) + 0x238 + i * 100
@@ -70,7 +74,7 @@ export function craftSeed(save: Buffer, seed: number): { save: Buffer; fields: F
           out.writeUInt8(minutes, start + 0x10)
           out.writeUInt8(seconds, start + 0x11)
           out.writeUInt8(frames, start + 0x12)
-          out.writeUInt16LE(fold(dataSum(out, start, 0)), start + 0xff6)
+          writeChecksum(out, 0)
           const fields: Frozen = {
             hours, minutes, seconds, frames, day: out.readInt16LE(start + 0xa0),
             berryHours: out[start + 0xa2], berryMinutes: out[start + 0xa3], berrySeconds: out[start + 0xa4]

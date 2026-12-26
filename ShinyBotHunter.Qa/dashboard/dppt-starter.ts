@@ -397,19 +397,12 @@ const FOOTER_MAGIC = 0x20060623
 
 export type SaveOnDisk = { counters: [number, number]; name: string; girl: boolean; rival: string; textSpeed: number; tid: number }
 
-/**
- * DpptSaveFile.Read in TypeScript: the live copy is the one whose 20-byte footer holds the magic at +12 with the higher
- * (save counter, block counter) pair; from it the names (u16 codes to 0xFFFF, 0-9 A-Z a-z, anything else U+FFFD), the
- * gender byte, the text speed (the options byte's low 4 bits) and the trainer ID. Fails when no copy holds the magic.
- */
-export function saveOnDisk(flavor: Flavor, file: string): SaveOnDisk {
-  const b = fs.readFileSync(file)
-  const l = SAVE_LAYOUT[flavor]
-  if (b.length < 0x40000 + l.block) throw new Error(`${file} is ${b.length} bytes: too short to hold a ${flavor} save`)
+/** The copy (-1: none) with the magic at +12 of its 20-byte footer and the higher (save counter, block counter) pair; HGSS has no save counter and reads 0 there. */
+export function liveCopy(b: Buffer, start: number, size: number): { live: number; counters: [number, number] } {
   let live = -1
   let counters: [number, number] = [0, 0]
   for (const copy of [0, 0x40000]) {
-    const footer = copy + l.block - 20
+    const footer = copy + start + size - 20
     if (b.readUInt32LE(footer + 12) !== FOOTER_MAGIC) continue
     const c: [number, number] = [b.readUInt32LE(footer), b.readUInt32LE(footer + 4)]
     if (live === -1 || c[0] > counters[0] || (c[0] === counters[0] && c[1] > counters[1])) {
@@ -417,6 +410,18 @@ export function saveOnDisk(flavor: Flavor, file: string): SaveOnDisk {
       counters = c
     }
   }
+  return { live, counters }
+}
+
+/**
+ * DpptSaveFile.Read in TypeScript: from the live copy the names (u16 codes to 0xFFFF, 0-9 A-Z a-z, anything else U+FFFD),
+ * the gender byte, the text speed (the options byte's low 4 bits) and the trainer ID. Fails when no copy holds the magic.
+ */
+export function saveOnDisk(flavor: Flavor, file: string): SaveOnDisk {
+  const b = fs.readFileSync(file)
+  const l = SAVE_LAYOUT[flavor]
+  if (b.length < 0x40000 + l.block) throw new Error(`${file} is ${b.length} bytes: too short to hold a ${flavor} save`)
+  const { live, counters } = liveCopy(b, 0, l.block)
   if (live === -1) throw new Error(`${file} holds no ${flavor} save (no footer magic)`)
   const name = (at: number): string => {
     let text = ''

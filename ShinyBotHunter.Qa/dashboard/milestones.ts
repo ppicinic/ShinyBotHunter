@@ -733,18 +733,19 @@ export function removePhases(ids: string[]): void {
   for (const id of ids) drop('named', 'mongo', phaseText(id))
 }
 
-type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2; n: number }
-// Before the backend starts: it reads the caught records once. With TID and SID 0 a PID of n * 0x10001 is shiny; n's low byte must agree with the gender.
+type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2 } & ({ n: number } | { pid: number })
+// Before the backend starts: it reads the caught records once. The TID makes any PID shiny, and is 0 for n's PID of n * 0x10001; n's low byte must agree with the gender.
 export function seedCaught(game: 'HGSS' | 'RS', file: string, milestone: string, catches: SeededCatch[]): void {
   requireLocal()
-  const pid = (n: number): string => `NumberLong('${n * 0x10001}')`
-  const filter = `{ GameFileName: ${JSON.stringify(file)}, 'Pokemon.PID': { $in: [${catches.map((c) => pid(c.n)).join(', ')}] } }`
+  const pidOf = (c: SeededCatch): number => ('pid' in c ? c.pid : c.n * 0x10001)
+  const long = (pid: number): string => `NumberLong('${pid}')`
+  const filter = `{ GameFileName: ${JSON.stringify(file)}, 'Pokemon.PID': { $in: [${catches.map((c) => long(pidOf(c))).join(', ')}] } }`
   record('named', 'mongo', caughtText(filter))
   made.caught.push(filter)
   const left = mongo(`db.CaughtPokemon.deleteMany(${filter}).deletedCount`)
-  const docs = catches.map(({ species, name, formCode, gender, n }) =>
-    `{ _id: UUID(), Pokemon: { PID: ${pid(n)}, Species: ${species}, Gender: ${gender}, FormCode: ${JSON.stringify(formCode)}, Name: ${JSON.stringify(name)}, TID: 0, SID: 0 }, ` +
-    `Game: ${game === 'HGSS' ? 0 : 1}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
+  const docs = catches.map((c) =>
+    `{ _id: UUID(), Pokemon: { PID: ${long(pidOf(c))}, Species: ${c.species}, Gender: ${c.gender}, FormCode: ${JSON.stringify(c.formCode)}, Name: ${JSON.stringify(c.name)}, ` +
+    `TID: ${(pidOf(c) >>> 16) ^ (pidOf(c) & 0xffff)}, SID: 0 }, Game: ${game === 'HGSS' ? 0 : 1}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
   mongo(`db.CaughtPokemon.insertMany([${docs.join(', ')}]).acknowledged`)
   step(`caught records seeded for ${file} (${left} left by an earlier run deleted): ${JSON.stringify(catches)}`)
 }
@@ -884,6 +885,21 @@ export async function uncover(app: ElectronApplication): Promise<void> {
   }, { admin: ADMIN_TITLE, bounds: adminBounds! })
   adminBounds = null
   step('Admin uncovered')
+}
+
+export async function atNarrowWidth(app: ElectronApplication, admin: Page, check: () => Promise<void>): Promise<void> {
+  const win = await app.browserWindow(admin)
+  const bounds = await win.evaluate((w) => {
+    const before = w.getBounds()
+    w.setBounds({ ...before, width: 520 })
+    return before
+  })
+  try {
+    await expect.poll(() => admin.evaluate(() => window.innerWidth), { message: 'the Admin window at its smallest width' }).toBeLessThanOrEqual(520)
+    await check()
+  } finally {
+    await win.evaluate((w, before) => w.setBounds(before), bounds)
+  }
 }
 
 /** Saves the window's webContents.capturePage() as `png` in the run folder; true when the image has more than one colour. */
