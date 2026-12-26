@@ -47,7 +47,7 @@ The tab says "Save your game first". The read is of the running game, so an evol
 | Game | Party | Boxes |
 | --- | --- | --- |
 | HeartGold, SoulSilver | read today | read today |
-| Ruby, Sapphire | read today | read today; the address is from the source only, so QA checks it |
+| Ruby, Sapphire | read today | read today; seen on the emulator for the first slot of box 1 only, so QA checks the last slot of the last box |
 | Diamond, Pearl, Platinum | read today | **not mapped**. 18 boxes of 30 in Platinum's source; the address has to be found on the emulator |
 
 ## Two choices
