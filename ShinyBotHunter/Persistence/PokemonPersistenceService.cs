@@ -268,14 +268,16 @@ namespace ShinyBotHunter.Persistence
             }
             foreach (var caughtPokemon in caught)
             {
-                AddCounts(cache, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, caughtPokemon.Pokemon.Gender, 0, 0, 1);
+                var asCaught = caughtPokemon.AsCaught;
+                int catches = caughtPokemon.IsExtraShedinja ? 0 : 1;
+                AddCounts(cache, caughtPokemon.Phase, asCaught.FormCode, asCaught.Species, asCaught.Gender, 0, 0, catches);
                 // A document without GameFileName (before 2026-05-01) loads it as null and counts for the game only.
                 if (string.IsNullOrEmpty(caughtPokemon.GameFileName))
                 {
                     continue;
                 }
                 var fileNode = cache.GameLevelCache.GetOrAdd(caughtPokemon.GameFileName, _ => new GameEncounterCacheBase());
-                AddCounts(fileNode, caughtPokemon.Phase, caughtPokemon.Pokemon.FormCode, caughtPokemon.Pokemon.Species, caughtPokemon.Pokemon.Gender, 0, 0, 1);
+                AddCounts(fileNode, caughtPokemon.Phase, asCaught.FormCode, asCaught.Species, asCaught.Gender, 0, 0, catches);
                 fileNode.CaughtPokemon.Add(caughtPokemon);
             }
             foreach (var row in progress)

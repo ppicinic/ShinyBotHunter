@@ -186,6 +186,27 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void IsPhaseComplete_EvolvedCatch_FollowsTheSwitch()
+        {
+            var evolved = new CaughtPokemon
+            {
+                Pokemon = Caught("Kakuna", Kakuna, File).Pokemon,
+                Original = Caught("Weedle", Weedle, File).Pokemon,
+                Phase = "1",
+                GameFileName = File
+            };
+            bool Complete(bool evolutionsCover, PhasePokemonInfo row) => MilestoneRows.IsPhaseComplete(
+                new PhaseInfo { GameName = "HGSS", Name = "1", EvolutionsCover = evolutionsCover, Pokemon = [row] }, [row], [evolved], Metadata());
+            var weedleByItself = Row("Weedle", Weedle);
+            weedleByItself.CoveredBy = [];
+
+            Assert.True(Complete(false, Row("Weedle", Weedle)));
+            Assert.False(Complete(false, Row("Kakuna", Kakuna)));
+            Assert.True(Complete(true, Row("Kakuna", Kakuna)));
+            Assert.False(Complete(true, weedleByItself));
+        }
+
+        [Fact]
         public void FindMilestone_ByLocationId()
         {
             Assert.Equal("34-land", MilestoneRows.FindMilestone(Hgss, RomVersion.SoulSilver, "34-land")!.Id);

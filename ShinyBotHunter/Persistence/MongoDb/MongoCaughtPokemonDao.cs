@@ -66,12 +66,19 @@ namespace ShinyBotHunter.Persistence.MongoDb
 
     public class CaughtPokemon
     {
+        private const ushort Shedinja = 292;
+
         public required PokemonData Pokemon { get; set; }
+        [BsonIgnoreIfNull]
+        public PokemonData? Original { get; init; }
         public GameFlavor Game { get; set; }
         [BsonGuidRepresentation(GuidRepresentation.Standard)]
         public Guid Id { get; set; }
         public required string Phase { get; set; }
         public required string GameFileName { get; set; }
 
+        // One Nincada gives a Ninjask and a Shedinja, and the Ninjask's record is the catch.
+        internal bool IsExtraShedinja => Original is not null && Pokemon.Species == Shedinja;
+        internal PokemonData AsCaught => IsExtraShedinja ? Pokemon : Original ?? Pokemon;
     }
 }
