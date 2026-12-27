@@ -4,6 +4,7 @@ import * as api from '../../services/apiClient'
 import {
   ADMIN_WINDOW,
   phaseWindowName,
+  pickupWindowName,
   type AnimationLevel,
   type Appearance,
   type ThemeChoice,
@@ -135,12 +136,11 @@ export function AppearanceSection({ showFeedback }: Props): JSX.Element {
     void post({ ...(latest.current as Appearance), [field]: value })
   }
 
-  const namesOf = (kind: WindowInfo['kind']): string[] => openWindows.filter((w) => w.kind === kind).map((w) => w.name)
   const openRows = [
     ADMIN_WINDOW,
-    ...namesOf('recent'),
+    ...openWindows.filter((w) => w.kind === 'recent').map((w) => w.name),
     ...dashboardConfig.gamePhases.map(phaseWindowName),
-    ...namesOf('pickup')
+    ...dashboardConfig.pickupGameFiles.map(pickupWindowName)
   ]
   const goneRows = Object.keys(appearance.windows).filter((name) => !openRows.includes(name))
   const showTimes =
