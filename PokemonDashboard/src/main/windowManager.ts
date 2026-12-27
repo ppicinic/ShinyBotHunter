@@ -292,10 +292,6 @@ export function receivePickupTally(tally: PickupTally): void {
   syncPickupWindows()
 }
 
-export function getPickupTally(gameFileName: string): PickupTally | null {
-  return pickupTallies.get(gameFileName) ?? null
-}
-
 function syncPickupWindows(): void {
   const desired = new Set(pickupWindowsOn ? [...pickupTallies.keys()].map(pickupWindowName) : [])
 
