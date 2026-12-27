@@ -10,7 +10,7 @@ Arguments given: `$ARGUMENTS`
 
 You are updating a ShinyBotHunter that already runs on the Windows PC you are on. For a first install, or a PC set up from a backup, use `shinybot-setup` instead. For making a new version, use `version-bump`.
 
-The steps are written out in the project's guide, `docs\guide\08-updating.md`. This skill gives the order, what to find out first, and what must not happen. Where this skill and the guide disagree on a command, the guide is right. Read the guide **of the version you are updating to**, not the one already on the PC: `git show origin/main:docs/guide/08-updating.md` in a clone, or the file at the new tag on <https://github.com/ppicinic/ShinyBotHunter>.
+The steps are written out in the project's guide, `docs\guide\08-updating.md`. This skill gives the order, what to find out first, and what must not happen. Where this skill and the guide disagree on a command, the guide is right. Read the guide **of the version you are updating to**, not the one already on the PC: `git fetch origin --tags` and `git show origin/main:docs/guide/08-updating.md` in a clone, or the file at the new tag on <https://github.com/ppicinic/ShinyBotHunter>.
 
 ## Rules
 
@@ -37,20 +37,22 @@ Find these out yourself; ask only for what you cannot find.
 | Dashboard folder | `release`: the installed folder that holds `Pokemon Dashboard.exe` and `resources\config.json`. |
 | Dolphin | Only if `DolphinBaseDirectory` is set and that folder exists. |
 
-For `build`, stop if the clone is not on `main` or `git status --short` shows changed tracked files. Show them; do not stash or reset.
+For `build`, stop if `git status --short` shows changed tracked files, or if the clone is on a branch other than `main` or on a commit that is not part of `origin/main` (`git merge-base --is-ancestor HEAD origin/main`). A clone that sits on a version's tag is fine. Show what you found; do not stash or reset.
 
 ## 2. What does the update bring? Then ask
 
 1. The target:
    - `release`: the newest release (`https://github.com/ppicinic/ShinyBotHunter/releases/latest`), or the one named.
-   - `build`: `git fetch origin --tags`, then the tip of `origin/main`, as the guide does. If the tip is past the newest tag, say by how many changes: that part has no release yet. If the user named a version, it is that tag.
-2. Read **every** row of `09-versions.md` after the version on this PC, up to the target, not only the last one. Collect what each asks the operator to do. For a `main` past its newest tag there is no row yet: read `git log --oneline <newest tag>..origin/main`, and look for changes under `ShinyBotHunter/Migrations`, `ShinyBotHunter/appsettings.json`, `Scripts` and `Dolphin/Config`.
+   - `build`: `git fetch origin --tags`, then the tip of `origin/main`, as the guide does. Note its commit: that commit is the target, whatever is merged later. If the tip is past the newest tag, say by how many changes: that part has no release yet. If the user named a version, it is that tag.
+2. Read **every** row of `09-versions.md` after the version on this PC, up to the target, not only the last one. Collect what each asks the operator to do. For a `main` past its newest tag there is no row yet: read `git log --oneline <newest tag>..origin/main`, and look for changes under `ShinyBotHunter/Migrations`, `ShinyBotHunter/appsettings.json`, `Scripts`, `Dolphin/Config` and `ShinyBotHunter/Persistence/MongoDb`.
 3. Compare "Which versions does the bot use?" in the old and new `08-updating.md`. A raised version of a program (BizHawk, Dolphin, .NET) is part of the update.
 4. **Which migrations are missing?** Run the query of "Is your database behind?" (it only reads) and compare it with the migrations the target ships: `git ls-tree --name-only <target> ShinyBotHunter/Migrations/`, or the table "Which migrations ship with the bot?". Decide by this list, not by the version numbers: another PC may already have migrated a shared database.
    - Names the target has and the database does not: **pending**. Read in the guide's table what each changes and what it needs.
    - Names the database has and the target does not: the database is ahead of the target. Stop.
    - No `__EFMigrationsHistory` table: the wrong database, or an empty one. Stop.
 5. With a migration pending, read the database's size (`SELECT pg_size_pretty(pg_database_size(current_database()));`) and the free disk on the PC that holds it. A migration that rewrites a table needs about the database's size free, and the backup needs room too.
+
+Put each query in a file and run it with `psql -f`: PowerShell 5.1 drops the double quotes from `psql -c`, and the query then fails with a table that "does not exist".
 
 `psql` and `pg_dump` need the password. If the user agrees, read it from the settings into `$env:PGPASSWORD` inside the one command that needs it, without printing it; otherwise give them the command to run in their own terminal. `pg_dump` must be the server's major version or newer. They are often not on the PATH: look in `C:\Program Files\PostgreSQL\<version>\bin`. `mongodump` is a separate download, the MongoDB Database Tools, that PostgreSQL and MongoDB do not bring; if a backup is needed and it is missing, installing it goes into the go-ahead. If the PostgreSQL clients are not on this PC, the query and the backup are run on the database PC.
 
@@ -77,36 +79,41 @@ SELECT client_addr, application_name, state, backend_start FROM pg_stat_activity
 
 ## 4. Back up
 
-Do this with a migration pending, or when a row from part 2 says stored milestones or caught Pokémon change. Otherwise skip it and say so.
+**Always**, into a new dated folder outside the repository, the release folder and the BizHawk folder:
 
-1. Make a new dated folder outside the repository and the release folder.
-2. Follow "Back up your data" in `06-your-data.md`: `pg_dump -F c` and `mongodump`, with this PC's host and database names.
-3. Check them. `pg_dump` ended with exit code 0, and `pg_restore --list <file>` lists `TABLE DATA` for `public encounters` and for `_timescaledb_internal` chunks, where the encounters really are. A warning about circular foreign keys in a TimescaleDB table such as `continuous_agg` is normal. `mongodump` printed a `done dumping` line for `PhaseInfos` and `CaughtPokemon`.
-4. Copy `secrets.json` there too. For `release`, also the dashboard's `resources\config.json` and, if it is there, `resources\override-config.json`: the installer removes the old folder, and the user's sprite folder is set in one of them.
+- `secrets.json`;
+- `release`: `backend\appsettings.json`, and the dashboard's `resources\config.json` and, if it is there, `resources\override-config.json`. The update replaces these files, and the user's sprite folder is set in one of the last two;
+- if BizHawk itself is updated: its `NDS\SaveRAM` and `GBA\SaveRAM` folders, `config.ini` and, if it is there, `config_sound_on.ini`. The user's game saves are in there.
 
-If a backup cannot be made, stop. Do not migrate without it.
+**The databases**, with a migration pending, or when a row from part 2 says stored milestones or caught Pokémon change. Otherwise skip them and say so.
+
+1. Follow "Back up your data" in `06-your-data.md`: `pg_dump -F c` and `mongodump`, with this PC's host and database names, into the same folder. Run them with no time limit, in the background if your shell has one.
+2. Check them. `pg_dump` ended with exit code 0, and `pg_restore --list <file>` lists `TABLE DATA` for `public encounters` and for `_timescaledb_internal` chunks, where the encounters really are. A warning about circular foreign keys in a TimescaleDB table such as `continuous_agg` is normal. `mongodump` printed a `done dumping` line for `PhaseInfos`, and for `CaughtPokemon` unless nothing was ever caught.
+
+If a copy or a backup cannot be made, stop. Do not migrate without it.
 
 ## 5. The bot's files, then the migration
 
 1. New files:
-   - `build`: `git pull --ff-only`, or `git checkout <tag>` for a named version; then `dotnet build ShinyBotHunter\ShinyBotHunter.csproj -c Release`.
+   - `build`: `git checkout main` and `git merge --ff-only <the target commit>`, not `git pull`, which could bring a migration the user has not seen; or `git checkout <tag>` for a named version; then `dotnet build ShinyBotHunter\ShinyBotHunter.csproj -c Release`.
    - `release`: download the zip and the installer from the release, check their sizes against the release page, and unzip over the old folder.
 2. Read the host and database in the settings once more. They must be the ones the user agreed to.
 3. Only if migrations are pending, run them, once:
    - `build`: `dotnet ef database update --project ShinyBotHunter` from the repository folder. Install or update the `dotnet-ef` tool first if it is missing or older than .NET 10.
    - `release`: `migrate.exe` from the new `backend` folder.
 
-   It can take minutes on a large database. Let it finish; never stop it halfway.
+   Run it with no time limit, in the background if your shell has one, and never stop it halfway. Each statement in it may take 30 seconds. On a much larger database than the guide's times are for, it can fail with a timeout; it then undoes the migration it was in, and nothing is lost.
 4. Run the query from part 2 again. **Expected result:** every migration the target ships is listed.
 
 **If the migration fails:** stop, start no bot, and run nothing a second time. Each migration is recorded only when it has finished, so the list shows which ones are in. Report the error, that list and where the backup is. Restoring is the user's decision.
 
 ## 6. The rest of this PC
 
-1. Connector: `Scripts\deploy-apihawk.ps1 -BizHawkDir "<BizHawk folder>"`, always, and always with `-BizHawkDir`. For `release` add `-BotServerDll "<unzipped folder>\apihawk\BotServer.dll"`. If part 2 found a newer BizHawk, install that first.
-2. Dashboard: `build`: `npm ci`, then `npm run build`, in `PokemonDashboard`. `release`: run the installer into the same folder, then put the user's own values back into the new `resources\config.json`, and the override file back if there was one. Do not copy the old `config.json` over the new one.
-3. Dolphin, if this PC has it and `Dolphin\Config` changed or a row says so: `Scripts\deploy-dolphin.ps1`, with the two extra parameters from the install page for `release`.
-4. Anything else the rows from part 2 ask for.
+1. BizHawk, only if part 2 found a newer one: unzip it over the same folder, after the copies in part 4. Never delete or replace the folder: the saves and settings are inside it. Check that both `SaveRAM` folders still hold their files. For `build`, copy the fork's four files into `ApiHawk\lib` again, as the install page shows.
+2. Connector, always: `Scripts\deploy-apihawk.ps1 -BizHawkDir "C:\ShinyBot\BizHawk"`, with this PC's folder written with backslashes and **no slash at the end**. The setting has forward slashes and one at the end; passed like that, the script reports success but BizHawk does not trust the connector and stops on a yes/no question. For `release` add `-BotServerDll "<unzipped folder>\apihawk\BotServer.dll"`.
+3. Dashboard: `build`: `npm ci`, then `npm run build`, in `PokemonDashboard`. `release`: run the installer into the same folder, then put the user's own values from the copy in part 4 back into the new `resources\config.json`, and the override file back if there was one. Do not copy the old `config.json` over the new one.
+4. Dolphin, if this PC has it and `Dolphin\Config` changed or a row says so: `Scripts\deploy-dolphin.ps1`, with the two extra parameters from the install page for `release`.
+5. Anything else the rows from part 2 ask for.
 
 ## 7. Start and check
 
