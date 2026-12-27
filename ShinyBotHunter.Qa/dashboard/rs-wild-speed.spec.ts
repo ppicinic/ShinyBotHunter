@@ -13,7 +13,7 @@ const MINUTES = Number(process.env.QA_RS_SPEED_MINUTES ?? 20)
 const toMs = (text: string): number => Date.parse(text.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'))
 const mean = (v: number[]): number => v.reduce((sum, x) => sum + x, 0) / v.length
 const PRESS_MS = [ADVANCE, TO_RUN, CONFIRM]
-// The 4-frame holds of a flee's two BattleAdvance and one BattleRun: their logged ms start after the hold.
+// The 4-frame holds of a flee's two BattleAdvance and one BattleRun: their logged ms start after the macro.
 const HOLD_FRAMES = 12
 // Owner, 2026-11-15, accepted 266 and 269 an hour measured at full emulator speed: the difference from 270 is the
 // encounter roll's luck; the per-battle limits are what the bot controls. The target is reported, the floor asserted.
