@@ -29,7 +29,7 @@ namespace ShinyBotHunter.Games.Rs
         private static readonly TimeSpan ChecksumWindow = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan CursorWait = TimeSpan.FromSeconds(1);
 
-        // Presses on RUN in one battle before it counts as a trap: the escape chance rises with each try.
+        // Tries on RUN in one battle before it counts as a trap: the escape chance rises with each.
         internal const int MaxRunPresses = 12;
 
         // As HGSS's MaxSwitchAttempts; a try is action menu to action menu with 0x02024A6A off the battler's slot.
@@ -242,10 +242,9 @@ namespace ShinyBotHunter.Games.Rs
                     {
                         int? window = s.TextPrinter;
                         string scene = s.Screen == GameScreen.Evolution ? $" in the evolution scene of slot {s.PartyMonIndex} at data[0] {s.Prompt}" : "";
-                        (GameSnapshot advanced, int advance) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleAdvance"),
-                            $"the battle window to leave {window}", x => x.TextPrinter != window, stale, logger, ct);
+                        (_, int advance) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleAdvance"), $"BattleAdvance{scene} at window {window}",
+                            $"the battle window leaving {window}", s, x => x.TextPrinter != window, cursorWait, stale, logger, ct);
                         presses += advance;
-                        logger.LogInformation("[RsBattle] BattleAdvance{Scene} at window {Window}, {Ms} ms: {Advanced}", scene, window, since.ElapsedMilliseconds, advanced);
                         continue;
                     }
                     if (s.Screen == GameScreen.BattleExpPrompt)
@@ -398,7 +397,6 @@ namespace ShinyBotHunter.Games.Rs
                             s = await GameStateWait.UntilAsync(reader, "the cursor on RUN after the missing press", x => x.Prompt == RunCursor, stale, logger, ct);
                         }
                         logger.LogInformation("[RsBattle] BattleCursorToRun from cursor {From}, {Ms} ms: {Snapshot}", from, since.ElapsedMilliseconds, s);
-                        since.Restart();
                     }
 
                     // The cursor is on the snapshot only at the action menu, so s is the menu with the cursor on RUN.
@@ -406,11 +404,10 @@ namespace ShinyBotHunter.Games.Rs
                     {
                         runTriesBefore = (await bot.ReadChainBlocksAsync([new(addresses.RunTries, [], 1)], ct: ct))[0].Bytes[0];
                     }
-                    (GameSnapshot left, int confirm) = await GameStateWait.PressThenUntilAsync(bot, reader, Macro("BattleConfirm"),
-                        "the screen to leave the action menu", x => x.Screen != GameScreen.BattleMenu, stale, logger, ct);
-                    presses += confirm;
                     runPresses++;
-                    logger.LogInformation("[RsBattle] BattleConfirm on RUN (try {Try}), {Ms} ms: {Left}", runPresses, since.ElapsedMilliseconds, left);
+                    (_, int run) = await GameStateWait.PressConfirmedAsync(bot, reader, Macro("BattleRun"), $"BattleRun on RUN (try {runPresses})",
+                        "the screen leaving the action menu", s, x => x.Screen != GameScreen.BattleMenu, cursorWait, stale, logger, ct);
+                    presses += run;
                 }
             }
             catch (GameStateTimeoutException ex)

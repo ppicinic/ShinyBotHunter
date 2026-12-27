@@ -57,7 +57,7 @@ test('RS Wild Encounter, a failed escape: lead Speed 1, A on RUN again with the 
       // After it: the next press is A on RUN (try k + 1), with no cursor press, since the cursor is still on RUN.
       const next = log.slice(i + 1).find((l) => PRESS_LINE.test(l)) ?? 'none'
       expect(TO_RUN.test(next), `${at}: a BattleCursorToRun after it: ${next.trim()}`).toBe(false)
-      expect(CONFIRM.exec(next)?.[1], `${at}: the next press is not BattleConfirm on RUN (try ${k + 1}): ${next.trim()}`).toBe(String(k + 1))
+      expect(CONFIRM.exec(next)?.[1], `${at}: the next press is not BattleRun on RUN (try ${k + 1}): ${next.trim()}`).toBe(String(k + 1))
     }
   } finally {
     await teardown(frame, ROM)

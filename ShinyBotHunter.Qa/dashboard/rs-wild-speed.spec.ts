@@ -13,6 +13,7 @@ const MINUTES = Number(process.env.QA_RS_SPEED_MINUTES ?? 20)
 const toMs = (text: string): number => Date.parse(text.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'))
 const mean = (v: number[]): number => v.reduce((sum, x) => sum + x, 0) / v.length
 const PRESS_MS = [ADVANCE, TO_RUN, CONFIRM]
+const UNLOGGED_HOLD_FRAMES = 3 * 4
 // Owner, 2026-11-15, accepted 266 and 269 an hour measured at full emulator speed: the difference from 270 is the
 // encounter roll's luck; the per-battle limits are what the bot controls. The target is reported, the floor asserted.
 const TARGET = 270
@@ -56,7 +57,7 @@ function measure(mode: string, chunks: string[][], rows: string[][]): string[] {
     const pressMs = b.reduce((sum, l) => sum + PRESS_MS.reduce((s, p) => s + (p.test(l) ? Number(p.exec(l)![2]) : 0), 0), 0)
     // A roll to battle screen of 0 is "not observed": no poll saw the field leave free before the battle screen.
     const rollToFree = seek.rollToBattle > 0 ? seek.rollToBattle * framesPerMs + frames : null
-    return { ...seek, frames, pressMs, botFrames: pressMs * framesPerMs, rollToFree }
+    return { ...seek, frames, pressMs, botFrames: pressMs * framesPerMs + UNLOGGED_HOLD_FRAMES, rollToFree }
   })
   step(`${mode}: encounter | macro to roll ms | roll to battle screen ms | battle frames | roll to free field frames | press ms | press frames`)
   per.forEach((e, k) => step(`${mode}: ${k + 2} | ${e.toRoll} | ${e.rollToBattle || 'not observed'} | ${e.frames} | ` +

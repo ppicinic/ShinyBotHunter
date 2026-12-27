@@ -163,8 +163,9 @@ export async function readParty(): Promise<Mon[]> {
 // `level-up box page 1 for slot 0: BattleConfirm`, `B at Delete a move?`, `BattleConfirm (Yes) at Delete a move?`,
 // `BattleConfirm (Yes) at Stop learning?`, `Down on the forget-a-move screen 0 -> 1`, `BattleConfirm on forget slot 1`;
 // its `by` e.g. `the move list`, `cursor 2`, `page 2`, `the box leaving page 2`, `the summary task closing`.
-// Groups: what, ms, by, snapshot, the repair.
-export const PRESS = /\[RsBattle\] (.+?), (\d+) ms: confirmed by (.+?) \((GameSnapshot \{.*\})\)(; dropped, sent again)?\s*$/
+// Groups: what, ms, by, snapshot, the repair. A BattleAdvance is ADVANCE's or SCENE's line and a BattleRun CONFIRM's.
+export const PRESS = /\[RsBattle\] (?!BattleAdvance |BattleRun )(.+?), (\d+) ms: confirmed by (.+?) \((GameSnapshot \{.*\})\)(; dropped, sent again)?\s*$/
+const REPAIRED = /\[RsBattle\] (.+?), \d+ ms: confirmed by .*; dropped, sent again\s*$/
 // T1a (#446): the damage picker's choice, between FIGHT and the move cursor.
 export const CHOSEN = /\[RsBattle\] move (\d) (.+?) chosen by the damage picker, lead HP (\d+)\/(\d+) PP (\d+), wild HP (\d+)\s*$/
 // T1a (#446): the move prompt, then the answer. Slots count from 0.
@@ -230,16 +231,14 @@ const CURSOR_TO_RUN_STEPS = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter',
   .split(/\r?\n/).filter((l) => /^\s+- /.test(l)).length
 
 /**
- * The presses one battle's lines account for, each as RsBattleEvent counts it: a confirmed press 1 (2 with its repair), a
- * BattleAdvance 1, BattleCursorToRun its macro's steps, the press sent after it its steps, and BattleConfirm on RUN 1.
+ * The presses one battle's lines account for, each as RsBattleEvent counts it: a confirmed press, a BattleAdvance or a
+ * BattleRun 1 (2 with its repair), BattleCursorToRun its macro's steps, and the press sent after it its steps.
  */
 export function pressCount(lines: string[]): number {
   let n = 0
   for (const l of lines) {
-    const press = PRESS.exec(l)
     const sent = SENT.exec(l)
-    if (press) n += press[5] ? 2 : 1
-    else if (ADVANCE.test(l) || SCENE.test(l) || CONFIRM.test(l)) n += 1
+    if ([PRESS, ADVANCE, SCENE, CONFIRM].some((p) => p.test(l))) n += REPAIRED.test(l) ? 2 : 1
     else if (TO_RUN.test(l)) n += CURSOR_TO_RUN_STEPS
     else if (sent && sent[1] !== 'nothing') n += sent[1].split(';').length
   }
@@ -264,8 +263,8 @@ export function checkPresses(log: string[]): void {
     expect(counted, `"every press has its line": battle ${battle} logs ${over[3]} presses, its lines account for ${counted}:\n` +
       lines.filter((l) => l.includes('[RsBattle]')).join('\n')).toBe(Number(over[3]))
     const repairs: Record<string, number> = {}
-    for (const m of lines.map((l) => PRESS.exec(l)).filter((m) => m?.[5])) {
-      const kind = m![1].replace(/\d+/g, 'N')
+    for (const m of lines.map((l) => REPAIRED.exec(l)).filter((m) => m !== null)) {
+      const kind = m[1].replace(/\d+/g, 'N')
       repairs[kind] = (repairs[kind] ?? 0) + 1
     }
     step(`battle ${battle}: ${counted} presses; dropped and sent again: ${JSON.stringify(repairs)}`)

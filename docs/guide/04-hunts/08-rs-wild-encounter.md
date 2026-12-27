@@ -105,7 +105,7 @@ A trainer stops the bot before its battle (see below). A Safari Zone battle, or 
 
 In a battle, the bot runs instead of fighting when the Pokémon fighting is down to a quarter of its HP or less, has no PP left on damaging moves, or the calculator finds no move.
 
-Every press is checked against the game's memory. For the presses that change something the bot can read (FIGHT, the move, a level-up box, the answers to a new move, the forget-a-move screen, and the switch's presses), if the game still shows exactly what it showed before the press a second later, the bot sends that one press once more, never a third time. So such a line in the backend's window can end in `dropped, sent again`. The A at a message and the presses at the nurse are never sent twice.
+Every press is checked against the game's memory. For the presses that change something the bot can read (the A at a battle message or an evolution text, FIGHT, the move, a level-up box, the answers to a new move, the forget-a-move screen, the switch's presses, and the A on RUN), if the game still shows exactly what it showed before the press a second later, the bot sends that one press once more, never a third time. So such a line in the backend's window can end in `dropped, sent again`. The presses at the nurse are never sent twice.
 
 ### Level-ups, new moves and evolution
 
