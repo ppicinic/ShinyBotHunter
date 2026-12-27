@@ -1,6 +1,6 @@
 # Spec: add Pickup items windows per game file
 
-Status: Approved; being ported to `main` (epic #331). It was built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
+Status: Built on `feature/pickup-windows-port` (epic #331, T1 to T4 merged); its QA has not run. It was first built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
 Last updated: 2026-12-27
 Owner: Phil
 Related: [Pickup items dashboard](pickup-items-dashboard.md) (the windows this changes), [Livelier dashboard](dashboard-alive.md) (the saved dashboard config this reuses), [the dashboard guide page](../guide/03-dashboard.md), [feature workflow](feature-workflow.md)
@@ -84,12 +84,20 @@ They run in this order, one at a time: T2 and T3 share files, and any task that 
 - The code of #336, #337 and #342 is a reference, not a merge: its `Service/` paths are gone and its comments are over today's per-file limits.
 - The notes in the [Pickup items](pickup-items-dashboard.md) and [Livelier dashboard](dashboard-alive.md) specs go in with this doc, before T1.
 
+## What diverged
+
+- T1 also fixes a fault on `main`: an old shared document without `RecentWindows` was copied into a `subscriptions.json` that the next start refused, which would have lost the Pickup list too. A file already written that way is not repaired.
+- `dashboard-alive` also checks the name printed in place of a missing picture (FR-10), refuses to start on its own leftover subscription, and keeps its copy of `subscriptions.json` in the run folder instead of in memory only.
+- After a bot restart an open window keeps its old counts until the bot's next take on that game file, as before this feature. The guide says so.
+- Closing a window by hand (FR-6) was checked by reading only; no scenario or unit test covers it.
+
 ## Open questions
 
 None open. Settled at the go-ahead, which changed none of the draft's choices: a window closed by hand behaves as a counts window does (FR-6); Add lives on Dashboard Config only; the item names come off the tiles (tooltip, and printed when a picture is missing, FR-10).
 
 ## Changelog
 
+- 2026-12-27: T1 to T4 built and merged into the feature branch (#1391 to #1394); "What diverged" added. QA not run.
 - 2026-12-27: port to `main` after the refactor, split into T1 to T4 (owner: "split into tasks"). Saved in `subscriptions.json`, not Mongo; `rs-pickup` added to QA; the 2026-11-11 task table, divergences and evidence removed, since that code never reached `main`.
 - 2026-11-11: implemented; "What diverged" and "Evidence" added.
 - 2026-11-10: FR-10 and FR-11, the window shows only pictures and counts: "remove the bottom line that is total. i just want the item sprites with their counts as well".

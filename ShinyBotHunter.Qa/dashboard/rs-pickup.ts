@@ -388,8 +388,8 @@ export const savedPickupFiles = (): string[] =>
 
 /**
  * With the bot idle and `taken` every take line of the run: Add for `rom` on Dashboard Config, the window's own load
- * against GET getPickupItems and the takes, then Remove. The staged line drops on the remove's 200, as the bot has saved
- * the list by then; the caller compares the list once the backend has exited.
+ * against GET getPickupItems and the takes, then Remove. The staged line drops on the remove's 200; the caller compares
+ * the saved list once the backend has exited, since that 200 can come before the bot's write.
  */
 export async function checkItemsWindow(admin: Page, rom: string, taken: Take[]): Promise<void> {
   expect(taken.length, '"the Pickup items window shows each taken item": no take line in the run').toBeGreaterThan(0)
