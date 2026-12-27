@@ -83,9 +83,9 @@ SELECT client_addr, application_name, state, backend_start FROM pg_stat_activity
 
 - `secrets.json`;
 - `release`: `backend\appsettings.json`, and the dashboard's `resources\config.json` and, if it is there, `resources\override-config.json`. The update replaces these files, and the user's sprite folder is set in one of the last two;
-- if BizHawk itself is updated: its `NDS\SaveRAM` and `GBA\SaveRAM` folders, `config.ini` and, if it is there, `config_sound_on.ini`. The user's game saves are in there.
+- if BizHawk itself is updated: its `NDS\SaveRAM` and `GBA\SaveRAM` folders (those that exist), `config.ini` and, if it is there, `config_sound_on.ini`. The user's game saves are in there.
 
-**The databases**, with a migration pending, or when a row from part 2 says stored milestones or caught Pokémon change. Otherwise skip them and say so.
+**The databases**, with a migration pending, or when a row or a code change from part 2 says stored milestones or caught Pokémon change. Otherwise skip them and say so.
 
 1. Follow "Back up your data" in `06-your-data.md`: `pg_dump -F c` and `mongodump`, with this PC's host and database names, into the same folder. Run them with no time limit, in the background if your shell has one.
 2. Check them. `pg_dump` ended with exit code 0, and `pg_restore --list <file>` lists `TABLE DATA` for `public encounters` and for `_timescaledb_internal` chunks, where the encounters really are. A warning about circular foreign keys in a TimescaleDB table such as `continuous_agg` is normal. `mongodump` printed a `done dumping` line for `PhaseInfos`, and for `CaughtPokemon` unless nothing was ever caught.
@@ -109,7 +109,7 @@ If a copy or a backup cannot be made, stop. Do not migrate without it.
 
 ## 6. The rest of this PC
 
-1. BizHawk, only if part 2 found a newer one: unzip it over the same folder, after the copies in part 4. Never delete or replace the folder: the saves and settings are inside it. Check that both `SaveRAM` folders still hold their files. For `build`, copy the fork's four files into `ApiHawk\lib` again, as the install page shows.
+1. BizHawk, only if part 2 found a newer one: unzip it over the same folder, after the copies in part 4. Never delete or replace the folder: the saves and settings are inside it. Check that the `SaveRAM` folders still hold their files. For `build`, copy the fork's four files into `ApiHawk\lib` again, as the install page shows.
 2. Connector, always: `Scripts\deploy-apihawk.ps1 -BizHawkDir "C:\ShinyBot\BizHawk"`, with this PC's folder written with backslashes and **no slash at the end**. The setting has forward slashes and one at the end; passed like that, the script reports success but BizHawk does not trust the connector and stops on a yes/no question. For `release` add `-BotServerDll "<unzipped folder>\apihawk\BotServer.dll"`.
 3. Dashboard: `build`: `npm ci`, then `npm run build`, in `PokemonDashboard`. `release`: run the installer into the same folder, then put the user's own values from the copy in part 4 back into the new `resources\config.json`, and the override file back if there was one. Do not copy the old `config.json` over the new one.
 4. Dolphin, if this PC has it and `Dolphin\Config` changed or a row says so: `Scripts\deploy-dolphin.ps1`, with the two extra parameters from the install page for `release`.
