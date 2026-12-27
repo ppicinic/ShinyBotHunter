@@ -105,7 +105,7 @@ namespace ShinyBotHunter.Games.Dppt
         // Layout flag, not an address.
         public PokemonScheme PokemonScheme => PokemonScheme.Gen4;
 
-        // PC boxes from B, 18 x 30, unpadded; PCBoxes.boxMons; offset; from decomps and save files, not observed
+        // PC boxes from B, 18 x 30, unpadded; PCBoxes.boxMons; offset; read on Diamond, Pearl and Platinum
         public BoxLayout? BoxLayout { get; private init; }
 
         public int BoxPokemonSize => 136;
