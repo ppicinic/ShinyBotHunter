@@ -6,7 +6,7 @@ Related: [Engineering principles](../engineering-principles.md), [AGENTS.md](../
 
 ## Summary
 
-How a feature goes from idea to `main` using one orchestrator session (the owner's interactive Claude Code session) and a small set of subagents with fixed roles. The owner plans, decomposes, reviews plans, does the final review and owns the merge into `main`. Subagents plan a task, code it in a worktree, and review the PR. Each role has a prompt whose job is as much to prevent scope growth as to get work done. The orchestrator's steps are in the `feature-workflow` skill, and the prompts are in `.claude/agents/`.
+How a feature goes from idea to `main` using one orchestrator session (the owner's interactive Claude Code session) and a small set of subagents with fixed roles. The owner plans, decomposes, reviews plans, does the final review and decides the merge into `main`; the orchestrator runs it on their word. Subagents plan a task, code it in a worktree, and review the PR. Each role has a prompt whose job is as much to prevent scope growth as to get work done. The orchestrator's steps are in the `feature-workflow` skill, and the prompts are in `.claude/agents/`.
 
 ## Goals
 
@@ -41,7 +41,7 @@ flowchart TD
   F -- merge --> G["feature branch"]
   G --> H{"all tasks merged"}
   H --> Q["QA on the feature branch tip"]
-  Q --> M["Owner merges feature → main"]
+  Q --> M["Owner says yes,<br/>orchestrator merges feature → main"]
 ```
 
 ## Roles and responsibilities
