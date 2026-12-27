@@ -3,6 +3,7 @@ using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Controllers
 {
@@ -52,6 +53,12 @@ namespace ShinyBotHunter.Controllers
         {
             return Ok(await botService.ReloadPartyAsync(pos));
         }
+
+        [HttpGet("bot/resync/{pos}")]
+        public async Task<ActionResult<ResyncDraft>> GetResync(int pos) => Ok(await botService.ResyncAsync(pos));
+
+        [HttpPost("bot/resync/{pos}")]
+        public async Task<ActionResult<ResyncDraft>> CommitResync(int pos, [FromBody] List<ResyncChange> reviewed) => Ok(await botService.ResyncAsync(pos, reviewed));
 
         [HttpPost("bot/startAction/{pos}")]
         public async Task<ActionResult<Dictionary<int, EmulatorState>>> StartAction(int pos, [FromBody] NewEventArguments args)

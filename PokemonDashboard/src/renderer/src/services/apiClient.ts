@@ -1,5 +1,5 @@
 import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
-import type { GoalPreset, PhaseInfo, Plan, RomVersion } from '../types/api'
+import type { GoalPreset, PhaseInfo, Plan, ResyncChange, RomVersion } from '../types/api'
 
 // Every request the dashboard makes to the backend, one function per endpoint. Each goes through
 // the main process and returns a Response; the call sites keep their own status and error handling.
@@ -53,6 +53,14 @@ export function getBotActions(apiUrl: string, pos: number): Promise<Response> {
 // 404 when no bot is at the position.
 export function getBotMilestones(apiUrl: string, pos: number): Promise<Response> {
   return request('GET', `${apiUrl}/api/bot/milestones/${pos}`)
+}
+
+export function getResync(apiUrl: string, pos: number): Promise<Response> {
+  return request('GET', `${apiUrl}/api/bot/resync/${pos}`)
+}
+
+export function commitResync(apiUrl: string, pos: number, reviewed: ResyncChange[]): Promise<Response> {
+  return request('POST', `${apiUrl}/api/bot/resync/${pos}`, reviewed)
 }
 
 export function getParty(apiUrl: string, pos: number): Promise<Response> {

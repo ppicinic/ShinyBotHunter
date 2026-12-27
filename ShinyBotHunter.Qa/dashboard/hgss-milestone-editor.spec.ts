@@ -7,7 +7,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { rest, shotAll, step } from './driver'
 import {
-  assertLocalStores, cancelBot, cardWindow, claimMilestone, launchHgss, milestoneDoc, phaseInfo, picker, seed, shutdown, stageCopy,
+  assertLocalStores, atNarrowWidth, cancelBot, cardWindow, claimMilestone, launchHgss, milestoneDoc, phaseInfo, picker, seed, shutdown, stageCopy,
   startFrame, subscribe, teardown, WILD, type Frame
 } from './milestones'
 import { MINUTE } from './static'
@@ -362,21 +362,10 @@ test('hgss-milestone-editor: New from game data, presets, Save, ticks and archiv
       await milestoneSelect.selectOption(name)
       await expect(admin.getByText(`Location: ${ROUTE30_NAME}`, { exact: true }), `${name} did not load`).toBeVisible({ timeout: 30_000 })
     }
-    const shotNarrow = async (name: string, cell: Locator): Promise<void> => {
-      const win = await app.browserWindow(admin)
-      const bounds = await win.evaluate((w) => {
-        const before = w.getBounds()
-        w.setBounds({ ...before, width: 520 })
-        return before
-      })
-      try {
-        await expect.poll(() => admin.evaluate(() => window.innerWidth), { message: 'the Admin window at its smallest width' }).toBeLessThanOrEqual(520)
-        await cell.scrollIntoViewIfNeeded()
-        await shotAll(name, { admin })
-      } finally {
-        await win.evaluate((w, before) => w.setBounds(before), bounds)
-      }
-    }
+    const shotNarrow = (name: string, cell: Locator): Promise<void> => atNarrowWidth(app, admin, async () => {
+      await cell.scrollIntoViewIfNeeded()
+      await shotAll(name, { admin })
+    })
     for (const [name, text] of [['Weedle', ''], ['Kakuna', '+ spare Weedle'], ['Beedrill', 'Spare Kakuna'], ['Pidgeotto', '+ spare Pidgey'], ['Pidgeot', 'Spare Pidgeotto']] as const) {
       await spareIs(name, text)
     }

@@ -24,8 +24,7 @@ let lastDashboardConfig: SharedDashboardConfig = emptyDashboardConfig
 let stopped = false
 let initialConnectTimer: NodeJS.Timeout | null = null
 
-// Server sends to a group named {game}_{phase}; the message itself doesn't include
-// game/phase, so we track subscriptions to infer which one a message belongs to.
+// The groups to join, and to join again after a reconnect. Only the main-process event loop touches it, so no lock.
 const pendingSubscriptions: Map<string, { game: string; phase: string }> = new Map()
 
 function setConnectionState(state: ConnectionState): void {
@@ -82,20 +81,10 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
     .configureLogging(signalR.LogLevel.Warning)
     .build()
 
-  hub.on('RecieveEncounters', (response: unknown) => {
-    const phaseKeys = Object.keys((response as { phaseEncounters?: Record<string, unknown> })?.phaseEncounters ?? {})
-    let matched: { game: string; phase: string } | null = null
-    for (const sub of pendingSubscriptions.values()) {
-      if (phaseKeys.includes(sub.phase)) {
-        matched = sub
-        break
-      }
-    }
-    broadcast(IPC.signalREncounters, {
-      response,
-      game: matched?.game ?? '',
-      phase: matched?.phase ?? ''
-    })
+  hub.on('RecieveEncounters', (response: { game: string; phaseEncounters: Record<string, unknown> }) => {
+    // A push is for one milestone, the only key.
+    const [phase] = Object.keys(response.phaseEncounters)
+    broadcast(IPC.signalREncounters, { response, game: response.game, phase })
   })
 
   hub.on(

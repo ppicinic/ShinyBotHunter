@@ -8,11 +8,11 @@
 // FR-12's trace on each Start's first attempt; NFR-1, the median of the 27 reset-to-out intervals; the SaveRAM unchanged.
 // Run lines: `npx playwright test dppt-starter-cycle` (about 36 minutes); `$env:QA_DPPT_VARIANT = "dp"` first for Diamond
 // (about 52 minutes); `$env:QA_DPPT_RECORD = "off"` for a rerun without the window recorder if NFR-1 misses its margin.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { backendLog, emuHawkRunning, rest, sha256, shotAll, sleep, step } from './driver'
 import {
   ANCHORS, assertNoLeftovers, cancelHunt, CREATING, DIFFERS, dpptVariant, encountersSince, failOnHuntStop, followEmulator, HUNTING,
-  LEGALITY, MISSED, parseLegality, parseTimes, qaMilestone, readScreen, readTile, SPECIES, stageDppt, starterCleanup, STARTERS,
+  launchDppt, LEGALITY, MISSED, parseLegality, parseTimes, qaMilestone, readScreen, SPECIES, stageDppt, starterCleanup, STARTERS,
   startStarterHunt, TIMES, waitHunt, type Flavor, type Legality, type Screen, type Starter, type Times
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
@@ -38,16 +38,7 @@ const median = (v: number[]): number => {
 
 /** FR-4 and FR-22: Launch Bot + Continue on the copy reaches the anchor tile, and the bot is offered no action; then one Cancel. */
 async function launchAndContinue(admin: Page, pages: Record<string, Page>): Promise<void> {
-  await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
-  const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
-  await expect(launch.locator(`option[value="${COPY}"]`), `${COPY} is not offered to Launch Bot + Continue`).toBeAttached({ timeout: 30_000 })
-  await launch.locator('select').selectOption(COPY)
-  await launch.getByRole('button', { name: 'Start', exact: true }).click()
-  const card: Locator = admin.getByTestId('emulator-card-0')
-  await expect(card).toBeVisible({ timeout: 5 * MINUTE })
-  await expect.poll(async () => JSON.stringify(await readTile(G.flavor).catch(() => null)), { message: 'Launch Bot + Continue did not reach the anchor', timeout: 3 * MINUTE, intervals: [500] })
-    .toBe(JSON.stringify(ANCHOR))
-  step(`${COPY} continued onto the anchor ${JSON.stringify(ANCHOR)}`)
+  const card = await launchDppt(admin, G.flavor, COPY, ANCHOR)
   const actions = await rest('GET', 'bot/getBotActions/0')
   expect([actions.status, actions.json], 'the actions offered to a bot on this flavor').toEqual([200, []])
   await expect(card.getByRole('button', { name: 'Run', exact: true }), 'the card offers an action').toHaveCount(0)

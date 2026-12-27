@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
@@ -376,6 +378,99 @@ namespace ShinyBotHunter.Tests
                 Assert.DoesNotContain("#100;m", level.Keys);
                 Assert.DoesNotContain("#100;f", level.Keys);
             }
+        }
+
+        private static CaughtPokemon Record(PokemonData pokemon, PokemonData? original) => new()
+        {
+            Pokemon = pokemon,
+            Original = original,
+            Game = GameFlavor.HGSS,
+            Id = Guid.NewGuid(),
+            Phase = "P1",
+            GameFileName = "F1"
+        };
+
+        private static PokemonData Pokemon(string name, ushort species, byte gender = 1)
+            => new() { Name = name, FormCode = name.ToLowerInvariant(), Species = species, Gender = gender };
+
+        [Fact]
+        public void CaughtRecord_WithoutOriginal_StoredAsToday()
+        {
+            var document = Record(Pokemon("Weedle", 13), null).ToBsonDocument();
+
+            Assert.Equal(["Game", "GameFileName", "Phase", "Pokemon", "_id"], document.Names.Order(StringComparer.Ordinal));
+            var read = BsonSerializer.Deserialize<CaughtPokemon>(document);
+            Assert.Null(read.Original);
+            Assert.Same(read.Pokemon, read.AsCaught);
+        }
+
+        [Fact]
+        public void CaughtRecord_WithOriginal_RoundTrips()
+        {
+            var read = BsonSerializer.Deserialize<CaughtPokemon>(Record(Pokemon("Marill", 183), Pokemon("Azurill", 298, gender: 2)).ToBsonDocument());
+
+            Assert.Equal(("Marill", "marill", (ushort)183, (byte)1, true),
+                (read.Pokemon.Name, read.Pokemon.FormCode, read.Pokemon.Species, read.Pokemon.Gender, read.Pokemon.IsShiny));
+            Assert.Equal(("Azurill", "azurill", (ushort)298, (byte)2, true),
+                (read.Original!.Name, read.Original.FormCode, read.Original.Species, read.Original.Gender, read.Original.IsShiny));
+        }
+
+        private static Dictionary<string, long>[] CaughtByKey(GameEncounterCache cache)
+        {
+            var file = cache.GameLevelCache["F1"];
+            return new[] { cache.PokemonEncounterCache, cache.PhaseEncounterCache["P1"].PokemonEncounterCache, file.PokemonEncounterCache, file.PhaseEncounterCache["P1"].PokemonEncounterCache }
+                .Select(level => level.Where(k => k.Value.ShiniesCaught > 0).ToDictionary(k => k.Key, k => k.Value.ShiniesCaught)).ToArray();
+        }
+
+        [Fact]
+        public void BuildGameCache_ChangedRecord_CountsUnderWhatItWasCaughtAs()
+        {
+            var cache = PokemonPersistenceService.BuildGameCache([], [],
+                [Record(Pokemon("Kakuna", 14), Pokemon("Weedle", 13)), Record(Pokemon("Marill", 183), Pokemon("Azurill", 298, gender: 2))]);
+
+            var expected = new Dictionary<string, long> { ["weedle"] = 1, ["#13"] = 1, ["#13;m"] = 1, ["azurill"] = 1, ["#298"] = 1, ["#298;f"] = 1 };
+            Assert.All(CaughtByKey(cache), level => Assert.Equal(expected, level));
+        }
+
+        [Fact]
+        public void BuildGameCache_ExtraShedinja_IsNoCatch()
+        {
+            var ninjask = Record(Pokemon("Ninjask", 291), Pokemon("Nincada", 290));
+            var shedinja = Record(Pokemon("Shedinja", 292, gender: 0), Pokemon("Nincada", 290));
+
+            var cache = PokemonPersistenceService.BuildGameCache([], [], [ninjask, shedinja]);
+
+            var file = cache.GameLevelCache["F1"];
+            var expected = new Dictionary<string, long> { ["nincada"] = 1, ["#290"] = 1, ["#290;m"] = 1 };
+            Assert.All(CaughtByKey(cache), level => Assert.Equal(expected, level));
+            Assert.All(new[] { cache.AllPokemonCounts, cache.PhaseEncounterCache["P1"].AllPokemonCounts, file.AllPokemonCounts, file.PhaseEncounterCache["P1"].AllPokemonCounts },
+                counts => AssertCounts(counts, 0, 0, 1));
+            Assert.Equivalent(new[] { ninjask, shedinja }, cache.CaughtPokemon, strict: true);
+            Assert.Equivalent(new[] { ninjask, shedinja }, file.CaughtPokemon, strict: true);
+        }
+
+        [Fact]
+        public void ReplaceCaught_LeavesTheTotalsAlone()
+        {
+            var nincada = Record(Pokemon("Nincada", 290), null);
+            var zubat = Record(Pokemon("Zubat", 41), null);
+            var cache = PokemonPersistenceService.BuildGameCache([new("P1", "F1", "nincada", 290, 1, 10, 1)], [], [nincada, zubat]);
+            var file = cache.GameLevelCache["F1"];
+            var shiny = new PersistPokemonData() { PokemonData = Pokemon("Nincada", 290), Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
+            cache.Increment(shiny, 1);
+            string Totals() => JsonSerializer.Serialize(new object[] { cache.AllPokemonCounts, cache.PokemonEncounterCache, cache.PhaseEncounterCache,
+                file.AllPokemonCounts, file.PokemonEncounterCache, file.PhaseEncounterCache });
+            string before = Totals();
+            var ninjask = Record(Pokemon("Ninjask", 291), nincada.Pokemon);
+            ninjask.Id = nincada.Id;
+            var shedinja = Record(Pokemon("Shedinja", 292, gender: 0), nincada.Pokemon);
+
+            cache.ReplaceCaught([ninjask, shedinja]);
+            file.ReplaceCaught([ninjask, shedinja]);
+
+            Assert.All(new[] { cache.CaughtPokemon, file.CaughtPokemon }, bag => Assert.Equivalent(new[] { zubat, ninjask, shedinja }, bag, strict: true));
+            Assert.Equal(before, Totals());
+            Assert.Equal(["nincada", "#290", "#290;m"], file.PhaseEncounterCache["P1"].Waiting);
         }
 
         [Fact]

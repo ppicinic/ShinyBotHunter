@@ -313,7 +313,7 @@ To stop the bot, type `end` in its window and press Enter.
    npm run start
    ```
 
-**Expected result:** the **Admin** window opens, with the tabs Dashboard Config, Bot Control, Milestone Editor and Window Layout. The **Recent Encounters** window opens once the dashboard is connected to the bot.
+**Expected result:** the **Admin** window opens, with the tabs Dashboard Config, Bot Control, Milestone Editor, Plan Editor, Resync and Window Layout. The **Recent Encounters** window opens once the dashboard is connected to the bot.
 
 On the Bot Control tab, the game list for a hunt shows the ROMs in your ROM folder that fit that hunt; some hunts list only the tested revision of their game. If no ROM fits, the list is empty.
 

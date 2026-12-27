@@ -6,17 +6,19 @@ import { BotControlTab } from './admin/BotControlTab'
 import { DashboardConfigTab } from './admin/DashboardConfigTab'
 import { MilestoneEditorTab } from './admin/MilestoneEditorTab'
 import { PlanEditorTab } from './admin/PlanEditorTab'
+import { ResyncTab } from './admin/ResyncTab'
 import { ConnectionStatus } from './ConnectionStatus'
 import { DevModeTab } from './admin/DevModeTab'
 import { WindowLayoutTab } from './admin/WindowLayoutTab'
 
-type TabId = 'config' | 'botControl' | 'phaseEditor' | 'planEditor' | 'windows' | 'macroRecord'
+type TabId = 'config' | 'botControl' | 'phaseEditor' | 'planEditor' | 'resync' | 'windows' | 'macroRecord'
 
 const BASE_TABS: { id: TabId; label: string }[] = [
   { id: 'config', label: 'Dashboard Config' },
   { id: 'botControl', label: 'Bot Control' },
   { id: 'phaseEditor', label: 'Milestone Editor' },
   { id: 'planEditor', label: 'Plan Editor' },
+  { id: 'resync', label: 'Resync' },
   { id: 'windows', label: 'Window Layout' }
 ]
 
@@ -68,7 +70,7 @@ export function AdminCard(): JSX.Element {
       </div>
 
       {/* Tab bar */}
-      <div className="tab-bar px-2">
+      <div className="tab-bar flex-wrap px-2">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -88,6 +90,7 @@ export function AdminCard(): JSX.Element {
         )}
         {activeTab === 'phaseEditor' && <MilestoneEditorTab />}
         {activeTab === 'planEditor' && <PlanEditorTab />}
+        {activeTab === 'resync' && <ResyncTab key={refreshKey} />}
         {activeTab === 'windows' && <WindowLayoutTab />}
         {activeTab === 'macroRecord' && macroRecordingEnabled && <DevModeTab />}
       </div>

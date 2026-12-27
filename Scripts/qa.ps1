@@ -82,6 +82,7 @@ $Scenarios = [ordered]@{
     'rs-nav-heal-return:house'                   = @{ env = @{ QA_RS_VARIANT = 'house' } }
     'rs-nav-trainer:walk'                        = @{ env = @{ QA_RS_VARIANT = 'walk' } }
     'rs-milestone-anchor:no-route'               = @{ env = @{ QA_RS_VARIANT = 'no-route' } }
+    'caught-resync:pt'                           = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-boxes.SaveRAM' }
     'dppt-starter-cycle:dp'                      = @{ env = @{ QA_DPPT_VARIANT = 'dp' } }
     'dppt-starter-newsave:pt'                    = @{ env = @{ QA_DPPT_VARIANT = 'pt' } }
     'dppt-starter-newsave:p'                     = @{ env = @{ QA_DPPT_VARIANT = 'p' } }
@@ -108,6 +109,7 @@ $Areas = [ordered]@{
     'jirachi'     = @{ paths = 'ShinyBotHunter/Games/Rs/WishmakerJirachi*.cs', 'ShinyBotHunter/Configs/Events/WishmakerJirachi.json', 'ShinyBotHunter/Emulators/Dolphin/**'; specs = 'rs-jirachi-*' }
     'plan'        = @{ paths = 'ShinyBotHunter/BotEvents/Plans/**', 'ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs'; specs = 'hgss-plan-*' }
     'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs'; specs = '*-milestone-*', '*-rates-*' }
+    'resync'      = @{ paths = 'ShinyBotHunter/Milestones/CaughtResync.cs', 'ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs', 'ShinyBotHunter/Games/PokemonStateReader.cs', 'PokemonDashboard/src/renderer/src/components/admin/ResyncTab.tsx'; specs = 'caught-resync' }
     'dashboard'   = @{ paths = 'PokemonDashboard/src/**', 'ShinyBotHunter/Dashboard/**'; specs = 'dashboard-*' }
 }
 

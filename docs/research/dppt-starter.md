@@ -287,6 +287,35 @@ Three more findings from the two spike saves, read by `DpptSaveFile`:
 - **The empty first copy is all `0xFF`, not zero.** Its footer's counters read `0xFFFFFFFF`, higher than any real save, so a reader checks the magic before comparing counters.
 - **The footer's CRC16 is CRC16-CCITT** (init `0xFFFF`, polynomial `0x1021`) over the block without its 20-byte footer. It matched on both saves (Diamond `0x3758`, Platinum `0xB75C`). The reader does not check it.
 
+### The PC boxes
+
+Added 2026-12-25 for Resync (#1368): worked out from `pret/pokeplatinum`, `pret/pokediamond` and the two QA saves as files. **Read on the running games on 2026-12-26, on Diamond, Pearl and Platinum:** every address below held.
+
+The runs used `dppt.d-boxes` (Diamond and Pearl, which loads Diamond's save) and `dppt.pt-boxes`: a Luxio in the party, a Kakuna in box 1 slot 1, a Staravia in box 18 slot 30. The pictures and logs are in `qa-runs/20261226-dppt-boxes/` (gitignored).
+
+| Reading | Diamond | Platinum | Pearl |
+|---|---|---|---|
+| After Continue: only those two slots of 540 are filled, with the right PIDs, species and checksums; the names read "BOX 1" and "BOX 18" | yes | yes | yes |
+| The PC's own screen shows the same two Pokémon in the same two slots | yes | yes | yes |
+| Kakuna withdrawn, not saved: box 1 slot 1 is empty and the Kakuna is second in the party | yes | yes | not done |
+| Soft reset, Continue: as after the first Continue, with the anchor at another value | yes | yes | not done |
+
+| Fact | Diamond and Pearl | Platinum | Source |
+|---|---|---|---|
+| 18 boxes of 30, 136 bytes each, no padding between boxes | yes | yes | both decomps (`PCStorage`, `PCBoxes`) |
+| A u32 current box, then the Pokémon, then the names (40 bytes each) | yes | yes | both decomps; both save files |
+| The box block follows the general block | at `0xC100` | at `0xCF2C` | both decomps; both save files |
+| Size of the box block, footer included | `0x121E0` | `0x121E4` | both save files: block index 1, the CRC16 matches |
+| Party slot 1 in the general block | `0x98` | `0xA0` | PKHeX (`SAV4DP`, `SAV4Pt`) |
+| Party slot 1 from the anchor | `B + 0xD2AC` | `B + 0xD094` | read on all three |
+| Current box | `B + 0x19314` | `B + 0x19F20` | read on all three, at box 1 |
+| **Box 1 slot 1** | **`B + 0x19318`** | **`B + 0x19F24`** | read on all three; first worked out: party slot 1 from the anchor, less its place in the general block, plus the block's size, plus 4 |
+| Box 18 slot 30 | `B + 0x2B170` | `B + 0x2BD7C` | read on all three: 539 slots on |
+| Name of box 1, of box 18 | `B + 0x2B1F8`, `B + 0x2B4A0` | `B + 0x2BE04`, `B + 0x2C0AC` | read on all three: after slot 540 |
+
+- **Why the distance holds in memory.** Both decomps keep the file's blocks in one buffer at the same offsets. The map and tile agree with that: they are at `0x1238` and `0x1280` in the general block and were read at `B + 0xE44C` and `B + 0xE274`, the same distance as party slot 1. On HGSS the party and the boxes are also `0xF668` apart in both the file and memory.
+- **An empty slot** has a PID of 0 and 0 in the two bytes after it. All 540 slots of both QA saves are so.
+
 ### Pointers still to find
 
 1. The battle result byte on Platinum after a battle ends; the script's reads were too far apart to catch it before the battle closed.

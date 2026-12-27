@@ -225,6 +225,42 @@ namespace ShinyBotHunter.Tests
             Assert.True(IsTarget(line, [.. Shinies("Ralts", Ralts, 2, Female), .. Shinies("Kirlia", Kirlia, 1)], Shinies("Kirlia", Kirlia, 1, Female)[0], Metadata()));
         }
 
+        private static CaughtPokemon Evolved(PokemonData original, PokemonData now)
+            => new() { Pokemon = now, Original = original, Phase = "phase", GameFileName = File };
+
+        [Fact]
+        public void EvolvedCatch_TargetFollowsTheSwitch()
+        {
+            var metadata = Metadata(Rattata, Raticate);
+            PokemonData weedle = Shiny("Weedle", Weedle, "weedle", Male), kakuna = Shiny("Kakuna", Kakuna, "kakuna", Male), beedrill = Shiny("Beedrill", Beedrill, "beedrill", Male);
+            CaughtPokemon Cocoon() => Evolved(Shiny("Weedle", Weedle, "weedle", Male), Shiny("Kakuna", Kakuna, "kakuna", Male));
+            bool Target(PhaseInfo phase, CaughtPokemon[] caught, PokemonData pokemon) => MilestoneRows.IsTarget(phase, phase.Pokemon, caught, pokemon, metadata);
+
+            Assert.False(Target(Milestone(false, Row("Weedle", Weedle, 1)), [Cocoon()], weedle));
+            Assert.True(Target(Milestone(false, Row("Kakuna", Kakuna, 1)), [Cocoon()], kakuna));
+
+            var line = Milestone(true, Row("Weedle", Weedle, 3), Row("Kakuna", Kakuna, 2), Row("Beedrill", Beedrill, 1));
+            Assert.Equal([true, false, false], new[] { weedle, kakuna, beedrill }.Select(p => Target(line, [Cocoon(), Cocoon()], p)));
+
+            var raticate = Evolved(Shiny("Rattata", Rattata, "rattata;f", Female), Shiny("Raticate", Raticate, "raticate;f", Female));
+            Assert.False(Target(Milestone(false, FormRow("Rattata", Rattata, "rattata;f", 1)), [raticate], Shiny("Rattata", Rattata, "rattata;f", Female)));
+        }
+
+        private const int Nincada = 290, Ninjask = 291, Shedinja = 292;
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ExtraShedinja_IsNoSecondNincada(bool evolutionsCover)
+        {
+            var nincada = Shiny("Nincada", Nincada, "nincada", Male);
+            CaughtPokemon[] caught = [Evolved(nincada, Shiny("Ninjask", Ninjask, "ninjask", Male)), Evolved(nincada, Shiny("Shedinja", Shedinja, "shedinja"))];
+            PhaseInfo two = Milestone(evolutionsCover, Row("Nincada", Nincada, 2)), shedinja = Milestone(evolutionsCover, Row("Shedinja", Shedinja, 1));
+
+            Assert.True(MilestoneRows.IsTarget(two, two.Pokemon, caught, Shiny("Nincada", Nincada, "nincada", Male), Metadata()));
+            Assert.True(MilestoneRows.IsPhaseComplete(shedinja, shedinja.Pokemon, caught, Metadata()));
+        }
+
         [Fact]
         public void NonShinyRecord_IsNoCatch()
         {

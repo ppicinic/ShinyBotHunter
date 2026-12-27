@@ -122,6 +122,17 @@ namespace ShinyBotHunter.Pokemon
         [BsonIgnore]
         public bool IsPoisoned => (Status & (StatusPoisoned | StatusToxic)) != 0;
 
+        internal PokemonData EvolvedInto(PokemonData seen)
+        {
+            var evolved = (PokemonData)MemberwiseClone();
+            evolved.Species = seen.Species;
+            evolved.Name = seen.Name;
+            evolved.FormCode = seen.FormCode;
+            evolved.FormIndex = seen.FormIndex;
+            evolved.Gender = seen.Gender;
+            return evolved;
+        }
+
         private const byte StatusPoisoned = 0x08;
         private const byte StatusToxic = 0x80;
 

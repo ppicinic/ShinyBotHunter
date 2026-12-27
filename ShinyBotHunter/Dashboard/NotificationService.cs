@@ -72,7 +72,7 @@ namespace ShinyBotHunter.Dashboard
             {
                 // A milestone can list the same Pokémon twice, which ToDictionary would throw on.
                 var counts = new Dictionary<string, RowCount>();
-                foreach (var (row, count) in rows.Zip(MilestoneCount.Of(phase, rows, scope.CaughtPokemons.Select(c => c.Pokemon), metadata)))
+                foreach (var (row, count) in rows.Zip(MilestoneCount.Of(phase, rows, MilestoneCount.InputFor(phase, scope.CaughtPokemons), metadata)))
                 {
                     counts[RowKey(row)] = count;
                 }
