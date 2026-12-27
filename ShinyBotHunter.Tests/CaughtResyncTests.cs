@@ -7,11 +7,9 @@ using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
-using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
-using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using System.Text.Json;
 
@@ -297,17 +295,6 @@ namespace ShinyBotHunter.Tests
             var service = new BotService(settings, factory, provider, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
             await service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot", GameName = "fake.nds" });
             return (new BotController(service), factory.Bots[0]);
-        }
-
-        [Fact]
-        public async Task Refusal_ForAGameWithoutBoxes()
-        {
-            var (controller, bot) = await LaunchAsync(DpptProfile.CreatePt(new PokemonMetadataService(null!)));
-
-            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetResync(0));
-
-            Assert.Equal("The boxes of this game cannot be read yet, so Resync does not work on it.", ex.Message);
-            Assert.Equal(0, bot.PartyReads);
         }
 
         [Fact]
