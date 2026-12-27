@@ -72,7 +72,7 @@ Ports: REST on 5000 and SignalR on 5001, enforced per endpoint by `RouteExtensio
 | BizHawk fork (external) | C# | `ppicinic/BizHawk`, branch `fix/4535-sticky-analog`, built as 2.11.2 with `Dist/BuildRelease.sh`. Not in this repo; see section 8. |
 | `Dolphin/`, `Scripts/deploy-dolphin.ps1` | ini files | Dolphin config as files, installed by the script into `{DolphinBaseDirectory}\User-ShinyBotHunter`, the user folder the bot launches Dolphin with (`-u`). |
 | Dolphin 2609a (external) | C++ | Mainline Dolphin, no fork, used only by the Wishmaker Jirachi hunt; see section 8. |
-| `PokemonDashboard/` | Electron + React + TS | Operator UI. Multi-window (admin, phase cards, recent encounters, and one Pickup items window per game while its switch is on). |
+| `PokemonDashboard/` | Electron + React + TS | Operator UI. Multi-window (admin, phase cards, recent encounters, and one Pickup items window per game file added in the Admin window). |
 
 ### Backend folders
 
@@ -354,3 +354,4 @@ The two hunt orchestrations (`MultiStarterHuntEvent` for RS, DP and Pt, `MultiSh
 - 2026-12-23: the stores row and the write path: a batch's encounter rows are committed before its counts (#1324, epic #1228).
 - 2026-12-25: DP and Pt declare `CanReadBoxes`, for Resync (#1368, epic #1363).
 - 2026-12-27: `pickupGameFiles`, its two endpoints and its place in `subscriptions.json` and the config push; also fixes a fault on `main`, where an old `DashboardConfig` document without `RecentWindows` was copied to a `subscriptions.json` the next start refused (#1387, epic #331).
+- 2026-12-27: the Pickup items windows open from `pickupGameFiles`; the dashboard's switch for them is gone (#1389, epic #331).
