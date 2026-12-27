@@ -3,7 +3,7 @@ AdminCard.tsx 5
 AppContext.tsx 29
 AppearanceSection.tsx 6
 BotControlTab.tsx 31
-DashboardConfigTab.tsx 14
+DashboardConfigTab.tsx 13
 DevModeTab.tsx 4
 EmulatorCard.tsx 5
 LocationPanel.tsx 10
@@ -51,7 +51,7 @@ hgss-nav-heals.spec.ts 21
 hgss-nav-poison-walk.spec.ts 21
 hgss-nav-sign.spec.ts 30
 hgss-pickup-greyed.spec.ts 14
-hgss-pickup-items-window.spec.ts 38
+hgss-pickup-items-window.spec.ts 33
 hgss-pickup-take.spec.ts 25
 hgss-pickup.spec.ts 31
 hgss-plan-editor-tab.spec.ts 40
@@ -107,8 +107,8 @@ rs-pickup-heal.spec.ts 18
 rs-pickup-lead-item.spec.ts 8
 rs-pickup-ruby.spec.ts 10
 rs-pickup-take.spec.ts 9
-rs-pickup.spec.ts 16
-rs-pickup.ts 91
+rs-pickup.spec.ts 15
+rs-pickup.ts 90
 rs-rates-repel.spec.ts 21
 rs-starter.spec.ts 7
 rs-train-codec.spec.ts 5
@@ -141,4 +141,4 @@ theme.test.ts 4
 theme.ts 28
 useMilestoneAnchor.ts 9
 windowContracts.ts 10
-windowManager.ts 8
+windowManager.ts 6

@@ -9,12 +9,13 @@ import {
   type SharedDashboardConfig,
   type SignalRSnapshot
 } from '../shared/windowContracts'
-import { broadcast, receivePickupTally, syncPhaseWindows, syncRecentWindows } from './windowManager'
+import { broadcast, syncPhaseWindows, syncPickupWindows, syncRecentWindows } from './windowManager'
 
 const emptyDashboardConfig: SharedDashboardConfig = {
   gamePhases: [],
   recentEncounterCount: 0,
   recentWindows: [],
+  pickupGameFiles: [],
   appearance: null
 }
 
@@ -93,6 +94,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
       gamePhases: Array<{ game: string; phase: string; gameFileName?: string | null; followsHunt?: boolean }>
       recentEncounterCount: number
       recentWindows: RecentWindowSetting[]
+      pickupGameFiles: string[]
       appearance: Appearance
     }) => {
       const config: SharedDashboardConfig = {
@@ -104,6 +106,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
         })),
         recentEncounterCount: rawConfig.recentEncounterCount ?? 0,
         recentWindows: rawConfig.recentWindows,
+        pickupGameFiles: rawConfig.pickupGameFiles,
         appearance: rawConfig.appearance
       }
       lastDashboardConfig = config
@@ -115,6 +118,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
       broadcast(IPC.signalRDashboardConfig, config)
       syncPhaseWindows(config.gamePhases)
       syncRecentWindows(config.recentWindows)
+      syncPickupWindows(config.pickupGameFiles)
     }
   )
 
@@ -123,7 +127,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
   })
 
   hub.on('ReceivePickupItems', (tally: PickupTally) => {
-    receivePickupTally(tally)
+    broadcast(IPC.pickupItems, tally)
   })
 
   hub.onreconnecting(() => {

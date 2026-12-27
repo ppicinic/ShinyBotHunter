@@ -101,7 +101,7 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
   }), SIZES)
   const send = (channel: string, payload: object): Promise<void> => app.evaluate(({ BrowserWindow }, { channel, payload }) =>
     BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), { channel, payload })
-  await send('signalr-dashboard-config', { gamePhases: [{ game: GAME, phase: PHASE, gameName: null }], recentEncounterCount: 6, recentWindows: [], appearance: null })
+  await send('signalr-dashboard-config', { gamePhases: [{ game: GAME, phase: PHASE, gameName: null }], recentEncounterCount: 6, recentWindows: [], pickupGameFiles: [], appearance: null })
   await settle(2500, 'deferred to a follow-up: poll the phase window showing PHASE')
   for (let n = 1; n <= mons.length; n++) {
     await send('signalr-encounters', { response: { ...data, latestEncounters: mons.slice(0, n).map(encounter).reverse() }, game: GAME, phase: PHASE })

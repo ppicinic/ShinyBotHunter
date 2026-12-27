@@ -16,8 +16,8 @@ export function DashboardConfigTab(): JSX.Element {
   const [allGames, setAllGames] = useState<GameRomInfo[]>([])
   const [recentCount, setRecentCount] = useState<number>(dashboardConfig.recentEncounterCount)
   const [recentWindows, setRecentWindows] = useState<RecentWindowSetting[]>(dashboardConfig.recentWindows)
+  const [selectedPickupGameFile, setSelectedPickupGameFile] = useState<string>('')
   const [loading, setLoading] = useState(false)
-  const [pickupWindowsOn, setPickupWindowsOn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
@@ -44,11 +44,6 @@ export function DashboardConfigTab(): JSX.Element {
       .then((data: GameRomInfo[]) => setAllGames(data))
       .catch((err) => console.error('Failed to load games:', err))
   }, [apiUrl])
-
-  // The tab unmounts when not shown; main owns the switch, so read it back on every mount
-  useEffect(() => {
-    void window.api.getPickupWindows().then(setPickupWindowsOn)
-  }, [])
 
   // Keep recentCount in sync when dashboardConfig updates from SignalR
   useEffect(() => {
@@ -153,11 +148,26 @@ export function DashboardConfigTab(): JSX.Element {
     }
   }
 
-  const handlePickupWindowsChange = async (on: boolean): Promise<void> => {
+  const handleAddPickupGameFile = async (): Promise<void> => {
     setLoading(true)
     try {
-      await window.api.setPickupWindows(on)
-      setPickupWindowsOn(on)
+      const res = await api.addPickupGameFile(apiUrl, selectedPickupGameFile)
+      if (!res.ok) throw new Error((await res.text()) || `Server returned ${res.status}`)
+      setSelectedPickupGameFile('')
+      showFeedback(`Pickup items window added for ${selectedPickupGameFile}`)
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Unknown error', true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleRemovePickupGameFile = async (gameFileName: string): Promise<void> => {
+    setLoading(true)
+    try {
+      const res = await api.removePickupGameFile(apiUrl, gameFileName)
+      if (!res.ok) throw new Error((await res.text()) || `Server returned ${res.status}`)
+      showFeedback(`Pickup items window removed for ${gameFileName}`)
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Unknown error', true)
     } finally {
@@ -173,6 +183,7 @@ export function DashboardConfigTab(): JSX.Element {
   )
   const canFollowHunt = selectedGameName !== '' && !fileHasFollowsHunt
   const addFollowsHunt = followsHunt && canFollowHunt
+  const addablePickupGames = allGames.filter((g) => !dashboardConfig.pickupGameFiles.includes(g.handle))
 
   return (
     <div className="p-3 space-y-4">
@@ -364,15 +375,47 @@ export function DashboardConfigTab(): JSX.Element {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
           Pickup Items Windows
         </h3>
-        <label className="flex items-center gap-2 text-sm text-white">
-          <input
-            type="checkbox"
-            checked={pickupWindowsOn}
-            disabled={loading}
-            onChange={(e) => void handlePickupWindowsChange(e.target.checked)}
-          />
-          Pickup items windows
-        </label>
+        {dashboardConfig.pickupGameFiles.length === 0 ? (
+          <p className="text-slate-500 text-sm">No Pickup items windows.</p>
+        ) : (
+          <ul className="space-y-1">
+            {dashboardConfig.pickupGameFiles.map((gameFileName) => (
+              <li
+                key={gameFileName}
+                className="flex items-center justify-between bg-card-border/30 rounded px-3 py-1.5"
+              >
+                <span className="text-sm text-white">{gameFileName}</span>
+                <button
+                  onClick={() => void handleRemovePickupGameFile(gameFileName)}
+                  disabled={loading}
+                  className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex gap-2 mt-2">
+          <select
+            aria-label="Pickup game file"
+            value={selectedPickupGameFile}
+            onChange={(e) => setSelectedPickupGameFile(e.target.value)}
+            className="bg-card-border text-white text-sm rounded px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="">Choose a game file</option>
+            {addablePickupGames.map((g) => (
+              <option key={g.handle} value={g.handle}>{romLabel(g)}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => void handleAddPickupGameFile()}
+            disabled={loading || !selectedPickupGameFile}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm rounded transition-colors"
+          >
+            Add
+          </button>
+        </div>
       </div>
 
       {/* Feedback */}

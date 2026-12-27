@@ -57,7 +57,7 @@ namespace ShinyBotHunter.Persistence
         public async Task SaveAsync(DashboardConfig config)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { config.GamePhases, config.RecentEncounterCount, config.RecentWindows }, Options));
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { config.GamePhases, config.RecentEncounterCount, config.RecentWindows, config.PickupGameFiles }, Options));
         }
 
         // 10 is AdminService's default RecentEncounterCount, so an unreadable file starts like a new install.

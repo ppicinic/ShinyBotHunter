@@ -3,12 +3,12 @@
 // every one; Cancel after the visit that follows the thirtieth; between the Cancels the party, the bag and the Pickup items
 // window. The plan's run line (#490, Q1b): `npx playwright test rs-pickup.spec`.
 import { expect, test } from '@playwright/test'
-import { backendLog, step } from './driver'
-import { expAt, readSlot } from './rs-training'
+import { backendLog, step, SUBSCRIPTIONS } from './driver'
+import { expAt, readSlot, rsRom } from './rs-training'
 import { MINUTE } from './static'
 import {
   checkBag, checkDecisions, checkEmptyHanded, checkItemsWindow, ITEMS_POCKET, PICKUP_ITEMS, PICKUP_SLOTS, PICKUP_TRIP, pickupRun,
-  takes, waitPickup, WON
+  savedPickupFiles, takes, waitPickup, WON
 } from './rs-pickup'
 
 const BATTLES = 30
@@ -19,6 +19,8 @@ const MOST_EXP = 25
 
 test('RS Pickup rs-pickup: thirty won battles, a visit before the first and after every one, every item taken, the items window', async () => {
   test.setTimeout(35 * MINUTE)
+  const savedBefore = savedPickupFiles()
+  expect(savedBefore, `${SUBSCRIPTIONS} already has ${rsRom()} in pickupGameFiles: a leftover to remove by hand`).not.toContain(rsRom())
   // The trip line awaited before the Cancel, counted from the first.
   let awaited = 0
   const { log, idle, launchBag, idleBag } = await pickupRun(
@@ -35,13 +37,7 @@ test('RS Pickup rs-pickup: thirty won battles, a visit before the first and afte
         .toBeGreaterThanOrEqual(missing.length)
       expect(launch.balls.some((r) => r.item === ULTRA_BALL || r.item === 0), 'the Poké Balls pocket has no room for an Ultra Ball').toBe(true)
     },
-    async (run) => {
-      // The Pickup items switch off at the start, as hgss-pickup-items-window asserts: the dashboard only, no emulator read.
-      const admin = run.pages.admin
-      await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-      await expect(admin.getByLabel('Pickup items windows', { exact: true }), 'the Pickup items windows switch is on at the start; turn it off (qa-automation.md, preconditions)')
-        .not.toBeChecked()
-      await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
+    async () => {
       // A heal trip (the walk, the nurse and back) can fall between two wins, so each win gets 6 minutes.
       for (let n = 1; n <= BATTLES; n++) await waitPickup(WON, n, 6 * MINUTE, `"thirty won battles": won battle ${n} of ${BATTLES}`)
       const sofar = backendLog()
@@ -52,6 +48,7 @@ test('RS Pickup rs-pickup: thirty won battles, a visit before the first and afte
     },
     { whileIdle: (run, now) => checkItemsWindow(run.pages.admin, run.rom, takes(now)) }
   )
+  expect(savedPickupFiles(), `pickupGameFiles in ${SUBSCRIPTIONS} against before the run`).toEqual(savedBefore)
 
   // NFR-2 and NFR-1 up to the visit after the thirtieth win: one window before the first battle and one after every
   // battle, each with its count line, its takes and its visit, under the bound.

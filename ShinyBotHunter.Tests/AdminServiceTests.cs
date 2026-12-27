@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
@@ -23,6 +26,7 @@ namespace ShinyBotHunter.Tests
             {
                 RecentEncounterCount = 10,
                 RecentWindows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS])],
+                PickupGameFiles = ["HeartGold"],
                 Appearance = new Appearance
                 {
                     Default = new ThemeChoice { Theme = "hgss-drift", Night = "hgss-dusk" },
@@ -39,6 +43,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(10, (int?)json["recentEncounterCount"]);
             Assert.Equal("HGSS stream", (string?)json["recentWindows"]![0]!["name"]);
             Assert.Equal("HGSS", (string?)json["recentWindows"]![0]!["games"]![0]);
+            Assert.Equal("HeartGold", (string?)json["pickupGameFiles"]![0]);
             JsonNode appearance = json["appearance"]!;
             Assert.Equal("07:00", (string?)appearance["dayStart"]);
             Assert.Equal("19:00", (string?)appearance["nightStart"]);
@@ -98,6 +103,17 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(3, loaded.GamePhases.Length);
             Assert.All(loaded.GamePhases, gp => Assert.False(gp.followsHunt));
+        }
+
+        [Fact]
+        public void OldDocumentWithoutRecentWindowsOrPickupGameFilesLoadsBothAsEmpty()
+        {
+            BsonDocument stored = new() { { "_id", "dashboard" }, { "GamePhases", new BsonArray() }, { "RecentEncounterCount", 10 } };
+
+            (DashboardConfig loaded, _) = MongoDashboardConfigDao.FromDocument(stored);
+
+            Assert.Empty(loaded.RecentWindows);
+            Assert.Empty(loaded.PickupGameFiles);
         }
 
         [Fact]
@@ -358,6 +374,7 @@ namespace ShinyBotHunter.Tests
                 {
                     RecentEncounterCount = 25,
                     RecentWindows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS]), new RecentWindow("Both", [GameFlavor.RS, GameFlavor.HGSS])],
+                    PickupGameFiles = ["Ruby", "HG-TimeMove"],
                     Appearance = new Appearance { Default = new ThemeChoice { Theme = "ruby" } },
                 };
                 var file = new SubscriptionsFile(path, NullLogger.Instance);
@@ -366,7 +383,7 @@ namespace ShinyBotHunter.Tests
                 DashboardConfig? loaded = await file.LoadAsync();
 
                 JsonObject json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-                Assert.Equal(["gamePhases", "recentEncounterCount", "recentWindows"], json.Select(member => member.Key));
+                Assert.Equal(["gamePhases", "recentEncounterCount", "recentWindows", "pickupGameFiles"], json.Select(member => member.Key));
                 Assert.Equal("HGSS", (string?)json["gamePhases"]![0]!["game"]);
                 Assert.Equal("HGSS", (string?)json["recentWindows"]![0]!["games"]![0]);
                 Assert.Equal(saved.GamePhases, loaded!.GamePhases);
@@ -374,6 +391,7 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(25, loaded.RecentEncounterCount);
                 Assert.Equal(saved.RecentWindows.Select(w => w.Name), loaded.RecentWindows.Select(w => w.Name));
                 Assert.Equal(saved.RecentWindows.Select(w => w.Games), loaded.RecentWindows.Select(w => w.Games));
+                Assert.Equal(["Ruby", "HG-TimeMove"], loaded.PickupGameFiles);
             }
             finally
             {
@@ -382,7 +400,7 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task OldSubscriptionsFileLoadsWithNoRecentWindows()
+        public async Task OldSubscriptionsFileLoadsWithNoRecentOrPickupWindows()
         {
             string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             string path = Path.Combine(folder, "subscriptions.json");
@@ -395,6 +413,7 @@ namespace ShinyBotHunter.Tests
                 DashboardConfig loaded = (await new SubscriptionsFile(path, logger).LoadAsync())!;
 
                 Assert.Empty(loaded.RecentWindows);
+                Assert.Empty(loaded.PickupGameFiles);
                 Assert.Equal(25, loaded.RecentEncounterCount);
                 Assert.Empty(logger.Entries);
             }
@@ -584,6 +603,89 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task PickupGameFilesAreAddedOnceInOrderAndRemoved()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            List<Appearance> appearanceSaves = [];
+            AdminService service = Service(pushes, subscriptionSaves, appearanceSaves);
+
+            await service.AddPickupGameFileAsync("Ruby");
+            await service.AddPickupGameFileAsync("HeartGold");
+            await service.AddPickupGameFileAsync("Ruby");
+
+            Assert.Equal(3, pushes.Count);
+            Assert.Equal(3, subscriptionSaves.Count);
+            Assert.Equal(["Ruby", "HeartGold"], pushes[^1].PickupGameFiles);
+            Assert.Equal(["Ruby", "HeartGold"], subscriptionSaves[^1].PickupGameFiles);
+
+            await service.RemovePickupGameFileAsync("Ruby");
+            await service.RemovePickupGameFileAsync("Ruby");
+
+            Assert.Equal(4, pushes.Count);
+            Assert.Equal(4, subscriptionSaves.Count);
+            Assert.Equal(["HeartGold"], pushes[^1].PickupGameFiles);
+            Assert.Equal(["HeartGold"], subscriptionSaves[^1].PickupGameFiles);
+            Assert.Empty(appearanceSaves);
+        }
+
+        [Fact]
+        public async Task AddingAGameFileTheBotDoesNotKnowIsA400()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminController controller = Controller(Service(pushes, subscriptionSaves, []), Roms(""));
+
+            IActionResult result = await controller.AddPickupGameFile("HG-Gone");
+
+            var refused = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Equal("The bot does not know the game file 'HG-Gone'.", refused.Value);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task AddingAGameFileSavesTheRomsOwnHandle()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                byte[] rom = new byte[0x200];
+                "AXVE"u8.CopyTo(rom.AsSpan(0xAC));
+                rom[0xB2] = 0x96;
+                File.WriteAllBytes(Path.Combine(folder, "HG-Test.gba"), rom);
+                RomInfoService roms = Roms(folder);
+                await roms.InitAsync();
+                List<DashboardConfig> subscriptionSaves = [];
+                AdminController controller = Controller(Service([], subscriptionSaves, []), roms);
+
+                IActionResult result = await controller.AddPickupGameFile("hg-test");
+
+                Assert.IsType<OkResult>(result);
+                Assert.Equal(["HG-Test"], Assert.Single(subscriptionSaves).PickupGameFiles);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task RemovingAGameFileWhoseRomIsGoneWorks()
+        {
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service([], subscriptionSaves, [], subscriptions: new DashboardConfig([]) { PickupGameFiles = ["HG-Gone"] });
+            await service.InitAsync();
+            AdminController controller = Controller(service, Roms(""));
+
+            IActionResult result = await controller.RemovePickupGameFile("HG-Gone");
+
+            Assert.IsType<OkResult>(result);
+            Assert.Empty(Assert.Single(subscriptionSaves).PickupGameFiles);
+        }
+
+        [Fact]
         public async Task ConnectPushDoesNotSave()
         {
             List<DashboardConfig> pushes = [];
@@ -669,7 +771,7 @@ namespace ShinyBotHunter.Tests
             GamePhase johto = new(GameFlavor.HGSS, "Johto Starters", "HeartGold");
             GamePhase hoenn = new(GameFlavor.RS, "Hoenn Starters", "Ruby");
             RecentWindow[] windows = [new RecentWindow("HGSS stream", [GameFlavor.HGSS])];
-            var subscriptions = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25, RecentWindows = windows };
+            var subscriptions = new DashboardConfig([johto, hoenn]) { RecentEncounterCount = 25, RecentWindows = windows, PickupGameFiles = ["Ruby", "HeartGold"] };
             var file = new Appearance
             {
                 DayStart = "06:30",
@@ -694,6 +796,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([johto, hoenn], pushed.GamePhases.OrderBy(p => p.game));
             Assert.Equal(25, pushed.RecentEncounterCount);
             Assert.Equal(windows, pushed.RecentWindows);
+            Assert.Equal(["Ruby", "HeartGold"], pushed.PickupGameFiles);
             AssertSameAppearance(file, pushed.Appearance);
             Assert.Empty(subscriptionSaves);
             Assert.Empty(appearanceSaves);
@@ -903,6 +1006,12 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([johto], Assert.Single(subscriptionSaves).GamePhases);
             AssertSameAppearance(old, Assert.Single(appearanceSaves));
         }
+
+        private static AdminController Controller(AdminService service, RomInfoService roms)
+            => new(service, null!, roms, Options.Create(new ApplicationSettings()));
+
+        private static RomInfoService Roms(string folder)
+            => new(Options.Create(new ApplicationSettings { ROMBaseDirectory = folder }), NullLogger<RomInfoService>.Instance);
 
         private static AdminService Service(
             List<DashboardConfig> pushes,

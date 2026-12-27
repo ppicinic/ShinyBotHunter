@@ -10,8 +10,8 @@ namespace ShinyBotHunter.Dashboard
     {
         private static readonly string[] ThemeIds = ["midnight", "hgss-drift", "hgss-dusk", "rs-drift", "ruby", "sapphire", "christmas", "christmas-night"];
 
-        // Guards gamePhases, RecentEncounterCount, recentWindows and appearance. Held only around a mutation or the
-        // snapshot copy, never across an await.
+        // Guards gamePhases, RecentEncounterCount, recentWindows, pickupGameFiles and appearance. Held only around a
+        // mutation or the snapshot copy, never across an await.
         private readonly object gamePhasesLock = new();
         // Mutated by dashboard requests and FollowHuntAsync on bot threads; read and written only under gamePhasesLock.
         private readonly HashSet<GamePhase> gamePhases = new HashSet<GamePhase>();
@@ -26,10 +26,10 @@ namespace ShinyBotHunter.Dashboard
         private readonly ILogger logger;
         // Read and written only under gamePhasesLock, so a pushed config is one consistent snapshot.
         private int RecentEncounterCount = 10;
-        // Replaced whole, never changed in place, so a snapshot may share it; accessed only under gamePhasesLock.
+        // These three are replaced whole, never changed in place, so a snapshot may share them; accessed only under gamePhasesLock.
         private Appearance appearance = new();
-        // Replaced whole, never changed in place, so a snapshot may share it; accessed only under gamePhasesLock.
         private RecentWindow[] recentWindows = [];
+        private string[] pickupGameFiles = [];
         // Held from the snapshot to the end of the write, so the last write is the newest snapshot. A semaphore because
         // it is held across an await; gamePhasesLock is taken inside it only for the copy.
         private readonly SemaphoreSlim saveGate = new(1, 1);
@@ -76,6 +76,7 @@ namespace ShinyBotHunter.Dashboard
                     gamePhases.UnionWith(subscriptions.GamePhases);
                     RecentEncounterCount = subscriptions.RecentEncounterCount;
                     recentWindows = subscriptions.RecentWindows;
+                    pickupGameFiles = subscriptions.PickupGameFiles;
                 }
                 appearance = restored;
             }
@@ -195,6 +196,33 @@ namespace ShinyBotHunter.Dashboard
             return null;
         }
 
+        public async Task AddPickupGameFileAsync(string gameFileName)
+        {
+            lock (gamePhasesLock)
+            {
+                if (!pickupGameFiles.Contains(gameFileName))
+                {
+                    pickupGameFiles = [.. pickupGameFiles, gameFileName];
+                }
+            }
+            await UpdateDashboardsAsync();
+            await SaveAsync(saveSubscriptions);
+        }
+
+        public async Task RemovePickupGameFileAsync(string gameFileName)
+        {
+            lock (gamePhasesLock)
+            {
+                if (!pickupGameFiles.Contains(gameFileName))
+                {
+                    return;
+                }
+                pickupGameFiles = pickupGameFiles.Where(x => x != gameFileName).ToArray();
+            }
+            await UpdateDashboardsAsync();
+            await SaveAsync(saveSubscriptions);
+        }
+
         public async Task SetAppearanceAsync(Appearance appearance)
         {
             lock (gamePhasesLock)
@@ -269,6 +297,7 @@ namespace ShinyBotHunter.Dashboard
                 {
                     RecentEncounterCount = RecentEncounterCount,
                     RecentWindows = recentWindows,
+                    PickupGameFiles = pickupGameFiles,
                     Appearance = appearance,
                 };
             }
