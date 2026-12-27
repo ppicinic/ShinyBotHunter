@@ -48,14 +48,14 @@ The tab says "Save your game first". The read is of the running game, so an evol
 | --- | --- | --- |
 | HeartGold, SoulSilver | read today | read today |
 | Ruby, Sapphire | read today | read today; seen on the emulator for the first slot of box 1 only, so QA checks the last slot of the last box |
-| Diamond, Pearl, Platinum | read today | **not mapped**. 18 boxes of 30 in Platinum's source; the address has to be found on the emulator |
+| Diamond, Pearl, Platinum | read today | read since #1368: 18 boxes of 30, read on the emulator on all three on 2026-12-26 ([research](../research/dppt-starter.md#the-pc-boxes)) |
 
 ## Two choices
 
 Both were put to the owner on 2026-12-25 with the recommendation below. He gave the go-ahead without answering them, so the recommendations stand until he says otherwise.
 
 - **A milestone with "Later evolutions cover earlier ones" unticked**, which is every milestone saved before that switch, counts what each Pokémon was caught as. Its rows count only their own species, so counting the current one would empty the Weedle row after a Weedle became a Kakuna, and the bot would hunt a Weedle again. With the switch on, rows count what each Pokémon is now. A Shedinja record counts as a Shedinja either way: as a Nincada it would fill a Nincada row a second time from one catch.
-- **Diamond, Pearl and Platinum** are the last task, once their box address is found on the emulator. The only catches the bot records there today are starters. Until then the tab says it cannot read that game's boxes.
+- **Diamond, Pearl and Platinum** are the last task, once their box address is found on the emulator. The only catches the bot records there today are starters. Done in #1368: the tab reads their boxes too.
 
 ## Not in this feature
 

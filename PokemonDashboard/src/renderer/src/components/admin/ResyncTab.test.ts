@@ -60,10 +60,10 @@ describe('outcome', () => {
   })
 
   it.each([false, true])('of a refusal is its text and no draft (commit: %s)', async (commit) => {
-    const refusal = new Response('The boxes of this game cannot be read yet, so Resync does not work on it.', { status: 400 })
+    const refusal = new Response('A hunt is running on this bot. Resync works when it waits for Resume or is stopped.', { status: 400 })
 
     expect(await outcome(Promise.resolve(refusal), commit))
-      .toEqual({ draft: null, message: 'The boxes of this game cannot be read yet, so Resync does not work on it.', isError: true })
+      .toEqual({ draft: null, message: 'A hunt is running on this bot. Resync works when it waits for Resume or is stopped.', isError: true })
   })
 
   it.each([
