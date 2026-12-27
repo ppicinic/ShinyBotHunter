@@ -1,6 +1,6 @@
 # Spec: add Pickup items windows per game file
 
-Status: Built on `feature/pickup-windows-port` (epic #331, T1 to T4 merged); its QA has not run. It was first built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
+Status: Implemented on `feature/pickup-windows-port` (epic #331), QA passed on 2026-12-27; not yet on `main`. It was first built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
 Last updated: 2026-12-27
 Owner: Phil
 Related: [Pickup items dashboard](pickup-items-dashboard.md) (the windows this changes), [Livelier dashboard](dashboard-alive.md) (the saved dashboard config this reuses), [the dashboard guide page](../guide/03-dashboard.md), [feature workflow](feature-workflow.md)
@@ -91,13 +91,27 @@ They run in this order, one at a time: T2 and T3 share files, and any task that 
 - After a bot restart an open window keeps its old counts until the bot's next take on that game file, as before this feature. The guide says so.
 - Closing a window by hand (FR-6) was checked by reading only; no scenario or unit test covers it.
 
+## Evidence
+
+One run of each on `fb312fc4`, 2026-12-27, all passed. The run folders stay on the PC, uncommitted.
+
+| Scenario | Minutes | What it showed |
+|---|---|---|
+| `dashboard-alive` | 2.6 | Add, the empty window, a name in place of a missing picture, the Appearance row and its theme, back after both restarts, Remove |
+| `dashboard-themes` | 3.1 | the themes with the new field in the config |
+| `dashboard-recent-windows` | 2.1 | the Recent Encounters windows on the same tab still work |
+| `hgss-pickup-items-window` | 4.5 | five takes as five loaded pictures with a count of 1, then a sixth take pushed into the open window (Hyper Potion to 2) |
+| `rs-pickup` | 11.9 | 30 wins and 11 takes; a window added after them loaded five pictures whose counts equal the takes |
+
+No backend log held an error. This PC's `subscriptions.json` held the same subscriptions, count and windows after the runs as before, with an empty `pickupGameFiles` added; `appearance.json` was unchanged. Not run: the other scenarios `qa.ps1 select` names through shared files.
+
 ## Open questions
 
 None open. Settled at the go-ahead, which changed none of the draft's choices: a window closed by hand behaves as a counts window does (FR-6); Add lives on Dashboard Config only; the item names come off the tiles (tooltip, and printed when a picture is missing, FR-10).
 
 ## Changelog
 
-- 2026-12-27: T1 to T4 built and merged into the feature branch (#1391 to #1394); "What diverged" added. QA not run.
+- 2026-12-27: T1 to T4 built and merged into the feature branch (#1391 to #1394); "What diverged" added. QA run once on the tip, all five scenarios passed; "Evidence" added.
 - 2026-12-27: port to `main` after the refactor, split into T1 to T4 (owner: "split into tasks"). Saved in `subscriptions.json`, not Mongo; `rs-pickup` added to QA; the 2026-11-11 task table, divergences and evidence removed, since that code never reached `main`.
 - 2026-11-11: implemented; "What diverged" and "Evidence" added.
 - 2026-11-10: FR-10 and FR-11, the window shows only pictures and counts: "remove the bottom line that is total. i just want the item sprites with their counts as well".
