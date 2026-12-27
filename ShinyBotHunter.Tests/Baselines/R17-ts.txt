@@ -51,7 +51,7 @@ hgss-nav-heals.spec.ts 21
 hgss-nav-poison-walk.spec.ts 21
 hgss-nav-sign.spec.ts 30
 hgss-pickup-greyed.spec.ts 14
-hgss-pickup-items-window.spec.ts 38
+hgss-pickup-items-window.spec.ts 33
 hgss-pickup-take.spec.ts 25
 hgss-pickup.spec.ts 31
 hgss-plan-editor-tab.spec.ts 40
