@@ -1,12 +1,12 @@
 # Feature Workflow Spec
 
 Status: Draft
-Last updated: 2026-12-17
+Last updated: 2026-12-27
 Related: [Engineering principles](../engineering-principles.md), [AGENTS.md](../../AGENTS.md), [QA automation](qa-automation.md), [Decisions](../decisions/global.md), [`feature-workflow` skill](../../.claude/skills/feature-workflow/SKILL.md)
 
 ## Summary
 
-How a feature goes from idea to `main` using one orchestrator session (the owner's interactive Claude Code session) and a small set of subagents with fixed roles. The owner plans, decomposes, reviews plans, does the final review and owns the merge into `main`. Subagents plan a task, code it in a worktree, and review the PR. Each role has a prompt whose job is as much to prevent scope growth as to get work done. The orchestrator's steps are in the `feature-workflow` skill, and the prompts are in `.claude/agents/`.
+How a feature goes from idea to `main` using one orchestrator session (the owner's interactive Claude Code session) and a small set of subagents with fixed roles. The owner plans, decomposes, reviews plans, does the final review and decides the merge into `main`; the orchestrator runs it on their word. Subagents plan a task, code it in a worktree, and review the PR. Each role has a prompt whose job is as much to prevent scope growth as to get work done. The orchestrator's steps are in the `feature-workflow` skill, and the prompts are in `.claude/agents/`.
 
 ## Goals
 
@@ -41,7 +41,7 @@ flowchart TD
   F -- merge --> G["feature branch"]
   G --> H{"all tasks merged"}
   H --> Q["QA on the feature branch tip"]
-  Q --> M["Owner merges feature → main"]
+  Q --> M["Owner says yes,<br/>orchestrator merges feature → main"]
 ```
 
 ## Roles and responsibilities
@@ -78,3 +78,4 @@ Models are set in each agent's frontmatter (`.claude/agents/<name>.md`, `model:`
 - 2026-10-18: first draft.
 - 2026-12-16: the procedure, checklist and templates moved to the `feature-workflow` skill and the prompts were deleted in favour of `.claude/agents/`. One coder or build at a time; the reserved QA runner and the "fits in a day" rule are gone.
 - 2026-12-17: the `plan-reviewer` role, and when the orchestrator asks it for advice.
+- 2026-12-27: the `orchestrator` skill starts an orchestrator session: it loads the loop and the QA rules and says what needs the owner's word.

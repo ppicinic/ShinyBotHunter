@@ -9,7 +9,7 @@ These are the orchestrator's steps. Why the loop has this shape, its roles, its 
 
 ## 1. Plan the feature
 
-In `/deep-planning`. Output: a feature doc under `docs/specs/<feature>.md` (requirements, design, test cases, open questions resolved) and any decision records. The feature doc is the thing every later prompt points at.
+In `/deep-planning`, or without that command by its rule: write only under `docs/` until his go-ahead. Output: a feature doc under `docs/specs/<feature>.md` (requirements, design, test cases, open questions resolved) and any decision records. The feature doc is the thing every later prompt points at.
 
 ## 2. Open the epic and the branch
 
@@ -83,4 +83,4 @@ When every task has merged:
 1. Run QA on the feature branch tip with the `qa-run` skill.
 2. Set the feature doc's status to Implemented and note anything that diverged.
 3. Ask the owner before the feature goes to `main`. Silence is not a yes.
-4. Open the PR from `feature/<slug>` to `main`. The owner merges it.
+4. Open the PR from `feature/<slug>` to `main`, and merge it on the owner's word.

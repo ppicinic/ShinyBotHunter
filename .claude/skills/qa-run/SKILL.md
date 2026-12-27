@@ -5,7 +5,7 @@ description: Run ShinyBotHunter's emulator QA scenarios with Scripts/qa.ps1 (lis
 
 # Run the QA scenarios
 
-How `Scripts/qa.ps1` works, and its safety rules, are in `ShinyBotHunter.Qa/dashboard/README.md`. What each scenario checks is in `docs/specs/qa-automation.md`. Read both; neither is repeated here. This skill holds only what the README leaves to you.
+How `Scripts/qa.ps1` works, and its safety rules, are in `ShinyBotHunter.Qa/dashboard/README.md`. What each scenario checks is in `docs/specs/qa-automation.md`. Read the first, and search the second for the scenario's row: it is very long. Neither is repeated here. This skill holds only what the README leaves to you.
 
 ## When
 
