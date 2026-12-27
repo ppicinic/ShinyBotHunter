@@ -15,7 +15,8 @@ The steps are written out in the project's guide, `docs\guide\08-updating.md`. T
 ## Rules
 
 - **One go-ahead.** Parts 1 and 2 change nothing. At the end of part 2 the user sees what will happen and says yes once; then you carry on to the end without asking again, unless something is not as this skill says.
-- **The database is someone's real data, and it may be on another PC.** The go-ahead names its host and database. If the project's `AGENTS.md` calls that host production, say so there: a general "update it" is not a yes to migrating it.
+- **Migrate only on the PC that holds the database.** On any other PC this skill never runs `migrate.exe` or `dotnet ef database update`, whatever is pending. There it only reads the list of migrations, and stops if one is missing.
+- **The database is someone's real data.** The go-ahead names its host and database. If the project's `AGENTS.md` calls that host production, say so there: a general "update it" is not a yes to migrating it.
 - **No migration without a backup made in this run and checked** (part 4), and none while any bot on any PC still uses the database.
 - **Never go down.** If the PC is already on the target version or past it, say so and change no files. Part 5 can still be needed.
 - **Never repair a database by hand.** No `CREATE`, `ALTER`, `DROP`, `DELETE`, no edit of `__EFMigrationsHistory`, no restore. The migration command is the only thing here that changes the tables.
@@ -28,12 +29,14 @@ The steps are written out in the project's guide, `docs\guide\08-updating.md`. T
 
 Find these out yourself; ask only for what you cannot find.
 
+A database PC that runs no bot has nothing to find here. If a remote PC sent the user to it for a migration, it needs the target release's zip, unzipped, and a `secrets.json` whose connection string names `localhost`; ask before making either. Then do parts 2 to 5, with nothing to update but the database, and skip parts 6 and 7.
+
 | What | How |
 |---|---|
 | Installed how | A git clone: `build`. A folder with `backend\ShinyBotHunter.exe` and `backend\migrate.exe`: `release`. |
 | Version now | `build`: `git describe --tags`. `release`: the last row of the table in the unzipped folder's `docs\guide\09-versions.md`. |
 | Settings | `%APPDATA%\Microsoft\UserSecrets\90bed6b9-0481-4f35-8c92-163ea1cba3cf\secrets.json`, over `appsettings.json`. Take the BizHawk folder, and the host, port and database name in `ConnectionStrings:DefaultConnection` and `ApplicationSettings:MongoDbUrl` and `MongoDbDatabase`. |
-| Whose database | The hosts are `localhost` or this PC: its own. Anything else: shared, on another PC. Ask which other PCs run a bot on it. |
+| Whose database | The hosts are `localhost` or this PC: its own. Anything else: it is on another PC, the **database PC**, and this one is a **remote PC**. Either way, ask which other PCs run a bot on it. |
 | Dashboard folder | `release`: the installed folder that holds `Pokemon Dashboard.exe` and `resources\config.json`. |
 | Dolphin | Only if `DolphinBaseDirectory` is set and that folder exists. |
 
@@ -47,23 +50,23 @@ For `build`, stop if `git status --short` shows changed tracked files, or if the
 2. Read **every** row of `09-versions.md` after the version on this PC, up to the target, not only the last one. Collect what each asks the operator to do. For a `main` past its newest tag there is no row yet: read `git log --oneline <newest tag>..origin/main`, and look for changes under `ShinyBotHunter/Migrations`, `ShinyBotHunter/appsettings.json`, `Scripts`, `Dolphin/Config` and `ShinyBotHunter/Persistence/MongoDb`.
 3. Compare "Which versions does the bot use?" in the old and new `08-updating.md`. A raised version of a program (BizHawk, Dolphin, .NET) is part of the update.
 4. **Which migrations are missing?** Run the query of "Is your database behind?" (it only reads) and compare it with the migrations the target ships: `git ls-tree --name-only <target> ShinyBotHunter/Migrations/`, or the table "Which migrations ship with the bot?". Decide by this list, not by the version numbers: another PC may already have migrated a shared database.
-   - Names the target has and the database does not: **pending**. Read in the guide's table what each changes and what it needs.
+   - Names the target has and the database does not: **pending**. Read in the guide's table what each changes and what it needs. On a remote PC, stop here and change nothing: this skill has to run on the database PC first, with every bot stopped, and here after that.
    - Names the database has and the target does not: the database is ahead of the target. Stop.
    - No `__EFMigrationsHistory` table: the wrong database, or an empty one. Stop.
-5. With a migration pending, read the database's size (`SELECT pg_size_pretty(pg_database_size(current_database()));`) and the free disk on the PC that holds it. A migration that rewrites a table needs about the database's size free, and the backup needs room too.
+5. With a migration pending, read the database's size (`SELECT pg_size_pretty(pg_database_size(current_database()));`) and the free disk on this PC. A migration that rewrites a table needs about the database's size free, and the backup needs room too.
 
 Put each query in a file and run it with `psql -f`: PowerShell 5.1 drops the double quotes from `psql -c`, and the query then fails with a table that "does not exist".
 
-`psql` and `pg_dump` need the password. If the user agrees, read it from the settings into `$env:PGPASSWORD` inside the one command that needs it, without printing it; otherwise give them the command to run in their own terminal. `pg_dump` must be the server's major version or newer. They are often not on the PATH: look in `C:\Program Files\PostgreSQL\<version>\bin`. `mongodump` is a separate download, the MongoDB Database Tools, that PostgreSQL and MongoDB do not bring; if a backup is needed and it is missing, installing it goes into the go-ahead. If the PostgreSQL clients are not on this PC, the query and the backup are run on the database PC.
+`psql` and `pg_dump` need the password. If the user agrees, read it from the settings into `$env:PGPASSWORD` inside the one command that needs it, without printing it; otherwise give them the command to run in their own terminal. `pg_dump` must be the server's major version or newer. They are often not on the PATH: look in `C:\Program Files\PostgreSQL\<version>\bin`. `mongodump` is a separate download, the MongoDB Database Tools, that PostgreSQL and MongoDB do not bring; if a backup is needed and it is missing, installing it goes into the go-ahead. If a remote PC has no `psql`, ask the user to run the query on the database PC, or have them say that the database PC is already on the target version.
 
 Then show the user, briefly, and wait for a yes:
 
 - the version now and the target, and what the operator will notice;
-- the migrations that will run, in plain words, and on which host and database; or that none is needed;
+- the migrations that will run, in plain words, and on which database; or that none is needed;
 - where the backup goes and about how big it is;
 - what will be downloaded or installed (file, source, size), and anything else the rows ask for;
 - which PCs' bots must be stopped, and that every one of them needs this update before its bot starts again;
-- that the bot is started at the end, which writes to the named databases.
+- that the bot, if this PC runs one, is started at the end, which writes to the named databases.
 
 ## 3. Stop everything
 
@@ -85,7 +88,7 @@ SELECT client_addr, application_name, state, backend_start FROM pg_stat_activity
 - `release`: `backend\appsettings.json`, and the dashboard's `resources\config.json` and, if it is there, `resources\override-config.json`. The update replaces these files, and the user's sprite folder is set in one of the last two;
 - if BizHawk itself is updated: its `NDS\SaveRAM` and `GBA\SaveRAM` folders (those that exist), `config.ini` and, if it is there, `config_sound_on.ini`. The user's game saves are in there.
 
-**The databases**, with a migration pending, or when a row or a code change from part 2 says stored milestones or caught Pokémon change. Otherwise skip them and say so.
+**The databases**, on the database PC only, with a migration pending, or when a row or a code change from part 2 says stored milestones or caught Pokémon change. Otherwise skip them and say so.
 
 1. Follow "Back up your data" in `06-your-data.md`: `pg_dump -F c` and `mongodump`, with this PC's host and database names, into the same folder. Run them with no time limit, in the background if your shell has one.
 2. Check them. `pg_dump` ended with exit code 0, and `pg_restore --list <file>` lists `TABLE DATA` for `public encounters` and for `_timescaledb_internal` chunks, where the encounters really are. A warning about circular foreign keys in a TimescaleDB table such as `continuous_agg` is normal. `mongodump` printed a `done dumping` line for `PhaseInfos`, and for `CaughtPokemon` unless nothing was ever caught.
@@ -98,7 +101,7 @@ If a copy or a backup cannot be made, stop. Do not migrate without it.
    - `build`: `git checkout main` and `git merge --ff-only <the target commit>`, not `git pull`, which could bring a migration the user has not seen; or `git checkout <tag>` for a named version; then `dotnet build ShinyBotHunter\ShinyBotHunter.csproj -c Release`.
    - `release`: download the zip and the installer from the release, check their sizes against the release page, and unzip over the old folder.
 2. Read the host and database in the settings once more. They must be the ones the user agreed to.
-3. Only if migrations are pending, run them, once:
+3. Only if migrations are pending, and only on the database PC, run them, once:
    - `build`: `dotnet ef database update --project ShinyBotHunter` from the repository folder. Install or update the `dotnet-ef` tool first if it is missing or older than .NET 10.
    - `release`: `migrate.exe` from the new `backend` folder.
 
@@ -129,4 +132,4 @@ Do not start a hunt. That is the user's.
 
 ## Finish
 
-Report: the old and new version; which migrations ran, on which database, or that none was needed; where the backup is, and that it can go once a few hunts have run well; what was skipped and why. If the database is shared, name each other PC that still has to run this skill **before** its bot starts. If the run stopped early, say what is done and what is not.
+Report: the old and new version; which migrations ran, on which database, or that none was needed; where the backup is, and that it can go once a few hunts have run well; what was skipped and why. If other PCs use the database, name each one that still has to run this skill **before** its bot starts. If the run stopped early, say what is done and what is not.
