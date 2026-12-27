@@ -46,6 +46,10 @@ export function getDashboardState(apiUrl: string): Promise<Response> {
   return request('GET', `${apiUrl}/api/bot/getDashboardState`)
 }
 
+export function getPickupItems(apiUrl: string): Promise<Response> {
+  return request('GET', `${apiUrl}/api/bot/getPickupItems`)
+}
+
 export function getBotActions(apiUrl: string, pos: number): Promise<Response> {
   return request('GET', `${apiUrl}/api/bot/getBotActions/${pos}`)
 }

@@ -29,6 +29,7 @@ const emptyDashboardConfig: DashboardConfig = {
   gamePhases: [],
   recentEncounterCount: 0,
   recentWindows: [],
+  pickupGameFiles: [],
   appearance: null,
 }
 

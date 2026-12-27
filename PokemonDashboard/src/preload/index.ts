@@ -28,8 +28,6 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.apiRequest, method, url, body),
   setPickupWindows: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.setPickupWindows, on),
   getPickupWindows: (): Promise<boolean> => ipcRenderer.invoke(IPC.getPickupWindows),
-  getPickupItems: (gameFileName: string): Promise<PickupTally | null> =>
-    ipcRenderer.invoke(IPC.getPickupItems, gameFileName),
   onWindowBoundsChanged: on<WindowInfo[]>(IPC.windowBoundsChanged),
   onSignalRConnectionState: on<ConnectionState>(IPC.signalRConnectionState),
   onDashboardConfig: on<SharedDashboardConfig>(IPC.signalRDashboardConfig),

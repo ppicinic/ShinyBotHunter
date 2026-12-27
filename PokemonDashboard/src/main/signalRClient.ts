@@ -15,6 +15,7 @@ const emptyDashboardConfig: SharedDashboardConfig = {
   gamePhases: [],
   recentEncounterCount: 0,
   recentWindows: [],
+  pickupGameFiles: [],
   appearance: null
 }
 
@@ -93,6 +94,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
       gamePhases: Array<{ game: string; phase: string; gameFileName?: string | null; followsHunt?: boolean }>
       recentEncounterCount: number
       recentWindows: RecentWindowSetting[]
+      pickupGameFiles: string[]
       appearance: Appearance
     }) => {
       const config: SharedDashboardConfig = {
@@ -104,6 +106,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
         })),
         recentEncounterCount: rawConfig.recentEncounterCount ?? 0,
         recentWindows: rawConfig.recentWindows,
+        pickupGameFiles: rawConfig.pickupGameFiles,
         appearance: rawConfig.appearance
       }
       lastDashboardConfig = config

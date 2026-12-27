@@ -6,7 +6,6 @@ import { flushLayout, loadLayout } from './layoutStore'
 import { getSnapshot, startSignalR, stopSignalR } from './signalRClient'
 import {
   bootstrapWindows,
-  getPickupTally,
   getPickupWindowsOn,
   listWindows,
   setPickupWindowsOn,
@@ -125,11 +124,6 @@ void app.whenReady().then(() => {
   })
 
   ipcMain.handle(IPC.getPickupWindows, () => getPickupWindowsOn())
-
-  ipcMain.handle(IPC.getPickupItems, (_event, gameFileName: unknown) => {
-    if (typeof gameFileName !== 'string') throw new Error('Game file name must be a string')
-    return getPickupTally(gameFileName)
-  })
 
   startSignalR(config.backendUrl)
   bootstrapWindows(config)
