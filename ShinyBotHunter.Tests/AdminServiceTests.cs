@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
+using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence;
@@ -627,6 +630,62 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task AddingAGameFileTheBotDoesNotKnowIsA400()
+        {
+            List<DashboardConfig> pushes = [];
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminController controller = Controller(Service(pushes, subscriptionSaves, []), Roms(""));
+
+            IActionResult result = await controller.AddPickupGameFile("HG-Gone");
+
+            var refused = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Equal("The bot does not know the game file 'HG-Gone'.", refused.Value);
+            Assert.Empty(pushes);
+            Assert.Empty(subscriptionSaves);
+        }
+
+        [Fact]
+        public async Task AddingAGameFileSavesTheRomsOwnHandle()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                byte[] rom = new byte[0x200];
+                "AXVE"u8.CopyTo(rom.AsSpan(0xAC));
+                rom[0xB2] = 0x96;
+                File.WriteAllBytes(Path.Combine(folder, "HG-Test.gba"), rom);
+                RomInfoService roms = Roms(folder);
+                await roms.InitAsync();
+                List<DashboardConfig> subscriptionSaves = [];
+                AdminController controller = Controller(Service([], subscriptionSaves, []), roms);
+
+                IActionResult result = await controller.AddPickupGameFile("hg-test");
+
+                Assert.IsType<OkResult>(result);
+                Assert.Equal(["HG-Test"], Assert.Single(subscriptionSaves).PickupGameFiles);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task RemovingAGameFileWhoseRomIsGoneWorks()
+        {
+            List<DashboardConfig> subscriptionSaves = [];
+            AdminService service = Service([], subscriptionSaves, [], subscriptions: new DashboardConfig([]) { PickupGameFiles = ["HG-Gone"] });
+            await service.InitAsync();
+            AdminController controller = Controller(service, Roms(""));
+
+            IActionResult result = await controller.RemovePickupGameFile("HG-Gone");
+
+            Assert.IsType<OkResult>(result);
+            Assert.Empty(Assert.Single(subscriptionSaves).PickupGameFiles);
+        }
+
+        [Fact]
         public async Task ConnectPushDoesNotSave()
         {
             List<DashboardConfig> pushes = [];
@@ -947,6 +1006,12 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([johto], Assert.Single(subscriptionSaves).GamePhases);
             AssertSameAppearance(old, Assert.Single(appearanceSaves));
         }
+
+        private static AdminController Controller(AdminService service, RomInfoService roms)
+            => new(service, null!, roms, Options.Create(new ApplicationSettings()));
+
+        private static RomInfoService Roms(string folder)
+            => new(Options.Create(new ApplicationSettings { ROMBaseDirectory = folder }), NullLogger<RomInfoService>.Instance);
 
         private static AdminService Service(
             List<DashboardConfig> pushes,

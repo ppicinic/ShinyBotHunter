@@ -57,6 +57,26 @@ namespace ShinyBotHunter.Controllers
             return refused == null ? Ok() : BadRequest(refused);
         }
 
+        [HttpPost("admin/pickupGameFiles/add")]
+        public async Task<IActionResult> AddPickupGameFile([FromBody] string gameFileName)
+        {
+            RomInfo? rom = romInfoService.GetByHandle(gameFileName);
+            if (rom == null)
+            {
+                return BadRequest($"The bot does not know the game file '{gameFileName}'.");
+            }
+            await adminService.AddPickupGameFileAsync(rom.Handle);
+            return Ok();
+        }
+
+        // No ROM check, so a game file whose ROM has left the folder can still be removed.
+        [HttpPost("admin/pickupGameFiles/remove")]
+        public async Task<IActionResult> RemovePickupGameFile([FromBody] string gameFileName)
+        {
+            await adminService.RemovePickupGameFileAsync(gameFileName);
+            return Ok();
+        }
+
         [HttpPost("admin/appearance")]
         public async Task<IActionResult> SetAppearance([FromBody] Appearance appearance)
         {
