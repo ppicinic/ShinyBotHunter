@@ -3,9 +3,10 @@
 // the wait; the Items and Poké Balls pockets; the check of one visit's presses and of every decision window (NFR-1,
 // NFR-2); and the Pickup items window. The memory port is touched only with the bot idle (before Run, between the
 // Cancels, at Complete) or Waiting, one awaited request at a time, each logged.
+import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { backendLog, readMemory, rest, shotAll, sleep, step, waitForLine } from './driver'
+import { backendLog, dropStaged, readMemory, recordStaged, rest, shotAll, sleep, step, SUBSCRIPTIONS, waitForLine } from './driver'
 import { BALL_SLOT, OVER, PHASE, POS, PRISTINE, snapshotField, startWild, type Save } from './rs-wild'
 import {
   failOnStops, MUDKIP, PP, readParty, refusal, STATE, trainingRun, writeLogged, writeSlot, type Mon, type Run, type TrainingResult
@@ -381,12 +382,14 @@ export function checkTrip(line: string, takeCount: number, name: string): { fram
   return { frames, ms }
 }
 
+/** The saved Pickup game files; no file, or one from before the list, is an empty list. */
+export const savedPickupFiles = (): string[] =>
+  fs.existsSync(SUBSCRIPTIONS) ? (JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) as { pickupGameFiles?: string[] }).pickupGameFiles ?? [] : []
+
 /**
- * "The Pickup items window shows each taken item with its name and sprite", with the bot idle and `taken` every take line
- * of the run: the switch on Dashboard Config off, then clicked on; one window titled for `rom` with the header
- * `[rom, Route 101]`; GET getPickupItems for `rom` with the Gen 4 id (FR-13's table), name and count of every take and
- * their total; the window's cells and Total equal to it, every sprite loaded, more than one cell on the first row when
- * there are several; then the switch clicked off and the window closed. The admin page's context holds every window.
+ * With the bot idle and `taken` every take line of the run: Add for `rom` on Dashboard Config, the window's own load
+ * against GET getPickupItems and the takes, then Remove. The staged line drops on the remove's 200, as the bot has saved
+ * the list by then; the caller compares the list once the backend has exited.
  */
 export async function checkItemsWindow(admin: Page, rom: string, taken: Take[]): Promise<void> {
   expect(taken.length, '"the Pickup items window shows each taken item": no take line in the run').toBeGreaterThan(0)
@@ -397,62 +400,70 @@ export async function checkItemsWindow(admin: Page, rom: string, taken: Take[]):
     expected[id] = [t.name, (expected[id]?.[1] ?? 0) + 1]
   }
   const title = `Pokemon Dashboard — Pickup: ${rom}`
-  // The open Pickup windows; a closing page can throw on title(), so closed ones are skipped.
-  const pickupWindows = async (): Promise<{ page: Page; title: string }[]> => {
-    const found: { page: Page; title: string }[] = []
+  // The open windows of `rom` (the owner's may be open too); a closing page can throw on title(), so closed ones are skipped.
+  const pickupWindows = async (): Promise<Page[]> => {
+    const found: Page[] = []
     for (const page of admin.context().pages()) {
-      if (page.isClosed()) continue
-      const t = await page.title()
-      if (t.startsWith('Pokemon Dashboard — Pickup:')) found.push({ page, title: t })
+      if (!page.isClosed() && (await page.title()) === title) found.push(page)
     }
     return found
   }
-  const pickupTitles = async (): Promise<string[]> => (await pickupWindows()).map((w) => w.title)
+  const windowCount = async (): Promise<number> => (await pickupWindows()).length
 
   await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
-  const toggle = admin.getByLabel('Pickup items windows', { exact: true })
-  await expect(toggle, 'the Pickup items windows switch is on before the check; turn it off (qa-automation.md, preconditions)').not.toBeChecked()
-  expect(await pickupTitles(), 'a Pickup window before the switch').toEqual([])
-  // click, not check(): the box is controlled and ticks once main has made its GET and opened the windows.
-  await toggle.click()
-  await expect(toggle).toBeChecked({ timeout: 30_000 })
-  await expect.poll(pickupTitles, { timeout: 30_000, message: `no window titled "${title}"` }).toEqual([title])
-  const window = (await pickupWindows())[0].page
+  const section = admin.getByRole('heading', { name: 'Pickup Items Windows' }).locator('..')
+  const entry = section.locator('li').filter({ has: admin.getByText(rom, { exact: true }) })
+  expect(await windowCount(), `a window titled "${title}" before Add`).toBe(0)
+  const staged = ['named', 'subscriptions.json', `${SUBSCRIPTIONS}: ${rom} added to pickupGameFiles; remove it in Admin, Dashboard Config, Pickup Items Windows`]
+  recordStaged(...staged)
+  try {
+    await section.getByLabel('Pickup game file', { exact: true }).selectOption(rom)
+    await section.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(entry).toBeVisible({ timeout: 30_000 })
+    await expect.poll(windowCount, { timeout: 30_000, message: `windows titled "${title}"` }).toBe(1)
+    const window = (await pickupWindows())[0]
 
-  const res = await rest('GET', 'bot/getPickupItems')
-  expect(res.status, `GET getPickupItems returned ${res.status}`).toBe(200)
-  const tallies = res.json as { gameFileName: string; milestone: string; total: number; items: { id: number; name: string; count: number }[] }[]
-  step(`GET getPickupItems: ${JSON.stringify(tallies)}`)
-  const tally = tallies.find((t) => t.gameFileName === rom)
-  expect(tally && [tally.milestone, tally.total], `GET getPickupItems for ${rom}: the milestone and the total`).toEqual([PHASE, taken.length])
-  expect(Object.fromEntries(tally!.items.map((i) => [i.id, [i.name, i.count]])), 'GET getPickupItems: Gen 4 id to name and count against the take lines')
-    .toEqual(expected)
+    const res = await rest('GET', 'bot/getPickupItems')
+    expect(res.status, `GET getPickupItems returned ${res.status}`).toBe(200)
+    const tallies = res.json as { gameFileName: string; milestone: string; items: { id: number; name: string; count: number }[] }[]
+    step(`GET getPickupItems: ${JSON.stringify(tallies)}`)
+    const tally = tallies.find((t) => t.gameFileName === rom)
+    expect(tally?.milestone, `GET getPickupItems for ${rom}: the milestone`).toBe(PHASE)
+    expect(Object.fromEntries(tally!.items.map((i) => [i.id, [i.name, i.count]])), 'GET getPickupItems: Gen 4 id to name and count against the take lines')
+      .toEqual(expected)
 
-  const rows = [...tally!.items.map((i) => [i.name, String(i.count)]), ['Total', String(tally!.total)]]
-  await expect.poll(() => window.locator('.card-header > div > span').allTextContents(), { timeout: 10_000 }).toEqual([rom, PHASE])
-  await expect.poll(async () => [
-    ...(await window.getByTestId('pickup-item').evaluateAll((cells) => cells.map((c) =>
-      ['pickup-item-name', 'pickup-item-count'].map((id) => (c.querySelector(`[data-testid=${id}]`)?.textContent ?? '').trim())))),
-    ...(await window.getByTestId('pickup-total').evaluateAll((t) => t.map((e) => Array.from(e.children).map((c) => (c.textContent ?? '').trim()))))
-  ], { timeout: 10_000, message: 'the window\'s cells and Total against the GET' }).toEqual(rows)
-  // A missing Items/<gen 4 id>.png under spritesRootPath leaves the image with naturalWidth 0.
-  await expect.poll(() => window.locator('[data-testid=pickup-item] img').evaluateAll((imgs) =>
-    imgs.map((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)),
-  { timeout: 10_000, message: `the item sprites did not all load: Items/<gen 4 id>.png for ${tally!.items.map((i) => i.id).join(', ')}` })
-    .toEqual(tally!.items.map(() => true))
-  if (tally!.items.length > 1) {
-    const onFirstRow = await window.getByTestId('pickup-item').evaluateAll((cells) => {
-      const top = cells[0].getBoundingClientRect().top
-      return cells.filter((c) => c.getBoundingClientRect().top === top).length
-    })
-    expect(onFirstRow, 'the cells on the grid\'s first row').toBeGreaterThan(1)
+    await expect.poll(() => window.locator('.card-header > div > span').allTextContents(), { timeout: 10_000 }).toEqual([rom, PHASE])
+    // [tooltip, whole text] per tile: a printed name fails against the count alone.
+    await expect.poll(() => window.getByTestId('pickup-item').evaluateAll((tiles) => tiles.map((t) => [t.getAttribute('title') ?? '', (t.textContent ?? '').trim()])),
+      { timeout: 10_000, message: 'the window\'s tiles against the GET' }).toEqual(tally!.items.map((i) => [i.name, String(i.count)]))
+    await expect(window.getByText('Total')).toHaveCount(0)
+    // A missing Items/<gen 4 id>.png under spritesRootPath leaves the image with naturalWidth 0.
+    await expect.poll(() => window.locator('[data-testid=pickup-item] img').evaluateAll((imgs) =>
+      imgs.map((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)),
+    { timeout: 10_000, message: `the item sprites did not all load: Items/<gen 4 id>.png for ${tally!.items.map((i) => i.id).join(', ')}` })
+      .toEqual(tally!.items.map(() => true))
+    if (tally!.items.length > 1) {
+      const onFirstRow = await window.getByTestId('pickup-item').evaluateAll((cells) => {
+        const top = cells[0].getBoundingClientRect().top
+        return cells.filter((c) => c.getBoundingClientRect().top === top).length
+      })
+      expect(onFirstRow, 'the cells on the grid\'s first row').toBeGreaterThan(1)
+    }
+    await shotAll('03-items-window', { admin, pickup: window })
+
+    const closed = window.waitForEvent('close', { timeout: 30_000 })
+    await entry.getByRole('button', { name: 'Remove', exact: true }).click()
+    await closed
+    await expect(entry).toHaveCount(0, { timeout: 30_000 })
+    await expect.poll(windowCount, { timeout: 10_000 }).toBe(0)
+    step('the Pickup items window checked and closed')
+  } finally {
+    try {
+      const { status } = await rest('POST', 'admin/pickupGameFiles/remove', rom)
+      if (status === 200) dropStaged(...staged)
+      else step(`${rom} not removed from pickupGameFiles: status ${status}; its line stays in qa-staged.txt`)
+    } catch (err) {
+      step(`${rom} not removed from pickupGameFiles: ${err}; its line stays in qa-staged.txt`)
+    }
   }
-  await shotAll('03-items-window', { admin, pickup: window })
-
-  const closed = window.waitForEvent('close', { timeout: 30_000 })
-  await toggle.click()
-  await expect(toggle).not.toBeChecked({ timeout: 30_000 })
-  await closed
-  await expect.poll(pickupTitles, { timeout: 10_000 }).toEqual([])
-  step('the Pickup items window checked and closed')
 }
