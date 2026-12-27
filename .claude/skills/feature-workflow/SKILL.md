@@ -83,4 +83,4 @@ When every task has merged:
 1. Run QA on the feature branch tip with the `qa-run` skill.
 2. Set the feature doc's status to Implemented and note anything that diverged.
 3. Ask the owner before the feature goes to `main`. Silence is not a yes.
-4. Open the PR from `feature/<slug>` to `main`. The owner merges it.
+4. Open the PR from `feature/<slug>` to `main`, and merge it on the owner's word.
