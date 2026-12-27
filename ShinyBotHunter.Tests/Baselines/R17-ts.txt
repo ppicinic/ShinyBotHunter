@@ -141,4 +141,4 @@ theme.test.ts 4
 theme.ts 28
 useMilestoneAnchor.ts 9
 windowContracts.ts 10
-windowManager.ts 8
+windowManager.ts 6

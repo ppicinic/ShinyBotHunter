@@ -9,7 +9,7 @@ import {
   type SharedDashboardConfig,
   type SignalRSnapshot
 } from '../shared/windowContracts'
-import { broadcast, receivePickupTally, syncPhaseWindows, syncRecentWindows } from './windowManager'
+import { broadcast, syncPhaseWindows, syncPickupWindows, syncRecentWindows } from './windowManager'
 
 const emptyDashboardConfig: SharedDashboardConfig = {
   gamePhases: [],
@@ -118,6 +118,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
       broadcast(IPC.signalRDashboardConfig, config)
       syncPhaseWindows(config.gamePhases)
       syncRecentWindows(config.recentWindows)
+      syncPickupWindows(config.pickupGameFiles)
     }
   )
 
@@ -126,7 +127,7 @@ function buildConnection(backendUrl: string): signalR.HubConnection {
   })
 
   hub.on('ReceivePickupItems', (tally: PickupTally) => {
-    receivePickupTally(tally)
+    broadcast(IPC.pickupItems, tally)
   })
 
   hub.onreconnecting(() => {
