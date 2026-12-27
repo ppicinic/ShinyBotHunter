@@ -34,6 +34,14 @@ export function updateRecentEncounterWindows(apiUrl: string, windows: RecentWind
   return request('POST', `${apiUrl}/api/updateRecentEncounterWindows`, windows)
 }
 
+export function addPickupGameFile(apiUrl: string, gameFileName: string): Promise<Response> {
+  return request('POST', `${apiUrl}/api/admin/pickupGameFiles/add`, gameFileName)
+}
+
+export function removePickupGameFile(apiUrl: string, gameFileName: string): Promise<Response> {
+  return request('POST', `${apiUrl}/api/admin/pickupGameFiles/remove`, gameFileName)
+}
+
 export function setAppearance(apiUrl: string, appearance: Appearance): Promise<Response> {
   return request('POST', `${apiUrl}/api/admin/appearance`, appearance)
 }

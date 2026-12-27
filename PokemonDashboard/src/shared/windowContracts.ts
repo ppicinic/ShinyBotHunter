@@ -94,8 +94,6 @@ export const IPC = {
   signalREncounters: 'signalr-encounters',
   signalRDashboardState: 'signalr-dashboard-state',
   apiRequest: 'api-request',
-  setPickupWindows: 'set-pickup-windows',
-  getPickupWindows: 'get-pickup-windows',
   pickupItems: 'pickup-items'
 } as const
 

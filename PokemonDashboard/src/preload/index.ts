@@ -26,8 +26,6 @@ contextBridge.exposeInMainWorld('api', {
   getSignalRState: (): Promise<SignalRSnapshot> => ipcRenderer.invoke(IPC.getSignalRState),
   request: (method: string, url: string, body?: string): Promise<{ status: number; body: string }> =>
     ipcRenderer.invoke(IPC.apiRequest, method, url, body),
-  setPickupWindows: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.setPickupWindows, on),
-  getPickupWindows: (): Promise<boolean> => ipcRenderer.invoke(IPC.getPickupWindows),
   onWindowBoundsChanged: on<WindowInfo[]>(IPC.windowBoundsChanged),
   onSignalRConnectionState: on<ConnectionState>(IPC.signalRConnectionState),
   onDashboardConfig: on<SharedDashboardConfig>(IPC.signalRDashboardConfig),

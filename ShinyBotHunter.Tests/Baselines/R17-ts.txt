@@ -3,7 +3,7 @@ AdminCard.tsx 5
 AppContext.tsx 29
 AppearanceSection.tsx 6
 BotControlTab.tsx 31
-DashboardConfigTab.tsx 14
+DashboardConfigTab.tsx 13
 DevModeTab.tsx 4
 EmulatorCard.tsx 5
 LocationPanel.tsx 10
@@ -141,4 +141,4 @@ theme.test.ts 4
 theme.ts 28
 useMilestoneAnchor.ts 9
 windowContracts.ts 10
-windowManager.ts 8
+windowManager.ts 6
