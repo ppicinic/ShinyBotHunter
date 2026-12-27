@@ -107,8 +107,8 @@ rs-pickup-heal.spec.ts 18
 rs-pickup-lead-item.spec.ts 8
 rs-pickup-ruby.spec.ts 10
 rs-pickup-take.spec.ts 9
-rs-pickup.spec.ts 16
-rs-pickup.ts 91
+rs-pickup.spec.ts 15
+rs-pickup.ts 90
 rs-rates-repel.spec.ts 21
 rs-starter.spec.ts 7
 rs-train-codec.spec.ts 5
