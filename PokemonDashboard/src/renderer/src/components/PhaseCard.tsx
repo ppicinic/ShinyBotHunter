@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, SubscriptionState } from '../types/api'
+import type { GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, RowCount, SubscriptionState } from '../types/api'
 import { useAppContext } from '../context/AppContext'
 import * as api from '../services/apiClient'
+import { genderSign, rowKey } from './admin/milestoneSaveRules'
 import { PokemonSprite } from './PokemonSprite'
 import { WindowCloseButton } from './WindowChrome'
 
@@ -23,7 +24,6 @@ interface CardRow {
   sprite: string
   genderSymbol: string
   amount: number
-  caught: number
   encountersHere: number
   encountersOnFile: number
   missed: number
@@ -43,39 +43,33 @@ export function phaseCardRows(
     if (pkmn.hidden) return []
     const at = location?.rows[i]
     if (at && (at.hiddenNow || at.share === 0)) return []
-    // A row that pins a form counts only that form (male and female, or Unown's 28,
-    // stay separate); a row that accepts any form counts the whole species. Must match
-    // CacheLoadRequest.SpeciesKey on the server, which decides what got cached.
-    const countKey = pkmn.requireSpecificForm ? pkmn.formCode : `#${pkmn.speciesId}`
+    const countKey = rowKey(pkmn)
     const phaseCounts = phaseData?.pokemonEncounters?.[countKey]
     const totalCounts = scopedData?.pokemonEncounters?.[countKey]
     const shiniesCaught = totalCounts?.shiniesCaught ?? 0
     const shiniesEncountered = totalCounts?.shinyEncounters ?? 0
     // Missed = shiny encounters not caught, less one still waiting for its catch check
     const shiniesMissed = Math.max(0, shiniesEncountered - shiniesCaught - (phaseData?.waitingKeys?.includes(countKey) ? 1 : 0))
-    // Only shown when the row actually pins a form -- otherwise it accepts either
-    // gender and marking it would be a lie. Within a pinned row, ";f" is the only thing
-    // ever encoded, so a plain code means male when the species has a female form.
-    const genderSymbol = !pkmn.requireSpecificForm
-      ? ''
-      : pkmn.formCode.endsWith(';f')
-        ? '♀'
-        : pkmn.hasFemaleForm
-          ? '♂'
-          : ''
     return [{
       key: countKey,
       name: rowNames[i],
       sprite: pkmn.formCode,
-      genderSymbol,
+      genderSymbol: genderSign(pkmn),
       amount: pkmn.amount,
-      caught: shiniesCaught,
       encountersHere: phaseCounts?.encounters ?? 0,
       encountersOnFile: totalCounts?.encounters ?? 0,
       missed: shiniesMissed,
       share: at?.share ?? null
     }]
   })
+}
+
+function splitText({ caught, fromLater, fromEarlier }: RowCount): string | undefined {
+  if (fromLater === 0 && fromEarlier === 0) return undefined
+  const parts = [`${caught} caught`]
+  if (fromLater > 0) parts.push(`${fromLater} from later evolutions`)
+  if (fromEarlier > 0) parts.push(`${fromEarlier} from earlier evolutions`)
+  return parts.join(' · ')
 }
 
 interface PhaseCardProps {
@@ -85,7 +79,7 @@ interface PhaseCardProps {
 
 export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.Element {
   const { config, connectionState } = useAppContext()
-  const { game, phase, gameName, encounterData, phaseInfo, rowNames, location, notFound } = subscription
+  const { game, phase, gameName, encounterData, rowCounts, phaseInfo, rowNames, location, notFound } = subscription
 
   // When gameName is set, use the game-file-specific response; otherwise use the game-level response
   const scopedData: GameEncounterResponseBase | null | undefined = gameName
@@ -195,15 +189,17 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
                 <th className="text-center text-xs text-slate-400 font-medium pb-1 pr-3">Name</th>
                 <th className="text-center text-xs text-slate-400 font-medium pb-1 pr-3">Milestone Encounters</th>
                 <th className="text-center text-xs text-slate-400 font-medium pb-1 pr-3">Game Encounters</th>
-                <th className="text-center text-xs text-slate-400 font-medium pb-1">Shinies Caught</th>
+                <th className="text-center text-xs text-slate-400 font-medium pb-1">Progress</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ key, name, sprite, genderSymbol, amount: amountRequired, caught: shiniesCaught, encountersHere, encountersOnFile, missed: shiniesMissed, share }) => {
+              {rows.map(({ key, name, sprite, genderSymbol, amount: amountRequired, encountersHere, encountersOnFile, missed: shiniesMissed, share }) => {
+                const sent = rowCounts[key] ?? { count: 0, caught: 0, fromLater: 0, fromEarlier: 0 }
+                const split = splitText(sent)
                 // Amount 0 means "track this pokemon's encounters but don't require it". Without the
                 // guard, 0 >= 0 marks the row complete and shows a meaningless "0/0".
                 const isTrackedOnly = amountRequired === 0
-                const isComplete = !isTrackedOnly && shiniesCaught >= amountRequired
+                const isComplete = !isTrackedOnly && sent.count >= amountRequired
 
                 return (
                   <tr
@@ -241,15 +237,17 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
                       {encountersOnFile.toLocaleString()}
                     </td>
 
-                    {/* Shinies caught / needed */}
+                    {/* Progress: count / amount */}
                     <td className={`py-0 text-center font-medium text-sm ${isComplete ? 'text-green-400' : 'text-white'}`}>
                       {isTrackedOnly ? (
                         <div>
-                          {shiniesCaught}
+                          {sent.count}
                           <span className="ml-1 text-xs text-slate-500 font-normal">tracked</span>
                         </div>
                       ) : (
-                        <div>{shiniesCaught}/{amountRequired}</div>
+                        <div>
+                          <span title={split} className={split && 'border-b border-dotted border-slate-500'}>{sent.count}/{amountRequired}</span>
+                        </div>
                       )}
                       {shiniesMissed > 0 && (
                         <div className="text-xs text-red-400 font-normal">({shiniesMissed} missed)</div>

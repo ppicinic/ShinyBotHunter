@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { BotDashboardState, PhaseInfo, StaticLocation, TreeOption } from '../../types/api'
+import type { BotDashboardState, CoverCap, PhaseInfo, PhasePokemonInfo, RowDefault, StaticLocation, TreeOption } from '../../types/api'
 import { anchorLines, staticAnchorLine, staticEncounterLine, treeLine, treeRow } from './MilestoneAnchorSection'
 import { sameMilestone } from './MilestoneEditorTab'
 import { toggleFile } from './MilestoneGameFilesSection'
-import { markerLabels } from './MilestonePokemonSection'
+import { coveredByText, markerLabels, spareText } from './MilestonePokemonSection'
 import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
 import { anchorRequest, botsOf } from './useMilestoneAnchor'
 
@@ -54,6 +54,118 @@ describe('markerLabels', () => {
 
   it('gives nothing for a row outside the slots', () => {
     expect(markerLabels([], true)).toEqual([])
+  })
+})
+
+describe('the Covered by cell', () => {
+  const defaults: Record<string, RowDefault> = {
+    '#13': { name: 'Weedle', amount: 3, coveredBy: [{ speciesId: 14, upTo: 2 }] },
+    '#14': { name: 'Kakuna', amount: 2, coveredBy: [{ speciesId: 15, upTo: 1 }], spareFrom: '#13', spareGender: null },
+    '#15': { name: 'Beedrill', amount: 1, coveredBy: [], spareFrom: '#14' },
+    '#17': { name: 'Pidgeotto', amount: 2, coveredBy: [{ speciesId: 18, upTo: 1 }], spareFrom: '#16' },
+    '#18': { name: 'Pidgeot', amount: 1, coveredBy: [], spareFrom: '#17' },
+    '#42': { name: 'Golbat', amount: 2, coveredBy: [{ speciesId: 169, upTo: 1 }] },
+    '#169': { name: 'Crobat', amount: 1, coveredBy: [] },
+    zubat: { name: 'Zubat', amount: 2, coveredBy: [{ speciesId: 42, upTo: 1 }] },
+    golbat: { name: 'Golbat', amount: 1, coveredBy: [{ speciesId: 169, upTo: 0 }] },
+    '#265': { name: 'Wurmple', amount: 5, coveredBy: [{ speciesId: 266, upTo: 2 }, { speciesId: 268, upTo: 2 }] },
+    '#266': { name: 'Silcoon', amount: 2, coveredBy: [] },
+    '#268': { name: 'Cascoon', amount: 2, coveredBy: [] },
+    '#290': { name: 'Nincada', amount: 2, coveredBy: [{ speciesId: 291, upTo: 1 }, { speciesId: 292, upTo: 0 }] },
+    '#291': { name: 'Ninjask', amount: 1, coveredBy: [] },
+    '#292': { name: 'Shedinja', amount: 1, coveredBy: [], spareFrom: '#290' },
+    '#281': { name: 'Kirlia', amount: 3, coveredBy: [{ speciesId: 282, upTo: 1 }, { speciesId: 475, upTo: 1 }] },
+    '#282': { name: 'Gardevoir', amount: 1, coveredBy: [], spareFrom: '#281' },
+    '#475': { name: 'Gallade', amount: 1, coveredBy: [], spareFrom: '#281', spareGender: 1 },
+    '#361': { name: 'Snorunt', amount: 3, coveredBy: [{ speciesId: 362, upTo: 1 }, { speciesId: 478, upTo: 1 }] },
+    '#478': { name: 'Froslass', amount: 1, coveredBy: [], spareFrom: '#361', spareGender: 2 },
+    '#172;m': { name: 'Pichu', amount: 3, coveredBy: [{ speciesId: 25, upTo: 2 }] },
+    pikachu: { name: 'Pikachu', amount: 2, coveredBy: [{ speciesId: 26, upTo: 1 }], spareFrom: '#172;m' }
+  }
+  const row = (speciesId: number, amount: number, formCode?: string, coveredBy?: CoverCap[]): PhasePokemonInfo => ({
+    name: '', speciesId, amount, formCode: formCode ?? '', requireSpecificForm: formCode !== undefined, hasFemaleForm: false, hidden: false, coveredBy
+  })
+
+  it('one evolution', () => {
+    expect(coveredByText(row(13, 3), defaults)).toBe('Kakuna, up to 2')
+  })
+
+  it('two branches', () => {
+    expect(coveredByText(row(265, 5), defaults)).toBe('Silcoon, up to 2; Cascoon, up to 2')
+  })
+
+  it('a cap of 0 is not shown', () => {
+    expect(coveredByText(row(290, 2), defaults)).toBe('Ninjask, up to 1')
+  })
+
+  it("a male row has that gender's own", () => {
+    expect(coveredByText(row(41, 2, 'zubat'), defaults)).toBe('Golbat, up to 1')
+    expect(coveredByText(row(42, 1, 'golbat'), defaults)).toBe('')
+  })
+
+  it('no evolution', () => {
+    expect(coveredByText(row(15, 1), defaults)).toBe('')
+  })
+
+  it('a row at amount 0 names what it passes along', () => {
+    expect(coveredByText(row(17, 0), defaults)).toBe('Pidgeot, up to 1')
+    expect(coveredByText(row(17, 0, undefined, []), defaults)).toBe('')
+    expect(coveredByText(row(17, 0, undefined, [{ speciesId: 18, upTo: 0 }]), defaults)).toBe('')
+  })
+
+  it('an amount under the cap', () => {
+    expect(coveredByText(row(13, 1), defaults)).toBe('Kakuna, up to 1')
+  })
+
+  it('a row added by hand, before Save gives it its species', () => {
+    expect(coveredByText({ ...row(0, 3), name: 'Weedle' }, defaults)).toBe('')
+  })
+
+  it('a stored list, and an empty one', () => {
+    expect(coveredByText(row(13, 3, undefined, [{ speciesId: 14, upTo: 1 }]), defaults)).toBe('Kakuna, up to 1')
+    expect(coveredByText(row(13, 3, undefined, []), defaults)).toBe('')
+  })
+
+  it('nothing loaded', () => {
+    expect(coveredByText(row(13, 3), {})).toBe('')
+    expect(spareText(row(14, 2), [], {})).toBe('')
+  })
+
+  it('a spare of the species before it, at any amount', () => {
+    expect(spareText(row(14, 2), [row(13, 3), row(14, 2)], defaults)).toBe('+ spare Weedle')
+    expect(spareText(row(14, 0), [row(13, 0), row(14, 0)], defaults)).toBe('+ spare Weedle')
+    expect(spareText(row(14, 2), [row(14, 2)], defaults)).toBe('+ spare Weedle')
+    expect(spareText(row(14, 2, undefined, []), [row(13, 3)], defaults)).toBe('+ spare Weedle')
+  })
+
+  it('a last evolution has the line alone', () => {
+    expect(spareText(row(15, 1), [row(14, 2)], defaults)).toBe('Spare Kakuna')
+  })
+
+  it('the gender that can fill it, when only one can', () => {
+    expect(spareText(row(475, 1), [], defaults)).toBe('Spare male Kirlia')
+    expect(spareText(row(478, 1), [], defaults)).toBe('Spare female Snorunt')
+    expect(spareText(row(282, 1), [], defaults)).toBe('Spare Kirlia')
+  })
+
+  it('no spare from no earlier species, a Wurmple, or a limit of 0', () => {
+    expect(spareText(row(13, 3), [], defaults)).toBe('')
+    expect(spareText(row(266, 2), [row(265, 5)], defaults)).toBe('')
+    expect(spareText(row(292, 1), [row(290, 2)], defaults)).toBe('')
+    expect(spareText(row(14, 2), [row(13, 3, undefined, [{ speciesId: 14, upTo: 0 }])], defaults)).toBe('')
+    expect(spareText(row(14, 2), [row(13, 3, undefined, [])], defaults)).toBe('')
+  })
+
+  it('two rows of the earlier species: the one above 0 before the one at 0, then the first', () => {
+    const [byItself, onTheLine] = [row(13, 0, undefined, []), row(13, 3)]
+    expect(spareText(row(14, 2), [byItself, onTheLine], defaults)).toBe('+ spare Weedle')
+    expect(spareText(row(14, 2), [byItself, row(13, 0)], defaults)).toBe('')
+  })
+
+  it('a male-look row takes its spare from the row of the same gender', () => {
+    const pichu = (amount: number, gender: 0 | 1, coveredBy?: CoverCap[]): PhasePokemonInfo => ({ ...row(172, amount, undefined, coveredBy), gender })
+    expect(spareText(row(25, 1, 'pikachu'), [pichu(3, 0, [])], defaults)).toBe('+ spare Pichu')
+    expect(spareText(row(25, 1, 'pikachu'), [pichu(2, 1, [])], defaults)).toBe('')
   })
 })
 

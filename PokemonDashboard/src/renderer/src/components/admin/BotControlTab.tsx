@@ -231,6 +231,12 @@ export function BotControlTab(): JSX.Element {
     loadedSwitchPositions.current = current
   }, [switchPositionsKey, apiUrl, loadParty])
 
+  const showDone = (msg: string, at: number | string, ms: number): void => {
+    const shown = { msg, isError: false, at }
+    setFeedback(shown)
+    setTimeout(() => setFeedback((f) => (f === shown ? null : f)), ms)
+  }
+
   const handleRunBotAction = async (pos: number, action: EventArgumentOptions): Promise<void> => {
     if (positions.posInFlight[pos]) return
     dispatch({ type: 'requestStarted', pos, kind: 'run' })
@@ -265,8 +271,7 @@ export function BotControlTab(): JSX.Element {
       const newState = await res.json() as BotDashboardState
       dispatch({ type: 'stateReceived', state: newState })
       await fetchBotActionsForState(newState)
-      setFeedback({ msg: `Started "${action.name}" on bot #${pos}`, isError: false, at: pos })
-      setTimeout(() => setFeedback(null), 4000)
+      showDone(`Started "${action.name}" on bot #${pos}`, pos, 4000)
     } catch (err) {
       setFeedback({ msg: err instanceof Error ? err.message : 'Unknown error', isError: true, at: pos })
     } finally {
@@ -326,8 +331,7 @@ export function BotControlTab(): JSX.Element {
       const newState = await res.json() as BotDashboardState
       dispatch({ type: 'stateReceived', state: newState })
       await fetchBotActionsForState(newState)
-      setFeedback({ msg: `Started "${action.name}"`, isError: false, at: action.name })
-      setTimeout(() => setFeedback(null), 4000)
+      showDone(`Started "${action.name}"`, action.name, 4000)
     } catch (err) {
       setFeedback({ msg: err instanceof Error ? err.message : 'Unknown error', isError: true, at: action.name })
     } finally {
@@ -349,8 +353,7 @@ export function BotControlTab(): JSX.Element {
       const newState = await res.json() as BotDashboardState
       dispatch({ type: 'stateReceived', state: newState })
       await fetchBotActionsForState(newState)
-      setFeedback({ msg: `Cancelled position ${pos}`, isError: false, at: pos })
-      setTimeout(() => setFeedback(null), 3000)
+      showDone(`Cancelled position ${pos}`, pos, 3000)
     } catch (err) {
       setFeedback({ msg: err instanceof Error ? err.message : 'Unknown error', isError: true, at: pos })
     } finally {

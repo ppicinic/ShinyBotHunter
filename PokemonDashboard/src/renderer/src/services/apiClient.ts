@@ -99,6 +99,10 @@ export function getSeed(apiUrl: string, game: string, locationId: string, preset
   return request('GET', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/locations/${encodeURIComponent(locationId)}/seed?${query}`)
 }
 
+export function getRowDefaults(apiUrl: string, game: string): Promise<Response> {
+  return request('GET', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/defaults`)
+}
+
 // Writes only the milestone's location, never a row or an amount; 404 when either is unknown.
 export function attachLocation(apiUrl: string, game: string, name: string, locationId: string): Promise<Response> {
   return request('PUT', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/location/${encodeURIComponent(locationId)}`)

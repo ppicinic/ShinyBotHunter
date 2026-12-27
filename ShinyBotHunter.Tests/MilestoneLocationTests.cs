@@ -7,7 +7,9 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Tests
 {
@@ -67,7 +69,7 @@ namespace ShinyBotHunter.Tests
             var phases = ProductionPhases();
 
             Assert.Equal(20, phases.Count);
-            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees")));
+            Assert.All(stored, d => Assert.False(d.Contains("Location") || d.Contains("GameFiles") || d.Contains("Archived") || d.Contains("Anchor") || d.Contains("Trees") || d.Contains("EvolutionsCover")));
             Assert.All(phases, p => Assert.Null(p.Location));
             Assert.All(phases, p => Assert.Null(p.Anchor));
             Assert.All(phases, p => Assert.Null(p.Trees));
@@ -75,6 +77,63 @@ namespace ShinyBotHunter.Tests
             Assert.All(phases, p => Assert.False(p.Archived));
             Assert.Equal(stored.Select(d => d["Pokemon"]), phases.Select(p => p.ToBsonDocument()["Pokemon"]));
             Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.False(r.Hidden));
+            Assert.All(stored.SelectMany(d => d["Pokemon"].AsBsonArray), r => Assert.False(r.AsBsonDocument.Contains("CoveredBy")));
+            Assert.All(phases, p => Assert.False(p.EvolutionsCover));
+            Assert.All(phases.SelectMany(p => p.Pokemon), r => Assert.Null(r.CoveredBy));
+        }
+
+        private static PhaseInfo WithRowChoices()
+        {
+            var phase = ProductionPhases().Single(p => p.Name == "1-4 Route 30");
+            phase.EvolutionsCover = true;
+            phase.Pokemon[0].Gender = 2;
+            phase.Pokemon[1].CoveredBy = [];
+            phase.Pokemon[2].CoveredBy = [new CoverCap(17, 2)];
+            return phase;
+        }
+
+        private static void AssertRowChoices(PhaseInfo phase)
+        {
+            Assert.True(phase.EvolutionsCover);
+            Assert.Equal(2, phase.Pokemon[0].Gender);
+            Assert.Null(phase.Pokemon[0].CoveredBy);
+            Assert.Empty(phase.Pokemon[1].CoveredBy!);
+            Assert.Equal([new CoverCap(17, 2)], phase.Pokemon[2].CoveredBy!);
+        }
+
+        [Fact]
+        public void WithLocation_WithAnchor_WithTrees_KeepTheSwitchAndRowChoices()
+        {
+            var phase = WithRowChoices();
+            var anchor = new MilestoneAnchor(new Anchor(34, 546, 300, 2, 0), Direction.Right);
+
+            AssertRowChoices(PhaseInfoService.WithLocation(phase, "34-land"));
+            AssertRowChoices(PhaseInfoService.WithLocation(phase, null));
+            AssertRowChoices(PhaseInfoService.WithAnchor(phase, anchor));
+            AssertRowChoices(PhaseInfoService.WithAnchor(phase, null));
+            AssertRowChoices(PhaseInfoService.WithTrees(phase, [new TreeChoice("HG-Headbutt", 3)]));
+            AssertRowChoices(PhaseInfoService.WithTrees(phase, null));
+        }
+
+        [Fact]
+        public void PhaseInfo_WebJsonRoundTrip_KeepsTheSwitchAndRowChoices()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+            AssertRowChoices(JsonSerializer.Deserialize<PhaseInfo>(JsonSerializer.Serialize(WithRowChoices(), options), options)!);
+        }
+
+        [Fact]
+        public void Milestone_BsonRoundTrip_DefaultsWriteNothing()
+        {
+            var document = WithRowChoices().ToBsonDocument();
+            var off = ProductionPhases().Single(p => p.Name == "1-4 Route 30").ToBsonDocument();
+
+            AssertRowChoices(BsonSerializer.Deserialize<PhaseInfo>(document));
+            Assert.False(document["Pokemon"][0].AsBsonDocument.Contains("CoveredBy"));
+            Assert.Equal(new BsonArray(), document["Pokemon"][1]["CoveredBy"]);
+            Assert.False(off.Contains("EvolutionsCover"));
+            Assert.All(off["Pokemon"].AsBsonArray, r => Assert.False(r.AsBsonDocument.Contains("CoveredBy")));
         }
 
         [Fact]
@@ -429,6 +488,102 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void Seed_LivingDex_AddsLaterEvolutionsHiddenAtZero()
+        {
+            const int Pidgeotto = 17, Pidgeot = 18, Butterfree = 12, Ariados = 168, Raticate = 20, Noctowl = 164, Ledian = 166, Beedrill = 15;
+            const int Doduo = 84, Dodrio = 85, Nincada = 290, Ninjask = 291, Shedinja = 292;
+
+            var route30 = Route30(GoalPreset.LivingDex);
+            var nincadaPlace = PhaseInfoService.Seed(Rs, "31-land", [RomVersion.Ruby, RomVersion.Sapphire], GoalPreset.LivingDex, Metadata());
+
+            int[] added = [Pidgeotto, Pidgeot, Butterfree, Ariados, Raticate, Noctowl, Ledian, Beedrill];
+            Assert.Equal(added.Select(s => (new GoalEntry(s, null, 0), true)), route30.TakeLast(added.Length).Select(r => (r.Entry, r.Hidden)));
+            Assert.All(route30.SkipLast(added.Length), r => Assert.False(r.Hidden));
+            Assert.Contains(nincadaPlace, r => r.Entry.Species == Nincada);
+            Assert.Equal([(new GoalEntry(Ninjask, null, 0), true)], RowsOf(nincadaPlace, Ninjask));
+            Assert.DoesNotContain(nincadaPlace, r => r.Entry.Species == Shedinja);
+            foreach (RomVersion version in Versions(null))
+            {
+                var rows = PhaseInfoService.Seed(Hgss, "30-land", [version], GoalPreset.LivingDex, Metadata());
+                Assert.Contains(rows, r => r.Entry.Species == Doduo);
+                Assert.DoesNotContain(rows, r => r.Entry.Species == Dodrio && r.Hidden);
+            }
+            foreach (var preset in new[] { GoalPreset.None, GoalPreset.FemaleForms, GoalPreset.VersionExclusives })
+            {
+                Assert.DoesNotContain(Route30(preset), r => added.Contains(r.Entry.Species));
+            }
+        }
+
+        [Fact]
+        public void Seed_LivingDex_AddedRows_SameCatchesFinish()
+        {
+            var metadata = Metadata();
+            var done = new HashSet<string>();
+            foreach (var (game, milestones) in new[] { ("HGSS", Hgss), ("RS", Rs) })
+            {
+                foreach (string location in milestones.Values.SelectMany(v => v).Where(m => m.Modality != Modality.Static).Select(m => m.Id).Distinct())
+                {
+                    var seeded = PhaseInfoService.Seed(milestones, location, milestones.Keys.ToList(), GoalPreset.LivingDex, metadata);
+                    foreach (var (version, here) in PhaseInfoService.At(milestones, location))
+                    {
+                        var met = here.Slots.Select(s => s.Species).Distinct().Order().ToList();
+                        if (done.Add($"{game} {string.Join(",", met)} {string.Join(",", seeded.Select(r => r.Entry.Key).Order())}"))
+                        {
+                            AssertAddedRowsChangeNothing(game, location, version, milestones, seeded, met, metadata);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void AssertAddedRowsChangeNothing(string game, string location, RomVersion version, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones,
+            List<(GoalEntry Entry, bool Hidden, RomVersion? Version, SlotCondition[] Times)> seeded, List<int> met, PokemonMetadataService metadata)
+        {
+            foreach (bool cover in new[] { true, false })
+            {
+                PhaseInfo Phase(bool withAdded) => new()
+                {
+                    GameName = game,
+                    Location = location,
+                    EvolutionsCover = cover,
+                    Pokemon = seeded.Where(r => withAdded || !r.Hidden).Select(r => new PhasePokemonInfo
+                    {
+                        SpeciesId = r.Entry.Species,
+                        Name = metadata.GetPokemonMetadata(r.Entry.Species).PokemonName,
+                        Amount = r.Entry.Amount,
+                        FormCode = r.Entry.FormCode ?? metadata.GetPokemonMetadata(r.Entry.Species).PokeApiName,
+                        RequireSpecificForm = r.Entry.FormCode is not null,
+                        Hidden = r.Hidden
+                    }).ToList()
+                };
+                PhaseInfo with = Phase(true), without = Phase(false);
+                var rowsWith = MilestoneRows.Counted(with, milestones, version);
+                var rowsWithout = MilestoneRows.Counted(without, milestones, version);
+                var caught = new List<CaughtPokemon>();
+                foreach (var (species, gender) in met.SelectMany(s => Enumerable.Repeat(s, seeded.First(r => r.Entry.Species == s).Entry.Amount))
+                    .SelectMany(s => new[] { GoalPresets.Male, GoalPresets.Female }.Where(g => GoalPresets.CanBe(s, g)).Select(g => (s, g))))
+                {
+                    caught.Add(new CaughtPokemon
+                    {
+                        Phase = "",
+                        GameFileName = "",
+                        Pokemon = new PokemonData
+                        {
+                            Species = (ushort)species,
+                            Name = metadata.GetPokemonMetadata(species).PokemonName,
+                            Gender = gender,
+                            FormCode = metadata.GetFormCode((ushort)species, gender, 0)
+                        }
+                    });
+                    var pokemon = caught.Select(c => c.Pokemon).ToList();
+
+                    Assert.Equal(MilestoneCount.Of(without, rowsWithout, pokemon, metadata), MilestoneCount.Of(with, rowsWith, pokemon, metadata).Take(rowsWithout.Count));
+                    Assert.Equal(MilestoneRows.IsPhaseComplete(without, rowsWithout, caught, metadata), MilestoneRows.IsPhaseComplete(with, rowsWith, caught, metadata));
+                }
+            }
+        }
+
+        [Fact]
         public void Seed_Route30Grass_FemaleForms_FemaleAtFamilyCount_MaleAtZero()
         {
             var rows = Route30(GoalPreset.FemaleForms);
@@ -541,7 +696,7 @@ namespace ShinyBotHunter.Tests
             var rows = PhaseInfoService.Seed(Rs, "6151-land", [RomVersion.Ruby, RomVersion.Sapphire], preset, Metadata());
 
             Assert.All(rows, r => Assert.Null(r.Entry.FormCode));
-            Assert.All(rows, r => Assert.False(r.Hidden));
+            Assert.All(rows, r => Assert.Equal(preset == GoalPreset.LivingDex && r.Times.Length == 0, r.Hidden));
             var zubat = Assert.Single(RowsOf(rows, Zubat));
             if (preset == GoalPreset.LivingDex)
             {

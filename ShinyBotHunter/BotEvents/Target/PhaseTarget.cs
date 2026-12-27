@@ -1,29 +1,29 @@
 ﻿using ShinyBotHunter.Games;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
-using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Persistence;
+using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.BotEvents.Target
 {
     public class PhaseTarget : ITarget
     {
-        // Set once in the constructor, as the fields below are: the saved milestone's rows that count on this file.
-        private readonly List<PhasePokemonInfo> rows;
+        // Set once in the constructor, as the fields below are.
+        private readonly IServiceProvider provider;
+        private readonly string phase;
         private PokemonPersistenceService persistenceService;
         private GameFlavor game;
         private string gameFileName;
         public PhaseTarget(IServiceProvider provider, GameFlavor game, string phase, string gameFileName)
         {
-            var phaseInfo = provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, phase);
             persistenceService = provider.GetRequiredService<PokemonPersistenceService>();
-            if(phaseInfo is null)
+            if(provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, phase) is null)
             {
                 throw new ArgumentException($"{game.ToString()}:{phase} does not exist");
             }
-            rows = MilestoneRows.Counted(phaseInfo, provider.GetRequiredService<GameProfiles>().Get(game).Milestones,
-                provider.GetRequiredService<RomInfoService>().GetByHandle(gameFileName)?.Version);
+            this.provider = provider;
+            this.phase = phase;
             this.game = game;
             this.gameFileName = gameFileName;
         }
@@ -36,30 +36,10 @@ namespace ShinyBotHunter.BotEvents.Target
                 return false;
             }
             var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(game)).Where(x => x.GameFileName == gameFileName);
-            return IsPhaseTarget(rows, caughtPokemon, pokemon);
-        }
-
-        // Rows matched by name, and caught counted without an IsShiny filter.
-        internal static bool IsPhaseTarget(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon, PokemonData pokemon)
-        {
-            foreach (var targetPokemon in rows.Where(x => x.Name == pokemon.Name))
-            {
-                if (targetPokemon.RequireSpecificForm)
-                {
-                    if(targetPokemon.FormCode == pokemon.FormCode)
-                    {
-                        return caughtPokemon.Count(x => x.Pokemon.FormCode == targetPokemon.FormCode) < targetPokemon.Amount; 
-                    }
-                }
-                else
-                {
-                    if (targetPokemon.Name == pokemon.Name)
-                    {
-                        return caughtPokemon.Count(x => x.Pokemon.Name == targetPokemon.Name) < targetPokemon.Amount;
-                    }
-                }
-            }
-            return false;
+            var phaseInfo = provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(game, phase)!;
+            var rows = MilestoneRows.Counted(phaseInfo, provider.GetRequiredService<GameProfiles>().Get(game).Milestones,
+                provider.GetRequiredService<RomInfoService>().GetByHandle(gameFileName)?.Version);
+            return MilestoneRows.IsTarget(phaseInfo, rows, caughtPokemon, pokemon, provider.GetRequiredService<PokemonMetadataService>());
         }
     }
 }

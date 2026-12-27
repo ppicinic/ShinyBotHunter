@@ -2,11 +2,10 @@ import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendLog, dashboardState, discordGet, dropStaged, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, settings, shotAll, settle, sleep, step, toS16 } from './driver'
-import { Y_ADDR } from './headbutt'
+import { backendLog, dashboardState, discordGet, dropStaged, readU16, recordStaged, repoDir, sendCheatHotkey, settings, shotAll, settle, step } from './driver'
 import { CRASHED, MINUTE } from './static'
 import {
-  assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
+  assertLocalStores, cancelBot, cardWindow, clockConfig, deletePlan, fleeWhileParked, launchHgss, milestoneMessages, putMilestone, putPlan, renamePlan, RUN_FROM,
   anyFormRows, saveOf, seed, seen, setAnchorHere, shutdown, stageCopy, startFrame, startPlan, startWild, subscribe, teardown, variant, WILD,
   writeLeadExtension, type Frame, type MilestoneRow, type Plan
 } from './milestones'
@@ -33,8 +32,6 @@ const PATCH_SITES: [number, number, number][] = [[0x02247d90, 0x2300, 0x682b], [
 // Every HG Route 32 day species (Bellsprout, Rattata, Mareep, Hoppip; Data/HGSS/milestones.json.gz, 36-land), so any shiny
 // there at 12:00 is a target.
 const GOAL = [69, 19, 179, 187]
-// The battle menu's Run on the touch screen (CommandPreprocessor "Run"), as the bot's flee touches it.
-const RUN_TOUCH = 'S.125.175.3'
 const FOE = /(\S+), isShiny: (True|False)\s*$/
 const ALERT = /^attachment:\/\//
 const FOUND_FALSE = /^Found pokemon: False\s*$/
@@ -42,27 +39,6 @@ const FOUND_FALSE = /^Found pokemon: False\s*$/
 const count = (pattern: RegExp, from = 0): number => backendLog().slice(from).filter((l) => pattern.test(l)).length
 const state = async (): Promise<string> => (await dashboardState())?.eventState
 const entryName = async (): Promise<string> => (await dashboardState())?.name
-
-/**
- * With the bot parked in Waiting at the shiny's battle menu: one touch on Run per menu, each confirmed by the field position
- * reading non-zero again (it reads (0, 0) in a battle); a failed escape brings the menu back and is touched again.
- */
-async function fleeWhileParked(): Promise<void> {
-  for (let attempt = 1; attempt <= 12; attempt++) {
-    expect(await state(), 'the bot is not parked while the scenario flees').toBe('Waiting')
-    await runMacro(RUN_TOUCH)
-    const deadline = Date.now() + 10_000
-    while (Date.now() < deadline) {
-      if (toS16(await readU32(Y_ADDR)) > 0) {
-        step(`fled the parked battle with touch ${attempt}`)
-        return
-      }
-      await sleep(250)
-    }
-    step(`touch ${attempt} on Run: still in the battle after 10 s (a failed escape, or the touch not taken)`)
-  }
-  throw new Error('the parked battle did not end after 12 touches on Run')
-}
 
 async function discordAlert(name: string, sinceIso: string): Promise<string> {
   const messages = (await discordGet(`channels/${settings().channel}/messages?limit=10`)) as { timestamp: string; embeds?: { title?: string }[] }[]

@@ -1,5 +1,6 @@
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -10,17 +11,17 @@ namespace ShinyBotHunter.Milestones
     public static class MilestonePicker
     {
         public static List<PickerMilestone> List(IEnumerable<PhaseInfo> phases, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones,
-            RomVersion? version, string gameFileName, IReadOnlyList<CaughtPokemon> caught)
+            RomVersion? version, string gameFileName, IReadOnlyList<CaughtPokemon> caught, PokemonMetadataService metadata)
         {
             var fileCaught = caught.Where(c => c.GameFileName == gameFileName).ToList();
             return phases.Where(p => !p.Archived && (p.GameFiles.Count == 0 || p.GameFiles.Contains(gameFileName)))
-                .Select(p => Entry(p, milestones, version, gameFileName, fileCaught))
+                .Select(p => Entry(p, milestones, version, gameFileName, fileCaught, metadata))
                 .OrderBy(e => e.Name, Natural)
                 .ToList();
         }
 
         private static PickerMilestone Entry(PhaseInfo phase, IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version,
-            string gameFileName, List<CaughtPokemon> fileCaught)
+            string gameFileName, List<CaughtPokemon> fileCaught, PokemonMetadataService metadata)
         {
             Milestone? located = MilestoneRows.FindMilestone(milestones, version, phase.Location);
             var rows = MilestoneRows.Counted(phase, milestones, version);
@@ -30,7 +31,7 @@ namespace ShinyBotHunter.Milestones
                 ? null
                 : MilestoneAnchor.For(phase.Anchor, chosen, located);
             int? tree = headbutt ? chosen?.Tree : null;
-            return new(phase.Name, located?.Modality, located?.Huntable ?? true, MilestoneRows.IsPhaseComplete(rows, fileCaught),
+            return new(phase.Name, located?.Modality, located?.Huntable ?? true, MilestoneRows.IsPhaseComplete(phase, rows, fileCaught, metadata),
                 anchor?.Anchor, headbutt ? chosen is not null : anchor is not null && ReferenceEquals(anchor, phase.Anchor), tree, located?.Static?.Choice);
         }
 

@@ -75,7 +75,7 @@ export function DashboardConfigTab(): JSX.Element {
     } else {
       setSuccess(msg)
       setError(null)
-      setTimeout(() => setSuccess(null), 3000)
+      setTimeout(() => setSuccess((s) => (s === msg ? null : s)), 3000)
     }
   }
 

@@ -329,8 +329,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 return true;
             }
             var caughtPokemon = (await persistenceService.GetCaughtPokemonAsync(state.Profile.Flavor)).Where(x => x.GameFileName == state.Bot.GameFileName).ToList();
-            return MilestoneRows.IsPhaseComplete(MilestoneRows.Counted(phaseInfo, state.Bot.Profile.Milestones,
-                provider.GetRequiredService<RomInfoService>().GetByHandle(state.Bot.GameFileName)?.Version), caughtPokemon);
+            return MilestoneRows.IsPhaseComplete(phaseInfo, MilestoneRows.Counted(phaseInfo, state.Bot.Profile.Milestones,
+                provider.GetRequiredService<RomInfoService>().GetByHandle(state.Bot.GameFileName)?.Version), caughtPokemon, metadataService);
         }
 
         internal static async Task<bool> TellIfCompleteAsync(bool? told, bool complete, Func<string> sentence, Func<string, Task> tell)

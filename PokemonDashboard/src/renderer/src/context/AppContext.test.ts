@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { phaseCardRows } from '../components/PhaseCard'
-import type { GameEncounterResponse, PhaseInfoResponse, PhasePokemonInfo, PokemonData, RecentEncounter, SubscriptionState } from '../types/api'
+import type { GameEncounterResponse, PhaseInfoResponse, PhasePokemonInfo, PokemonData, RecentEncounter, RowCount, SubscriptionState } from '../types/api'
 import { applyEncounters, applyReread, mergeRecent, milestonesToReread, syncSubscriptions } from './AppContext'
+
+function rowCount(count: number): RowCount {
+  return { count, caught: count, fromLater: 0, fromEarlier: 0 }
+}
 
 function sub(phase: string, gameName: string | null, withData = false): SubscriptionState {
   return {
@@ -9,6 +13,7 @@ function sub(phase: string, gameName: string | null, withData = false): Subscrip
     phase,
     gameName,
     encounterData: withData ? ({ gameSpecificResponse: {} } as unknown as GameEncounterResponse) : null,
+    rowCounts: {},
     phaseInfo: null,
     rowNames: [],
     location: null,
@@ -85,6 +90,17 @@ describe('applyEncounters', () => {
     expect(result[2].encounterData).toBe(response)
     expect(result[3]).toBe(qA)
   })
+
+  it("a push gives a card its own file's row counts, and a card with no file the pooled ones", () => {
+    const response = {
+      rowCounts: { '#16': rowCount(3) },
+      gameSpecificResponse: { A: { rowCounts: { '#16': rowCount(1) } } }
+    } as unknown as GameEncounterResponse
+
+    const result = applyEncounters([sub('P', 'A'), sub('P', null)], response, 'HGSS', 'P')
+
+    expect(result.map((s) => s.rowCounts['#16'].count)).toEqual([1, 3])
+  })
 })
 
 describe('milestonesToReread', () => {
@@ -129,7 +145,7 @@ describe('applyReread', () => {
     const response = {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Sentret', 161), pokemon('Pidgey', 16)], isStatic: false },
       rowNames: ['Sentret', 'Pidgey'],
-      data: { gameSpecificResponse: {} },
+      data: { gameSpecificResponse: { A: { rowCounts: {} } } },
       location: {
         rows: [
           { key: '#161', times: ['Morning', 'Day'], share: 0.25, hiddenNow: false },
@@ -155,7 +171,7 @@ describe('applyReread', () => {
     const response = {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [unown('b')], isStatic: false },
       rowNames: ['Unown (B)'],
-      data: { gameSpecificResponse: {} },
+      data: { gameSpecificResponse: { A: { rowCounts: {} } } },
       location: null
     } as unknown as PhaseInfoResponse
 
@@ -175,13 +191,30 @@ describe('applyReread', () => {
     const response = {
       phaseInfo: { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Pidgey', 16)], isStatic: false },
       rowNames: ['Pidgey'],
-      data: { gameSpecificResponse: {} },
+      data: { gameSpecificResponse: { A: { rowCounts: {} } } },
       location
     } as unknown as PhaseInfoResponse
 
     const [after] = applyReread([before], sub('M', 'A'), response)
 
     expect(after.location).toEqual(location)
+  })
+
+  it("a re-read replaces the row counts with the rows and keeps the push's encounter counts", () => {
+    const before: SubscriptionState = { ...sub('M', 'A', true), rowCounts: { '#16': rowCount(1) } }
+    const phaseInfo = { gameName: 'HGSS', name: 'M', pokemon: [pokemon('Rattata', 19)], isStatic: false }
+    const response = {
+      phaseInfo,
+      rowNames: ['Rattata'],
+      data: { gameSpecificResponse: { A: { rowCounts: { '#19': rowCount(2) } } } },
+      location: null
+    } as unknown as PhaseInfoResponse
+
+    const [after] = applyReread([before], sub('M', 'A'), response)
+
+    expect(after.phaseInfo).toBe(phaseInfo)
+    expect(after.rowCounts).toEqual({ '#19': rowCount(2) })
+    expect(after.encounterData).toBe(before.encounterData)
   })
 })
 

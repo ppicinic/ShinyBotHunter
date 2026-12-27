@@ -202,7 +202,8 @@ namespace ShinyBotHunter.Milestones
             GameFiles = phaseInfo.GameFiles,
             Archived = phaseInfo.Archived,
             Anchor = phaseInfo.Anchor,
-            Trees = KeptTrees(phaseInfo, location)
+            Trees = KeptTrees(phaseInfo, location),
+            EvolutionsCover = phaseInfo.EvolutionsCover
         };
 
         // A copy with Anchor replaced, for the same reason.
@@ -276,15 +277,24 @@ namespace ShinyBotHunter.Milestones
         {
             var at = At(milestones, locationId);
             var included = versions.Where(at.ContainsKey).Select(v => at[v]).ToList();
-            var amounts = included.Any(m => m.Modality == Modality.Static)
+            bool isStatic = included.Any(m => m.Modality == Modality.Static);
+            var amounts = isStatic
                 ? included[0].Slots.ToDictionary(s => CacheLoadRequest.SpeciesKey(s.Species), _ => preset == GoalPreset.LivingDex ? 1 : 0)
                 : versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToDictionary(e => e.Key, e => e.Amount);
-            return included.SelectMany(m => m.Slots).Select(s => s.Species).Distinct().SelectMany(species =>
+            var met = included.SelectMany(m => m.Slots).Select(s => s.Species).Distinct().ToList();
+            var rows = met.SelectMany(species =>
             {
                 var version = OnlyVersion(milestones, at, species);
                 var times = Times(included, species);
                 return GoalPresets.Rows(preset, versions[0], species, amounts, metadata).Select(r => (r.Entry, r.Hidden, version, times));
             }).ToList();
+            if (preset == GoalPreset.LivingDex && !isStatic)
+            {
+                rows.AddRange(met.SelectMany(s => GoalPresets.Fills(GoalPresets.Flavor(versions[0]), s))
+                    .Except(at.Values.SelectMany(m => m.Slots).Select(s => s.Species))
+                    .Select(s => (new GoalEntry(s, null, 0), true, (RomVersion?)null, Array.Empty<SlotCondition>())));
+            }
+            return rows;
         }
 
         internal static void Normalize(PhaseInfo phaseInfo, PokemonMetadataService metadataService)
@@ -345,6 +355,7 @@ namespace ShinyBotHunter.Milestones
         [BsonIgnoreIfNull] public MilestoneAnchor? Anchor { get; set; }
         // At most one headbutt tree per game file; null when none is chosen, and then not written.
         [BsonIgnoreIfNull] public List<TreeChoice>? Trees { get; set; }
+        [BsonIgnoreIfDefault] public bool EvolutionsCover { get; set; }
     }
 
     public class PhasePokemonInfo
@@ -354,11 +365,13 @@ namespace ShinyBotHunter.Milestones
         public int Amount { get; set; } = 0;
         public string FormCode { get; set; } = "";
         public bool RequireSpecificForm { get; set; } = false;
+        // 0 any, 1 male, 2 female; set only where the species has one look in this game, else the form row says it.
+        [BsonIgnoreIfDefault] public byte Gender { get; set; }
         // Not drawn on the counts card; a row stored without it reads false, and false is never written.
         [BsonIgnoreIfDefault] public bool Hidden { get; set; }
+        [BsonIgnoreIfNull] public List<CoverCap>? CoveredBy { get; set; }
 
-        // Filled on the way out, never stored: it tells a male form from a genderless one, which the form code cannot
-        // (GetFormCode only appends ";f").
+        // Filled on the way out, never stored: it tells a male form from a genderless one, which the form code cannot.
         [BsonIgnore]
         public bool HasFemaleForm { get; set; } = false;
     }

@@ -9,6 +9,7 @@ import type {
   PhaseInfo,
   PhaseInfoResponse,
   PhasePokemonInfo,
+  RowDefault,
   SeedRow
 } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
@@ -52,6 +53,7 @@ export function MilestoneEditorTab(): JSX.Element {
   const [metadata, setMetadata] = useState<AdminMetadata | null>(null)
   const [roms, setRoms] = useState<GameRomInfo[]>([])
   const [locations, setLocations] = useState<LocationOption[]>([])
+  const [defaults, setDefaults] = useState<Record<string, RowDefault>>({})
   const [selectedGame, setSelectedGame] = useState<string>('')
   const [selectedPhase, setSelectedPhase] = useState<string>('')
   const [isNewPhase, setIsNewPhase] = useState(false)
@@ -74,8 +76,9 @@ export function MilestoneEditorTab(): JSX.Element {
   const [feedback, setFeedback] = useState<{ msg: string; isError: boolean } | null>(null)
 
   const showFeedback = (msg: string, isError = false): void => {
-    setFeedback({ msg, isError })
-    if (!isError) setTimeout(() => setFeedback(null), 3000)
+    const shown = { msg, isError }
+    setFeedback(shown)
+    if (!isError) setTimeout(() => setFeedback((f) => (f === shown ? null : f)), 3000)
   }
 
   const showLocation = (data: PhaseInfoResponse): void => {
@@ -107,17 +110,27 @@ export function MilestoneEditorTab(): JSX.Element {
   const anchor = useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhase, form, openForm, setForm, location, isNewPhase, showFeedback })
   const { setAnchorBot, setAnchorMsg, anchoring } = anchor
 
-  // The game's locations, for "New from game data" and for attaching
+  // The game's locations, for "New from game data" and for attaching, and its rows' defaults, for Covered by
   useEffect(() => {
     if (!apiUrl || !selectedGame) return
+    let current = true
     setLocations([])
     api.getLocations(apiUrl, selectedGame)
       .then((r) => {
         if (!r.ok) throw new Error(`Server returned ${r.status} for the locations`)
         return r.json()
       })
-      .then((data: LocationOption[]) => setLocations(data))
+      .then((data: LocationOption[]) => { if (current) setLocations(data) })
       .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the locations', true))
+    setDefaults({})
+    api.getRowDefaults(apiUrl, selectedGame)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Server returned ${r.status} for the evolutions`)
+        return r.json()
+      })
+      .then((data: Record<string, RowDefault>) => { if (current) setDefaults(data) })
+      .catch((err) => showFeedback(err instanceof Error ? err.message : 'Failed to load the evolutions', true))
+    return () => { current = false }
   }, [apiUrl, selectedGame])
 
   // Load phase info when selection changes (and not creating new)
@@ -193,7 +206,7 @@ export function MilestoneEditorTab(): JSX.Element {
 
   // A new location starts the draft over, its name prefilled; the version and preset stay.
   const startDraft = (location: LocationOption): void => {
-    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, editedHide: {}, removed: [], added: [] }))
+    setDraft((d) => ({ location: location.id, version: d?.version ?? null, preset: d?.preset ?? 'LivingDex', seed: [], edited: {}, editedHide: {}, editedCover: {}, evolutionsCover: null, removed: [], added: [] }))
     setNewPhaseName(location.name)
   }
 
@@ -227,9 +240,9 @@ export function MilestoneEditorTab(): JSX.Element {
     }
   }
 
-  const addPokemon = (): void => {
-    if (draft) setDraft((d) => d && { ...d, added: [...d.added, EMPTY_POKEMON()] })
-    else setForm((prev) => prev ? { ...prev, pokemon: [...prev.pokemon, EMPTY_POKEMON()] } : prev)
+  const addPokemon = (pokemon = EMPTY_POKEMON()): void => {
+    if (draft) setDraft((d) => d && { ...d, added: [...d.added, pokemon] })
+    else setForm((prev) => prev ? { ...prev, pokemon: [...prev.pokemon, pokemon] } : prev)
   }
 
   // ── save ─────────────────────────────────────────────────────
@@ -280,13 +293,15 @@ export function MilestoneEditorTab(): JSX.Element {
 
   return (
     <div className="p-3 space-y-4">
-      <MilestoneSelectSection
-        availableGames={availableGames} availablePhases={availablePhases} selectedGame={selectedGame} selectedPhase={selectedPhase}
-        isNewPhase={isNewPhase} newPhaseName={newPhaseName} locations={locations} draft={draft} setDraft={setDraft} form={form}
-        isReadOnly={isReadOnly} attachChoice={attachChoice} setAttachChoice={setAttachChoice} suggested={suggested}
-        onGameChange={handleGameChange} onSelectPhase={handleSelectPhase} onNewFromData={handleNewFromData} onNewPhase={handleNewPhase}
-        startDraft={startDraft} onNewPhaseNameChange={handleNewPhaseNameChange} onLocation={handleLocation}
-      />
+      <fieldset disabled={saving} className="min-w-0">
+        <MilestoneSelectSection
+          availableGames={availableGames} availablePhases={availablePhases} selectedGame={selectedGame} selectedPhase={selectedPhase}
+          isNewPhase={isNewPhase} newPhaseName={newPhaseName} locations={locations} draft={draft} setDraft={setDraft} form={form}
+          isReadOnly={isReadOnly} attachChoice={attachChoice} setAttachChoice={setAttachChoice} suggested={suggested}
+          onGameChange={handleGameChange} onSelectPhase={handleSelectPhase} onNewFromData={handleNewFromData} onNewPhase={handleNewPhase}
+          startDraft={startDraft} onNewPhaseNameChange={handleNewPhaseNameChange} onLocation={handleLocation}
+        />
+      </fieldset>
 
       {loadingPhase ? (
         <p className="text-slate-500 text-sm">Loading milestone...</p>
@@ -294,7 +309,7 @@ export function MilestoneEditorTab(): JSX.Element {
         <div>
           <MilestonePokemonSection
             draft={draft} setDraft={setDraft} form={form} setForm={setForm} savedLocation={savedLocation} isReadOnly={isReadOnly}
-            staticAt={staticAt} onAdd={addPokemon}
+            staticAt={staticAt} defaults={defaults} onAdd={addPokemon}
           />
 
           <MilestoneAnchorSection

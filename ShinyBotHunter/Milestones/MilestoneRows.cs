@@ -1,6 +1,8 @@
+using PKHeX.Core;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
@@ -17,19 +19,36 @@ namespace ShinyBotHunter.Milestones
             return phase.Pokemon.Where(r => here.Slots.Any(s => s.Species == r.SpeciesId) || !anyVersion.Contains(r.SpeciesId)).ToList();
         }
 
-        public static bool Short(PhasePokemonInfo row, IEnumerable<CaughtPokemon> fileCaught)
-            => fileCaught.Count(x => x.Pokemon.IsShiny && (row.RequireSpecificForm ? x.Pokemon.FormCode == row.FormCode : x.Pokemon.Name == row.Name)) < row.Amount;
+        public static HashSet<int> Wanted(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught,
+            IEnumerable<int> species, PokemonMetadataService metadata)
+        {
+            return species.Where(s => IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Male), metadata)
+                || IsTarget(phase, rows, fileCaught, ShinyOf(s, GoalPresets.Female), metadata)).ToHashSet();
 
-        public static HashSet<int> Wanted(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught)
-            => rows.Where(r => Short(r, fileCaught)).Select(r => r.SpeciesId).ToHashSet();
+            PokemonData ShinyOf(int s, byte gender) => new()
+            {
+                Name = metadata.GetPokemonMetadata(s).PokemonName,
+                Species = (ushort)s,
+                Gender = gender,
+                FormCode = metadata.GetFormCode((ushort)s, gender, 0)
+            };
+        }
 
         internal static Milestone? FindMilestone(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones, RomVersion? version, string? id)
             => id is not null && version is not null && milestones is not null && milestones.TryGetValue(version.Value, out var versionMilestones)
                 ? versionMilestones.SingleOrDefault(m => m.Id == id)
                 : null;
 
-        internal static bool IsPhaseComplete(IEnumerable<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> caughtPokemon)
-            => rows.All(r => !MilestoneRows.Short(r, caughtPokemon));
+        internal static bool IsPhaseComplete(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonMetadataService metadata)
+            => MilestoneCount.Of(phase, rows, fileCaught.Select(c => c.Pokemon), metadata).Zip(rows, (count, row) => count.Count >= row.Amount).All(done => done);
+
+        internal static bool IsTarget(PhaseInfo phase, IReadOnlyList<PhasePokemonInfo> rows, IEnumerable<CaughtPokemon> fileCaught, PokemonData pokemon, PokemonMetadataService metadata)
+        {
+            var caught = fileCaught.Select(c => c.Pokemon).ToList();
+            var before = MilestoneCount.Of(phase, rows, caught, metadata);
+            var after = MilestoneCount.Of(phase, rows, [.. caught, pokemon], metadata);
+            return rows.Where((row, i) => before[i].Count < row.Amount && after[i].Count > before[i].Count).Any();
+        }
 
         public static SlotCondition TimeOfDay(int hour) => hour switch
         {
@@ -65,18 +84,24 @@ namespace ShinyBotHunter.Milestones
             }), survive);
         }
 
-        // GetGender makes a Pokémon female when its PID's low byte is below the threshold: female is threshold / 256.
+        // GetGender makes a Pokémon female when its PID's low byte is below the ratio: female is ratio / 256, or 1 at 254.
         // The lead's Cute Charm, which changes the gender odds in the game, is not modelled.
         internal static double GenderFraction(PhasePokemonInfo row, PokemonMetadataService metadata)
         {
             ushort species = (ushort)row.SpeciesId;
             string male = metadata.GetFormCode(species, 1, 0), female = metadata.GetFormCode(species, 2, 0);
-            if (!row.RequireSpecificForm || male == female)
+            byte gender = !row.RequireSpecificForm ? row.Gender
+                : male == female ? GoalPresets.AnyGender
+                : row.FormCode == female ? GoalPresets.Female
+                : row.FormCode == male ? GoalPresets.Male : GoalPresets.AnyGender;
+            var ratio = PersonalTable.HGSS[species];
+            double femaleFraction = ratio.OnlyFemale ? 1 : ratio.Gender / 256.0;
+            return gender switch
             {
-                return 1;
-            }
-            double femaleFraction = PokemonMetadataService.GenderThresholds[species] / 256.0;
-            return row.FormCode == female ? femaleFraction : row.FormCode == male ? 1 - femaleFraction : 1;
+                GoalPresets.Female => femaleFraction,
+                GoalPresets.Male => 1 - femaleFraction,
+                _ => 1
+            };
         }
 
         // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates takes rod slots.

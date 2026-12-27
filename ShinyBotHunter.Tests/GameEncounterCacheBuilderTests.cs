@@ -25,12 +25,12 @@ namespace ShinyBotHunter.Tests
         {
             var counts = new List<CountRow>
             {
-                new("P1", "F1", "a", 1, 10, 1),
-                new("P1", "F1", "b", 2, 20, 0),
-                new("P1", "F2", "a", 1, 30, 0),
-                new("P2", "F1", "c", 3, 40, 0),
-                new("P2", "F2", "b", 2, 50, 0),
-                new("P2", "F2", "c", 3, 60, 0),
+                new("P1", "F1", "a", 1, 0, 10, 1),
+                new("P1", "F1", "b", 2, 0, 20, 0),
+                new("P1", "F2", "a", 1, 0, 30, 0),
+                new("P2", "F1", "c", 3, 0, 40, 0),
+                new("P2", "F2", "b", 2, 0, 50, 0),
+                new("P2", "F2", "c", 3, 0, 60, 0),
             };
             var caughtF1 = new CaughtPokemon() { Pokemon = new PokemonData() { FormCode = "a", Species = 1 }, Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
             var caughtF2 = new CaughtPokemon() { Pokemon = new PokemonData() { FormCode = "c", Species = 3 }, Game = GameFlavor.HGSS, Phase = "P2", GameFileName = "F2" };
@@ -77,7 +77,7 @@ namespace ShinyBotHunter.Tests
             var withFile = new CaughtPokemon() { Pokemon = new PokemonData() { FormCode = "a", Species = 1 }, Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
 
             var cache = PokemonPersistenceService.BuildGameCache(
-                new List<CountRow> { new("P1", "F1", "a", 1, 10, 0) },
+                new List<CountRow> { new("P1", "F1", "a", 1, 0, 10, 0) },
                 new List<ProgressRow>(),
                 new List<CaughtPokemon> { legacy, empty, withFile });
 
@@ -97,7 +97,7 @@ namespace ShinyBotHunter.Tests
         public void EnsureKeys_MissingKey_CreatesZeroNodeThatTakesAnIncrement()
         {
             var cache = PokemonPersistenceService.BuildGameCache(
-                new List<CountRow> { new("P1", "F1", "a", 1, 10, 0) },
+                new List<CountRow> { new("P1", "F1", "a", 1, 0, 10, 0) },
                 new List<ProgressRow>(),
                 new List<CaughtPokemon>());
             // TID 100 keeps ShinyValue at 100; a default PokemonData has ShinyValue 0 and reads as shiny.
@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Tests
         public void Increment_RecordsTheEncounterInAnEmptyLatestList()
         {
             var cache = PokemonPersistenceService.BuildGameCache(
-                new List<CountRow> { new("P1", "F1", "a", 1, 10, 0) },
+                new List<CountRow> { new("P1", "F1", "a", 1, 0, 10, 0) },
                 new List<ProgressRow>(),
                 new List<CaughtPokemon>());
             Assert.Empty(cache.LatestEncounters);
@@ -214,7 +214,7 @@ namespace ShinyBotHunter.Tests
         public void Increment_IllegalShiny_CountsAsAnEncounterNotAShiny()
         {
             var cache = PokemonPersistenceService.BuildGameCache(
-                new List<CountRow> { new("P1", "F1", "a", 1, 10, 0) },
+                new List<CountRow> { new("P1", "F1", "a", 1, 0, 10, 0) },
                 new List<ProgressRow> { new("P1", null, 10, false), new("P1", "F1", 10, false) },
                 new List<CaughtPokemon>());
             // A default PokemonData has ShinyValue 0: shiny by its bytes, but it failed the legality check.
@@ -247,9 +247,9 @@ namespace ShinyBotHunter.Tests
         {
             var counts = new List<CountRow>
             {
-                new("P1", "F1", "a", 1, 4, 1),
-                new("P1", "F2", "a", 1, 6, 1),
-                new("P2", "F1", "b", 2, 8, 0),
+                new("P1", "F1", "a", 1, 0, 4, 1),
+                new("P1", "F2", "a", 1, 0, 6, 1),
+                new("P2", "F1", "b", 2, 0, 8, 0),
             };
             var progress = new List<ProgressRow>
             {
@@ -322,8 +322,8 @@ namespace ShinyBotHunter.Tests
         {
             var counts = new List<CountRow>
             {
-                new("P1", "F1", "201-a", 201, 5, 1),
-                new("P1", "F1", "201-b", 201, 7, 0),
+                new("P1", "F1", "201-a", 201, 0, 5, 1),
+                new("P1", "F1", "201-b", 201, 0, 7, 0),
             };
 
             var cache = PokemonPersistenceService.BuildGameCache(counts, new List<ProgressRow>(), new List<CaughtPokemon>());
@@ -339,6 +339,68 @@ namespace ShinyBotHunter.Tests
             AssertCounts(cache.GameLevelCache["F1"].PokemonEncounterCache["201-a"], 5, 1, 0);
             AssertCounts(cache.GameLevelCache["F1"].PokemonEncounterCache["201-b"], 7, 0, 0);
             AssertCounts(cache.GameLevelCache["F1"].PhaseEncounterCache["P1"].PokemonEncounterCache["#201"], 12, 1, 0);
+        }
+
+        [Fact]
+        public void BuildGameCache_GenderKeysSplitASpecies()
+        {
+            var counts = new List<CountRow>
+            {
+                new("P1", "F1", "zubat", 41, 1, 10, 1),
+                new("P1", "F1", "zubat", 41, 2, 20, 2),
+                new("P1", "F1", "combee", 415, 1, 7, 0),
+                new("P1", "F1", "combee;f", 415, 2, 3, 1),
+                new("P1", "F1", "voltorb", 100, 0, 5, 0),
+            };
+            var caught = new CaughtPokemon() { Pokemon = new PokemonData() { FormCode = "zubat", Species = 41, Gender = 2 }, Game = GameFlavor.HGSS, Phase = "P1", GameFileName = "F1" };
+
+            var cache = PokemonPersistenceService.BuildGameCache(counts, new List<ProgressRow>(), new List<CaughtPokemon> { caught });
+
+            var file = cache.GameLevelCache["F1"];
+            AssertCounts(cache.AllPokemonCounts, 45, 4, 1);
+            AssertCounts(cache.PhaseEncounterCache["P1"].AllPokemonCounts, 45, 4, 1);
+            AssertCounts(file.AllPokemonCounts, 45, 4, 1);
+            AssertCounts(file.PhaseEncounterCache["P1"].AllPokemonCounts, 45, 4, 1);
+            foreach (var level in new[] { cache.PokemonEncounterCache, cache.PhaseEncounterCache["P1"].PokemonEncounterCache, file.PokemonEncounterCache, file.PhaseEncounterCache["P1"].PokemonEncounterCache })
+            {
+                AssertCounts(level["zubat"], 30, 3, 1);
+                AssertCounts(level["#41"], 30, 3, 1);
+                AssertCounts(level["#41;m"], 10, 1, 0);
+                AssertCounts(level["#41;f"], 20, 2, 1);
+                AssertCounts(level["combee"], 7, 0, 0);
+                AssertCounts(level["combee;f"], 3, 1, 0);
+                AssertCounts(level["#415"], 10, 1, 0);
+                AssertCounts(level["#415;m"], 7, 0, 0);
+                AssertCounts(level["#415;f"], 3, 1, 0);
+                AssertCounts(level["#100"], 5, 0, 0);
+                Assert.DoesNotContain("#100;m", level.Keys);
+                Assert.DoesNotContain("#100;f", level.Keys);
+            }
+        }
+
+        [Fact]
+        public void Increment_CountsUnderTheGenderKey()
+        {
+            var cache = PokemonPersistenceService.BuildGameCache(new List<CountRow>(), new List<ProgressRow>(), new List<CaughtPokemon>());
+            var encounter = new PersistPokemonData()
+            {
+                PokemonData = new PokemonData() { FormCode = "z", Species = 9, Gender = 2 },
+                Game = GameFlavor.HGSS,
+                Phase = "P9",
+                GameFileName = "F9"
+            };
+            PokemonPersistenceService.EnsureKeys(cache, new CacheLoadRequest(encounter));
+
+            cache.Increment(encounter, 1);
+            cache.Increment(new CaughtPokemon() { Pokemon = encounter.PokemonData, Game = GameFlavor.HGSS, Phase = "P9", GameFileName = "F9" }, encounter);
+
+            var file = cache.GameLevelCache["F9"];
+            foreach (var level in new[] { cache.PokemonEncounterCache, cache.PhaseEncounterCache["P9"].PokemonEncounterCache, file.PokemonEncounterCache, file.PhaseEncounterCache["P9"].PokemonEncounterCache })
+            {
+                AssertCounts(level["#9;f"], 1, 1, 1);
+                AssertCounts(level["#9"], 1, 1, 1);
+                Assert.DoesNotContain("#9;m", level.Keys);
+            }
         }
     }
 }

@@ -61,8 +61,10 @@ const rows: [string, number, string, boolean, boolean, number, number, number][]
 ]
 const counts = Object.fromEntries(rows.map(([, id, form, pinned, , , enc, caught]) =>
   [pinned ? form : `#${id}`, { encounters: enc, shinyEncounters: caught, shiniesCaught: caught }]))
+const rowCounts = Object.fromEntries(rows.map(([, id, form, pinned, , , , caught]) =>
+  [pinned ? form : `#${id}`, { count: caught, caught, fromLater: 0, fromEarlier: 0 }]))
 const all = { encounters: rows.reduce((a, r) => a + r[6], 0), shinyEncounters: 4, shiniesCaught: 4 }
-const data = { allPokemonCounts: all, pokemonEncounters: counts, phaseEncounters: { [PHASE]: { allPokemonCounts: all, pokemonEncounters: counts, phaseCount: 1337 } }, caughtPokemons: [], latestEncounters: [], gameSpecificResponse: {}, game: GAME }
+const data = { allPokemonCounts: all, pokemonEncounters: counts, phaseEncounters: { [PHASE]: { allPokemonCounts: all, pokemonEncounters: counts, phaseCount: 1337 } }, caughtPokemons: [], rowCounts, latestEncounters: [], gameSpecificResponse: {}, game: GAME }
 const phaseInfo = { gameName: GAME, name: PHASE, isStatic: false, pokemon: rows.map(([name, speciesId, formCode, requireSpecificForm, hasFemaleForm, amount]) => ({ name, speciesId, amount, formCode, requireSpecificForm, hasFemaleForm })) }
 const mons: [string, boolean][] = [['pikachu', false], ['pikachu;f', true], ['meganium;f', false], ['totodile', false], ['aipom', false], ['wailord', false]]
 const encounter = ([formCode, shiny]: [string, boolean], i: number): object => ({
