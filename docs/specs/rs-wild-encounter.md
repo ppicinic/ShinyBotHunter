@@ -107,7 +107,7 @@ The first draft of this spec made a separate action and event for Ruby and Sapph
 
 | Differs | Home | HGSS | Ruby and Sapphire |
 |---|---|---|---|
-| What is pressed | The macro registry, same macro name per flavor | `SpinUp` = `T.Up`, `W.5`; no `RunHold`; the touch macros | `SpinUp` = `M.Up.34.50350262`; `RunHold` = `H.B.1`; `BattleAdvance`, `BattleCursorToRun`, `BattleConfirm` |
+| What is pressed | The macro registry, same macro name per flavor | `SpinUp` = `T.Up`, `W.5`; no `RunHold`; the touch macros | `SpinUp` = `M.Up.34.50350262`; `RunHold` = `H.B.1`; `BattleAdvance`, `BattleCursorToRun`, `BattleRun`, `BattleConfirm` |
 | What is read | The profile: address table, `IGameStateReader`, `IOverworldReader` | the FieldSystem chain | four fixed addresses |
 | How a battle goes | The profile's battle event | `BattleOrchestratorEvent` (touch screen, training, level-up, evolution) | the RS battle event (A at a message, the cursor, flee) |
 
