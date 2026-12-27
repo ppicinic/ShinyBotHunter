@@ -89,11 +89,11 @@ export const SPIN_LINE = /\[Spin\] facing=(\w+) macro=(\S+)\s*$/
 export const FOUND = /\[Spin\] Found battle after (\d+) ms\s*$/
 // The G1 line (bot task W2c), for rs-wild-run.
 export const RUN_FROM = /\[Run\] from \((\d+), (\d+)\) macro=(\S+)\s*$/
-export const ADVANCE = /\[RsBattle\] BattleAdvance at window (\d*), (\d+) ms: (.*)$/
+export const ADVANCE = /\[RsBattle\] BattleAdvance at window (\d*), (\d+) ms: confirmed by .+? \((GameSnapshot \{.*\})\)(?:; dropped, sent again)?\s*$/
 export const ENCOUNTER = /\[RsBattle\] (.+?) species (\d+) Lv (\d+) PV ([0-9A-F]{8}) shiny value (\d+) shiny (True|False)\s*$/
 export const TO_RUN = /\[RsBattle\] BattleCursorToRun from cursor (\d*), (\d+) ms: (.*)$/
 export const REPAIR = /\[RsBattle\] cursor (\d*) after BattleCursorToRun; sending /
-export const CONFIRM = /\[RsBattle\] BattleConfirm on RUN \(try (\d+)\), (\d+) ms: (.*)$/
+export const CONFIRM = /\[RsBattle\] BattleRun on RUN \(try (\d+)\), (\d+) ms: confirmed by .+? \((GameSnapshot \{.*\})\)(?:; dropped, sent again)?\s*$/
 export const ESCAPE_FAILED = /\[RsBattle\] escape failed \(try (\d+) of 12\), cursor (\d*), lead HP (\d+)\s*$/
 export const TARGET = /\[RsBattle\] a target: waiting at the action menu, nothing pressed\s*$/
 export const OVER = /\[RsBattle\] battle over: (\d+) frames from the battle bit, (\d+) ms, (\d+) presses, (\d+) on RUN\s*$/
@@ -103,7 +103,7 @@ export const STOPPED = /\[(RsBattle|Spin|Run)\] (stopped: |The player moved whil
 export const MOVED = /\[Spin\] The player moved while turning/
 const CRASHED = /\[BotService\] Event '.*' crashed/
 // Every line the bot logs for a press in battle.
-export const PRESS_LINE = /\[RsBattle\] (BattleAdvance|BattleCursorToRun|cursor \d* after BattleCursorToRun|BattleConfirm)/
+export const PRESS_LINE = /\[RsBattle\] (BattleAdvance|BattleCursorToRun|cursor \d* after BattleCursorToRun|BattleConfirm|BattleRun)/
 
 export type Encounter = { name: string; species: number; level: number; pid: string; shinyValue: number; shiny: boolean }
 export function parseEncounter(line: string): Encounter {
@@ -176,10 +176,10 @@ export function checkFlee(b: string[], n: number): void {
   if (from !== '0') fail(`BattleCursorToRun from cursor ${from}, not 0`)
   if (snapshotField(cursorSnapshot, 'Prompt') !== '3') fail('the cursor snapshot does not have Prompt = 3')
   if (at(REPAIR).length !== 0) fail('a cursor repair line')
-  if (confirms.length !== 1) fail(`${confirms.length} BattleConfirm lines, not 1`)
+  if (confirms.length !== 1) fail(`${confirms.length} BattleRun lines, not 1`)
   const [, tryNo, , leftSnapshot] = CONFIRM.exec(b[confirms[0]])!
-  if (tryNo !== '1') fail(`BattleConfirm try ${tryNo}, not 1`)
-  if (snapshotField(leftSnapshot, 'Screen') === 'BattleMenu') fail('the BattleConfirm snapshot is still BattleMenu')
+  if (tryNo !== '1') fail(`BattleRun try ${tryNo}, not 1`)
+  if (snapshotField(leftSnapshot, 'Screen') === 'BattleMenu') fail('the BattleRun snapshot is still BattleMenu')
   if (overs.length !== 1) fail(`${overs.length} battle over lines, not 1`)
   const [, , , presses, onRun] = OVER.exec(b[overs[0]])!
   if (presses !== '5' || onRun !== '1') fail(`battle over with ${presses} presses, ${onRun} on RUN, not 5 and 1`)

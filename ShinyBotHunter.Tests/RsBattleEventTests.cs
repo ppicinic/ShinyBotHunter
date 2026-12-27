@@ -68,7 +68,8 @@ namespace ShinyBotHunter.Tests
         private static string Name(string macro, GameSnapshot at) => (macro, at.Screen) switch
         {
             ("H.A.4", GameScreen.BattleMessage) => "Advance",
-            ("H.A.2", GameScreen.BattleMenu) => at.Prompt switch { 0 => "Fight", 2 => "ToPokemon", _ => "Confirm" },
+            ("H.A.2", GameScreen.BattleMenu) when at.Prompt is 0 or 2 => at.Prompt == 0 ? "Fight" : "ToPokemon",
+            ("H.A.4", GameScreen.BattleMenu) when at.Prompt == 3 => "Confirm",
             ("H.Right.2;H.Down.2", GameScreen.BattleMenu) => "ToRun",
             ("H.Right.2", GameScreen.BattleMenu) => "Right",
             ("H.Down.2", GameScreen.BattleMenu) => "Down",
@@ -342,10 +343,11 @@ namespace ShinyBotHunter.Tests
                 },
                 Pressed = macro =>
                 {
-                    if (macro == Confirm && reader.Last.Screen == GameScreen.BattleMenu)
+                    if ((macro == Confirm || macro == Macro("BattleRun")) && reader.Last.Screen == GameScreen.BattleMenu)
                     {
-                        Assert.Contains(reader.Last.Prompt, mode != BattleMode.Battle ? [3]
-                            : battle!.State.TrainType == TrainType.Switch ? new int?[] { 0, 2, 3 } : [0, 3]);
+                        Assert.Contains(reader.Last.Prompt, macro == Macro("BattleRun") ? [3]
+                            : mode != BattleMode.Battle ? []
+                            : battle!.State.TrainType == TrainType.Switch ? new int?[] { 0, 2 } : [0]);
                     }
                     battle!.Presses.Add(Name(macro, reader.Last));
                     reader.Advance();
@@ -387,8 +389,9 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("H.A.4", Macro("BattleAdvance"));
             Assert.Equal("H.Right.2;H.Down.2", Macro("BattleCursorToRun"));
             Assert.Equal("H.A.2", Macro("BattleConfirm"));
+            Assert.Equal("H.A.4", Macro("BattleRun"));
             // "T." is a one-frame tap.
-            Assert.DoesNotContain("T.", Macro("BattleAdvance") + Macro("BattleCursorToRun") + Macro("BattleConfirm"));
+            Assert.DoesNotContain("T.", Macro("BattleAdvance") + Macro("BattleCursorToRun") + Macro("BattleConfirm") + Macro("BattleRun"));
         }
 
         [Fact]
@@ -496,19 +499,38 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task ConfirmOnRun_Dropped_NoSecondPress_StaleStop()
+        public async Task ConfirmOnRun_DroppedOnce_SentAgain_SixPressesOneOnRun()
         {
             Battle battle = Start(new PressedReader(
                 [Locked, Turn, Message()],
                 [Message(), Turn, Menu(0)],
                 [Menu(0), Menu(3)],
+                [Menu(3)],
+                [Menu(3), Turn, Message(BattleOutcome.Fled)],
+                [Message(BattleOutcome.Fled), Turn, Locked, Free]));
+
+            string log = await CaptureAsync(battle, async () => Assert.Null(await battle.RunAsync(cursorWait: RepairWait)));
+
+            Assert.Equal(["Advance", "ToRun", "Confirm", "Confirm", "Advance"], battle.Presses);
+            Assert.Matches(@"\[RsBattle\] BattleRun on RUN \(try 1\), \d+ ms: confirmed by the screen leaving the action menu \(GameSnapshot \{.*\}\); dropped, sent again", log);
+            Assert.Contains("6 presses, 1 on RUN", log);
+        }
+
+        [Fact]
+        public async Task ConfirmOnRun_DroppedTwice_NoThirdPress_StaleStop()
+        {
+            Battle battle = Start(new PressedReader(
+                [Locked, Turn, Message()],
+                [Message(), Turn, Menu(0)],
+                [Menu(0), Menu(3)],
+                [Menu(3)],
                 [Menu(3)]));
 
-            string? stop = await battle.RunAsync(stale: Short);
+            string? stop = await battle.RunAsync(cursorWait: RepairWait, stale: TimeSpan.FromMilliseconds(300));
 
-            Assert.Contains("the screen to leave the action menu", stop);
+            Assert.Contains("the screen leaving the action menu after BattleRun on RUN (try 1)", stop);
             Assert.Contains(Menu(3).ToString(), stop);
-            Assert.Equal(["Advance", "ToRun", "Confirm"], battle.Presses);
+            Assert.Equal(["Advance", "ToRun", "Confirm", "Confirm"], battle.Presses);
             Assert.Equal([EventState.Waiting], battle.State.State);
         }
 
@@ -586,10 +608,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Advance", "ToRun", "Confirm", "Advance"], battle.Presses);
         }
 
-        [Fact]
-        public async Task TwelveTries_Stops()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task TwelveTries_Stops_AResendIsNotATry(bool firstDropped)
         {
             List<GameSnapshot[]> stages = [[Locked, Turn, Message()], [Message(), Turn, Menu(0)], [Menu(0), Menu(3)]];
+            if (firstDropped)
+            {
+                stages.Add([Menu(3)]);
+            }
             for (int i = 0; i < RsBattleEvent.MaxRunPresses; i++)
             {
                 stages.Add([Menu(3), Turn, Message()]);
@@ -597,11 +625,11 @@ namespace ShinyBotHunter.Tests
             }
             Battle battle = Start(new PressedReader([.. stages]));
 
-            string? stop = await battle.RunAsync();
+            string? stop = await battle.RunAsync(cursorWait: RepairWait);
 
             Assert.Equal(RsBattleEvent.Trapped, stop);
             Assert.Equal([EventState.Waiting], battle.State.State);
-            List<string> expected = ["Advance", "ToRun", "Confirm"];
+            List<string> expected = ["Advance", "ToRun", .. Enumerable.Repeat("Confirm", firstDropped ? 2 : 1)];
             for (int i = 1; i < RsBattleEvent.MaxRunPresses; i++)
             {
                 expected.AddRange(["Advance", "Confirm"]);
@@ -1018,7 +1046,7 @@ namespace ShinyBotHunter.Tests
         {
             "FIGHT", "move A", "direction", "box page 1", "box page 2", "Yes", "B", "Stop learning", "Down", "forget A",
             "to POKéMON", "POKéMON A", "party Down", "slot A", "SHIFT", "No at Use next", "send-out Down", "send-out slot A", "SEND OUT",
-            "RUN Down", "advance", "scene text",
+            "RUN Down", "RUN", "advance", "scene text",
         };
 
         private static (GameSnapshot[][] Stages, int After, GameSnapshot Changed, Action<Battle> Setup) RepairCase(string name) => name switch
@@ -1044,6 +1072,7 @@ namespace ShinyBotHunter.Tests
             "SEND OUT" => (FaintFlee(1, 1, Escaped(1)), 9, Popup(1, fade: 1), LeadFaints),
             "RUN Down" => ([.. FaintFlee(1, 1)[..^1], [TMenu(0, battler: 1), TMenu(1, battler: 1)], [TMenu(1, battler: 1), TMenu(3, battler: 1)], .. Escaped(1)],
                 11, Turn, LeadFaints),
+            "RUN" => (FaintFlee(1, 1, Escaped(1)), 11, TMenu(3, battler: 1) with { Outcome = BattleOutcome.Won }, LeadFaints),
             "advance" => (FightStages(0), 1, Message() with { Outcome = BattleOutcome.Won }, _ => { }),
             "scene text" => (Evolves(0, [[Scene(14, 8), Scene(14, 0), Free]]), WonPresses.Length + 1, Scene(14, 8) with { PartyMonIndex = 1 }, _ => { }),
             _ => throw new ArgumentException(name),

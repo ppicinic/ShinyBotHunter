@@ -1,0 +1,7 @@
+# A on RUN. Sent only at the action menu with the cursor (0x02024E60) at 3, and confirmed by the player's controller
+# function (0x03004330) leaving HandleInputChooseAction, that is the screen leaving the action menu. A 4-frame hold. Sent
+# once more only when nothing has changed after 1 s: all 2,290 logged presses left the menu within 622 ms.
+name: BattleRun
+flavor: RS
+steps:
+  - H.A.4

@@ -247,7 +247,7 @@ The total on `fc4f0a81` was 33: forwarding 4 (`Bot.cs` 2, `GameStateWait.cs` 2),
 
 The three sites that got a check in T13 are the third branch of the script presser (`HgssFieldScript.cs:78`) and the RS continue and starter macro (`RsStarterHuntSteps.cs:52` and `:65`). Each has its byte in press-readings.md and what a failed check does in its row above. Every other macro without a check is on the declared list, apart from `W.60`, which presses no key.
 
-**The four `RsBattleEvent` presses** call `GameStateWait.PressAsync` and so are not R2 sites of their own: `:245` `BattleAdvance`, `:381` `BattleCursorToRun`, `:400` the missing steps, `:413` `BattleConfirm`. The bytes their macro files name are in the feature doc's table; gating them is T12.
+**The four `RsBattleEvent` presses** call `GameStateWait.PressAsync` and so are not R2 sites of their own: `:245` `BattleAdvance`, `:381` `BattleCursorToRun`, `:400` the missing steps, `:413` the A on RUN (`BattleRun` since #1374). The bytes their macro files name are in the feature doc's table; gating them is T12.
 
 ### `RunRepeatMacro` and `RunMacros`
 

@@ -143,7 +143,7 @@ const faintEvents = (lines: string[]): string[] => lines.flatMap((l) => {
   return press ? [`${press[1].replace(/ at GameSnapshot \{.*\}$/, '')} | ${press[3]}`]
     : advance ? [`BattleAdvance at window ${advance[1]}`]
     : TO_RUN.test(l) ? ['BattleCursorToRun']
-    : CONFIRM.test(l) ? ['BattleConfirm on RUN']
+    : CONFIRM.test(l) ? ['BattleRun on RUN']
     : order ? [`order ${order[1]} ${order[2]}, case byte ${order[4]}: slot ${order[5]} on row ${order[6]}`]
     : []
 })
@@ -185,7 +185,7 @@ const SEND_OUT_PRESSES = [
   'BattleConfirm on party slot 0 | the SEND OUT submenu',
   'BattleConfirm on SEND OUT | the submenu closing',
   'BattleCursorToRun',
-  'BattleConfirm on RUN'
+  'BattleRun on RUN'
 ]
 
 /**
