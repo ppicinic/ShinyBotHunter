@@ -34,6 +34,7 @@ export interface DashboardConfig {
   recentEncounterCount: number
   // C# RecentWindow[]: the named Recent Encounters windows, [] when none
   recentWindows: RecentWindowSetting[]
+  pickupGameFiles: string[]
   // null until the backend's first push
   appearance: Appearance | null
 }

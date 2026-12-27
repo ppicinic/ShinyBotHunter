@@ -49,6 +49,7 @@ export interface SharedDashboardConfig {
   gamePhases: PhaseWindowRequest[]
   recentEncounterCount: number
   recentWindows: RecentWindowSetting[]
+  pickupGameFiles: string[]
   // null until the backend's first push
   appearance: Appearance | null
 }
