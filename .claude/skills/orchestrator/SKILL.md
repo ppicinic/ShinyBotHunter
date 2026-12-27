@@ -32,7 +32,6 @@ Read only; start and change nothing.
 - The agent types `task-planner`, `plan-reviewer`, `task-coder` and `pr-reviewer` are available. If not, use the fallback in `feature-workflow`.
 - Running `EmuHawk`, `Dolphin`, `ShinyBotHunter`, and `mpc-be64` or Kodi. Name what runs; it is not yours.
 - `qa-manifest.json` and `qa-staged.txt` in `ShinyBotHunter.Qa/dashboard/qa-runs/`, in the primary checkout and in every worktree under `.claude/worktrees/`: a stopped run left something. The stores are shared, so a leftover from one checkout can block a run in another.
-- This session's title. A spiking session finds you by it, so it should say "Orchestrator".
 
 ## 3. Take the feature
 
@@ -85,7 +84,7 @@ What the loop's own skill does not say:
 - **A failure** is read to its cause before anything is changed. A timing fix passes when five runs in a row pass. Say which scenarios ran on an older commit.
 - **What he sees:** windows open on his screen and can take the keyboard. Hold every window while `mpc-be64` or Kodi plays. Dolphin stays silent.
 - **A recording for him** is one video with the milestone card, the Admin window and the emulator together.
-- **A spiking session** asks you before its first emulator. Say yes only when nothing of yours runs, then keep off the emulators until it says "PC free". Your yes is about the PC; the owner's word it must have itself.
+- **Another session** (a spike, another feature) asks him for emulators itself, not you, and you do not answer for him. You ask him too, and first name any emulator that is running.
 
 ## 7. Talking to him
 

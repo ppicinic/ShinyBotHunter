@@ -13,7 +13,7 @@ Read `AGENTS.md` and `docs/AGENTS.md` first. Rules 16 and 17 decide what a spike
 
 - The owner's word to use emulators counts only when he gave it in this session. Being told to do a spike that needs the game is that word, for that spike.
 - No film is playing: no `mpc-be64` process, and Kodi is not playing. If one is, start nothing that opens a window; say what is waiting.
-- Ask the orchestrator session before the first launch, and tell it "PC free" when the last emulator has closed. Find it by its title with the session list; its id changes.
+- Without that word, ask him, never another session. Look first for a running EmuHawk, Dolphin or `qa.ps1`: if one runs, tell him which and ask before you launch beside it.
 - One EmuHawk at a time unless the spike is about several.
 - Sound stays off.
 
