@@ -7,7 +7,7 @@ import { localStoreHosts } from './local-stores'
 
 type QaWindow = typeof window & {
   __qaAlive?: number
-  api: { getSignalRState(): Promise<{ dashboardConfig: { gamePhases: { game: string; phase: string; gameName?: string | null; followsHunt?: boolean }[]; appearance: unknown } }> }
+  api: { getSignalRState(): Promise<{ dashboardConfig: { gamePhases: { game: string; phase: string; gameName?: string | null; followsHunt?: boolean }[]; pickupGameFiles: string[]; appearance: unknown } }> }
 }
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
@@ -20,7 +20,6 @@ const userData = path.join(runDir, 'userdata')
 const DOTTED = 'QA.alive'
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
-const SUBSCRIPTIONS_LINE = ['named', 'subscriptions.json', `${DOTTED} entries of dashboard-alive; the file before the run was held in memory only`]
 // Midnight last, so the loop ends on it.
 const THEMES = ['hgss-drift', 'hgss-dusk', 'rs-drift', 'ruby', 'sapphire', 'christmas', 'christmas-night', 'midnight']
 
@@ -186,12 +185,20 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
   fs.mkdirSync(runDir, { recursive: true })
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
-  // Undefined until the port check passes, so a run that fails it never touches the file; null when there was none.
+  // Undefined until the first checks pass, so a run that fails one never touches the file; null when there was none.
   let savedSubscriptions: Buffer | null | undefined
+  let staged: string[] = []
   try {
     expect(await answers(), 'something already answers on localhost:5000; stop it first').toBe(false)
-    savedSubscriptions = fs.existsSync(SUBSCRIPTIONS) ? fs.readFileSync(SUBSCRIPTIONS) : null
-    recordStaged(...SUBSCRIPTIONS_LINE)
+    const found = fs.existsSync(SUBSCRIPTIONS) ? fs.readFileSync(SUBSCRIPTIONS) : null
+    const phases = found ? (JSON.parse(found.toString('utf8')) as { gamePhases: { gameFileName: string | null }[] }).gamePhases : []
+    expect(phases.some((p) => p.gameFileName === DOTTED),
+      `${SUBSCRIPTIONS} still has the ${DOTTED} subscription of a stopped run; do what its subscriptions.json line in qa-runs/qa-staged.txt says, then delete the line`).toBe(false)
+    const copy = path.join(runDir, 'subscriptions.before.json')
+    if (found) fs.writeFileSync(copy, found)
+    staged = ['named', 'subscriptions.json', found ? `${SUBSCRIPTIONS} back from ${copy}` : `${SUBSCRIPTIONS} absent before the run; delete it`]
+    savedSubscriptions = found
+    recordStaged(...staged)
     const build = spawnSync('npm run build', { cwd: dashboardDir, shell: true, encoding: 'utf8' })
     fs.writeFileSync(path.join(runDir, 'dashboard-build.log'), `${build.stdout}${build.stderr}`)
     expect(build.status, 'npm run build in PokemonDashboard failed; see dashboard-build.log').toBe(0)
@@ -216,13 +223,16 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     // Reset to a known saved config, through the endpoints: the dashboard has no reset control.
     const snapshot = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
     for (const s of snapshot.dashboardConfig.gamePhases) await post('unsubcribeGamePhase', { game: s.game, phase: s.phase, gameName: s.gameName ?? null, followsHunt: s.followsHunt ?? false })
+    for (const file of snapshot.dashboardConfig.pickupGameFiles) await post('admin/pickupGameFiles/remove', file)
     await post('admin/appearance', DEFAULT_APPEARANCE)
     await post('updateRecentEncounterConfig', 10)
     await expect(admin.getByText('Current: 10', { exact: true })).toBeVisible({ timeout: 30_000 })
-    await expect.poll(() => app!.windows().filter((p) => p.url().includes('card=phase')).length, { timeout: 30_000 }).toBe(0)
+    const openCards = (card: string): number => app!.windows().filter((p) => p.url().includes(`card=${card}`)).length
+    await expect.poll(() => openCards('phase'), { timeout: 30_000 }).toBe(0)
+    await expect.poll(() => openCards('pickup'), { timeout: 30_000 }).toBe(0)
     await expectTheme(admin, 'midnight')
     await expectTheme(recent, 'midnight')
-    step(`reset: ${snapshot.dashboardConfig.gamePhases.length} subscription(s) removed, Midnight, no overrides, count 10`)
+    step(`reset: ${snapshot.dashboardConfig.gamePhases.length} subscription(s) and ${snapshot.dashboardConfig.pickupGameFiles.length} Pickup window(s) removed, Midnight, no overrides, count 10`)
 
     // Milestone A through the UI, with no game file.
     const add = admin.locator('h3', { hasText: 'Add Subscription' }).locator('xpath=following-sibling::div[1]')
@@ -236,14 +246,21 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await settle(5000, 'both milestone windows\' phase-info loads refill Recent; deferred to a follow-up: poll both cards drawn')
     step('milestone windows A and B open')
 
-    // Main opens a Pickup window only from a hunt's tally, so this one is opened by hand. It has no Appearance row.
-    await app.evaluate(({ BrowserWindow }, query) => {
-      const file = decodeURIComponent(new URL(BrowserWindow.getAllWindows()[0].webContents.getURL()).pathname).replace(/^\//, '')
-      const win = new BrowserWindow({ width: 480, height: 400, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
-      win.loadFile(file, { query })
-    }, { card: 'pickup', game: DOTTED })
-    const pickup = await windowByTitle(app, `Pokemon Dashboard — Pickup: ${DOTTED}`, 30_000)
-    step('Pickup window opened by hand')
+    const pickupFile = ((await rest('GET', 'getAllGames')).json as { handle: string }[])[0]?.handle
+    expect(pickupFile, 'needs one ROM in ROMBaseDirectory').toBeDefined()
+    const pickupTitle = `Pokemon Dashboard — Pickup: ${pickupFile}`
+    const pickupSection = () => admin.getByRole('heading', { name: 'Pickup Items Windows' }).locator('..')
+    const pickupEntry = () => pickupSection().locator('li').filter({ has: admin.getByText(pickupFile, { exact: true }) })
+    const pickupGames = pickupSection().getByLabel('Pickup game file', { exact: true })
+    await pickupGames.selectOption(pickupFile)
+    await pickupSection().getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(pickupEntry()).toBeVisible({ timeout: 30_000 })
+    let pickup = await windowByTitle(app, pickupTitle, 30_000)
+    const pickupHeader = (): Promise<string[]> => pickup.locator('.card-header > div > span').allTextContents()
+    await expect(pickup.getByText('No items yet')).toBeVisible({ timeout: 30_000 })
+    expect(await pickupHeader(), 'the empty Pickup window\'s header').toEqual([pickupFile])
+    await expect(pickupGames.locator(`option[value="${pickupFile}"]`), `${pickupFile} is offered again`).toHaveCount(0)
+    step(`Pickup window added for ${pickupFile}`)
 
     // Sample encounters with no game or phase, so no milestone's counts are touched.
     const send = (channel: string, payload: object): Promise<void> => app!.evaluate(({ BrowserWindow }, a) =>
@@ -260,6 +277,16 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       })
       await settle(1000, 'deferred to a follow-up: poll Recent showing the sent encounter')
     }
+    // 0x8000 | 52, the bot's id for a Gen 3 item with no Gen 4 number: no picture file can have it.
+    await send('pickup-items', { gameFileName: pickupFile, milestone: 'QA', items: [{ id: 32820, name: 'Item 52', count: 1 }] })
+    const tile = pickup.getByTestId('pickup-item')
+    await expect(tile).toHaveCount(1, { timeout: 15_000 })
+    await expect(tile).toHaveAttribute('title', 'Item 52')
+    await expect(tile.getByTestId('pickup-item-name'), 'the name in place of the missing picture').toHaveText('Item 52', { timeout: 15_000 })
+    await expect(tile.getByTestId('pickup-item-count')).toHaveText('1')
+    await expect(tile.locator('img')).toHaveCount(0)
+    expect(await pickupHeader(), 'the Pickup window\'s header after the push').toEqual([pickupFile, 'QA'])
+    step('Pickup window shows Item 52 by name')
 
     // FR-4 and FR-7: the file each sprite loaded, read from the page.
     type Img = { ok: boolean; file: string; cls: string }
@@ -301,7 +328,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     // --- themes: every change through the Appearance section --------------------------------------
     const A = phaseName('HGSS', PHASE_A, null)
     const B = phaseName('HGSS', PHASE_B, DOTTED)
-    const PICKUP = `pickup:${enc(DOTTED)}`
+    const PICKUP = `pickup:${enc(pickupFile)}`
     const row = (name: string) => admin.locator(`[data-window="${name}"]`)
     const select = (name: string, aria: 'Theme' | 'Night theme') => row(name).locator(`select[aria-label="${aria}"]`)
     const nightBox = (name: string) => row(name).locator('input[aria-label="Switch at night"]')
@@ -318,6 +345,8 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       await settle(2000, 'negative check: no late push lands')
       for (const [page, id] of expected) expect(await theme(page), `${page.url()} keeps ${id}`).toBe(id)
     }
+
+    await expect(row(PICKUP).getByText(`Pickup Items (${pickupFile})`, { exact: true })).toBeVisible()
 
     // Default.
     await pick('default', 'Theme', 'hgss-drift', 'hgss-drift')
@@ -342,13 +371,17 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     await pick('admin', 'Theme', 'christmas', 'christmas')
     await expectTheme(admin, 'christmas')
     await unchanged([[recent, 'hgss-drift'], [milestoneA, 'hgss-drift'], [pickup, 'hgss-drift'], [milestoneB, 'sapphire']])
+
+    await pick(PICKUP, 'Theme', 'rs-drift', 'rs-drift')
+    await expectTheme(pickup, 'rs-drift')
+    await unchanged([[admin, 'christmas'], [recent, 'hgss-drift'], [milestoneA, 'hgss-drift'], [milestoneB, 'sapphire']])
     await shots('02-overrides', { admin, recent, milestoneA, milestoneB, pickup })
 
     // --- the Animations settings: gradients low, snow off, stars medium, through the Admin selectors ---------
     const level = (kind: keyof typeof LEVEL_LABELS) => admin.locator(`select[aria-label="${LEVEL_LABELS[kind]}"]`)
     const five = [['admin', admin], ['recent', recent], ['A', milestoneA], ['B', milestoneB], ['pickup', pickup]] as const
     for (const kind of Object.keys(CHOSEN) as (keyof typeof CHOSEN)[]) await expect(level(kind)).toHaveValue('high')
-    // Admin is on Christmas Pine, B on Sapphire, the rest on HGSS Gold and Silver: every one has a theme animation.
+    // Admin is on Christmas Pine, B on Sapphire, Pickup on Ruby and Sapphire, the rest on HGSS Gold and Silver: every one has a theme animation.
     for (const [name, page] of five) {
       await expect.poll(async () => (await running(page)).some((n) => n.startsWith('theme-')), { timeout: 15_000, message: `${name} runs a theme animation at high` }).toBe(true)
     }
@@ -426,6 +459,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       recent = await windowByTitle(app!, RECENT_TITLE, 60_000)
       milestoneA = await windowByTitle(app!, `HGSS — ${PHASE_A}`, 60_000)
       milestoneB = await windowByTitle(app!, `HGSS — ${PHASE_B} (${DOTTED})`, 60_000)
+      pickup = await windowByTitle(app!, pickupTitle, 60_000)
       await expect.poll(async () => {
         const state = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
         return state.dashboardConfig.gamePhases
@@ -434,6 +468,10 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       }, { timeout: 30_000, message: 'subscriptions' }).toEqual([['HGSS', PHASE_A, null], ['HGSS', PHASE_B, DOTTED]].sort())
       await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
       await expect(row('default')).toBeVisible({ timeout: 30_000 })
+      const { dashboardConfig } = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
+      expect(dashboardConfig.pickupGameFiles, 'pickupGameFiles').toEqual([pickupFile])
+      await expect(pickupEntry()).toBeVisible()
+      await expect(pickup.getByText('No items yet')).toBeVisible({ timeout: 30_000 })
       await expect(select('default', 'Theme')).toHaveValue('hgss-drift', { timeout: 30_000 })
       await expect(select('admin', 'Theme')).toHaveValue('christmas')
       await expect(select('recent', 'Theme')).toHaveValue('christmas')
@@ -441,10 +479,12 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       await expect(select('recent', 'Night theme')).toHaveValue('christmas-night')
       await expect(select(B, 'Theme')).toHaveValue('sapphire')
       await expect(select(A, 'Theme')).toHaveValue('')
+      await expect(select(PICKUP, 'Theme')).toHaveValue('rs-drift')
       await expectTheme(admin, 'christmas')
       await expectTheme(recent, 'christmas-night')
       await expectTheme(milestoneA, 'hgss-drift')
       await expectTheme(milestoneB, 'sapphire')
+      await expectTheme(pickup, 'rs-drift')
       for (const kind of Object.keys(CHOSEN) as (keyof typeof CHOSEN)[]) await expect(level(kind)).toHaveValue(CHOSEN[kind])
       for (const [label, page] of [['admin', admin], ['recent', recent], ['A', milestoneA], ['B', milestoneB]] as const) {
         await expect.poll(() => levels(page), { timeout: 30_000, message: `${label}: the root attributes and remembered levels` }).toEqual(levelsAre(CHOSEN))
@@ -452,7 +492,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       }
       expect(await snowContent(admin), 'Admin\'s snow with snow off').toEqual(['none', 'none', 'none'])
       expect(await snowContent(recent), 'Recent\'s snow with snow off').toEqual(['none', 'none', 'none'])
-      await shots(name, { admin, recent, milestoneA, milestoneB })
+      await shots(name, { admin, recent, milestoneA, milestoneB, pickup })
     }
 
     await app.close()
@@ -484,13 +524,21 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('Animations all high again')
 
     // --- one screenshot per theme, ending on Midnight with no overrides ----------------------------
-    for (const name of ['admin', 'recent', B]) await pick(name, 'Theme', { label: 'Default' }, '')
+    for (const name of ['admin', 'recent', B, PICKUP]) await pick(name, 'Theme', { label: 'Default' }, '')
     for (const id of THEMES) {
       await pick('default', 'Theme', id, id)
       for (const page of [recent, admin, milestoneA]) await expectTheme(page, id)
       await settle(2000, 'screenshot evidence: the drift and the snow show')
       await shots(id, { recent, admin, milestone: milestoneA })
     }
+
+    const pickupClosed = pickup.waitForEvent('close', { timeout: 30_000 })
+    await pickupEntry().getByRole('button', { name: 'Remove', exact: true }).click()
+    await pickupClosed
+    await expect(pickupEntry()).toHaveCount(0, { timeout: 30_000 })
+    await expect(row(PICKUP)).toHaveCount(0)
+    await expect.poll(() => openCards('pickup'), { timeout: 10_000 }).toBe(0)
+    step('Pickup window removed')
   } finally {
     if (backend && (await answers())) {
       try {
@@ -508,11 +556,11 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     // The backend is stopped and the dashboard closed, so nothing writes the file after this.
     if (savedSubscriptions) {
       fs.writeFileSync(SUBSCRIPTIONS, savedSubscriptions)
-      dropStaged(...SUBSCRIPTIONS_LINE)
+      dropStaged(...staged)
       step(`restore: subscriptions.json put back (${savedSubscriptions.length} bytes)`)
     } else if (savedSubscriptions === null) {
       fs.rmSync(SUBSCRIPTIONS, { force: true })
-      dropStaged(...SUBSCRIPTIONS_LINE)
+      dropStaged(...staged)
       step('restore: subscriptions.json removed (there was none)')
     }
   }
