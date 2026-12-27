@@ -1,6 +1,6 @@
 # Resync: caught Pokémon follow what they evolved into
 
-Status: implemented on `feature/caught-resync`, which starts from `feature/milestone-evolution-coverage`. Not on `main` yet: the owner decides, and `feature/milestone-evolution-coverage` goes in first. The owner's go-ahead, 2026-12-25: "do the resync that mock looks good"
+Status: implemented (epic #1363). The owner's go-ahead, 2026-12-25: "do the resync that mock looks good"
 Last updated: 2026-12-27
 Related: [Milestone amounts: evolution lines](milestone-evolution-coverage.md) (this was its Part 4), [HGSS state reader](hgss-state-reader.md), [Mock](caught-resync-mock.html)
 
