@@ -83,7 +83,7 @@ All on QA copies and the local stores. The runs of 2026-12-27 are on `63a89b28`,
 | `caught-resync:pt` (Platinum) | passed | `20261227-072147-…` |
 | The box readings on Diamond, Platinum and Pearl | passed ([research](../research/dppt-starter.md#the-pc-boxes)) | `20261226-dppt-boxes` |
 | `rs-milestone-gender`, `hgss-milestone-line`, `hgss-milestone-editor` (they share helpers with it) | passed | `20261227-072353-…`, `20261227-072523-…`, `20261227-073422-…` |
-| `dppt-starter-cycle` (its launch code moved to `dppt-starter.ts`) | **stopped by the owner, not finished**: the moved launch and the Turtwig part passed; Chimchar had begun and Piplup had not | `20261227-073527-…` |
+| `dppt-starter-cycle` (its launch code moved to `dppt-starter.ts`) | passed on Platinum: 30 attempts, 10 per starter, no missed continue, median reset to starter out 66.8 s. A first run was stopped by the owner during Chimchar | `20261227-180258-…` |
 
 - **Resync** answered 61 to 230 ms after the click, on all three games.
 - **Not run:** the tab on HeartGold, Ruby, Diamond and Pearl. HeartGold and Ruby share their tables with SoulSilver and Sapphire; on Diamond and Pearl the boxes were read, but not through the tab.
