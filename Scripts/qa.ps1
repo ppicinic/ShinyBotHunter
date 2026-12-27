@@ -82,6 +82,7 @@ $Scenarios = [ordered]@{
     'rs-nav-heal-return:house'                   = @{ env = @{ QA_RS_VARIANT = 'house' } }
     'rs-nav-trainer:walk'                        = @{ env = @{ QA_RS_VARIANT = 'walk' } }
     'rs-milestone-anchor:no-route'               = @{ env = @{ QA_RS_VARIANT = 'no-route' } }
+    'caught-resync:pt'                           = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-boxes.SaveRAM' }
     'dppt-starter-cycle:dp'                      = @{ env = @{ QA_DPPT_VARIANT = 'dp' } }
     'dppt-starter-newsave:pt'                    = @{ env = @{ QA_DPPT_VARIANT = 'pt' } }
     'dppt-starter-newsave:p'                     = @{ env = @{ QA_DPPT_VARIANT = 'p' } }

@@ -2,8 +2,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { createHash } from 'crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { dropStaged, emuHawkRunning, mongo, recordStaged, runDir, sha256, shotAll, step, type Json } from './driver'
-import { liveCopy } from './dppt-starter'
+import { dropStaged, emuHawkRunning, mongo, recordStaged, runDir, sha256, shotAll, startEmulatorRecorder, step, type Json } from './driver'
+import { dpptVariant, launchDppt, liveCopy } from './dppt-starter'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import { liveBlock, liveSection, partySlot, sections, writeChecksum } from './jirachi-seed'
 import {
@@ -14,8 +14,12 @@ import { encodeRecord } from './rs-training'
 import { launchRs, ROUTE101, saveOf as gbaSaveOf, SLOT_SIZE } from './rs-wild'
 import { hex8, MINUTE } from './static'
 
+const VARIANT = dpptVariant(['ss-sa', 'pt'] as const)
 const SS = 'SS-Resync'
 const SA = 'SA-Resync'
+const PT = 'Pt-Resync'
+const PT_BOXES_SHA = '61ea17f95d189d22914ffc9341d461ef65673467286980d6a9f548e5569e44ed'
+const PT_PIDS = { kakuna: 0x7c41d92e, luxio: 0x3e82b105, staravia: 0xa5d30f58 }
 const NO_SUCH_MILESTONE = 'QA Caught'
 const INTERNAL = { ninjask: 302, shedinja: 303 }
 const staged: string[][] = []
@@ -64,7 +68,7 @@ function removeEditedSave(): void {
 type Mon<G = number> = { species: number; name: string; formCode: string; gender: G }
 const mon = <G extends number>(species: number, name: string, gender: G): Mon<G> => ({ species, name, formCode: name.toLowerCase(), gender })
 type Half = {
-  game: 'HGSS' | 'RS'; handle: string; pid: number; was: Mon; became: Mon[]
+  game: 'HGSS' | 'RS' | 'Pt'; handle: string; pid: number; was: Mon; became: Mon[]
   counts: string; stored: string; again: string
   launch: () => Promise<Locator>
   atDraft: (readDraft: () => Promise<void>) => Promise<void>
@@ -150,6 +154,7 @@ async function resync(frame: Frame, admin: Page, half: Half): Promise<void> {
 }
 
 test('caught-resync: the draft, Cancel, Commit and a second Resync, on SoulSilver and on Sapphire', async () => {
+  test.skip(VARIANT !== 'ss-sa')
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
@@ -192,5 +197,37 @@ test('caught-resync: the draft, Cancel, Commit and a second Resync, on SoulSilve
     await shutdown(frame, admin)
   } finally {
     await teardown(frame, removeEditedSave)
+  }
+})
+
+test('caught-resync:pt: the draft, Commit and a second Resync on Platinum, with the first and the last box slot filled', async () => {
+  test.skip(VARIANT !== 'pt')
+  test.setTimeout(20 * MINUTE)
+  const frame: Frame = { backend: null, app: null }
+  assertLocalStores()
+  try {
+    stageCopy(PT, { rom: 'Pt-Starter.nds', save: 'dppt.pt-boxes' })
+    expect(sha256(saveOf(PT)), 'dppt.pt-boxes is not the save its row in qa-automation.md names').toBe(PT_BOXES_SHA)
+    const { kakuna, luxio, staravia } = PT_PIDS
+    const weedle = mon(13, 'Weedle', genderOf(kakuna, 127))
+    seedCaught('Pt', PT, NO_SUCH_MILESTONE, [
+      { ...weedle, pid: kakuna }, { ...mon(404, 'Luxio', genderOf(luxio, 127)), pid: luxio }, { ...mon(397, 'Staravia', genderOf(staravia, 127)), pid: staravia }
+    ])
+    const admin = await startFrame(frame)
+
+    await resync(frame, admin, {
+      game: 'Pt', handle: PT, pid: kakuna, was: weedle, became: [mon(14, 'Kakuna', weedle.gender)],
+      counts: '2 already match. 0 not found in the party or boxes: left alone.', stored: 'Stored 1 change.',
+      again: 'No changes. 3 already match. 0 not found in the party or boxes: left alone.',
+      launch: async () => {
+        const card = await launchDppt(admin, 'Pt', PT, { map: 420, x: 12, y: 4 })
+        startEmulatorRecorder('emulator')
+        return card
+      },
+      atDraft: async () => undefined
+    })
+    await shutdown(frame, admin)
+  } finally {
+    await teardown(frame)
   }
 })

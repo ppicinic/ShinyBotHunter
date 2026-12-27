@@ -735,7 +735,7 @@ export function removePhases(ids: string[]): void {
 
 type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2 } & ({ n: number } | { pid: number })
 // Before the backend starts: it reads the caught records once. The TID makes any PID shiny, and is 0 for n's PID of n * 0x10001; n's low byte must agree with the gender.
-export function seedCaught(game: 'HGSS' | 'RS', file: string, milestone: string, catches: SeededCatch[]): void {
+export function seedCaught(game: 'HGSS' | 'RS' | 'Pt', file: string, milestone: string, catches: SeededCatch[]): void {
   requireLocal()
   const pidOf = (c: SeededCatch): number => ('pid' in c ? c.pid : c.n * 0x10001)
   const long = (pid: number): string => `NumberLong('${pid}')`
@@ -745,7 +745,7 @@ export function seedCaught(game: 'HGSS' | 'RS', file: string, milestone: string,
   const left = mongo(`db.CaughtPokemon.deleteMany(${filter}).deletedCount`)
   const docs = catches.map((c) =>
     `{ _id: UUID(), Pokemon: { PID: ${long(pidOf(c))}, Species: ${c.species}, Gender: ${c.gender}, FormCode: ${JSON.stringify(c.formCode)}, Name: ${JSON.stringify(c.name)}, ` +
-    `TID: ${(pidOf(c) >>> 16) ^ (pidOf(c) & 0xffff)}, SID: 0 }, Game: ${game === 'HGSS' ? 0 : 1}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
+    `TID: ${(pidOf(c) >>> 16) ^ (pidOf(c) & 0xffff)}, SID: 0 }, Game: ${{ HGSS: 0, RS: 1, Pt: 3 }[game]}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
   mongo(`db.CaughtPokemon.insertMany([${docs.join(', ')}]).acknowledged`)
   step(`caught records seeded for ${file} (${left} left by an earlier run deleted): ${JSON.stringify(catches)}`)
 }
