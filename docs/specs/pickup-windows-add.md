@@ -1,6 +1,6 @@
 # Spec: add Pickup items windows per game file
 
-Status: Implemented on `feature/pickup-windows-port` (epic #331), QA passed on 2026-12-27; not yet on `main`. It was first built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
+Status: Implemented; on `main` since 2026-12-27 (#1396, epic #331), QA passed the same day. It was first built on 2026-11-11, but its PR (#344) merged into `feature/dashboard-animation-cost` 21 seconds after that branch had merged to `main`, so none of it is on `main`.
 Last updated: 2026-12-27
 Owner: Phil
 Related: [Pickup items dashboard](pickup-items-dashboard.md) (the windows this changes), [Livelier dashboard](dashboard-alive.md) (the saved dashboard config this reuses), [the dashboard guide page](../guide/03-dashboard.md), [feature workflow](feature-workflow.md)
