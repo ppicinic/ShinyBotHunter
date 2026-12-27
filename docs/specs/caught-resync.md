@@ -1,7 +1,7 @@
 # Resync: caught Pokémon follow what they evolved into
 
-Status: approved, in progress on `feature/caught-resync`, which starts from `feature/milestone-evolution-coverage`. The owner's go-ahead, 2026-12-25: "do the resync that mock looks good"
-Last updated: 2026-12-25
+Status: implemented on `feature/caught-resync`, which starts from `feature/milestone-evolution-coverage`. Not on `main` yet: the owner decides, and `feature/milestone-evolution-coverage` goes in first. The owner's go-ahead, 2026-12-25: "do the resync that mock looks good"
+Last updated: 2026-12-27
 Related: [Milestone amounts: evolution lines](milestone-evolution-coverage.md) (this was its Part 4), [HGSS state reader](hgss-state-reader.md), [Mock](caught-resync-mock.html)
 
 ## Problem
@@ -47,7 +47,7 @@ The tab says "Save your game first". The read is of the running game, so an evol
 | Game | Party | Boxes |
 | --- | --- | --- |
 | HeartGold, SoulSilver | read today | read today |
-| Ruby, Sapphire | read today | read today; seen on the emulator for the first slot of box 1 only, so QA checks the last slot of the last box |
+| Ruby, Sapphire | read today | read today; read on the emulator in the first slot of box 1 and, on Sapphire, in the last slot of the last box |
 | Diamond, Pearl, Platinum | read today | read since #1368: 18 boxes of 30, read on the emulator on all three on 2026-12-26 ([research](../research/dppt-starter.md#the-pc-boxes)) |
 
 ## Two choices
@@ -72,3 +72,19 @@ No update of existing records is needed. A commit on the real bot writes to the 
 - Hermetic: one and two steps, a branch (Kirlia to Gallade), a species that is not a later evolution, another file's Pokémon, not found, both halves of a Nincada, Shedinja alone, a second resync that changes nothing, a second evolution that keeps the first original, the totals unchanged, the game changed between draft and commit.
 - Emulator, on QA copies, once per game family: seeded caught records for Pokémon really in a save's party and boxes, then the tab: draft, **Cancel** stores nothing, **Commit**, the counts window, and a second **Resync** with no changes.
 - No Nincada is evolved on the emulator: the PID is settled by the sources above, and the Ruby and Sapphire scenario reads such a pair from a save.
+
+### Results on the emulator (2026-12-26 and 2026-12-27)
+
+All on QA copies and the local stores. The runs of 2026-12-27 are on `63a89b28`, with every task merged.
+
+| Scenario | Result | Run folder (gitignored) |
+|---|---|---|
+| `caught-resync` (SoulSilver, then Sapphire) | passed, on `6716289b` and again on the final version | `20261227-013131-…`, `20261227-072237-…` |
+| `caught-resync:pt` (Platinum) | passed | `20261227-072147-…` |
+| The box readings on Diamond, Platinum and Pearl | passed ([research](../research/dppt-starter.md#the-pc-boxes)) | `20261226-dppt-boxes` |
+| `rs-milestone-gender`, `hgss-milestone-line`, `hgss-milestone-editor` (they share helpers with it) | passed | `20261227-072353-…`, `20261227-072523-…`, `20261227-073422-…` |
+| `dppt-starter-cycle` (its launch code moved to `dppt-starter.ts`) | **stopped by the owner, not finished**: the moved launch and the Turtwig part passed; Chimchar had begun and Piplup had not | `20261227-073527-…` |
+
+- **Resync** answered 61 to 230 ms after the click, on all three games.
+- **Not run:** the tab on HeartGold, Ruby, Diamond and Pearl. HeartGold and Ruby share their tables with SoulSilver and Sapphire; on Diamond and Pearl the boxes were read, but not through the tab.
+- **Not run:** the other DPPt starter scenarios and the Jirachi ones, whose shared helper files changed.
