@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Persistence
         public GamePhase[] GamePhases { get; private set; }
         public int RecentEncounterCount { get; set; }
         public RecentWindow[] RecentWindows { get; set; } = [];
+        public string[] PickupGameFiles { get; set; } = [];
         public Appearance Appearance { get; set; } = new();
     }
 

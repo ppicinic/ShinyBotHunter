@@ -1,4 +1,4 @@
-AdminService.cs 19
+AdminService.cs 18
 AppearanceFile.cs 3
 ApplicationSettings.cs 5
 BizHawkApiHawkLauncher.cs 8
