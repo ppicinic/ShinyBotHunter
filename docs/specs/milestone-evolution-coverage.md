@@ -1,6 +1,6 @@
 # Milestone Amounts: Evolution Lines, Gender Rows and Resync
 
-Status: Parts 1 to 3 implemented on `feature/milestone-evolution-coverage` (epic #1329), not yet on `main`. Written with the owner on 2026-12-24; his go-ahead 2026-12-25, relayed by the plan session. Part 4 is later and is not planned here
+Status: Parts 1 to 3 implemented (epic #1329). Written with the owner on 2026-12-24; his go-ahead 2026-12-25, relayed by the plan session. Part 4 is later and is not planned here
 Last updated: 2026-12-25
 Related: [Milestone builder rework](milestone-builder-rework.md), [Hide and autofill in the editor](milestone-editor-hide-and-autofill.md), [Count queries](count-queries.md), [Mock](milestone-evolution-coverage-mock.html)
 
