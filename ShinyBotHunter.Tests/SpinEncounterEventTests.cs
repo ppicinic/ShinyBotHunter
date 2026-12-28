@@ -158,6 +158,36 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["RP:" + HgssUpSpin, "clear"], bot.Macros);
         }
 
+        private static readonly GameSnapshot TrainerChallenge = new(GameScreen.FieldTask, null, 3739, null, 0x0203FF45);
+
+        [Fact]
+        public async Task HgssSpin_TrainerChallenge_HandsOverToBattleStart()
+        {
+            FakeBot bot = HgssBot(10, 20, Direction.Up);
+            bot.State = new ScriptedReader(Free, Free, TrainerChallenge);
+            GameState state = Encountering(10, 20);
+
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.True(found);
+            Assert.Equal([EventState.BattleStart], state.State);
+            Assert.Equal(["RP:" + HgssUpSpin, "clear"], bot.Macros);
+        }
+
+        [Fact]
+        public async Task HgssSpin_TrainerChallengeAtTheGuard_HandsOverWithoutTurning()
+        {
+            FakeBot bot = HgssBot(10, 20, Direction.Up);
+            bot.State = new ScriptedReader(TrainerChallenge);
+            GameState state = Encountering(10, 20);
+
+            bool found = await new SpinEncounterEvent(bot, NullLogger<SpinEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.True(found);
+            Assert.Equal([EventState.BattleStart], state.State);
+            Assert.Empty(bot.Macros);
+        }
+
         [Fact]
         public async Task RsEncounterHandsOverAfterTheLock()
         {

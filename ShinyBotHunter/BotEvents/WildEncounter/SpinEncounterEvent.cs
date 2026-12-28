@@ -37,7 +37,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             GameSnapshot ready;
             try
             {
-                ready = await WaitForReadyOrBattleAsync(bot.State, null, null, logger, cancellationToken);
+                ready = await WaitForReadyOrBattleAsync(bot.State, null, bot.Profile.IsTrainerChallenge, logger, cancellationToken);
             }
             catch (GameStateTimeoutException ex)
             {
@@ -75,7 +75,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 (toBattle, seekMs) = await GameStateWait.SeekAsync(bot, macro, async () =>
                 {
                     Stopwatch sinceMacro = Stopwatch.StartNew();
-                    var seek = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken);
+                    var seek = await SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, bot.Profile.IsTrainerChallenge);
                     return (seek.ToBattle, sinceMacro.ElapsedMilliseconds - (long)seek.ToBattle.TotalMilliseconds);
                 });
             }
