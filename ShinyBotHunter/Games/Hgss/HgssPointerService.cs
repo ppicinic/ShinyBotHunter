@@ -171,6 +171,33 @@ namespace ShinyBotHunter.Games.Hgss
         // std_field_headbutt (std_script.h:646), a headbutt tree's env.script; constant; observed; QA: hgss-headbutt
         public int HeadbuttScript => 10014;
 
+        // std_field_cut, a Cut tree's env.script and its map object's script; constant; observed; QA: hgss-nav-cut
+        public int CutScript => 10000;
+
+        // FieldSystem.mapObjectManager, MapObjectManager * (FS + 0x3C); observed; QA: hgss-nav-cut
+        public int MapObjectManagerOffset => 0x3C;
+
+        // MapObjectManager's capacity (u32), the entries in its array, 64 (manager + 0x04); observed; QA: hgss-nav-cut
+        public int MapObjectCapacityOffset => 0x04;
+
+        // MapObjectManager's array, LocalMapObject * (manager + 0x124); observed; QA: hgss-nav-cut
+        public int MapObjectArrayOffset => 0x124;
+
+        // Bytes in one LocalMapObject; constant; observed; QA: hgss-nav-cut
+        public int MapObjectSize => 0x12C;
+
+        // LocalMapObject.flags (u32), bit 0 active (object + 0x00); observed; QA: hgss-nav-cut
+        public int MapObjectFlagsOffset => 0x00;
+
+        // LocalMapObject.scriptId (u32) (object + 0x20); observed; QA: hgss-nav-cut
+        public int MapObjectScriptOffset => 0x20;
+
+        // LocalMapObject's tile x (u32), the player's global x (object + 0x64); observed; QA: hgss-nav-cut
+        public int MapObjectXOffset => 0x64;
+
+        // LocalMapObject's tile y (u32), the player's global y (object + 0x6C); observed; QA: hgss-nav-cut
+        public int MapObjectYOffset => 0x6C;
+
         // ov01_021EF348 (ScrCmd_NPCMsg), printing or at its arrow; ov 1 root, rev 0; observed; QA: hgss-nav-heals
         public uint PrintingNative => 0x021EF349;
 
@@ -211,6 +238,9 @@ namespace ShinyBotHunter.Games.Hgss
 
         // PlayerProfile.id (u16), visible ID, secret ID next (saveData + 0x84); observed; QA: hgss-primo-egg-password
         public int TrainerIdOffset => 0x84;
+
+        // PlayerProfile.johtoBadges (u8), bit 1 the Hive Badge (saveData + 0x8E); observed; QA: hgss-nav-cut
+        public int JohtoBadgesOffset => 0x8E;
 
         // Daycare.egg_cycles (u8), the egg step counter (saveData + 0x17E8); observed; QA: hgss-primo-egg-hatch
         public int EggStepCounterOffset => 0x17E8;
