@@ -173,7 +173,7 @@ namespace ShinyBotHunter.BotControl
             }
             var started = args.EventName == "Resume" ? await ResumeAsync(args, pos) : await StartAsync(entry, args, pos);
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
-            if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
+            if (slots.Entries[pos] is { Bot: { } hunter } followed && FollowedMilestone(followed) is { } milestone) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;
         }
 
@@ -357,6 +357,9 @@ namespace ShinyBotHunter.BotControl
         internal static string? ResyncRefusal(BotAndOrEvent entry) => entry.EventTask is null
             ? null
             : "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.";
+
+        internal static string? FollowedMilestone(BotAndOrEvent entry)
+            => entry is { Bot: not null, Event: not HgssPhoneStonesEvent } ? entry.GameState?.Milestone : null;
 
         private IBot BotForResync(int pos)
         {
