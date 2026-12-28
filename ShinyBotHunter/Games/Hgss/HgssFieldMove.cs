@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const string HeldA = "H.A.4";
         private const int PressAttempts = 3;
 
-        internal static async Task<(bool Cut, string? Stop)> CutAsync(
+        internal static async Task<(bool Gone, string? Stop)> CutAsync(
             IBot bot, HgssSession session, (int X, int Y) tree, Direction direction,
             TimeSpan confirm, TimeSpan stale, ILogger logger, CancellationToken ct)
         {
@@ -19,7 +19,7 @@ namespace ShinyBotHunter.Games.Hgss
             if (!await session.CutTreeStandsAsync(tree.X, tree.Y, ct))
             {
                 logger.LogInformation("[Navigator] Cut: no tree stands at ({X}, {Y}); nothing pressed", tree.X, tree.Y);
-                return (false, null);
+                return (true, null);
             }
             (int x, int y) = await bot.Overworld.GetPositionAsync(ct);
             (int X, int Y) ahead = direction switch
@@ -48,16 +48,24 @@ namespace ShinyBotHunter.Games.Hgss
             }
 
             Stopwatch sinceA = Stopwatch.StartNew();
-            int presses;
+            var (_, started, presses) = await GameStateWait.TryPressUntilAsync(bot, HeldA, () => bot.State.ReadAsync(ct),
+                s => s.Screen is not (GameScreen.FieldFree or GameScreen.Transitioning),
+                confirm, PressAttempts, ct, dropped: s => s.Screen == GameScreen.FieldFree);
+            if (started.Screen == GameScreen.FieldFree)
+            {
+                return (false, new GameStateTimeoutException("the Cut script to start", started).Message);
+            }
+            if (started.TaskFunction != session.Addresses.RunScriptsTask || HgssFieldScript.IsTrainerChallenge(started, session.Addresses))
+            {
+                logger.LogInformation("[Navigator] Cut: the field was left before the Cut script started: {Seen}", started);
+                return (false, null);
+            }
+            if (started.Script != session.Addresses.CutScript)
+            {
+                return (false, $"Cut: the A at the tree at ({tree.X}, {tree.Y}) started script {started.Script}, not {session.Addresses.CutScript}.");
+            }
             try
             {
-                (GameSnapshot started, presses) = await GameStateWait.PressUntilAsync(bot, bot.State, HeldA, "the Cut script to start",
-                    s => s.Screen == GameScreen.FieldTask && s.TaskFunction == session.Addresses.RunScriptsTask,
-                    confirm, PressAttempts, ct, dropped: s => s.Screen == GameScreen.FieldFree);
-                if (started.Script != session.Addresses.CutScript)
-                {
-                    return (false, $"Cut: the A at the tree at ({tree.X}, {tree.Y}) started script {started.Script}, not {session.Addresses.CutScript}.");
-                }
                 await HgssFieldScript.PressThroughScriptAsync(bot, session.Addresses, "the Cut script", stale, logger, ct);
             }
             catch (GameStateTimeoutException ex)

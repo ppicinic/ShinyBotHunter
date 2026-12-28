@@ -147,7 +147,7 @@ namespace ShinyBotHunter.Tests
             public (int X, int Y) Player { get; init; } = (380, 264);
             public List<string> Macros { get; } = new();
 
-            public Task<(bool Cut, string? Stop)> CutAsync(TimeSpan confirm, TimeSpan stale)
+            public Task<(bool Gone, string? Stop)> CutAsync(TimeSpan confirm, TimeSpan stale)
             {
                 memory.Place(Table.TrainerX, BitConverter.GetBytes((uint)Player.X << 16));
                 memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)Player.Y << 16));
@@ -202,7 +202,7 @@ namespace ShinyBotHunter.Tests
             Frame[] noTree = [new(Free) { Facing = Direction.Up, TreeStands = false }];
             Game game = new(noTree);
 
-            Assert.Equal((false, null), await game.CutAsync(Long, Long));
+            Assert.Equal((true, null), await game.CutAsync(Long, Long));
             Assert.Empty(game.Macros);
         }
 
@@ -248,8 +248,18 @@ namespace ShinyBotHunter.Tests
             GameSnapshot transitioning = new(GameScreen.Transitioning, null, null, null, null);
             Game game = new(Field, [new(transitioning)]);
 
-            Assert.Equal((false, $"Waited for the Cut script to start; the game state stayed {transitioning}"), await game.CutAsync(Short, Long));
+            Assert.Equal((false, null), await game.CutAsync(Short, Long));
             Assert.Equal([HeldA], game.Macros);
+        }
+
+        [Fact]
+        public async Task Cut_EncounterOnTheTurn_IsNoStopAfterOneA()
+        {
+            GameSnapshot encounter = new(GameScreen.FieldTask, null, null, null, 0x020551B9);
+            Game game = new(FacingUp, Field, [new(encounter)]);
+
+            Assert.Equal((false, null), await game.CutAsync(Long, Long));
+            Assert.Equal([Down, HeldA], game.Macros);
         }
 
         [Fact]
