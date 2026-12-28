@@ -155,6 +155,21 @@ So an ignored ring does not count: after an answered call the caller stays silen
 
 From the decompilation (`ov02_02251FDC` in `src/field/overlay_2_gear_phone.c`, `sub_0202AB18` in `src/save_misc.c`): the memory is written when a call is answered, a remembered caller is skipped, and the group's memory is cleared only when it holds as many callers as the group has registered. The count includes a caller who cannot ring on this map. Not seen: a third caller of the group (Wade), and Walt at the Route 35 anchor.
 
+## A story call goes first
+
+Ninth launch, the same ROM, save and anchor, unthrottled, tries forced. One run, `story.py`. The pending story calls are bits of a u16 at `+0x14E` of the block the ring manager's `+0x34` points to; bit 0 is Elm's call about the hatched egg. The script set that bit in RAM.
+
+| Step | Seen |
+|---|---|
+| Nothing pending, 40 tries, every ring left alone | Lyra 16, Gina 3, no ring 21 |
+| Elm's call pending, 15 tries, every ring left alone | Elm 15 of 15; the bit stays set |
+| Elm answered with the same presses as Gina's calls (script 13) | the bit clears, field free in 3 s |
+| Nothing pending, 40 tries, every ring left alone | Lyra 7, Gina 3, Alan 1, no ring 29 |
+
+So a story call rings at every try, with no roll, until it is answered, and nobody else calls meanwhile. In the ring manager `+0x03` reads 3 for such a ring and 0 for a random one.
+
+From the decompilation (`ov02_022521C0` and its table in `src/field/overlay_2_gear_phone.c`): the story callers are Elm (hatched egg, Pokérus), Oak (Pokédex progress), Mother (bought something), the Day-Care Man (an egg), the Bike Shop, Bill (full PC) and Baoba. The last three pick themselves up by a script. None but Elm's first was seen.
+
 ## Anchors
 
 A giver calls on any map that takes calls except their own. Route 34, 35 and 36, Goldenrod, Azalea, National Park and Ilex Forest all take calls (decompilation); Route 35 and Goldenrod **seen**.
@@ -178,7 +193,8 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 - 2026-12-27: the Gina-only anchor is Goldenrod, not Azalea.
 - 2026-12-27: the target count of a stone is the amount in the bag, read from the Items pocket, not the number collected by this run.
 - 2026-12-27: the numbers are registered by the player before the hunt starts; the hunt registers nobody. Only the giver of a wanted stone has to be registered (Gina for Leaf, Alan for Fire).
-- 2026-12-27: a call that is not needed is not answered; Alan is answered too when both are registered, since Gina does not ring again without it.
+- 2026-12-27: every ring is answered but Lyra's (Ethan's on a female player's save): Alan's when only Leaf Stones are wanted, since Gina does not ring again without it, and the story calls, since nobody else rings while one is pending.
+- 2026-12-27: the hunt saves only when a Leaf or Fire Stone has gone into the bag.
 - 2026-12-27: no speed-up for this hunt; hunts act as a human would. About 15 hours per stone is accepted, and no launch setting changes.
 - 2026-12-27: Cut is built into the navigator first, Cut only, for every HGSS walk; the pathfinder always treats the tree as a tree and the bot reads at the tile whether it stands.
 - 2026-12-27: the hunt is refused on a save past the Radio Tower.
@@ -203,6 +219,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 | `sim.py` | the simulation behind the table |
 | `togina.py` | the fifth launch: from the save's start to Gina in one run |
 | `ignored.py` (run folder `20261227-gina-ignored-spike/` in the feature worktree) | the eighth launch: Gina answered once, every Alan ring left alone, then Alan answered |
+| `story.py` (same folder as `ignored.py`) | the ninth launch: a pending Elm call left ringing, then answered |
 | `objs.py` | the sixth launch: the live map objects, before and after the cut |
 | `saves/hg-owner-postgym2.SaveRAM` | the pristine copy of the owner's save |
 | `SS-Stones.nds`, `saves/ss-gina-alan-goldenrod.SaveRAM` | the SoulSilver ROM copy and the same save, saved once on SoulSilver (SHA-1 `fe4bf35f…`) |

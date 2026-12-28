@@ -309,6 +309,7 @@ No code, plan, scenario or report treats the call as a blocking state or dismiss
 ### Consequences
 - The Primo and Togepi walks have no call handling and never will.
 - A subagent's root cause is verified on the emulator before the orchestrator repeats it.
+- 2026-12-27 (owner, "answer the rest of these as well. just to be safe"): the Phone Stones hunt answers Elm's calls, because a story call left ringing keeps Gina and Alan from calling ([spec](../specs/phone-stones.md), FR-4). It is that hunt's work, not an obstacle on a walk: everything above still holds for walks, routes and pacing, in that hunt too.
 
 ---
 
