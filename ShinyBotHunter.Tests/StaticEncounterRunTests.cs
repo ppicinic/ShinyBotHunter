@@ -238,8 +238,8 @@ namespace ShinyBotHunter.Tests
 
             Assert.NotNull(walks);
             Assert.NotEqual("", walks.Value.ToAnchor);
-            Assert.Equal(p.Pathfind(522, 14, 13, 16, 14, new Capability(), (byte)Direction.Left), walks.Value.ToAnchor);
-            Assert.Equal(p.Pathfind(522, 16, 14, entry.Spot[0], entry.Spot[1], new Capability(), (byte)Direction.Up), walks.Value.ToCircle);
+            Assert.Equal(p.Pathfind(522, 14, 13, 16, 14, new Capability(), (byte)Direction.Left).Macro, walks.Value.ToAnchor);
+            Assert.Equal(p.Pathfind(522, 16, 14, entry.Spot[0], entry.Spot[1], new Capability(), (byte)Direction.Up).Macro, walks.Value.ToCircle);
         }
 
         [Fact]
@@ -446,7 +446,7 @@ namespace ShinyBotHunter.Tests
             {
                 StaticEncounterConfig.Entry entry = config.Find(location.Species);
                 string? macro = profile.Pathfinding!.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1],
-                    new Capability(), (byte)location.Facing);
+                    new Capability(), (byte)location.Facing).Macro;
 
                 Assert.False(macro is null, $"No path from ({location.Anchor.X}, {location.Anchor.Y}) to {location.Name}'s spot.");
             }

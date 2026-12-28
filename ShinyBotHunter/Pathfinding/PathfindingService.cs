@@ -29,14 +29,19 @@
             return await graph.FindNodePath(mapId, startX, startY, capability, facing, predicate);
         }
 
-        public string? Pathfind(int mapId, int startX, int startY, int destX, int destY, Capability capability, byte facing, int? destBotMapId = null, bool overshootFinalStep = false, IReadOnlyDictionary<(int X, int Y), int>? tilePenalties = null)
+        public (string? Macro, (int X, int Y, Direction Direction)? Tree) Pathfind(int mapId, int startX, int startY, int destX, int destY, Capability capability, byte facing, int? destBotMapId = null, bool overshootFinalStep = false, IReadOnlyDictionary<(int X, int Y), int>? tilePenalties = null, (int X, int Y)? clearedTree = null)
         {
             MapPoint? point = tiles.ASearch(mapId, startX, startY, destX, destY, capability, facing, tilePenalties: tilePenalties);
             if(point is null)
             {
-                return null;
+                return (null, null);
             }
             var path = ReconstructPath(point);
+            MapPoint? tree = path.FirstOrDefault(p => p.ActionNeeded == MoveAction.Cut && (p.X, p.Y) != clearedTree);
+            if (tree is not null)
+            {
+                return (macros.CreateMacro(path.TakeWhile(p => p != tree)), (tree.X, tree.Y, tree.Direction));
+            }
             // Through a warp, every game map id the destination may resolve to; the emulator stops when one goes live.
             IReadOnlyList<int>? destGameMapIds = destBotMapId.HasValue
                 ? mapService.GetGameMapIds(destBotMapId.Value)
@@ -47,7 +52,7 @@
             Direction? overshoot = overshootFinalStep ? ExitDirection(map, destX, destY) ?? point.Direction
                 : destGameMapIds is not null && map[destY, destX] == Constant.MAP_Portal2 ? ExitDirection(map, destX, destY)
                 : null;
-            return macros.CreateMacro(path, destGameMapIds, overshoot);
+            return (macros.CreateMacro(path, destGameMapIds, overshoot), null);
         }
 
         // The direction from an exit tile into its one blocked or off-map neighbour; null when that is not exactly one.

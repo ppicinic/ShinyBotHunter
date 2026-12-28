@@ -107,8 +107,8 @@ namespace ShinyBotHunter.Games.Hgss
             short x, short y, Direction facing)
         {
             string? toAnchor = x == location.Anchor.X && y == location.Anchor.Y ? ""
-                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing);
-            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing);
+                : p.Pathfind(location.Anchor.Map, x, y, location.Anchor.X, location.Anchor.Y, new Capability(), (byte)facing).Macro;
+            string? toCircle = p.Pathfind(location.Anchor.Map, location.Anchor.X, location.Anchor.Y, entry.Spot[0], entry.Spot[1], new Capability(), (byte)location.Facing).Macro;
             if (toAnchor is null || toCircle is null)
             {
                 return null;

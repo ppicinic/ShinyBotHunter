@@ -628,7 +628,7 @@ namespace ShinyBotHunter.Tests
 
         // The facing is never placed, so it reads 0 as in the walk.
         private static string Segment(FakeBot bot, int fromX, int fromY, int toX, int toY)
-            => bot.Profile.Pathfinding!.Pathfind(Route32, fromX, fromY, toX, toY, new Capability(), 0)!;
+            => bot.Profile.Pathfinding!.Pathfind(Route32, fromX, fromY, toX, toY, new Capability(), 0).Macro!;
 
         // Each segment macro moves the trainer to the next of tiles. On segment boxWith the box prints twice, waits
         // for an A, then the freed environment, then the free field (with BattleNext, a battle after the next send).

@@ -201,7 +201,7 @@ namespace ShinyBotHunter.Tests
                 Assert.NotEmpty(open);
                 foreach (var (nx, ny) in open)
                 {
-                    string? macro = service.Pathfind(liveMapId, nx, ny, x, y, new Capability(), FacingRight, destBotMapId: 55);
+                    string? macro = service.Pathfind(liveMapId, nx, ny, x, y, new Capability(), FacingRight, destBotMapId: 55).Macro;
                     Assert.NotNull(macro);
                     Assert.EndsWith(finalMove, macro);
                 }
@@ -268,8 +268,8 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var none = new Capability();
 
-            string? walk = s.Pathfind(36, 474, 294, 466, 289, none, (byte)Direction.Down);
-            string? sameTile = s.Pathfind(36, 474, 294, 474, 294, none, (byte)Direction.Down);
+            string? walk = s.Pathfind(36, 474, 294, 466, 289, none, (byte)Direction.Down).Macro;
+            string? sameTile = s.Pathfind(36, 474, 294, 474, 294, none, (byte)Direction.Down).Macro;
 
             Assert.Equal("M.Left.466.35497716;M.Up.289.35497724", walk);
             Assert.Null(sameTile);
@@ -280,7 +280,7 @@ namespace ShinyBotHunter.Tests
         {
             PathfindingService s = RealHgss();
 
-            string? macro = s.Pathfind(73, 462, 256, 459, 254, new Capability(), (byte)Direction.Down, destBotMapId: 115, overshootFinalStep: true);
+            string? macro = s.Pathfind(73, 462, 256, 459, 254, new Capability(), (byte)Direction.Down, destBotMapId: 115, overshootFinalStep: true).Macro;
 
             Assert.Equal("M.Left.459.35497716;M.Up.253.35497724.35471704.142756.160", macro);
         }
@@ -291,8 +291,8 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var none = new Capability();
 
-            string? straight = s.Pathfind(69, 8, 13, 8, 19, none, (byte)Direction.Down, destBotMapId: 0, overshootFinalStep: true);
-            string? sideways = s.Pathfind(69, 12, 19, 8, 19, none, (byte)Direction.Down, destBotMapId: 0, overshootFinalStep: true);
+            string? straight = s.Pathfind(69, 8, 13, 8, 19, none, (byte)Direction.Down, destBotMapId: 0, overshootFinalStep: true).Macro;
+            string? sideways = s.Pathfind(69, 12, 19, 8, 19, none, (byte)Direction.Down, destBotMapId: 0, overshootFinalStep: true).Macro;
 
             Assert.Equal("M.Down.20.35497724.35471704.142756.35.34.30.67.33.60.31", straight);
             Assert.Equal("M.Left.8.35497716;M.Down.20.35497724.35471704.142756.35.34.30.67.33.60.31", sideways);
@@ -304,8 +304,8 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var strength = new Capability { CanStrength = true };
 
-            string? unionCave = s.Pathfind(153, 5, 13, 8, 13, strength, (byte)Direction.Down);
-            string? mtMortar = s.Pathfind(250, 51, 73, 54, 70, strength, (byte)Direction.Down);
+            string? unionCave = s.Pathfind(153, 5, 13, 8, 13, strength, (byte)Direction.Down).Macro;
+            string? mtMortar = s.Pathfind(250, 51, 73, 54, 70, strength, (byte)Direction.Down).Macro;
 
             Assert.Equal("T.Right;T.A;W.70;T.A;W.60;T.A;W.70;T.A;W.195;T.A;W.5;T.Right;M.Right.6.35497716;T.Right;M.Right.7.35497716;T.Right;M.Right.8.35497716", unionCave);
             Assert.Equal("M.Left.50.35497716;M.Up.72.35497724;T.Right;T.A;W.70;T.A;W.60;T.A;W.70;T.A;W.195;T.A;W.5;T.Right;M.Right.51.35497716;T.Right;M.Right.52.35497716;M.Up.70.35497724;M.Right.54.35497716", mtMortar);
@@ -317,10 +317,10 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var w = new Capability { CanSurf = true, CanWhirlpool = true };
 
-            string? surfFromLand = s.Pathfind(253, 8, 31, 14, 40, w, (byte)Direction.Down);
-            string? surfAfterAStep = s.Pathfind(253, 8, 32, 13, 39, w, (byte)Direction.Up);
-            string? whirlpoolAfterAStep = s.Pathfind(253, 14, 39, 13, 34, w, (byte)Direction.Down);
-            string? whirlpoolFirst = s.Pathfind(253, 13, 39, 13, 34, w, (byte)Direction.Down);
+            string? surfFromLand = s.Pathfind(253, 8, 31, 14, 40, w, (byte)Direction.Down).Macro;
+            string? surfAfterAStep = s.Pathfind(253, 8, 32, 13, 39, w, (byte)Direction.Up).Macro;
+            string? whirlpoolAfterAStep = s.Pathfind(253, 14, 39, 13, 34, w, (byte)Direction.Down).Macro;
+            string? whirlpoolFirst = s.Pathfind(253, 13, 39, 13, 34, w, (byte)Direction.Down).Macro;
 
             Assert.Equal("T.Right;W.5;T.A;W.90;T.A;W.65;T.A;M.Right.14.35497716;M.Down.35.35497724;W.5;T.A;W.100;T.A;W.70;T.A;W.5;M.Down.40.35497724", surfFromLand);
             Assert.Equal("M.Up.31.35497724;T.Right;W.5;T.A;W.90;T.A;W.65;T.A;M.Right.13.35497716;M.Down.35.35497724;W.5;T.A;W.100;T.A;W.70;T.A;W.5;M.Down.39.35497724", surfAfterAStep);
@@ -334,8 +334,8 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var none = new Capability();
 
-            string? direct = s.Pathfind(36, 462, 294, 472, 294, none, (byte)Direction.Right);
-            string? detour = s.Pathfind(36, 462, 294, 472, 294, none, (byte)Direction.Right, tilePenalties: new Dictionary<(int X, int Y), int> { [(467, 294)] = 25 });
+            string? direct = s.Pathfind(36, 462, 294, 472, 294, none, (byte)Direction.Right).Macro;
+            string? detour = s.Pathfind(36, 462, 294, 472, 294, none, (byte)Direction.Right, tilePenalties: new Dictionary<(int X, int Y), int> { [(467, 294)] = 25 }).Macro;
 
             Assert.Equal("M.Right.472.35497716", direct);
             Assert.Equal("M.Right.466.35497716;M.Down.295.35497724;M.Right.472.35497716;M.Up.294.35497724", detour);
@@ -349,7 +349,7 @@ namespace ShinyBotHunter.Tests
             var none = new Capability();
 
             string toCenter = Nodes(await s.FindClosestPokemonCenter(36, 474, 294, none, (byte)Direction.Down));
-            string? firstLeg = s.Pathfind(36, 474, 294, 497, 271, none, (byte)Direction.Down, destBotMapId: 113, overshootFinalStep: true);
+            string? firstLeg = s.Pathfind(36, 474, 294, 497, 271, none, (byte)Direction.Down, destBotMapId: 113, overshootFinalStep: true).Macro;
             string walkBack = Nodes(await s.FindNodePath(113, 8, 19, 36, 474, 294, none, (byte)Direction.Down, startInternalId: true));
             string sameMap = Nodes(await s.FindNodePath(36, 474, 294, 36, 466, 289, none, (byte)Direction.Down));
 
@@ -365,11 +365,26 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var cut = new Capability { CanCut = true };
 
-            string? route32 = s.Pathfind(36, 463, 321, 462, 318, cut, (byte)Direction.Up);
-            string? ilexForest = s.Pathfind(117, 16, 63, 16, 60, cut, (byte)Direction.Down);
+            var route32 = s.Pathfind(36, 463, 321, 462, 318, cut, (byte)Direction.Up);
+            var route32ToADoor = s.Pathfind(36, 463, 321, 462, 318, cut, (byte)Direction.Up, destBotMapId: 113, overshootFinalStep: true);
+            var ilexForest = s.Pathfind(117, 16, 63, 16, 60, cut, (byte)Direction.Down);
 
-            Assert.Equal("M.Left.462.35497716;T.Up;W.5;T.A;W.100;T.A;W.65;T.A;W.5;M.Left.462.35497716;M.Up.318.35497724", route32);
-            Assert.Equal("T.Up;W.5;T.A;W.100;T.A;W.65;T.A;W.5;M.Up.60.35497724", ilexForest);
+            Assert.Equal(("M.Left.462.35497716", (462, 320, Direction.Up)), route32);
+            Assert.Equal(route32, route32ToADoor);
+            Assert.Equal((null, (16, 62, Direction.Up)), ilexForest);
+        }
+
+        [Fact]
+        public void RealMapClearedCutTreeIsWalkedThrough()
+        {
+            PathfindingService s = RealHgss();
+            var cut = new Capability { CanCut = true };
+
+            var route32 = s.Pathfind(36, 462, 321, 462, 318, cut, (byte)Direction.Up, clearedTree: (462, 320));
+            var ilexForest = s.Pathfind(117, 16, 63, 16, 60, cut, (byte)Direction.Up, clearedTree: (16, 62));
+
+            Assert.Equal(("M.Up.318.35497724", null), route32);
+            Assert.Equal(("M.Up.60.35497724", null), ilexForest);
         }
 
         [Fact]
@@ -378,8 +393,8 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var smash = new Capability { CanRockSmash = true };
 
-            string? afterAStep = s.Pathfind(176, 41, 14, 40, 11, smash, (byte)Direction.Up);
-            string? smashFirst = s.Pathfind(176, 40, 14, 40, 11, smash, (byte)Direction.Down);
+            string? afterAStep = s.Pathfind(176, 41, 14, 40, 11, smash, (byte)Direction.Up).Macro;
+            string? smashFirst = s.Pathfind(176, 40, 14, 40, 11, smash, (byte)Direction.Down).Macro;
 
             Assert.Equal("M.Left.40.35497716;T.Up;W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5;M.Up.11.35497724", afterAStep);
             Assert.Equal("T.Up;W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5;M.Up.11.35497724", smashFirst);
@@ -391,9 +406,9 @@ namespace ShinyBotHunter.Tests
             PathfindingService s = RealHgss();
             var wf = new Capability { CanSurf = true, CanWaterfall = true };
 
-            string? upAfterAStep = s.Pathfind(119, 39, 23, 38, 20, wf, (byte)Direction.Down);
-            string? upFirst = s.Pathfind(119, 38, 23, 38, 20, wf, (byte)Direction.Down);
-            string? downTheFall = s.Pathfind(119, 40, 19, 40, 25, wf, (byte)Direction.Down);
+            string? upAfterAStep = s.Pathfind(119, 39, 23, 38, 20, wf, (byte)Direction.Down).Macro;
+            string? upFirst = s.Pathfind(119, 38, 23, 38, 20, wf, (byte)Direction.Down).Macro;
+            string? downTheFall = s.Pathfind(119, 40, 19, 40, 25, wf, (byte)Direction.Down).Macro;
 
             Assert.Equal("M.Left.38.35497716;T.Up;W.5;T.A;W.100;T.A;W.75;T.A;W.5;M.Up.20.35497724", upAfterAStep);
             Assert.Equal("T.Up;W.5;T.A;W.100;T.A;W.75;T.A;W.5;M.Up.20.35497724", upFirst);

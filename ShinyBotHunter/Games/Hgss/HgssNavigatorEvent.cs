@@ -243,7 +243,7 @@ namespace ShinyBotHunter.Games.Hgss
 
             logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
                 state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
-            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
+            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId)).Macro;
             logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
 
             return (macro, mapId, toNodeIsPortal ? path[state.NavigationPathIndex + 2].Node : null);
