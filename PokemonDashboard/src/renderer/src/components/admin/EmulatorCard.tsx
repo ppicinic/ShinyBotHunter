@@ -1,7 +1,9 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import type { Dispatch } from 'react'
-import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PickerMilestone } from '../../types/api'
-import { requiredParamsFilled } from './actionSchema'
+import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PhoneStonesEstimate, PickerMilestone } from '../../types/api'
+import { useAppContext } from '../../context/AppContext'
+import { getPhoneStonesEstimate } from '../../services/apiClient'
+import { estimateText, requiredParamsFilled, stonesAsked } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
 import { anchorHunt, staticEncounterLine } from './MilestoneAnchorSection'
@@ -19,6 +21,31 @@ function anchorLine(m: PickerMilestone): string {
   return m.anchor
     ? `Anchor: ${tile}, ${anchorHunt(m.anchor, m.modality)}, ${m.anchorSet ? 'set on this milestone' : 'generated'}`
     : 'No anchor: hunted where the bot stands'
+}
+
+function PhoneStonesLine({ pos, leaf, fire }: { pos: number; leaf: string; fire: string }): JSX.Element | null {
+  const { config } = useAppContext()
+  const apiUrl = config?.apiUrl ?? ''
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let dropped = false
+    const load = async (): Promise<void> => {
+      try {
+        const r = await getPhoneStonesEstimate(apiUrl, pos, leaf, fire)
+        if (!r.ok && r.status !== 400) throw new Error(`Server returned ${r.status}`)
+        const line = r.ok ? estimateText(await r.json() as PhoneStonesEstimate) : await r.text()
+        if (!dropped) setText(line)
+      } catch (err) {
+        console.error(`Failed to load the Phone Stones estimate for pos ${pos}:`, err)
+      }
+    }
+    setText('')
+    void load()
+    return () => {
+      dropped = true
+    }
+  }, [apiUrl, pos, leaf, fire])
+  return text ? <div data-testid="phone-stones-estimate" className="text-xs text-slate-400">{text}</div> : null
 }
 
 export function EmulatorCard({
@@ -187,6 +214,9 @@ export function EmulatorCard({
                     onReloadParty={onReloadParty}
                     partyLoading={partyLoading}
                   />
+                )}
+                {action.name === 'Phone Stones' && stonesAsked(params) && (
+                  <PhoneStonesLine pos={pos} leaf={params['LeafStones']} fire={params['FireStones']} />
                 )}
                 {anchorMilestone && (
                   <div data-testid="milestone-anchor" className="text-xs text-slate-400">

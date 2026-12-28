@@ -3,6 +3,7 @@ import {
   buildLegBody,
   choiceOptions,
   encounterTypeChoices,
+  estimateText,
   gamesFor,
   getParamLabel,
   initialParamsFor,
@@ -16,7 +17,7 @@ import {
   visibleConditionalsOf,
   visibleParamNames
 } from './actionSchema'
-import type { EventArgumentOptions, GameRomInfo } from '../../types/api'
+import type { EventArgumentOptions, GameRomInfo, PhoneStonesFirst } from '../../types/api'
 
 describe('getParamLabel', () => {
   it('maps a known parameter to its display label', () => {
@@ -482,5 +483,39 @@ describe('the Phone Stones action', () => {
 
   it('the Start body leaves out an unticked stone', () => {
     expect(buildLegBody({ LeafStones: '3', FireStones: '' })).toStrictEqual({ LeafStones: '3' })
+  })
+})
+
+describe('estimateText', () => {
+  const ginaFirst: PhoneStonesFirst = { giver: 'Gina', stone: 'Leaf', stones: 2, then: 'Alan', hours: 71 }
+
+  it('says so when the bag already holds enough', () => {
+    expect(estimateText({ hours: 0, first: null, notRegistered: [] })).toBe('The bag already holds enough.')
+  })
+
+  it('gives the hours alone when every number is registered', () => {
+    expect(estimateText({ hours: 88, first: null, notRegistered: [] })).toBe('About 88 hours.')
+  })
+
+  it('names the numbers still to register', () => {
+    expect(estimateText({ hours: 88, first: null, notRegistered: ['Gina'] })).toBe("About 88 hours, once Gina's number is registered.")
+    expect(estimateText({ hours: 116, first: null, notRegistered: ['Gina', 'Alan'] })).toBe("About 116 hours, once Gina's and Alan's numbers are registered.")
+  })
+
+  it('gives the quicker order with its own hours', () => {
+    expect(estimateText({ hours: 91, first: ginaFirst, notRegistered: ['Alan'] })).toBe('About 71 hours. Quicker: Gina alone for 2 Leaf Stones, then register Alan.')
+  })
+
+  it('adds who is missing when neither giver of the quicker order is registered', () => {
+    expect(estimateText({ hours: 91, first: ginaFirst, notRegistered: ['Gina', 'Alan'] })).toBe(
+      'About 71 hours. Quicker: Gina alone for 2 Leaf Stones, then register Alan. Not registered yet: Gina and Alan.'
+    )
+  })
+
+  it('names one stone in the singular, and Alan first for Fire Stones', () => {
+    expect(estimateText({ hours: 91, first: { ...ginaFirst, stones: 1 }, notRegistered: ['Alan'] })).toBe('About 71 hours. Quicker: Gina alone for 1 Leaf Stone, then register Alan.')
+    expect(estimateText({ hours: 151, first: { giver: 'Alan', stone: 'Fire', stones: 3, then: 'Gina', hours: 120 }, notRegistered: ['Gina'] })).toBe(
+      'About 120 hours. Quicker: Alan alone for 3 Fire Stones, then register Gina.'
+    )
   })
 })
