@@ -163,7 +163,7 @@ namespace ShinyBotHunter.Games.Hgss
             }
             catch (Exception ex) when (state.TargetPokemon is null && IsStop(ex, cancellationToken))
             {
-                stop = $"{ex.GetType().Name}: {ex.Message.TrimEnd('.')}.";
+                stop = $"{(ex is GameStateTimeoutException ? "" : $"{ex.GetType().Name}: ")}{ex.Message.TrimEnd('.')}.";
                 cause = ex;
             }
             if (stop is not null)
