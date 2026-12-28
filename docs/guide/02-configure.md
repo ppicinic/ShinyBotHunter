@@ -83,9 +83,9 @@ Every setting name below starts with `ApplicationSettings:` unless it says other
 | The folder holding `Dolphin.exe`. Wishmaker Jirachi hunt only. | `DolphinBaseDirectory` | `C:/ShinyBot/Dolphin/` | this PC's |
 | The GBA BIOS file. Wishmaker Jirachi hunt only. | `GbaBiosPath` | `C:/ShinyBot/Dolphin/gba_bios.bin` | this PC's |
 | The Pokemon Colosseum Bonus Disc file (`.iso`). Wishmaker Jirachi hunt only. | `ColosseumBonusDiscPath` | `C:/ShinyBot/ROMs/colosseum-bonus-disc.iso` | this PC's |
-| The folder holding the Pokemon pictures (sprites). It must end with `/`, and it must be the same folder as the dashboard's `spritesRootPath`. | `SpriteBaseDirectory` | `C:/ShinyBot/Sprites/` | this PC's |
+| The folder holding the Pokemon pictures (sprites). It must be the same folder as the dashboard's `spritesRootPath`. | `SpriteBaseDirectory` | `C:/ShinyBot/Sprites/` | this PC's |
 
-The three folders that must end with `/` are joined straight onto a file name, so without the `/` the bot looks for a file that does not exist.
+The two folders that must end with `/` are joined straight onto a file name, so without the `/` the bot looks for a file that does not exist.
 
 ### Databases
 

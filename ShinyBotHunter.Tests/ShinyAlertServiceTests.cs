@@ -12,5 +12,15 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(":sparkles: Shiny Chimchar found on Pt-Shiny1! :sparkles:", ShinyAlertService.Title(found));
         }
+
+        [Theory]
+        [InlineData("C:/Sprites")]
+        [InlineData("C:/Sprites/")]
+        public void SpritePath_FindsThePictureWithOrWithoutATrailingSlash(string directory)
+        {
+            var pokemon = new PokemonData { FormCode = "jirachi" };
+
+            Assert.Equal(@"C:\Sprites\Shiny\jirachi.png", Path.GetFullPath(ShinyAlertService.SpritePath(directory, pokemon)));
+        }
     }
 }
