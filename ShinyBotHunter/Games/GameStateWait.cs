@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Games
 {
@@ -44,6 +45,21 @@ namespace ShinyBotHunter.Games
             var (matched, last) = await TryUntilAsync(() => reader.ReadAsync(ct), until, stale,
                 next => logger.LogInformation("[GameState] {WaitingFor}: {Next}", waitingFor, next), ct);
             return matched ? last : throw new GameStateTimeoutException(waitingFor, last);
+        }
+
+        internal static async Task<bool> AnswersWithinAsync(IMemoryClient memory, IPointerService addresses, string name, TimeSpan deadline, ILogger logger)
+        {
+            using CancellationTokenSource cts = new(deadline);
+            try
+            {
+                await memory.ReadBytesAsync(addresses.Anchor, 1, cts.Token);
+                return true;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                logger.LogWarning(ex, "[GameState] {Name} did not answer a read within {Seconds} s", name, deadline.TotalSeconds);
+                return false;
+            }
         }
 
         // For a menu built after its message prints: waits for a printer at the screen, or seenWithin there (the
