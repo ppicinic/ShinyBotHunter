@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -788,6 +789,18 @@ namespace ShinyBotHunter.Tests
             await game.RunAsync();
 
             Assert.Matches(@"^\[PhoneStones\] walk from map 38 \(1, 1\) to the Goldenrod anchor: \d+\.\d s, 2 battles fled$", game.Lines[0]);
+        }
+
+        [Fact]
+        public void TheFollowsTheHuntCard_StaysWhereItIs()
+        {
+            Game game = new();
+            game.State.Milestone = "Other";
+            HgssNavigatorEvent another = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance);
+
+            Assert.Null(BotService.FollowedMilestone(new BotAndOrEvent(game.Bot) { Event = game.Event, GameState = game.State }));
+            Assert.Equal("Other", BotService.FollowedMilestone(new BotAndOrEvent(game.Bot) { Event = another, GameState = game.State }));
+            Assert.Null(BotService.FollowedMilestone(new BotAndOrEvent { Event = another, GameState = game.State }));
         }
 
         private static FakeMemoryClient Save(string registered = "", byte leafInBag = 0, byte fireInBag = 0, bool cleared = false)
