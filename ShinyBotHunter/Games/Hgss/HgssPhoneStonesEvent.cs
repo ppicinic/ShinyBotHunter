@@ -1,6 +1,7 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
@@ -64,6 +65,62 @@ namespace ShinyBotHunter.Games.Hgss
             this.poll = poll;
             this.stale = stale;
         }
+
+        internal static async Task<(IBotEvent Event, GameState State, string Name)> StartPhoneStonesAsync(HuntStart start)
+        {
+            IBot bot = start.Bot!;
+            (int? leaf, int? fire) = (start.Args.LeafStones, start.Args.FireStones);
+            await RefuseStartAsync(bot, bot.GameFileName, leaf, fire);
+            var state = new GameState { Profile = bot.Profile, RefreshDashboard = start.Refresh, Bot = bot };
+            state.State.Push(EventState.Running);
+            return (new HgssPhoneStonesEvent(start.Provider, leaf, fire), state, HuntName(leaf, fire));
+        }
+
+        internal static async Task RefuseStartAsync(IMemoryClient memory, string gameFile, int? leaf, int? fire)
+        {
+            if (leaf is null && fire is null)
+            {
+                throw new ArgumentException("Tick Leaf Stones, Fire Stones or both.");
+            }
+            if (leaf is < 1 or > 99 || fire is < 1 or > 99)
+            {
+                throw new ArgumentException("The amount of a ticked stone is 1 to 99.");
+            }
+            byte[]? registered = await HgssSession.ReadRegisteredContactsAsync(memory, CancellationToken.None);
+            int? leafInBag = leaf is null ? null : await HgssSession.ReadItemsPocketCountAsync(memory, HgssPhoneStonesEstimate.LeafStone, CancellationToken.None);
+            int? fireInBag = fire is null ? null : await HgssSession.ReadItemsPocketCountAsync(memory, HgssPhoneStonesEstimate.FireStone, CancellationToken.None);
+            bool? radioTowerCleared = await HgssSession.ReadRadioTowerClearedAsync(memory, CancellationToken.None);
+            if (registered is null || radioTowerCleared is null || leafInBag.HasValue != leaf.HasValue || fireInBag.HasValue != fire.HasValue)
+            {
+                throw new InvalidOperationException($"{gameFile}: the phone contacts and the bag could not be read. Try again once the game is in the field.");
+            }
+            bool wantsLeaf = leaf > leafInBag, wantsFire = fire > fireInBag;
+            if (!wantsLeaf && !wantsFire)
+            {
+                string?[] held = [leafInBag is { } l ? Counted(l, "Leaf Stone") : null, fireInBag is { } f ? Counted(f, "Fire Stone") : null];
+                throw new InvalidOperationException($"The bag already holds {string.Join(" and ", held.OfType<string>())}.");
+            }
+            if (wantsLeaf && !registered.Contains(HgssPhoneStonesEstimate.Gina))
+            {
+                throw new InvalidOperationException("Gina's number is not registered: she gives the Leaf Stones.");
+            }
+            if (wantsFire && !registered.Contains(HgssPhoneStonesEstimate.Alan))
+            {
+                throw new InvalidOperationException("Alan's number is not registered: he gives the Fire Stones.");
+            }
+            if (radioTowerCleared is true)
+            {
+                throw new InvalidOperationException("Phone Stones runs before the Radio Tower is cleared: after it these trainers call for rematches instead.");
+            }
+        }
+
+        internal static string HuntName(int? leaf, int? fire)
+        {
+            string?[] asked = [leaf is null ? null : $"{leaf} Leaf", fire is null ? null : $"{fire} Fire"];
+            return $"Phone Stones: {string.Join(", ", asked.OfType<string>())}";
+        }
+
+        private static string Counted(int count, string stone) => $"{count} {stone}{(count == 1 ? "" : "s")}";
 
         private static StaticLocation Place(string name, int map, int x, int y, Direction facing)
             => new(name, "", StaticKind.Gift, 0, new Anchor(map, x, y, 0, 0), facing, true);
@@ -147,7 +204,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 if (givers.All(g => !g.Wanted))
                 {
-                    string stones = string.Join(" and ", givers.Select(g => $"{g.InBag} {g.Stone}{(g.InBag == 1 ? "" : "s")}"));
+                    string stones = string.Join(" and ", givers.Select(g => Counted(g.InBag, g.Stone)));
                     string verb = givers is [{ InBag: 1 }] ? "is" : "are";
                     await OrchestratorEvent.TellAsync(notifyStop, $"Phone Stones: {stones} {verb} in the bag on {bot.GameFileName}.", logger);
                     state.SwapState(EventState.Complete);
