@@ -1255,6 +1255,8 @@ namespace ShinyBotHunter.Tests
 
         private sealed class CutWalk
         {
+            private const uint AppSlots = 0x02340000;
+            private const uint MapApp = 0x02348000;
             private const uint SaveData = 0x02310000;
             private const uint ObjectManager = 0x02320000;
             private const uint ObjectArray = 0x02330000;
@@ -1265,6 +1267,8 @@ namespace ShinyBotHunter.Tests
             {
                 Memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
                 Memory.Place((uint)(FieldSystem + Table.MapReadyOffset), BitConverter.GetBytes(1u));
+                Memory.Place((uint)(FieldSystem + Table.AppSlotsOffset), BitConverter.GetBytes(AppSlots));
+                Memory.Place((uint)(AppSlots + Table.MapAppOffset), BitConverter.GetBytes(MapApp));
                 Memory.Place((uint)(FieldSystem + Table.SaveDataOffset), BitConverter.GetBytes(SaveData));
                 Memory.Place((uint)(SaveData + Table.JohtoBadgesOffset), [(byte)(badge ? 0x02 : 0xFD)]);
                 Memory.Place((uint)(FieldSystem + Table.MapObjectManagerOffset), BitConverter.GetBytes(ObjectManager));
@@ -1319,7 +1323,7 @@ namespace ShinyBotHunter.Tests
                 return state;
             }
 
-            public string Walk(int fromX, int fromY, int toX, int toY, bool cleared = false)
+            public string Plan(int fromX, int fromY, int toX, int toY, bool cleared = false)
                 => Bot.Profile.Pathfinding!.PlanWalk(Route35, fromX, fromY, toX, toY, new Capability { CanCut = true }, (byte)Direction.Down, clearedTree: cleared ? CutTree : null).Macro!;
 
             public void TreeStands(bool stands) => Memory.Place((uint)(ObjectArray + Table.MapObjectFlagsOffset), BitConverter.GetBytes(stands ? 1u : 0u));
@@ -1397,6 +1401,99 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([line], walk.Lines("Cut is"));
             Assert.Equal((nodes, cost), (state.NavigationPath!.Count, state.NavigationPath[^1].Cost));
             Assert.Equal(move && !egg, walk.Memory.ChainReads.Any(r => r.Blocks.Any(b => b.Hops.Contains(Table.JohtoBadgesOffset))));
+        }
+
+        [Fact]
+        public async Task WalkCutsTheTreeThenGoesOnThroughItsTile()
+        {
+            CutWalk walk = new(378, 261);
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([walk.Plan(378, 261, 366, 268), HeldA, Yes, B, walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+            Assert.Equal(((short)366, (short)268), await walk.Bot.Overworld.GetPositionAsync(CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task WalkGoesThroughAFallenTreeWithNoA()
+        {
+            CutWalk walk = new(378, 261);
+            walk.TreeStands(false);
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([walk.Plan(378, 261, 366, 268), walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task FallenTreeWhoseTileStaysBlockedEndsAtTheBlockLimitWithNoA()
+        {
+            CutWalk walk = new(380, 264) { Holds = true, Stuck = true };
+            walk.TreeStands(false);
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token);
+
+            Assert.Equal(Enumerable.Repeat(walk.Plan(380, 264, 366, 268, cleared: true), 4), walk.Presses);
+            Assert.Contains((LogLevel.Warning, "[Navigator] Segment 0 blocked 3 times; abandoning the route."), walk.Log.Entries.Select(e => (e.Level, e.Message)));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+            Assert.Null(state.NavigationPath);
+        }
+
+        [Fact]
+        public async Task BattleBeforeTheTreeKeepsTheSegmentAndTheCapability()
+        {
+            CutWalk walk = new(378, 261) { AfterFirstWalk = Battle };
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], state.State);
+            Assert.Equal(0, state.NavigationPathIndex);
+            Assert.Equal([walk.Plan(378, 261, 366, 268)], walk.Presses);
+
+            state.State.Pop();
+            walk.FieldIsFree();
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([walk.Plan(378, 261, 366, 268), HeldA, Yes, B, walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
+            Assert.Single(walk.Lines("Cut is"));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task RepelMessageBeforeTheTreeIsClosedThenTheTreeIsCut()
+        {
+            CutWalk walk = new(378, 261) { AfterFirstWalk = RepelWaiting };
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([walk.Plan(378, 261, 366, 268), A, HeldA, Yes, B, walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task TreeOnTheWayToAWarp_WaitsForTheWarpOnlyAfterTheSecondWalk()
+        {
+            CutWalk walk = new(378, 261) { WarpsTo = (101, 5, 2) };
+            GameState state = walk.Returning(101, 5, 7);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string[] lines = walk.Lines("[Navigator]");
+            int cut = Array.FindIndex(lines, l => l.Contains("the tree at (380, 265) is cut"));
+            int firstWarpLine = Array.FindIndex(lines, l => l.Contains("Warp to map"));
+            Assert.Equal([walk.Plan(378, 261, 366, 268), HeldA, Yes, B], walk.Presses.Take(4));
+            Assert.Equal(["W.60", "M.Down.7.35497724"], walk.Presses.Skip(5));
+            Assert.InRange(cut, 0, firstWarpLine - 1);
+            Assert.Single(walk.Lines("Portal crossed"));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
     }
 }

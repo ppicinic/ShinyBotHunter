@@ -174,6 +174,7 @@ namespace ShinyBotHunter.Games.Hgss
 
             int blockedRetries = 0;
             int retriesForSegment = state.NavigationPathIndex;
+            (int X, int Y)? clearedTree = null;
 
             while (state.NavigationPathIndex < path.Count - 1)
             {
@@ -183,10 +184,20 @@ namespace ShinyBotHunter.Games.Hgss
                     blockedRetries = 0;
                 }
 
-                var (macro, mapId, warpDest) = await PlanSegmentAsync(state, path, cancellationToken);
+                var (macro, tree, mapId, warpDest) = await PlanSegmentAsync(state, path, clearedTree, cancellationToken);
+                clearedTree = null;
                 var (outcome, advance) = await WalkSegmentAsync(state, session, macro, mapId, warpDest, partyAtStart, cancellationToken);
+                if (tree is not null)
+                    advance = 0;
                 switch (outcome)
                 {
+                    case SegmentOutcome.Completed when tree is { } ahead:
+                        var (_, stop) = await HgssFieldMove.CutAsync(state.Bot, session, (ahead.X, ahead.Y), ahead.Direction,
+                            HgssFieldScript.ScriptPressConfirm, HgssFieldMove.Stale, logger, cancellationToken);
+                        if (stop is not null)
+                            return SegmentOutcome.Blocked;
+                        clearedTree = (ahead.X, ahead.Y);
+                        break;
                     case SegmentOutcome.Battle:
                         state.NavigationPathIndex += advance;
                         return SegmentOutcome.Battle;
@@ -227,7 +238,8 @@ namespace ShinyBotHunter.Games.Hgss
             return SegmentOutcome.Completed;
         }
 
-        private async Task<(string? Macro, int MapId, Node? WarpDest)> PlanSegmentAsync(GameState state, List<NodePoint> path, CancellationToken cancellationToken)
+        private async Task<(string? Macro, (int X, int Y, Direction Direction)? Tree, int MapId, Node? WarpDest)> PlanSegmentAsync(GameState state, List<NodePoint> path,
+            (int X, int Y)? clearedTree, CancellationToken cancellationToken)
         {
             var toNode = path[state.NavigationPathIndex + 1].Node;
 
@@ -262,10 +274,10 @@ namespace ShinyBotHunter.Games.Hgss
 
             logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
                 state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
-            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, routeCapability, (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
+            var (macro, tree) = state.Bot.Profile.Pathfinding!.PlanWalk(mapId, x, y, destX, destY, routeCapability, (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId), clearedTree);
             logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
 
-            return (macro, mapId, toNodeIsPortal ? path[state.NavigationPathIndex + 2].Node : null);
+            return (macro, tree, mapId, toNodeIsPortal && tree is null ? path[state.NavigationPathIndex + 2].Node : null);
         }
 
         private async Task<(SegmentOutcome Outcome, int Advance)> WalkSegmentAsync(GameState state, HgssSession session, string? macro, int mapId, Node? warpDest,
