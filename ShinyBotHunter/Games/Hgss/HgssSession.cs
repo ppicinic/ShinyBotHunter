@@ -25,6 +25,40 @@ namespace ShinyBotHunter.Games.Hgss
             return read.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(read.Bytes, 0) : null;
         }
 
+        private const int ApiHawkMaxBlockLength = 0x1000;
+        private const byte HiveBadgeBit = 0x02;
+
+        public async Task<bool> HasHiveBadgeAsync(CancellationToken ct)
+        {
+            byte[][] badges = await ReadBlocksAsync("The Johto badges",
+                [new(Table.Anchor, [Table.SaveDataOffset, Table.JohtoBadgesOffset], 1)], ct);
+            return (badges[0][0] & HiveBadgeBit) != 0;
+        }
+
+        public async Task<bool> CutTreeStandsAsync(int x, int y, CancellationToken ct)
+        {
+            byte[][] capacity = await ReadBlocksAsync("The map objects' capacity",
+                [new(Table.Anchor, [Table.MapObjectManagerOffset, Table.MapObjectCapacityOffset], 4)], ct);
+            byte[][] objects = await ReadBlocksAsync("The map objects",
+                Enumerable.Range(0, BitConverter.ToInt32(capacity[0], 0)).Chunk(ApiHawkMaxBlockLength / Table.MapObjectSize)
+                    .Select(entries => new ChainBlockRequest(Table.Anchor,
+                        [Table.MapObjectManagerOffset, Table.MapObjectArrayOffset, entries[0] * Table.MapObjectSize], entries.Length * Table.MapObjectSize))
+                    .ToArray(), ct);
+            return objects.SelectMany(block => block.Chunk(Table.MapObjectSize)).Any(o =>
+                (o[Table.MapObjectFlagsOffset] & 1) != 0
+                && BitConverter.ToUInt32(o, Table.MapObjectScriptOffset) == Table.CutScript
+                && BitConverter.ToInt32(o, Table.MapObjectXOffset) == x
+                && BitConverter.ToInt32(o, Table.MapObjectYOffset) == y);
+        }
+
+        private async Task<byte[][]> ReadBlocksAsync(string what, ChainBlockRequest[] request, CancellationToken ct)
+        {
+            ChainBlockResult[] read = await bot.ReadChainBlocksAsync(request, ct: ct);
+            return read.FirstOrDefault(r => r.Status != ChainBlockStatus.Ok) is { } failed
+                ? throw new InvalidOperationException($"{what} did not read: {failed.Status} at hop {failed.Hop}.")
+                : read.Select(r => r.Bytes).ToArray();
+        }
+
         public Task<string?> SoftResetAsync(string macro, Func<Task>? beforeIntro, CancellationToken ct)
             => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), async () =>
             {
