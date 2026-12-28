@@ -140,6 +140,21 @@ Sixth launch, for the [Cut spec](../specs/navigator-cut.md). The live map object
 
 Seventh launch: SoulSilver (USA), header `POKEMON SS`, game code `IPGE`, revision 0, SHA-1 `4a89193e…`, on a copy of `hg-gina-alan-goldenrod.SaveRAM`. The HeartGold save loads on it as it is. Every read gave the same addresses and values as on HeartGold: `FS` `0x022A0290`, the ring manager at `[FS + 0x114]`, the Pokégear block at save data `+0xBAF0` with both numbers, both gift entries, the Items pocket, the Radio Tower flag, the badge byte and the map object table. Four forced tries at the Goldenrod anchor gave three rings (Lyra, Alan, Lyra); all three were answered and closed on the same gates in 8.1 to 9.5 s, so the Pokégear app, the phone state and the call state read the same too. The game was then saved on SoulSilver (save counter 49 to 50): `saves/ss-gina-alan-goldenrod.SaveRAM`. Not run on SoulSilver: a stone call, a handover, the Cut tree.
 
+## Leaving Alan's rings alone
+
+Eighth launch, HeartGold (the same ROM), a copy of `hg-gina-alan-goldenrod.SaveRAM`, both registered, at the Goldenrod anchor, unthrottled, tries forced by the minute counter. One run, `ignored.py`:
+
+| Step | Seen |
+|---|---|
+| Gina rang and was answered (script 252) | on the 4th try |
+| Every Alan ring after that left to end by itself | 189 tries: Alan rang 14 times, Gina 0, Lyra 64 |
+| Alan answered once (script 262) | the next try |
+| Gina rang again | 7 tries later |
+
+So an ignored ring does not count: after an answered call the caller stays silent until the other one has been answered too. If both were free to ring, 14 Alan rings in a row would come up once in 16 000.
+
+From the decompilation (`ov02_02251FDC` in `src/field/overlay_2_gear_phone.c`, `sub_0202AB18` in `src/save_misc.c`): the memory is written when a call is answered, a remembered caller is skipped, and the group's memory is cleared only when it holds as many callers as the group has registered. The count includes a caller who cannot ring on this map. Not seen: a third caller of the group (Wade), and Walt at the Route 35 anchor.
+
 ## Anchors
 
 A giver calls on any map that takes calls except their own. Route 34, 35 and 36, Goldenrod, Azalea, National Park and Ilex Forest all take calls (decompilation); Route 35 and Goldenrod **seen**.
@@ -163,6 +178,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 - 2026-12-27: the Gina-only anchor is Goldenrod, not Azalea.
 - 2026-12-27: the target count of a stone is the amount in the bag, read from the Items pocket, not the number collected by this run.
 - 2026-12-27: the numbers are registered by the player before the hunt starts; the hunt registers nobody. Only the giver of a wanted stone has to be registered (Gina for Leaf, Alan for Fire).
+- 2026-12-27: a call that is not needed is not answered; Alan is answered too when both are registered, since Gina does not ring again without it.
 - 2026-12-27: no speed-up for this hunt; hunts act as a human would. About 15 hours per stone is accepted, and no launch setting changes.
 - 2026-12-27: Cut is built into the navigator first, Cut only, for every HGSS walk; the pathfinder always treats the tree as a tree and the bot reads at the tile whether it stands.
 - 2026-12-27: the hunt is refused on a save past the Radio Tower.
@@ -186,6 +202,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 | `maps.py`, `walk.py`, `thru.py`, `gcycle.py`, `launch-beside.ps1` | the fourth launch: the bot's map tiles printed, a grass-last walk over them, A through a field script, calls at the Goldenrod anchor until the stone call, a launch beside another EmuHawk |
 | `sim.py` | the simulation behind the table |
 | `togina.py` | the fifth launch: from the save's start to Gina in one run |
+| `ignored.py` (run folder `20261227-gina-ignored-spike/` in the feature worktree) | the eighth launch: Gina answered once, every Alan ring left alone, then Alan answered |
 | `objs.py` | the sixth launch: the live map objects, before and after the cut |
 | `saves/hg-owner-postgym2.SaveRAM` | the pristine copy of the owner's save |
 | `SS-Stones.nds`, `saves/ss-gina-alan-goldenrod.SaveRAM` | the SoulSilver ROM copy and the same save, saved once on SoulSilver (SHA-1 `fe4bf35f…`) |
