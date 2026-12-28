@@ -195,7 +195,12 @@ namespace ShinyBotHunter.Games.Hgss
                         var (_, stop) = await HgssFieldMove.CutAsync(state.Bot, session, (ahead.X, ahead.Y), ahead.Direction,
                             HgssFieldScript.ScriptPressConfirm, HgssFieldMove.Stale, logger, cancellationToken);
                         if (stop is not null)
+                        {
+                            logger.LogWarning("[Navigator] stopped: {Sentence}", stop);
+                            OrchestratorEvent.ClearNavigation(state, "a stop at a Cut tree", logger);
+                            state.SwapState(EventState.Waiting);
                             return SegmentOutcome.Blocked;
+                        }
                         clearedTree = (ahead.X, ahead.Y);
                         break;
                     case SegmentOutcome.Battle:

@@ -1495,5 +1495,32 @@ namespace ShinyBotHunter.Tests
             Assert.Single(walk.Lines("Portal crossed"));
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
         }
+
+        [Fact]
+        public async Task CutStopParksWithItsSentenceAndDropsTheRoute()
+        {
+            CutWalk walk = new(378, 261) { Refused = true };
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            string[] cut = [HeldA, Yes, B];
+            Assert.Equal([walk.Plan(378, 261, 366, 268), .. cut], walk.Presses);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Null(state.NavigationPath);
+            Assert.Contains((LogLevel.Warning, "[Navigator] stopped: Cut was refused: its script ended and the tree at (380, 265) still stands."),
+                walk.Log.Entries.Select(e => (e.Level, e.Message)));
+            Assert.Empty(walk.Notified);
+
+            state.SwapState(EventState.Resume);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+
+            state.SwapState(EventState.ReturnToStart);
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([walk.Plan(378, 261, 366, 268), .. cut, .. cut], walk.Presses);
+            Assert.Equal(2, walk.Lines("Cut is").Length);
+        }
     }
 }
