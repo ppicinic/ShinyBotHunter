@@ -1398,7 +1398,7 @@ namespace ShinyBotHunter.Tests
 
             await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
 
-            Assert.Equal([line], walk.Lines("Cut is"));
+            Assert.StartsWith($"{line}, read in ", Assert.Single(walk.Lines("Cut is")));
             Assert.Equal((nodes, cost), (state.NavigationPath!.Count, state.NavigationPath[^1].Cost));
             Assert.Equal(move && !egg, walk.Memory.ChainReads.Any(r => r.Blocks.Any(b => b.Hops.Contains(Table.JohtoBadgesOffset))));
         }

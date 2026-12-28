@@ -3,6 +3,7 @@ using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokemon;
+using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -150,14 +151,15 @@ namespace ShinyBotHunter.Games.Hgss
 
         private async Task<Capability> ReadCapabilityAsync(IBot bot, HgssSession session, CancellationToken cancellationToken)
         {
+            Stopwatch sinceStart = Stopwatch.StartNew();
             PokemonState? party = await poisonWatch.ReadValidatedPartyWithRetriesAsync(bot, cancellationToken);
             bool knowsCut = party is not null && party.PartyPokemon.Any(p => p is { IsEgg: false } && p.Moves.Any(m => m.Id == MoveCut));
             bool? hiveBadge = knowsCut ? await session.HasHiveBadgeAsync(cancellationToken) : null;
             Capability capability = new() { CanCut = hiveBadge == true };
-            logger.LogInformation("[Navigator] Cut is {Available} (party move: {PartyMove}, Hive Badge: {HiveBadge})",
+            logger.LogInformation("[Navigator] Cut is {Available} (party move: {PartyMove}, Hive Badge: {HiveBadge}), read in {Ms} ms",
                 capability.CanCut ? "available" : "not available",
                 party is null ? "party not read" : knowsCut ? "yes" : "no",
-                hiveBadge switch { null => "not read", true => "yes", false => "no" });
+                hiveBadge switch { null => "not read", true => "yes", false => "no" }, sinceStart.ElapsedMilliseconds);
             return capability;
         }
 
