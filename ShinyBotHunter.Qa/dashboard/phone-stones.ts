@@ -129,10 +129,6 @@ export async function forceRing(accept: number[]): Promise<{ contact: number; ca
     if (!ring.active) continue
     step(`forced try ${n}: contact ${ring.caller} rings`)
     if (accept.includes(ring.caller)) return { contact: ring.caller, call: calls + 1, passed }
-    if (ring.caller === LYRA) {
-      await ringOut()
-      continue
-    }
     const call = await answered(calls + 1)
     if (call.gift.endsWith('is waiting')) throw new Error(`contact ${call.contact} gave a stone of the game's own and the hunt left its anchor: run the scenario again`)
     passed.push(call)

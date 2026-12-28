@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from '@playwright/test'
-import { backendLines, backendLog, readMemory, runDir, shotAll, step } from './driver'
+import { backendLines, backendLog, readMemory, runDir, sha256, shotAll, step } from './driver'
 import {
   assertLocalStores, cancelBot, clockConfig, importPhases, launchHgss, saveOf, seen, shutdown, stageCopy, startFrame, startWild, teardown, type Frame
 } from './milestones'
@@ -42,6 +42,7 @@ test('hgss-nav-cut: the tree cut, walked through while gone, and gone round with
   assertLocalStores()
   try {
     stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-cut' })
+    const staged = sha256(saveOf(HANDLE))
     clockConfig(CLOCK)
     const file = path.join(runDir, 'cut-milestones.json')
     fs.writeFileSync(file, JSON.stringify([SOUTH, NORTH].map(milestone)))
@@ -88,7 +89,7 @@ test('hgss-nav-cut: the tree cut, walked through while gone, and gone round with
     expect(round.filter((l) => CUT_STEP.test(l)), 'walk 4: a Cut step').toEqual([])
 
     await cancelBot(card)
-    expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'the SaveRAM differs from its .bak').toBe(true)
+    expect(sha256(saveOf(HANDLE)), 'the SaveRAM is not the staged save: the game was saved').toBe(staged)
     await shutdown(frame, admin)
   } finally {
     await teardown(frame)

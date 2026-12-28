@@ -1,7 +1,6 @@
 // docs/specs/phone-stones.md, QA: Lyra's ring left to end, Elm's pending story call and Gina's answered; nothing is collected.
-import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
-import { backendLines, shotAll, step } from './driver'
+import { backendLines, sha256, shotAll, step } from './driver'
 import { assertLocalStores, cancelBot, clockConfig, launchHgss, saveOf, shutdown, stageCopy, startFrame, teardown, type Frame } from './milestones'
 import {
   answered, arrived, cancelHunt, checkResends, CLOCK, ELM, elmPending, forceRing, GINA, GOLDENROD, LYRA, phoneMessages, removeLyra, ringOut,
@@ -17,6 +16,7 @@ test('Phone Stones, the calls: Lyra left to ring out, Elm and Gina answered, the
   assertLocalStores()
   try {
     stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-phone-stones' })
+    const staged = sha256(saveOf(HANDLE))
     clockConfig(CLOCK)
     const admin = await startFrame(frame)
     const card = await launchHgss(admin, HANDLE, { clock: true })
@@ -45,7 +45,7 @@ test('Phone Stones, the calls: Lyra left to ring out, Elm and Gina answered, the
 
     await cancelHunt(card)
     await cancelBot(card)
-    expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'the SaveRAM differs from its .bak').toBe(true)
+    expect(sha256(saveOf(HANDLE)), 'the SaveRAM is not the staged save: the game was saved').toBe(staged)
     await shutdown(frame, admin)
     expect(backendLines(/\[PhoneStones\] call from contact 4,/), "Lyra's ring was answered").toEqual([])
     expect(await phoneMessages(at), 'a message was sent').toEqual([])
