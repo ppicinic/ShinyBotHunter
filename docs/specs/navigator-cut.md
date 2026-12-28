@@ -1,6 +1,6 @@
 # Spec: Cut on navigator walks (HGSS)
 
-Status: Draft for owner review, 2026-12-27. Nothing here is implemented.
+Status: Approved, 2026-12-27 (owner: "Go ahead"). Being built on `feature/phone-stones`.
 Last updated: 2026-12-27
 Owner: Phil
 Related: [research: pathfinder maps, flags and HMs](../research/pathfinder-maps-flags-hms.md) (the Cut readings on the emulator, the badge bytes, the press loop), [pathfinder maps, flags and HMs spec](pathfinder-maps-flags-hms.md) (the draft this is cut out of; its map rebuild, flag routes and the other six moves stay there, unbuilt), [phone stones spec](phone-stones.md) (the hunt that needs this first), [research: phone stones](../research/phone-stones.md) (Cut used on Route 35 on the owner's save), [headbutt encounter spec](headbutt-encounter.md) (the same A-at-an-object step), [HGSS state reader spec](hgss-state-reader.md)
@@ -60,7 +60,9 @@ Both earlier spikes used Cut on the emulator: Route 32 (462, 320) in the pathfin
 
 | Scenario | Save | Steps | Pass when |
 |---|---|---|---|
-| `hgss-nav-cut` | a copy of the phone stones spike's HeartGold save (Cut in the party, Hive Badge, player by Route 35's north end) | a walk from Route 35 (378, 261) to (366, 268), across the tree at (380, 265), and back | the log names Cut as available; the tree is cut on its gates and the walk ends on the tile; a walk started again from beside the cut tree presses no A at it; a second run on a party without Cut finds no route and says so |
+| `hgss-nav-cut` | `hgss/qa-cut.SaveRAM`, the owner's save as the phone stones spike copied it (HeartGold, Cut in the party, Hive Badge, player on Route 36) | a walk to Route 35 (366, 268), across the tree at (380, 265), and one back to (378, 261); then the same walk with the Hive Badge bit cleared in RAM on the staged copy | the log names Cut as available; the tree is cut on its gates and the walk ends on the tile; a walk started again from beside the cut tree presses no A at it; without the badge the log names Cut as not available, the planned route goes round through National Park and no A is pressed at the tree |
+
+Without Cut the committed graph does join the two sides of the tree, through the Route 36 gatehouse, National Park and the Route 35 gatehouse (cost 349 against a direct walk on the one map), so a party that cannot cut is not left without a route here.
 
 ## Open questions
 
@@ -74,4 +76,5 @@ None.
 
 ## Changelog
 
+- 2026-12-27: approved. The QA row corrected against the map data: without Cut a route exists, through National Park; the save is `qa-cut`.
 - 2026-12-27: first draft, Cut only, cut out of the pathfinder spec on the owner's ruling for Phone Stones.
