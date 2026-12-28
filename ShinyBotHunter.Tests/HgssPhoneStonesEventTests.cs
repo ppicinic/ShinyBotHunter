@@ -431,20 +431,21 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(1, null, "1 Leaf Stones")]
-        [InlineData(null, 1, "1 Fire Stones")]
-        [InlineData(1, 1, "1 Leaf Stones and 1 Fire Stones")]
+        [InlineData(1, null, "1 Leaf Stone is")]
+        [InlineData(2, null, "2 Leaf Stones are")]
+        [InlineData(null, 1, "1 Fire Stone is")]
+        [InlineData(1, 1, "1 Leaf Stone and 1 Fire Stone are")]
         public async Task CollectsSavesAndPingsOnce(int? leaf, int? fire, string stones)
         {
             Game game = new(leaf, fire);
             if (leaf is null) game.Bag[LeafStone] = 7;
             if (fire is null) game.Bag[FireStone] = 7;
-            if (leaf is not null) game.Calls.Enqueue((Gina, true));
+            for (int i = 0; i < leaf; i++) game.Calls.Enqueue((Gina, true));
             if (fire is not null) game.Calls.Enqueue((Alan, true));
 
             Assert.Equal(EventState.Complete, await game.RunAsync());
 
-            Assert.Equal($"Phone Stones: {stones} are in the bag on fake.nds.", Assert.Single(game.Told));
+            Assert.Equal($"Phone Stones: {stones} in the bag on fake.nds.", Assert.Single(game.Told));
             int asked = (leaf ?? 0) + (fire ?? 0);
             Assert.Equal((asked, asked), (game.Count(SaveTouch), game.Count("flush")));
             Assert.Equal("walk 2", game.Log.Take(game.Log.IndexOf(SaveTouch)).Last(e => e.StartsWith("walk")));
@@ -546,6 +547,29 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(EventState.Complete, await game.ResumeAsync());
             Assert.Equal((1, 2), (game.Count("flush"), game.Walks.Count));
+        }
+
+        [Fact]
+        public async Task AStoneTakenByHand_IsSavedOnResumeAndItsTripDropped()
+        {
+            Game game = new(leaf: 2);
+            game.Calls.Enqueue((Gina, true));
+            game.WalkEnds.Enqueue(Arrives(game));
+            game.WalkEnds.Enqueue(state =>
+            {
+                state.SwapState(EventState.Waiting);
+                return EventState.Waiting;
+            });
+            Assert.Equal(EventState.Waiting, await game.RunAsync());
+            game.Gifts.Clear();
+            game.Bag[LeafStone] = 1;
+
+            Assert.Equal(EventState.None, await game.ResumeAsync());
+
+            Assert.Equal([Goldenrod, Route34, Goldenrod], game.WalkedTo);
+            Assert.Equal(1, game.Count("flush"));
+            Assert.True(game.Log.IndexOf("flush") < game.Log.IndexOf("walk 3"));
+            Assert.Equal(0, game.Count(Talk));
         }
 
         [Fact]

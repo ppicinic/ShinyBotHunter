@@ -147,8 +147,9 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 if (givers.All(g => !g.Wanted))
                 {
-                    string stones = string.Join(" and ", givers.Select(g => $"{g.InBag} {g.Stone}s"));
-                    await OrchestratorEvent.TellAsync(notifyStop, $"Phone Stones: {stones} are in the bag on {bot.GameFileName}.", logger);
+                    string stones = string.Join(" and ", givers.Select(g => $"{g.InBag} {g.Stone}{(g.InBag == 1 ? "" : "s")}"));
+                    string verb = givers is [{ InBag: 1 }] ? "is" : "are";
+                    await OrchestratorEvent.TellAsync(notifyStop, $"Phone Stones: {stones} {verb} in the bag on {bot.GameFileName}.", logger);
                     state.SwapState(EventState.Complete);
                     return null;
                 }
