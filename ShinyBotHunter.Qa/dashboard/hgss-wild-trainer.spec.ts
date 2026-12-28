@@ -72,7 +72,7 @@ test('hgss-wild-trainer: a trainer on the Run line parks the hunt at his speech,
     const next = RUN_FROM.exec((await seen(RUN_FROM, seeks + 1, MINUTE, { waiting: true })).line)!
     expect([Number(next[1]), Number(next[2])], '"the hunt carries on": from the stop\'s tile').toEqual([JOEY_TILE.x, JOEY_TILE.y])
     expect(next[3], '"the hunt carries on": on the same line').toMatch(LINE)
-    await settle(15_000, 'the resumed hunt runs its line for the video, past his tile again')
+    await settle(20_000, 'negative check: no second stop, and no 15 s stop on the resumed line')
     const log = backendLog()
     expect(log.filter((l) => TRAINER_STOP.test(l)), '"no second stop"').toHaveLength(1)
     expect(log.filter((l) => RESUME.test(l)).length, '"Resume after the win": a second park').toBe(parks)
