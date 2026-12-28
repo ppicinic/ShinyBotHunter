@@ -598,9 +598,9 @@ namespace ShinyBotHunter.Tests
         private static readonly Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> Settled = _ => StepEnd(true, 0x8000, 0x8000);
 
         private static FakeBot Route32Bot(FakeMemoryClient memory, RepelWalk walk, Func<FakeBot, Task>? macroDone = null,
-            Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]>? stepEnd = null)
+            Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]>? stepEnd = null, GraphService? graph = null)
         {
-            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), new GraphService());
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(DataDirectory), graph ?? new GraphService());
             FakeBot bot = null!;
             bot = new FakeBot(Task.CompletedTask, hgss)
             {
@@ -1242,6 +1242,35 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(walk.Presses);
             Assert.Empty(bot.Macros);
             Assert.Null(state.NavigationPath);
+        }
+
+        [Fact]
+        public async Task StaleTimeoutOnTheWalkBackDropsTheRouteAndTheNextHealTripPlansFromThePlayer()
+        {
+            FakeMemoryClient memory = OnRoute32(474, 294);
+            RepelWalk walk = new([(474, 294), (471, 292), (471, 291)], memory, boxWith: 0);
+            FakeBot bot = Route32Bot(memory, walk, b => walk.Segments == 2 && b.Macros.Count == 0 ? new TaskCompletionSource().Task : Task.CompletedTask,
+                _ => throw new GameStateTimeoutException("the field after the segment", Free), new GraphService(DataDirectory));
+            bot.State = new FuncReader(() => walk.Segments == 2 ? Battle : Free);
+            GameState state = Returning(bot, (474, 294), (471, 292));
+            HgssNavigatorEvent navigator = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance);
+
+            await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Null(state.NavigationPath);
+
+            state.SwapState(EventState.Resume);
+            await OrchestratorEvent.ResumeAsync(state, () => Task.FromResult(true), Stale, NullLogger.Instance, CancellationToken.None);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+
+            state.SwapState(EventState.GoToPokemonCenter);
+            await navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.BattleStart, EventState.GoToPokemonCenter], state.State);
+            Assert.NotNull(state.NavigationPath);
+            Assert.Equal((471, 292), (state.NavigationPath[0].Node.X, state.NavigationPath[0].Node.Y));
+            Assert.Equal((8, 13), (state.NavigationPath[^1].Node.X, state.NavigationPath[^1].Node.Y));
         }
 
         private const int Route35 = 39;
