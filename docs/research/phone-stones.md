@@ -136,6 +136,10 @@ Sixth launch, for the [Cut spec](../specs/navigator-cut.md). The live map object
 - After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp.
 - The Radio Tower flag (`FLAG_BEAT_RADIO_TOWER_ROCKETS`, 0xC6, in the flag array at save data `+0x10D4`) reads 0 on this save.
 
+## SoulSilver
+
+Seventh launch: SoulSilver (USA), header `POKEMON SS`, game code `IPGE`, revision 0, SHA-1 `4a89193e…`, on a copy of `hg-gina-alan-goldenrod.SaveRAM`. The HeartGold save loads on it as it is. Every read gave the same addresses and values as on HeartGold: `FS` `0x022A0290`, the ring manager at `[FS + 0x114]`, the Pokégear block at save data `+0xBAF0` with both numbers, both gift entries, the Items pocket, the Radio Tower flag, the badge byte and the map object table. Four forced tries at the Goldenrod anchor gave three rings (Lyra, Alan, Lyra); all three were answered and closed on the same gates in 8.1 to 9.5 s, so the Pokégear app, the phone state and the call state read the same too. The game was then saved on SoulSilver (save counter 49 to 50): `saves/ss-gina-alan-goldenrod.SaveRAM`. Not run on SoulSilver: a stone call, a handover, the Cut tree.
+
 ## Anchors
 
 A giver calls on any map that takes calls except their own. Route 34, 35 and 36, Goldenrod, Azalea, National Park and Ilex Forest all take calls (decompilation); Route 35 and Goldenrod **seen**.
@@ -147,7 +151,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 ## Not run
 
 - Gina's stone call and handover with her number registered by the game. Both were seen with the number written into RAM; with the game's own registration one ordinary call from her was seen.
-- SoulSilver, and any other revision or language (owner: not needed; the bot's other HGSS reads use one address set for both).
+- Any other revision or language. SoulSilver: see its section; its stone call and handover are left to QA.
 - A stone call at each text speed and with a longer player name. The presses are gated on the printer, which the bot already drives at every text speed.
 - A trainer's challenge on these walks (owner: the navigator's stop covers it).
 - A second stone of one kind (the count going from 1 to 2 in its slot; the hunt reads the pocket, so this needs no separate proof), a full Items pocket, the Bug-Catching Contest days, and anything after the Radio Tower.
@@ -162,6 +166,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 - 2026-12-27: no speed-up for this hunt; hunts act as a human would. About 15 hours per stone is accepted, and no launch setting changes.
 - 2026-12-27: Cut is built into the navigator first, Cut only, for every HGSS walk; the pathfinder always treats the tree as a tree and the bot reads at the tile whether it stands.
 - 2026-12-27: the hunt is refused on a save past the Radio Tower.
+- 2026-12-27: the SoulSilver QA save is the HeartGold save run on a SoulSilver ROM.
 - 2026-12-27: no SoulSilver spike, and no spike of the trainer stop or the wild flee on these walks.
 
 ## Files in the run folder
@@ -183,5 +188,6 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 | `togina.py` | the fifth launch: from the save's start to Gina in one run |
 | `objs.py` | the sixth launch: the live map objects, before and after the cut |
 | `saves/hg-owner-postgym2.SaveRAM` | the pristine copy of the owner's save |
+| `SS-Stones.nds`, `saves/ss-gina-alan-goldenrod.SaveRAM` | the SoulSilver ROM copy and the same save, saved once on SoulSilver (SHA-1 `fe4bf35f…`) |
 | `saves/hg-gina-alan-goldenrod.SaveRAM` | that copy with Gina registered by the game, saved at the Goldenrod anchor (SHA-1 `2706a7c4…`) |
 | `shots/` | screenshots: the ringing start menu (`ring2`), the call (`call1`, `call2`), the contact list (`call3`), Alan (`a2`), the stone (`a3`) |
