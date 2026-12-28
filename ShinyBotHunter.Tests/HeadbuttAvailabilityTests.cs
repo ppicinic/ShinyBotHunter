@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -44,6 +45,18 @@ namespace ShinyBotHunter.Tests
                 Task.FromException(new InvalidOperationException("Event crashed"));
         }
 
+        private sealed class CountingEvent : IBotEvent
+        {
+            public int Runs { get; private set; }
+
+            public Task ExecuteAsync(GameState state, CancellationToken cancellationToken)
+            {
+                Runs++;
+                return Task.CompletedTask;
+            }
+        }
+
+        private const string NoAnswer = "The emulator did not answer within 10 s. Check its window, then start again.";
         private const string NoHeadbutt = "No Pokémon in your party knows Headbutt.";
         private const string ReadFailed = "The party could not be read; try again once the game is in the field.";
         private const string NoPickup = "No Pokémon in your party has the Pickup ability.";
@@ -426,6 +439,37 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(ReadFailed, Filtered(ex).Value);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Fact]
+        public async Task StartWhenTheEmulatorDoesNotAnswer_Is400BeforeThePartyIsRead()
+        {
+            var (service, bot) = await LaunchAsync(WithHeadbutt);
+            bot.Memory = (_, _) => throw FakeBot.HttpClientTimeoutAfterRetries();
+            var args = new NewEventArguments { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Headbutt };
+
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new BotController(service).StartAction(0, args));
+
+            Assert.Equal(NoAnswer, Filtered(ex).Value);
+            Assert.Equal(0, bot.PartyReads);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Fact]
+        public async Task ResumeWhenTheEmulatorDoesNotAnswer_StillRestartsTheParkedHunt()
+        {
+            var (service, bot) = await LaunchAsync(WithHeadbutt);
+            bot.Memory = (_, _) => throw FakeBot.HttpClientTimeoutAfterRetries();
+            var slots = (EmulatorSlotRegistry)typeof(BotService).GetField("slots", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+            var parked = new CountingEvent();
+            slots.Entries[0].Event = parked;
+            slots.Entries[0].GameState = new GameState { Profile = bot.Profile };
+            slots.Entries[0].GameState!.State.Push(EventState.Waiting);
+
+            var result = await new BotController(service).StartAction(0, new NewEventArguments { EventName = "Resume" });
+
+            Assert.IsType<OkObjectResult>(result.Result);
+            Assert.Equal(1, parked.Runs);
         }
     }
 }

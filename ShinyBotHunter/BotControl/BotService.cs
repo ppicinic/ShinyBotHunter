@@ -21,6 +21,8 @@ namespace ShinyBotHunter.BotControl
 {
     public class BotService
     {
+        private static readonly TimeSpan StartAnswerDeadline = TimeSpan.FromSeconds(10);
+
         private readonly EmulatorSlotRegistry slots;
         private readonly BotEventRunner runner;
         private BotFactory botFactory;
@@ -170,6 +172,11 @@ namespace ShinyBotHunter.BotControl
             if(validActions.Where(x => x.Name == args.EventName).Count() == 0)
             {
                 throw new ArgumentException($"{args.EventName} is not a valid action to run currently.");
+            }
+            if (args.EventName != "Resume" && slots.Entries[pos].Bot is { } idle
+                && !await GameStateWait.AnswersWithinAsync(idle, idle.Addresses, idle.GameFileName, StartAnswerDeadline, logger))
+            {
+                throw new InvalidOperationException($"The emulator did not answer within {StartAnswerDeadline.TotalSeconds} s. Check its window, then start again.");
             }
             var started = args.EventName == "Resume" ? await ResumeAsync(args, pos) : await StartAsync(entry, args, pos);
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);

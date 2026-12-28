@@ -1,6 +1,10 @@
 using System.Diagnostics;
+using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Hgss;
 
 namespace ShinyBotHunter.Tests
 {
@@ -10,6 +14,37 @@ namespace ShinyBotHunter.Tests
         private sealed class ScriptedReader(Func<GameSnapshot> next) : IGameStateReader
         {
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(next());
+        }
+
+        private sealed class ScriptedServer(Func<CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+        {
+            public int Requests { get; private set; }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                Requests++;
+                return answer(cancellationToken);
+            }
+        }
+
+        private sealed class ScriptedMemoryClient : BizHawkMemoryClient
+        {
+            public ScriptedMemoryClient(ScriptedServer server) : base(NullLogger<BizHawkMemoryClient>.Instance)
+            {
+                _http.Dispose();
+                _http = new HttpClient(server) { BaseAddress = new Uri(_baseUrl), Timeout = TimeSpan.FromSeconds(15) };
+            }
+        }
+
+        private sealed class ExceptionLogger : ILogger
+        {
+            public List<Exception?> Logged { get; } = [];
+
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Logged.Add(exception);
         }
 
         private static GameSnapshot Screen(GameScreen screen) => new(screen, null, null, null, null);
@@ -166,6 +201,44 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
             Assert.True(menuReads > 2);
+        }
+
+        [Fact]
+        public async Task AnswersWithin_AServerThatNeverAnswers_IsFalseAtTheDeadlineAfterOneAttempt()
+        {
+            ScriptedServer server = new(ct => new TaskCompletionSource<HttpResponseMessage>().Task.WaitAsync(ct));
+            await using ScriptedMemoryClient memory = new(server);
+            ExceptionLogger logger = new();
+
+            bool answers = await GameStateWait.AnswersWithinAsync(memory, new HgssPointerService(), "fake.nds", TimeSpan.FromMilliseconds(300), logger);
+
+            Assert.False(answers);
+            Assert.Equal(1, server.Requests);
+            Assert.IsType<TaskCanceledException>(Assert.Single(logger.Logged));
+        }
+
+        [Fact]
+        public async Task AnswersWithin_AServerThatAlwaysAnswers504_StopsRetryingAtTheDeadline()
+        {
+            ScriptedServer server = new(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout)));
+            await using ScriptedMemoryClient memory = new(server);
+
+            bool answers = await GameStateWait.AnswersWithinAsync(memory, new HgssPointerService(), "fake.nds", TimeSpan.FromMilliseconds(500), NullLogger.Instance);
+
+            Assert.False(answers);
+            Assert.True(server.Requests < 11);
+        }
+
+        [Fact]
+        public async Task AnswersWithin_AnAnswer_IsTrue()
+        {
+            FakeMemoryClient memory = new();
+            HgssPointerService addresses = new();
+
+            bool answers = await GameStateWait.AnswersWithinAsync(memory, addresses, "fake.nds", TimeSpan.FromSeconds(5), NullLogger.Instance);
+
+            Assert.True(answers);
+            Assert.Equal([(addresses.Anchor, 1)], memory.ByteReads);
         }
 
         [Fact]

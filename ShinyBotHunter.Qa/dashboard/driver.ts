@@ -129,6 +129,7 @@ export type Json = ReturnType<typeof JSON.parse>
 export type Res = { status: number; text: string; json: Json }
 // Not locked: specs run on one worker, one test at a time.
 let storesLocal = false
+let suspendedEmuHawk: number | null = null
 const backends: Proc[] = []
 export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
   if (method !== 'GET' && !storesLocal) {
@@ -410,6 +411,27 @@ export function killEmuHawk(): void {
 export function closeOwnEmuHawks(): void {
   const own = ownOnly('EmuHawk.exe')
   if (own.length > 0) powershell(own.map((e) => `[void](Get-Process -Id ${e.pid}).CloseMainWindow()`).join('; '))
+}
+
+function ntProcess(call: 'NtSuspendProcess' | 'NtResumeProcess', pid: number): void {
+  const status = powershell(`
+Add-Type -Namespace Nt -Name Native -MemberDefinition '[DllImport("ntdll.dll")] public static extern int ${call}(IntPtr process);'
+[Nt.Native]::${call}((Get-Process -Id ${pid}).Handle)`)
+  if (status !== '0') throw new Error(`${call} on EmuHawk ${pid} answered "${status}", not 0`)
+  step(`${call} on EmuHawk ${pid}`)
+}
+
+export function suspendOwnEmuHawk(): void {
+  const { own } = ownEmulators('EmuHawk.exe')
+  if (own.length !== 1) throw new Error(`this run started ${own.length} EmuHawks, not one; none suspended`)
+  suspendedEmuHawk = own[0].pid
+  ntProcess('NtSuspendProcess', suspendedEmuHawk)
+}
+
+export function resumeOwnEmuHawk(): void {
+  if (suspendedEmuHawk === null) return
+  ntProcess('NtResumeProcess', suspendedEmuHawk)
+  suspendedEmuHawk = null
 }
 
 export function dolphinRunning(): boolean {
