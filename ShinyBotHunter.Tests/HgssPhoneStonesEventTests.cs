@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
@@ -788,6 +789,108 @@ namespace ShinyBotHunter.Tests
             await game.RunAsync();
 
             Assert.Matches(@"^\[PhoneStones\] walk from map 38 \(1, 1\) to the Goldenrod anchor: \d+\.\d s, 2 battles fled$", game.Lines[0]);
+        }
+
+        [Fact]
+        public void TheFollowsTheHuntCard_StaysWhereItIs()
+        {
+            Game game = new();
+            game.State.Milestone = "Other";
+            HgssNavigatorEvent another = new(new PokemonStateReader(), _ => Task.CompletedTask, NullLogger<HgssNavigatorEvent>.Instance);
+
+            Assert.Null(BotService.FollowedMilestone(new BotAndOrEvent(game.Bot) { Event = game.Event, GameState = game.State }));
+            Assert.Equal("Other", BotService.FollowedMilestone(new BotAndOrEvent(game.Bot) { Event = another, GameState = game.State }));
+            Assert.Null(BotService.FollowedMilestone(new BotAndOrEvent { Event = another, GameState = game.State }));
+        }
+
+        private static FakeMemoryClient Save(string registered = "", byte leafInBag = 0, byte fireInBag = 0, bool cleared = false)
+        {
+            FakeMemoryClient memory = new();
+            memory.Place(0x021D4158, BitConverter.GetBytes(FieldSystem));
+            memory.Place(FieldSystem + 0x0C, BitConverter.GetBytes(SaveData));
+            byte[] contacts = [1, registered.Contains("Gina") ? (byte)49 : (byte)0xFF, registered.Contains("Alan") ? (byte)50 : (byte)0xFF];
+            memory.Place(SaveData + 0xBAF0 + 0x60C, [.. contacts, .. Enumerable.Repeat((byte)0xFF, 72)]);
+            memory.Place(SaveData + 0x654, [85, 0, leafInBag, 0, 82, 0, fireInBag, 0]);
+            memory.Place(SaveData + 0x10EC, [(byte)(cleared ? 0x40 : 0)]);
+            return memory;
+        }
+
+        [Theory]
+        [InlineData(null, null, "Tick Leaf Stones, Fire Stones or both.")]
+        [InlineData(0, null, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(100, null, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(-1, null, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(null, 0, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(null, 100, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(null, -1, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(0, 1, "The amount of a ticked stone is 1 to 99.")]
+        [InlineData(1, 0, "The amount of a ticked stone is 1 to 99.")]
+        public async Task Start_RefusesTheAmounts(int? leaf, int? fire, string refusal)
+        {
+            FakeMemoryClient memory = Save("Gina Alan");
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => HgssPhoneStonesEvent.RefuseStartAsync(memory, "fake.nds", leaf, fire));
+
+            Assert.Equal(refusal, ex.Message);
+            Assert.Empty(memory.ChainReads);
+        }
+
+        [Theory]
+        [InlineData("", false, "Gina's number is not registered: she gives the Leaf Stones.")]
+        [InlineData("Alan", true, "Gina's number is not registered: she gives the Leaf Stones.")]
+        [InlineData("Gina", true, "Alan's number is not registered: he gives the Fire Stones.")]
+        [InlineData("Gina Alan", true, "Phone Stones runs before the Radio Tower is cleared: after it these trainers call for rematches instead.")]
+        public async Task Start_Refuses(string registered, bool cleared, string refusal)
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPhoneStonesEvent.RefuseStartAsync(Save(registered, cleared: cleared), "fake.nds", 1, 1));
+
+            Assert.Equal(refusal, ex.Message);
+        }
+
+        [Fact]
+        public async Task Start_AtTheTitleScreen_IsRefused()
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPhoneStonesEvent.RefuseStartAsync(new FakeMemoryClient(), "fake.nds", 1, null));
+
+            Assert.Equal("fake.nds: the phone contacts and the bag could not be read. Try again once the game is in the field.", ex.Message);
+        }
+
+        [Fact]
+        public Task Start_AMetKindNeedsNoGiver()
+            => HgssPhoneStonesEvent.RefuseStartAsync(Save("Gina", fireInBag: 1), "fake.nds", 3, 1);
+
+        [Fact]
+        public async Task Start_AStoneNotAskedForNeedsNoGiver()
+        {
+            FakeMemoryClient memory = Save("Gina");
+
+            await HgssPhoneStonesEvent.RefuseStartAsync(memory, "fake.nds", 3, null);
+
+            Assert.Single(memory.ChainReads, r => r.Blocks[0].Hops[1] == 0x654);
+        }
+
+        [Theory]
+        [InlineData(3, null, "Phone Stones: 3 Leaf", "3 Leaf Stones")]
+        [InlineData(null, 1, "Phone Stones: 1 Fire", "1 Fire Stone")]
+        [InlineData(3, 1, "Phone Stones: 3 Leaf, 1 Fire", "3 Leaf Stones and 1 Fire Stone")]
+        public async Task Start_NamesOnlyTheStonesAskedFor(int? leaf, int? fire, string name, string held)
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HgssPhoneStonesEvent.RefuseStartAsync(Save(leafInBag: 3, fireInBag: 1), "fake.nds", leaf, fire));
+
+            Assert.Equal($"The bag already holds {held}.", ex.Message);
+            Assert.Equal(name, HgssPhoneStonesEvent.HuntName(leaf, fire));
+        }
+
+        [Fact]
+        public async Task Start_ReadsNoGift()
+        {
+            const int gifts = 0xBAF0 + 0x4B8;
+            FakeMemoryClient memory = Save("Gina Alan");
+            memory.Place(SaveData + gifts + 4 * 49, [2, 0, 85, 0]);
+
+            await HgssPhoneStonesEvent.RefuseStartAsync(memory, "fake.nds", 1, 1);
+
+            Assert.DoesNotContain(memory.ChainReads.SelectMany(r => r.Blocks), b => b.Hops[1] < gifts + 4 * 75 && b.Hops[1] + b.Length > gifts);
         }
     }
 }

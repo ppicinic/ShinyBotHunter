@@ -66,7 +66,7 @@ namespace ShinyBotHunter.Tests
 
             var names = service.GetAvailableActions(0).Select(a => a.Name).ToList();
 
-            Assert.Equal(["Wild Encounter", "Chained Encounter", "HGSS Togepi Egg", "Static Encounter", "Plan"], names);
+            Assert.Equal(["Wild Encounter", "Chained Encounter", "HGSS Togepi Egg", "Static Encounter", "Phone Stones", "Plan"], names);
         }
 
         [Fact]
@@ -140,6 +140,19 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(nameof(GameCapabilities.HasHuntPlans), entry.Requires?.Capability);
             Assert.False(entry.OwnsEmulators);
+        }
+
+        [Fact]
+        public void PhoneStonesEntry_NeedsItsCapabilityAndOffersTheTwoAmounts()
+        {
+            EventRegistration entry = EventRegistry.Get("Phone Stones");
+
+            Assert.Equal(["LeafStones", "FireStones"], entry.Options.OptionalParameters!);
+            Assert.Null(entry.Options.RequiredParameters);
+            Assert.Empty(entry.Options.ConditionalParameters);
+            Assert.Equal(nameof(GameCapabilities.HasPhoneStones), entry.Requires?.Capability);
+            Assert.False(entry.OwnsEmulators);
+            Assert.DoesNotContain("Phone Stones", Plan.StepActions);
         }
 
         [Fact]

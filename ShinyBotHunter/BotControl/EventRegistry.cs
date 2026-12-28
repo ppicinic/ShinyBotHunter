@@ -91,6 +91,10 @@ namespace ShinyBotHunter.BotControl
                 new EventArgumentOptions() { Name = "Static Encounter", RequiredParameters = ["PhaseName", "StaticEncounter"] },
                 (nameof(GameCapabilities.HasStaticEncounter), c => c.HasStaticEncounter), OwnsEmulators: false,
                 HgssStaticEncounterEvent.StartStaticEncounterAsync),
+            new("Phone Stones",
+                new EventArgumentOptions() { Name = "Phone Stones", OptionalParameters = ["LeafStones", "FireStones"] },
+                (nameof(GameCapabilities.HasPhoneStones), c => c.HasPhoneStones), OwnsEmulators: false,
+                HgssPhoneStonesEvent.StartPhoneStonesAsync),
             // A saved plan by name; its choices are the game's saved plans, filled per listing by BotService.
             new("Plan",
                 new EventArgumentOptions() { Name = "Plan", RequiredParameters = ["HuntPlan"] },
