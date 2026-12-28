@@ -2,6 +2,7 @@ using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokemon;
 using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -13,10 +14,14 @@ namespace ShinyBotHunter.Games.Hgss
         private readonly Func<string, Task> notifyStop;
         private readonly ILogger<HgssNavigatorEvent> logger;
 
+        // Written when a route is planned, read by its later runs after a battle or Resume; one bot loop in sequence, no lock.
+        private Capability routeCapability = new();
+
         // Large next to a step (1, or 2 through a turn) so A* detours, finite so the tile stays usable as the only way.
         private const int StuckTilePenalty = 25;
 
         private const int MaxBlockedRetries = 3;
+        private const int MoveCut = 15;
 
         // A warp wait whose screen and map id have not changed for this long parks the bot.
         private static readonly TimeSpan WarpStale = TimeSpan.FromSeconds(15);
@@ -66,7 +71,8 @@ namespace ShinyBotHunter.Games.Hgss
                 var mapId = (int)await state.Bot.Overworld.GetMapIdAsync(cancellationToken);
                 var (x, y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
                 var facing = await state.Bot.Overworld.GetFacingAsync(cancellationToken);
-                var nodePath = await state.Bot.Profile.Pathfinding!.FindClosestPokemonCenter(mapId, x, y, new Capability(), (byte)facing);
+                routeCapability = await ReadCapabilityAsync(state.Bot, session, cancellationToken);
+                var nodePath = await state.Bot.Profile.Pathfinding!.FindClosestPokemonCenter(mapId, x, y, routeCapability, (byte)facing);
                 if (nodePath is null)
                 {
                     logger.LogWarning("[Navigator] No pokemon center found from map={MapId} ({X},{Y})", mapId, x, y);
@@ -111,10 +117,11 @@ namespace ShinyBotHunter.Games.Hgss
                 }
 
                 var facing = await state.Bot.Overworld.GetFacingAsync(cancellationToken);
+                routeCapability = await ReadCapabilityAsync(state.Bot, session, cancellationToken);
                 var nodePath = await state.Bot.Profile.Pathfinding!.FindNodePath(
                     mapId, x, y,
                     state.StartMapId, state.StartX, state.StartY,
-                    new Capability(), (byte)facing);
+                    routeCapability, (byte)facing);
                 if (nodePath is null)
                 {
                     logger.LogWarning("[Navigator] No path back to start from map={MapId} ({X},{Y}) -- completing in place", mapId, x, y);
@@ -139,6 +146,19 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 OrchestratorEvent.FinishReturn(state, "arrived back at start", logger);
             }
+        }
+
+        private async Task<Capability> ReadCapabilityAsync(IBot bot, HgssSession session, CancellationToken cancellationToken)
+        {
+            PokemonState? party = await poisonWatch.ReadValidatedPartyWithRetriesAsync(bot, cancellationToken);
+            bool knowsCut = party is not null && party.PartyPokemon.Any(p => p is { IsEgg: false } && p.Moves.Any(m => m.Id == MoveCut));
+            bool? hiveBadge = knowsCut ? await session.HasHiveBadgeAsync(cancellationToken) : null;
+            Capability capability = new() { CanCut = hiveBadge == true };
+            logger.LogInformation("[Navigator] Cut is {Available} (party move: {PartyMove}, Hive Badge: {HiveBadge})",
+                capability.CanCut ? "available" : "not available",
+                party is null ? "party not read" : knowsCut ? "yes" : "no",
+                hiveBadge switch { null => "not read", true => "yes", false => "no" });
+            return capability;
         }
 
         // A battle mid-segment leaves NavigationPathIndex on that segment, so its A* is recomputed on resume.
@@ -215,8 +235,7 @@ namespace ShinyBotHunter.Games.Hgss
             var (x, y) = await state.Bot.Overworld.GetPositionAsync(cancellationToken);
             var facing = await state.Bot.Overworld.GetFacingAsync(cancellationToken);
 
-            // A portal tile: the final M. command stops when the live map id becomes the destination's, since the
-            // coordinates reset on the new map and a coordinate target would hold the button forever.
+            // The final M. stops on the destination's map id: coordinates reset there, so a coordinate target would hold forever.
             bool toNodeIsPortal = state.NavigationPathIndex + 2 < path.Count
                 && path[state.NavigationPathIndex + 2].Node.MapId != toNode.MapId;
             int? destBotMapId = toNodeIsPortal
@@ -243,7 +262,7 @@ namespace ShinyBotHunter.Games.Hgss
 
             logger.LogInformation("[Navigator] Segment {Index}: map={MapId} ({X},{Y}) -> ({DestX},{DestY}) portal={Portal} overshoot={Overshoot}",
                 state.NavigationPathIndex, mapId, x, y, destX, destY, toNodeIsPortal, overshoot);
-            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, new Capability(), (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
+            string? macro = state.Bot.Profile.Pathfinding!.Pathfind(mapId, x, y, destX, destY, routeCapability, (byte)facing, destBotMapId, overshoot, PenaltiesForMap(state, mapId));
             logger.LogInformation("[Navigator] Macro: {Macro}", macro ?? "null");
 
             return (macro, mapId, toNodeIsPortal ? path[state.NavigationPathIndex + 2].Node : null);
