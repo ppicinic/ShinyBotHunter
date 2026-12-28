@@ -3,6 +3,7 @@ using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Dashboard;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Controllers
@@ -53,6 +54,10 @@ namespace ShinyBotHunter.Controllers
         {
             return Ok(await botService.ReloadPartyAsync(pos));
         }
+
+        [HttpGet("bot/phoneStonesEstimate/{pos}")]
+        public async Task<ActionResult<PhoneStonesEstimate>> GetPhoneStonesEstimate(int pos, int leaf = 0, int fire = 0)
+            => Ok(await botService.EstimatePhoneStonesAsync(pos, leaf, fire));
 
         [HttpGet("bot/resync/{pos}")]
         public async Task<ActionResult<ResyncDraft>> GetResync(int pos) => Ok(await botService.ResyncAsync(pos));
