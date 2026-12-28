@@ -21,10 +21,7 @@ namespace ShinyBotHunter.Discord
         {
             var pokemon = persistPokemonData.PokemonData;
 
-            bool isFemale = pokemon.FormCode.EndsWith(";f");
-            string formCode = pokemon.FormCode.Split(";f")[0];
-            string spriteFolder = pokemon.IsShiny ? (isFemale ? "Female_Shiny" : "Shiny") : (isFemale ? "Female_Default" : "Default");
-            string spritePath = $"{appSettings.SpriteBaseDirectory}{spriteFolder}/{formCode}.png";
+            string spritePath = SpritePath(appSettings.SpriteBaseDirectory, pokemon);
             string attachment = $"attachment://{Path.GetFileName(spritePath)}";
             logger.LogInformation("{Attachment}", attachment);
 
@@ -57,6 +54,14 @@ namespace ShinyBotHunter.Discord
 
         internal static string Title(PersistPokemonData found) =>
             $":sparkles: Shiny {found.PokemonData.Name} found on {found.GameFileName}! :sparkles:";
+
+        internal static string SpritePath(string spriteDirectory, PokemonData pokemon)
+        {
+            bool isFemale = pokemon.FormCode.EndsWith(";f");
+            string formCode = pokemon.FormCode.Split(";f")[0];
+            string spriteFolder = pokemon.IsShiny ? (isFemale ? "Female_Shiny" : "Shiny") : (isFemale ? "Female_Default" : "Default");
+            return Path.Combine(spriteDirectory, spriteFolder, $"{formCode}.png");
+        }
 
         private static string PadIv(byte iv) => iv < 10 ? $"0{iv}" : $"{iv}";
     }
