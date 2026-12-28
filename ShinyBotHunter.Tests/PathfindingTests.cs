@@ -359,17 +359,58 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("3(474,294) 0 -> 3(466,289) 15", sameMap);
         }
 
+        [Theory]
+        [InlineData(36, 463, 321, 462, 318, Direction.Up, "M.Left.462.35497716", 462, 320, Direction.Up)]
+        [InlineData(117, 16, 65, 16, 60, Direction.Up, "M.Up.63.35497724", 16, 62, Direction.Up)]
+        [InlineData(39, 378, 261, 366, 268, Direction.Down, "M.Right.380.35497716;M.Down.264.35497724", 380, 265, Direction.Down)]
+        [InlineData(39, 366, 268, 378, 261, Direction.Up, "M.Up.267.35497724;M.Right.380.35497716;M.Up.266.35497724", 380, 265, Direction.Up)]
+        public void RealMapWalkEndsBeforeTheCutTree(int mapId, int startX, int startY, int destX, int destY, Direction facing, string macro, int treeX, int treeY, Direction treeDirection)
+        {
+            var plan = RealHgss().PlanWalk(mapId, startX, startY, destX, destY, new Capability { CanCut = true }, (byte)facing);
+
+            Assert.Equal((macro, (treeX, treeY, treeDirection)), plan);
+        }
+
         [Fact]
-        public void RealMapCutTreesOnRoute32AndInIlexForest()
+        public void RealMapStartBesideTheCutTreeGivesNoWalk()
         {
             PathfindingService s = RealHgss();
             var cut = new Capability { CanCut = true };
 
-            string? route32 = s.Pathfind(36, 463, 321, 462, 318, cut, (byte)Direction.Up);
-            string? ilexForest = s.Pathfind(117, 16, 63, 16, 60, cut, (byte)Direction.Down);
+            var ilexForest = s.PlanWalk(117, 16, 63, 16, 60, cut, (byte)Direction.Down);
+            var route35 = s.PlanWalk(39, 380, 264, 380, 267, cut, (byte)Direction.Down);
 
-            Assert.Equal("M.Left.462.35497716;T.Up;W.5;T.A;W.100;T.A;W.65;T.A;W.5;M.Left.462.35497716;M.Up.318.35497724", route32);
-            Assert.Equal("T.Up;W.5;T.A;W.100;T.A;W.65;T.A;W.5;M.Up.60.35497724", ilexForest);
+            Assert.Equal((null, (16, 62, Direction.Up)), ilexForest);
+            Assert.Equal((null, (380, 265, Direction.Down)), route35);
+        }
+
+        [Fact]
+        public void RealMapWalkGoesThroughTheClearedTree()
+        {
+            PathfindingService s = RealHgss();
+            var cut = new Capability { CanCut = true };
+
+            var cleared = s.PlanWalk(39, 380, 264, 366, 268, cut, (byte)Direction.Down, clearedTree: (380, 265));
+            var otherTile = s.PlanWalk(39, 380, 264, 366, 268, cut, (byte)Direction.Down, clearedTree: (462, 320));
+
+            Assert.Equal(("M.Down.267.35497724;M.Left.366.35497716;M.Down.268.35497724", null), cleared);
+            Assert.Equal((null, (380, 265, Direction.Down)), otherTile);
+        }
+
+        [Fact]
+        public void RealMapWarpAndOvershootAreNotAppliedBeforeTheCutTree()
+        {
+            var plan = RealHgss().PlanWalk(36, 463, 321, 462, 318, new Capability { CanCut = true }, (byte)Direction.Up, destBotMapId: 113, overshootFinalStep: true);
+
+            Assert.Equal(("M.Left.462.35497716", (462, 320, Direction.Up)), plan);
+        }
+
+        [Fact]
+        public void RealMapWalkWithoutATreeIsTheSameWithCut()
+        {
+            var plan = RealHgss().PlanWalk(36, 474, 294, 466, 289, new Capability { CanCut = true }, (byte)Direction.Down);
+
+            Assert.Equal(("M.Left.466.35497716;M.Up.289.35497724", null), plan);
         }
 
         [Fact]

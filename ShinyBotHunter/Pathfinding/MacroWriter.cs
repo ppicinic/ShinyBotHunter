@@ -47,7 +47,7 @@ namespace ShinyBotHunter.Pathfinding
             direction = enumerator.Current.Direction;
             moveAction = enumerator.Current.ActionNeeded;
             bool first = true;
-            void AppendFieldMove(string keys, bool resetStart = true)
+            void AppendFieldMove(string keys)
             {
                 if (first)
                 {
@@ -62,11 +62,8 @@ namespace ShinyBotHunter.Pathfinding
                     string directionAddr = direction == Direction.Up || direction == Direction.Down ? YAddr : XAddr;
                     int val = direction == Direction.Up || direction == Direction.Down ? curY : curX;
                     sb.Append(FormatMove(direction.ToString(), val, directionAddr, null) + ";");
-                    if (resetStart)
-                    {
-                        startX = curX;
-                        startY = curY;
-                    }
+                    startX = curX;
+                    startY = curY;
                 }
                 if (enumerator.Current.Direction != direction)
                 {
@@ -120,10 +117,6 @@ namespace ShinyBotHunter.Pathfinding
                 if (enumerator.Current.ActionNeeded == MoveAction.RockSmash)
                 {
                     AppendFieldMove("W.5;T.A;W.100;T.A;W.70;T.A;W.350;T.A;W.210;T.A;W.5");
-                }
-                if (enumerator.Current.ActionNeeded == MoveAction.Cut)
-                {
-                    AppendFieldMove("W.5;T.A;W.100;T.A;W.65;T.A;W.5", resetStart: false);
                 }
                 if(enumerator.Current.ActionNeeded == MoveAction.Surf && (moveAction != MoveAction.Surf && moveAction != MoveAction.Waterfall && moveAction != MoveAction.Whirlpool))
                 {
