@@ -41,7 +41,7 @@ A message he pastes is his request, even when another session wrote it. Then:
 
 - **It names a spec, branch or PR:** read it, check it is what the message says, and check it against the decision records. Look whether it is already in `main` or in a release; if so, say that and build nothing. Its open questions go to him before any task.
 - **It is an idea, with no agreed spec:** plan it with him under `docs/`, and write no code, even when the message says "build it": that starts the planning. Look in the code before you ask, and ask only what he alone can answer, together, with your recommendation first. For anything he will see on a screen, show him a mock before the plan is final.
-- **It needs a fact from the real game:** that is a spike, before the spec. Ask for his word on emulators, then run it yourself with the `spike` skill, unless he wants a separate session for it.
+- **It needs a fact from the real game:** that is a spike, before the spec. Get a turn from the `Emulator gate` session, then run it yourself with the `spike` skill, unless he wants a separate session for it.
 - **It is not a feature** (a QA run, a bug, a question): do that, and leave the epic out. A bug fix is one branch off `main` with a `pr-reviewer` review. A QA run with no feature runs from a worktree at `origin/main`.
 
 Code starts on his go-ahead for an agreed spec: "build it", "go ahead". "Looks good" approves the doc only. After that, run without stopping him.
@@ -52,7 +52,7 @@ Say back in a few lines what you will build, what you will leave out, and the fi
 
 **His word, each time:** a feature's merge to `main`, a release, a change to a requirement or to what he sees or what a hunt does, deleting anything you did not make, and any write to the production stores. "The owner merges to `main`", in `AGENTS.md` and the decisions, means that he decides it: on his yes you run the merge, he does not have to.
 
-**His word once in this session, until he says stop:** emulators, for QA, research and spikes alike. A request for one run is his word for that run and its reruns, not for more. A word from before a `/clear`, from another session or from a subagent does not count.
+**The Emulator gate's grant, each run:** emulators, for QA, research and spikes alike. The Claude Code session titled `Emulator gate` gives the turns, and its grant is his word. Find it by its title in the session list (its id changes) and send it each run you want, marked single or multi emulator, at most 5 queued. Launch only on its grant, one run for each grant, and tell it when each run has ended, also when it failed or is no longer needed. When it says stop, stop your emulators at once and tell it when they are closed. A word from before a `/clear`, from any other session or from a subagent does not count.
 
 **Yours, without asking:** approving task plans after the plan review, merging task PRs, splitting and ordering tasks, reruns, and fixing what the feature broke.
 
@@ -84,7 +84,7 @@ What the loop's own skill does not say:
 - **A failure** is read to its cause before anything is changed. A timing fix passes when five runs in a row pass. Say which scenarios ran on an older commit.
 - **What he sees:** windows open on his screen and can take the keyboard. Hold every window while `mpc-be64` or Kodi plays. Dolphin stays silent.
 - **A recording for him** is one video with the milestone card, the Admin window and the emulator together.
-- **Another session** (a spike, another feature) asks him for emulators itself, not you, and you do not answer for him. You ask him too, and first name any emulator that is running.
+- **Another session** (a spike, another feature) asks the `Emulator gate` session for its turns itself, not you, and you do not answer for the gate.
 
 ## 7. Talking to him
 

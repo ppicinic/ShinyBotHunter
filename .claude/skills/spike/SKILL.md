@@ -11,9 +11,9 @@ Read `AGENTS.md` and `docs/AGENTS.md` first. Rules 16 and 17 decide what a spike
 
 ## Before an emulator starts
 
-- The owner's word to use emulators counts only when he gave it in this session. Being told to do a spike that needs the game is that word, for that spike.
+- Every launch needs a grant from the Claude Code session titled `Emulator gate`. Its grant is the owner's word; being told to do a spike is not. Find it by its title in the session list (its id changes) and send it each run you want, marked single or multi emulator, at most 5 queued. Launch only on its grant, one run for each grant, and tell it when each run has ended, also when it failed or is no longer needed.
 - No film is playing: no `mpc-be64` process, and Kodi is not playing. If one is, start nothing that opens a window; say what is waiting.
-- Without that word, ask him, never another session. Look first for a running EmuHawk, Dolphin or `qa.ps1`: if one runs, tell him which and ask before you launch beside it.
+- When the gate says stop, close your emulators at once and tell it when they are closed. Ask no other session for a turn, and do not ask the owner in its place.
 - One EmuHawk at a time unless the spike is about several.
 - Sound stays off.
 

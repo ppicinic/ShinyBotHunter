@@ -13,7 +13,7 @@ QA runs once, on the feature branch tip, after every task has merged (`docs/deci
 
 ## Before a run
 
-- The owner's word for `run` counts only when he gave it in this session. A word from an earlier session, or passed on by another agent, does not.
+- Every `run` needs a grant from the Claude Code session titled `Emulator gate`. Its grant is the owner's word for that run; a word from an earlier session, or passed on by any other agent, is not. Find it by its title in the session list (its id changes) and send it each run you want, marked single or multi emulator (multi when a scenario is in `$SeveralEmulators`), at most 5 queued. Start one run for each grant, and tell it when the run has ended, also when it failed or is no longer needed.
 - Which scenarios wait for a League match is `$SeveralEmulators` in `Scripts/qa.ps1`, and `run` does the wait. Add no other check.
 - Do not pull or edit the checkout while a run is going: the run builds the backend from it.
 - Use the QA copies only: the QA games and `../shinybothunterqasaves/`, never the owner's own ROMs or saves. The stores are local. 192.168.1.4 is production and is never contacted.
@@ -22,7 +22,7 @@ QA runs once, on the feature branch tip, after every task has merged (`docs/deci
 ## During a run
 
 - Never stop, close or click an emulator, backend or window you did not start. Name it to the owner instead.
-- When the owner says stop, stop the run you started by its task id, then `qa.ps1 clean`. Start nothing again until he says so.
+- When the owner or the `Emulator gate` session says stop, stop the run you started by its task id, then `qa.ps1 clean`. Tell the gate when everything is closed, and start nothing again until it grants a run.
 
 ## Reading a run
 
