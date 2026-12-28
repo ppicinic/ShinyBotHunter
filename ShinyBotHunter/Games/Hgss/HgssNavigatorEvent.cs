@@ -195,7 +195,7 @@ namespace ShinyBotHunter.Games.Hgss
                 switch (outcome)
                 {
                     case SegmentOutcome.Completed when tree is { } ahead:
-                        var (_, stop) = await HgssFieldMove.CutAsync(state.Bot, session, (ahead.X, ahead.Y), ahead.Direction,
+                        var (gone, stop) = await HgssFieldMove.CutAsync(state.Bot, session, (ahead.X, ahead.Y), ahead.Direction,
                             HgssFieldScript.ScriptPressConfirm, HgssFieldMove.Stale, logger, cancellationToken);
                         if (stop is not null)
                         {
@@ -204,7 +204,19 @@ namespace ShinyBotHunter.Games.Hgss
                             state.SwapState(EventState.Waiting);
                             return SegmentOutcome.Blocked;
                         }
-                        clearedTree = (ahead.X, ahead.Y);
+                        if (gone)
+                        {
+                            clearedTree = (ahead.X, ahead.Y);
+                            break;
+                        }
+                        SegmentOutcome left = await segment.WaitForSegmentEndAsync(state, session, partyAtStart, cancellationToken);
+                        if (left == SegmentOutcome.Battle)
+                            return SegmentOutcome.Battle;
+                        if (left == SegmentOutcome.Trainer)
+                        {
+                            await StopForTrainerAsync(state, cancellationToken);
+                            return SegmentOutcome.Trainer;
+                        }
                         break;
                     case SegmentOutcome.Battle:
                         state.NavigationPathIndex += advance;
