@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import * as path from 'path'
-import { backendEntries, backendLines, dashboardState, resumeOwnEmuHawk, runDir, shotAll, step, suspendOwnEmuHawk } from './driver'
+import { backendEntries, backendLines, dashboardState, resumeOwnEmuHawk, runDir, settle, shotAll, step, suspendOwnEmuHawk } from './driver'
 import {
   assertLocalStores, cancelEventAndBot, cardWindow, launchHgss, putMilestone, RUN_FROM, seen, shutdown, stageCopy, startFrame, startWild, subscribe,
   teardown, WILD, writeRepel, type Frame
 } from './milestones'
-import { MINUTE } from './static'
+import { MINUTE, readTile } from './static'
 
 const HANDLE = 'HG-Frozen'
 const NAME = 'QA Frozen'
@@ -28,6 +28,7 @@ test('hgss-start-frozen: a Start on a frozen emulator is refused after 10 s, and
 
     await startWild(card, { phase: NAME, mode: 'Run', xRange: 1, yRange: 0 })
     await seen(RUN_FROM, 1, MINUTE)
+    await settle(5_000, 'the healthy hunt on the video')
     await shotAll('01-healthy', pages)
     await card.getByRole('button', { name: 'Cancel', exact: true }).click()
     await card.getByRole('button', { name: 'Yes', exact: true }).click()
@@ -57,7 +58,9 @@ test('hgss-start-frozen: a Start on a frozen emulator is refused after 10 s, and
 
     resumeOwnEmuHawk()
     await run.click()
-    await seen(RUN_FROM, seeks + 1, MINUTE)
+    const from = RUN_FROM.exec((await seen(RUN_FROM, seeks + 1, MINUTE)).line)!
+    await expect.poll(async () => (await readTile()).x, { message: 'the player does not move after the thaw', timeout: 10_000 }).not.toBe(Number(from[1]))
+    await settle(5_000, 'the thawed hunt on the video')
     await shotAll('03-thawed', pages)
 
     await cancelEventAndBot(card)
