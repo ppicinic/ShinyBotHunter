@@ -261,7 +261,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 
 - **It finishes.** Every row of the milestone has its amount in this game file, and any Target Level is reached. The bot walks home and the hunt completes. With NoTarget, reaching the Target Level is enough. A plan's step that finishes is skipped until the next Run; when the whole plan ends is its **Plan ends** setting, see [When the plan ends](#when-the-plan-ends).
 - **It finishes where it stands.** It could not find a way home, or a way to a Pokémon Center.
-- **It waits for you.** It found a Pokémon you are hunting for (see above). Or the Pokémon fighting fainted: take over in the emulator, then press **Resume**. Or the game stopped changing for too long while the bot waited for it. Or your character is off the run line, or off the tile it turns on. Or the field stayed locked for 15 s with no battle. Or it found no way to the milestone's anchor. Or, with Headbutt, the tree gave no Pokémon, there was no headbutt tree in front of you, or the bot could not get you back to the tile you started on. Or, with Pickup, a Pokémon still held an item after a trip, or a step of the trip took too long (see [If it stops early](#if-it-stops-early)).
+- **It waits for you.** It found a Pokémon you are hunting for (see above). Or a trainer challenged your character. Or the Pokémon fighting fainted: take over in the emulator, then press **Resume**. Or the game stopped changing for too long while the bot waited for it. Or your character is off the run line, or off the tile it turns on. Or the field stayed locked for 15 s with no battle. Or it found no way to the milestone's anchor. Or, with Headbutt, the tree gave no Pokémon, there was no headbutt tree in front of you, or the bot could not get you back to the tile you started on. Or, with Pickup, a Pokémon still held an item after a trip, or a step of the trip took too long (see [If it stops early](#if-it-stops-early)).
 - **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes.
 
 ## If it stops early
@@ -385,6 +385,10 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **You see** the bot waiting, and the backend's window shows `[Spin] The player moved while turning. At (<x>, <y>), started on (<x>, <y>).`
 **It means** before a round of turning, your character was not on the tile the hunt started on.
 **Do** put your character back on the start tile, and press **Resume**.
+
+**You see** the bot waiting, and the backend's window shows `[Battle] stopped: A trainer battle started on <map>.` followed by what the game showed. The same sentence goes to [Discord](../05-discord.md), once.
+**It means** a trainer challenged your character on a Run or Spin hunt on HeartGold or SoulSilver. The bot pressed nothing and does not fight trainers. `<map>` is the game's name for the map, for example `R30`.
+**Do** press through the speech and win the battle yourself. Once your character stands in the field, press **Resume**: the hunt carries on.
 
 **You see** the bot waiting, and the backend's window shows `[Spin] Something other than a wild battle started. `, with `Waited for a battle within 15 s of the field leaving free; the game state stayed <state>` in that line's `Exception` field, after the exception type, or the same starting with `[Run]`.
 **It means** something stopped your character walking, such as a message or a script, and no battle started within 15 s. On Ruby and Sapphire a locked field (a message, a script, a trainer) is handed to the battle after 4 s instead, and a lock that is not a trainer stops with `[RsBattle] stopped: Something other than a wild battle started.` about 15 s after it began; see [Ruby and Sapphire wild encounters](08-rs-wild-encounter.md#the-bot-stops-and-waits).
