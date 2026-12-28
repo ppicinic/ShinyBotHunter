@@ -1274,6 +1274,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private const int Route35 = 39;
+        private const string TurnDown = "H.Down.4";
         private const string HeldA = "H.A.4";
         private static readonly (int X, int Y) CutTree = (380, 265);
 
@@ -1341,6 +1342,7 @@ namespace ShinyBotHunter.Tests
             public bool Stuck { get; init; }
             public bool Refused { get; init; }
             public GameSnapshot? AfterFirstWalk { get; init; }
+            public GameSnapshot[]? AfterFirstA { get; init; }
             public (int Map, int X, int Y)? WarpsTo { get; init; }
 
             public string[] Lines(string containing) => Log.Entries.Select(e => e.Message).Where(m => m.Contains(containing)).ToArray();
@@ -1370,6 +1372,12 @@ namespace ShinyBotHunter.Tests
                 Presses.Add(macro);
                 switch (macro)
                 {
+                    case TurnDown:
+                        Memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)Direction.Down]);
+                        break;
+                    case HeldA when AfterFirstA is not null && Presses.Count(p => p == HeldA) == 1:
+                        screen = new(AfterFirstA);
+                        break;
                     case HeldA:
                         screen = new(Script(Printing, Table.CutScript, 0), Script(MenuChoice, Table.CutScript));
                         break;
@@ -1493,6 +1501,47 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([walk.Plan(378, 261, 366, 268), HeldA, Yes, B, walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
             Assert.Single(walk.Lines("Cut is"));
             Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task BattleOnTheTurnToTheTreeIsTheWalksBattleThenTheTreeIsCut()
+        {
+            CutWalk walk = new(380, 264)
+            {
+                AfterFirstA = [ChildTask(EncounterTask), new(GameScreen.Transitioning, null, null, null, null), new(GameScreen.BattleStarting, null, null, null, null)],
+            };
+            walk.Memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)Direction.Right]);
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([TurnDown, HeldA], walk.Presses);
+            Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], state.State);
+            Assert.NotNull(state.NavigationPath);
+            Assert.Equal(0, state.NavigationPathIndex);
+
+            state.State.Pop();
+            walk.FieldIsFree();
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([TurnDown, HeldA, HeldA, Yes, B, walk.Plan(380, 264, 366, 268, cleared: true)], walk.Presses);
+            Assert.Single(walk.Lines("Cut is"));
+            Assert.Equal(EventState.DecideOverworldAction, state.State.Peek());
+        }
+
+        [Fact]
+        public async Task TrainersChallengeAtTheTreeIsATrainerStop()
+        {
+            CutWalk walk = new(380, 264) { AfterFirstA = [ChallengeQuiet, ChallengeArrow] };
+            GameState state = walk.Returning(Route35, 366, 268);
+
+            await walk.Navigator.ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([HeldA], walk.Presses);
+            Assert.Equal([EventState.Waiting, EventState.ReturnToStart], state.State);
+            Assert.True(state.StoppedForTrainer);
+            Assert.Null(state.NavigationPath);
+            Assert.Equal(["A trainer battle started on R35."], walk.Notified);
         }
 
         [Fact]
