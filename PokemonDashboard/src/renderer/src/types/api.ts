@@ -515,6 +515,20 @@ export interface PartySlotInfo {
   isShiny: boolean
 }
 
+export interface PhoneStonesFirst {
+  giver: string
+  stone: string
+  stones: number
+  then: string
+  hours: number
+}
+
+export interface PhoneStonesEstimate {
+  hours: number
+  first: PhoneStonesFirst | null
+  notRegistered: string[]
+}
+
 // Matches C# EmulatorState record in ViewRecords.cs
 export interface EmulatorState {
   name: string

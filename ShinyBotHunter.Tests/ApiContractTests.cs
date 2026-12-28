@@ -6,6 +6,7 @@ using ShinyBotHunter.BotEvents.Plans;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Persistence.MongoDb;
@@ -56,6 +57,8 @@ namespace ShinyBotHunter.Tests
             ["GameFilter"] = typeof(GameFilter),
             ["NewEventLegArguments"] = typeof(NewEventLegArguments),
             ["PartySlotInfo"] = typeof(PartySlotInfo),
+            ["PhoneStonesEstimate"] = typeof(PhoneStonesEstimate),
+            ["PhoneStonesFirst"] = typeof(PhoneStonesFirst),
             ["EmulatorState"] = typeof(EmulatorState),
             ["PlanStep"] = typeof(PlanStep),
             ["Plan"] = typeof(Plan),

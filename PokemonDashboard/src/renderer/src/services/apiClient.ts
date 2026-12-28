@@ -79,6 +79,11 @@ export function getParty(apiUrl: string, pos: number): Promise<Response> {
   return request('GET', `${apiUrl}/api/bot/getParty/${pos}`)
 }
 
+export function getPhoneStonesEstimate(apiUrl: string, pos: number, leaf: string, fire: string): Promise<Response> {
+  const query = [leaf && `leaf=${leaf}`, fire && `fire=${fire}`].filter(Boolean).join('&')
+  return request('GET', `${apiUrl}/api/bot/phoneStonesEstimate/${pos}?${query}`)
+}
+
 export function startBotAction(apiUrl: string, pos: number, body: Record<string, unknown>): Promise<Response> {
   return request('POST', `${apiUrl}/api/bot/startAction/${pos}`, body)
 }
