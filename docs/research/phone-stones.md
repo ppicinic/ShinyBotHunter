@@ -127,6 +127,15 @@ Run on the fourth launch. Gina's number was written into Alan's slot of the regi
 - **Her number from the game**, on a fifth launch (same config as the fourth). Gina is beaten on this save but was never registered; talking to her gives "Want to give me your number?" with Yes preselected. A through it: the registered list went from `00 01 02 04 06 07 32` to `00 01 02 04 06 07 32 31`, field free in 6.7 s. Back at the Goldenrod anchor, 18 forced tries gave 6 rings: Lyra four times, Alan once, Gina once (script 252). The copy was then saved in-game there with the bot's save touch (save counter 48 to 49): `saves/hg-gina-alan-goldenrod.SaveRAM`, both numbers registered by the game, player at Goldenrod (358, 382).
 - Every trainer on Routes 34 and 35 is beaten on this save but Bird Keeper Bryan at Route 35 (367, 313), who stands behind a wall from this path.
 
+## The Cut tree, read from memory
+
+Sixth launch, for the [Cut spec](../specs/navigator-cut.md). The live map objects are `MapObjectManager` at `[FS + 0x3C]`: capacity at `+0x04` (64), the array's pointer at `+0x124`, entries of `0x12C` bytes (`LocalMapObject`: flags at `+0x00` with bit 0 active, event flag at `+0x1C`, script at `+0x20`, tile at `+0x64` and `+0x6C`). Layout from the decompilation, values **seen**:
+
+- Standing at Route 35 (380, 264): 15 active objects, one of them on (380, 265) with script 10000 (`std_field_cut`), sprite 86 and event flag 16 (a per-map temporary flag).
+- After the cut (A, Yes, A; field free 7.3 s after the first A): 14 active objects, none on (380, 265).
+- After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp.
+- The Radio Tower flag (`FLAG_BEAT_RADIO_TOWER_ROCKETS`, 0xC6, in the flag array at save data `+0x10D4`) reads 0 on this save.
+
 ## Anchors
 
 A giver calls on any map that takes calls except their own. Route 34, 35 and 36, Goldenrod, Azalea, National Park and Ilex Forest all take calls (decompilation); Route 35 and Goldenrod **seen**.
@@ -151,6 +160,8 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 - 2026-12-27: the target count of a stone is the amount in the bag, read from the Items pocket, not the number collected by this run.
 - 2026-12-27: the numbers are registered by the player before the hunt starts; the hunt registers nobody. Only the giver of a wanted stone has to be registered (Gina for Leaf, Alan for Fire).
 - 2026-12-27: no speed-up for this hunt; hunts act as a human would. About 15 hours per stone is accepted, and no launch setting changes.
+- 2026-12-27: Cut is built into the navigator first, Cut only, for every HGSS walk; the pathfinder always treats the tree as a tree and the bot reads at the tile whether it stands.
+- 2026-12-27: the hunt is refused on a save past the Radio Tower.
 - 2026-12-27: no SoulSilver spike, and no spike of the trainer stop or the wild flee on these walks.
 
 ## Files in the run folder
@@ -170,6 +181,7 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 | `maps.py`, `walk.py`, `thru.py`, `gcycle.py`, `launch-beside.ps1` | the fourth launch: the bot's map tiles printed, a grass-last walk over them, A through a field script, calls at the Goldenrod anchor until the stone call, a launch beside another EmuHawk |
 | `sim.py` | the simulation behind the table |
 | `togina.py` | the fifth launch: from the save's start to Gina in one run |
+| `objs.py` | the sixth launch: the live map objects, before and after the cut |
 | `saves/hg-owner-postgym2.SaveRAM` | the pristine copy of the owner's save |
 | `saves/hg-gina-alan-goldenrod.SaveRAM` | that copy with Gina registered by the game, saved at the Goldenrod anchor (SHA-1 `2706a7c4…`) |
 | `shots/` | screenshots: the ringing start menu (`ring2`), the call (`call1`, `call2`), the contact list (`call3`), Alan (`a2`), the stone (`a3`) |
