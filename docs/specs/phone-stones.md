@@ -1,0 +1,128 @@
+# Spec: Phone Stones (HeartGold): Leaf and Fire Stones from Gina's and Alan's calls
+
+Status: Draft for owner review, 2026-12-27. Nothing here is implemented.
+Last updated: 2026-12-27
+Owner: Phil
+Related: [research: the spike](../research/phone-stones.md) (the source for every address, press, timing and rate here), [HGSS state reader spec](hgss-state-reader.md) (the field, script and text-printer reads this reuses), [pickup mode spec](pickup-mode.md) (the start-menu visit this follows), [Cut on navigator walks](navigator-cut.md) (draft; this hunt needs it first), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md)
+
+## Summary
+
+A new HGSS action, **Phone Stones**, on HeartGold and SoulSilver. The operator says how many Leaf Stones and how many Fire Stones should be in the bag. The bot walks to an anchor, stands there and waits for the phone to ring. When Gina or Alan calls it answers and plays the call, and only then reads whether a stone is waiting. If one is, it walks to that trainer, talks to them, takes the stone, walks back to the anchor and waits again. When the bag holds both amounts it pings Discord and stops.
+
+The game tries for a call once per 10 minutes of its clock and a try gives a stone 1.1 % of the time, so one stone takes about 15 hours with one giver registered. The hunt runs at normal speed. The launch form shows a rough estimate in hours, and says whether it is quicker to collect with one giver first or with both.
+
+The spike ran the whole cycle on the game for both trainers: ring, answer, walk, talk, stone in the bag, walk back.
+
+## Goals
+
+- G1: the bag ends with the asked amount of each stone, counted in the bag, not as stones collected by this run.
+- G2: every press is confirmed by the value it changes (the spike's tables); nothing is timed.
+- G3: the walks obey the rules of the training walks: wild battles are fled, a trainer battle pauses the hunt with a Discord ping and Resume carries on, a shiny met on the way is alerted and kept as on any hunt.
+- G4: the bot acts before it knows. Whether a stone is waiting is read only after the giver's call has played on screen, and the bag is counted only after the handover has shown the stone going in.
+- G5: the operator sees a rough number of hours before starting, and which order of registering is quicker.
+
+## Non-goals
+
+- Registering a number. The operator has Gina's and Alan's numbers before the hunt; the hunt refuses a stone whose giver is not registered.
+- Speeding the clock. Hunts act as a human would; no launch setting changes.
+- Saves past the Radio Tower story event (Team Rocket's takeover in Goldenrod, after the seventh badge). From then on these trainers also call to ask for rematches, which lowers the stone rate (decompilation only). Start refuses such a save (FR-2).
+- A full Items pocket. It has 165 slots; a stone handed over with no slot free is lost (decompilation only). The guide says to keep a slot free.
+- Finding a stone that was already waiting when the hunt starts. It is found on that giver's next answered call (Gina's is then her reminder call).
+- Other gift callers (Wade's berries, and the rest). Only items 85 and 82 from contacts 49 and 50.
+- A step of a hunt plan. Not added to the plan's step actions.
+- Calling anyone. A stone only comes from a call the game makes.
+
+## Requirements
+
+| ID | Requirement | Priority | Acceptance |
+|---|---|---|---|
+| FR-1 | `EventRegistry` gains **Phone Stones**: required `PhaseName`, `LeafStones`, `FireStones` (new `int?` fields on `NewEventArguments`, 0 to 99, at least one above 0). It needs a new capability `HasPhoneStones`, true on HGSS (both versions). The start method is `HgssPhoneStonesEvent.StartPhoneStonesAsync` in `Games/Hgss/`. | Must | `EventRegistryTests`: an idle HGSS bot lists it; a bot of another flavor does not. |
+| FR-2 | Start validates from RAM, as the Pickup start validates the party: the registered contacts and the two stones' counts in the Items pocket (save data `+0x654`, 165 slots of item and count). It refuses with one sentence each: a stone asked for whose giver is not registered ("Gina's number is not registered: she gives the Leaf Stones."; the same for Alan and Fire); both amounts already in the bag; a save past the Radio Tower ("Phone Stones runs before the Radio Tower is cleared: after it these trainers call for rematches instead.", flag 0xC6 of the flag array at save data `+0x10D4`, read 0 on the spike's save). The gift entries are not read at start. The phase is used only for wild battles met on a walk (FR-8). | Must | Unit tests on the refusals over `FakeMemoryClient`. |
+| FR-3 | The anchor: Route 35 (378, 261) when Fire Stones are still wanted, else Goldenrod (358, 382). The hunt walks there first, from wherever the player stands, and returns there after every trip. | Must | Unit test on the choice; QA walks to each. |
+| FR-4 | Waiting: at the anchor with the field free, read the ring manager once a second (`[FS + 0x114]`: flags `+0x00`, caller `+0x02`). A ring from a giver whose stone is still wanted is answered (FR-5). Any other ring is left alone; it ends by itself after 30 s. The wait has no stale-timeout: it ends in a ring, cancellation or an unreadable chain, which is a stop naming what was read. | Must | Unit tests: a Gina ring with Leaf wanted is answered; a Lyra ring, or an Alan ring with no Fire wanted, is not. |
+| FR-5 | Answering, each press at its gate and confirmed by the value in the research doc's table: X (the start-menu task appears); touch POKéGEAR `S.40.160` (the Pokégear app appears and the ring manager reads idle); A at each printer arrow (the printer's character changes or the printer goes); A at call state 2 (state 3); touch the close icon `S.232.180` at phone app state 1 (the state leaves 1); B with the start menu back (field free). A single press is sent again only while its value proves it was dropped. Each wait is a stale-timeout that stops the hunt naming the step and what it saw. | Must | Unit tests over scripted reads: a four-box and a six-box call; a dropped A is sent once more; a stuck step stops. QA: `hgss-phone-stones-call`. |
+| FR-6 | After the call has played and the field is free, and at no other time, read the caller's gift entry (Pokégear block `+0x4B8 + 4 × id`). Bit 1 set with item 85 (Gina) or 82 (Alan) means a stone is waiting: go to FR-7. Otherwise back to FR-4. | Must | Unit tests on both branches; a test that no gift entry is read before a call is answered. |
+| FR-7 | Collecting: walk (FR-8) to the tile beside the giver, turn to them, start the talk with A (gate: the script task appears), press through the script with the existing script press loop until the field is free, then read the Items pocket and confirm the stone's count is one higher than the last count. A count that did not rise is a stop. Gina: stand on Route 34 (367, 429) facing left. Alan: stand on Route 36 (400, 248) facing right. | Must | Unit test on the count check. QA: `hgss-phone-stones-gina`, `-alan`. |
+| FR-8 | Walks (to the anchor, to a giver, back) use the navigator as the training walks do: the hunt drives `HgssNavigatorEvent` in a loop and hands a wild battle to the HGSS battle event in flee mode, under a `ShinyTarget` and the hunt's phase, so the encounter is logged, a shiny is alerted on Discord and parks the hunt as on a wild hunt. A trainer battle is the navigator's existing stop: the hunt parks in Waiting, Discord gets "A trainer battle started on <map>.", and Resume replans from where the player stands. The hunt checks the tile on arrival; a walk that ends elsewhere is a stop. A phone ringing during a walk is ignored. | Must | Unit tests over a fake navigator outcome for each case. QA: a wild battle on Gina's grass is fled and the walk ends on her tile. |
+| FR-9 | Resume after a stop on a walk carries on with that walk: the event keeps which giver it was going to, or that it was returning to the anchor, and replans from where the player stands. Resume after any other stop walks to the anchor and waits. A hunt started fresh knows of no waiting stone until that giver's next answered call (FR-6). | Must | Unit tests: Resume during a trip to Gina ends at her tile; a fresh start walks to the anchor. |
+| FR-10 | When the bag holds both amounts: one Discord ping through the existing stop notice, "Phone Stones: N Leaf Stones and M Fire Stones are in the bag on <game file>.", and the hunt completes. The check runs after every collect, on the count read there. Once one kind is complete its giver's rings are no longer answered, and the anchor is chosen again by FR-3. | Must | Unit test: one ping, once. |
+| FR-11 | New reads go on `HgssPointerService`, each with its symbol, chain and "observed" in the address-table comment format, and are read directly, outside the snapshot (the snapshot is at its 16-block limit): the ring manager, the Pokégear save block, the registered list, the gift entries, the Items pocket, the Pokégear app, the phone app state and the call context and state. The research doc's address table is the source. | Must | Reviewer check against the table; `CommentRulesTests` baseline for the file rises by these members (accepted by the owner). |
+| FR-12 | The estimate. `GET api/bot/phoneStonesEstimate/{position}?leaf=&fire=` reads the registered contacts and the bag from the bot and returns hours of game clock for: collecting with the contacts as they are now; and, when both kinds are asked for, "one giver alone for the surplus, then both" against "both from the start", with which is lower. It plays the research doc's rule (one try per 10 minutes, 51 %, group 2 at 20 %, the registered group-2 callers sharing with the two-caller memory, 11 % per answered giver call) as a simulation with a fixed seed. A giver that is not registered is treated as registered for the comparison and named in the answer. | Should | Unit tests against the research doc's table within 10 %: 1 Leaf with Gina alone about 15 h; 3 Leaf and 3 Fire with both about 116 h. |
+| FR-13 | Dashboard: the two amounts are number inputs (0 to 99) on the Phone Stones form, labelled "Leaf Stones in bag" and "Fire Stones in bag". Under them one line from FR-12, fetched when an amount changes: "About 74 hours. Quicker: Gina alone for 2 Leaf Stones, then register Alan." Run is disabled while both are 0. `types/api.ts` gains the fields and the estimate's shape. | Must | Vitest on the line's text and the disabled Run; `ApiContractTests` passes. |
+| FR-14 | Logging: one `[PhoneStones]` line per answered call (caller, script id, stone waiting or not), per collect (the stone and the bag count after), per walk (from, to, seconds, battles fled) and per stop. No line per poll. | Should | QA logs. |
+| FR-15 | A guide page `docs/guide/04-hunts/10-phone-stones.md` in the same PR as the dashboard change: what the save needs (the numbers, the trainers on the way beaten, a free Items slot, not past the Radio Tower), the two amounts and that they mean the bag, how long it takes, the anchors, what a trip looks like, the stops and Resume. A line in `guide/README.md`. | Must | Reviewer check. |
+| NFR-1 | An answered call under 12 s (spike: 7.6 to 9.4 s). Goldenrod anchor to Gina and back with the talk under 60 s without a battle (spike: 17 s each way, 5.6 s talk). | Should | QA timings. |
+
+## Depends on
+
+**Cut in the navigator**, built first (owner, 2026-12-27). With both stones wanted the walk between the Route 35 anchor and Gina goes through the Cut tree at Route 35 (380, 265), as the spike walked it: about 230 tiles, 11 of them grass, then the gatehouse and Goldenrod. The navigator plans with no field move today. The [Cut spec](navigator-cut.md) (draft; Cut only, by the owner's ruling) gives it Cut from the party's moves and the Hive Badge, with a gated use at the tree. This hunt is built after that feature. A cut tree is back whenever its map loads again (seen), so every crossing cuts it. A hunt for one kind of stone never crosses the tree.
+
+## Design
+
+### The cycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Check: Start or Resume
+  Check --> Done: both amounts in the bag
+  Check --> ToGiver: the answered call left a stone waiting
+  Check --> ToAnchor: nothing known to be waiting
+  ToAnchor --> Waiting: on the anchor tile
+  Waiting --> Answer: a wanted giver rings
+  Answer --> Check: call over, field free
+  ToGiver --> Talk: on the tile beside the giver
+  Talk --> Check: field free, count one higher
+  ToAnchor --> Parked: trainer battle, shiny, stop
+  ToGiver --> Parked: trainer battle, shiny, stop
+  Parked --> Check: Resume
+  Done --> [*]: Discord ping
+```
+
+### Where it lives
+
+- `Games/Hgss/HgssPhoneStonesEvent.cs`: the cycle, start and refusals. One flavor, so it lives with HGSS.
+- `Games/Hgss/HgssPhoneCall.cs`: the answer (FR-5), one static method as `HgssStaticStart.SaveAsync` is.
+- `Games/Hgss/HgssPhoneStonesEstimate.cs`: the simulation (FR-12), pure, no memory.
+- `HgssPointerService`, `HgssSession`: the addresses and the direct reads (FR-11).
+- `BotController`, `BotService`: the estimate endpoint.
+- Dashboard: the two inputs and the estimate line.
+
+### Why these choices
+
+- **The gift entry decides, not the call's text.** The call plays on screen first, as a player would hear it; the entry is the value the collect depends on. It is read only after the call (owner, 2026-12-27: no memory read until the action on screen is taken), so a stone that was waiting before the hunt started is found on that giver's next call, not at start.
+- **Amounts mean the bag.** A hunt stopped and started again needs no memory of what it collected, and the operator's number is the thing they can see in the game. The count is read at start as a validation, like the party read behind the Pickup refusal, and after each handover.
+- **Other rings are left alone.** An unanswered ring runs no script and blocks nothing; it costs 30 s in a 10-minute cycle. Answering Lyra would add presses for no gain.
+- **The walk is the training walk.** The one-shot walk the egg hunts use does not flee a wild battle, and Gina's clearing cannot be reached without crossing grass (3 tiles at best). So the hunt needs the loop the wild hunt has: navigator, battle event in flee mode, trainer stop. The plan decides whether that loop is shared or repeated; a third user of the same loop would justify sharing it.
+- **Two anchors.** A giver never calls while the player is on their own map. Route 35 (378, 261) is 38 tiles from Alan; Goldenrod (358, 382) is 90 from Gina. With both wanted the anchor is Alan's, because his is the one-map hop with no grass.
+- **The estimate is a simulation on the backend.** With both givers registered the pairing memory has no short formula; the spike's simulation is 30 lines and runs in milliseconds. It reads the save so that another group-2 trainer on the phone (Wade) shows in the number.
+
+## QA scenarios
+
+Saves are copies of the spike's `hg-gina-alan-goldenrod.SaveRAM` (HeartGold, both numbers registered by the game, player at the Goldenrod anchor), and `ss-gina-alan-goldenrod.SaveRAM`, the same save run and saved once on SoulSilver (the HeartGold save loads there as it is; the spike answered three calls on it with the same addresses). A stone call cannot be waited for in QA, so the scenarios write RAM on the staged copy: 10 into the ring manager's minute counter to force a try, and a gift entry to make a stone wait.
+
+| Scenario | Steps | Pass when |
+|---|---|---|
+| `hgss-phone-stones-call` | Start with 1 Leaf; force tries until Gina rings | the call is answered and closed on its gates, field free, the hunt is waiting again; a Lyra ring before it was not answered |
+| `hgss-phone-stones-gina` | Gina's gift entry set to a waiting Leaf Stone; start with 1 Leaf; force tries until she rings | the hunt stays at the anchor until her call, answers it, walks to (367, 429), takes the stone, the bag count is 1, Discord gets the done ping, the hunt completes |
+| `hgss-phone-stones-alan` | Alan's entry set; start with 1 Fire; force tries until he rings | the same at (400, 248), from the Route 35 anchor |
+| `hgss-phone-stones-refused` | Start with 1 Leaf on a copy without Gina; start with amounts already met; start with the Radio Tower flag set | the three refusal sentences |
+| `hgss-phone-stones-soulsilver` | `-gina` and `-alan` on the SoulSilver save | the same, which reads every address of FR-11 on SoulSilver |
+
+## Open questions
+
+1. **The estimate for a giver not yet registered** assumes no other group-2 trainer will be registered. Good enough?
+
+## Decided by the owner
+
+- 2026-12-27: Cut is built into the navigator first; this hunt does not route around the tree or limit a hunt to one stone.
+- 2026-12-27: a save past the Radio Tower is refused.
+- 2026-12-27: start may read memory to refuse a hunt that cannot work (the numbers, the amounts, the Radio Tower).
+- 2026-12-27: the SoulSilver QA save is the HeartGold save on a SoulSilver ROM.
+- 2026-12-27: SoulSilver is offered and proven by QA, not by a spike.
+- 2026-12-27: no memory read until the action on screen is taken: the waiting stone is read only after the call.
+- 2026-12-27: the rise in the address table's comment count is accepted.
+- The rulings in the [research doc](../research/phone-stones.md#decided-by-the-owner): amounts mean the bag, the numbers are registered beforehand, Goldenrod is the Gina-only anchor, no speed-up.
+
+## Changelog
+
+- 2026-12-27: first draft, from the spike and the owner's rulings in the research doc.
