@@ -1,6 +1,6 @@
 # Spec: Cut on navigator walks (HGSS)
 
-Status: Draft for owner review, 2026-12-27. Nothing here is implemented.
+Status: Approved, being built (owner's go-ahead 2026-12-27).
 Last updated: 2026-12-27
 Owner: Phil
 Related: [research: pathfinder maps, flags and HMs](../research/pathfinder-maps-flags-hms.md) (the Cut readings on the emulator, the badge bytes, the press loop), [pathfinder maps, flags and HMs spec](pathfinder-maps-flags-hms.md) (the draft this is cut out of; its map rebuild, flag routes and the other six moves stay there, unbuilt), [phone stones spec](phone-stones.md) (the hunt that needs this first), [research: phone stones](../research/phone-stones.md) (Cut used on Route 35 on the owner's save), [headbutt encounter spec](headbutt-encounter.md) (the same A-at-an-object step), [HGSS state reader spec](hgss-state-reader.md)
@@ -60,7 +60,7 @@ Both earlier spikes used Cut on the emulator: Route 32 (462, 320) in the pathfin
 
 | Scenario | Save | Steps | Pass when |
 |---|---|---|---|
-| `hgss-nav-cut` | a copy of the phone stones spike's HeartGold save (Cut in the party, Hive Badge, player by Route 35's north end) | a walk from Route 35 (378, 261) to (366, 268), across the tree at (380, 265), and back | the log names Cut as available; the tree is cut on its gates and the walk ends on the tile; a walk started again from beside the cut tree presses no A at it; a second run on a party without Cut finds no route and says so |
+| `hgss-nav-cut` | a copy of the phone stones spike's HeartGold save, `hgss.qa-cut` (Cut in the party, Hive Badge, player on Route 36, north of the tree) | a walk from Route 35 (378, 261) to (366, 268), across the tree at (380, 265), and back | the log names Cut as available; the tree is cut on its gates and the walk ends on the tile; a walk started again from beside the cut tree presses no A at it; a second run that cannot cut names Cut as not available, plans the way through National Park and starts no script 10000 |
 
 ## Open questions
 
@@ -75,3 +75,4 @@ None.
 ## Changelog
 
 - 2026-12-27: first draft, Cut only, cut out of the pathfinder spec on the owner's ruling for Phone Stones.
+- 2026-12-27: go-ahead. The QA row corrected against the committed map data: without Cut the graph has a route between the two tiles, through National Park (cost 395, against 62 through the tree), so that run does not end in "no route"; and the save stands on Route 36, not Route 35.
