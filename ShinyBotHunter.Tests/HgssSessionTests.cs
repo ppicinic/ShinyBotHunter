@@ -44,7 +44,7 @@ namespace ShinyBotHunter.Tests
         {
             byte[] registered = [0x00, 0x01, 0x02, 0x04, 0x06, 0x07, 0x32, 0x31];
             FakeMemoryClient memory = FieldMemory();
-            memory.Place(SaveData + 0xBAF0 + 0x60C, [.. registered, .. Enumerable.Repeat((byte)0xFF, 75 - registered.Length)]);
+            memory.Place(SaveData + 0xBAF0 + 0x60C, [.. registered[..7], .. Enumerable.Repeat((byte)0xFF, 67), registered[7]]);
 
             Assert.Equal(registered, await HgssSession.ReadRegisteredContactsAsync(memory, CancellationToken.None));
         }
