@@ -129,6 +129,7 @@ export type Json = ReturnType<typeof JSON.parse>
 export type Res = { status: number; text: string; json: Json }
 // Not locked: specs run on one worker, one test at a time.
 let storesLocal = false
+let suspendedEmuHawk: number | null = null
 const backends: Proc[] = []
 export async function rest(method: string, route: string, body?: unknown): Promise<Res> {
   if (method !== 'GET' && !storesLocal) {
@@ -411,8 +412,6 @@ export function closeOwnEmuHawks(): void {
   const own = ownOnly('EmuHawk.exe')
   if (own.length > 0) powershell(own.map((e) => `[void](Get-Process -Id ${e.pid}).CloseMainWindow()`).join('; '))
 }
-
-let suspendedEmuHawk: number | null = null
 
 function ntProcess(call: 'NtSuspendProcess' | 'NtResumeProcess', pid: number): void {
   const status = powershell(`
