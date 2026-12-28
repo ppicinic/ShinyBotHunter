@@ -115,7 +115,7 @@ Saves, in `../shinybothunterqasaves/hgss/`: `qa-phone-stones.SaveRAM`, a copy of
 | `hgss-phone-stones-gina` | Gina's gift entry set to a waiting Leaf Stone; start with 2 Leaf; force tries until she rings; the same again; then a second start with 2 Leaf | the hunt stays at the anchor until her call, answers it, walks to (367, 429), takes the stone, saves, walks back and waits for the second; the bag count is 2, one done ping, the hunt completes; the second start is refused because the bag holds them |
 | `hgss-phone-stones-alan` | Alan's entry set; start with 1 Fire; force tries until he rings | the same at (400, 248), from the Route 35 anchor |
 | `hgss-phone-stones-refused` | Start with 1 Leaf on a save without Gina; start with the Radio Tower flag set | the two refusal sentences |
-| `hgss-phone-stones-soulsilver` | one hunt for 1 Leaf and 1 Fire on the SoulSilver save | both trips, the tree cut on each crossing, one done ping naming both; it reads every address of FR-11 on SoulSilver |
+| `hgss-phone-stones-soulsilver` | one hunt for 1 Leaf and 1 Fire on the SoulSilver save | both trips, the tree cut whenever it stands and walked through with no A when it is still gone, one done ping naming both; it reads every address of FR-11 on SoulSilver |
 
 ## Open questions
 
