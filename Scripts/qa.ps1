@@ -36,6 +36,12 @@ $Scenarios = [ordered]@{
     'hgss-route33-evolve-learn'                  = @{ note = 'Discord click: Do Not Learn' }
     'hgss-nav-heals:slot2-fainted'               = @{ env = @{ QA_HGSS_VARIANT = 'slot2-fainted' } }
     'hgss-nav-heals:pokerus'                     = @{ env = @{ QA_HGSS_VARIANT = 'pokerus' } }
+    'hgss-nav-cut'                               = @{ note = 'needs hgss/qa-cut.SaveRAM' }
+    'hgss-phone-stones-call'                     = @{ note = 'needs hgss/qa-phone-stones.SaveRAM' }
+    'hgss-phone-stones-gina'                     = @{ note = 'needs hgss/qa-phone-stones.SaveRAM' }
+    'hgss-phone-stones-alan'                     = @{ note = 'needs hgss/qa-phone-stones.SaveRAM' }
+    'hgss-phone-stones-soulsilver'               = @{ note = 'needs hgss/qa-ss-phone-stones.SaveRAM' }
+    'hgss-phone-stones-refused'                  = @{ note = 'needs hgss/qa-cut.SaveRAM' }
     'hgss-primo-egg-password'                    = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-hatch'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-shiny'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
@@ -98,7 +104,8 @@ $Areas = [ordered]@{
     'bot-control' = @{ paths = 'ShinyBotHunter/BotControl/**', 'ShinyBotHunter/Controllers/**', 'ShinyBotHunter/Games/Bot.cs', 'ShinyBotHunter/Games/BotFactory.cs', 'ShinyBotHunter/Games/GameProfile*.cs', 'ShinyBotHunter/Emulators/*.cs', 'ApiHawk/**'; specs = 'hgss-route33', 'rs-wild-sapphire', '*-refusals' }
     'hgss-wild'   = @{ paths = 'ShinyBotHunter/BotEvents/WildEncounter/**', 'ShinyBotHunter/BotEvents/Target/**', 'ShinyBotHunter/Games/Gen4*.cs', 'ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldSystemStateReader.cs', 'ShinyBotHunter/Games/Hgss/HgssProfile.cs', 'ShinyBotHunter/Games/Hgss/HgssSession.cs', 'ShinyBotHunter/Macro/Configs/HGSS/**'; specs = 'hgss-route33', 'hgss-wild-*' }
     'hgss-train'  = @{ paths = 'ShinyBotHunter/Games/Hgss/LevelUpFlow.cs'; specs = 'hgss-route33-*' }
-    'hgss-nav'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldScript.cs', 'ShinyBotHunter/Games/Hgss/HgssPoisonWatch.cs', 'ShinyBotHunter/Games/Hgss/HgssPokemonCenter.cs', 'ShinyBotHunter/Games/Hgss/HgssSegmentWalk.cs', 'ShinyBotHunter/Games/Hgss/HgssOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/HGSS/**'; specs = 'hgss-nav-*' }
+    'hgss-nav'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldScript.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldMove.cs', 'ShinyBotHunter/Games/Hgss/HgssPoisonWatch.cs', 'ShinyBotHunter/Games/Hgss/HgssPokemonCenter.cs', 'ShinyBotHunter/Games/Hgss/HgssSegmentWalk.cs', 'ShinyBotHunter/Games/Hgss/HgssOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/HGSS/**'; specs = 'hgss-nav-*' }
+    'phone-stones' = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssPhone*.cs', 'ShinyBotHunter/Games/Hgss/HgssSession.cs'; specs = 'hgss-phone-stones-*' }
     'rs-wild'     = @{ paths = 'ShinyBotHunter/BotEvents/WildEncounter/**', 'ShinyBotHunter/BotEvents/Target/**', 'ShinyBotHunter/Games/Rs/RsBattleEvent.cs', 'ShinyBotHunter/Games/Rs/RsStateReader.cs', 'ShinyBotHunter/Games/Rs/RsProfile.cs', 'ShinyBotHunter/Games/Rs/RsSession.cs', 'ShinyBotHunter/Games/Rs/RsStartMenuService.cs', 'ShinyBotHunter/Games/Rs/Gen3PokemonParser.cs', 'ShinyBotHunter/Macro/Configs/RS/**'; specs = 'rs-wild-*' }
     'rs-train'    = @{ paths = 'ShinyBotHunter/Games/Rs/RsBattleEvent.cs', 'ShinyBotHunter/Games/Rs/Gen3SaveFile.cs'; specs = 'rs-train*' }
     'rs-nav'      = @{ paths = 'ShinyBotHunter/Games/Rs/RsNavigatorEvent.cs', 'ShinyBotHunter/Games/Rs/RsOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/RS/**'; specs = 'rs-nav-*' }
