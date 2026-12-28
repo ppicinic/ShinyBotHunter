@@ -1,7 +1,4 @@
-// hgss-wild-trainer: a Run hunt on SoulSilver whose line crosses Youngster Joey's sight (docs/research/milestone-builder.md,
-// "HeartGold and SoulSilver: a trainer's challenge during a navigator walk", R1). The bot stops at his speech, sends one
-// message, parks in Waiting with only Resume and presses nothing; Resume during the speech parks again; the scenario wins,
-// and Resume puts the hunt back on its line. The line has no grass, so no wild battle can end the seek first.
+// A Run line with no grass whose top tile is in Youngster Joey's sight; docs/specs/qa-automation.md has what it checks.
 import * as fs from 'fs'
 import { expect, test, type Page } from '@playwright/test'
 import { backendLog, runMacro, settle, shotAll, step } from './driver'
@@ -17,7 +14,6 @@ import { MINUTE, readTile } from './static'
 const HANDLE = 'SS-Trainer'
 const NAME = 'QA Trainer'
 const Y_RANGE = 3
-// Row 333 and column 552 below it are out of his sight, which covers row 332.
 const START = { map: 34, x: 552, y: 335 }
 const TO_START = [
   `M.Right.558.${X_ADDR};M.Up.353.${Y_ADDR};M.Right.559.${X_ADDR};M.Up.333.${Y_ADDR}`,
@@ -40,7 +36,6 @@ test('hgss-wild-trainer: a trainer on the Run line parks the hunt at his speech,
     stageCopy(HANDLE, { rom: 'Pokemon SoulSilver.nds', save: 'hgss.qa-ss-route30' })
     clockConfig('2026-12-03T12:00:00')
     const admin = await startFrame(frame)
-    // No location, so the hunt starts where the player stands, with no walk to an anchor.
     const rows = [{ name: 'Pidgey', speciesId: 16, amount: 1, formCode: 'pidgey', requireSpecificForm: false }]
     expect((await putMilestone({ game: 'HGSS', name: NAME, location: null, gameFiles: [HANDLE], archived: false, pokemon: rows })).status, `${NAME} saved`).toBe(200)
     expect((await subscribe({ game: 'HGSS', phase: NAME, gameName: HANDLE, followsHunt: false })).status, `subscribe ${NAME}`).toBe(200)
