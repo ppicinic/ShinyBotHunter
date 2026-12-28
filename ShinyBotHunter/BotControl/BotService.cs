@@ -180,7 +180,7 @@ namespace ShinyBotHunter.BotControl
             }
             var started = args.EventName == "Resume" ? await ResumeAsync(args, pos) : await StartAsync(entry, args, pos);
             if (slots.Entries[pos].Bot is { } pressed) await provider.GetRequiredService<PokemonPersistenceService>().ReleaseHeldPhasesAsync(pressed.GameFlavor, pressed.GameFileName);
-            if (slots.Entries[pos] is { Bot: { } hunter, GameState.Milestone: { } milestone }) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
+            if (slots.Entries[pos] is { Bot: { } hunter } followed && FollowedMilestone(followed) is { } milestone) await provider.GetRequiredService<AdminService>().FollowHuntAsync(hunter.GameFlavor, hunter.GameFileName, milestone);
             return started;
         }
 
@@ -314,6 +314,23 @@ namespace ShinyBotHunter.BotControl
             return result;
         }
 
+        public async Task<PhoneStonesEstimate> EstimatePhoneStonesAsync(int pos, int leaf, int fire)
+        {
+            if (leaf is < 0 or > 99 || fire is < 0 or > 99)
+            {
+                throw new ArgumentException("An amount of stones is 0 to 99.");
+            }
+            if (GetBotAt(pos) is not { GameFlavor: GameFlavor.HGSS } bot)
+            {
+                throw new ArgumentException($"There is no HeartGold or SoulSilver bot at position: {pos}");
+            }
+            return await HgssSession.ReadRegisteredContactsAsync(bot, CancellationToken.None) is { } registered
+                && await HgssSession.ReadItemsPocketCountAsync(bot, HgssPhoneStonesEstimate.LeafStone, CancellationToken.None) is { } leafInBag
+                && await HgssSession.ReadItemsPocketCountAsync(bot, HgssPhoneStonesEstimate.FireStone, CancellationToken.None) is { } fireInBag
+                ? HgssPhoneStonesEstimate.Compute(registered, (leaf, fire), (leafInBag, fireInBag))
+                : throw new InvalidOperationException($"{bot.GameFileName}: the phone contacts and the bag could not be read. Try again once the game is in the field.");
+        }
+
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
             if (GetBotAt(pos) is not { } bot)
@@ -347,6 +364,9 @@ namespace ShinyBotHunter.BotControl
         internal static string? ResyncRefusal(BotAndOrEvent entry) => entry.EventTask is null
             ? null
             : "A hunt is running on this bot. Resync works when it waits for Resume or is stopped.";
+
+        internal static string? FollowedMilestone(BotAndOrEvent entry)
+            => entry is { Bot: not null, Event: not HgssPhoneStonesEvent } ? entry.GameState?.Milestone : null;
 
         private IBot BotForResync(int pos)
         {

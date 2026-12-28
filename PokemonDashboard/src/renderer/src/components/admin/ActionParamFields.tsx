@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { ConditionalParameter, EventArgumentOptions, GameRomInfo, PartySlotInfo, PickerMilestone } from '../../types/api'
 import { romLabel } from '../../types/api'
-import { choiceOptions, encounterTypeChoices, getParamLabel, isConditionMet, pickupChoice } from './actionSchema'
+import { choiceOptions, encounterTypeChoices, getParamLabel, isConditionMet, pickupChoice, STONE_PARAMS } from './actionSchema'
 
 const TRAIN_TYPE_OPTIONS = ['None', 'Standard', 'Switch']
 
@@ -91,6 +91,7 @@ export function ActionParamFields({
   const visibleConditionals = (schema.conditionalParameters ?? []).filter((cp: ConditionalParameter) => {
     return isConditionMet(cp.condition, params) || !cp.hideIfConditionNotMet
   })
+  const asksForStones = schema.optionalParameters?.includes('LeafStones')
   return (
     <>
       {schema.requiredParameters?.map((param) => (
@@ -181,7 +182,33 @@ export function ActionParamFields({
           )}
         </div>
       ))}
-      {schema.optionalParameters && schema.optionalParameters.length > 0 && (
+      {asksForStones && STONE_PARAMS.map((param) => (
+        <div key={param} data-testid={`param-${param}`} className="flex items-center gap-2 text-xs text-slate-500">
+          <label className="flex items-center gap-2 w-24 flex-shrink-0">
+            <input
+              type="checkbox"
+              checked={!!params[param]}
+              onChange={(e) => onChange(param, e.target.checked ? '1' : '')}
+              className="w-4 h-4 accent-indigo-500"
+            />
+            {getParamLabel(param)}
+          </label>
+          {params[param] && (
+            <>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={params[param] === '0' ? '' : params[param]}
+                onChange={(e) => onChange(param, e.target.value || '0')}
+                className="w-16 bg-card-border text-white text-xs rounded px-2 py-0.5 border border-slate-600 focus:outline-none focus:border-indigo-500"
+              />
+              in the bag
+            </>
+          )}
+        </div>
+      ))}
+      {!asksForStones && schema.optionalParameters && schema.optionalParameters.length > 0 && (
         <div className="pt-0.5 border-t border-slate-700/30">
           <span className="text-xs text-slate-600">Optional</span>
           {schema.optionalParameters.map((param) => (
