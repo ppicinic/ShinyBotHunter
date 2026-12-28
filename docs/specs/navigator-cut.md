@@ -1,7 +1,7 @@
 # Spec: Cut on navigator walks (HGSS)
 
-Status: Approved, 2026-12-27 (owner: "Go ahead"). Being built on `feature/phone-stones`.
-Last updated: 2026-12-27
+Status: Implemented, 2026-12-28 (epic #1408), on `feature/phone-stones`; not on `main` until the owner says so.
+Last updated: 2026-12-28
 Owner: Phil
 Related: [research: pathfinder maps, flags and HMs](../research/pathfinder-maps-flags-hms.md) (the Cut readings on the emulator, the badge bytes, the press loop), [pathfinder maps, flags and HMs spec](pathfinder-maps-flags-hms.md) (the draft this is cut out of; its map rebuild, flag routes and the other six moves stay there, unbuilt), [phone stones spec](phone-stones.md) (the hunt that needs this first), [research: phone stones](../research/phone-stones.md) (Cut used on Route 35 on the owner's save), [headbutt encounter spec](headbutt-encounter.md) (the same A-at-an-object step), [HGSS state reader spec](hgss-state-reader.md)
 
@@ -64,6 +64,18 @@ Both earlier spikes used Cut on the emulator: Route 32 (462, 320) in the pathfin
 
 Without Cut the committed graph does join the two sides of the tree, through the Route 36 gatehouse, National Park and the Route 35 gatehouse (cost 349 against a direct walk on the one map), so a party that cannot cut is not left without a route here.
 
+## Evidence
+
+QA on 2026-12-28 on `ed15af17`. `hgss-nav-cut` passed on its first run: the tree cut, walked through while gone (twice, once after a wild battle) with no A, and without the badge a route through National Park with no Cut step. With the Phone Stones scenarios the tree was cut 4 times, on HeartGold and SoulSilver, in 6.7 to 6.8 s (NFR-1: 10 s), each with one A to start and one B at "used Cut!". The party and badge reads took 33 to 50 ms together.
+
+Reruns: `hgss-nav-heal-return`, `hgss-nav-anchor-repel-walk`, `hgss-nav-sign` and `dashboard-alive` passed; no party there knows Cut. `hgss-route33` failed twice at its cheat hotkey, before the forced shiny: Windows kept the focus from EmuHawk (a foreground lock timeout some running program had set to its maximum, with nobody at the PC). Its three encounters came through both times; its shiny, Resume and cancel were not run.
+
+Not seen on the emulator: a battle or a trainer at the tree, a refused cut, Cut outside Route 35.
+
+## What a stop at a tree does
+
+On a wild hunt it parks with its sentence in the log and sends no Discord message, as any stalled walk does. After one on the walk back from a heal or to an anchor, Resume does not finish that walk.
+
 ## Open questions
 
 None.
@@ -76,6 +88,7 @@ None.
 
 ## Changelog
 
+- 2026-12-28: implemented; the evidence. Also fixed on the way: a stalled walk drops its route (#1420).
 - 2026-12-27: FR-3 (d) names the B the existing script loop presses after the Yes, where it said A; the game takes either there. The B on this text is still to be seen, by `hgss-nav-cut`.
 - 2026-12-27: approved. The QA row corrected against the map data: without Cut a route exists, through National Park; the save is `qa-cut`.
 - 2026-12-27: first draft, Cut only, cut out of the pathfinder spec on the owner's ruling for Phone Stones.

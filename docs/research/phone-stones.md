@@ -73,11 +73,13 @@ Answering a call (map 39, Route 35, (378, 261)):
 | (none) | — | phone app state 1, the contact list | 0.9 s |
 | Touch the close icon, `S.232.180` | phone app state 1 | phone app state leaves 1 | 0.10 s |
 | (none) | — | no app, map ready (`[FS + 0x6C]` = 1), the start menu back | 1.52 s |
-| B | the start menu back | no task: field free | 0.23 s |
+| (none) | — | the start menu closes itself: its state reads 10, then 11, then no task: field free | with the row above, 1.75 s |
 
 A plain call took 4 or 6 A presses; the stone call 4. The whole answer took 7.6 and 8.8 s at 60 fps. Every press was sent at the first read of its gate with no settle time, and none had to be sent again: 2 calls at 60 fps, 13 unthrottled (those with 0.15 to 0.2 s pauses before the three menu presses).
 
 The stone call is known as soon as the call plays: script id 266 or 257 at the first read, and the gift entry is written before the first box. The spec should decide by the gift entry after the call, which is the value the collect step depends on.
+
+The spike sent a B once the start menu was back and took "no task" for its proof. The build sends one only if the menu reads idle (state 3), and over 11 answered calls on both games it never did: after a close by touch the menu goes through states 10 and 11 to the free field by itself (QA, 2026-12-28).
 
 B on the contact list does not close the Pokégear: the first B only moves the cursor to the bottom bar, the second closes. The close icon does it in one press.
 
@@ -133,7 +135,7 @@ Sixth launch, for the [Cut spec](../specs/navigator-cut.md). The live map object
 
 - Standing at Route 35 (380, 264): 15 active objects, one of them on (380, 265) with script 10000 (`std_field_cut`), sprite 86 and event flag 16 (a per-map temporary flag).
 - After the cut (A, Yes, A; field free 7.3 s after the first A): 14 active objects, none on (380, 265).
-- After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp.
+- After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp. A wild battle and an answered call (the Pokégear over the field) do not bring it back (QA, 2026-12-28, once each).
 - The Radio Tower flag (`FLAG_BEAT_RADIO_TOWER_ROCKETS`, 0xC6, in the flag array at save data `+0x10D4`) reads 0 on this save.
 
 ## SoulSilver
