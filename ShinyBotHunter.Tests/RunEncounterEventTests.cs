@@ -249,6 +249,38 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(EventState.Waiting, state.State.Peek());
         }
 
+        private static readonly GameSnapshot TrainerChallenge = new(GameScreen.FieldTask, null, 3739, null, 0x0203FF45);
+
+        [Fact]
+        public async Task HgssRun_TrainerChallenge_HandsOverToBattleStart()
+        {
+            List<string> presses = [];
+            FakeBot bot = HgssBot(10, 20, presses.Add);
+            bot.State = new ScriptedReader(Free, Free, TrainerChallenge);
+            GameState state = Encountering(10, 20);
+
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.BattleStart], state.State);
+            Assert.Equal(["RP:M.Up.18.35497724;M.Down.22.35497724", "clear"], bot.Macros);
+            Assert.Empty(presses);
+        }
+
+        [Fact]
+        public async Task HgssRun_TrainerChallengeAtTheGuard_HandsOverWithoutRunning()
+        {
+            List<string> presses = [];
+            FakeBot bot = HgssBot(10, 20, presses.Add);
+            bot.State = new ScriptedReader(TrainerChallenge);
+            GameState state = Encountering(10, 20);
+
+            await new RunEncounterEvent(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLogger<RunEncounterEvent>.Instance).ExecuteWithResultAsync(state, CancellationToken.None);
+
+            Assert.Equal([EventState.BattleStart], state.State);
+            Assert.Empty(bot.Macros);
+            Assert.Empty(presses);
+        }
+
         // HGSS's script-2022 snapshot means nothing on RS: it is a lock like any other there, and nothing is pressed.
         [Fact]
         public async Task Execute_Rs_NoRepelStop()

@@ -74,6 +74,7 @@ namespace ShinyBotHunter.Games.Hgss
                 return (true, null);
             },
             createHeadbuttEncounter: (bot, loggers) => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
-            readTrainerId: HgssSession.ReadTrainerIdAsync);
+            readTrainerId: HgssSession.ReadTrainerIdAsync,
+            isTrainerChallenge: s => HgssFieldScript.IsTrainerChallenge(s, Table));
     }
 }

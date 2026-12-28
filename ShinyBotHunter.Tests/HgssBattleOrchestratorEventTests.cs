@@ -3,13 +3,16 @@ using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Tests
 {
     // Every metadata here leaves IsDay and IsNight null, so the clock read inside WillEvolve
-    // does not affect the result.
+    // does not affect the result. In the collection because the trainer tests open maps.bin without read sharing.
+    [Collection("macro-registry")]
     public class HgssBattleOrchestratorEventTests
     {
         private static readonly byte[] CorruptBlock = [0xFF];
@@ -115,6 +118,86 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.PokemonDataPending], state.State);
             Assert.Equal(0, bot.PartyReads);
         }
+
+        private const string TrainerSentence = "A trainer battle started on R30.";
+        private static readonly GameSnapshot TrainerChallenge = new(GameScreen.FieldTask, null, 3739, null, 0x0203FF45);
+
+        private sealed class FixedReader(GameSnapshot snapshot) : IGameStateReader
+        {
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(snapshot);
+        }
+
+        private static (FakeBot Bot, GameState State, List<string> Presses) AtBattleStart(GameSnapshot snapshot)
+        {
+            HgssPointerService table = HgssSession.Table;
+            const uint anchorTarget = 0x02300000;
+            FakeMemoryClient memory = new();
+            memory.Place(table.Anchor, BitConverter.GetBytes(anchorTarget));
+            memory.Place((uint)(anchorTarget + table.MapIdOffset), BitConverter.GetBytes((ushort)34));
+            MapService maps = new(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
+            List<string> presses = [];
+            FakeBot bot = new(Task.CompletedTask, HgssProfile.Create(new PokemonMetadataService(null!), maps, new GraphService()))
+            {
+                State = new FixedReader(snapshot),
+                Overworld = new HgssOverworldReader(memory, table),
+                Pressed = presses.Add,
+            };
+            GameState state = new() { Bot = bot, Profile = bot.Profile };
+            state.State.Push(EventState.BattleStart);
+            return (bot, state, presses);
+        }
+
+        [Fact]
+        public async Task TrainerChallenge_ParksTellsOnceAndPressesNothing()
+        {
+            (FakeBot bot, GameState state, List<string> presses) = AtBattleStart(TrainerChallenge);
+            List<string> sent = [];
+
+            bool stopped = await HgssBattleOrchestratorEvent.StopForTrainerAsync(state, new HgssSession(bot),
+                s => { sent.Add(s); return Task.CompletedTask; }, NullLogger.Instance, CancellationToken.None);
+
+            Assert.True(stopped);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.True(state.StoppedForTrainer);
+            Assert.Equal([TrainerSentence], sent);
+            Assert.Empty(presses);
+            Assert.Empty(bot.Macros);
+        }
+
+        [Fact]
+        public async Task TrainerChallenge_SendFails_StaysParked()
+        {
+            (FakeBot bot, GameState state, _) = AtBattleStart(TrainerChallenge);
+            RecordingLogger<HgssBattleOrchestratorEvent> log = new();
+
+            bool stopped = await HgssBattleOrchestratorEvent.StopForTrainerAsync(state, new HgssSession(bot),
+                _ => throw new ChannelClosedException(), log, CancellationToken.None);
+
+            Assert.True(stopped);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.True(state.StoppedForTrainer);
+            Assert.Single(log.Entries, e => e.Message == $"[Battle] The trainer stop's message was not sent: {TrainerSentence}" && e.Exception is ChannelClosedException);
+        }
+
+        [Theory]
+        [InlineData(GameScreen.BattleStarting, null)]
+        [InlineData(GameScreen.BattleMenu, null)]
+        [InlineData(GameScreen.FieldTask, 0x020551B9u)]
+        public async Task TrainerChallenge_OtherSnapshot_ReturnsFalse(GameScreen screen, uint? task)
+        {
+            (FakeBot bot, GameState state, List<string> presses) = AtBattleStart(new GameSnapshot(screen, null, null, null, task));
+            List<string> sent = [];
+
+            bool stopped = await HgssBattleOrchestratorEvent.StopForTrainerAsync(state, new HgssSession(bot),
+                s => { sent.Add(s); return Task.CompletedTask; }, NullLogger.Instance, CancellationToken.None);
+
+            Assert.False(stopped);
+            Assert.Equal([EventState.BattleStart], state.State);
+            Assert.False(state.StoppedForTrainer);
+            Assert.Empty(sent);
+            Assert.Empty(presses);
+        }
+
         [Fact]
         public void WillEvolve_BeautyRequirementUnmet_ReturnsFalse()
         {

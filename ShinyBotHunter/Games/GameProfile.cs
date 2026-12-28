@@ -69,6 +69,8 @@ namespace ShinyBotHunter.Games
 
         public Func<GameSnapshot, bool>? IsRepelMessage { get; }
 
+        public Func<GameSnapshot, bool>? IsTrainerChallenge { get; }
+
         public Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? CloseRepelMessage { get; }
 
         public GameProfile(
@@ -100,7 +102,8 @@ namespace ShinyBotHunter.Games
             Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? closeRepelMessage = null,
             Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null,
             Func<IBot, CancellationToken, Task<string?>>? wildStartRefusal = null,
-            Func<IMemoryClient, CancellationToken, Task<uint?>>? readTrainerId = null)
+            Func<IMemoryClient, CancellationToken, Task<uint?>>? readTrainerId = null,
+            Func<GameSnapshot, bool>? isTrainerChallenge = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -211,6 +214,7 @@ namespace ShinyBotHunter.Games
             CreateHeadbuttEncounter = createHeadbuttEncounter;
             WildStartRefusal = wildStartRefusal;
             ReadTrainerId = readTrainerId;
+            IsTrainerChallenge = isTrainerChallenge;
         }
     }
 }

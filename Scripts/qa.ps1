@@ -42,6 +42,7 @@ $Scenarios = [ordered]@{
     'hgss-primo-anchor-walk'                     = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-wild-speed'                            = @{ note = 'about 55 minutes' }
     'hgss-wild-speed:route33'                    = @{ env = @{ QA_HGSS_SPEED_ROM = 'Pokemon HeartGold'; QA_HGSS_SPEED_PHASE = 'Route 33'; QA_HGSS_SPEED_STEP_DOWN = '2' } }
+    'hgss-wild-trainer'                          = @{ note = 'needs hgss/qa-ss-route30.SaveRAM' }
     'hgss-wild-catch-resume:ss'                  = @{ env = @{ QA_HGSS_VARIANT = 'ss' }; note = 'needs hgss/qa-ss-route30-catch.SaveRAM' }
     'hgss-wild-catch-resume:menu-open'           = @{ env = @{ QA_START_MENU = 'open' } }
     'hgss-rates-repel:spin'                      = @{ env = @{ QA_HGSS_VARIANT = 'spin' } }

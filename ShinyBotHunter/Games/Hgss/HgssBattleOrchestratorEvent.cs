@@ -8,6 +8,7 @@ using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
 using System.Diagnostics;
+using System.Threading.Channels;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -72,6 +73,10 @@ namespace ShinyBotHunter.Games.Hgss
                     EventState topState = state.State.Peek();
                     if (topState == EventState.BattleStart)
                     {
+                        if (await StopForTrainerAsync(state, session, shinyAlertService.NotifyStopAsync, logger, cancellationToken))
+                        {
+                            continue;
+                        }
                         state.State.Pop();
                         state.State.Push(EventState.PokemonDataPending);
                     }
@@ -126,6 +131,29 @@ namespace ShinyBotHunter.Games.Hgss
             }
             state.BattleState = null;
             return state;
+        }
+
+        internal static async Task<bool> StopForTrainerAsync(GameState state, HgssSession session, Func<string, Task> notifyStop, ILogger logger, CancellationToken ct)
+        {
+            GameSnapshot seen = await state.Bot.State.ReadAsync(ct);
+            if (!HgssFieldScript.IsTrainerChallenge(seen, session.Addresses))
+            {
+                return false;
+            }
+            int mapId = await state.Bot.Overworld.GetMapIdAsync(ct);
+            string sentence = $"A trainer battle started on {state.Bot.Profile.Maps!.GetMapLookup(mapId).InternalName}.";
+            logger.LogWarning("[Battle] stopped: {Sentence} {Seen}", sentence, seen);
+            state.SwapState(EventState.Waiting);
+            state.StoppedForTrainer = true;
+            try
+            {
+                await notifyStop(sentence);
+            }
+            catch (ChannelClosedException ex)
+            {
+                logger.LogWarning(ex, "[Battle] The trainer stop's message was not sent: {Sentence}", sentence);
+            }
+            return true;
         }
 
         private async Task Flee(GameState state, CancellationToken ct)

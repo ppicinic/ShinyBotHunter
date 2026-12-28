@@ -33,13 +33,13 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
-            Func<GameSnapshot, bool>? repelMessage = bot.Profile.IsRepelMessage;
+            Func<GameSnapshot, bool> stopAt = s => bot.Profile.IsRepelMessage?.Invoke(s) == true || bot.Profile.IsTrainerChallenge?.Invoke(s) == true;
             while (true)
             {
                 GameSnapshot ready;
                 try
                 {
-                    ready = await SpinEncounterEvent.WaitForReadyOrBattleAsync(bot.State, LockedHandOff, repelMessage, logger, cancellationToken);
+                    ready = await SpinEncounterEvent.WaitForReadyOrBattleAsync(bot.State, LockedHandOff, stopAt, logger, cancellationToken);
                 }
                 catch (GameStateTimeoutException ex)
                 {
@@ -91,7 +91,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     (toBattle, at, seekMs) = await GameStateWait.SeekAsync(bot, state.EncounterMacros["Run"], async () =>
                     {
                         Stopwatch sinceMacro = Stopwatch.StartNew();
-                        var seek = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, repelMessage);
+                        var seek = await SpinEncounterEvent.SeekAsync(bot.State, NoBattleWithin, LockedHandOff, logger, cancellationToken, stopAt);
                         return (seek.ToBattle, seek.At, sinceMacro.ElapsedMilliseconds - (long)seek.ToBattle.TotalMilliseconds);
                     });
                 }
