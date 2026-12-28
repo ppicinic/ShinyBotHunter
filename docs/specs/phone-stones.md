@@ -1,6 +1,6 @@
 # Spec: Phone Stones (HeartGold): Leaf and Fire Stones from Gina's and Alan's calls
 
-Status: Implemented, 2026-12-28 (epic #1408), on `feature/phone-stones`; not on `main` until the owner says so.
+Status: Implemented, 2026-12-28 (epic #1408).
 Last updated: 2026-12-28
 Owner: Phil
 Related: [research: the spike](../research/phone-stones.md) (the source for every address, press, timing and rate here), [HGSS state reader spec](hgss-state-reader.md) (the field, script and text-printer reads this reuses), [pickup mode spec](pickup-mode.md) (the start-menu visit this follows), [Cut on navigator walks](navigator-cut.md) (draft; this hunt needs it first), [QA automation](qa-automation.md), [feature workflow](feature-workflow.md)

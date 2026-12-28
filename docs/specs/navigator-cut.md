@@ -1,6 +1,6 @@
 # Spec: Cut on navigator walks (HGSS)
 
-Status: Implemented, 2026-12-28 (epic #1408), on `feature/phone-stones`; not on `main` until the owner says so.
+Status: Implemented, 2026-12-28 (epic #1408).
 Last updated: 2026-12-28
 Owner: Phil
 Related: [research: pathfinder maps, flags and HMs](../research/pathfinder-maps-flags-hms.md) (the Cut readings on the emulator, the badge bytes, the press loop), [pathfinder maps, flags and HMs spec](pathfinder-maps-flags-hms.md) (the draft this is cut out of; its map rebuild, flag routes and the other six moves stay there, unbuilt), [phone stones spec](phone-stones.md) (the hunt that needs this first), [research: phone stones](../research/phone-stones.md) (Cut used on Route 35 on the owner's save), [headbutt encounter spec](headbutt-encounter.md) (the same A-at-an-object step), [HGSS state reader spec](hgss-state-reader.md)
