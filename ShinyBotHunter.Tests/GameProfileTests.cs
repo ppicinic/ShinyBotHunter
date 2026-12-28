@@ -41,7 +41,8 @@ namespace ShinyBotHunter.Tests
                 HasStaticEncounter: true,
                 HasHeadbuttTrees: true,
                 HasWildRunChecks: false,
-                HasHuntPlans: true), profile.Capabilities);
+                HasHuntPlans: true,
+                HasPhoneStones: true), profile.Capabilities);
             Assert.NotNull(profile.BattleParser);
             Assert.NotNull(profile.CreateOverworldReader);
             Assert.NotNull(profile.CreateStateReader);

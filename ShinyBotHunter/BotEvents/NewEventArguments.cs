@@ -50,6 +50,8 @@ namespace ShinyBotHunter.BotEvents
         public string? RecordingName { get; set; }
         public string? StaticEncounter { get; set; }
         public string? HuntPlan { get; set; }
+        public int? LeafStones { get; set; }
+        public int? FireStones { get; set; }
         public List<NewEventLegArguments>? Legs { get; set; }
 
         public NewEventLegArguments ToLeg()

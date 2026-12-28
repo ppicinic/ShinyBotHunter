@@ -73,11 +73,13 @@ Answering a call (map 39, Route 35, (378, 261)):
 | (none) | — | phone app state 1, the contact list | 0.9 s |
 | Touch the close icon, `S.232.180` | phone app state 1 | phone app state leaves 1 | 0.10 s |
 | (none) | — | no app, map ready (`[FS + 0x6C]` = 1), the start menu back | 1.52 s |
-| B | the start menu back | no task: field free | 0.23 s |
+| (none) | — | the start menu closes itself: its state reads 10, then 11, then no task: field free | with the row above, 1.75 s |
 
 A plain call took 4 or 6 A presses; the stone call 4. The whole answer took 7.6 and 8.8 s at 60 fps. Every press was sent at the first read of its gate with no settle time, and none had to be sent again: 2 calls at 60 fps, 13 unthrottled (those with 0.15 to 0.2 s pauses before the three menu presses).
 
 The stone call is known as soon as the call plays: script id 266 or 257 at the first read, and the gift entry is written before the first box. The spec should decide by the gift entry after the call, which is the value the collect step depends on.
+
+The spike sent a B once the start menu was back and took "no task" for its proof. The build sends one only if the menu reads idle (state 3), and over 11 answered calls on both games it never did: after a close by touch the menu goes through states 10 and 11 to the free field by itself (QA, 2026-12-28).
 
 B on the contact list does not close the Pokégear: the first B only moves the cursor to the bottom bar, the second closes. The close icon does it in one press.
 
@@ -133,12 +135,42 @@ Sixth launch, for the [Cut spec](../specs/navigator-cut.md). The live map object
 
 - Standing at Route 35 (380, 264): 15 active objects, one of them on (380, 265) with script 10000 (`std_field_cut`), sprite 86 and event flag 16 (a per-map temporary flag).
 - After the cut (A, Yes, A; field free 7.3 s after the first A): 14 active objects, none on (380, 265).
-- After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp.
+- After walking to Route 36 (392, 248) and back, 30 tiles each way with no gate or door: the tree is back on (380, 265). So a cut tree returns as soon as its map's objects are loaded again, not only after a warp. A wild battle and an answered call (the Pokégear over the field) do not bring it back (QA, 2026-12-28, once each).
 - The Radio Tower flag (`FLAG_BEAT_RADIO_TOWER_ROCKETS`, 0xC6, in the flag array at save data `+0x10D4`) reads 0 on this save.
 
 ## SoulSilver
 
 Seventh launch: SoulSilver (USA), header `POKEMON SS`, game code `IPGE`, revision 0, SHA-1 `4a89193e…`, on a copy of `hg-gina-alan-goldenrod.SaveRAM`. The HeartGold save loads on it as it is. Every read gave the same addresses and values as on HeartGold: `FS` `0x022A0290`, the ring manager at `[FS + 0x114]`, the Pokégear block at save data `+0xBAF0` with both numbers, both gift entries, the Items pocket, the Radio Tower flag, the badge byte and the map object table. Four forced tries at the Goldenrod anchor gave three rings (Lyra, Alan, Lyra); all three were answered and closed on the same gates in 8.1 to 9.5 s, so the Pokégear app, the phone state and the call state read the same too. The game was then saved on SoulSilver (save counter 49 to 50): `saves/ss-gina-alan-goldenrod.SaveRAM`. Not run on SoulSilver: a stone call, a handover, the Cut tree.
+
+## Leaving Alan's rings alone
+
+Eighth launch, HeartGold (the same ROM), a copy of `hg-gina-alan-goldenrod.SaveRAM`, both registered, at the Goldenrod anchor, unthrottled, tries forced by the minute counter. One run, `ignored.py`:
+
+| Step | Seen |
+|---|---|
+| Gina rang and was answered (script 252) | on the 4th try |
+| Every Alan ring after that left to end by itself | 189 tries: Alan rang 14 times, Gina 0, Lyra 64 |
+| Alan answered once (script 262) | the next try |
+| Gina rang again | 7 tries later |
+
+So an ignored ring does not count: after an answered call the caller stays silent until the other one has been answered too. If both were free to ring, 14 Alan rings in a row would come up once in 16 000.
+
+From the decompilation (`ov02_02251FDC` in `src/field/overlay_2_gear_phone.c`, `sub_0202AB18` in `src/save_misc.c`): the memory is written when a call is answered, a remembered caller is skipped, and the group's memory is cleared only when it holds as many callers as the group has registered. The count includes a caller who cannot ring on this map. Not seen: a third caller of the group (Wade), and Walt at the Route 35 anchor.
+
+## A story call goes first
+
+Ninth launch, the same ROM, save and anchor, unthrottled, tries forced. One run, `story.py`. The pending story calls are bits of a u16 at `+0x14E` of the block the ring manager's `+0x34` points to; bit 0 is Elm's call about the hatched egg. The script set that bit in RAM.
+
+| Step | Seen |
+|---|---|
+| Nothing pending, 40 tries, every ring left alone | Lyra 16, Gina 3, no ring 21 |
+| Elm's call pending, 15 tries, every ring left alone | Elm 15 of 15; the bit stays set |
+| Elm answered with the same presses as Gina's calls (script 13) | the bit clears, field free in 3 s |
+| Nothing pending, 40 tries, every ring left alone | Lyra 7, Gina 3, Alan 1, no ring 29 |
+
+So a story call rings at every try, with no roll, until it is answered, and nobody else calls meanwhile. In the ring manager `+0x03` reads 3 for such a ring and 0 for a random one.
+
+From the decompilation (`ov02_022521C0` and its table in `src/field/overlay_2_gear_phone.c`): the story callers are Elm (hatched egg, Pokérus), Oak (Pokédex progress), Mother (bought something), the Day-Care Man (an egg), the Bike Shop, Bill (full PC) and Baoba. The last three pick themselves up by a script. None but Elm's first was seen.
 
 ## Anchors
 
@@ -163,6 +195,8 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 - 2026-12-27: the Gina-only anchor is Goldenrod, not Azalea.
 - 2026-12-27: the target count of a stone is the amount in the bag, read from the Items pocket, not the number collected by this run.
 - 2026-12-27: the numbers are registered by the player before the hunt starts; the hunt registers nobody. Only the giver of a wanted stone has to be registered (Gina for Leaf, Alan for Fire).
+- 2026-12-27: every ring is answered but Lyra's (Ethan's on a female player's save): Alan's when only Leaf Stones are wanted, since Gina does not ring again without it, and the story calls, since nobody else rings while one is pending.
+- 2026-12-27: the hunt saves only when a Leaf or Fire Stone has gone into the bag.
 - 2026-12-27: no speed-up for this hunt; hunts act as a human would. About 15 hours per stone is accepted, and no launch setting changes.
 - 2026-12-27: Cut is built into the navigator first, Cut only, for every HGSS walk; the pathfinder always treats the tree as a tree and the bot reads at the tile whether it stands.
 - 2026-12-27: the hunt is refused on a save past the Radio Tower.
@@ -186,6 +220,8 @@ A giver calls on any map that takes calls except their own. Route 34, 35 and 36,
 | `maps.py`, `walk.py`, `thru.py`, `gcycle.py`, `launch-beside.ps1` | the fourth launch: the bot's map tiles printed, a grass-last walk over them, A through a field script, calls at the Goldenrod anchor until the stone call, a launch beside another EmuHawk |
 | `sim.py` | the simulation behind the table |
 | `togina.py` | the fifth launch: from the save's start to Gina in one run |
+| `ignored.py` (run folder `20261227-gina-ignored-spike/` in the feature worktree) | the eighth launch: Gina answered once, every Alan ring left alone, then Alan answered |
+| `story.py` (same folder as `ignored.py`) | the ninth launch: a pending Elm call left ringing, then answered |
 | `objs.py` | the sixth launch: the live map objects, before and after the cut |
 | `saves/hg-owner-postgym2.SaveRAM` | the pristine copy of the owner's save |
 | `SS-Stones.nds`, `saves/ss-gina-alan-goldenrod.SaveRAM` | the SoulSilver ROM copy and the same save, saved once on SoulSilver (SHA-1 `fe4bf35f…`) |
