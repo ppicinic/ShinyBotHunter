@@ -442,6 +442,61 @@ namespace ShinyBotHunter.Games.Hgss
         // skipAllowed (u8), 1: intro takes A (data + 0x628); static-encounter-milestones 7a; QA: hgss-static-shiny
         public int IntroSkipAllowedOffset => 0x628;
 
+        // FieldSystem.phoneRingManager; its flags (u8) at + 0x00, bit 0 active (FS + 0x114); observed;
+        // QA: hgss-phone-stones-call
+        public int PhoneRingManagerOffset => 0x114;
+
+        // The ring manager's callerId (u8), 255 none (manager + 0x02); observed; QA: hgss-phone-stones-call
+        public int PhoneRingCallerOffset => 0x02;
+
+        // SavePokegear (saveData + 0xBAF0); observed; QA: hgss-phone-stones-gina
+        public int PokegearSaveOffset => 0xBAF0;
+
+        // SavePokegear callPersistentState.rematches, 4 bytes per contact id: u16 flags (bit 1 hasGift), u16 giftItem
+        // (pokegear + 0x4B8); observed; QA: hgss-phone-stones-gina
+        public int PhoneGiftsOffset => 0x4B8;
+
+        // SavePokegear.phoneContacts, u8 ids, 0xFF empty (pokegear + 0x60C); observed; QA: hgss-phone-stones-refused
+        public int PhoneContactsOffset => 0x60C;
+
+        // NUM_PHONE_CONTACTS, the entries in phoneContacts; constant; observed; QA: hgss-phone-stones-refused
+        public int PhoneContactCount => 75;
+
+        // Bag.items, the Items pocket, u16 item then u16 count (saveData + 0x654); observed; QA: hgss-phone-stones-gina
+        public int ItemsPocketOffset => 0x654;
+
+        // NUM_BAG_ITEMS, the slots in the Items pocket; constant; observed; QA: hgss-phone-stones-gina
+        public int ItemsPocketSlots => 165;
+
+        // SaveVarsFlags.flags, flag n is bit n & 7 of byte n >> 3 (saveData + 0x10D4); observed;
+        // QA: hgss-phone-stones-refused
+        public int EventFlagsOffset => 0x10D4;
+
+        // FLAG_BEAT_RADIO_TOWER_ROCKETS; constant; observed 0 only, never seen set; QA: hgss-phone-stones-refused
+        public int RadioTowerFlag => 0xC6;
+
+        // The Pokégear app's init (app + 0x00); overlay root, rev 0; observed; QA: hgss-phone-stones-call
+        public uint PokegearInit => 0x021E642D;
+
+        // PokegearAppData.childApplication, OverlayManager * (data + 0x70); observed; QA: hgss-phone-stones-call
+        public int PokegearChildOffset => 0x70;
+
+        // PokegearAppData.childAppdata (data + 0x64); observed; QA: hgss-phone-stones-call
+        public int PokegearChildDataOffset => 0x64;
+
+        // PokegearPhoneAppData.callContext (child data + 0xC4); observed; QA: hgss-phone-stones-call
+        public int PhoneCallContextOffset => 0xC4;
+
+        // Call state.mainState (s32): 1 playing, 2 waiting for a button, 3 hang-up tone, 0 over (context + 0x88);
+        // observed; QA: hgss-phone-stones-call
+        public int PhoneCallStateOffset => 0x88;
+
+        // Call state.callerID (u8) (context + 0xA0); observed; QA: hgss-phone-stones-call
+        public int PhoneCallCallerOffset => 0xA0;
+
+        // Call state.scriptID (u16) (context + 0xA6); observed; QA: hgss-phone-stones-call
+        public int PhoneCallScriptOffset => 0xA6;
+
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 

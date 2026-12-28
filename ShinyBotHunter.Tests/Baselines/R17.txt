@@ -82,7 +82,7 @@ HgssNavigatorEventTests.cs 26
 HgssPickupTakeEvent.cs 6
 HgssPickupTakeEventTests.cs 12
 HgssPlanEvent.cs 25
-HgssPointerService.cs 151
+HgssPointerService.cs 172
 HgssPoisonWatch.cs 15
 HgssPokemonCenter.cs 5
 HgssPrimoEggEvent.cs 23
