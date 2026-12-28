@@ -1,4 +1,4 @@
-<!-- Derived from: docs/specs/phone-stones.md (Non-goals, FR-1 to FR-10, FR-13, FR-16), docs/research/phone-stones.md (The rule, How long it takes, Gina's trip, A story call goes first, Anchors), docs/specs/navigator-cut.md (QA scenario), ShinyBotHunter/Games/Hgss/HgssPhoneStonesEvent.cs, ShinyBotHunter/Games/Hgss/HgssPhoneCall.cs (AnswerAsync), ShinyBotHunter/Games/Hgss/HgssPhoneStonesEstimate.cs, ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (TurnAsync, SaveAsync), ShinyBotHunter/BotControl/BotService.cs (EstimatePhoneStonesAsync), ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (CheckForCatchAsync, TellAsync), ShinyBotHunter/Persistence/PokemonPersistenceService.cs (AddCounts), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the stones' rows), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (stonesAsked, estimateText), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (PhoneStonesLine) -->
+<!-- Derived from: docs/specs/phone-stones.md (Non-goals, FR-1 to FR-10, FR-13, FR-16), docs/research/phone-stones.md (The rule, How long it takes, Gina's trip, A story call goes first, Anchors), docs/specs/navigator-cut.md (QA scenario), ShinyBotHunter/Games/Hgss/HgssPhoneStonesEvent.cs, ShinyBotHunter/Games/Hgss/HgssPhoneCall.cs (AnswerAsync), ShinyBotHunter/Games/Hgss/HgssPhoneStonesEstimate.cs, ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (TurnAsync, SaveAsync), ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs (StopForTrainerAsync), ShinyBotHunter/Games/Hgss/HgssFieldScript.cs (ScriptStale), ShinyBotHunter/BotControl/BotEventRunner.cs (RunEventAsync), ShinyBotHunter/BotControl/BotService.cs (EstimatePhoneStonesAsync), ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (CheckForCatchAsync, TellAsync), ShinyBotHunter/Persistence/PokemonPersistenceService.cs (AddCounts), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the stones' rows), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (stonesAsked, estimateText), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (PhoneStonesLine), PokemonDashboard/src/renderer/src/components/PhaseCard.tsx (Game Encounters) -->
 # Phone Stones
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -88,7 +88,7 @@ On a walk the bot runs from wild Pokémon. A call that comes during a walk is ig
 
 - **It is done** when the bag holds the number of every ticked stone. The bot posts on Discord, for example, `Phone Stones: 3 Leaf Stones and 1 Fire Stone are in the bag on <game file>.`
 - **It waits for you** when something goes wrong. Every stop pings Discord and waits for **Resume**. A trainer battle and a shiny send their own message instead.
-- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md#stop-an-action-or-close-an-emulator) describes. Cancel sends no message. During a talk with Gina or Alan it takes effect only after the save. If that talk or save then stops, the message still comes.
+- **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md#stop-an-action-or-close-an-emulator) describes. Cancel sends no message, except the "not recorded" notice when a **Resume** is still looking for or saving a shiny you caught. During a talk with Gina or Alan it takes effect only after the save. If that talk or save then stops, the message still comes.
 
 A stop's message reads `<game file>: Phone Stones stopped <where>. <what the bot saw> The hunt is waiting: press Resume once the game stands in the field.` The backend's window shows the same as `[PhoneStones] stopped <where>: <what the bot saw>`.
 
@@ -146,11 +146,11 @@ A stop's message reads `<game file>: Phone Stones stopped <where>. <what the bot
 **It means** one press of the save was not taken. The stone is in the bag and not on the save file.
 **Do** close the save screen in the emulator so your character stands in the field. Then press **Resume**, and the bot saves first.
 
-**You see** a sentence with "did not read", such as "The Items pocket did not read." or "The ring manager did not read; the game reads ...".
+**You see** a sentence with "did not read", such as "The Items pocket did not read.", "The ring manager did not read; the game reads ..." or "InvalidOperationException: The position at ... did not read: ...".
 **It means** the bot could not read that value from the game's memory. The game may have been reset or may not be in the field.
 **Do** get your character back into the field, then press **Resume**.
 
-**You see** a sentence that starts with an error name, such as "HttpRequestException: ...".
+**You see** a sentence that starts with "HttpRequestException:", "TaskCanceledException:" or "IOException:".
 **It means** the emulator stopped answering.
 **Do** look at the emulator. If it still runs, press **Resume**. If it has closed, **Cancel** the hunt and start the emulator again. The stones saved so far are still in the bag.
 
