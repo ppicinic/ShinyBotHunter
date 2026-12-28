@@ -15,6 +15,8 @@ const PARAM_DISPLAY_NAMES: Record<string, string> = {
   Mode: 'Game',
   HuntPlan: 'Plan',
   StaticEncounter: 'Static Encounter',
+  LeafStones: 'Leaf Stones',
+  FireStones: 'Fire Stones',
 }
 export const getParamLabel = (param: string): string => PARAM_DISPLAY_NAMES[param] ?? param
 
@@ -62,10 +64,18 @@ export function initialParamsFor(schema: EventArgumentOptions): Record<string, s
   return params
 }
 
-/** True once every required parameter of the schema has a value. */
+export const STONE_PARAMS = ['LeafStones', 'FireStones']
+
+export function stonesAsked(params: Record<string, string>): boolean {
+  const ticked = STONE_PARAMS.map((p) => params[p]).filter(Boolean)
+  return ticked.length > 0 && ticked.every((amount) => /^[1-9]\d?$/.test(amount))
+}
+
+/** True once every required parameter has a value and, on a form with stones, one is ticked with 1 to 99. */
 export function requiredParamsFilled(schema: EventArgumentOptions, params: Record<string, string>): boolean {
   const required = schema.requiredParameters ?? []
-  return required.every((p) => params[p]?.trim())
+  const asksForStones = schema.optionalParameters?.includes('LeafStones')
+  return required.every((p) => params[p]?.trim()) && (!asksForStones || stonesAsked(params))
 }
 
 /** C# DayOfWeek's order, Sunday first. */

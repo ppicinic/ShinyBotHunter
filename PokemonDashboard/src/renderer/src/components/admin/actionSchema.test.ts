@@ -453,3 +453,34 @@ describe('the Plan action', () => {
     expect(buildLegBody({ HuntPlan: 'Johto nights' })).toStrictEqual({ HuntPlan: 'Johto nights' })
   })
 })
+
+describe('the Phone Stones action', () => {
+  const phoneStones: EventArgumentOptions = { name: 'Phone Stones', optionalParameters: ['LeafStones', 'FireStones'] }
+  const canRun = (LeafStones: string, FireStones: string): boolean => requiredParamsFilled(phoneStones, { LeafStones, FireStones })
+
+  it('labels the two fields Leaf Stones and Fire Stones', () => {
+    expect(phoneStones.optionalParameters!.map(getParamLabel)).toEqual(['Leaf Stones', 'Fire Stones'])
+  })
+
+  it('starts with neither ticked, and cannot run', () => {
+    expect(initialParamsFor(phoneStones)).toEqual({ LeafStones: '', FireStones: '' })
+    expect(requiredParamsFilled(phoneStones, initialParamsFor(phoneStones))).toBe(false)
+  })
+
+  it('runs with one stone or both ticked, each at 1 to 99', () => {
+    expect(canRun('3', '')).toBe(true)
+    expect(canRun('', '1')).toBe(true)
+    expect(canRun('99', '1')).toBe(true)
+  })
+
+  it('does not run with an emptied number, held as 0, or one that is not 1 to 99', () => {
+    expect(canRun('3', '0')).toBe(false)
+    for (const amount of ['0', '100', '-1', '1.5']) {
+      expect(canRun(amount, '')).toBe(false)
+    }
+  })
+
+  it('the Start body leaves out an unticked stone', () => {
+    expect(buildLegBody({ LeafStones: '3', FireStones: '' })).toStrictEqual({ LeafStones: '3' })
+  })
+})
