@@ -59,6 +59,35 @@ namespace ShinyBotHunter.Games.Hgss
                 : read.Select(r => r.Bytes).ToArray();
         }
 
+        internal static async Task<(bool Ringing, byte Caller)?> ReadRingAsync(IMemoryClient memory, CancellationToken ct)
+            => await TryReadBlockAsync(memory, Table.PhoneRingCallerOffset + 1, ct, Table.PhoneRingManagerOffset, 0) is { } ring
+                ? ((ring[0] & 1) != 0, ring[Table.PhoneRingCallerOffset])
+                : null;
+
+        internal static async Task<byte[]?> ReadRegisteredContactsAsync(IMemoryClient memory, CancellationToken ct)
+            => (await TryReadBlockAsync(memory, Table.PhoneContactCount, ct, Table.SaveDataOffset, Table.PokegearSaveOffset + Table.PhoneContactsOffset))
+                ?.Where(id => id != 0xFF).ToArray();
+
+        internal static async Task<(bool Waiting, ushort Item)?> ReadPhoneGiftAsync(IMemoryClient memory, byte contact, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 4, ct, Table.SaveDataOffset, Table.PokegearSaveOffset + Table.PhoneGiftsOffset + 4 * contact) is { } gift
+                ? ((gift[0] & 2) != 0, BitConverter.ToUInt16(gift, 2))
+                : null;
+
+        internal static async Task<int?> ReadItemsPocketCountAsync(IMemoryClient memory, ushort item, CancellationToken ct)
+            => (await TryReadBlockAsync(memory, 4 * Table.ItemsPocketSlots, ct, Table.SaveDataOffset, Table.ItemsPocketOffset))
+                ?.Chunk(4).Where(slot => BitConverter.ToUInt16(slot, 0) == item).Sum(slot => BitConverter.ToUInt16(slot, 2));
+
+        internal static async Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (Table.RadioTowerFlag >> 3)) is { } flags
+                ? (flags[0] & (1 << (Table.RadioTowerFlag & 7))) != 0
+                : null;
+
+        private static async Task<byte[]?> TryReadBlockAsync(IMemoryClient memory, int length, CancellationToken ct, params int[] hops)
+        {
+            ChainBlockResult read = (await memory.ReadChainBlocksAsync([new(Table.Anchor, hops, length)], ct: ct))[0];
+            return read.Status == ChainBlockStatus.Ok ? read.Bytes : null;
+        }
+
         public Task<string?> SoftResetAsync(string macro, Func<Task>? beforeIntro, CancellationToken ct)
             => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), async () =>
             {
