@@ -1,4 +1,12 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using ShinyBotHunter.BotControl;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Games.Rs;
+using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
 {
@@ -110,6 +118,54 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(alone, Compute([Gina, 0, 1, 2, 4, 6, 7, 9], leaf: 1, fire: 0).Hours);
             Assert.All(new byte[] { 25, 40, 46, 56, 57, 60, 61, 68, 70, 74 }, id => Assert.Equal(alone, Compute([Gina, id], leaf: 1, fire: 0).Hours));
             Assert.All(new byte[] { 13, 26, 39, 47, 55, 73 }, id => Assert.True(Compute([Gina, id], leaf: 1, fire: 0).Hours > alone));
+        }
+
+        private sealed class OneBotFactory(IOptions<ApplicationSettings> settings, FakeBot bot) : FakeBotFactory(settings, Task.CompletedTask, null)
+        {
+            public override IBot CreateBot(GameContext context) => bot;
+        }
+
+        private static async Task<BotService> ServiceWithAsync(FakeBot bot)
+        {
+            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
+            var service = new BotService(settings, new OneBotFactory(settings, bot), null!, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+            await service.ExecuteNewBotOrSpecialEvent(new() { EventName = "Launch Bot", GameName = "fake.nds" });
+            return service;
+        }
+
+        private static FakeBot HgssBot(FakeMemoryClient memory)
+            => new(Task.CompletedTask) { ChainBlocks = blocks => memory.ReadChainBlocksAsync(blocks).GetAwaiter().GetResult() };
+
+        [Fact]
+        public async Task TheServiceReadsTheBotsContactsAndBag()
+        {
+            const uint fieldSystem = 0x02300000, saveData = 0x02320000;
+            FakeMemoryClient memory = new();
+            memory.Place(0x021D4158, BitConverter.GetBytes(fieldSystem));
+            memory.Place(fieldSystem + 0x0C, BitConverter.GetBytes(saveData));
+            memory.Place(saveData + 0xBAF0 + 0x60C, [Gina, Wade, .. Enumerable.Repeat((byte)0xFF, 73)]);
+            memory.Place(saveData + 0x654, [85, 0, 2, 0, 82, 0, 1, 0]);
+            BotService service = await ServiceWithAsync(HgssBot(memory));
+
+            PhoneStonesEstimate estimate = await service.EstimatePhoneStonesAsync(0, leaf: 3, fire: 1);
+
+            Assert.Equivalent(Compute([Gina, Wade], leaf: 1, fire: 0), estimate, strict: true);
+        }
+
+        [Fact]
+        public async Task TheServiceRefuses()
+        {
+            BotService titleScreen = await ServiceWithAsync(HgssBot(new FakeMemoryClient()));
+            BotService ruby = await ServiceWithAsync(new FakeBot(Task.CompletedTask, RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()))));
+
+            foreach (int amount in new[] { -1, 100 })
+            {
+                await Assert.ThrowsAsync<ArgumentException>(() => titleScreen.EstimatePhoneStonesAsync(0, amount, 1));
+                await Assert.ThrowsAsync<ArgumentException>(() => titleScreen.EstimatePhoneStonesAsync(0, 1, amount));
+            }
+            await Assert.ThrowsAsync<ArgumentException>(() => titleScreen.EstimatePhoneStonesAsync(1, 1, 1));
+            await Assert.ThrowsAsync<ArgumentException>(() => ruby.EstimatePhoneStonesAsync(0, 1, 1));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => titleScreen.EstimatePhoneStonesAsync(0, 1, 1));
         }
     }
 }

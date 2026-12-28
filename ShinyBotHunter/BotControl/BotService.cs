@@ -307,6 +307,23 @@ namespace ShinyBotHunter.BotControl
             return result;
         }
 
+        public async Task<PhoneStonesEstimate> EstimatePhoneStonesAsync(int pos, int leaf, int fire)
+        {
+            if (leaf is < 0 or > 99 || fire is < 0 or > 99)
+            {
+                throw new ArgumentException("An amount of stones is 0 to 99.");
+            }
+            if (GetBotAt(pos) is not { GameFlavor: GameFlavor.HGSS } bot)
+            {
+                throw new ArgumentException($"There is no HeartGold or SoulSilver bot at position: {pos}");
+            }
+            return await HgssSession.ReadRegisteredContactsAsync(bot, CancellationToken.None) is { } registered
+                && await HgssSession.ReadItemsPocketCountAsync(bot, HgssPhoneStonesEstimate.LeafStone, CancellationToken.None) is { } leafInBag
+                && await HgssSession.ReadItemsPocketCountAsync(bot, HgssPhoneStonesEstimate.FireStone, CancellationToken.None) is { } fireInBag
+                ? HgssPhoneStonesEstimate.Compute(registered, (leaf, fire), (leafInBag, fireInBag))
+                : throw new InvalidOperationException($"{bot.GameFileName}: the phone contacts and the bag could not be read. Try again once the game is in the field.");
+        }
+
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
             if (GetBotAt(pos) is not { } bot)
