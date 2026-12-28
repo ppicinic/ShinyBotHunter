@@ -412,6 +412,29 @@ export function closeOwnEmuHawks(): void {
   if (own.length > 0) powershell(own.map((e) => `[void](Get-Process -Id ${e.pid}).CloseMainWindow()`).join('; '))
 }
 
+let suspendedEmuHawk: number | null = null
+
+function ntProcess(call: 'NtSuspendProcess' | 'NtResumeProcess', pid: number): void {
+  const status = powershell(`
+Add-Type -Namespace Nt -Name Native -MemberDefinition '[DllImport("ntdll.dll")] public static extern int ${call}(IntPtr process);'
+[Nt.Native]::${call}((Get-Process -Id ${pid}).Handle)`)
+  if (status !== '0') throw new Error(`${call} on EmuHawk ${pid} answered "${status}", not 0`)
+  step(`${call} on EmuHawk ${pid}`)
+}
+
+export function suspendOwnEmuHawk(): void {
+  const { own } = ownEmulators('EmuHawk.exe')
+  if (own.length !== 1) throw new Error(`this run started ${own.length} EmuHawks, not one; none suspended`)
+  suspendedEmuHawk = own[0].pid
+  ntProcess('NtSuspendProcess', suspendedEmuHawk)
+}
+
+export function resumeOwnEmuHawk(): void {
+  if (suspendedEmuHawk === null) return
+  ntProcess('NtResumeProcess', suspendedEmuHawk)
+  suspendedEmuHawk = null
+}
+
 export function dolphinRunning(): boolean {
   return spawnSync('tasklist', ['/FI', 'IMAGENAME eq Dolphin.exe', '/NH'], { encoding: 'utf8' }).stdout.includes('Dolphin.exe')
 }

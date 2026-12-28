@@ -42,6 +42,7 @@ $Scenarios = [ordered]@{
     'hgss-primo-anchor-walk'                     = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-wild-speed'                            = @{ note = 'about 55 minutes' }
     'hgss-wild-speed:route33'                    = @{ env = @{ QA_HGSS_SPEED_ROM = 'Pokemon HeartGold'; QA_HGSS_SPEED_PHASE = 'Route 33'; QA_HGSS_SPEED_STEP_DOWN = '2' } }
+    'hgss-start-frozen'                          = @{ note = 'needs hgss/qa-route29.SaveRAM' }
     'hgss-wild-trainer'                          = @{ note = 'needs hgss/qa-ss-route30.SaveRAM' }
     'hgss-wild-catch-resume:ss'                  = @{ env = @{ QA_HGSS_VARIANT = 'ss' }; note = 'needs hgss/qa-ss-route30-catch.SaveRAM' }
     'hgss-wild-catch-resume:menu-open'           = @{ env = @{ QA_START_MENU = 'open' } }
@@ -95,7 +96,7 @@ $Scenarios = [ordered]@{
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
 $Areas = [ordered]@{
     'persistence' = @{ paths = 'ShinyBotHunter/Persistence/**', 'ShinyBotHunter/Migrations/**'; specs = 'hgss-route33', 'rs-wild-sapphire', 'rs-wild-missed-count', '*-wild-catch-resume' }
-    'bot-control' = @{ paths = 'ShinyBotHunter/BotControl/**', 'ShinyBotHunter/Controllers/**', 'ShinyBotHunter/Games/Bot.cs', 'ShinyBotHunter/Games/BotFactory.cs', 'ShinyBotHunter/Games/GameProfile*.cs', 'ShinyBotHunter/Emulators/*.cs', 'ApiHawk/**'; specs = 'hgss-route33', 'rs-wild-sapphire', '*-refusals' }
+    'bot-control' = @{ paths = 'ShinyBotHunter/BotControl/**', 'ShinyBotHunter/Controllers/**', 'ShinyBotHunter/Games/Bot.cs', 'ShinyBotHunter/Games/BotFactory.cs', 'ShinyBotHunter/Games/GameProfile*.cs', 'ShinyBotHunter/Emulators/*.cs', 'ApiHawk/**'; specs = 'hgss-route33', 'rs-wild-sapphire', '*-refusals', 'hgss-start-frozen' }
     'hgss-wild'   = @{ paths = 'ShinyBotHunter/BotEvents/WildEncounter/**', 'ShinyBotHunter/BotEvents/Target/**', 'ShinyBotHunter/Games/Gen4*.cs', 'ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldSystemStateReader.cs', 'ShinyBotHunter/Games/Hgss/HgssProfile.cs', 'ShinyBotHunter/Games/Hgss/HgssSession.cs', 'ShinyBotHunter/Macro/Configs/HGSS/**'; specs = 'hgss-route33', 'hgss-wild-*' }
     'hgss-train'  = @{ paths = 'ShinyBotHunter/Games/Hgss/LevelUpFlow.cs'; specs = 'hgss-route33-*' }
     'hgss-nav'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs', 'ShinyBotHunter/Games/Hgss/HgssFieldScript.cs', 'ShinyBotHunter/Games/Hgss/HgssPoisonWatch.cs', 'ShinyBotHunter/Games/Hgss/HgssPokemonCenter.cs', 'ShinyBotHunter/Games/Hgss/HgssSegmentWalk.cs', 'ShinyBotHunter/Games/Hgss/HgssOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/HGSS/**'; specs = 'hgss-nav-*' }
