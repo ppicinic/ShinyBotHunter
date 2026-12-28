@@ -82,6 +82,33 @@ namespace ShinyBotHunter.Games.Hgss
                 ? (flags[0] & (1 << (Table.RadioTowerFlag & 7))) != 0
                 : null;
 
+        internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
+
+        internal static async Task<PokegearRead> ReadPokegearAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, 0], 4),
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.AppDataOffset, Table.PokegearChildOffset, Table.OverlayProcStateOffset], 4),
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.AppDataOffset, Table.PokegearChildDataOffset, Table.PhoneCallContextOffset, Table.PhoneCallStateOffset],
+                    Table.PhoneCallScriptOffset + 2 - Table.PhoneCallStateOffset),
+            ], ct: ct);
+            (ChainBlockResult app, ChainBlockResult phone, ChainBlockResult call) = (read[0], read[1], read[2]);
+            bool? open = app.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(app.Bytes, 0) == Table.PokegearInit
+                : app is { Status: ChainBlockStatus.NullPointer, Hop: 2 } ? false
+                : null;
+            if (open is not true)
+            {
+                return new(open, null, null, null, null);
+            }
+            int? phoneState = phone.Status == ChainBlockStatus.Ok ? BitConverter.ToInt32(phone.Bytes, 0) : null;
+            return call.Status == ChainBlockStatus.Ok
+                ? new(open, phoneState, BitConverter.ToInt32(call.Bytes, 0),
+                    call.Bytes[Table.PhoneCallCallerOffset - Table.PhoneCallStateOffset],
+                    BitConverter.ToUInt16(call.Bytes, Table.PhoneCallScriptOffset - Table.PhoneCallStateOffset))
+                : new(open, phoneState, null, null, null);
+        }
+
         private static async Task<byte[]?> TryReadBlockAsync(IMemoryClient memory, int length, CancellationToken ct, params int[] hops)
         {
             ChainBlockResult read = (await memory.ReadChainBlocksAsync([new(Table.Anchor, hops, length)], ct: ct))[0];

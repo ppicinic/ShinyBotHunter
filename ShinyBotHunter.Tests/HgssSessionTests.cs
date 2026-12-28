@@ -9,6 +9,12 @@ namespace ShinyBotHunter.Tests
         private const uint FieldSystem = 0x02300000;
         private const uint RingManager = 0x02310000;
         private const uint SaveData = 0x02320000;
+        private const uint AppSlots = 0x02330000;
+        private const uint App = 0x02340000;
+        private const uint AppData = 0x02350000;
+        private const uint PhoneApp = 0x02360000;
+        private const uint PhoneData = 0x02370000;
+        private const uint CallContext = 0x02380000;
 
         private static FakeMemoryClient FieldMemory()
         {
@@ -83,6 +89,52 @@ namespace ShinyBotHunter.Tests
             memory.Place(SaveData + 0x10EC, [flags]);
 
             Assert.Equal(cleared, await HgssSession.ReadRadioTowerClearedAsync(memory, CancellationToken.None));
+        }
+
+        private static FakeMemoryClient PokegearMemory(int phoneState)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem, AppSlots);
+            PlacePointer(memory, AppSlots + 0x04, App);
+            memory.Place(App, BitConverter.GetBytes(0x021E642Du));
+            PlacePointer(memory, App + 0x1C, AppData);
+            PlacePointer(memory, AppData + 0x70, PhoneApp);
+            memory.Place(PhoneApp + 0x14, BitConverter.GetBytes(phoneState));
+            PlacePointer(memory, AppData + 0x64, PhoneData);
+            return memory;
+        }
+
+        [Fact]
+        public async Task ReadPokegearAsync_ReadsTheCall()
+        {
+            FakeMemoryClient memory = PokegearMemory(phoneState: 6);
+            PlacePointer(memory, PhoneData + 0xC4, CallContext);
+            memory.Place(CallContext + 0x88, BitConverter.GetBytes(1));
+            memory.Place(CallContext + 0xA0, [49]);
+            memory.Place(CallContext + 0xA6, BitConverter.GetBytes((ushort)257));
+
+            Assert.Equal(new HgssSession.PokegearRead(true, 6, 1, 49, 257), await HgssSession.ReadPokegearAsync(memory, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ReadPokegearAsync_ReadsTheContactListWithNoCall()
+        {
+            FakeMemoryClient memory = PokegearMemory(phoneState: 1);
+
+            Assert.Equal(new HgssSession.PokegearRead(true, 1, null, null, null), await HgssSession.ReadPokegearAsync(memory, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ReadPokegearAsync_TellsNoAppAndAnotherAppFromAnUnreadChain()
+        {
+            FakeMemoryClient noApp = PokegearMemory(phoneState: 6);
+            PlacePointer(noApp, AppSlots + 0x04, 0);
+            FakeMemoryClient otherApp = PokegearMemory(phoneState: 6);
+            otherApp.Place(App, BitConverter.GetBytes(0x02078E31u));
+
+            Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(noApp, CancellationToken.None));
+            Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(otherApp, CancellationToken.None));
+            Assert.Equal(new HgssSession.PokegearRead(null, null, null, null, null), await HgssSession.ReadPokegearAsync(new FakeMemoryClient(), CancellationToken.None));
         }
 
         [Fact]
