@@ -1,4 +1,4 @@
-import type { Condition, ConditionalParameter, EncounterType, EventArgumentOptions, GameRomInfo, NewEventLegArguments, StepArguments, TrainType, Weekday } from '../../types/api'
+import type { Condition, ConditionalParameter, EncounterType, EventArgumentOptions, GameRomInfo, NewEventLegArguments, PhoneStonesEstimate, StepArguments, TrainType, Weekday } from '../../types/api'
 
 // Maps internal parameter names to user-friendly display labels
 const PARAM_DISPLAY_NAMES: Record<string, string> = {
@@ -15,6 +15,8 @@ const PARAM_DISPLAY_NAMES: Record<string, string> = {
   Mode: 'Game',
   HuntPlan: 'Plan',
   StaticEncounter: 'Static Encounter',
+  LeafStones: 'Leaf Stones',
+  FireStones: 'Fire Stones',
 }
 export const getParamLabel = (param: string): string => PARAM_DISPLAY_NAMES[param] ?? param
 
@@ -62,10 +64,30 @@ export function initialParamsFor(schema: EventArgumentOptions): Record<string, s
   return params
 }
 
-/** True once every required parameter of the schema has a value. */
+export const STONE_PARAMS = ['LeafStones', 'FireStones']
+
+export function stonesAsked(params: Record<string, string>): boolean {
+  const ticked = STONE_PARAMS.map((p) => params[p]).filter(Boolean)
+  return ticked.length > 0 && ticked.every((amount) => /^[1-9]\d?$/.test(amount))
+}
+
+export function estimateText({ hours, first, notRegistered }: PhoneStonesEstimate): string {
+  if (hours === 0) return 'The bag already holds enough.'
+  if (first) {
+    const stones = `${first.stones} ${first.stone} Stone${first.stones === 1 ? '' : 's'}`
+    const missing = notRegistered.length > 1 ? ` Not registered yet: ${notRegistered.join(' and ')}.` : ''
+    return `About ${first.hours} hours. Quicker: ${first.giver} alone for ${stones}, then register ${first.then}.${missing}`
+  }
+  if (notRegistered.length === 0) return `About ${hours} hours.`
+  const owners = notRegistered.map((name) => `${name}'s`).join(' and ')
+  return `About ${hours} hours, once ${owners} ${notRegistered.length === 1 ? 'number is' : 'numbers are'} registered.`
+}
+
+/** True once every required parameter has a value and, on a form with stones, one is ticked with 1 to 99. */
 export function requiredParamsFilled(schema: EventArgumentOptions, params: Record<string, string>): boolean {
   const required = schema.requiredParameters ?? []
-  return required.every((p) => params[p]?.trim())
+  const asksForStones = schema.optionalParameters?.includes('LeafStones')
+  return required.every((p) => params[p]?.trim()) && (!asksForStones || stonesAsked(params))
 }
 
 /** C# DayOfWeek's order, Sunday first. */

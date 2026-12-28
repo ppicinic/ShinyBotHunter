@@ -201,4 +201,4 @@ The other settings in the file name the recorded button presses and the waits fo
 
 What the hunt was built to do is in the [Diamond, Pearl and Platinum starter hunt spec](../../specs/dppt-starter-hunt.md). How the bot reads these games, and where the times on this page come from, is in the [research notes](../../research/dppt-starter.md).
 
-Next: [Discord](../05-discord.md)
+Next: [Phone Stones](10-phone-stones.md)

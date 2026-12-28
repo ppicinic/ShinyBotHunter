@@ -543,7 +543,7 @@ namespace ShinyBotHunter.Tests
             game.Calls.Enqueue((Gina, true));
 
             Assert.Equal(EventState.Waiting, await game.RunAsync());
-            Assert.Contains("GameStateTimeoutException: Waited for Gina's script;", Assert.Single(game.Told));
+            Assert.Contains("stopped at the talk with Gina. Waited for Gina's script;", Assert.Single(game.Told));
             game.Screen = Free;
 
             Assert.Equal(EventState.Complete, await game.ResumeAsync());
