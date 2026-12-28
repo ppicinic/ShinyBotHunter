@@ -58,6 +58,7 @@ namespace ShinyBotHunter.Games.Hgss
             {
                 // A stale-timeout parks the bot for the operator rather than crashing the event.
                 logger.LogWarning(ex, "[Navigator] ");
+                OrchestratorEvent.ClearNavigation(state, "a stale-timeout", logger);
                 state.SwapState(EventState.Waiting);
             }
 
