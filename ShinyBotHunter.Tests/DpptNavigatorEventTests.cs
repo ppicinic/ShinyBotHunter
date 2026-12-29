@@ -6,6 +6,8 @@ using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
+using System.Diagnostics;
+using Xunit.Abstractions;
 
 namespace ShinyBotHunter.Tests
 {
@@ -28,8 +30,11 @@ namespace ShinyBotHunter.Tests
         private static readonly GraphService Graph = new(Path.Combine(RepoPaths.AppProject, "Data", "DP"), withMapsWithoutNodes: true);
         private static readonly string OverworldIds = string.Join('.', Dp.GetGameMapIds(0));
 
-        public DpptNavigatorEventTests()
+        private readonly ITestOutputHelper output;
+
+        public DpptNavigatorEventTests(ITestOutputHelper output)
         {
+            this.output = output;
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
@@ -404,6 +409,24 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
             Assert.Equal([EventState.ReturnToStart], walk.State.State);
+        }
+
+        [Theory]
+        [InlineData(181, 612, 589, 845)]
+        [InlineData(145, 752, 312, 765)]
+        public async Task Plan_BetweenFarPoints_IsQuick(int x, int y, int goalX, int goalY)
+        {
+            PathfindingService pathfinding = DpptProfile.CreateDp(new PokemonMetadataService(null!)).Pathfinding!;
+            int map = Dp.GetGameMapIds(0)[0];
+
+            Stopwatch planning = Stopwatch.StartNew();
+            IEnumerable<NodePoint>? route = await pathfinding.FindNodePath(map, x, y, map, goalX, goalY, new Capability(), (byte)Direction.None);
+            planning.Stop();
+
+            string took = $"({x}, {y}) to ({goalX}, {goalY}) was planned in {planning.Elapsed.TotalMilliseconds:0} ms";
+            output.WriteLine(took);
+            Assert.NotNull(route);
+            Assert.True(planning.Elapsed < TimeSpan.FromSeconds(10), took);
         }
     }
 }
