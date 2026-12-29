@@ -137,7 +137,9 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 | `Only x or y range must be supplied, not both.` | Both ranges were entered. | Enter only one of them. |
 | `TargetLevel must be a positive value when a train mode is enabled.` | Training needs a level to stop at. | Enter a target level above zero. |
 | `A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.` | With no target, the hunt would never stop. | Pick a target, or a train mode. |
-| `Diamond and Pearl have no training yet.` | Train Type Standard or Switch was picked on Diamond or Pearl. | Set Train Type to None. |
+| `Diamond and Pearl have no training yet.` | Train Type Standard or Switch was sent on Diamond or Pearl, though it is greyed out. | Set Train Type to None. |
+| `No Target needs a train mode, which Diamond and Pearl do not have yet.` | Target Type NoTarget was sent on Diamond or Pearl, though it is greyed out. | Pick ShinyTarget or PhaseTarget. |
+| `Diamond and Pearl have no Headbutt trees.` | Encounter Type Headbutt was sent on Diamond or Pearl, though it is greyed out. | Pick Spin or Run. |
 | `SwitchSlot must be between 2 and 6 for Switch train mode.` | The switch slot is out of range. | Pick a slot from 2 to 6. |
 | `At least one leg must be supplied for Chained Encounter.` | The chained encounter has no legs. | Add at least one leg. |
 | `Party is full (<n>/<max>). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.` | The egg needs a free party slot. | Put a Pokémon in the PC, save, and start again. |

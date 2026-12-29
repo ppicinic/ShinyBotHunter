@@ -33,7 +33,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
         {
             GameCapabilities caps = bot.Profile.Capabilities;
-            var ruledOut = DisabledByCapabilities(caps);
+            var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps);
             foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
             {
                 if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
@@ -269,14 +269,21 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal const string PartyUnreadable = "The party could not be read; try again once the game is in the field.";
         private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
-        internal const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
 
-        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameCapabilities c)
+        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c)
         {
+            string games = string.Join(" and ", Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor));
             var disabled = new Dictionary<string, Dictionary<string, string>>();
             if (!c.HasHeadbuttTrees)
             {
-                disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = NoHeadbuttTrees };
+                disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = $"{games} have no Headbutt trees." };
+            }
+            if (!c.HasTraining)
+            {
+                string noTraining = $"{games} have no training yet.";
+                disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} do not have yet." };
+                disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
+                disabled["Pickup"] = new() { ["true"] = noTraining };
             }
             return disabled;
         }

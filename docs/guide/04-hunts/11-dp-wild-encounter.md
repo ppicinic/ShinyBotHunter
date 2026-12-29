@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
 # Diamond and Pearl wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -41,10 +41,10 @@ The hunt runs until this milestone is complete, whichever Target Type you pick. 
 1. On the dashboard, find the entry for your emulator under **Active Emulators**.
 2. Pick **Wild Encounter**.
 3. In **Milestone**, pick the one you made.
-4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny.
+4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny. **NoTarget** is greyed out, with the reason in brackets.
 5. In **Encounter Type**, pick **Spin** to turn on the spot, or **Run** to run along a line. One is as fast as the other.
 6. For **Run**, fill in one range and leave the other at 0: **X Range** is how many tiles to run left and right of where you stand, **Y Range** how many up and down.
-7. Leave **Train Type** at None.
+7. Leave **Train Type** at None. **Standard** and **Switch** are greyed out, with the reason in brackets.
 8. Press **Run**.
 
 The entry shows the hunt as running.
@@ -160,15 +160,15 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | You see | It means | Do |
 |---|---|---|
 | `The emulator did not answer within 10 s. Check its window, then start again.` | The emulator is frozen, paused or closed. | Get it running again, then press **Run**. |
-| `Diamond and Pearl have no training yet.` | Train Type is Standard or Switch. | Set **Train Type** to None. |
-| `A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.` | NoTarget is for training, which these games do not have yet. | Pick **ShinyTarget** or **PhaseTarget**. A train type does not help. |
+| `Diamond and Pearl have no training yet.` | Train Type is Standard or Switch. Both are greyed out, but one you picked for another game on the same emulator entry can still be selected. | Set **Train Type** to None. |
+| `No Target needs a train mode, which Diamond and Pearl do not have yet.` | Target Type is NoTarget. It is greyed out, but can still be selected when you picked it for another game on the same emulator entry. | Pick **ShinyTarget** or **PhaseTarget**. |
 | `A x or y range must be supplied for Run Encounter Event` | Both ranges are 0. | Fill in **X Range** or **Y Range** with a number above 0. |
 | `Only x or y range must be supplied, not both.` | Both ranges are filled in. | Set one of them to 0. |
 | `X and Y range must be non-negative values` | A range is below 0. | Use a number above 0. |
 | `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` | The milestone is not offered on this game file. | Change it in the [Milestone Editor](../03-dashboard.md#game-files-archived-and-the-location), or pick another. |
 | `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place. | Pick one with no location. |
 | `DP:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
-| `Ruby and Sapphire have no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. It names the wrong games: Diamond and Pearl have none either. | Pick **Spin** or **Run**. |
+| `Diamond and Pearl have no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
 
 For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
 

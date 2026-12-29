@@ -95,7 +95,7 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task DpBot_ListsWildEncounterOnly_WithHeadbuttAndPickupGreyed()
+        public async Task DpBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed()
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, DpWithAnyRevision());
@@ -107,9 +107,11 @@ namespace ShinyBotHunter.Tests
             var wild = Assert.Single(await service.GetBotActionsAsync(0));
 
             Assert.Equal("Wild Encounter", wild.Name);
-            Assert.Equal(["EncounterType", "Pickup"], wild.DisabledChoices!.Keys);
-            Assert.Equal(["Headbutt"], wild.DisabledChoices["EncounterType"].Keys);
-            Assert.Equal(["true"], wild.DisabledChoices["Pickup"].Keys);
+            Assert.Equal(["EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
+            Assert.Equal(new() { ["Headbutt"] = "Diamond and Pearl have no Headbutt trees." }, wild.DisabledChoices["EncounterType"]);
+            Assert.Equal(new() { ["NoTarget"] = "No Target needs a train mode, which Diamond and Pearl do not have yet." }, wild.DisabledChoices["TargetType"]);
+            Assert.Equal(new() { ["Standard"] = "Diamond and Pearl have no training yet.", ["Switch"] = "Diamond and Pearl have no training yet." }, wild.DisabledChoices["TrainType"]);
+            Assert.Equal(new() { ["true"] = "Diamond and Pearl have no training yet." }, wild.DisabledChoices["Pickup"]);
         }
 
         private static Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildDpLeg(NewEventArguments args)
@@ -135,6 +137,7 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(TrainType.Standard)]
         [InlineData(TrainType.Switch)]
+        [InlineData((TrainType)3)]
         public async Task DpStart_WithATrainType_IsRefused(TrainType trainType)
         {
             var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpLeg(new()
@@ -143,6 +146,16 @@ namespace ShinyBotHunter.Tests
             }));
 
             Assert.Equal("Diamond and Pearl have no training yet.", refused.Message);
+        }
+
+        [Theory]
+        [InlineData("NoTarget", EncounterType.Spin, "No Target needs a train mode, which Diamond and Pearl do not have yet.")]
+        [InlineData("ShinyTarget", EncounterType.Headbutt, "Diamond and Pearl have no Headbutt trees.")]
+        public async Task DpStart_WithAnotherGreyedChoice_IsRefused(string target, EncounterType type, string reason)
+        {
+            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpLeg(new() { PhaseName = "Route 201", TargetType = target, EncounterType = type }));
+
+            Assert.Equal(reason, refused.Message);
         }
 
         [Fact]
