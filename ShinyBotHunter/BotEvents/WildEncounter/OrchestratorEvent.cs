@@ -180,6 +180,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
             EncounterType.Headbutt => bot.Profile.CreateHeadbuttEncounter!(bot, loggers),
+            _ when EncounterParams.RodOf(encounterParams.type) is { } rod => bot.Profile.CreateFishingEncounter!(bot, rod, loggers),
             _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
         };
 

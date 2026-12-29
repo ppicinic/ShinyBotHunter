@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
@@ -54,6 +55,26 @@ namespace ShinyBotHunter.Tests
             createBattleEvent: _ => throw new NotImplementedException(),
             saveGame: (_, _) => Task.FromResult(SaveReturns(calls, stops)),
             rateInputs: (_, _) => throw new NotImplementedException(), closeRepelMessage: (_, _, _, _, _, _) => throw new NotImplementedException());
+
+        [Theory]
+        [InlineData(EncounterType.FishOldRod, Modality.OldRod)]
+        [InlineData(EncounterType.FishGoodRod, Modality.GoodRod)]
+        [InlineData(EncounterType.FishSuperRod, Modality.SuperRod)]
+        public void BuildEncounter_FishingType_IsTheFishingEvent(EncounterType type, Modality rod)
+        {
+            GameProfile hgss = FakeBot.DefaultProfile();
+            List<Modality> rods = [];
+            GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, hgss.Parser, hgss.BattleParser,
+                hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
+                createNavigatorEvent: hgss.CreateNavigatorEvent, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: (bot, r, loggers) => { rods.Add(r); return hgss.CreateFishingEncounter!(bot, r, loggers); }, readRodsInBag: hgss.ReadRodsInBag);
+
+            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask, profile), new EncounterParams(type), NullLoggerFactory.Instance);
+
+            Assert.IsType<HgssFishingEncounterEvent>(encounter);
+            Assert.Equal([rod], rods);
+        }
 
         private static string? SaveReturns(List<string> calls, string?[] stops)
         {
