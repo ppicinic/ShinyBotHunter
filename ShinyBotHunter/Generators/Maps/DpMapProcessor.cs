@@ -229,6 +229,8 @@ namespace ShinyBotHunter.Generators.Maps
             return maps;
         }
 
+        internal IEnumerable<(int X, int Y)> ObjectTiles(int mapId) => events[mapId].People.Select(person => (person.X, person.Y));
+
         internal List<Warp> Warps()
         {
             var warps = new List<Warp>();

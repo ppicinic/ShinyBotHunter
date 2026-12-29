@@ -61,6 +61,23 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task Route201_RunLeavesOutAFlaggedObjectsTile()
+        {
+            byte[] itsTile = [112, 0, 855 & 0xFF, 855 >> 8];
+            byte[] onTheRun = [143, 0, 844 & 0xFF, 844 >> 8];
+            var (milestones, _) = await GenerateChanged(copy =>
+            {
+                string events = Path.Combine(copy, "files", "fielddata", "eventdata", "zone_event_release", "narc_0327.bin");
+                byte[] bytes = File.ReadAllBytes(events);
+                onTheRun.CopyTo(bytes, bytes.AsSpan().IndexOf(itsTile));
+                File.WriteAllBytes(events, bytes);
+            });
+
+            var anchor = milestones[RomVersion.Diamond][0].Anchor!;
+            Assert.False(anchor.Y == 844 && Math.Abs(anchor.X - 143) <= anchor.XRange, anchor.ToString());
+        }
+
+        [Fact]
         public async Task DayAndNight_ReplaceSlotsTwoAndThree()
         {
             var (milestones, _) = await GenerateWithRoute209();
@@ -127,14 +144,14 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task Committed_OreburghMine_RunsOnItsCaveFloor()
+        public async Task Committed_OreburghMine_RunsOnItsCaveFloor_ShortOfTheItemAt19()
         {
             var mine = Find(MilestoneFile.Load(Committed), RomVersion.Diamond, "198-land");
             var maps = new MapService(Committed);
 
-            Assert.Equal(new Anchor(198, 14, 4, 6, 0), mine.Anchor);
-            Assert.Equal(Constant.MAP_CaveFloor, maps.GetMap(198)[4, 14]);
-            var (toCenter, back) = await ToACenterAndBack(maps, 198, 14, 4);
+            Assert.Equal(new Anchor(198, 13, 4, 5, 0), mine.Anchor);
+            Assert.Equal(Constant.MAP_CaveFloor, maps.GetMap(198)[4, 13]);
+            var (toCenter, back) = await ToACenterAndBack(maps, 198, 13, 4);
             Assert.NotNull(toCenter);
             Assert.NotNull(back);
         }
@@ -149,7 +166,7 @@ namespace ShinyBotHunter.Tests
             {
                 var land = list.Where(milestone => milestone.Modality == Modality.Land).ToList();
                 var anchored = land.Where(milestone => milestone.Anchor is not null).ToList();
-                Assert.Equal((50, 36), (anchored.Count, land.Count - anchored.Count));
+                Assert.Equal((45, 41), (anchored.Count, land.Count - anchored.Count));
                 Assert.All(anchored, milestone =>
                 {
                     var anchor = milestone.Anchor!;
@@ -173,6 +190,16 @@ namespace ShinyBotHunter.Tests
             var (toCenter, back) = await ToACenterAndBack(maps, 204, x, y);
             Assert.NotNull(toCenter);
             Assert.Null(back);
+        }
+
+        [Fact]
+        public void Committed_PlacesTheWalkCannotReallyReach_HaveNoAnchor()
+        {
+            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+            {
+                Assert.All(new[] { "225-land", "245-land", "246-land", "247-land", "248-land" }, id => Assert.Null(list.Single(milestone => milestone.Id == id).Anchor));
+                Assert.Equal(new Anchor(244, 32, 66, 4, 0), list.Single(milestone => milestone.Id == "244-land").Anchor);
+            });
         }
 
         [Fact]
@@ -220,7 +247,18 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> GenerateWithRoute209()
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> GenerateWithRoute209() => await GenerateChanged(copy =>
+        {
+            string headerFile = Path.Combine(copy, "arm9", "src", "map_header.c");
+            string headers = File.ReadAllText(headerFile);
+            foreach (var (map, number) in new[] { ("SANDGEM_POKECENTER", 140), ("SANDGEM_PROFESSOR_ASSISTANT_HOUSE_1F", 150), ("SANDGEM_PROFESSOR_ASSISTANT_HOUSE_2F", 150) })
+            {
+                headers = Regex.Replace(headers, $@"0xFFFF(?=.*// MAP_{map}\r?$)", $"ENCDATA(NARC_d_enc_data_narc_0{number}_bin, NARC_p_enc_data_narc_0{number}_bin)", RegexOptions.Multiline);
+            }
+            File.WriteAllText(headerFile, headers);
+        });
+
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> GenerateChanged(Action<string> change)
         {
             string copy = Path.Combine(Path.GetTempPath(), "dpfixture-" + Guid.NewGuid().ToString("N"));
             try
@@ -231,13 +269,7 @@ namespace ShinyBotHunter.Tests
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     File.Copy(file, target);
                 }
-                string headerFile = Path.Combine(copy, "arm9", "src", "map_header.c");
-                string headers = File.ReadAllText(headerFile);
-                foreach (var (map, number) in new[] { ("SANDGEM_POKECENTER", 140), ("SANDGEM_PROFESSOR_ASSISTANT_HOUSE_1F", 150), ("SANDGEM_PROFESSOR_ASSISTANT_HOUSE_2F", 150) })
-                {
-                    headers = Regex.Replace(headers, $@"0xFFFF(?=.*// MAP_{map}\r?$)", $"ENCDATA(NARC_d_enc_data_narc_0{number}_bin, NARC_p_enc_data_narc_0{number}_bin)", RegexOptions.Multiline);
-                }
-                File.WriteAllText(headerFile, headers);
+                change(copy);
 
                 return await Generate(copy);
             }
