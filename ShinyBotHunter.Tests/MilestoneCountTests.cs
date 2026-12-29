@@ -165,6 +165,45 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([30, 20, 10], rows.Select(r => cache.PhaseEncounterCache["1"].PokemonEncounterCache[NotificationService.RowKey(r)].Encounters));
         }
 
+        [Theory]
+        [InlineData(Combee, 1, 1, "2/2 1/1", "2/2 1/2")]
+        [InlineData(Combee, 2, 0, "1/2 1/1", "1/2 0/2")]
+        [InlineData(Combee, 0, 2, "2/2 0/1", "2/2 2/2")]
+        [InlineData(Ralts, 0, 4, "3/4", "3/4")]
+        [InlineData(Ralts, 1, 3, "4/4", "4/4")]
+        [InlineData(Kirlia, 0, 3, "2/3", "2/3")]
+        [InlineData(Kirlia, 1, 3, "3/3", "3/3")]
+        [InlineData(Snorunt, 3, 0, "2/3", "2/3")]
+        [InlineData(Snorunt, 3, 1, "3/3", "3/3")]
+        [InlineData(Burmy, 3, 0, "2/3", "2/3")]
+        [InlineData(Burmy, 3, 1, "3/3", "3/3")]
+        [InlineData(Burmy, 0, 3, "2/3", "2/3")]
+        [InlineData(Burmy, 1, 3, "3/3", "3/3")]
+        public void DpLivingDex_RequiresWhatOnlyOneGenderBecomes(int species, int males, int females, string maleSprites, string femaleSprites)
+        {
+            List<PokemonData> caught = [.. Catch(species, Male, males), .. Catch(species, Female, females)];
+
+            Assert.Equal(maleSprites, DpSeededShown(GoalPreset.LivingDex, species, caught));
+            Assert.Equal(femaleSprites, DpSeededShown(GoalPreset.LivingDexFemale, species, caught));
+        }
+
+        private static string DpSeededShown(GoalPreset preset, int species, List<PokemonData> caught)
+        {
+            Milestone[] land = [new([1], Modality.Land, true, [new Slot(0, species, 5, 5, 100, SlotCondition.None)], [])];
+            var places = new Dictionary<RomVersion, IReadOnlyList<Milestone>> { [RomVersion.Diamond] = land, [RomVersion.Pearl] = land };
+            var phase = Milestone([.. PhaseInfoService.Seed(places, "1-land", [RomVersion.Diamond, RomVersion.Pearl], preset, Metadata)
+                .Select(r => new PhasePokemonInfo
+                {
+                    SpeciesId = r.Entry.Species,
+                    Name = Metadata.GetPokemonMetadata(r.Entry.Species).PokemonName,
+                    Amount = r.Entry.Amount,
+                    FormCode = r.Entry.FormCode ?? Metadata.GetPokemonMetadata(r.Entry.Species).PokeApiName,
+                    RequireSpecificForm = r.Entry.FormCode is not null
+                })]);
+            phase.GameName = "DP";
+            return string.Join(" ", Count(phase, caught).Zip(phase.Pokemon).Where(r => r.Second.Amount > 0).Select(r => $"{r.First.Count}/{r.Second.Amount}"));
+        }
+
         [Fact]
         public void RubySapphire_TwoLookSpecies_CountsByGenderRow()
         {
