@@ -443,7 +443,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         private void RefuseNoHuntYet(IBot bot, string? phaseName)
         {
-            if (Milestone.NoHuntYet(Located(bot, phaseName)) is { } refusal)
+            if (Milestone.NoHuntYet(Located(bot, phaseName), bot.Profile.Capabilities.HasFishing) is { } refusal)
             {
                 throw new ArgumentException(refusal);
             }

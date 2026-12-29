@@ -339,7 +339,8 @@ namespace ShinyBotHunter.BotControl
             }
             var list = MilestonePicker.List(provider.GetRequiredService<PhaseInfoService>().GetAllPhases([bot.GameFlavor])[bot.GameFlavor],
                 profiles.Get(bot.GameFlavor).Milestones, romInfoService.GetByHandle(bot.GameFileName)?.Version, bot.GameFileName,
-                await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor), provider.GetRequiredService<PokemonMetadataService>());
+                await provider.GetRequiredService<PokemonPersistenceService>().GetCaughtPokemonAsync(bot.GameFlavor), provider.GetRequiredService<PokemonMetadataService>(),
+                bot.Profile.Capabilities.HasFishing);
             return new BotMilestones(bot.GameFileName, list);
         }
 

@@ -193,7 +193,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Run, 3, 0), WildStart.LocationValues(sound, null));
             Assert.Equal(WildStart.LocationValues(route32, null), WildStart.LocationValues(sound, null));
             Assert.Equal(set, MilestoneAnchor.For(set, null, sound));
-            Assert.Null(Milestone.NoHuntYet(sound));
+            Assert.Null(Milestone.NoHuntYet(sound, fishing: false));
             Assert.NotNull(WildStart.EncounterTypeRefusal(sound, EncounterType.Headbutt));
             Assert.Null(MilestoneFile.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
             var ex = Assert.Throws<ArgumentException>(() => WildStart.LocationValues(noSpot, null));
@@ -224,7 +224,7 @@ namespace ShinyBotHunter.Tests
             {
                 Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", WildStart.EncounterTypeRefusal(dialga, type));
             }
-            Assert.Null(Milestone.NoHuntYet(dialga));
+            Assert.Null(Milestone.NoHuntYet(dialga, fishing: false));
         }
 
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
