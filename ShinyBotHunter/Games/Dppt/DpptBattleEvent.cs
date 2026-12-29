@@ -18,6 +18,9 @@ namespace ShinyBotHunter.Games.Dppt
 
         private const byte MenuUp = 1;
 
+        private const string NotLogged = "The wild Pokémon was not logged, and it may be shiny. Resume will neither record nor save a catch: "
+            + "if you catch it, save by hand before you press Resume.";
+
         private readonly PokemonPersistenceService persistence;
         private readonly ShinyAlertService alerts;
         private readonly DpptPointerService addresses;
@@ -45,6 +48,7 @@ namespace ShinyBotHunter.Games.Dppt
         {
             IBot bot = state.Bot;
             Stopwatch battleTime = Stopwatch.StartNew();
+            bool logged = false;
             try
             {
                 await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, stale, logger, ct);
@@ -62,19 +66,19 @@ namespace ShinyBotHunter.Games.Dppt
                     string cause = !Ok(battle[0]) ? $"the setup flags did not read ({Failure(battle[0])})"
                         : !Ok(battle[1]) ? $"the wild party did not read ({Failure(battle[1])})"
                         : "its record failed its checksum";
-                    return await StopAsync(state, $"the wild Pokémon could not be read in {checksumWindow.TotalSeconds:0} s: {cause}. "
-                        + "It was not logged, and it may be shiny. Resume will neither record nor save a catch: "
-                        + "if you catch it, save by hand before you press Resume.", notifyStop, logger);
+                    return await StopAsync(state, $"the wild Pokémon could not be read in {checksumWindow.TotalSeconds:0} s: {cause}. {NotLogged}", notifyStop, logger);
                 }
                 if (!IsOneWild(battle))
                 {
                     return await StopAsync(state, $"this is not a battle with one wild Pokémon: the setup flags read 0x{SetupFlags(battle):X} "
-                        + $"and the wild party count reads {WildCount(battle)}.", notifyStop, logger);
+                        + $"and the wild party count reads {WildCount(battle)}. {NotLogged}", notifyStop, logger);
                 }
 
                 PokemonData wild = Wild(battle);
                 logger.LogInformation("[DpptBattle] {Name} Lv {Level} PID {Pid:X8} shiny {IsShiny}", wild.Name, wild.Level, wild.PID, wild.IsShiny);
-                if (await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, wild, addEncounter, notifyTargetFound, logger))
+                bool isTarget = await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, wild, addEncounter, notifyTargetFound, logger);
+                logged = true;
+                if (isTarget)
                 {
                     logger.LogInformation("[DpptBattle] a target: waiting at the battle menu, nothing pressed");
                     return null;
@@ -105,7 +109,7 @@ namespace ShinyBotHunter.Games.Dppt
             }
             catch (GameStateTimeoutException ex)
             {
-                return await StopAsync(state, $"{ex.Message}.", notifyStop, logger);
+                return await StopAsync(state, logged ? $"{ex.Message}." : $"{ex.Message}. {NotLogged}", notifyStop, logger);
             }
         }
 

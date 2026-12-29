@@ -147,6 +147,8 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(presses, Presses.Count);
                 Assert.Equal(logged, Logged.Count);
                 Assert.Empty(Alerted);
+                Assert.Equal(logged == 0, sentence.Contains("The wild Pokémon was not logged, and it may be shiny. "
+                    + "Resume will neither record nor save a catch: if you catch it, save by hand before you press Resume."));
             }
         }
 
@@ -264,8 +266,6 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 0, logged: 0);
             Assert.Contains(cause, stop);
-            Assert.Contains("It was not logged, and it may be shiny. Resume will neither record nor save a catch: "
-                + "if you catch it, save by hand before you press Resume.", stop);
         }
 
         [Theory]
