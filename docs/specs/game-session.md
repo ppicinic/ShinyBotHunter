@@ -21,7 +21,7 @@ The spec lists every downcast and every raw-press site with what replaces it and
 ## Goals
 
 - No flavor downcast outside the three profile files (M2).
-- No raw press outside `Bot`, `GameStateWait` and the declared list (M3), or R2 a ratchet at its new low with each remaining site named. Outcome: a ratchet at 33 calls in 9 files after T14b, and at 8 in 5 since Phase 7 closed the stable-macro list (#1234), each named in the raw-press inventory; the one site off the list is `W.60`, a frame wait with no key.
+- No raw press outside `Bot`, `GameStateWait` and the declared list (M3), or R2 a ratchet at its new low with each remaining site named. Outcome: a ratchet at 33 calls in 9 files after T14b, and at 8 in 5 since Phase 7 closed the stable-macro list (#1234) and at 10 in 6 since #1513, each named in the raw-press inventory; the one site off the list is `W.60`, a frame wait with no key.
 - No memory read outside `Games/` and `Emulators/` (T14, feature doc open question 10).
 - The same `FakeBot` serves the tests; no new fake.
 
@@ -209,7 +209,7 @@ Counts: shared, D-a 3 + D-c 2 + D-d 1 + D-e 4 = 10. Flavor files, D-b 2 + D-c 4 
 
 ### Raw-press inventory
 
-On `fc4f0a81`, with T14b done, R2 counted 33 calls in 9 files. On `df618568`, with Phase 7's four hunts checked, it counts 8 in 5 (`Scripts/warning-baseline.json`, whose note names each one). It is a ratchet at its low: every call left is forwarding, the declared list, or `W.60`, and `ci-local` fails on any rise. On `f0f094da` it was 69 calls in 23 files; each of those files, and `HgssSession.cs` since T9, is a row below, with the operation its sites now go through. Kinds, in the shape of M3:
+On `fc4f0a81`, with T14b done, R2 counted 33 calls in 9 files. On `df618568`, with Phase 7's four hunts checked, it counted 8 in 5, and 10 in 6 since #1513 (`Scripts/warning-baseline.json`, whose note names each one). It is a ratchet at its low: every call left is forwarding, the declared list, or `W.60`, and `ci-local` fails on any rise. On `f0f094da` it was 69 calls in 23 files; each of those files, and `HgssSession.cs` since T9, is a row below, with the operation its sites now go through. Kinds, in the shape of M3:
 
 - **gated**: a per-press gate where the game waits on a menu or a message, through `TryPressUntilAsync(bot, …)` or `PressUntilAsync(bot, …)` (T11's resend rule).
 - **macro, then check**: a whole macro, then a wait on the byte that shows it landed, through `PressThenAsync` with its existing check, or `PressThenUntilAsync` where the check is a snapshot wait; no behaviour change.

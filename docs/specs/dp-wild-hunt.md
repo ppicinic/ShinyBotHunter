@@ -99,6 +99,7 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3, A6 |
 | A5 #1468 | The card greys what Diamond and Pearl cannot do | FR-1 | A4 |
 | A6 #1469 | Discord on the seek's stops | FR-7a | |
+| A7 #1513 | B through the opening and after Run (added 2026-12-29) | FR-6 | A2 |
 | B1 #1448 | The hold in the macro writer | FR-14 (shared) | |
 | B2 #1449 | The map generator | FR-9, FR-10, FR-11, FR-13 | |
 | B3 #1450 | The graph and its weights | FR-12 | B2 |
