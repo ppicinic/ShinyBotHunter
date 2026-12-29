@@ -551,7 +551,7 @@ export type BotDashboardState = Record<number, EmulatorState>
 // Matches C# GoalPreset (GoalPresets.cs)
 // ============================================================
 
-export type GoalPreset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives'
+export type GoalPreset = 'None' | 'LivingDex' | 'FemaleForms' | 'VersionExclusives' | 'LivingDexFemale'
 
 // ============================================================
 // Saved plans: GET /api/plans/steps, GET /api/plans/{game}, and GET, PUT, DELETE and POST .../rename?to= on /api/plans/{game}/{name}

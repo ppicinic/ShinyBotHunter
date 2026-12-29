@@ -4,7 +4,7 @@ import { anchorLines, staticAnchorLine, staticEncounterLine, treeLine, treeRow }
 import { sameMilestone } from './MilestoneEditorTab'
 import { toggleFile } from './MilestoneGameFilesSection'
 import { coveredByText, markerLabels, spareText } from './MilestonePokemonSection'
-import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
+import { byModality, presetLabel, presetsFor, versionsOf } from './MilestoneSelectSection'
 import { anchorRequest, botsOf } from './useMilestoneAnchor'
 
 function phase(name: string): PhaseInfo {
@@ -20,12 +20,20 @@ describe('presetsFor', () => {
     expect(presetsFor('RS')).toEqual(['None', 'LivingDex', 'VersionExclusives'])
   })
 
-  it('gives Diamond and Pearl all three presets', () => {
-    expect(presetsFor('DP')).toEqual(['None', 'LivingDex', 'FemaleForms', 'VersionExclusives'])
+  it('gives Diamond and Pearl both Living dex presets and no female forms', () => {
+    expect(presetsFor('DP')).toEqual(['None', 'LivingDex', 'LivingDexFemale', 'VersionExclusives'])
   })
 
   it('gives Platinum no version exclusives preset', () => {
     expect(presetsFor('Pt')).toEqual(['None', 'LivingDex', 'FemaleForms'])
+  })
+})
+
+describe('presetLabel', () => {
+  it('names the two sprite sets on Diamond and Pearl only', () => {
+    expect(presetLabel('DP', 'LivingDex')).toBe('LivingDex (male sprites)')
+    expect(presetLabel('DP', 'LivingDexFemale')).toBe('LivingDex (female sprites)')
+    expect(['HGSS', 'RS', 'Pt'].map((game) => presetLabel(game, 'LivingDex'))).toEqual(['Living dex', 'Living dex', 'Living dex'])
   })
 })
 
