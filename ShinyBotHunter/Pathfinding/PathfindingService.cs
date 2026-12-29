@@ -34,12 +34,18 @@
             return PlanWalk(mapId, startX, startY, destX, destY, capability, facing, destBotMapId, overshootFinalStep, tilePenalties).Macro;
         }
 
-        public (string? Macro, (int X, int Y, Direction Direction)? Tree) PlanWalk(int mapId, int startX, int startY, int destX, int destY, Capability capability, byte facing, int? destBotMapId = null, bool overshootFinalStep = false, IReadOnlyDictionary<(int X, int Y), int>? tilePenalties = null, (int X, int Y)? clearedTree = null)
+        public (string? Macro, (int X, int Y, Direction Direction)? Tree) PlanWalk(int mapId, int startX, int startY, int destX, int destY, Capability capability, byte facing, int? destBotMapId = null, bool overshootFinalStep = false, IReadOnlyDictionary<(int X, int Y), int>? tilePenalties = null, (int X, int Y)? clearedTree = null, Direction arrow = Direction.None)
         {
             MapPoint? point = tiles.ASearch(mapId, startX, startY, destX, destY, capability, facing, tilePenalties: tilePenalties);
             if(point is null)
             {
                 return (null, null);
+            }
+            if (arrow != Direction.None)
+            {
+                int right = arrow == Direction.Right ? 1 : arrow == Direction.Left ? -1 : 0;
+                int down = arrow == Direction.Down ? 1 : arrow == Direction.Up ? -1 : 0;
+                point = new MapPoint { X = destX + right, Y = destY + down, CameFrom = point };
             }
             var path = ReconstructPath(point);
             MapPoint? tree = path.FirstOrDefault(p => p.ActionNeeded == MoveAction.Cut && (p.X, p.Y) != clearedTree);
@@ -54,7 +60,8 @@
             // A building exit warps on a step into the wall beyond its mat, not necessarily the way the route arrived.
             // A kind-2 door tile warps on a press into its wall while standing on it, never on the step onto it.
             Map map = mapService.GetMap(mapId);
-            Direction? overshoot = overshootFinalStep ? ExitDirection(map, destX, destY) ?? point.Direction
+            Direction? overshoot = arrow != Direction.None ? null
+                : overshootFinalStep ? ExitDirection(map, destX, destY) ?? point.Direction
                 : destGameMapIds is not null && map[destY, destX] == Constant.MAP_Portal2 ? ExitDirection(map, destX, destY)
                 : null;
             return (macros.CreateMacro(path, destGameMapIds, overshoot), null);
