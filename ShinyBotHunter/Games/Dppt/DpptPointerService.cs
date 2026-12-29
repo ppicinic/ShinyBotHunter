@@ -3,7 +3,7 @@ using ShinyBotHunter.Emulators;
 namespace ShinyBotHunter.Games.Dppt
 {
     // US revision 5 for Diamond and Pearl, US revision 1 for Platinum (dppt-starter.md "Memory", "The pointer chain",
-    // "The name screen"). Pearl shares Diamond's statics; battle and enemy members are unmapped, unread, throw.
+    // "The name screen"). Pearl shares Diamond's statics; the shared battle and enemy members are unmapped, unread, throw.
     public class DpptPointerService : IPointerService
     {
         public static readonly DpptPointerService Dp = new()
@@ -25,6 +25,10 @@ namespace ShinyBotHunter.Games.Dppt
             NameScreenIgnoresAfterA = 16,
             IntroOverlayId = 59,
             OptionsOffset = 0x274,
+            FacingHops = [0x38, 0x2C, 0x28],
+            BattleSetupFlagsHops = [0x00, 0x04, 0x18, 0x00],
+            WildPartyHops = [0x00, 0x04, 0x18, 0x08, 0x04],
+            BattleMenuHops = [0x00, 0x04, 0x1C, 0x30, 0x00],
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -60,10 +64,9 @@ namespace ShinyBotHunter.Games.Dppt
         // Bytes in a party Pokemon, 0xEC on both, the HGSS format; no symbol
         public int PartyPokemonSize => 0xEC;
 
-        // Position x as 16.16, for the M action; no symbol; root; observed Diamond and Platinum
+        // Position x and y as 16.16, for the M action; no symbol; roots; observed Diamond and Platinum
         public uint RunWatchX { get; private init; }
 
-        // Position y as 16.16, for the M action; no symbol; root; observed Diamond and Platinum
         public uint RunWatchY { get; private init; }
 
         // The field system FS: + 0x00 app slots, + 0x10 field task; no symbol; static pointer; Pearl read the same
@@ -72,10 +75,9 @@ namespace ShinyBotHunter.Games.Dppt
         // 1 while the field map runs, from FS; no symbol; offset; observed Diamond and Platinum
         public int MapRunningOffset { get; private init; }
 
-        // The battle app's overlay id, at app + 0x0C; no symbol; value
+        // The battle app's and the starter choice app's overlay ids, at app + 0x0C; no symbol; values
         public uint BattleOverlayId { get; private init; }
 
-        // The starter choice app's overlay id, at app + 0x0C; no symbol; value
         public uint StarterChoiceOverlayId { get; private init; }
 
         // The start menu's task function, at task + 0x04; no symbol; value
@@ -99,10 +101,20 @@ namespace ShinyBotHunter.Games.Dppt
         // The options byte (text speed, low 4 bits) in SD = [FS + 0x0C]; offset; observed Diamond and Platinum
         public int OptionsOffset { get; private init; }
 
-        // Layout flag, not an address.
+        // Facing, 0 up, 1 down, 2 left, 3 right; hops from FieldSystem; playerAvatar; observed Diamond and Pearl
+        public int[] FacingHops { get => field ?? throw NotMapped(nameof(FacingHops)); private init; }
+
+        // Battle setup flags (u32), in battle only; hops from FieldSystem; BattleSetup; observed Diamond and Pearl
+        public int[] BattleSetupFlagsHops { get => field ?? throw NotMapped(nameof(BattleSetupFlagsHops)); private init; }
+
+        // Wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond and Pearl
+        public int[] WildPartyHops { get => field ?? throw NotMapped(nameof(WildPartyHops)); private init; }
+
+        // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond and Pearl
+        public int[] BattleMenuHops { get => field ?? throw NotMapped(nameof(BattleMenuHops)); private init; }
+
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
-        // Layout flag, not an address.
         public PokemonScheme PokemonScheme => PokemonScheme.Gen4;
 
         // PC boxes from B, 18 x 30, unpadded; PCBoxes.boxMons; offset; read on Diamond, Pearl and Platinum
@@ -120,6 +132,6 @@ namespace ShinyBotHunter.Games.Dppt
 
         public uint Enemy => throw NotMapped(nameof(Enemy));
 
-        private static NotSupportedException NotMapped(string member) => new($"{member} is not mapped on Diamond, Pearl or Platinum.");
+        private static NotSupportedException NotMapped(string member) => new($"{member} is not mapped on this game's table.");
     }
 }
