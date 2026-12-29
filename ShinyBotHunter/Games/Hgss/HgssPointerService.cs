@@ -497,6 +497,30 @@ namespace ShinyBotHunter.Games.Hgss
         // Call state.scriptID (u16) (context + 0xA6); observed; QA: hgss-phone-stones-call
         public int PhoneCallScriptOffset => 0xA6;
 
+        // Bag app's init (app + 0x00), HeartGold and SoulSilver; root, rev 0; observed; QA: none yet: fishing encounter
+        public uint BagInit => 0x021F9381;
+
+        // Bag app's view, pointer (data + 0x234); observed; QA: none yet: fishing encounter
+        public int BagViewOffset => 0x234;
+
+        // Bag view's scroll of the open pocket (u16), 6 per page (view + 0x5E); observed; QA: none yet: fishing encounter
+        public int BagScrollOffset => 0x5E;
+
+        // Bag view's open pocket (u8), 7 Key Items (view + 0x64); observed; QA: none yet: fishing encounter
+        public int BagPocketOffset => 0x64;
+
+        // Bag view's selected item (u16) (view + 0x66); observed; QA: none yet: fishing encounter
+        public int BagItemOffset => 0x66;
+
+        // Registered items, 2 u16, Y then the touch button (saveData + 0xDEC); observed; QA: none yet: fishing encounter
+        public int RegisteredItemsOffset => 0xDEC;
+
+        // Key Items pocket, u16 item then u16 count (saveData + 0x8E8); observed; QA: none yet: fishing encounter
+        public int KeyItemsPocketOffset => 0x8E8;
+
+        // The slots in the Key Items pocket; constant; from the spike's probe; QA: none yet: fishing encounter
+        public int KeyItemsPocketSlots => 50;
+
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
