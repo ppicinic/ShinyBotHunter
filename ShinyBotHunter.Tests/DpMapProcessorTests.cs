@@ -10,7 +10,7 @@ namespace ShinyBotHunter.Tests
     [Collection("macro-registry")]
     public class DpMapProcessorTests
     {
-        private const int Overworld = 0;
+        private const int Overworld = 342;
         private const int Route201 = 342;
         private const int Sandgem = 418;
         private const int PokemonCenter = 420;
@@ -105,6 +105,38 @@ namespace ShinyBotHunter.Tests
         public void KindOf_FollowsTheBehaviourTable(int tile, byte kind)
         {
             Assert.Equal(kind, DpMapProcessor.KindOf((ushort)tile));
+        }
+
+        [Theory]
+        [InlineData(0, 5)]
+        [InlineData(Sea, 5)]
+        [InlineData(LedgeEast | Blocked, 5)]
+        [InlineData(RockClimb | Blocked, 5)]
+        [InlineData(SnowFirst, 5)]
+        [InlineData(Door, 7)]
+        [InlineData(Blocked, 7)]
+        public void Areas_JoinWhereAPlayerCanCross(int borderTile, int area)
+        {
+            ushort[][] tiles = [Enumerable.Repeat(Blocked, 64).ToArray()];
+            (tiles[0][31], tiles[0][32], tiles[0][33]) = (0, (ushort)borderTile, 0);
+
+            var areas = DpMapProcessor.Areas([[7, 5]], tiles);
+
+            Assert.Equal((area, 5), (areas[7], areas[5]));
+        }
+
+        [Fact]
+        public void Areas_AMapInTwoParts_JoinsBothItsNeighbours()
+        {
+            ushort[][] tiles = Enumerable.Range(0, 128).Select(_ => new[] { Blocked }).ToArray();
+            foreach (int y in new[] { 31, 32, 95, 96 })
+            {
+                tiles[y][0] = 0;
+            }
+
+            var areas = DpMapProcessor.Areas([[9], [8], [7], [9]], tiles);
+
+            Assert.Equal((7, 7, 7), (areas[7], areas[8], areas[9]));
         }
 
         [Fact]
@@ -208,7 +240,7 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void RouteAndTown_ShareBotMapZero()
+        public void RouteAndTown_AreOneArea()
         {
             WithGeneratedData((_, service) =>
             {
@@ -248,6 +280,20 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(place, service.GetMapLookup(map).Place);
                 Assert.Equal("T02PC0101", service.GetMapLookup(PokemonCenter).InternalName);
             });
+        }
+
+        [Fact]
+        public void CommittedData_OverworldAreas()
+        {
+            var maps = new MapService(Committed);
+            int[] AreasOf(params int[] ids) => [.. ids.Select(id => maps.GetMapLookup(id).BotMapId)];
+
+            Assert.Equal([3, 3, 3, 3], AreasOf(Route201, Sandgem, 411, 3));
+            Assert.Equal([45, 86, 356, 388], AreasOf(45, 86, 356, 388));
+            Assert.Equal([120, 120], AreasOf(399, 472));
+            Assert.Equal([504, 504, 504, 504, 504, 504], AreasOf(504, 505, 506, 507, 508, 509));
+            Assert.All(maps.GetGameMapIds(0), id => Assert.Equal("Mystery Zone", maps.GetMapLookup(id).Place));
+            Assert.Equal("Floaroma Meadow", maps.GetMapLookup(256).Place);
         }
 
         [Fact]

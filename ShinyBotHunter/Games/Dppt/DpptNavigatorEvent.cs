@@ -6,7 +6,6 @@ namespace ShinyBotHunter.Games.Dppt
 {
     public class DpptNavigatorEvent : AbstractBotEvent<GameState>
     {
-        private const int OverworldBotMap = 0;
         private const ushort LowHalfAtRest = 0x8000;
 
         private readonly Func<string, Task> notifyStop;
@@ -104,7 +103,7 @@ namespace ShinyBotHunter.Games.Dppt
                 {
                     string? macro = bot.Profile.Pathfinding!.PlanWalk(maps.GetGameMapIds(leg.Map)[0], at.X, at.Y, leg.X, leg.Y, new Capability(),
                         (byte)Direction.None, leg.ToMap == leg.Map ? null : leg.ToMap, arrow: leg.Arrow).Macro;
-                    string expected = leg.ToMap == OverworldBotMap ? $"the overworld ({leg.ToX}, {leg.ToY})" : Tile(maps, leg.ToMap, leg.ToX, leg.ToY);
+                    string expected = maps.GetGameMapIds(leg.ToMap).Count > 1 ? $"the overworld ({leg.ToX}, {leg.ToY})" : Tile(maps, leg.ToMap, leg.ToX, leg.ToY);
                     logger.LogInformation("[Navigator] walking to {Goal}, now to {Expected}, {InternalName}: {Macro}", goal, expected, maps.GetMapLookup(leg.ToMap).InternalName, macro);
 
                     bool Arrived(WalkRead r) => r.MacroEnded && r.AtRest && r.Game.Screen == GameScreen.FieldFree
