@@ -72,7 +72,7 @@ The bot looks for the Pokémon in your party and boxes, saves the game, and reco
 
 If you did not catch it (it fainted, or you ran), press **Resume** all the same: nothing is recorded as caught, and the hunt goes on.
 
-If the entry offers **Resume** again about 10 s later and Discord says nothing, the battle or a message was still open, or the bot could not read your party. Close everything until your character can walk, and press **Resume** again.
+If the entry offers **Resume** again about 10 s later and Discord says nothing, the battle or one of its screens (the Pokédex page, the nickname question) was still open, or the bot could not read your party and boxes. Close everything until your character can walk, and press **Resume** again.
 
 ## When it stops and waits
 
@@ -120,12 +120,12 @@ These end with `The hunt is waiting: finish the battle by hand, then press Resum
 **It means** it is usually a trainer battle, or a battle with two wild Pokémon.
 **Do** finish the battle. If a wild Pokémon in it is shiny and you catch it, save by hand. Walk back to the spot if you left it, and press **Resume**.
 
-**You see** `the touch on RUN was not taken: the battle menu byte still reads 1 (touches sent: 2).`
-**It means** the bot touched RUN twice and the game did not take it. The Pokémon is logged, and is not one you are hunting for.
+**You see** `the touch on RUN was not taken: the battle menu byte still reads 1 (touches sent: <n>).`, or the same with `did not read (<why>)` in place of `still reads 1`.
+**It means** with `still reads 1`, the game did not take the touch on RUN; the bot touches it twice at most. With `did not read`, the bot could not see whether the touch was taken. The Pokémon is logged, and is not one you are hunting for.
 **Do** run from the battle yourself, and press **Resume**.
 
 **You see** `the escape failed: the battle menu came back after the touch on RUN was taken (<values>).`
-**It means** "Can't escape!": the wild Pokémon was too fast. The bot does not try a second time. The Pokémon is logged, and is not one you are hunting for.
+**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time. This has not been seen on the emulator yet. The Pokémon is logged, and is not one you are hunting for.
 **Do** finish the battle yourself, and press **Resume**. If it happens often, put a faster Pokémon first.
 
 **You see** `Waited for the free field after Run; the game state stayed <state>.`
@@ -143,7 +143,7 @@ If you press **Resume** before the battle is over, the bot can go back to waitin
 - `Waited for a free field to save from; the game state stayed <state>.`: a menu, a message or the battle was still open. Nothing was pressed.
 - `<game file>: the save file <path> could not be read before saving; nothing was pressed. Press Resume again.`
 - `<game file>: waited for <what>; the game stayed <state>. Nothing was saved.`, or `<game file>: the start menu shows no SAVE (4) in [<entries>]. Nothing was saved.`: the start menu did not open, or the bot did not reach SAVE in it.
-- `<game file>: SaveGame ran but the game stayed <state>.`: the game was still busy 30 s after the bot pressed save.
+- `<game file>: SaveGame ran but the game stayed <state>.`: nothing changed for 30 s after the bot pressed save.
 - `<game file>: the save counters did not rise (before <counters>, after <counters>).`: the save file holds no newer save.
 - `The emulator did not answer during the save (<error>).`
 
