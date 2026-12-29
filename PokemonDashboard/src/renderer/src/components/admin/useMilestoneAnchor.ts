@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import * as api from '../../services/apiClient'
 import type { IpcSignalRService } from '../../services/ipcSignalRService'
-import type { BotDashboardState, LocationOption, MilestoneAnchor, PhaseInfo, TreeOption } from '../../types/api'
+import type { BotDashboardState, EncounterType, LocationOption, MilestoneAnchor, PhaseInfo, TreeOption } from '../../types/api'
+import { ROD_ENCOUNTER_TYPES } from './actionSchema'
+
+export const NO_FISHING_SPOT = 'No fishing spot: Run is refused until one is set.'
 
 type AnchorHow = 'leftRight' | 'upDown' | 'spin'
 
-export function anchorRequest(how: AnchorHow, range: number): { type: 'Run' | 'Spin'; xRange: number; yRange: number } {
+export function editorFishing(game: string, location: LocationOption | undefined): EncounterType | undefined {
+  return game === 'HGSS' && location ? ROD_ENCOUNTER_TYPES[location.modality] : undefined
+}
+
+export function anchorRequest(how: AnchorHow, range: number, fishing: EncounterType | undefined): { type: EncounterType; xRange: number; yRange: number } {
+  if (fishing) return { type: fishing, xRange: 0, yRange: 0 }
   if (how === 'leftRight') return { type: 'Run', xRange: range, yRange: 0 }
   if (how === 'upDown') return { type: 'Run', xRange: 0, yRange: range }
   return { type: 'Spin', xRange: 0, yRange: 0 }
@@ -41,6 +49,7 @@ export function useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhas
   const [anchoring, setAnchoring] = useState(false)
   const [treeList, setTreeList] = useState<{ gameFileName: string; trees: TreeOption[] } | null>(null)
   const [anchorMsg, setAnchorMsg] = useState<{ msg: string; isError: boolean } | null>(null)
+  const fishing = editorFishing(selectedGame, location)
 
   useEffect(() => {
     if (!apiUrl) return
@@ -62,7 +71,7 @@ export function useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhas
   const handleAnchor = async (pos: number | null, hasSpot: boolean): Promise<void> => {
     const game = selectedGame
     const name = selectedPhase
-    const { type, xRange, yRange } = anchorRequest(anchorHow, anchorRange)
+    const { type, xRange, yRange } = anchorRequest(anchorHow, anchorRange, fishing)
     const stillOpen = (): boolean => !!openForm.current && openForm.current.gameName === game && openForm.current.name === name
     setAnchoring(true)
     setAnchorMsg(null)
@@ -77,7 +86,8 @@ export function useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhas
       setAnchorMsg({
         msg: pos !== null
           ? `Saved. Read from bot #${pos}; nothing was pressed.`
-          : hasSpot ? 'Cleared. The generated spot is used again.' : 'Cleared. Hunted where the bot stands.',
+          : hasSpot ? 'Cleared. The generated spot is used again.'
+            : fishing ? `Cleared. ${NO_FISHING_SPOT}` : 'Cleared. Hunted where the bot stands.',
         isError: false
       })
     } catch (err) {
@@ -143,6 +153,6 @@ export function useMilestoneAnchor({ apiUrl, signalR, selectedGame, selectedPhas
 
   return {
     setAnchorBot, anchorHow, setAnchorHow, anchorRange, setAnchorRange, anchoring, treeList, anchorMsg, setAnchorMsg,
-    handleAnchor, handleTree, gameBots, botChoice, headbutt, chosenHere, unlisted
+    handleAnchor, handleTree, gameBots, botChoice, headbutt, fishing, chosenHere, unlisted
   }
 }
