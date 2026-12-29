@@ -265,7 +265,8 @@ namespace ShinyBotHunter.Tests
                 (_, _) => { game.Log.Add("catch save"); return Task.FromResult<string?>(null); },
                 createNavigatorEvent: _ => new HgssNavigatorEvent(new PokemonStateReader(), s => { game.Told.Add(s); return Task.CompletedTask; }, NullLogger<HgssNavigatorEvent>.Instance),
                 rateInputs: (_, _) => Task.FromResult<(int?, int?, int?)>((1, 12, 0)), closeRepelMessage: hgss.CloseRepelMessage,
-                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
         }
 
         private static PersistPokemonData Shiny(uint pid = 1) => new() { PokemonData = new() { PID = pid, Species = 16 }, Phase = "Other", GameFileName = "fake.nds" };

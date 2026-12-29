@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
@@ -54,6 +55,26 @@ namespace ShinyBotHunter.Tests
             createBattleEvent: _ => throw new NotImplementedException(),
             saveGame: (_, _) => Task.FromResult(SaveReturns(calls, stops)),
             rateInputs: (_, _) => throw new NotImplementedException(), closeRepelMessage: (_, _, _, _, _, _) => throw new NotImplementedException());
+
+        [Theory]
+        [InlineData(EncounterType.FishOldRod, Modality.OldRod)]
+        [InlineData(EncounterType.FishGoodRod, Modality.GoodRod)]
+        [InlineData(EncounterType.FishSuperRod, Modality.SuperRod)]
+        public void BuildEncounter_FishingType_IsTheFishingEvent(EncounterType type, Modality rod)
+        {
+            GameProfile hgss = FakeBot.DefaultProfile();
+            List<Modality> rods = [];
+            GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, hgss.Parser, hgss.BattleParser,
+                hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
+                createNavigatorEvent: hgss.CreateNavigatorEvent, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: (bot, r, loggers) => { rods.Add(r); return hgss.CreateFishingEncounter!(bot, r, loggers); }, readRodsInBag: hgss.ReadRodsInBag);
+
+            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask, profile), new EncounterParams(type), NullLoggerFactory.Instance);
+
+            Assert.IsType<HgssFishingEncounterEvent>(encounter);
+            Assert.Equal([rod], rods);
+        }
 
         private static string? SaveReturns(List<string> calls, string?[] stops)
         {
@@ -210,7 +231,8 @@ namespace ShinyBotHunter.Tests
             GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new PidSpeciesParser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent,
                 (_, _) => { calls.Add("save"); return Task.FromResult<string?>(null); }, createNavigatorEvent: hgss.CreateNavigatorEvent,
-                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
             FakeBot bot = new(Task.CompletedTask, profile) { PartyBlocks = [Block(TargetPid, TargetSpecies)] };
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.TargetPokemon = Caught();
@@ -229,7 +251,8 @@ namespace ShinyBotHunter.Tests
             return new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new PidSpeciesParser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent,
                 (_, _) => Task.FromResult(SaveReturns(calls, stops)), createNavigatorEvent: hgss.CreateNavigatorEvent,
-                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
         }
 
         private const string Stop = "Waited for a free field to save from; the game state stayed FieldTask.";
@@ -282,7 +305,8 @@ namespace ShinyBotHunter.Tests
             GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, hgss.Parser, hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent,
                 (_, _) => throw failure, createNavigatorEvent: hgss.CreateNavigatorEvent,
-                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
             FakeBot bot = new(Task.CompletedTask, profile) { PartyBlocks = [Block(TargetPid, TargetSpecies)] };
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.TargetPokemon = Caught();
@@ -314,7 +338,8 @@ namespace ShinyBotHunter.Tests
                     calls.Add("save");
                     return calls.Count(c => c == "save") == 1 ? throw FakeBot.HttpClientTimeoutAfterRetries() : Task.FromResult<string?>(null);
                 }, createNavigatorEvent: hgss.CreateNavigatorEvent,
-                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
             FakeBot bot = new(Task.CompletedTask, profile)
             {
                 PartyBlocks = [Block(TargetPid, TargetSpecies)],
@@ -341,7 +366,8 @@ namespace ShinyBotHunter.Tests
             GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, hgss.Parser, hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent,
                 (_, _) => throw new OperationCanceledException(), createNavigatorEvent: hgss.CreateNavigatorEvent,
-                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
             FakeBot bot = new(Task.CompletedTask, profile) { PartyBlocks = [Block(TargetPid, TargetSpecies)] };
             GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
             state.TargetPokemon = Caught();
@@ -979,7 +1005,8 @@ namespace ShinyBotHunter.Tests
                 p.CreateOverworldReader, p.Maps, p.Graph, p.Pathfinding, p.CreateStateReader, p.CreateBattleEvent, p.SaveGame,
                 createNavigatorEvent: p.CreateNavigatorEvent, isPickupMember: p.IsPickupMember, createPickupVisit: createPickupVisit, createStarterHuntSteps: p.CreateStarterHuntSteps,
                 rateInputs: p.RateInputs, closeRepelMessage: p.CloseRepelMessage,
-                createHeadbuttEncounter: p.CreateHeadbuttEncounter, readTrainerId: p.ReadTrainerId))
+                createHeadbuttEncounter: p.CreateHeadbuttEncounter, readTrainerId: p.ReadTrainerId,
+                createFishingEncounter: p.CreateFishingEncounter, readRodsInBag: p.ReadRodsInBag))
             {
                 PartyBlocks = [Block(TargetPid, TargetSpecies)],
                 ChainBlocks = ZeroBlocks,
