@@ -261,9 +261,9 @@ namespace ShinyBotHunter.Tests
         public void BuildEncounter_HandOffIsTheProfiles()
         {
             Assert.Equal(TimeSpan.FromSeconds(4), RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).SeekLockHandOff);
-            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
-            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
-            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance);
+            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, _ => Task.CompletedTask);
+            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, _ => Task.CompletedTask);
+            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance, _ => Task.CompletedTask);
 
             Assert.Equal(TimeSpan.FromSeconds(4), rsSpin.LockedHandOff);
             Assert.Null(hgssSpin.LockedHandOff);

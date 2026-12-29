@@ -73,6 +73,8 @@ namespace ShinyBotHunter.Games
 
         public Func<IBot, GameSnapshot, TimeSpan, TimeSpan, ILogger, CancellationToken, Task<(bool Shown, string? Stop)>>? CloseRepelMessage { get; }
 
+        public bool TellsSeekStops { get; init; }
+
         public GameProfile(
             GameFlavor flavor,
             GameCapabilities capabilities,

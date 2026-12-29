@@ -10,10 +10,16 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal const string MovedWhileTurning = "The player moved while turning.";
         internal const string NotAWildBattle = "Something other than a wild battle started.";
 
+        internal const string CannotWalkYet = "The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume.";
+        internal const string CannotMove = "The player cannot move, and no wild battle has started. The bot cannot tell why: most likely a trainer, a Repel that ran out, poison or a sign. Finish it by hand, walk back to the hunting spot if the player has left it, then press Resume.";
+        internal const string OnAnotherMap = "The player is on another map than the hunting spot, perhaps after a blackout: walk back to the hunting spot, then press Resume.";
+
         internal TimeSpan NoBattleWithin { get; init; } = TimeSpan.FromSeconds(15);
 
         // The profile's SeekLockHandOff, set where the orchestrator builds the encounter.
         internal TimeSpan? LockedHandOff { get; init; }
+
+        internal Func<string, Task> Tell { get; init; } = _ => Task.CompletedTask;
 
         private IBot bot;
         private readonly ILogger<SpinEncounterEvent> logger;
@@ -44,6 +50,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 // A stale-timeout parks the bot for the operator rather than crashing the event.
                 logger.LogWarning(ex, "[Spin] ");
                 state.SwapState(EventState.Waiting);
+                await Tell(CannotWalkYet);
                 return false;
             }
             if (ready.Screen != GameScreen.FieldFree)
@@ -61,6 +68,9 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 logger.LogWarning("[Spin] {MovedWhileTurning} At ({X}, {Y}), started on ({StartX}, {StartY}).", MovedWhileTurning, x, y, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
+                await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
+                    ? $"The player is not on the tile the hunt turns on. That tile is {WayBack(state.StartX, state.StartY, (x, y))} from where the player stands: walk back to it, then press Resume."
+                    : OnAnotherMap);
                 return false;
             }
 
@@ -88,6 +98,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             if (!battle)
             {
                 state.SwapState(EventState.Waiting);
+                await Tell(CannotMove);
                 return false;
             }
 
@@ -148,6 +159,16 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 locked ??= Stopwatch.StartNew();
                 return lockedHandOff is not null && s.Screen == GameScreen.FieldTask && locked.Elapsed >= lockedHandOff;
             }, TimeSpan.FromSeconds(10), logger, ct);
+        }
+
+        internal static string WayBack(int startX, int startY, (short X, short Y) tile)
+        {
+            static string Tiles(int count, string way) => $"{Math.Abs(count)} {(Math.Abs(count) == 1 ? "tile" : "tiles")} {way}";
+            (int right, int down) = (startX - tile.X, startY - tile.Y);
+            List<string> ways = [];
+            if (right != 0) ways.Add(Tiles(right, right < 0 ? "left" : "right"));
+            if (down != 0) ways.Add(Tiles(down, down < 0 ? "up" : "down"));
+            return string.Join(" and ", ways);
         }
 
         private string GetSpinMacro(Direction facing)
