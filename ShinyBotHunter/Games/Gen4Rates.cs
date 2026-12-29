@@ -1,10 +1,10 @@
 using PKHeX.Core;
 using ShinyBotHunter.Milestones;
 
-namespace ShinyBotHunter.Games.Hgss
+namespace ShinyBotHunter.Games
 {
-    // As FieldSystem_GenerateRegularEncounter (pokeheartgold src/field/encounter_check.c) picks and cancels.
-    public static class HgssRates
+    // As FieldSystem_GenerateRegularEncounter (pokeheartgold src/field/encounter_check.c) and Diamond's ov06_0223CA6C pick and cancel. Diamond drops Magnet Pull's pick on water and rods, where no slot is Steel.
+    public static class Gen4Rates
     {
         // condition: time of day (evening counts as day), or the headbutt tree kind. repelLevel: null with no Repel.
         // Lead: party slot 0, fainted or not. The radio is not read: MilestoneFile.Load makes each sound a milestone.

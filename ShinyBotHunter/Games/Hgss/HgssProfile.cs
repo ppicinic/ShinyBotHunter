@@ -60,7 +60,7 @@ namespace ShinyBotHunter.Games.Hgss
                 PickupConfig.Load(PickupConfig.DefaultPath), provider.GetRequiredService<PickupTally>(), provider.GetRequiredService<ILogger<HgssPickupTakeEvent>>()),
             // A land milestone with grass is hunted in its grass; one without is a cave, hunted on its floor.
             landTileKind: m => m.HasGrass ? Constant.MAP_Grass : Constant.MAP_Free,
-            rates: HgssRates.Compute,
+            rates: Gen4Rates.Compute,
             milestones: milestones,
             waitForIntro: (bot, ct) => HgssStaticStart.WaitForIntroAsync(bot, Table, HgssStaticStart.IntroDeadline, ct),
             rateInputs: async (bot, ct) => await ((HgssFieldSystemStateReader)bot.State).ReadClockAndRepelAsync(ct),

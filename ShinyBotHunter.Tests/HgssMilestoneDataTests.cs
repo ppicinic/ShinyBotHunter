@@ -1,6 +1,7 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -132,7 +133,7 @@ namespace ShinyBotHunter.Tests
 
         private static void AssertComputed(Dictionary<int, int> weights, Milestone milestone, SlotCondition time)
         {
-            var shares = HgssRates.Compute(milestone, time, null, 0, 1, false).Shares;
+            var shares = Gen4Rates.Compute(milestone, time, null, 0, 1, false).Shares;
             Assert.Equal(weights.Keys.Order(), shares.Keys.Order());
             Assert.All(weights, w => Assert.Equal(w.Value / 100.0, shares[w.Key], 9));
         }
