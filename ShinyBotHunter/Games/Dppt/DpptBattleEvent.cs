@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokemon;
 
@@ -12,6 +14,9 @@ namespace ShinyBotHunter.Games.Dppt
         // The opening is one unchanged snapshot from state 9 to the menu: 12.9 s, and 1.9 s more for a shiny.
         private static readonly TimeSpan Stale = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan ChecksumWindow = TimeSpan.FromSeconds(2);
+        private static readonly TimeSpan RunConfirm = TimeSpan.FromSeconds(1);
+
+        private const byte MenuUp = 1;
 
         private readonly PokemonPersistenceService persistence;
         private readonly ShinyAlertService alerts;
@@ -30,15 +35,16 @@ namespace ShinyBotHunter.Games.Dppt
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
             await RunAsync(state, addresses, persistence.AddEncounterAsync, p => alerts.NotifyTargetFoundAsync(p),
-                s => alerts.NotifyStopAsync(s), Stale, ChecksumWindow, logger, cancellationToken);
+                s => alerts.NotifyStopAsync(s), Stale, ChecksumWindow, RunConfirm, logger, cancellationToken);
             return state;
         }
 
         internal static async Task<string?> RunAsync(GameState state, DpptPointerService addresses,
             Func<PersistPokemonData, Task> addEncounter, Func<PersistPokemonData, Task> notifyTargetFound, Func<string, Task> notifyStop,
-            TimeSpan stale, TimeSpan checksumWindow, ILogger logger, CancellationToken ct)
+            TimeSpan stale, TimeSpan checksumWindow, TimeSpan runConfirm, ILogger logger, CancellationToken ct)
         {
             IBot bot = state.Bot;
+            Stopwatch battleTime = Stopwatch.StartNew();
             try
             {
                 await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, stale, logger, ct);
@@ -71,7 +77,30 @@ namespace ShinyBotHunter.Games.Dppt
                 if (await OrchestratorEvent.LogEncounterAndAskTargetAsync(state, wild, addEncounter, notifyTargetFound, logger))
                 {
                     logger.LogInformation("[DpptBattle] a target: waiting at the battle menu, nothing pressed");
+                    return null;
                 }
+
+                // The raw menu byte shows whether the touch landed; the snapshot also leaves the menu on the command or an unread block.
+                ChainBlockRequest[] menu = [new(addresses.FieldSystem, addresses.BattleMenuHops, 1)];
+                (bool taken, ChainBlockResult menuByte, int touches) = await GameStateWait.TryPressUntilAsync(bot,
+                    MacroRegistry.Instance.GetMacro(bot.GameFlavor, "BattleRun"), async () => (await bot.ReadChainBlocksAsync(menu, ct: ct))[0],
+                    b => Ok(b) && b.Bytes[0] != MenuUp, runConfirm, attempts: 2, ct, dropped: b => Ok(b) && b.Bytes[0] == MenuUp);
+                if (!taken)
+                {
+                    return await StopAsync(state, $"the touch on RUN was not taken: the battle menu byte "
+                        + $"{(Ok(menuByte) ? $"still reads {menuByte.Bytes[0]}" : $"did not read ({Failure(menuByte)})")} (touches sent: {touches}).", notifyStop, logger);
+                }
+                string answered = $"{(touches == 2 ? $"{MenuUp} -> {MenuUp}, then " : "")}{MenuUp} -> {menuByte.Bytes[0]}";
+                logger.LogInformation("[DpptBattle] BattleRun taken: the menu byte {Answered} (touches sent: {Touches})", answered, touches);
+
+                GameSnapshot end = await GameStateWait.UntilAsync(bot.State, "the free field after Run",
+                    s => s.Screen is GameScreen.FieldFree or GameScreen.BattleMenu, stale, logger, ct);
+                if (end.Screen == GameScreen.BattleMenu)
+                {
+                    return await StopAsync(state, $"the escape failed: the battle menu came back after the touch on RUN was taken ({answered}).", notifyStop, logger);
+                }
+                logger.LogInformation("[DpptBattle] battle over: {Ms} ms, touches sent: {Touches}", battleTime.ElapsedMilliseconds, touches);
+                state.SwapState(EventState.BattleComplete);
                 return null;
             }
             catch (GameStateTimeoutException ex)

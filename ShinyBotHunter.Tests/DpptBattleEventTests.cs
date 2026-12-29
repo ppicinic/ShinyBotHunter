@@ -13,6 +13,8 @@ namespace ShinyBotHunter.Tests
         private const uint FieldSystem = 0x021C5A08;
         private const string FlagsHops = "0,4,24,0";
         private const string WildPartyHops = "0,4,24,8,4";
+        private const string MenuHops = "0,4,28,48,0";
+        private const string BattleRun = "W.20;S.128.170.3";
         private const ushort Bidoof = 399;
 
         private static readonly TimeSpan Long = TimeSpan.FromSeconds(5);
@@ -20,6 +22,7 @@ namespace ShinyBotHunter.Tests
         private static readonly GameSnapshot Task1 = new(GameScreen.FieldTask, null, null, null, 0x0204AEA9);
         private static readonly GameSnapshot Opening = new(GameScreen.BattleStarting, null, null, null, null, AppState: 9);
         private static readonly GameSnapshot Menu = new(GameScreen.BattleMenu, null, null, null, null);
+        private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
         private static readonly byte[] Plain = Encode(0x30, 0);
         private static readonly byte[] Shiny = Encode(0x30, 0x30);
@@ -93,6 +96,7 @@ namespace ShinyBotHunter.Tests
             public RecordingLogger<DpptBattleEvent> Logger { get; } = new();
             public ChainBlockResult Flags { get; init; } = Read(0, 0, 0, 0);
             public Queue<ChainBlockResult> Wild { get; init; } = new([Party(Plain)]);
+            public ChainBlockResult[] MenuBytes { get; init; } = [];
 
             public Battle(params GameSnapshot[][] stages)
             {
@@ -101,7 +105,7 @@ namespace ShinyBotHunter.Tests
                 StagedReader reader = new(stages);
                 FakeBot bot = new(Task.CompletedTask, DpptProfile.CreateDp(metadata))
                 {
-                    ChainBlocks = blocks => [.. blocks.Select(Answer)],
+                    ChainBlocks = blocks => [.. blocks.Select(block => Answer(block, reader.Stage))],
                     Pressed = macro =>
                     {
                         Presses.Add((macro, reader.Last.Screen, Logged.Count));
@@ -114,23 +118,24 @@ namespace ShinyBotHunter.Tests
                 State.State.Push(EventState.BattleStart);
             }
 
-            private ChainBlockResult Answer(ChainBlockRequest block)
+            private ChainBlockResult Answer(ChainBlockRequest block, int touches)
             {
                 Assert.Equal(FieldSystem, block.Anchor);
                 return (string.Join(',', block.Hops), block.Length) switch
                 {
                     (FlagsHops, 4) => Flags,
                     (WildPartyHops, 240) => Wild.Count > 1 ? Wild.Dequeue() : Wild.Peek(),
+                    (MenuHops, 1) => MenuBytes[touches - 1],
                     _ => throw new InvalidOperationException($"unexpected read {block}"),
                 };
             }
 
-            public Task<string?> RunAsync(TimeSpan? stale = null, TimeSpan? checksum = null, CancellationToken ct = default)
+            public Task<string?> RunAsync(TimeSpan? stale = null, TimeSpan? checksum = null, TimeSpan? confirm = null, CancellationToken ct = default)
                 => DpptBattleEvent.RunAsync(State, DpptPointerService.Dp,
                     p => { Logged.Add(p); return Task.CompletedTask; },
                     p => { Alerted.Add(p); return Task.CompletedTask; },
                     s => { StopMessages.Add(s); return Task.CompletedTask; },
-                    stale ?? Long, checksum ?? Long, Logger, ct);
+                    stale ?? Long, checksum ?? Long, confirm ?? Long, Logger, ct);
 
             public void AssertStopped(string? sentence, int presses, int logged)
             {
@@ -143,6 +148,79 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(logged, Logged.Count);
                 Assert.Empty(Alerted);
             }
+        }
+
+        [Fact]
+        public async Task NotATarget_OneTouchThenComplete()
+        {
+            Battle battle = new([Task1, Opening, Menu], [Opening, Task1, Free]) { MenuBytes = [Read(12)] };
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Null(stop);
+            Assert.Equal([(BattleRun, GameScreen.BattleMenu, 1)], battle.Presses);
+            Assert.Equal(0x30u, Assert.Single(battle.Logged).PokemonData.PID);
+            Assert.Empty(battle.Alerted);
+            Assert.Empty(battle.StopMessages);
+            Assert.Equal([EventState.BattleComplete, EventState.ReturnToStart], battle.State.State);
+            Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith("the menu byte 1 -> 12 (touches sent: 1)"));
+        }
+
+        [Fact]
+        public async Task DroppedThenTaken_TwoTouches()
+        {
+            Battle battle = new([Menu], [Menu], [Opening, Task1, Free]) { MenuBytes = [Read(1), Read(12)] };
+
+            string? stop = await battle.RunAsync(confirm: TimeSpan.Zero);
+
+            Assert.Null(stop);
+            Assert.Equal([(BattleRun, GameScreen.BattleMenu, 1), (BattleRun, GameScreen.BattleMenu, 1)], battle.Presses);
+            Assert.Equal([EventState.BattleComplete, EventState.ReturnToStart], battle.State.State);
+            Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith("the menu byte 1 -> 1, then 1 -> 12 (touches sent: 2)"));
+        }
+
+        [Fact]
+        public async Task DroppedTwice_Stops()
+        {
+            Battle battle = new([Menu], [Menu], [Menu]) { MenuBytes = [Read(1), Read(1)] };
+
+            string? stop = await battle.RunAsync(confirm: TimeSpan.Zero);
+
+            battle.AssertStopped(stop, presses: 2, logged: 1);
+            Assert.Contains("the battle menu byte still reads 1 (touches sent: 2).", stop);
+        }
+
+        [Fact]
+        public async Task MenuByteUnreadableAfterTheTouch_IsNotTouchedAgain()
+        {
+            Battle battle = new([Menu], [Opening]) { MenuBytes = [Null] };
+
+            string? stop = await battle.RunAsync(confirm: TimeSpan.Zero);
+
+            battle.AssertStopped(stop, presses: 1, logged: 1);
+            Assert.Contains("the battle menu byte did not read (NullPointer at hop 2) (touches sent: 1).", stop);
+        }
+
+        [Fact]
+        public async Task MenuComesBackAfterATakenTouch_Stops()
+        {
+            Battle battle = new([Menu], [Opening, Menu]) { MenuBytes = [Read(12)] };
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertStopped(stop, presses: 1, logged: 1);
+            Assert.Contains("the escape failed: the battle menu came back after the touch on RUN was taken (1 -> 12).", stop);
+        }
+
+        [Fact]
+        public async Task FieldNeverFreeAfterRun_StopsNamingTheSnapshot()
+        {
+            Battle battle = new([Menu], [Task1]) { MenuBytes = [Read(12)] };
+
+            string? stop = await battle.RunAsync(stale: TimeSpan.Zero);
+
+            battle.AssertStopped(stop, presses: 1, logged: 1);
+            Assert.Contains($"Waited for the free field after Run; the game state stayed {Task1}", stop);
         }
 
         [Fact]
