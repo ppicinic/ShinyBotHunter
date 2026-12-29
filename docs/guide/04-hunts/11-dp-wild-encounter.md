@@ -34,7 +34,7 @@ The hunt needs a milestone, and the three `Lake Verity` ones that come with the 
 5. Add at least one Pokémon with an **Amount** of 1 or more that you have not caught as a shiny on this game file yet.
 6. Click **Save Milestone**. Do not attach it to a location.
 
-The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends at once (on the anchor, if the milestone has one) and Discord says nothing; if a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
+The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends without hunting and Discord says nothing. With an anchor, the bot walks there first. If a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
 
 ## Hunt from an anchor
 
@@ -114,7 +114,7 @@ These start with `<game file>: the hunt stopped.` There is no wild Pokémon to l
 **It means** your character is on another map. After a lost battle the game takes it to a Pokémon Center.
 **Do** walk back to the spot, and press **Resume**.
 
-To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it again.
+To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it again. If the milestone has an anchor, set it again there first, or the bot walks back to the old one.
 
 ### The walk stopped
 
