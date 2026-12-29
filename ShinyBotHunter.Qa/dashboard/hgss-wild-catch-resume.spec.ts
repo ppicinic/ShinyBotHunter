@@ -3,10 +3,10 @@ import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backendEntries, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, shotAll, step } from './driver'
+import { backendEntries, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatKeyByPipe, shotAll, step } from './driver'
 import { decodeMon, MON_SIZE } from './egg-pid'
 import {
-  assertLocalStores, cancelEventAndBot, cardWindow, config, launchHgss, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
+  assertLocalStores, cancelEventAndBot, cardWindow, clockConfig, config, launchHgss, putMilestone, saveOf, setAnchorHere, shutdown, stageCopy,
   startFrame, startWild, subscribe, teardown, variant, writeLeadExtension, type Frame
 } from './milestones'
 import { FOUND_POKEMON } from './rs-wild'
@@ -222,11 +222,12 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
     recordStaged(...CHEAT_LINE)
     fs.writeFileSync(CHEAT_TARGET, CHEAT)
     step(`cheat copied to ${CHEAT_TARGET}`)
+    clockConfig(null, true)
     const admin = await startFrame(frame)
     expect((await putMilestone({ game: 'HGSS', name: NAME, location: LOCATION, gameFiles: [HANDLE], archived: false })).status, `${NAME} saved`).toBe(200)
     expect((await subscribe({ game: 'HGSS', phase: NAME, gameName: HANDLE, followsHunt: false })).status, `subscribe ${NAME}`).toBe(200)
     const pages: Record<string, Page> = { admin, card: await cardWindow(frame.app!, `HGSS — ${NAME} (${HANDLE})`) }
-    const card = await launchHgss(admin, HANDLE)
+    const card = await launchHgss(admin, HANDLE, { clock: true })
     for (const [addr, original, patched] of PATCH_SITES) {
       await expect.poll(async () => [original, patched].includes(await readU16(addr)), { timeout: MINUTE, intervals: [500] }).toBe(true)
       expect(await readU16(addr), `patch site ${addr.toString(16)} active at launch`).toBe(original)
@@ -244,8 +245,7 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
     expect(set.status, `Set anchor here: ${set.text}`).toBe(200)
     await startWild(card, { phase: NAME, target: 'ShinyTarget', mode: 'Spin' })
     await expect.poll(() => count(FOE), { timeout: 10 * MINUTE, intervals: [2000] }).toBeGreaterThanOrEqual(2)
-    const hotkey = sendCheatHotkey()
-    expect(hotkey.sent, `EmuHawk was not the foreground window when the hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
+    await sendCheatKeyByPipe('arm the cheat')
     const resume = card.getByText('Resume', { exact: true })
     await expect.poll(async () => {
       const crash = backendLog().find((l) => CRASHED.test(l))
