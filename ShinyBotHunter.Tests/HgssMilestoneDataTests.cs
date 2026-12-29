@@ -219,6 +219,72 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(versions[RomVersion.HeartGold].Select(m => m.Anchor), versions[RomVersion.SoulSilver].Select(m => m.Anchor));
         }
 
+        private static bool IsRod(Milestone milestone) => milestone.Modality is Modality.OldRod or Modality.GoodRod or Modality.SuperRod;
+
+        [Theory]
+        [InlineData("36-oldrod")]
+        [InlineData("36-goodrod")]
+        [InlineData("36-superrod")]
+        public void Route32Rods_Anchor(string id)
+        {
+            foreach (var version in new[] { RomVersion.HeartGold, RomVersion.SoulSilver })
+            {
+                var rod = Find(version, id);
+                Assert.Equal((new Anchor(36, 467, 392, 0, 0), Direction.Up), (rod.Anchor, rod.Facing));
+            }
+        }
+
+        [Theory]
+        [InlineData(47, 660, 325, Direction.Down)]
+        [InlineData(177, 21, 20, Direction.Down)]
+        [InlineData(253, 27, 16, Direction.Left)]
+        [InlineData(279, 39, 25, Direction.Left)]
+        [InlineData(449, 7, 6, Direction.Down)]
+        [InlineData(456, 30, 7, Direction.Down)]
+        [InlineData(513, 7, 6, Direction.Down)]
+        public void RodAnchors_WithoutTheWalkCheck(int map, int x, int y, Direction facing)
+        {
+            var rods = Load()[RomVersion.HeartGold].Where(m => IsRod(m) && m.Maps[0] == map).ToList();
+
+            Assert.Equal(3, rods.Count);
+            Assert.All(rods, m => Assert.Equal((new Anchor(map, x, y, 0, 0), facing), (m.Anchor, m.Facing)));
+        }
+
+        [Fact]
+        public void RodAnchors_Counts()
+        {
+            var milestones = Load()[RomVersion.HeartGold];
+
+            foreach (var (modality, none) in new (Modality, string[])[]
+                { (Modality.OldRod, ["12-oldrod"]), (Modality.GoodRod, ["12-goodrod", "459-goodrod"]), (Modality.SuperRod, ["12-superrod", "459-superrod"]) })
+            {
+                var rods = milestones.Where(m => m.Modality == modality).ToList();
+                Assert.Equal(57, rods.Count(m => m.Anchor is not null));
+                Assert.Equal(none, rods.Where(m => m.Anchor is null).Select(m => m.Id));
+            }
+        }
+
+        [Fact]
+        public void RodAnchors_OnFloorFacingWater()
+        {
+            var versions = Load();
+            var maps = new MapService(DataDirectory);
+
+            foreach (var milestone in versions[RomVersion.HeartGold].Where(m => IsRod(m) && m.Anchor is not null))
+            {
+                var stand = milestone.Anchor!;
+                var (stepX, stepY) = milestone.Facing switch { Direction.Up => (0, -1), Direction.Down => (0, 1), Direction.Left => (-1, 0), Direction.Right => (1, 0), _ => (0, 0) };
+                var map = maps.GetMap(stand.Map);
+                string where = $"{milestone.Id} stand ({stand.X}, {stand.Y}) {milestone.Facing}";
+                Assert.Contains(stand.Map, milestone.Maps);
+                Assert.Equal((0, 0), (stand.XRange, stand.YRange));
+                Assert.True(map[stand.Y, stand.X] is Constant.MAP_Free or Constant.MAP_Grass, where);
+                Assert.True(map[stand.Y + stepY, stand.X + stepX] == Constant.MAP_Surf, where);
+            }
+            Assert.All(versions.Values.SelectMany(m => m), m => Assert.Equal(IsRod(m) && m.Anchor is not null, m.Facing is not null));
+            Assert.Equal(versions[RomVersion.HeartGold].Select(m => m.Facing), versions[RomVersion.SoulSilver].Select(m => m.Facing));
+        }
+
         [Fact]
         public void HeadbuttStands_BesideTheirTreeFacingIt()
         {
