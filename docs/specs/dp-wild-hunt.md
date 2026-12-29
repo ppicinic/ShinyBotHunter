@@ -1,6 +1,6 @@
 # Spec: wild shiny hunting in Diamond and Pearl
 
-Status: Complete, waiting for the owner's approval. No code until he gives a go-ahead; it then goes through the feature workflow.
+Status: Approved by the owner on 2026-12-28 ("Go ahead: the spec is approved"). In progress: epic #1443, branch `feature/dp-wild-hunt`.
 Last updated: 2026-12-28
 Owner: Phil
 Related: [research: the spike](../research/dp-wild-hunt.md) (the source for every address, timing and count here), [research: the starter hunt](../research/dppt-starter.md), [RS wild encounter spec](rs-wild-encounter.md) (the model for opening the shared hunt to another game), [milestone evolution coverage](milestone-evolution-coverage.md) (gender rows), [game profile spec](game-profile.md), [game session spec](game-session.md) (the "repeat until" list), the decision [Hunts act as a human would](../decisions/global.md), AGENTS rule 16. Follow-up epics: #28 (pathfinder gaps; the Diamond and Pearl ones this spec leaves open are listed in its comment of 2026-12-28) and, on hold, #1440 (resync saved milestones with regenerated data).
@@ -84,11 +84,28 @@ Built on the HGSS pathfinding, with a generated graph and its weights (owner, 20
 
 ## Phases and tasks
 
-Three phases, each merged to the feature branch and usable alone. Task issues with disjoint file lists are cut when the feature starts.
+Three phases, each merged to the feature branch and usable alone. The file lists are on the issues.
 
-1. **The hunt** (FR-1 to FR-8).
+1. **The hunt** (FR-1 to FR-8a).
 2. **Maps, the graph and the walk** (FR-9 to FR-16).
 3. **Milestones and modes** (FR-17 to FR-22).
+
+| Task | What | Requirements | Needs |
+|---|---|---|---|
+| A1 #1444 | Addresses, overworld reader, macros | FR-2, macros of FR-3, FR-4, FR-6 | |
+| A2 #1445 | The battle event | FR-5, FR-6, FR-7, FR-8 (parking) | A1 |
+| A3 #1446 | Both saves | FR-8a, FR-8 (save) | |
+| A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3 |
+| B1 #1448 | The hold in the macro writer | FR-14 (shared) | |
+| B2 #1449 | The map generator | FR-9, FR-10, FR-11, FR-13 | |
+| B3 #1450 | The graph and its weights | FR-12 | B2 |
+| B4 #1451 | The navigator | FR-14, FR-15 | A2, B1 |
+| B5 #1452 | The walk switched on, planning time | FR-14 (profile), FR-16 | A4, B3, B4 |
+| C1 #1453 | The milestone generator | FR-17, FR-22 | B2 |
+| C2 #1454 | Anchors, milestones switched on | FR-18, FR-19 | B5, C1 |
+| C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
+| Q1 #1456 | QA scenarios: the hunt and the saves | | A4 |
+| Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
 
 Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA saves are copies of the spike's: Route 201 with a level 6 Piplup and 15 Poké Balls, and the one it left with a Starly in box 1. The guide gets a Diamond and Pearl section on the Wild Encounter page and the milestone editor page in the same PRs.
 
@@ -119,7 +136,7 @@ Owner, 2026-12-28, in his words where quoted:
 - People: "a NPC spot is blocked. A story flag have a epic to improve this and have pathfinding with different storyflags. A walking NPC has the possible tiles it can walk on as a high cost." FR-13.
 - Milestone resync is a follow-up epic, on hold (#1440).
 
-Chosen while finishing the spec, for the owner to overrule:
+Chosen while finishing the spec, for the owner to overrule. He is asked before a task builds on one: people with an event flag before B2, unseen warp kinds before B3, swarms before C1.
 
 - **Swarms are left out of the data**, as HGSS leaves them out. They unlock only after the Hall of Fame and the National Dex (read from the Platinum source's script for the house in Sandgem Town; not seen on Diamond). An earlier draft wrote them into the file under a new condition that nothing used; that is code for a case the bot cannot reach yet. When swarms are wanted the generator is run again and they arrive as locations of their own, which needs no resync.
 - **A flagged person is left out of the map** (FR-13), which is the HGSS rule. The spike saw both sides of it in Sandgem: the person on the lab's door tile (flag 437) was gone, so blocking flagged people would cut the lab off; the person in front of the Pokémon Center's right-hand escalator (flag 605) was there, so a route through that tile stops with "Stuck walking to …". Epic #28 is where that is solved.
