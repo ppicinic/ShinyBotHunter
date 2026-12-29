@@ -3,6 +3,7 @@ using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
@@ -81,6 +82,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
+            if (generated is not null && Milestone.IsRod(generated.Modality) && await FishingSpotRefusalAsync(bot, generated, anchor) is { } badSpot)
+            {
+                throw new InvalidOperationException(badSpot);
+            }
             if (generated is { Modality: Modality.Headbutt })
             {
                 SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep, logger);
@@ -472,6 +477,42 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         }
 
         private static string TypeName(EncounterType type) => EncounterParams.RodOf(type) is { } rod ? $"Fishing ({RodName(rod)})" : type.ToString();
+
+        internal static async Task<string?> FishingSpotRefusalAsync(IBot bot, Milestone generated, MilestoneAnchor? anchor)
+        {
+            if (anchor is null)
+            {
+                return $"{generated.Name}: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.";
+            }
+            var (map, x, y, _, _) = anchor.Anchor;
+            if (!generated.Maps.Contains(map))
+            {
+                return $"{generated.Name}: the anchor ({x}, {y}) is on map {map}, which is not part of this location.";
+            }
+            Map tiles = bot.Profile.Maps!.GetMap(map);
+            var (aheadX, aheadY) = anchor.Facing switch
+            {
+                Direction.Up => (x, y - 1),
+                Direction.Down => (x, y + 1),
+                Direction.Left => (x - 1, y),
+                Direction.Right => (x + 1, y),
+                _ => (x, y),
+            };
+            if (aheadX < 0 || aheadY < 0 || aheadX >= tiles.Width || aheadY >= tiles.Height || tiles[aheadY, aheadX] != Constant.MAP_Surf)
+            {
+                return $"{generated.Name}: the anchor ({x}, {y}) facing {anchor.Facing} does not face water.";
+            }
+            int botMap = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+            var (botX, botY) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            if (botMap == map && botX == x && botY == y)
+            {
+                return null;
+            }
+            Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
+            return await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, new Capability(), (byte)facing) is null
+                ? $"{generated.Name}: no path without an HM from where the bot stands to the anchor ({x}, {y}). Standing on the anchor, the hunt can start."
+                : null;
+        }
 
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {

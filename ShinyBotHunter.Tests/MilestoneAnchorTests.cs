@@ -270,6 +270,76 @@ namespace ShinyBotHunter.Tests
             Assert.All(Enum.GetValues<EncounterType>(), type => Assert.Null(WildStart.RodMilestoneRefusal(null, null, type)));
         }
 
+        private static FakeBot HgssBotAt(int map, int x, int y, Direction facing)
+        {
+            FakeMemoryClient memory = new();
+            memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
+            memory.Place((uint)(FieldSystem + Table.MapIdOffset), BitConverter.GetBytes((ushort)map));
+            memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)facing]);
+            memory.Place(Table.TrainerX, BitConverter.GetBytes((uint)x << 16));
+            memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
+            GameProfile profile = HgssProfile.Create(new PokemonMetadataService(null!), HgssMaps, new GraphService(HgssDirectory));
+            return new FakeBot(Task.CompletedTask, profile) { Overworld = new HgssOverworldReader(memory, Table) };
+        }
+
+        private static Milestone Route32OldRod => SoulSilver.Single(m => m.Id == "36-oldrod");
+
+        private static Task<string?> FishingSpot(Milestone milestone, MilestoneAnchor? anchor)
+            => WildStart.FishingSpotRefusalAsync(HgssBotAt(36, 474, 294, Direction.Down), milestone, anchor);
+
+        [Fact]
+        public async Task FishingSpot_GeneratedAnchor_IsAccepted()
+        {
+            Assert.Null(await FishingSpot(Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NoAnchor_Refused()
+        {
+            Milestone route4 = SoulSilver.Single(m => m.Id == "12-oldrod");
+
+            Assert.Equal($"{route4.Name}: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.",
+                await FishingSpot(route4, MilestoneAnchor.For(null, null, route4)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_AnotherMap_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (546, 300) is on map 34, which is not part of this location.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NotFacingWater_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (474, 294) facing Left does not face water.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(36, 474, 294, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_FacingOffTheMap_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (0, 0) facing Left does not face water.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(36, 0, 0, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NoPath_Refused()
+        {
+            Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
+
+            Assert.Equal($"{well.Name}: no path without an HM from where the bot stands to the anchor (21, 20). Standing on the anchor, the hunt can start.",
+                await FishingSpot(well, MilestoneAnchor.For(null, null, well)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_OnTheAnchor_NeedsNoPath()
+        {
+            Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
+
+            Assert.Null(await WildStart.FishingSpotRefusalAsync(HgssBotAt(177, 21, 20, Direction.Left), well, MilestoneAnchor.For(null, null, well)));
+        }
+
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
 
         [Fact]
