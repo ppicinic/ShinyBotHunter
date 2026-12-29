@@ -106,7 +106,7 @@ Under the list, **Incomplete only** hides the milestones that are complete on th
 
 A milestone the bot cannot hunt yet reads `(no hunt yet)` after its name: one whose location is met by surfing or rock smash, and on Ruby and Sapphire by a rod too. You can pick it, but Run is refused with the reason. On HeartGold and SoulSilver most surf places now have a generated anchor, which the anchor line shows and the form fills from, but Run is still refused at them.
 
-On **Wild Encounter**, a line under the settings shows the picked milestone's anchor, the tile its hunt starts from, or `No anchor: hunted where the bot stands`. It ends `set on this milestone` for an anchor set in the [Milestone Editor](#the-anchor) or `generated` for the place's own. The anchor is set and cleared in the Milestone Editor, not here; [Where the hunt starts: the anchor](04-hunts/01-wild-encounter.md#where-the-hunt-starts-the-anchor) explains it.
+On **Wild Encounter**, a line under the settings shows the picked milestone's anchor, the tile its hunt starts from, or `No anchor: hunted where the bot stands`. At a rod milestone on HeartGold and SoulSilver with no fishing spot it reads `No fishing spot: Run is refused until one is set in the Milestone Editor.` instead. It ends `set on this milestone` for an anchor set in the [Milestone Editor](#the-anchor) or `generated` for the place's own. The anchor is set and cleared in the Milestone Editor, not here; [Where the hunt starts: the anchor](04-hunts/01-wild-encounter.md#where-the-hunt-starts-the-anchor) explains it.
 
 On **Static Encounter**, picking a milestone at a static place sets **Static Encounter** to that place's encounter, such as `Slugma (Primo's egg)` for `Violet City - Primo's Slugma Egg`; a milestone with no location sets nothing. A line under **Static Encounter** shows where the chosen encounter's hunt starts, from the game's data: `Anchor: map 158 (12, 12), facing up, from the game data. The bot walks there and saves before the first attempt.`, or `Pick an encounter to see where the hunt starts.` while none is chosen. A milestone at a static place picked with another encounter is refused at **Run**: `<milestone> is at <place>, not <encounter>.`
 
@@ -264,6 +264,8 @@ The first line says what is used:
 - `Anchor: map 34 (556, 376), run left-right ±4, generated`, the place's own.
 - `No anchor: hunted where the bot stands`.
 
+A rod milestone on HeartGold and SoulSilver reads differently; see **At a rod place** below.
+
 To set one:
 
 1. In the emulator, stand your character on the tile you want, facing the way you want, with every menu and message closed.
@@ -274,6 +276,13 @@ To set one:
 **Clear** shows while one is set; it removes it at once and reads `Cleared. The generated spot is used again.` or `Cleared. Hunted where the bot stands.`. The hint under the buttons reads "Reads where the selected bot stands and how it faces. Nothing is pressed. Saved on the milestone at once, for every game file that hunts it." **Set anchor here** and **Clear** are greyed out while **Save Milestone** is saving, and **Save Milestone** while either runs.
 
 A set anchor is read when a hunt starts: one set or cleared during a hunt or a plan applies from the next **Run**. The tile is not checked when you set it; **Run** checks it. The refusals are listed in [When something goes wrong](07-when-something-goes-wrong.md#the-anchor-in-the-milestone-editor).
+
+**At a rod place** on HeartGold and SoulSilver there is no **Run left-right**, **Run up-down**, **Spin** or **Range**: the anchor is a tile beside the water and the way to face, and it is fished with the milestone's own rod.
+
+- **The line.** `Anchor: map 36 (467, 392), facing Up, fish with the Old Rod, generated` is the place's own spot. With one set here it reads `Anchor: map 36 (470, 390), facing Left, fish with the Old Rod, set on this milestone`, and a second line names the place's own: `Generated: map 36 (467, 392), facing Up, fish with the Old Rod (not used while one is set)`. With neither it reads `No fishing spot: Run is refused until one is set.`
+- **To set one,** stand your character on the tile, facing the water, with every menu and message closed. Pick the bot in **Bot** and click **Set anchor here**.
+- **Clear** at a place with no spot of its own reads `Cleared. No fishing spot: Run is refused until one is set.`
+- **The hint** starts with "Stand the bot facing the water."
 
 **At a static place** the section shows one line, the anchor from the game's data, such as `Anchor: map 158 (12, 12), facing up, from the game data`, and the hint "No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt." There is nothing to set: **Static Encounter** always starts from the data's tile, and one set on the milestone is not used. **Set anchor here** sent for a milestone at a static place is refused with `<milestone> is at a static location; its anchor is the game data's.` A milestone saved before these places existed, such as a hand-typed `Dialga` milestone, can be attached to one with **Attach to a location**; its name and counts stay.
 
