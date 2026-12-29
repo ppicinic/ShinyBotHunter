@@ -17,6 +17,9 @@ namespace ShinyBotHunter.Tests
         private const string BattleRun = "W.20;S.128.170.3";
         private const ushort Bidoof = 399;
 
+        private static readonly string[] Mashed = ["RP:H.B.3;W.1", "clear", "ended"];
+        private static readonly string[] Touched = [BattleRun, "ended"];
+
         private static readonly TimeSpan Long = TimeSpan.FromSeconds(5);
 
         private static readonly GameSnapshot Task1 = new(GameScreen.FieldTask, null, null, null, 0x0204AEA9);
@@ -90,6 +93,7 @@ namespace ShinyBotHunter.Tests
         {
             public GameState State { get; }
             public List<(string Macro, GameScreen At, int Logged)> Presses { get; } = [];
+            public List<string> Sent => ((FakeBot)State.Bot).Macros;
             public List<PersistPokemonData> Logged { get; } = [];
             public List<PersistPokemonData> Alerted { get; } = [];
             public List<string> StopMessages { get; } = [];
@@ -109,7 +113,13 @@ namespace ShinyBotHunter.Tests
                     Pressed = macro =>
                     {
                         Presses.Add((macro, reader.Last.Screen, Logged.Count));
+                        Sent.Add(macro);
                         reader.Advance();
+                    },
+                    MacroDone = () =>
+                    {
+                        Sent.Add("ended");
+                        return Task.CompletedTask;
                     },
                     State = reader,
                 };
@@ -161,6 +171,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Null(stop);
             Assert.Equal([(BattleRun, GameScreen.BattleMenu, 1)], battle.Presses);
+            Assert.Equal([.. Mashed, .. Touched, .. Mashed], battle.Sent);
             Assert.Equal(0x30u, Assert.Single(battle.Logged).PokemonData.PID);
             Assert.Empty(battle.Alerted);
             Assert.Empty(battle.StopMessages);
@@ -177,6 +188,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Null(stop);
             Assert.Equal([(BattleRun, GameScreen.BattleMenu, 1), (BattleRun, GameScreen.BattleMenu, 1)], battle.Presses);
+            Assert.Equal([.. Mashed, .. Touched, .. Touched, .. Mashed], battle.Sent);
             Assert.Equal([EventState.BattleComplete, EventState.ReturnToStart], battle.State.State);
             Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith("the menu byte 1 -> 1, then 1 -> 12 (touches sent: 2)"));
         }
@@ -190,6 +202,7 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 2, logged: 1);
             Assert.Contains("the battle menu byte still reads 1 (touches sent: 2).", stop);
+            Assert.Equal([.. Mashed, .. Touched, .. Touched], battle.Sent);
         }
 
         [Fact]
@@ -201,6 +214,7 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 1, logged: 1);
             Assert.Contains("the battle menu byte did not read (NullPointer at hop 2) (touches sent: 1).", stop);
+            Assert.Equal([.. Mashed, .. Touched], battle.Sent);
         }
 
         [Fact]
@@ -212,6 +226,7 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 1, logged: 1);
             Assert.Contains("the escape failed: the battle menu came back after the touch on RUN was taken (1 -> 12).", stop);
+            Assert.Equal([.. Mashed, .. Touched, .. Mashed], battle.Sent);
         }
 
         [Fact]
@@ -223,10 +238,11 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 1, logged: 1);
             Assert.Contains($"Waited for the free field after Run; the game state stayed {Task1}", stop);
+            Assert.Equal([.. Mashed, .. Touched, Mashed[0], "clear"], battle.Sent);
         }
 
         [Fact]
-        public async Task ShinyTarget_LogsAlertsAndParks_NothingPressed()
+        public async Task ShinyTarget_LogsAlertsAndParks_NothingPressedAtTheMenu()
         {
             Battle battle = new([Task1, Opening, Menu]) { Wild = new([Party(Shiny)]) };
 
@@ -239,7 +255,7 @@ namespace ShinyBotHunter.Tests
             Assert.Same(logged, battle.State.TargetPokemon);
             Assert.Equal([EventState.Waiting, EventState.ReturnToStart], battle.State.State);
             Assert.False(battle.State.StoppedForTrainer);
-            Assert.Empty(battle.Presses);
+            Assert.Equal(Mashed, battle.Sent);
             Assert.Empty(battle.StopMessages);
         }
 
@@ -266,6 +282,7 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 0, logged: 0);
             Assert.Contains(cause, stop);
+            Assert.Equal(Mashed, battle.Sent);
         }
 
         [Theory]
@@ -280,6 +297,7 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 0, logged: 0);
             Assert.Contains($"the setup flags read 0x{flags} and the wild party count reads {count}.", stop);
+            Assert.Equal(Mashed, battle.Sent);
         }
 
         [Fact]
@@ -291,10 +309,11 @@ namespace ShinyBotHunter.Tests
 
             battle.AssertStopped(stop, presses: 0, logged: 0);
             Assert.Contains($"Waited for the battle menu; the game state stayed {Opening}", stop);
+            Assert.Equal([Mashed[0], "clear"], battle.Sent);
         }
 
         [Fact]
-        public async Task CancelledInTheOpening_SendsNothing()
+        public async Task CancelledInTheOpening_ClearsTheB()
         {
             Battle battle = new([Task1, Opening]);
             using CancellationTokenSource cts = new();
@@ -303,7 +322,7 @@ namespace ShinyBotHunter.Tests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cts.Token));
 
             Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], battle.State.State);
-            Assert.Empty(battle.Presses);
+            Assert.Equal([Mashed[0], "clear"], battle.Sent);
             Assert.Empty(battle.StopMessages);
         }
     }
