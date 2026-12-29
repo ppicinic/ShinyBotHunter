@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, rates, rateInputs, TellsSeekStops), ShinyBotHunter/Games/Gen4Rates.cs, ShinyBotHunter/Milestones/RateInputs.cs (Of), ShinyBotHunter/Milestones/MilestoneRows.cs (Shares), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening", "The clock and the Repel counter") -->
 # Diamond and Pearl wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -17,7 +17,7 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 2. **Your character standing on a grass tile,** unless the milestone has [an anchor](#hunt-from-an-anchor). The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
 3. **For Run: a clear, straight line of grass** on both sides of your character. The bot holds B, so with the Running Shoes your character runs.
 4. **No trainer who can still challenge you near the spot.** Beat them first. The bot does not fight trainers.
-5. **No Repel.** When one runs out during a Run hunt or a walk, its message stops the bot.
+5. **No Repel on a Run hunt.** When one runs out during a Run hunt or a walk, its message stops the bot. With Spin a Repel can help: see [The Repel trick](#the-repel-trick).
 6. **Every menu and message closed.**
 7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt.
 8. **Poké Balls**, for you to catch with.
@@ -46,7 +46,7 @@ An anchor is a tile the hunt starts from. With one, **Run** first walks your cha
 
 A milestone made from the game's data has its place's own anchor when the bot knows a way on foot from there to a Pokémon Center and back. The card reads `Anchor: map 342 (143, 844), run left-right ±5, generated` for Route 201, and picking the milestone fills in **Encounter Type** and the ranges.
 
-**41 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins each room has its own Unown letters, so walk to the room that has the ones you want.
+**41 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins, which Unown letters appear depends on the room, so walk to a room that has the ones you want.
 
 To hunt from another tile, or to give a place without an anchor one:
 
@@ -79,10 +79,24 @@ At three places the walk depends on the map or on your story. This comes from th
 
 The entry shows the hunt as running.
 
+## The Repel trick
+
+A Repel keeps away every wild Pokémon of a lower level than your first Pokémon that has not fainted and is not an egg. With the right Pokémon there, you meet only the higher levels of a place, and [the counts window](../03-dashboard.md#watch-the-counts) shows the new share of each Pokémon. Use it with **Spin** only: turning takes no steps, so the Repel does not run out.
+
+1. Put first in your party a Pokémon at the lowest level you want to meet. It must still be able to run away.
+2. Stand on the tile you want to hunt on. If the milestone has an anchor somewhere else, [set it here first](#hunt-from-an-anchor): the walk to the anchor uses the Repel up.
+3. Use a Repel from the bag, and close every menu and message.
+4. [Start the hunt](#start-the-hunt) with **Encounter Type** on **Spin**.
+
+For example, Route 201 at night is 40 % Starly and 60 % Bidoof, at levels 2 and 3. With a Repel and a level 3 Pokémon first, it is 30 % Starly and 70 % Bidoof, all at level 3.
+
+If that Pokémon's level is above every level of the place, no battle starts, the bot turns for ever, and the counts window has no rows.
+
+On a **Run** hunt every tile uses up a step. When the Repel runs out, the hunt stops and Discord tells you, with the first message under [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). Close the game's message and press **Resume**.
+
 ## What does not work yet?
 
 - Hunting by surfing or fishing.
-- The chance of each Pokémon in the counts windows.
 - Training, Pickup and healing.
 - Headbutt, chained hunts and plans.
 
