@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Tests
 {
@@ -270,6 +273,401 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([X, Bag, ThirdPlace], game.Macros);
             Assert.Contains("item 445's menu, with bag state 4, pocket 7, scroll 0, item 465", stop.Message);
+        }
+
+        private const string Y = "H.Y.4";
+        private const string TouchCast = "S.224.64.5";
+        private const string A = "H.A.4";
+        private const string B = "H.B.4";
+        private const string TurnUp = "H.Up.3";
+        private const uint OtherTask = 0x0203FF45;
+        private const uint EncounterTask = 0x020551B9;
+
+        // One reading each: a frame with a Press holds until that press, and the last one holds for good.
+        private sealed record Frame(
+            string? Press = null, uint Task = 0, uint Item = OldRod, uint State = 0, uint Counter = 0, uint PrinterSlot = 0,
+            uint? Printer = null, Direction Facing = Direction.Up, bool Battle = false);
+
+        private static Frame Free(string? press = null, Direction facing = Direction.Up) => new(press, Facing: facing);
+
+        private static Frame Fish(uint state, string? press = null, uint? printer = null, uint counter = 0) =>
+            new(press, Table.FishingTask, State: state, Printer: printer, Counter: counter);
+
+        private static Frame Refusal(string? press = null, uint? printer = null, uint state = 1, uint slot = 0) =>
+            new(press, Table.RefusedItemTask, State: state, Printer: printer, PrinterSlot: slot);
+
+        private static Frame[] Landing(string cast = Y) =>
+        [
+            Free(cast), Fish(2), Fish(4), Fish(5, A), Fish(7), Fish(8, printer: 0), Fish(8, A), new(Task: EncounterTask), new(Battle: true),
+        ];
+
+        private static Frame[] NoNibble() =>
+            [Free(Y), Fish(2), Fish(13), Fish(14, printer: 0, counter: 3), Fish(14, counter: 9), Fish(14, printer: 0, counter: 16), Fish(14, B, counter: 16), Free()];
+
+        private static Frame[] Refused(uint slot = 0) =>
+        [
+            Free(Y), Refusal(state: 0, slot: slot), Refusal(printer: 0, slot: slot), Refusal(B, printer: 3, slot: slot),
+            Refusal(printer: 0, slot: slot), Refusal(B, slot: slot), Free(),
+        ];
+
+        private sealed class Water(params Frame[] frames)
+        {
+            private const uint FieldSystem = 0x02300000;
+            private const uint AppSlots = 0x02301000;
+            private const uint SaveData = 0x02310000;
+            private const uint Task = 0x02320000;
+            private const uint Work = 0x02321000;
+            private const uint RodTask = 0x02322000;
+            private const uint RodData = 0x02323000;
+            private const uint PrinterTask = 0x02324000;
+            private const uint PrinterData = 0x02325000;
+            private const uint App = 0x02330000;
+            private const int SnapshotBlocks = 16;
+
+            private readonly FakeMemoryClient memory = new();
+            private int at;
+            private bool seen;
+
+            public ushort[] Registered { get; init; } = [OldRod, 0];
+            public Modality Rod { get; init; } = Modality.OldRod;
+            public (int X, int Y) Tile { get; init; } = (467, 392);
+            public Func<int, bool> Drops { get; init; } = _ => false;
+            public CancellationToken Token { get; init; }
+            public RecordingLogger<HgssFishingEncounterEventTests> Logger { get; } = new();
+            public List<string> Macros { get; } = [];
+            public GameState State { get; } = new() { Profile = FakeBot.DefaultProfile(), StartX = 467, StartY = 392, StartFacing = Direction.Up };
+
+            public Task<string?> CastAsync(TimeSpan? stale = null)
+            {
+                State.State.Push(EventState.Encountering);
+                Place(Table.Anchor, 0, FieldSystem);
+                Place(FieldSystem, Table.AppSlotsOffset, AppSlots);
+                Place(FieldSystem, Table.SaveDataOffset, SaveData);
+                Place(FieldSystem, Table.MapReadyOffset, 1);
+                Place(SaveData, Table.RegisteredItemsOffset, Registered[0] | (uint)Registered[1] << 16);
+                Place(Table.TrainerX, 0, (uint)Tile.X << 16);
+                Place(Table.TrainerY, 0, (uint)Tile.Y << 16);
+                Place(Task, Table.ScriptEnvironmentOffset, Work);
+                Place(RodTask, Table.TextPrinterTaskDataOffset, RodData);
+                Place(PrinterTask, Table.TextPrinterTaskDataOffset, PrinterData);
+                Place(App, Table.AppOverlayIdOffset, Table.BattleOverlayId);
+                Show();
+                FakeBot bot = new(System.Threading.Tasks.Task.CompletedTask)
+                {
+                    Overworld = new HgssOverworldReader(memory, Table),
+                    Pressed = Press,
+                    ChainBlocks = blocks =>
+                    {
+                        if (blocks.Count == SnapshotBlocks)
+                        {
+                            if (seen && frames[at].Press is null && at < frames.Length - 1)
+                            {
+                                at++;
+                                Show();
+                            }
+                            seen = true;
+                        }
+                        return memory.ReadChainBlocksAsync(blocks).Result;
+                    },
+                };
+                bot.State = new HgssFieldSystemStateReader(bot, Table);
+                return HgssFishingEncounterEvent.RunCycleAsync(State, bot, Rod, stale ?? HgssFishingEncounterEvent.Stale, Logger, Token);
+            }
+
+            private void Press(string macro)
+            {
+                Macros.Add(macro);
+                if (macro != frames[at].Press)
+                {
+                    throw new InvalidOperationException($"{macro} pressed at {frames[at]}.");
+                }
+                if (!Drops(Macros.Count - 1))
+                {
+                    at++;
+                    seen = false;
+                    Show();
+                }
+            }
+
+            private void Show()
+            {
+                Frame frame = frames[at];
+                Place(FieldSystem, Table.TaskManagerOffset, frame.Task == 0 ? 0 : Task);
+                Place(FieldSystem, Table.FacingOffset, (uint)frame.Facing);
+                Place(AppSlots, Table.SubAppOffset, frame.Battle ? App : 0);
+                Place(Task, Table.TaskFunctionOffset, frame.Task);
+                Place(Work, Table.FishingRodItemOffset, frame.Item);
+                Place(Work, Table.FishingRodTaskOffset, frame.Task == Table.RefusedItemTask ? frame.PrinterSlot | frame.State << 16 : RodTask);
+                Place(RodData, Table.FishingRodStateOffset, frame.State);
+                Place(RodData, Table.FishingRodStateOffset + 4, frame.Counter);
+                Place(Table.TextPrinterTasks, 4 * (int)frame.PrinterSlot, frame.Printer is null ? 0 : PrinterTask);
+                Place(PrinterData, Table.TextPrinterStateOffset, frame.Printer ?? 0);
+            }
+
+            private void Place(uint address, int offset, uint value) => memory.Place((uint)(address + offset), BitConverter.GetBytes(value));
+        }
+
+        [Fact]
+        public async Task OffTheStartTile_ParksWithThePosition()
+        {
+            Water water = new(Free()) { Tile = (467, 393) };
+
+            string? park = await water.CastAsync();
+
+            Assert.Equal("The player is at (467, 393), not on the start tile (467, 392).", park);
+            Assert.Empty(water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task StartFacing_IsNotTurned()
+        {
+            Water water = new(NoNibble());
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, B], water.Macros);
+        }
+
+        [Fact]
+        public async Task OtherFacing_TurnsThenCasts()
+        {
+            Water water = new([Free(TurnUp, Direction.Left), .. NoNibble()]);
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([TurnUp, Y, B], water.Macros);
+        }
+
+        [Fact]
+        public async Task DroppedTurn_IsSentAgain()
+        {
+            Water water = new([Free(TurnUp, Direction.Left), .. NoNibble()]) { Drops = n => n == 0 };
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([TurnUp, TurnUp, Y, B], water.Macros);
+        }
+
+        [Fact]
+        public async Task TurnThatNeverLands_ParksWithoutCasting()
+        {
+            Water water = new(Free(TurnUp, Direction.Left)) { Drops = _ => true };
+
+            Assert.Contains("the turn from Left (H.Up.3 not taken after 3 presses)", await water.CastAsync());
+            Assert.Equal([TurnUp, TurnUp, TurnUp], water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task StoppedRegistration_SaysToCloseTheBag()
+        {
+            Water water = new(Free(X)) { Registered = [0, 0], Drops = _ => true };
+
+            Assert.EndsWith("If the bag or the start menu is open, close it before Resume.", await water.CastAsync());
+            Assert.Equal([X, X, X], water.Macros);
+        }
+
+        [Fact]
+        public async Task RodInSlot1_CastsWithY()
+        {
+            Water water = new(Landing());
+
+            await water.CastAsync();
+
+            Assert.Equal([Y, A, A], water.Macros);
+        }
+
+        [Fact]
+        public async Task RodInSlot2_CastsWithTheTouch()
+        {
+            Water water = new(Landing(TouchCast)) { Registered = [468, OldRod] };
+
+            await water.CastAsync();
+
+            Assert.Equal([TouchCast, A, A], water.Macros);
+        }
+
+        [Theory]
+        [InlineData(EncounterType.FishOldRod, Modality.OldRod)]
+        [InlineData(EncounterType.FishGoodRod, Modality.GoodRod)]
+        [InlineData(EncounterType.FishSuperRod, Modality.SuperRod)]
+        [InlineData(EncounterType.Run, null)]
+        [InlineData(EncounterType.Spin, null)]
+        [InlineData(EncounterType.Headbutt, null)]
+        public void EachEncounterType_NamesItsRod(EncounterType type, Modality? rod)
+        {
+            Assert.Equal(rod, EncounterParams.RodOf(type));
+        }
+
+        [Theory]
+        [InlineData(Modality.OldRod, 445)]
+        [InlineData(Modality.GoodRod, 446)]
+        [InlineData(Modality.SuperRod, 447)]
+        public async Task EachRod_WaitsForItsItemId(Modality rod, ushort item)
+        {
+            Water cast = new([Free(Y), .. NoNibble()[1..].Select(f => f with { Item = item })]) { Rod = rod, Registered = [item, 0] };
+            Water other = new(Free(Y), Fish(5) with { Item = 444 }) { Rod = rod, Registered = [item, 0] };
+
+            Assert.Null(await cast.CastAsync());
+            Assert.Contains($"the cast of rod {item}, with rod 444 at state 5", await other.CastAsync(Short));
+            Assert.Equal([Y], other.Macros);
+        }
+
+        [Fact]
+        public async Task DroppedCast_IsSentAgain()
+        {
+            Water water = new(Landing()) { Drops = n => n == 0 };
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, Y, A, A], water.Macros);
+        }
+
+        [Fact]
+        public async Task CastThatNeverStarts_Parks()
+        {
+            Water water = new(Free(Y)) { Drops = _ => true };
+
+            Assert.Contains("H.Y.4 not taken after 3 presses", await water.CastAsync());
+            Assert.Equal([Y, Y, Y], water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task RefusedRod_ClosesWithTwoBAndParks()
+        {
+            Water water = new(Refused());
+
+            Assert.StartsWith("The game refused the rod; the usual cause is not facing water.", await water.CastAsync());
+            Assert.Equal([Y, B, B], water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task RefusalPrinterInAnotherSlot_IsFollowed()
+        {
+            Water water = new(Refused(slot: 5));
+
+            Assert.StartsWith("The game refused the rod", await water.CastAsync());
+            Assert.Equal([Y, B, B], water.Macros);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public async Task DroppedRefusalB_IsSentAgain(int dropped)
+        {
+            Water water = new(Refused()) { Drops = n => n == dropped };
+
+            Assert.StartsWith("The game refused the rod", await water.CastAsync());
+            Assert.Equal([Y, B, B, B], water.Macros);
+        }
+
+        [Fact]
+        public async Task OtherTaskAfterTheCast_ParksNamingItAndSendsNothing()
+        {
+            Water water = new(Free(Y), new(Task: OtherTask, Printer: 3));
+
+            Assert.Contains("task 0x0203FF45", await water.CastAsync(Short));
+            Assert.Equal([Y], water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task OtherTaskThenFishing_GoesOn()
+        {
+            Water water = new([Free(Y), new(Task: OtherTask), .. NoNibble()[1..]]);
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, B], water.Macros);
+        }
+
+        [Fact]
+        public async Task HooksAtState5AndNowhereEarlier()
+        {
+            Water bite = new(Free(Y), Fish(0), Fish(2), Fish(4), Fish(5, A), Fish(7), Free());
+            Water noBite = new(Free(Y), Fish(0), Fish(2), Fish(13), Free());
+
+            Assert.Null(await bite.CastAsync());
+            Assert.Null(await noBite.CastAsync());
+            Assert.Equal([Y, A], bite.Macros);
+            Assert.Equal([Y], noBite.Macros);
+        }
+
+        [Fact]
+        public async Task DroppedHook_IsSentAgain()
+        {
+            Water water = new(Landing()) { Drops = n => n == 1 };
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, A, A, A], water.Macros);
+            Assert.Equal([EventState.BattleStart], water.State.State);
+        }
+
+        [Fact]
+        public async Task HookTooLate_ClosesTheMessageAndReturns()
+        {
+            Water water = new(Free(Y), Fish(5, A), Fish(11), Fish(14, printer: 0), Fish(14, B, counter: 16), Free());
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, A, B], water.Macros);
+            Assert.Equal([EventState.Encountering], water.State.State);
+        }
+
+        [Fact]
+        public async Task FieldFreeAfterTheHook_EndsTheCast()
+        {
+            Water water = new(Free(Y), Fish(5, A), Free());
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, A], water.Macros);
+            Assert.Equal([EventState.Encountering], water.State.State);
+        }
+
+        [Fact]
+        public async Task LandedMessage_WaitsForThePrinter()
+        {
+            Water water = new(Free(Y), Fish(5, A), Fish(8, printer: 0) with { PrinterSlot = 3 });
+
+            Assert.Contains("rod 445 at state 8", await water.CastAsync(Short));
+            Assert.Equal([Y, A], water.Macros);
+        }
+
+        [Fact]
+        public async Task LandedMessage_HandsToBattleStart()
+        {
+            Water water = new(Landing());
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([EventState.BattleStart], water.State.State);
+            Assert.Equal("[Fishing] rod=OldRod slot=1 bite=True presses=H.Y.4 x1, H.A.4 x1, H.A.4 x1 end=battle", Assert.Single(water.Logger.Entries).Message);
+        }
+
+        [Fact]
+        public async Task NoNibble_WaitsForTheCounterAndThePrinter()
+        {
+            Water water = new(NoNibble());
+
+            Assert.Null(await water.CastAsync());
+            Assert.Equal([Y, B], water.Macros);
+            Assert.Equal([EventState.Encountering], water.State.State);
+        }
+
+        [Fact]
+        public async Task StuckRodState_ParksNamingTheState()
+        {
+            Water water = new(Free(Y), Fish(4));
+
+            Assert.Contains("a bite or the end of the cast, with rod 445 at state 4", await water.CastAsync(Short));
+            Assert.Equal([Y], water.Macros);
+            Assert.Equal([EventState.Waiting], water.State.State);
+        }
+
+        [Fact]
+        public async Task Cancelled_StopsPressing()
+        {
+            using CancellationTokenSource stop = new(Short);
+            Water water = new(Free(Y), Fish(4)) { Token = stop.Token };
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => water.CastAsync());
+            Assert.Equal([Y], water.Macros);
         }
     }
 }
