@@ -52,6 +52,10 @@ namespace ShinyBotHunter.Games
 
         public Func<IMemoryClient, CancellationToken, Task<uint?>>? ReadTrainerId { get; }
 
+        public Func<IBot, Modality, ILoggerFactory, IBotEvent>? CreateFishingEncounter { get; }
+
+        public Func<IMemoryClient, CancellationToken, Task<Modality[]?>>? ReadRodsInBag { get; }
+
         // (milestone, time of day or for headbutt the tree kind, Repel level or null, lead ability, lead level,
         // lead is egg) to the milestone's species shares and survive share.
         public Func<Milestone, SlotCondition, int?, byte, int, bool, (IReadOnlyDictionary<int, double> Shares, double Survive)>? Rates { get; }
@@ -103,7 +107,9 @@ namespace ShinyBotHunter.Games
             Func<IBot, ILoggerFactory, IBotEvent>? createHeadbuttEncounter = null,
             Func<IBot, CancellationToken, Task<string?>>? wildStartRefusal = null,
             Func<IMemoryClient, CancellationToken, Task<uint?>>? readTrainerId = null,
-            Func<GameSnapshot, bool>? isTrainerChallenge = null)
+            Func<GameSnapshot, bool>? isTrainerChallenge = null,
+            Func<IBot, Modality, ILoggerFactory, IBotEvent>? createFishingEncounter = null,
+            Func<IMemoryClient, CancellationToken, Task<Modality[]?>>? readRodsInBag = null)
         {
             if (capabilities.HasOverworldNavigation && createOverworldReader is null)
             {
@@ -158,6 +164,14 @@ namespace ShinyBotHunter.Games
             if (capabilities.HasHeadbuttTrees && readTrainerId is null)
             {
                 throw new ArgumentException($"{flavor} declares HasHeadbuttTrees but has no trainer ID read.");
+            }
+            if (capabilities.HasFishing && createFishingEncounter is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasFishing but has no fishing encounter.");
+            }
+            if (capabilities.HasFishing && readRodsInBag is null)
+            {
+                throw new ArgumentException($"{flavor} declares HasFishing but has no rod read.");
             }
             // No battle parser rule: training's decisions read the party record, which carries HP and PP through
             // the battle (docs/research/rs-navigation-and-training.md, R8).
@@ -215,6 +229,8 @@ namespace ShinyBotHunter.Games
             WildStartRefusal = wildStartRefusal;
             ReadTrainerId = readTrainerId;
             IsTrainerChallenge = isTrainerChallenge;
+            CreateFishingEncounter = createFishingEncounter;
+            ReadRodsInBag = readRodsInBag;
         }
     }
 }
