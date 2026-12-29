@@ -172,6 +172,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Headbutt, 0, 0), WildStart.LocationValues(headbutt, new MilestoneAnchor(new Anchor(34, 1, 2, 3, 0), Direction.Up)));
         }
 
+        [Theory]
+        [InlineData("36-oldrod", EncounterType.FishOldRod)]
+        [InlineData("36-goodrod", EncounterType.FishGoodRod)]
+        [InlineData("36-superrod", EncounterType.FishSuperRod)]
+        [InlineData("12-oldrod", EncounterType.FishOldRod)]
+        public void LocationValues_Rod_IsItsFishingType(string id, EncounterType type)
+        {
+            Assert.Equal((type, 0, 0), WildStart.LocationValues(SoulSilver.Single(m => m.Id == id), null));
+        }
+
         [Fact]
         public void LocationValues_NoSpot_Refused()
         {
@@ -193,7 +203,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Run, 3, 0), WildStart.LocationValues(sound, null));
             Assert.Equal(WildStart.LocationValues(route32, null), WildStart.LocationValues(sound, null));
             Assert.Equal(set, MilestoneAnchor.For(set, null, sound));
-            Assert.Null(Milestone.NoHuntYet(sound));
+            Assert.Null(Milestone.NoHuntYet(sound, fishing: false));
             Assert.NotNull(WildStart.EncounterTypeRefusal(sound, EncounterType.Headbutt));
             Assert.Null(MilestoneFile.AnchorTileStop(sound, sound.Anchor!, HgssMaps, Hgss.LandTileKind!(sound)));
             var ex = Assert.Throws<ArgumentException>(() => WildStart.LocationValues(noSpot, null));
@@ -224,7 +234,117 @@ namespace ShinyBotHunter.Tests
             {
                 Assert.Equal("Sinjoh Ruins - Dialga is hunted with Static Encounter.", WildStart.EncounterTypeRefusal(dialga, type));
             }
-            Assert.Null(Milestone.NoHuntYet(dialga));
+            Assert.Null(Milestone.NoHuntYet(dialga, fishing: false));
+        }
+
+        [Theory]
+        [InlineData("36-oldrod", EncounterType.Run, "Run")]
+        [InlineData("36-oldrod", EncounterType.Spin, "Spin")]
+        [InlineData("36-oldrod", EncounterType.Headbutt, "Headbutt")]
+        [InlineData("36-oldrod", EncounterType.FishGoodRod, "Fishing (Good Rod)")]
+        [InlineData("36-goodrod", EncounterType.FishSuperRod, "Fishing (Super Rod)")]
+        [InlineData("36-superrod", EncounterType.FishOldRod, "Fishing (Old Rod)")]
+        [InlineData("36-land", EncounterType.FishOldRod, "Fishing (Old Rod)")]
+        [InlineData("34-headbutt", EncounterType.FishGoodRod, "Fishing (Good Rod)")]
+        public void RodMilestoneRefusal_EachMismatch(string id, EncounterType type, string named)
+        {
+            Milestone milestone = SoulSilver.Single(m => m.Id == id);
+
+            Assert.Equal($"{milestone.Name} is not hunted with {named}.", WildStart.RodMilestoneRefusal(milestone.Name, milestone.Modality, type));
+        }
+
+        [Fact]
+        public void RodMilestoneRefusal_OwnRodNoTypeOrNoRod_Null()
+        {
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.OldRod, EncounterType.FishOldRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.GoodRod, EncounterType.FishGoodRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.SuperRod, EncounterType.FishSuperRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.OldRod, null));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.Land, EncounterType.Run));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.Headbutt, EncounterType.Headbutt));
+        }
+
+        [Fact]
+        public void RodMilestoneRefusal_NoGeneratedLocation_AnyTypeAccepted()
+        {
+            Assert.All(Enum.GetValues<EncounterType>(), type => Assert.Null(WildStart.RodMilestoneRefusal(null, null, type)));
+        }
+
+        private static FakeBot HgssBotAt(int map, int x, int y, Direction facing)
+        {
+            FakeMemoryClient memory = new();
+            memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
+            memory.Place((uint)(FieldSystem + Table.MapIdOffset), BitConverter.GetBytes((ushort)map));
+            memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)facing]);
+            memory.Place(Table.TrainerX, BitConverter.GetBytes((uint)x << 16));
+            memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
+            GameProfile profile = HgssProfile.Create(new PokemonMetadataService(null!), HgssMaps, new GraphService(HgssDirectory));
+            return new FakeBot(Task.CompletedTask, profile) { Overworld = new HgssOverworldReader(memory, Table) };
+        }
+
+        private static Milestone Route32OldRod => SoulSilver.Single(m => m.Id == "36-oldrod");
+
+        private static Task<string?> FishingSpot(Milestone milestone, MilestoneAnchor? anchor)
+            => WildStart.FishingSpotRefusalAsync(HgssBotAt(36, 474, 294, Direction.Down), milestone, anchor);
+
+        [Fact]
+        public async Task FishingSpot_GeneratedAnchor_IsAccepted()
+        {
+            Assert.Null(await FishingSpot(Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NoAnchor_Refused()
+        {
+            Milestone route4 = SoulSilver.Single(m => m.Id == "12-oldrod");
+
+            Assert.Equal($"{route4.Name}: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.",
+                await FishingSpot(route4, MilestoneAnchor.For(null, null, route4)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_AnotherMap_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (546, 300) is on map 34, which is not part of this location.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(34, 546, 300, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NotFacingWater_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (474, 294) facing Left does not face water.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(36, 474, 294, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_FacingOffTheMap_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: the anchor (0, 0) facing Left does not face water.",
+                await FishingSpot(Route32OldRod, new MilestoneAnchor(new Anchor(36, 0, 0, 0, 0), Direction.Left)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_NoPath_Refused()
+        {
+            Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
+
+            Assert.Equal($"{well.Name}: no path without an HM from where the bot stands to the anchor (21, 20). Standing on the anchor, the hunt can start.",
+                await FishingSpot(well, MilestoneAnchor.For(null, null, well)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_BotOnAMapWithNoNodes_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: no path without an HM from where the bot stands to the anchor (467, 392). Standing on the anchor, the hunt can start.",
+                await WildStart.FishingSpotRefusalAsync(HgssBotAt(357, 10, 10, Direction.Down), Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_OnTheAnchor_NeedsNoPath()
+        {
+            Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
+
+            Assert.Null(await WildStart.FishingSpotRefusalAsync(HgssBotAt(177, 21, 20, Direction.Left), well, MilestoneAnchor.For(null, null, well)));
         }
 
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
@@ -410,6 +530,25 @@ namespace ShinyBotHunter.Tests
             Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", Modality.Land, EncounterType.Spin, -1, 2));
             Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, EncounterType.Run, 3, 0));
             Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 0, 1));
+        }
+
+        [Fact]
+        public void AnchorRefusal_RodTakesOnlyItsType()
+        {
+            static string? Refusal(GameProfile game, Modality? modality, EncounterType type, int xRange = 0)
+                => WildStart.AnchorRefusal(0, game.Flavor, game.Capabilities, game.Flavor, "m", modality, type, xRange, 0);
+
+            Assert.Null(Refusal(Hgss, Modality.OldRod, EncounterType.FishOldRod));
+            Assert.Equal("m is not hunted with Fishing (Good Rod).", Refusal(Hgss, Modality.OldRod, EncounterType.FishGoodRod));
+            Assert.Equal("m is not hunted with Spin.", Refusal(Hgss, Modality.OldRod, EncounterType.Spin));
+            Assert.Equal("m is not hunted with Fishing (Old Rod).", Refusal(Hgss, Modality.Land, EncounterType.FishOldRod));
+            Assert.Null(Refusal(Rs, Modality.OldRod, EncounterType.Spin));
+        }
+
+        [Fact]
+        public void AnchorRefusal_NoLocation_TakesAnyFishingType()
+        {
+            Assert.All(WildStart.FishingTypes, type => Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, type, 0, 0)));
         }
 
         private static readonly HgssPointerService Table = new();

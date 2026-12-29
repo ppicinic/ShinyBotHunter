@@ -85,6 +85,8 @@ namespace ShinyBotHunter.Pathfinding
             mapLookup = JsonConvert.DeserializeObject<Dictionary<int, MapLookup>>(File.ReadAllText(Path.Combine(directory, "mapreverselookup.json")))!;
         }
 
+        public bool HasNodes(int mapId) => mapLookup.TryGetValue(mapId, out var lookup) && maps.TryGetValue(lookup.BotMapId, out _);
+
         public List<Node> GetNodesFromMap(int mapId, bool isInternalId = false)
         {
             if (isInternalId)
