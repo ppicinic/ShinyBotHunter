@@ -352,7 +352,7 @@ In `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed)
 | `stateserver.lua`, `state.py`, `launch-both.ps1`, `states/` | Savestates on request beside ApiHawk |
 | `sv.py`, `save.py` | The start menu and footer reads; the bot's save order with its log |
 | `warptest.py`, `warps.log` | The warp landings and their log |
-| `saves/after-save-tests.SaveRAM` | The save copy after the catch, the deposit and the saves |
+| `saves/after-save-tests.SaveRAM` | The save copy after the catch and the ordinary saves: (147, 844) on Route 201's grass, Piplup and the Starly in the party, 14 Poké Balls, general block (1, 9), no big save. The deposit and the big saves were made from savestates and are not in it (read from the file on 2026-12-28; the row said otherwise before) |
 | `P-Wild.nds`, `pearl.log` | The Pearl ROM copy and the log of its run |
 | `shots/` | Five screenshots |
 
