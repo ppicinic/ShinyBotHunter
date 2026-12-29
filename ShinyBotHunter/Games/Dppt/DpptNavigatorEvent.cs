@@ -41,7 +41,7 @@ namespace ShinyBotHunter.Games.Dppt
             }
             catch (GameStateTimeoutException ex)
             {
-                await StopAsync(state, $"The player cannot walk yet: {Seen(maps, ex.Last)}. A menu or a message is probably open: close it, then press Resume.", $"{ex.Last}, field task 0x{ex.Last.TaskFunction ?? 0:X8}");
+                await StopAsync(state, $"The player cannot walk yet: {Seen(maps, ex.Last)}. A menu or a message is probably open: close it, then press Resume.", $"{ex.Last}, on {InternalName(maps, ex.Last)}, field task 0x{ex.Last.TaskFunction ?? 0:X8}");
                 return state;
             }
 
@@ -56,7 +56,7 @@ namespace ShinyBotHunter.Games.Dppt
                 state.StartMapId, state.StartX, state.StartY, new Capability(), (byte)Direction.None);
             if (route is null)
             {
-                await StopAsync(state, $"No way on foot from {Tile(maps, map, x, y)} to {goal} is known. Walk the player to the hunting spot by hand, then press Resume.", $"{ready}");
+                await StopAsync(state, $"No way on foot from {Tile(maps, map, x, y)} to {goal} is known. Walk the player to the hunting spot by hand, then press Resume.", $"{ready}, on {InternalName(maps, ready)}");
                 return state;
             }
 
@@ -105,7 +105,7 @@ namespace ShinyBotHunter.Games.Dppt
                     string? macro = bot.Profile.Pathfinding!.PlanWalk(maps.GetGameMapIds(leg.Map)[0], at.X, at.Y, leg.X, leg.Y, new Capability(),
                         (byte)Direction.None, leg.ToMap == leg.Map ? null : leg.ToMap, arrow: leg.Arrow).Macro;
                     string expected = leg.ToMap == OverworldBotMap ? $"the overworld ({leg.ToX}, {leg.ToY})" : Tile(maps, leg.ToMap, leg.ToX, leg.ToY);
-                    logger.LogInformation("[Navigator] walking to {Goal}, now to {Expected}: {Macro}", goal, expected, macro);
+                    logger.LogInformation("[Navigator] walking to {Goal}, now to {Expected}, {InternalName}: {Macro}", goal, expected, maps.GetMapLookup(leg.ToMap).InternalName, macro);
 
                     bool Arrived(WalkRead r) => r.MacroEnded && r.AtRest && r.Game.Screen == GameScreen.FieldFree
                         && r.Game.Tile is { } tile && (maps.GetMapLookup(tile.Map).BotMapId, tile.X, tile.Y) == (leg.ToMap, leg.ToX, leg.ToY);
@@ -129,7 +129,7 @@ namespace ShinyBotHunter.Games.Dppt
                         string reason = $"Stuck walking to {goal}: {Seen(maps, last.Game)}"
                             + (landedElsewhere ? $", and {expected} was expected." : $", and has not got any further for {Stale.TotalSeconds:0} s.")
                             + " Walk the player on by hand, then press Resume.";
-                        return (false, (reason, $"to {expected}, macro {macro}, last read {last}, field task 0x{last.Game.TaskFunction ?? 0:X8}"));
+                        return (false, (reason, $"to {expected}, macro {macro}, last read {last}, on {InternalName(maps, last.Game)}, field task 0x{last.Game.TaskFunction ?? 0:X8}"));
                     }
                     at = (leg.ToX, leg.ToY);
                 }
@@ -151,7 +151,9 @@ namespace ShinyBotHunter.Games.Dppt
             return new(ended, BitConverter.ToInt32(position, 0), BitConverter.ToInt32(position, (int)(addresses.RunWatchY - addresses.RunWatchX)), game);
         }
 
-        private static string Tile(MapService maps, int map, int x, int y) => $"{maps.GetMapLookup(map).InternalName} ({x}, {y})";
+        private static string Tile(MapService maps, int map, int x, int y) => $"{maps.GetMapLookup(map).Place} ({x}, {y})";
+
+        private static string InternalName(MapService maps, GameSnapshot game) => game.Tile is { } tile ? maps.GetMapLookup(tile.Map).InternalName : "no map";
 
         private static string Seen(MapService maps, GameSnapshot game) => game.Tile is { } tile
             ? $"the player stands on {Tile(maps, tile.Map, tile.X, tile.Y)}, {(game.Screen == GameScreen.FieldFree ? "free to move" : "unable to move")}"
