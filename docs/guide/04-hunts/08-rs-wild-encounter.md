@@ -7,7 +7,7 @@ Part of the [ShinyBotHunter guide](../README.md)
 
 The bot turns on the spot, or runs back and forth along a short line in the grass, until a wild battle starts. It presses A at "Wild … appeared!" and reads the wild Pokémon at the FIGHT / BAG / POKéMON / RUN menu, once it has slid in and, if it is shiny, sparkled. It writes the Pokémon to the encounter log and runs away. It stops when it finds a Pokémon you are hunting for, or when the milestone is complete.
 
-With Train Type None it runs from every battle. With Train Type Standard or Switch it trains a Pokémon instead: it fights, and when the Pokémon is too hurt or out of PP it walks to the nearest Pokémon Center, heals and walks back. [Training](#training) explains it. With **Pickup** ticked as well, it takes the items your Pickup Pokémon find into the bag; [Farming items with Pickup](#farming-items-with-pickup) explains it. Ruby and Sapphire have no Headbutt or chained hunts.
+With Train Type None it runs from every battle. With Train Type Standard or Switch it trains a Pokémon instead: it fights, and when the Pokémon is too hurt or out of PP it walks to the nearest Pokémon Center, heals and walks back. [Training](#training) explains it. With **Pickup** ticked as well, it takes the items your Pickup Pokémon find into the bag; [Farming items with Pickup](#farming-items-with-pickup) explains it. Ruby and Sapphire have no Headbutt, fishing or chained hunts.
 
 It is tested on version 1.2 of Ruby and Sapphire. Version 1.1 runs, untested. Version 1.0 cannot be used: launching it fails, and the backend's window shows `RS revision 0: no address table. Hunts run on revisions 1 and 2.`
 
@@ -43,7 +43,7 @@ Every button press is checked against the game's memory before the next one.
 |---|---|
 | The milestone the encounters are filed under, and the list of shiny Pokémon the hunt is trying to complete. Only saved milestones are listed; one at a surf, rod or rock smash place reads `(no hunt yet)` and Run is refused at it. A milestone with an anchor is hunted from it; see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor). See [the Milestone field](../03-dashboard.md#the-milestone-field). | Milestone |
 | What counts as found. **PhaseTarget**: a shiny Pokémon the milestone still needs, counting only the ones caught in this game file. **ShinyTarget**: any shiny Pokémon. Either way the hunt also ends once the milestone is complete. **NoTarget**: nothing is a target; it needs a train mode, and the hunt ends when the Pokémon reaches the target level. | Target Type |
-| How to meet wild Pokémon. **Spin**: turn on the spot. **Run**: run back and forth in a straight line. Headbutt is greyed out. | Encounter Type |
+| How to meet wild Pokémon. **Spin**: turn on the spot. **Run**: run back and forth in a straight line. Headbutt and the three Fishing types are greyed out. | Encounter Type |
 | How many tiles to run each way from the start tile, left and right (X Range) or up and down (Y Range). Shown only for Run. Fill in exactly one of the two, with a number above 0, and leave the other at 0. At a milestone with an anchor, picking the milestone fills Encounter Type and both ranges from the anchor; what the fields show when you press **Run** is what is hunted. | X Range, Y Range |
 | Whether to fight. **None**: run from every battle. **Standard**: the Pokémon in your first party slot fights every battle. **Switch**: the Pokémon in your first slot is sent out, then the bot switches to the Battler, which does the fighting; the first Pokémon still earns experience. Standard and Switch need a US Ruby or Sapphire ROM. | Train Type |
 | The level to train to. Shown when Train Type is not None. A whole number above 0. Training is done when the Pokémon in your first party slot reaches it. 101 is never reached, so the bot keeps fighting until you cancel it; use that to farm items with Pickup. | Target Level (101 = no end) |
@@ -57,6 +57,9 @@ A choice Ruby and Sapphire cannot run is greyed out, with the reason in brackets
 | Choice | Reason |
 |---|---|
 | Encounter Type Headbutt | `Ruby and Sapphire have no Headbutt trees.` |
+| Encounter Type Fishing (Old Rod), Fishing (Good Rod) and Fishing (Super Rod) | `This game has no fishing hunt yet.` |
+
+**Run** is refused with the same sentence if one of these is sent anyway.
 
 ## Where the hunt starts: the anchor
 
