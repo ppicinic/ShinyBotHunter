@@ -49,6 +49,15 @@ namespace ShinyBotHunter.Generators.Maps
         private const int MapNameBytes = 16;
         private const int Overworld = 0;
 
+        private static readonly (int Map, int X, int Y) GalleryOverTheDiningRoomDoor = (295, 9, 4);
+
+        private static readonly Dictionary<int, string> RuinManiacCaveStages = new()
+        {
+            [286] = "Ruin Maniac Cave Stage 1",
+            [512] = "Ruin Maniac Cave Stage 2",
+            [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
+        };
+
         internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area);
 
         internal record Warp(int Map, int X, int Y, byte Behaviour, int ToMap, int ToX, int ToY, byte ToBehaviour);
@@ -149,6 +158,8 @@ namespace ShinyBotHunter.Generators.Maps
                     Place(maps[botMapIds[header.Id]], person);
                 }
             }
+            var gallery = GalleryOverTheDiningRoomDoor;
+            maps[botMapIds[gallery.Map]][gallery.Y, gallery.X] = Constant.MAP_Blocked;
             return maps;
         }
 
@@ -248,7 +259,7 @@ namespace ShinyBotHunter.Generators.Maps
                 int shared = Enumerable.Range(0, first.Length + 1).Last(count => words.Values.All(name => name.Take(count).SequenceEqual(first.Take(count))));
                 foreach (var (id, name) in words)
                 {
-                    names.Add(id, string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
+                    names.Add(id, RuinManiacCaveStages.GetValueOrDefault(id) ?? string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
                 }
             }
             return names;
