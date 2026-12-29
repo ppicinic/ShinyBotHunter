@@ -270,6 +270,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((Modality.Surf, false), (entry.Modality, entry.Huntable));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Picker_RodLocation_HuntableByTheCapability(bool fishing)
+        {
+            var entry = Assert.Single(MilestonePicker.List([Located("Route 32 Old Rod", "36-oldrod")], Hgss, RomVersion.SoulSilver, File, [], Metadata(), fishing));
+
+            Assert.Equal((Modality.OldRod, fishing), (entry.Modality, entry.Huntable));
+        }
+
         [Fact]
         public void OffFile_Archived_Refused()
         {
@@ -301,19 +311,22 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void NoHuntYet_SurfRodsRockSmash_Refused()
+        public void NoHuntYet_RodsByTheCapability()
         {
             var soulSilver = Hgss[RomVersion.SoulSilver];
             var sapphire = Rs[RomVersion.Sapphire];
-            var refused = new[] { "34-surf", "34-oldrod", "34-goodrod", "34-superrod" }.Select(id => soulSilver.Single(m => m.Id == id))
-                .Append(soulSilver.First(m => m.Modality == Modality.RockSmash))
-                .Append(sapphire.First(m => m.Modality == Modality.Surf));
+            Modality[] rodKinds = [Modality.OldRod, Modality.GoodRod, Modality.SuperRod];
+            var hgssRods = rodKinds.Select(rod => soulSilver.First(m => m.Modality == rod)).ToList();
+            var rsRods = rodKinds.Select(rod => sapphire.First(m => m.Modality == rod)).ToList();
+            var surfAndSmash = new[] { soulSilver, sapphire }.SelectMany(game => new[] { Modality.Surf, Modality.RockSmash }.Select(kind => game.First(m => m.Modality == kind))).ToList();
 
-            Assert.All(refused, m => Assert.Equal($"{m.Name}: no hunt yet.", Milestone.NoHuntYet(m)));
-            Assert.Null(Milestone.NoHuntYet(soulSilver.Single(m => m.Id == "34-land")));
-            Assert.Null(Milestone.NoHuntYet(soulSilver.First(m => m.Modality == Modality.Headbutt)));
-            Assert.Null(Milestone.NoHuntYet(sapphire.First(m => m.Modality == Modality.Land)));
-            Assert.Null(Milestone.NoHuntYet(null));
+            Assert.All(hgssRods, m => Assert.Null(Milestone.NoHuntYet(m, fishing: true)));
+            Assert.All(rsRods.Concat(surfAndSmash), m => Assert.Equal($"{m.Name}: no hunt yet.", Milestone.NoHuntYet(m, fishing: false)));
+            Assert.All(surfAndSmash, m => Assert.Equal($"{m.Name}: no hunt yet.", Milestone.NoHuntYet(m, fishing: true)));
+            Assert.Null(Milestone.NoHuntYet(soulSilver.Single(m => m.Id == "34-land"), fishing: false));
+            Assert.Null(Milestone.NoHuntYet(soulSilver.First(m => m.Modality == Modality.Headbutt), fishing: false));
+            Assert.Null(Milestone.NoHuntYet(sapphire.First(m => m.Modality == Modality.Land), fishing: false));
+            Assert.Null(Milestone.NoHuntYet(null, fishing: false));
         }
     }
 }

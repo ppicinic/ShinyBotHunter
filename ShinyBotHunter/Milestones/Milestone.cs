@@ -70,10 +70,11 @@ namespace ShinyBotHunter.Milestones
         [JsonIgnore]
         public string Name { get; init; } = "";
 
-        [JsonIgnore]
-        public bool Huntable => Modality is Modality.Land or Modality.Headbutt or Modality.Static;
+        internal static bool IsRod(Modality? modality) => modality is Modality.OldRod or Modality.GoodRod or Modality.SuperRod;
 
-        internal static string? NoHuntYet(Milestone? generated) => generated is { Huntable: false } ? $"{generated.Name}: no hunt yet." : null;
+        public bool HuntableWith(bool fishing) => Modality is Modality.Land or Modality.Headbutt or Modality.Static || (fishing && IsRod(Modality));
+
+        internal static string? NoHuntYet(Milestone? generated, bool fishing) => generated is not null && !generated.HuntableWith(fishing) ? $"{generated.Name}: no hunt yet." : null;
 
         internal static string? StaticChoiceRefusal(string milestone, Milestone? generated, StaticLocation chosen)
             => generated is not null && generated.Static?.Choice != chosen.Choice ? $"{milestone} is at {generated.Name}, not {chosen.Choice}." : null;
