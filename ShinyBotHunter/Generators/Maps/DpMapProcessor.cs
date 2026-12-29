@@ -8,7 +8,7 @@ using System.Xml.Linq;
 
 namespace ShinyBotHunter.Generators.Maps
 {
-    // Writes Data/DP from a pret/pokediamond checkout. Bot map id = the lowest game map id on the grid.
+    // Writes Data/DP from a pret/pokediamond checkout. Bot map id = the lowest game map id among those a player can cross between without a warp.
     public class DpMapProcessor
     {
         private const byte TALL_GRASS = 0x02;
@@ -22,6 +22,8 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte JUMP_EAST = 0x38;
         private const byte JUMP_WEST = 0x39;
         private const byte JUMP_SOUTH = 0x3B;
+        private const byte ROCK_CLIMB_N_S = 0x4B;
+        private const byte ROCK_CLIMB_E_W = 0x4C;
         private const byte WARP_STAIRS_EAST = 0x5E;
         private const byte WARP_PANEL = 0x67;
         private const byte DOOR = 0x69;
@@ -58,7 +60,7 @@ namespace ShinyBotHunter.Generators.Maps
             [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
         };
 
-        internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area);
+        internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area, bool CanFly);
 
         internal record Warp(int Map, int X, int Y, byte Behaviour, int ToMap, int ToX, int ToY, byte ToBehaviour);
 
@@ -86,18 +88,34 @@ namespace ShinyBotHunter.Generators.Maps
             events = headers.Select(header => ReadEvents(header.Events)).ToList();
             foreach (var maps in headers.GroupBy(header => header.Matrix))
             {
-                var (shared, tiles) = ReadMatrix(maps.Key);
+                var (chunkMaps, tiles) = ReadMatrix(maps.Key);
+                if (chunkMaps is null)
+                {
+                    foreach (var header in maps)
+                    {
+                        botMapIds[header.Id] = header.Id;
+                        tilesByBotMap[header.Id] = tiles;
+                    }
+                    continue;
+                }
+                var areas = Areas(chunkMaps, tiles);
+                int AreaOf(int id) => areas.GetValueOrDefault(id, maps.First().Id);
                 foreach (var header in maps)
                 {
-                    botMapIds[header.Id] = shared ? maps.First().Id : header.Id;
-                    tilesByBotMap[botMapIds[header.Id]] = tiles;
+                    botMapIds[header.Id] = AreaOf(header.Id);
+                }
+                foreach (int area in maps.Select(header => AreaOf(header.Id)).Distinct())
+                {
+                    tilesByBotMap[area] = tiles
+                        .Select((row, y) => row.Select((tile, x) => AreaOf(chunkMaps[y / ChunkSize][x / ChunkSize]) == area ? tile : BlockedBit).ToArray())
+                        .ToArray();
                 }
             }
         }
 
         internal static List<Header> ReadHeaders(string pokediamondDir)
         {
-            var row = new Regex(@"NARC_map_matrix_narc_(\d+)_bin,.*? (?:0xFFFF|ENCDATA\(NARC_d_enc_data_narc_(\d+)_bin, \w+\)), NARC_zone_event_release_narc_(\d+)_bin, (MAPSEC_\w+),.*// MAP_(\w+)");
+            var row = new Regex(@"NARC_map_matrix_narc_(\d+)_bin,.*? (?:0xFFFF|ENCDATA\(NARC_d_enc_data_narc_(\d+)_bin, \w+\)), NARC_zone_event_release_narc_(\d+)_bin, (MAPSEC_\w+),.*, (\w+) \}, // MAP_(\w+)");
             byte[] internalNames = File.ReadAllBytes(Path.Combine(pokediamondDir, "files", "fielddata", "maptable", "mapname.bin"));
             var sections = Regex.Matches(File.ReadAllText(Path.Combine(pokediamondDir, "include", "constants", "map_sections.h")), @"#define (MAPSEC_\w+)\s+(\d+)")
                 .ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value);
@@ -108,12 +126,13 @@ namespace ShinyBotHunter.Generators.Maps
                 .Where(match => match.Success)
                 .Select((match, id) => new Header(
                     id,
-                    match.Groups[5].Value,
+                    match.Groups[6].Value,
                     Encoding.ASCII.GetString(internalNames, id * MapNameBytes, MapNameBytes).TrimEnd('\0'),
                     int.Parse(match.Groups[1].Value),
                     int.Parse(match.Groups[3].Value),
                     match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : null,
-                    areas[sections[match.Groups[4].Value]]))
+                    areas[sections[match.Groups[4].Value]],
+                    match.Groups[5].Value == "TRUE"))
                 .ToList();
         }
 
@@ -135,6 +154,53 @@ namespace ShinyBotHunter.Generators.Maps
             >= BRIDGE and <= BRIDGE_OVER_SNOW => Constant.MAP_Bridge,
             _ => Constant.MAP_Free,
         };
+
+        private static bool CanCross(ushort tile) => (byte)tile switch
+        {
+            >= WARP_STAIRS_EAST and <= WARP_SOUTH => false,
+            JUMP_EAST or JUMP_WEST or JUMP_SOUTH or ROCK_CLIMB_N_S or ROCK_CLIMB_E_W => true,
+            _ => (tile & BlockedBit) == 0,
+        };
+
+        internal static Dictionary<int, int> Areas(ushort[][] chunkMaps, ushort[][] tiles)
+        {
+            var areas = new Dictionary<int, int>();
+            for (int y = 0; y < tiles.Length; y++)
+            {
+                for (int x = 0; x < tiles[y].Length; x++)
+                {
+                    if (!CanCross(tiles[y][x]))
+                    {
+                        continue;
+                    }
+                    int map = chunkMaps[y / ChunkSize][x / ChunkSize];
+                    areas.TryAdd(map, map);
+                    if (x > 0 && CanCross(tiles[y][x - 1]))
+                    {
+                        Join(areas, map, chunkMaps[y / ChunkSize][(x - 1) / ChunkSize]);
+                    }
+                    if (y > 0 && CanCross(tiles[y - 1][x]))
+                    {
+                        Join(areas, map, chunkMaps[(y - 1) / ChunkSize][x / ChunkSize]);
+                    }
+                }
+            }
+            return areas;
+        }
+
+        private static void Join(Dictionary<int, int> areas, int map, int other)
+        {
+            int from = Math.Max(areas[map], areas[other]);
+            int to = Math.Min(areas[map], areas[other]);
+            if (from == to)
+            {
+                return;
+            }
+            foreach (int id in areas.Keys.Where(id => areas[id] == from).ToList())
+            {
+                areas[id] = to;
+            }
+        }
 
         internal Dictionary<int, Map> Build()
         {
@@ -200,7 +266,7 @@ namespace ShinyBotHunter.Generators.Maps
             {
                 BotMapId = botMapIds[header.Id],
                 InternalName = header.InternalName,
-                Place = locationNames.GetValueOrDefault(header.Id) ?? (botMapIds[header.Id] == Overworld ? header.Area : $"{header.Area}, indoors"),
+                Place = locationNames.GetValueOrDefault(header.Id) ?? (header.Matrix == Overworld || header.CanFly ? header.Area : $"{header.Area}, indoors"),
             });
             File.WriteAllText(Path.Combine(outputDir, "mapreverselookup.json"), JsonConvert.SerializeObject(lookup));
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
@@ -269,7 +335,7 @@ namespace ShinyBotHunter.Generators.Maps
 
         private byte BehaviourAt(int mapId, WarpEvent warp) => (byte)tilesByBotMap[botMapIds[mapId]][warp.Y][warp.X];
 
-        private (bool HasMapIds, ushort[][] Tiles) ReadMatrix(int number)
+        private (ushort[][]? ChunkMaps, ushort[][] Tiles) ReadMatrix(int number)
         {
             using var reader = new BinaryReader(File.OpenRead(NarcFile("mapmatrix", "map_matrix", number)));
             int width = reader.ReadByte();
@@ -277,7 +343,10 @@ namespace ShinyBotHunter.Generators.Maps
             bool hasMapIds = reader.ReadBoolean();
             bool hasAltitudes = reader.ReadBoolean();
             reader.ReadString();
-            reader.ReadBytes(width * height * ((hasMapIds ? 2 : 0) + (hasAltitudes ? 1 : 0)));
+            var chunkMaps = hasMapIds
+                ? Enumerable.Range(0, height).Select(_ => Enumerable.Range(0, width).Select(_ => reader.ReadUInt16()).ToArray()).ToArray()
+                : null;
+            reader.ReadBytes(hasAltitudes ? width * height : 0);
             var tiles = Enumerable.Range(0, height * ChunkSize).Select(_ => new ushort[width * ChunkSize]).ToArray();
             for (int chunk = 0; chunk < width * height; chunk++)
             {
@@ -289,7 +358,7 @@ namespace ShinyBotHunter.Generators.Maps
                         = bytes is null ? BlockedBit : BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(LandHeaderBytes + tile * 2));
                 }
             }
-            return (hasMapIds, tiles);
+            return (chunkMaps, tiles);
         }
 
         // Sections, each after its count: signs (20 bytes), people (32: id, sprite, movement, type, flag, script, facing, 3 values, ranges, x, y, height), warps (12).

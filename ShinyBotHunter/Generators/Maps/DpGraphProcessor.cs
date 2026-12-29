@@ -22,7 +22,6 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte EXIT_NORTH = 0x6E;
         private const byte EXIT_SOUTH = 0x6F;
 
-        private const int Overworld = 0;
         private const int Route206 = 350;
         private const int WarpCost = 60;
 
@@ -82,7 +81,7 @@ namespace ShinyBotHunter.Generators.Maps
                     .Select(pair => new EdgeData { FromNodeId = pair.From.Id, ToNodeId = pair.To.Id, Cost = pair.Point!.Cost })
                     .ToList();
                 edges.AddRange(joined);
-                if (map.Key != Overworld && joined.Count < pairs.Count)
+                if (joined.Count < pairs.Count)
                 {
                     notJoined.Add($"  {maps.GetMapLookup(map.Key).InternalName} ({map.Key}): {map.Count()} nodes, {joined.Count} of {pairs.Count} ways");
                 }
@@ -104,7 +103,7 @@ namespace ShinyBotHunter.Generators.Maps
                     report.AppendLine($"  {End(maps, warp.Map, warp.X, warp.Y, warp.Behaviour)} to {End(maps, warp.ToMap, warp.ToX, warp.ToY, warp.ToBehaviour)}");
                 }
             }
-            report.AppendLine($"Maps off the overworld whose nodes are not all joined on foot: {notJoined.Count}");
+            report.AppendLine($"Maps whose nodes are not all joined on foot: {notJoined.Count}");
             notJoined.ForEach(line => report.AppendLine(line));
             return report.ToString();
         }
