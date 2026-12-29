@@ -103,6 +103,7 @@ function deleteRecords(handle: string): void {
 }
 
 const CHEAT = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'diamond-usa-rev5', 'wild-shiny.cht'), 'utf8').replace(/\r\n/g, '\n')
+const DIAMOND_TITLE = 'Pokemon - Diamond Version (USA) (Rev 5)'
 const SITES = CHEAT.trim().split('\n').map((line) => line.split('\t')).map(([addr, , original]) => ({ addr: parseInt(addr, 16), original }))
 
 async function readSites(): Promise<string[]> {
@@ -141,13 +142,16 @@ async function openWild(handle: string, location: string | null, app: ElectronAp
 export async function withHunt(handle: string, rom: string, { cheat = false, clock, location, before, open }: Options, body: (s: Scene) => Promise<void>): Promise<void> {
   if (cheat) dpptVariant(['d'] as const)
   const frame: Frame = { backend: null, app: null }
-  const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${handle}.cht`)
+  const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${DIAMOND_TITLE}.cht`)
   const lines = [
     ['named', 'mongo', `CaughtPokemon ${caught(handle)}`],
     ['named', 'postgres', `${ownRows('encounters', handle)}; ${ownRows('encounter_counts', handle)}`],
     ...(cheat ? [['file', target, createHash('sha256').update(CHEAT).digest('hex')]] : [])
   ]
   assertLocalStores()
+  if (cheat) {
+    expect(fs.existsSync(target), `${target} is already there and this scenario did not make it. BizHawk names a cheat after its game database's title, not the ROM file, so every Diamond copy shares this file; if a stopped run left it, its line is in qa-runs/qa-staged.txt`).toBe(false)
+  }
   try {
     for (const line of lines) recordStaged(...line)
     deleteRecords(handle)
