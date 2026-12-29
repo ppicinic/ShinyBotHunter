@@ -104,8 +104,9 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | B3 #1450 | The graph and its weights | FR-12 | B2 |
 | B4 #1451 | The navigator | FR-14, FR-15, FR-7a | A2, B1 |
 | B5 #1452 | The walk switched on, planning time | FR-14 (profile), FR-16 | A4, B3, B4 |
-| C1 #1453 | The milestone generator | FR-17, FR-22 | B2 |
-| C2 #1454 | Anchors, milestones switched on | FR-18, FR-19 | B5, C1 |
+| B6 #1484 | Place names, one door, one cave's names | FR-7a, FR-14, FR-17 | B4 |
+| C1 #1453 | The milestone generator | FR-17 | B2 |
+| C2 #1454 | Anchors, milestones switched on | FR-18, FR-19, FR-22 | B5, B6, C1 |
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
 | Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
 | Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
