@@ -49,6 +49,18 @@ describe('milestoneFill', () => {
     expect(milestoneFill(at(null, 0, 1))).toEqual({ EncounterType: 'Run', xRange: '0', yRange: '1' })
   })
 
+  it('each rod milestone fills its own type, with and without an anchor', () => {
+    for (const [rod, type] of [['OldRod', 'FishOldRod'], ['GoodRod', 'FishGoodRod'], ['SuperRod', 'FishSuperRod']] as const) {
+      expect(milestoneFill(at(rod, 0))).toEqual({ EncounterType: type, xRange: '0', yRange: '0' })
+      expect(milestoneFill(at(rod, null))).toEqual({ EncounterType: type, xRange: '0', yRange: '0' })
+    }
+  })
+
+  it('a rod milestone with no hunt yet fills as before', () => {
+    expect(milestoneFill({ ...at('OldRod', 3), huntable: false })).toEqual({ EncounterType: 'Run', xRange: '3', yRange: '0' })
+    expect(milestoneFill({ ...at('OldRod', null), huntable: false })).toBeNull()
+  })
+
   it('a location with no spot, and no milestone, fill nothing', () => {
     expect(milestoneFill(at('Land', null))).toBeNull()
     expect(milestoneFill(undefined)).toBeNull()
@@ -100,8 +112,15 @@ describe('launchFill', () => {
     expect(launchFill(wildForm, land)).toEqual({ EncounterType: 'Run', xRange: '0', yRange: '6' })
   })
 
-  it("a chain's leg and the Togepi form fill nothing", () => {
-    expect(launchFill({ ...wildForm, name: 'Leg' }, land)).toBeNull()
+  it("a chain's leg fills from a rod milestone and from no other", () => {
+    const leg = { ...wildForm, name: 'Leg' }
+
+    expect(launchFill(leg, { ...land, modality: 'OldRod' })).toEqual({ EncounterType: 'FishOldRod', xRange: '0', yRange: '0' })
+    expect(launchFill(leg, land)).toBeNull()
+    expect(launchFill(leg, headbutt)).toBeNull()
+  })
+
+  it('the Togepi form fills nothing', () => {
     expect(launchFill(togepiForm, none)).toBeNull()
   })
 })

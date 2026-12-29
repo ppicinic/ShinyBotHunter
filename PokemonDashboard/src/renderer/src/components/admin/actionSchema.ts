@@ -1,4 +1,4 @@
-import type { Condition, ConditionalParameter, EncounterType, EventArgumentOptions, GameRomInfo, NewEventLegArguments, PhoneStonesEstimate, StepArguments, TrainType, Weekday } from '../../types/api'
+import type { Condition, ConditionalParameter, EncounterType, EventArgumentOptions, GameRomInfo, Modality, NewEventLegArguments, PhoneStonesEstimate, StepArguments, TrainType, Weekday } from '../../types/api'
 
 // Maps internal parameter names to user-friendly display labels
 const PARAM_DISPLAY_NAMES: Record<string, string> = {
@@ -119,7 +119,19 @@ export function gamesFor(schema: EventArgumentOptions, games: GameRomInfo[]): Ga
   return games.filter((g) => g.flavor === filter.flavor && (!filter.testedOnly || g.revisionSupport === 'Tested'))
 }
 
-const ENCOUNTER_TYPE_OPTIONS: EncounterType[] = ['Spin', 'Run', 'Headbutt']
+const ENCOUNTER_TYPE_OPTIONS: EncounterType[] = ['Spin', 'Run', 'Headbutt', 'FishOldRod', 'FishGoodRod', 'FishSuperRod']
+
+const ENCOUNTER_TYPE_NAMES: Record<string, string> = {
+  FishOldRod: 'Fishing (Old Rod)',
+  FishGoodRod: 'Fishing (Good Rod)',
+  FishSuperRod: 'Fishing (Super Rod)',
+}
+
+export const ROD_ENCOUNTER_TYPES: Partial<Record<Modality, EncounterType>> = {
+  OldRod: 'FishOldRod',
+  GoodRod: 'FishGoodRod',
+  SuperRod: 'FishSuperRod',
+}
 
 /** One dropdown's choices for one schema: each value, with any the schema's disabledChoices names for
  *  this parameter disabled and its reason in the label (Chromium shows no tooltip on a disabled option). */
@@ -131,7 +143,8 @@ export function choiceOptions<T extends string>(
   const reasons = schema.disabledChoices?.[param] ?? {}
   return values.map((value) => {
     const reason = reasons[value]
-    return { value, label: reason ? `${value} (${reason})` : value, disabled: reason !== undefined }
+    const name = ENCOUNTER_TYPE_NAMES[value] ?? value
+    return { value, label: reason ? `${name} (${reason})` : name, disabled: reason !== undefined }
   })
 }
 

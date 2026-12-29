@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { ConditionalParameter, EventArgumentOptions, GameRomInfo, PartySlotInfo, PickerMilestone } from '../../types/api'
 import { romLabel } from '../../types/api'
-import { choiceOptions, encounterTypeChoices, getParamLabel, isConditionMet, pickupChoice, STONE_PARAMS } from './actionSchema'
+import { choiceOptions, encounterTypeChoices, getParamLabel, isConditionMet, pickupChoice, ROD_ENCOUNTER_TYPES, STONE_PARAMS } from './actionSchema'
 
 const TRAIN_TYPE_OPTIONS = ['None', 'Standard', 'Switch']
 
@@ -12,9 +12,16 @@ export function launchMilestones(milestones: PickerMilestone[], selected: string
   return milestones.filter((m) => m.name === selected || !incompleteOnly || !m.complete)
 }
 
-// What picking a milestone puts in a Wild Encounter form: Headbutt at a headbutt location, else its anchor's Spin (both ranges
-// 0) or Run with the anchor's ranges; null with neither, so the pick changes nothing else.
+function rodFill(m: PickerMilestone | undefined): Record<string, string> | null {
+  const type = m?.huntable && m.modality ? ROD_ENCOUNTER_TYPES[m.modality] : undefined
+  return type ? { EncounterType: type, xRange: '0', yRange: '0' } : null
+}
+
+// What picking a milestone puts in a Wild Encounter form: its rodFill, or Headbutt at a headbutt location, else its anchor's
+// Spin (both ranges 0) or Run with the anchor's ranges; null with none of them, so the pick changes nothing else.
 export function milestoneFill(m: PickerMilestone | undefined): Record<string, string> | null {
+  const rod = rodFill(m)
+  if (rod) return rod
   if (m?.modality === 'Headbutt') return { EncounterType: 'Headbutt', xRange: '0', yRange: '0' }
   if (!m?.anchor) return null
   const { xRange, yRange } = m.anchor
@@ -32,9 +39,10 @@ export function offeredMilestones(schema: EventArgumentOptions, milestones: Pick
 }
 
 // What picking a milestone puts in the form: a Wild Encounter form's milestoneFill; a static encounter form's drop-down set
-// to the milestone's encounter, nothing for one with no location; a chain's leg is hunted where the bot stands, so nothing.
+// to the milestone's encounter, nothing for one with no location; a chain's leg is hunted where the bot stands, so only its rodFill.
 export function launchFill(schema: EventArgumentOptions, m: PickerMilestone | undefined): Record<string, string> | null {
   if (schema.name === 'Wild Encounter') return milestoneFill(m)
+  if (schema.requiredParameters?.includes('EncounterType')) return rodFill(m)
   if (schema.requiredParameters?.includes('StaticEncounter') && m?.choice) return { StaticEncounter: m.choice }
   return null
 }
