@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Pathfinding;
@@ -16,6 +17,7 @@ namespace ShinyBotHunter.Tests
         private const int PokemonCenter2F = 421;
         private const int AssistantHouse1F = 423;
         private const int AssistantHouse2F = 424;
+        private const int OldChateau = 295;
 
         private const int FlagField = 4;
         private const int ScriptField = 5;
@@ -56,6 +58,7 @@ namespace ShinyBotHunter.Tests
         private const byte BridgeLast = 0x75;
         private const byte Sand = 0x21;
 
+        private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
 
         private static DpMapProcessor Processor(string checkout) => new(checkout, Path.Combine(Path.GetTempPath(), "unused"));
@@ -231,6 +234,55 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal("Route 201", (string)names["Maps"]![Route201.ToString()]!);
                 Assert.Empty(names["Groups"]!);
             });
+        }
+
+        [Theory]
+        [InlineData(Route201, "Route 201")]
+        [InlineData(Sandgem, "Sandgem Town")]
+        [InlineData(PokemonCenter, "Sandgem Town, indoors")]
+        [InlineData(PokemonCenter2F, "Sandgem Town, indoors")]
+        public void Places_AreTheNamesThePlayerKnows(int map, string place)
+        {
+            WithGeneratedData((_, service) =>
+            {
+                Assert.Equal(place, service.GetMapLookup(map).Place);
+                Assert.Equal("T02PC0101", service.GetMapLookup(PokemonCenter).InternalName);
+            });
+        }
+
+        [Fact]
+        public void Place_IsNotWritten_WhereAGameHasNone()
+        {
+            var lookup = new MapLookup { BotMapId = 30, InternalName = "T20" };
+
+            Assert.Equal("""{"BotMapId":30,"InternalName":"T20"}""", JsonConvert.SerializeObject(lookup));
+            Assert.Equal("""{"BotMapId":30,"InternalName":"T20"}""", System.Text.Json.JsonSerializer.Serialize(lookup));
+        }
+
+        [Theory]
+        [InlineData(9, 3)]
+        [InlineData(1, 6)]
+        [InlineData(17, 6)]
+        public void CommittedData_OldChateausGallery_GoesRoundByTheStairs(int x, int y)
+        {
+            var path = new List<(int X, int Y)>();
+            for (MapPoint? point = new TileSearch(new MapService(Committed)).ASearch(OldChateau, x, y, 9, 5, new Capability(), 0); point is not null; point = point.CameFrom)
+            {
+                path.Add((point.X, point.Y));
+            }
+
+            Assert.Equal([(9, 5), (9, 6)], path.Take(2));
+            Assert.DoesNotContain((9, 4), path);
+        }
+
+        [Fact]
+        public void CommittedData_RuinManiacCave_IsThreeStages()
+        {
+            JToken names = JObject.Parse(File.ReadAllText(Path.Combine(Committed, "map-names.json")))["Maps"]!;
+
+            Assert.Equal(
+                ["Ruin Maniac Cave Stage 1", "Ruin Maniac Cave Stage 2", "Ruin Maniac Cave Stage 3 (Maniac Tunnel)"],
+                new[] { "286", "512", "513" }.Select(id => (string)names[id]!));
         }
 
         private static Map OverworldWithSandgemPerson(int person, int field, ushort from, ushort to)

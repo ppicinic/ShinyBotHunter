@@ -47,6 +47,16 @@ namespace ShinyBotHunter.Generators.Maps
         private const int ChunkSize = 32;
         private const int LandHeaderBytes = 16;
         private const int MapNameBytes = 16;
+        private const int Overworld = 0;
+
+        private static readonly (int Map, int X, int Y) GalleryOverTheDiningRoomDoor = (295, 9, 4);
+
+        private static readonly Dictionary<int, string> RuinManiacCaveStages = new()
+        {
+            [286] = "Ruin Maniac Cave Stage 1",
+            [512] = "Ruin Maniac Cave Stage 2",
+            [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
+        };
 
         internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area);
 
@@ -148,6 +158,8 @@ namespace ShinyBotHunter.Generators.Maps
                     Place(maps[botMapIds[header.Id]], person);
                 }
             }
+            var gallery = GalleryOverTheDiningRoomDoor;
+            maps[botMapIds[gallery.Map]][gallery.Y, gallery.X] = Constant.MAP_Blocked;
             return maps;
         }
 
@@ -183,10 +195,16 @@ namespace ShinyBotHunter.Generators.Maps
                     }
                 }
             }
-            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup { BotMapId = botMapIds[header.Id], InternalName = header.InternalName });
+            var locationNames = LocationNames();
+            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup
+            {
+                BotMapId = botMapIds[header.Id],
+                InternalName = header.InternalName,
+                Place = locationNames.GetValueOrDefault(header.Id) ?? (botMapIds[header.Id] == Overworld ? header.Area : $"{header.Area}, indoors"),
+            });
             File.WriteAllText(Path.Combine(outputDir, "mapreverselookup.json"), JsonConvert.SerializeObject(lookup));
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
-            var names = new { Maps = LocationNames(), Groups = new Dictionary<string, string>() };
+            var names = new { Maps = locationNames, Groups = new Dictionary<string, string>() };
             File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
             return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps());
         }
@@ -241,7 +259,7 @@ namespace ShinyBotHunter.Generators.Maps
                 int shared = Enumerable.Range(0, first.Length + 1).Last(count => words.Values.All(name => name.Take(count).SequenceEqual(first.Take(count))));
                 foreach (var (id, name) in words)
                 {
-                    names.Add(id, string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
+                    names.Add(id, RuinManiacCaveStages.GetValueOrDefault(id) ?? string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
                 }
             }
             return names;
