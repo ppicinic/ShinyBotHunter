@@ -116,6 +116,11 @@ namespace ShinyBotHunter.Generators.Milestones
                 byte kind = group[0].Modality == Modality.Surf ? Constant.MAP_Surf : group.Any(e => e.HasGrass) ? Constant.MAP_Grass : Constant.MAP_Free;
                 anchors[group] = await finder.FindAsync(group.Select(e => (e.Header.Id, e.Header.Internal, e.Header.Overworld)).ToList(), kind);
             }
+            var rods = new Dictionary<List<Entry>, (Anchor Anchor, Direction Facing, string Case)?>();
+            foreach (var group in groups.Where(g => g[0].Modality is Modality.OldRod or Modality.GoodRod or Modality.SuperRod))
+            {
+                rods[group] = await finder.RodStandAsync(group.Select(e => (e.Header.Id, e.Header.Internal, e.Header.Overworld)).ToList());
+            }
             var stood = new Dictionary<List<Entry>, HeadbuttTree[]>();
             foreach (var group in groups.Where(g => g[0].Modality == Modality.Headbutt))
             {
@@ -123,7 +128,8 @@ namespace ShinyBotHunter.Generators.Milestones
             }
 
             var file = Versions.ToDictionary(v => v, v => groups.Select(g => new Milestone(
-                g.Select(e => e.Header.Id).ToArray(), g[0].Modality, g.Any(e => e.HasGrass), g[0].Slots[v], stood.GetValueOrDefault(g, g[0].Trees), anchors.GetValueOrDefault(g))).ToList());
+                g.Select(e => e.Header.Id).ToArray(), g[0].Modality, g.Any(e => e.HasGrass), g[0].Slots[v], stood.GetValueOrDefault(g, g[0].Trees),
+                anchors.GetValueOrDefault(g) ?? rods.GetValueOrDefault(g)?.Anchor, rods.GetValueOrDefault(g)?.Facing)).ToList());
             byte[] raw = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(file, new StringEnumConverter()));
             var compressed = new MemoryStream();
             using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
@@ -161,8 +167,21 @@ namespace ShinyBotHunter.Generators.Milestones
                     Console.WriteLine($"  {group[0].Header.Id}-{modality.ToString().ToLowerInvariant()} {group[0].Header.Internal}: {(anchor is null ? "none" : $"spin at {anchor.Map} ({anchor.X}, {anchor.Y})")}");
                 }
             }
+            var rodLines = new List<string>();
+            foreach (var modality in new[] { Modality.OldRod, Modality.GoodRod, Modality.SuperRod })
+            {
+                var placed = rods.Where(r => r.Key[0].Modality == modality).ToList();
+                rodLines.Add($"{modality} anchors: no HM {placed.Count(r => r.Value?.Case == "no HM")}, HMs {placed.Count(r => r.Value?.Case == "HMs")}, "
+                    + $"no walk check {placed.Count(r => r.Value?.Case == "no walk check")}, none {placed.Count(r => r.Value is null)}");
+                foreach (var (group, stand) in placed.Where(r => r.Value?.Case != "no HM"))
+                {
+                    rodLines.Add($"  {group[0].Header.Id}-{modality.ToString().ToLowerInvariant()} {group[0].Header.Internal}: "
+                        + (stand is { } s ? $"{s.Case}, {s.Anchor.Map} ({s.Anchor.X}, {s.Anchor.Y}) {s.Facing}" : "none"));
+                }
+            }
             var standless = stood.Where(t => t.Value.All(tree => tree.Anchor is null)).Select(t => $"{t.Key[0].Header.Id} {t.Key[0].Header.Internal}");
-            Console.WriteLine($"Headbutt stands: {stood.Values.Sum(t => t.Count(tree => tree.Anchor is not null))} of {stood.Values.Sum(t => t.Length)} trees; "
+            Console.WriteLine(string.Concat(rodLines.Select(line => line + Environment.NewLine))
+                + $"Headbutt stands: {stood.Values.Sum(t => t.Count(tree => tree.Anchor is not null))} of {stood.Values.Sum(t => t.Length)} trees; "
                 + $"headbutt milestones with none: {string.Join(", ", standless)}");
             Console.WriteLine($"milestones.json.gz: {raw.Length} bytes raw, {compressed.Length} gzipped, generated in {stopwatch.Elapsed:mm\\:ss}");
         }
