@@ -41,7 +41,7 @@ namespace ShinyBotHunter.Games.Dppt
             }
             catch (GameStateTimeoutException ex)
             {
-                await StopAsync(state, $"The player cannot walk yet: {Seen(maps, ex.Last)}. A menu or a message is probably open: close it, then press Resume.", $"{ex.Last}");
+                await StopAsync(state, $"The player cannot walk yet: {Seen(maps, ex.Last)}. A menu or a message is probably open: close it, then press Resume.", $"{ex.Last}, field task 0x{ex.Last.TaskFunction ?? 0:X8}");
                 return state;
             }
 
@@ -124,11 +124,12 @@ namespace ShinyBotHunter.Games.Dppt
                     }
                     if (!Arrived(last))
                     {
-                        bool leftTheMap = last.Game.Tile is { } tile && maps.GetMapLookup(tile.Map).BotMapId != leg.Map;
+                        bool landedElsewhere = last.Game.Tile is { } tile && maps.GetMapLookup(tile.Map).BotMapId is int on && on != leg.Map
+                            && (on, tile.X, tile.Y) != (leg.ToMap, leg.ToX, leg.ToY);
                         string reason = $"Stuck walking to {goal}: {Seen(maps, last.Game)}"
-                            + (leftTheMap ? $", and {expected} was expected." : $", and has not got any further for {Stale.TotalSeconds:0} s.")
+                            + (landedElsewhere ? $", and {expected} was expected." : $", and has not got any further for {Stale.TotalSeconds:0} s.")
                             + " Walk the player on by hand, then press Resume.";
-                        return (false, (reason, $"to {expected}, macro {macro}, last read {last}"));
+                        return (false, (reason, $"to {expected}, macro {macro}, last read {last}, field task 0x{last.Game.TaskFunction ?? 0:X8}"));
                     }
                     at = (leg.ToX, leg.ToY);
                 }
@@ -153,7 +154,7 @@ namespace ShinyBotHunter.Games.Dppt
         private static string Tile(MapService maps, int map, int x, int y) => $"{maps.GetMapLookup(map).InternalName} ({x}, {y})";
 
         private static string Seen(MapService maps, GameSnapshot game) => game.Tile is { } tile
-            ? $"the player stands on {Tile(maps, tile.Map, tile.X, tile.Y)}, {(game.Screen == GameScreen.FieldFree ? "free to move" : $"held by the field task 0x{game.TaskFunction:X8}")}"
+            ? $"the player stands on {Tile(maps, tile.Map, tile.X, tile.Y)}, {(game.Screen == GameScreen.FieldFree ? "free to move" : "unable to move")}"
             : $"the game shows {game.Screen}, with no tile to read";
 
         private async Task StopAsync(GameState state, string reason, string read)

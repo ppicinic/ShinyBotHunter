@@ -53,6 +53,7 @@ namespace ShinyBotHunter.Tests
             public FakeBot Bot { get; }
             public GameState State { get; }
             public List<string> Messages { get; } = [];
+            public RecordingLogger<DpptNavigatorEvent> Logger { get; } = new();
             public Dictionary<int, int> ReadsInStage { get; } = [];
             public GameSnapshot? NotReady { get; init; }
 
@@ -85,7 +86,7 @@ namespace ShinyBotHunter.Tests
                 State = new() { Bot = Bot, Profile = Bot.Profile };
                 (State.StartMapId, State.StartX, State.StartY) = goal;
                 State.State.Push(EventState.ReturnToStart);
-                navigator = new DpptNavigatorEvent(message => { Messages.Add(message); return Task.CompletedTask; }, table, NullLogger<DpptNavigatorEvent>.Instance) { Stale = stale };
+                navigator = new DpptNavigatorEvent(message => { Messages.Add(message); return Task.CompletedTask; }, table, Logger) { Stale = stale };
             }
 
             public Task RunAsync(CancellationToken ct = default) => navigator.ExecuteWithResultAsync(State, ct);
@@ -285,8 +286,20 @@ namespace ShinyBotHunter.Tests
             await walk.RunAsync();
 
             Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
-            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to R201 (150, 844): the player stands on R201 (155, 844), held by the field task 0x02038D49, "
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to R201 (150, 844): the player stands on R201 (155, 844), unable to move, "
                 + "and has not got any further for 0 s. Walk the player on by hand, then press Resume.");
+        }
+
+        [Fact]
+        public async Task HeldOnTheRightLanding_IsNotAWrongLanding()
+        {
+            Walk walk = StartImpatient((CenterUpstairs, 3, 10), [Free(Route201, 150, 844)], [Locked(Center, 8, 12)], []);
+
+            await walk.RunAsync();
+
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to T02PC0102 (3, 10): the player stands on T02PC0101 (8, 12), unable to move, "
+                + "and has not got any further for 0 s. Walk the player on by hand, then press Resume.");
+            Assert.Contains(walk.Logger.Entries, e => e.Message.Contains("field task 0x02038D49"));
         }
 
         [Fact]
