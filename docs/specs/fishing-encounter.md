@@ -1,6 +1,6 @@
 # Fishing encounter (HGSS)
 
-Status: Final, 2026-12-28. Written with the owner, reviewed, and backed by the emulator readings of the same day; the owner said to finalize it. Nothing here is implemented, and code waits for his go-ahead.
+Status: Implemented on `feature/hgss-fishing`, 2026-12-29; not yet in `main`. Final since 2026-12-28, written with the owner and backed by the emulator readings of that day. What diverged is under "As built", what was run is under "Evidence".
 Findings, addresses and timings: [hgss-fishing](../research/hgss-fishing.md).
 Related: [headbutt spec](headbutt-encounter.md) (the same shape of hunt), [feature workflow](feature-workflow.md).
 
@@ -98,7 +98,7 @@ Once, on the feature tip:
 
 ## As built
 
-Built on `feature/hgss-fishing` in eleven tasks (epic #1458), 2026-12-28 and 29. Emulator QA: see Evidence, once it has run.
+Built on `feature/hgss-fishing` in eleven tasks (epic #1458), 2026-12-28 and 29. Emulator QA: see Evidence.
 
 What diverged from the text above when it was first final:
 
@@ -116,6 +116,32 @@ Not part of this feature, found on the way:
 
 - When the emulator stops answering, or the A at "landed a Pokémon" drops three times, the hunt stops with a Pokémon hooked and no Discord notice, and a battle then played by hand is not recorded. Headbutt has the same gap before its battle starts.
 - The heal walk on Route 32 passes (468, 399), where an NPC stands on three weekdays once the player has the Plain Badge; the pathfinder does not know him (#28).
+
+## Evidence
+
+Emulator QA on the feature tip `fa41f7b7`, 2026-12-29, through `Scripts\qa.ps1 run`, three runs. Run folders (UTC names) are in the feature worktree's `qa-runs/` and are not committed.
+
+Fishing, all passed:
+
+| Scenario | Seen |
+|---|---|
+| `hgss-fishing` (HeartGold), `hgss-fishing:ss` (SoulSilver) | A Start refused away from water, the anchor line on the card, the walk to the anchor, five Old Rod battles logged on each game |
+| `hgss-fishing-rods` | Super Rod 10 casts as a Wild Encounter, Good Rod 5 as a Chained Encounter, Old Rod 3 from a plan, one of them "nothing bites" closed with B; 17 encounters logged; with both registered slots taken, the Old Rod replaced one when its hunt needed it |
+| `hgss-fishing-heal` | Lead at 1 HP, the heal trip, back on the anchor, the turn to the water, a battle |
+| `hgss-fishing-walk` | The walk to a Union Cave anchor, two battles |
+| `hgss-fishing-refusals` | Each refusal a 400 with its sentence, no event |
+| `hgss-fishing-shiny` | The cheat armed by hotkey, a fished Tentacool shiny, the hunt waiting, Discord alert title ":sparkles: Shiny Tentacool found on HG-FishShiny! :sparkles:" |
+| `rs-wild-refusals` | The three fishing types and a rod milestone refused on Ruby and Sapphire |
+
+Every logged cast sent its rod press once and one A at each gate. The save file equalled its backup after every fishing run.
+
+Regression, held to what the change can break (owner, 2026-12-29: "only doing what can regress is crucial"). Passed: `hgss-route33`, `hgss-wild-catch-resume` and `:ss`, `hgss-milestone-complete` and `:plan`, `hgss-milestone-line`, `hgss-milestone-anchor`, `hgss-milestone-editor`, `hgss-milestone-existing`, `hgss-milestone-refusals`, `hgss-plan-refusals`, `rs-wild-run`, `rs-wild-shiny:found`, `rs-milestone-anchor`, `rs-milestone-seed`, `dashboard-alive`.
+
+Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` and `rs-milestone-gender` (the cheat hotkey was not sent: Discord, then a RemoteRipple window, was in front) and `rs-wild-shiny` (armed and found its shiny; the disarming hotkey did not land).
+
+Not run: the other scenarios `qa.ps1 select` names for this change (battles, catching, speed, trainers, walks, static hunts, phone stones, rates, Jirachi), whose code the feature did not change.
+
+Not covered by any scenario: a cast refused by the game during a hunt (the two B presses were read on both games, [research](../research/hgss-fishing.md#the-refused-cast-and-the-turn), but no scenario makes the bot send them), and a lead that follows with full friendship.
 
 ## Decided by the owner
 
