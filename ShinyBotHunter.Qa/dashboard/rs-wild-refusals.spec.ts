@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { backendLines, dashboardState, readMemory, rest, runMacro, shotAll, step } from './driver'
+import { assertLocalStores, putMilestone, teardown as milestonesTeardown } from './milestones'
 import {
   ACTION, cancelBot, FAINTED_SENTENCE, FIELD_SENTENCE, flashUnchanged, HEADBUTT_SENTENCE, installPristine,
   launchRs, LEAD_HP, LOCK, offered, PHASE, pollWhileWaiting, readU8, removeCheats, teardown, writeBytes
@@ -7,22 +8,26 @@ import {
 import { MINUTE, shutdown, startFrame, type Frame } from './static'
 
 const ROM = 'SA-Wild'
+const OLD_ROD = 'QA RS Old Rod'
+const NO_FISHING = 'This game has no fishing hunt yet.'
 
-test('RS Wild Encounter refusals: a fainted lead, Headbutt and a field message are each a 400, no event', async () => {
+test('RS Wild Encounter refusals: a fainted lead, Headbutt, a field message, the fishing types and a rod milestone are each a 400, no event', async () => {
   test.setTimeout(15 * MINUTE)
   const frame: Frame = { backend: null, app: null }
+  assertLocalStores()
   removeCheats()
   installPristine(ROM)
   try {
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
+    expect((await putMilestone({ game: 'RS', name: OLD_ROD, location: '17-oldrod', gameFiles: [ROM], archived: false })).status, `${OLD_ROD} saved`).toBe(200)
     const card = await launchRs(admin, ROM, 'emulator')
     await shotAll('01-launched', pages)
 
     // "each a 400 with its sentence, no event": exactly the sentence, no event state, Wild Encounter still offered, and
     // the hunt logged nothing.
-    const refused = async (c: Locator, name: string, encounterType: string, sentence: string): Promise<void> => {
-      const res = await rest('POST', 'bot/startAction/0', { EventName: ACTION, PhaseName: PHASE, TargetType: 'ShinyTarget', EncounterType: encounterType, TrainType: 'None' })
+    const refused = async (c: Locator, name: string, encounterType: string, sentence: string, milestone = PHASE): Promise<void> => {
+      const res = await rest('POST', 'bot/startAction/0', { EventName: ACTION, PhaseName: milestone, TargetType: 'ShinyTarget', EncounterType: encounterType, TrainType: 'None' })
       const body = res.text
       step(`${name}: startAction ${res.status} "${body}"`)
       const criterion = `"each a 400 with its sentence, no event": ${name}`
@@ -61,11 +66,25 @@ test('RS Wild Encounter refusals: a fainted lead, Headbutt and a field message a
     }
     expect(lock, 'the field free again after A at the Select message').toBe(0)
 
+    const types = card.getByTestId('param-EncounterType').locator('option[value^="Fish"]')
+    await expect.poll(() => types.evaluateAll((os) => os.map((o) => [o.textContent, (o as HTMLOptionElement).disabled])),
+      { message: 'the three fishing types, greyed with their reason', timeout: 30_000 })
+      .toEqual(['Old', 'Good', 'Super'].map((rod) => [`Fishing (${rod} Rod) (${NO_FISHING})`, true]))
+    for (const type of ['FishOldRod', 'FishGoodRod', 'FishSuperRod']) await refused(card, `05-${type}`, type, NO_FISHING)
+    const milestones = card.getByTestId('param-PhaseName').locator('select')
+    await expect(milestones.locator(`option[value="${OLD_ROD}"]`), 'the rod milestone in the list').toHaveText(`${OLD_ROD} (no hunt yet)`, { timeout: 30_000 })
+    await milestones.selectOption(OLD_ROD)
+    await refused(card, '05-rod-milestone', 'Run', 'Route 102 - Old Rod: no hunt yet.', OLD_ROD)
+
     await cancelBot(card)
     await shotAll('06-cancelled', pages)
     expect(flashUnchanged(ROM), `"no event": the ${ROM} SaveRAM's first 131,072 bytes changed`).toBe(true)
     await shutdown(frame, admin)
   } finally {
-    await teardown(frame, ROM)
+    try {
+      await teardown(frame, ROM)
+    } finally {
+      await milestonesTeardown({ backend: null, app: null })
+    }
   }
 })
