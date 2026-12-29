@@ -6,12 +6,12 @@
         private TileSearch tiles;
         private GraphSearch graph;
         private MacroWriter macros;
-        public PathfindingService(MapService mapService, GraphService graphService, uint trainerX, uint trainerY, uint fieldSystem, int mapIdOffset)
+        public PathfindingService(MapService mapService, GraphService graphService, uint trainerX, uint trainerY, uint fieldSystem, int mapIdOffset, string hold = "")
         {
             this.mapService = mapService;
             tiles = new TileSearch(mapService);
             graph = new GraphSearch(mapService, graphService, tiles);
-            macros = new MacroWriter(trainerX, trainerY, fieldSystem, mapIdOffset);
+            macros = new MacroWriter(trainerX, trainerY, fieldSystem, mapIdOffset, hold);
         }
 
         public async Task<IEnumerable<NodePoint>?> FindClosestPokemonCenter(int mapId, int startX, int startY, Capability capability, byte facing)
