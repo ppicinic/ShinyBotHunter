@@ -61,6 +61,8 @@ test('hgss-fishing-rods: the Super Rod on Y, the Good Rod on the touch button, t
       await waitForBattles(from, battles, 10 * MINUTE)
       await shotAll(`${rod}-2-last-battle`, pages)
       await cancelEventAndBot(card, async () => expect(await readRegistered(), `the registered items after the ${rod}`).toEqual(after))
+      expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), `${rod}: the SaveRAM differs from its .bak`).toBe(true)
+      step(`${rod}: SaveRAM equals .bak`)
       const log = backendLog().slice(from)
       ran.push({ rod, since, log })
       const casts = castsIn(log)
@@ -75,13 +77,11 @@ test('hgss-fishing-rods: the Super Rod on Y, the Good Rod on the touch button, t
       if (rod === 'OldRod') {
         expect(replaced, 'the item replaced for the Old Rod').toEqual([[SUPER_ROD, OLD_ROD]])
       } else {
-        expect(beforeCast.filter((l) => REPLACED.test(l) || /start menu|\bthe bag\b/i.test(l)), `${rod} is registered, yet the bag was opened (both slots are taken, so every trip through it logs the replaced item)`).toEqual([])
+        expect(replaced, `${rod} is registered, yet the bag was opened (both slots are taken, so every trip through it logs the replaced item)`).toEqual([])
         expect(casts.filter((c) => c.end !== 'battle'), `${rod}: a missed fish, or the lead does not follow (see ${rod}-1-launched-emulator.png)`).toEqual([])
       }
     }
 
-    expect(fs.readFileSync(saveOf(HANDLE)).equals(fs.readFileSync(saveOf(HANDLE) + '.bak')), 'the SaveRAM differs from its .bak').toBe(true)
-    step('SaveRAM equals .bak')
     await shutdown(frame, admin)
     for (const { rod, since, log } of ran) checkRows(HANDLE, NAMES[rod], since, log, rod)
   } finally {

@@ -10,8 +10,9 @@ const REGISTERED_OFFSET = 0xdec
 export const OLD_ROD = 445
 export const GOOD_ROD = 446
 export const SUPER_ROD = 447
-// Route 32's rod tables, the same on both versions (milestones.json.gz, 36-oldrod, 36-goodrod and 36-superrod).
-const TABLES = { OldRod: ['129', '72'], GoodRod: ['129', '72', '211'], SuperRod: ['129', '72', '211'] }
+// Route 32's rod tables on both versions (milestones.json.gz); its fishing swarm, not in that data, is Qwilfish (fishSwarm in gs_enc_data.json).
+const QWILFISH = '211'
+const TABLES = { OldRod: ['129', '72', QWILFISH], GoodRod: ['129', '72', QWILFISH], SuperRod: ['129', '72', QWILFISH] }
 export type Rod = keyof typeof TABLES
 export const SPOT = ['36', '467', '392']
 
@@ -51,6 +52,7 @@ export function checkCasts(casts: Cast[], rod: Rod, slot: 1 | 2): void {
   const press = slot === 1 ? 'H\\.Y\\.4 x1' : 'S\\.224\\.64\\.5 x1'
   for (const [i, c] of casts.entries()) {
     expect([c.rod, c.slot], `cast ${i + 1}'s rod and slot`).toEqual([rod, slot])
+    if (c.bite) expect(c.end, `cast ${i + 1}: a bite seen and the fish lost (${c.presses})`).toBe('battle')
     const turn = i === 0 ? '(H\\.(Up|Down|Left|Right)\\.3 x1, )?' : ''
     const hook = c.bite ? ', H\\.A\\.4 x1' : ''
     const close = c.end === 'battle' ? ', H\\.A\\.4 x1' : '(, H\\.B\\.4 x1)?'
