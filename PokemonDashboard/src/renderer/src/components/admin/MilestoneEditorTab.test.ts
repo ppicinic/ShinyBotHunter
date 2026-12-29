@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { BotDashboardState, CoverCap, PhaseInfo, PhasePokemonInfo, RowDefault, StaticLocation, TreeOption } from '../../types/api'
+import type { BotDashboardState, CoverCap, LocationOption, PhaseInfo, PhasePokemonInfo, PickerMilestone, RowDefault, StaticLocation, TreeOption } from '../../types/api'
+import { anchorLine } from './EmulatorCard'
 import { anchorLines, staticAnchorLine, staticEncounterLine, treeLine, treeRow } from './MilestoneAnchorSection'
 import { sameMilestone } from './MilestoneEditorTab'
 import { toggleFile } from './MilestoneGameFilesSection'
 import { coveredByText, markerLabels, spareText } from './MilestonePokemonSection'
 import { byModality, presetsFor, versionsOf } from './MilestoneSelectSection'
-import { anchorRequest, botsOf } from './useMilestoneAnchor'
+import { anchorRequest, botsOf, editorFishing } from './useMilestoneAnchor'
 
 function phase(name: string): PhaseInfo {
   return { gameName: 'HGSS', name, pokemon: [], isStatic: false, location: null, gameFiles: [], archived: false }
@@ -228,34 +229,79 @@ describe('toggleFile', () => {
 
 describe('anchorLines', () => {
   // Route 30 - Grass's generated spot, and an anchor set on the milestone from where a bot stood.
-  const generated = { map: 34, x: 547, y: 304, xRange: 0, yRange: 6 }
+  const route30: LocationOption = { id: '34-land', name: 'Route 30 - Grass', modality: 'Land', sound: null, anchor: { map: 34, x: 547, y: 304, xRange: 0, yRange: 6 } }
   const set = { anchor: { map: 34, x: 552, y: 311, xRange: 3, yRange: 0 }, facing: 'Down' as const }
 
   it('names a set anchor, and the generated spot as not used', () => {
-    expect(anchorLines(set, generated, 'Land')).toEqual([
+    expect(anchorLines(set, route30, undefined)).toEqual([
       'Anchor: map 34 (552, 311), facing Down, run left-right ±3, set on this milestone',
       'Generated: map 34 (547, 304), run up-down ±6 (not used while one is set)'
     ])
   })
 
   it('a set anchor with no generated spot has one line', () => {
-    expect(anchorLines({ ...set, anchor: { ...set.anchor, xRange: 0 } }, null, null)).toEqual(['Anchor: map 34 (552, 311), facing Down, spin, set on this milestone'])
+    expect(anchorLines({ ...set, anchor: { ...set.anchor, xRange: 0 } }, undefined, undefined)).toEqual(['Anchor: map 34 (552, 311), facing Down, spin, set on this milestone'])
   })
 
   it('the generated spot when none is set', () => {
-    expect(anchorLines(null, generated, 'Land')).toEqual(['Anchor: map 34 (547, 304), run up-down ±6, generated'])
+    expect(anchorLines(null, route30, undefined)).toEqual(['Anchor: map 34 (547, 304), run up-down ±6, generated'])
   })
 
   it('neither: hunted where the bot stands', () => {
-    expect(anchorLines(null, null, null)).toEqual(['No anchor: hunted where the bot stands'])
+    expect(anchorLines(null, undefined, undefined)).toEqual(['No anchor: hunted where the bot stands'])
+  })
+})
+
+describe('the anchor of a rod milestone', () => {
+  const spot = { map: 36, x: 467, y: 392, xRange: 0, yRange: 0 }
+  const rod: LocationOption = { id: '36-oldrod', name: 'Route 32 - Old Rod', modality: 'OldRod', sound: null, anchor: spot, facing: 'Up' }
+  const set = { anchor: { ...spot, x: 470, y: 390 }, facing: 'Left' as const }
+  const picked: PickerMilestone = { name: 'Route 32 - Old Rod', modality: 'OldRod', huntable: true, complete: false, anchor: spot, anchorSet: false }
+
+  it("a rod's generated anchor has its facing and its rod", () => {
+    expect(anchorLines(null, rod, editorFishing('HGSS', rod))).toEqual(['Anchor: map 36 (467, 392), facing Up, fish with the Old Rod, generated'])
+  })
+
+  it('a set anchor at a rod milestone, with the generated one as not used', () => {
+    expect(anchorLines(set, rod, editorFishing('HGSS', rod))).toEqual([
+      'Anchor: map 36 (470, 390), facing Left, fish with the Old Rod, set on this milestone',
+      'Generated: map 36 (467, 392), facing Up, fish with the Old Rod (not used while one is set)'
+    ])
+  })
+
+  it('a rod milestone with no spot says Run is refused', () => {
+    const none = { ...rod, anchor: null, facing: null }
+    expect(anchorLines(null, none, editorFishing('HGSS', none))).toEqual(['No fishing spot: Run is refused until one is set.'])
+    expect(anchorLine({ ...picked, anchor: null })).toBe('No fishing spot: Run is refused until one is set in the Milestone Editor.')
+  })
+
+  it("a Ruby and Sapphire rod milestone's anchor reads as today", () => {
+    const rs = { ...rod, facing: null }
+    expect(editorFishing('RS', rs)).toBeUndefined()
+    expect(anchorLines(set, rs, editorFishing('RS', rs))).toEqual([
+      'Anchor: map 36 (470, 390), facing Left, spin, set on this milestone',
+      'Generated: map 36 (467, 392), spin (not used while one is set)'
+    ])
+    expect(anchorLines(null, { ...rs, anchor: null }, editorFishing('RS', rs))).toEqual(['No anchor: hunted where the bot stands'])
+    expect(anchorLine({ ...picked, huntable: false })).toBe('Anchor: map 36 (467, 392), spin, generated')
+    expect(anchorLine({ ...picked, huntable: false, anchor: null })).toBe('No anchor: hunted where the bot stands')
+  })
+
+  it("the card's line names the rod and whether the anchor is set", () => {
+    expect(anchorLine(picked)).toBe('Anchor: map 36 (467, 392), fish with the Old Rod, generated')
+    expect(anchorLine({ ...picked, modality: 'SuperRod', anchorSet: true })).toBe('Anchor: map 36 (467, 392), fish with the Super Rod, set on this milestone')
+  })
+
+  it("a fishing anchor is sent as the rod's type with no range", () => {
+    expect(anchorRequest('leftRight', 3, editorFishing('HGSS', { ...rod, modality: 'GoodRod' }))).toEqual({ type: 'FishGoodRod', xRange: 0, yRange: 0 })
   })
 })
 
 describe('anchorRequest', () => {
   it('a run on the chosen axis with the range, a spin with none', () => {
-    expect(anchorRequest('leftRight', 3)).toEqual({ type: 'Run', xRange: 3, yRange: 0 })
-    expect(anchorRequest('upDown', 1)).toEqual({ type: 'Run', xRange: 0, yRange: 1 })
-    expect(anchorRequest('spin', 3)).toEqual({ type: 'Spin', xRange: 0, yRange: 0 })
+    expect(anchorRequest('leftRight', 3, undefined)).toEqual({ type: 'Run', xRange: 3, yRange: 0 })
+    expect(anchorRequest('upDown', 1, undefined)).toEqual({ type: 'Run', xRange: 0, yRange: 1 })
+    expect(anchorRequest('spin', 3, undefined)).toEqual({ type: 'Spin', xRange: 0, yRange: 0 })
   })
 })
 
