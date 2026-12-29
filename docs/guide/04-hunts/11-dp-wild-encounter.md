@@ -46,7 +46,7 @@ An anchor is a tile the hunt starts from. With one, **Run** first walks your cha
 
 A milestone made from the game's data has its place's own anchor when the bot knows a way on foot from there to a Pokémon Center and back. The card reads `Anchor: map 342 (143, 844), run left-right ±5, generated` for Route 201, and picking the milestone fills in **Encounter Type** and the ranges.
 
-**36 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain and Route 224. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**.
+**41 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins each room has its own Unown letters, so walk to the room that has the ones you want.
 
 To hunt from another tile, or to give a place without an anchor one:
 
@@ -60,9 +60,10 @@ On the walk the bot holds B and goes through doors, stairs and gatehouses. It ru
 
 **Many places cannot be reached yet.** The bot uses no HM (no Cut, Surf, Rock Smash, Strength or Rock Climb), does not cross snow, and does not know which roads your story has opened. A trainer or a person in the way stops it.
 
-Two places have an anchor that the walk may not reach. Both come from the game's data; neither walk has been tried on the emulator.
+At three places the walk depends on the map or on your story. This comes from the games' data; none of it has been tried on the emulator.
 
-- **Victory Road, every floor but 1F.** The bot's map of 1F is flat, and its way to the other floors goes under a bridge and carries on along the top of it. Your character cannot do that, so the walk stops with `Stuck walking to`. Walk to the floor yourself, then press **Run**. `Victory Road 1F - Cave` has its anchor on the near side of that bridge.
+- **Victory Road.** `Victory Road 1F - Cave` has an anchor; the other floors have none. The bot's map of 1F is flat, and its way through to the other floors goes under a bridge and carries on along the top of it, which your character cannot do. If you set an anchor on another floor, walk to it yourself before you press **Run**: a walk through 1F stops with `Stuck walking to`.
+- **Ruin Maniac Cave.** The door on Route 214 leads to one stage only, the one your save has reached: Stage 1 until you have seen 10 forms of Unown, Stage 2 from 10 to 25, and Stage 3 (Maniac Tunnel) from 26. Use the milestone of that stage. A walk to one of the other two stops with `Stuck walking to`.
 - **Lake Verity, late in the story.** From one point in the story on, after you beat Saturn in Valor Cavern, the way to the lake leads to a second map of it, and the anchor that comes with the bot is on the first. The walk then stops with `Stuck walking to`. Stand your character in the lake's grass and click **Set anchor here** once.
 
 ## Start the hunt
