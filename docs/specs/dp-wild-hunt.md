@@ -53,6 +53,7 @@ Usable alone: started on a grass or cave tile, target Any Shiny, hunting where t
 | FR-5 | The battle event, from the field leaving free to `BattleComplete` or Waiting. It sends nothing until the battle menu reads (battle application, state 9, command 5, menu 1): the opening needs no press, also when the Pokémon is shiny (116 frames longer). At the menu it reads the wild Pokémon from the battle's setup block (`[[APP + 0x18] + 8] + 8`, 236 bytes) with the Gen 4 parser, read again until its checksum passes or 2 s pass, then logs it and asks the target through the method HGSS and RS call. Read at the menu, not earlier (owner, 2026-12-28). | Unit tests with scripted snapshots. QA: one encounter row per battle. |
 | FR-6 | Fleeing: one touch on RUN (`S.128.170.3`), 20 frames after the menu was first read. The menu takes a touch from frame 18 on and a 1-frame touch is unreliable (single-frame sweep, 4 battles of 4). The touch is confirmed by the menu byte leaving 1. If it still reads 1 after 1 s the touch was dropped and is sent once more; a second failure stops the bot. The battle is over when the field is free (348 frames after the touch). | Unit tests: taken, dropped then taken, dropped twice. QA log names the byte each touch answered. |
 | FR-7 | Anything else stops the bot with what it read, and presses nothing: a battle whose setup flags are not 0 or whose wild party is not one Pokémon; a menu that comes back after the Run touch was taken (a failed escape); a field that is locked with no battle. The last is the shared loop's existing stop ("Something other than a wild battle started.", after 15 s). | Unit tests per stop. |
+| FR-7a | On Diamond and Pearl a hunt that parks outside a battle sends one Discord message that names the copy, what was seen and what to do (owner, 2026-12-28: "Send a message"). That is the four stops of the seek (moved while turning, off the run line, the field not ready, something other than a wild battle) and, in phase 2, the navigator's own. HGSS and RS send what they send today. | Unit tests: one message per stop; HGSS and RS unchanged. |
 | FR-8 | A target parks at the battle menu with the Discord alert and no input, as on HGSS. Resume records the catch (party and boxes) and saves through `saveGame`; a save that is not confirmed stays parked and can be resumed again. | Unit test on the seam. QA `dp-wild-shiny` with a cheat-made shiny. |
 | FR-8a | `saveGame` is the starter hunt's save step: X, the cursor to SAVE one checked press at a time (SAVE is found in the menu's item list; fifth of seven in mid-game), the shipped `SaveGame` macro, the free field, then the general block's (save, block) counters risen in the file. **Both saves must pass**: the ordinary one (about 10.8 s) and "Saving a lot of data" (about 19.1 s, after any box change, so after a catch with a full party). The wait for the free field after the macro gets a stale time of 30 s, since the big save holds one state for about 13.6 s and today's 10 s would fail it while the game is still writing. The starter hunt's own waits do not change. | Unit tests with scripted snapshots for both lengths. QA `dp-save-ordinary` (after a catch into the party) and `dp-save-big` (after a catch with a full party, or a PC deposit), each proving the counters in the file. |
 
@@ -95,12 +96,13 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | A1 #1444 | Addresses, overworld reader, macros | FR-2, macros of FR-3, FR-4, FR-6 | |
 | A2 #1445 | The battle event | FR-5, FR-6, FR-7, FR-8 (parking) | A1 |
 | A3 #1446 | Both saves | FR-8a, FR-8 (save) | |
-| A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3 |
+| A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3, A6 |
 | A5 #1468 | The card greys what Diamond and Pearl cannot do | FR-1 | A4 |
+| A6 #1469 | Discord on the seek's stops | FR-7a | |
 | B1 #1448 | The hold in the macro writer | FR-14 (shared) | |
 | B2 #1449 | The map generator | FR-9, FR-10, FR-11, FR-13 | |
 | B3 #1450 | The graph and its weights | FR-12 | B2 |
-| B4 #1451 | The navigator | FR-14, FR-15 | A2, B1 |
+| B4 #1451 | The navigator | FR-14, FR-15, FR-7a | A2, B1 |
 | B5 #1452 | The walk switched on, planning time | FR-14 (profile), FR-16 | A4, B3, B4 |
 | C1 #1453 | The milestone generator | FR-17, FR-22 | B2 |
 | C2 #1454 | Anchors, milestones switched on | FR-18, FR-19 | B5, C1 |
@@ -116,7 +118,7 @@ Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wi
 - **Data:** `Data/DP/maps.bin`, `graph.bin`, the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
 - **Macros:** `Macro/Configs/DP/` `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, the Run touch.
 - **Code under `Games/Dppt/`:** an overworld reader, a battle event, a navigator event; new `DpptPointerService` members.
-- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS.
+- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS; the seek's stops, which go to Discord on Diamond and Pearl only.
 - **A goal preset:** LivingDex (female sprites).
 - No package, project, config key, interface or new folder. No `SlotCondition` value.
 
