@@ -1,0 +1,175 @@
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
+# Diamond and Pearl wild encounters
+
+Part of the [ShinyBotHunter guide](../README.md)
+
+## What does this hunt do?
+
+The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. At the FIGHT menu it reads the wild Pokémon, writes it to the encounter log and runs away. One encounter takes about 24 s. When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
+
+It works in Diamond and Pearl, not in Platinum, and only on revision 5 of the ROM.
+
+It was worked out and timed on Route 201's grass. Caves, very tall grass and water have not been tried.
+
+## What do you need before you start?
+
+1. **An emulator started with Launch Bot + Continue**, as [the dashboard page](../03-dashboard.md) describes.
+2. **Your character standing on a grass tile.** The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
+3. **For Run: a clear, straight line of grass** on both sides of your character. The bot holds B, so with the Running Shoes your character runs.
+4. **No trainer who can still challenge you near the spot.** Beat them first. The bot does not fight trainers.
+5. **No Repel.** When one runs out during a Run hunt, its message stops the hunt.
+6. **Every menu and message closed.**
+7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt.
+8. **Poké Balls**, for you to catch with.
+9. **A milestone**, made as below.
+
+## Make the milestone
+
+The hunt needs a milestone, and the three `Lake Verity` ones that come with the bot are for the starter hunt, so they are not offered here.
+
+1. In the Admin window, click the **Milestone Editor** tab.
+2. In the first list, pick **DP**.
+3. Click **New empty**.
+4. Type a name, for example `Route 201`.
+5. Add at least one Pokémon with an **Amount** of 1 or more that you have not caught as a shiny on this game file yet.
+6. Click **Save Milestone**. Do not attach it to a location.
+
+The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends at once and Discord says nothing.
+
+## Start the hunt
+
+1. On the dashboard, find the entry for your emulator under **Active Emulators**.
+2. Pick **Wild Encounter**.
+3. In **Milestone**, pick the one you made.
+4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny.
+5. In **Encounter Type**, pick **Spin** to turn on the spot, or **Run** to run along a line. One is as fast as the other.
+6. For **Run**, fill in one range and leave the other at 0: **X Range** is how many tiles to run left and right of where you stand, **Y Range** how many up and down.
+7. Leave **Train Type** at None.
+8. Press **Run**.
+
+The entry shows the hunt as running.
+
+## What does not work yet?
+
+- The game's own wild places as milestones, an anchor, and the walk to it. The bot hunts where your character stands.
+- The chance of each Pokémon in the counts windows.
+- Training, Pickup and healing.
+- Headbutt, chained hunts and plans.
+
+## When it finds a shiny
+
+**You see** on Discord, the role mention and a gold card titled `✨ Shiny <Pokémon> found on <game file>! ✨`, with its nature, shiny value and IVs. On the dashboard, the entry offers only **Resume**.
+
+**It means** the battle is waiting at the FIGHT menu, with nothing pressed. There is no time limit.
+
+**Do**
+
+1. Catch it yourself in the emulator.
+2. Close every message until your character can walk.
+3. On the dashboard, press **Run** beside **Resume**.
+
+The bot looks for the Pokémon in your party and boxes, saves the game, and records the catch. The save takes about 11 s, or about 19 s when the Pokémon went to a box. Then the hunt goes on, or ends if the milestone is complete.
+
+If you did not catch it (it fainted, or you ran), press **Resume** all the same: nothing is recorded as caught, and the hunt goes on.
+
+If the entry offers **Resume** again about 10 s later and Discord says nothing, the battle or one of its screens (the Pokédex page, the nickname question) was still open, or the bot could not read your party and boxes. Close everything until your character can walk, and press **Resume** again.
+
+## When it stops and waits
+
+The bot presses nothing more, the entry on the dashboard offers only **Resume**, and Discord gets one message, with the role mention, that starts with the game file's name. Find your message below. A word in angle brackets, like `<n>`, stands for what the bot fills in. Without Discord, the same sentence is in the backend's window.
+
+### The hunt stopped while looking for a battle
+
+These start with `<game file>: the hunt stopped.` There is no wild Pokémon to lose.
+
+**You see** `The player cannot move, and no wild battle has started. The bot cannot tell why: most likely a trainer, a Repel that ran out, poison or a sign. Finish it by hand, walk back to the hunting spot if the player has left it, then press Resume.`
+**It means** something stopped your character for 15 s, and it was not a wild battle.
+**Do** finish what the game shows: win the trainer battle, or close the message. Walk back to the spot if your character has left it, and press **Resume**.
+
+**You see** `The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume.`
+**It means** the bot was about to turn or run, and for 10 s your character could not walk. Usually a menu or a message is open.
+**Do** close it until your character can walk, and press **Resume**.
+
+**You see** `The player is not on the tile the hunt turns on. That tile is <n> tiles left and <n> tiles up from where the player stands: walk back to it, then press Resume.`
+**It means** a Spin hunt turns on the tile where it started, and your character is on another one.
+**Do** walk the tiles the message counts, and press **Resume**.
+
+**You see** `The player is off the line the hunt runs on. The middle of the line is <n> tiles right from where the player stands: walk back to it, then press Resume.`
+**It means** a Run hunt runs on the line where it started, and your character is beside it or past one of its ends.
+**Do** walk the tiles the message counts, and press **Resume**.
+
+**You see** `The player is on another map than the hunting spot, perhaps after a blackout: walk back to the hunting spot, then press Resume.`
+**It means** your character is on another map. After a lost battle the game takes it to a Pokémon Center.
+**Do** walk back to the spot, and press **Resume**.
+
+To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it again.
+
+### The hunt stopped in a battle
+
+These end with `The hunt is waiting: finish the battle by hand, then press Resume.`
+
+**You see** `the wild Pokémon could not be read in 2 s: <what failed>. The wild Pokémon was not logged, and it may be shiny. Resume will neither record nor save a catch: if you catch it, save by hand before you press Resume.`
+**It means** the battle is at the FIGHT menu, but the bot does not know which Pokémon it is.
+**Do** look at the Pokémon before you run: it may be shiny. If you catch it, save the game yourself. Then walk back to the spot if you left it, and press **Resume**.
+
+**You see** `Waited for the battle menu; the game state stayed <state>.`, then the same warning that the Pokémon was not logged and may be shiny.
+**It means** a battle started, but its menu did not come up, and nothing changed for 30 s.
+**Do** the same: look at the Pokémon first, and save by hand if you catch it.
+
+**You see** `this is not a battle with one wild Pokémon: the setup flags read <value> and the wild party count reads <n>.`, then the same warning.
+**It means** it is usually a trainer battle, or a battle with two wild Pokémon.
+**Do** finish the battle. If a wild Pokémon in it is shiny and you catch it, save by hand. Walk back to the spot if you left it, and press **Resume**.
+
+**You see** `the touch on RUN was not taken: the battle menu byte still reads 1 (touches sent: <n>).`, or the same with `did not read (<why>)` in place of `still reads 1`.
+**It means** with `still reads 1`, the game did not take the touch on RUN; the bot touches it twice at most. With `did not read`, the bot could not see whether the touch was taken. The Pokémon is logged, and is not one you are hunting for.
+**Do** run from the battle yourself, and press **Resume**.
+
+**You see** `the escape failed: the battle menu came back after the touch on RUN was taken (<values>).`
+**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time. This has not been seen on the emulator yet. The Pokémon is logged, and is not one you are hunting for.
+**Do** finish the battle yourself, and press **Resume**. If it happens often, put a faster Pokémon first.
+
+**You see** `Waited for the free field after Run; the game state stayed <state>.`
+**It means** the bot ran away, but your character could not walk again, and nothing changed for 30 s. The Pokémon is logged, and is not one you are hunting for.
+**Do** finish what the game shows until your character can walk, and press **Resume**.
+
+If you press **Resume** before the battle is over, the bot can go back to waiting without a second message. Finish the battle, and press **Resume** again.
+
+### The save after a catch stopped
+
+**You see** `<game file>: the save after the catch stopped. <what stopped it> The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.`
+
+**It means** the Pokémon is caught in the game, but the bot did not see the game save. What stopped it is one of:
+
+- `Waited for a free field to save from; the game state stayed <state>.`: a menu, a message or the battle was still open. Nothing was pressed.
+- `<game file>: the save file <path> could not be read before saving; nothing was pressed. Press Resume again.`
+- `<game file>: waited for <what>; the game stayed <state>. Nothing was saved.`, or `<game file>: the start menu shows no SAVE (4) in [<entries>]. Nothing was saved.`: the start menu did not open, or the bot did not reach SAVE in it.
+- `<game file>: SaveGame ran but the game stayed <state>.`: nothing changed for 30 s after the bot pressed save.
+- `<game file>: the save counters did not rise (before <counters>, after <counters>).`: the save file holds no newer save.
+- `The emulator did not answer during the save (<error>).`
+
+**Do** leave the emulator open. Close every menu and message until your character can walk, and press **Resume** again, as many times as it takes. The bot saves and records the catch once.
+
+## When does it end?
+
+When the milestone is complete. Discord gets `<milestone> is complete on <game file>.`, and your character stays where it stands. You can also press **Cancel** on the dashboard at any time.
+
+## If Run is refused
+
+The dashboard shows the reason in red, and nothing was pressed in the game.
+
+| You see | It means | Do |
+|---|---|---|
+| `The emulator did not answer within 10 s. Check its window, then start again.` | The emulator is frozen, paused or closed. | Get it running again, then press **Run**. |
+| `Diamond and Pearl have no training yet.` | Train Type is Standard or Switch. | Set **Train Type** to None. |
+| `A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.` | NoTarget is for training, which these games do not have yet. | Pick **ShinyTarget** or **PhaseTarget**. A train type does not help. |
+| `A x or y range must be supplied for Run Encounter Event` | Both ranges are 0. | Fill in **X Range** or **Y Range** with a number above 0. |
+| `Only x or y range must be supplied, not both.` | Both ranges are filled in. | Set one of them to 0. |
+| `X and Y range must be non-negative values` | A range is below 0. | Use a number above 0. |
+| `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` | The milestone is not offered on this game file. | Change it in the [Milestone Editor](../03-dashboard.md#game-files-archived-and-the-location), or pick another. |
+| `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place. | Pick one with no location. |
+| `DP:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
+| `Ruby and Sapphire have no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. It names the wrong games: Diamond and Pearl have none either. | Pick **Spin** or **Run**. |
+
+For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
+
+Next: [Discord](../05-discord.md)
