@@ -66,8 +66,7 @@ namespace ShinyBotHunter.Generators
                     {
                         return Usage("--generatemapdatadp <pokediamondDir> <outputDir>");
                     }
-                    Console.WriteLine(new DpMapProcessor(args[1], args[2]).Generate());
-                    return true;
+                    return Print(new DpMapProcessor(args[1], args[2]).Generate());
                 case "--generatemilestoneshgss":
                     if (args.Length < 3)
                     {
@@ -82,6 +81,12 @@ namespace ShinyBotHunter.Generators
                     }
                     new RsMilestoneProcessor(args[1], args[2]).Generate();
                     return true;
+                case "--generatemilestonesdp":
+                    if (args.Length < 3)
+                    {
+                        return Usage("--generatemilestonesdp <pokediamondDir> <outputDir>");
+                    }
+                    return Print(new DpMilestoneProcessor(args[1], args[2]).Generate());
                 case "--rebuildcounts":
                     var countsConfig = readConfiguration(args[1..]);
                     using (var loggerFactory = LoggerFactory.Create(b => configureLogging(b, countsConfig)))
@@ -97,6 +102,12 @@ namespace ShinyBotHunter.Generators
                 default:
                     return false;
             }
+        }
+
+        private static bool Print(string report)
+        {
+            Console.WriteLine(report);
+            return true;
         }
 
         private static bool Usage(string line)
