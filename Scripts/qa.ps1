@@ -48,6 +48,7 @@ $Scenarios = [ordered]@{
     'hgss-fishing-heal'                          = @{ note = 'needs hgss/qa-fishing-rods.SaveRAM' }
     'hgss-fishing-walk'                          = @{ note = 'needs hgss/qa-fishing-old.SaveRAM' }
     'hgss-fishing-shiny'                         = @{ note = 'needs hgss/qa-fishing-rods.SaveRAM; Discord logged in; the only fishing scenario that sends a real key (the cheat hotkey, to EmuHawk in the foreground)' }
+    'hgss-fishing-refusals'                      = @{ note = 'needs hgss/qa-fishing-old.SaveRAM; two launches, one after the other' }
     'hgss-primo-egg-password'                    = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-hatch'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-shiny'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
