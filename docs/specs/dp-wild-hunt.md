@@ -115,7 +115,7 @@ Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wi
 ## What is added, and why
 
 - **Generators:** a DP map processor and a DP milestone processor with their two switches, because each game's files have their own layout (the HGSS and RS processors are the model).
-- **Data:** `Data/DP/maps.bin`, `graph.bin`, the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
+- **Data:** `Data/DP/maps.bin`, `graph.bin`, `events.json.gz` (the warp tile and the direction to hold for each graph node, in the RS format), the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
 - **Macros:** `Macro/Configs/DP/` `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, the Run touch.
 - **Code under `Games/Dppt/`:** an overworld reader, a battle event, a navigator event; new `DpptPointerService` members.
 - **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS; the seek's stops, which go to Discord on Diamond and Pearl only; an optional direction for the last step of a walk, which HGSS does not pass.
