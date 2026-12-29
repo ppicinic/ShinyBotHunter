@@ -521,6 +521,27 @@ namespace ShinyBotHunter.Games.Hgss
         // The slots in the Key Items pocket; constant; from the spike's probe; QA: none yet: fishing encounter
         public int KeyItemsPocketSlots => 50;
 
+        // Task_OverworldFish, task function of a cast; overlay 1 root, rev 0; observed; QA: none yet: fishing encounter
+        public uint FishingTask => 0x021FC699;
+
+        // The cast rod's item id (u32) in the fishing task's work (work + 0x04); observed; QA: none yet: fishing encounter
+        public int FishingRodItemOffset => 0x04;
+
+        // The rod's SysTask * in the fishing task's work (work + 0x14); observed; QA: none yet: fishing encounter
+        public int FishingRodTaskOffset => 0x14;
+
+        // Rod's state (u32, + 0x0C), then counter (u32, + 0x10), in SysTask data; observed; QA: none yet: fishing encounter
+        public int FishingRodStateOffset => 0x0C;
+
+        // The entries in TextPrinterTasks; constant; observed; QA: none yet: fishing encounter
+        public int TextPrinterSlots => 8;
+
+        // Task_PrintRegisteredKeyItemUseMessage, a refused rod; root, rev 0; observed; QA: none yet: fishing encounter
+        public uint RefusedItemTask => 0x0206518D;
+
+        // Refusal's printer slot (u16, work + 0x14), then its state (u16, + 0x16); observed; QA: none yet: fishing encounter
+        public int RefusedItemPrinterOffset => 0x14;
+
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
