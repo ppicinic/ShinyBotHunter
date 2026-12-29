@@ -284,7 +284,7 @@ export async function launchHgss(admin: Page, handle: string, { clock = false, c
 }
 
 export type WildForm = {
-  phase: string; target?: 'PhaseTarget' | 'ShinyTarget' | 'NoTarget'; mode?: 'Run' | 'Spin' | 'Headbutt'
+  phase: string; target?: 'PhaseTarget' | 'ShinyTarget' | 'NoTarget'; mode?: 'Run' | 'Spin' | 'Headbutt' | 'FishOldRod' | 'FishGoodRod' | 'FishSuperRod'
   xRange?: number; yRange?: number; train?: { type: 'Standard' | 'Switch'; targetLevel: number }
 }
 
