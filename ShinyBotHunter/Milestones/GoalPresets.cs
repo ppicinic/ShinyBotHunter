@@ -11,7 +11,8 @@ namespace ShinyBotHunter.Milestones
         None,
         LivingDex,
         FemaleForms,
-        VersionExclusives
+        VersionExclusives,
+        LivingDexFemale
     }
 
     public record RowDefault(string Name, int Amount, List<CoverCap> CoveredBy, string? SpareFrom = null, byte? SpareGender = null);
@@ -41,17 +42,18 @@ namespace ShinyBotHunter.Milestones
             };
             var game = Flavor(version);
             var species = Enumerable.Range(1, maxSpecies).Select(s => (ushort)s);
+            byte look = preset == GoalPreset.LivingDexFemale ? Female : Male;
 
             return preset switch
             {
                 GoalPreset.None => [],
 
-                // The female form is at 0, so it has no entry.
-                GoalPreset.LivingDex => species.SelectMany(s => s == Unown
+                // The other look is at 0, so it has no entry.
+                GoalPreset.LivingDex or GoalPreset.LivingDexFemale => species.SelectMany(s => s == Unown
                     ? Enumerable.Range(0, UnownLetters).Select(i => new GoalEntry(Unown, metadata.GetFormCode(Unown, 0, i), 1))
                     : TwoLooks(game, s, metadata)
                         ? [new GoalEntry(s, null, Default(game, s, AnyGender, metadata).Amount),
-                           new GoalEntry(s, metadata.GetFormCode(s, Male, 0), Default(game, s, Male, metadata).Amount)]
+                           new GoalEntry(s, metadata.GetFormCode(s, look, 0), Default(game, s, look, metadata).Amount)]
                         : [new GoalEntry(s, null, Default(game, s, AnyGender, metadata).Amount)]).ToList(),
 
                 GoalPreset.FemaleForms when version is RomVersion.Ruby or RomVersion.Sapphire
@@ -118,7 +120,7 @@ namespace ShinyBotHunter.Milestones
             IReadOnlyDictionary<string, int> amounts, PokemonMetadataService metadata)
         {
             var twoLooks = TwoLooks(Flavor(version), species, metadata);
-            IEnumerable<string?> codes = preset == GoalPreset.LivingDex && species == Unown
+            IEnumerable<string?> codes = preset is GoalPreset.LivingDex or GoalPreset.LivingDexFemale && species == Unown
                 ? Enumerable.Range(0, UnownLetters).Select(i => metadata.GetFormCode(Unown, 0, i))
                 : twoLooks ? [null, metadata.GetFormCode((ushort)species, Male, 0), metadata.GetFormCode((ushort)species, Female, 0)] : [null];
             return codes.Select(code => new GoalEntry(species, code, amounts.GetValueOrDefault(code ?? CacheLoadRequest.SpeciesKey(species))))

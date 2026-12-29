@@ -278,8 +278,9 @@ namespace ShinyBotHunter.Milestones
             var at = At(milestones, locationId);
             var included = versions.Where(at.ContainsKey).Select(v => at[v]).ToList();
             bool isStatic = included.Any(m => m.Modality == Modality.Static);
+            bool livingDex = preset is GoalPreset.LivingDex or GoalPreset.LivingDexFemale;
             var amounts = isStatic
-                ? included[0].Slots.ToDictionary(s => CacheLoadRequest.SpeciesKey(s.Species), _ => preset == GoalPreset.LivingDex ? 1 : 0)
+                ? included[0].Slots.ToDictionary(s => CacheLoadRequest.SpeciesKey(s.Species), _ => livingDex ? 1 : 0)
                 : versions.SelectMany(v => GoalPresets.Entries(preset, v, milestones, metadata)).DistinctBy(e => e.Key).ToDictionary(e => e.Key, e => e.Amount);
             var met = included.SelectMany(m => m.Slots).Select(s => s.Species).Distinct().ToList();
             var rows = met.SelectMany(species =>
@@ -288,7 +289,7 @@ namespace ShinyBotHunter.Milestones
                 var times = Times(included, species);
                 return GoalPresets.Rows(preset, versions[0], species, amounts, metadata).Select(r => (r.Entry, r.Hidden, version, times));
             }).ToList();
-            if (preset == GoalPreset.LivingDex && !isStatic)
+            if (livingDex && !isStatic)
             {
                 rows.AddRange(met.SelectMany(s => GoalPresets.Fills(GoalPresets.Flavor(versions[0]), s))
                     .Except(at.Values.SelectMany(m => m.Slots).Select(s => s.Species))
