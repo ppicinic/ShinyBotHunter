@@ -166,7 +166,7 @@ namespace ShinyBotHunter.Tests
         {
             Assert.NotNull(HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService()).WaitForIntro);
             Assert.NotNull(RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>())).WaitForIntro);
-            Assert.Null(DpptProfile.CreateDp(Metadata()).WaitForIntro);
+            Assert.Null(DpptProfile.CreateDp(Metadata(), new MapService(new Dictionary<int, Map>())).WaitForIntro);
             Assert.Null(DpptProfile.CreatePt(Metadata()).WaitForIntro);
         }
 
@@ -180,7 +180,7 @@ namespace ShinyBotHunter.Tests
             Assert.NotNull(hgss.ReadTrainerId);
             Assert.NotNull(rs.WildStartRefusal);
             Assert.Null(rs.ReadTrainerId);
-            Assert.All([DpptProfile.CreateDp(Metadata()), DpptProfile.CreatePt(Metadata())], dppt =>
+            Assert.All([DpptProfile.CreateDp(Metadata(), new MapService(new Dictionary<int, Map>())), DpptProfile.CreatePt(Metadata())], dppt =>
             {
                 Assert.Null(dppt.WildStartRefusal);
                 Assert.Null(dppt.ReadTrainerId);

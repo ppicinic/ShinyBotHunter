@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
 # Diamond and Pearl wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -14,10 +14,10 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 ## What do you need before you start?
 
 1. **An emulator started with Launch Bot + Continue**, as [the dashboard page](../03-dashboard.md) describes.
-2. **Your character standing on a grass tile.** The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
+2. **Your character standing on a grass tile,** unless the milestone has [an anchor](#hunt-from-an-anchor). The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
 3. **For Run: a clear, straight line of grass** on both sides of your character. The bot holds B, so with the Running Shoes your character runs.
 4. **No trainer who can still challenge you near the spot.** Beat them first. The bot does not fight trainers.
-5. **No Repel.** When one runs out during a Run hunt, its message stops the hunt.
+5. **No Repel.** When one runs out during a Run hunt or a walk, its message stops the bot.
 6. **Every menu and message closed.**
 7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt.
 8. **Poké Balls**, for you to catch with.
@@ -34,7 +34,19 @@ The hunt needs a milestone, and the three `Lake Verity` ones that come with the 
 5. Add at least one Pokémon with an **Amount** of 1 or more that you have not caught as a shiny on this game file yet.
 6. Click **Save Milestone**. Do not attach it to a location.
 
-The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends at once and Discord says nothing.
+The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends without hunting and Discord says nothing. With an anchor, the bot walks there first. If a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
+
+## Hunt from an anchor
+
+An anchor is a tile the hunt starts from. With one, **Run** first walks your character there, from wherever it stands, and then hunts. Without one, the bot hunts where your character stands.
+
+1. In the emulator, stand your character on the grass tile you want, with every menu and message closed. The bot does not check that the tile is grass.
+2. In the Milestone Editor, click **Set anchor here** on your saved milestone, as [The anchor](../03-dashboard.md#the-anchor) describes.
+3. Pick that milestone on **Wild Encounter**. **Encounter Type** and the ranges are filled in from the anchor.
+
+On the walk the bot holds B and goes through doors, stairs and gatehouses. It runs from every wild battle. Every Pokémon it meets is logged, and one you are hunting for still stops the bot.
+
+**Many places cannot be reached yet.** The bot uses no HM (no Cut, Surf, Rock Smash, Strength or Rock Climb), does not cross snow, and does not know which roads your story has opened. A trainer or a person in the way stops it.
 
 ## Start the hunt
 
@@ -51,7 +63,7 @@ The entry shows the hunt as running.
 
 ## What does not work yet?
 
-- The game's own wild places as milestones, an anchor, and the walk to it. The bot hunts where your character stands.
+- The game's own wild places as milestones.
 - The chance of each Pokémon in the counts windows.
 - Training, Pickup and healing.
 - Headbutt, chained hunts and plans.
@@ -102,7 +114,29 @@ These start with `<game file>: the hunt stopped.` There is no wild Pokémon to l
 **It means** your character is on another map. After a lost battle the game takes it to a Pokémon Center.
 **Do** walk back to the spot, and press **Resume**.
 
-To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it again.
+To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it again. If the milestone has an anchor, set it again there first, or the bot walks back to the old one.
+
+### The walk stopped
+
+These start with `<game file>: the walk stopped.` They come on the walk to the anchor, and on the walk back when the hunt ends. `<place>` is the name of a place and the tile on it, for example `Sandgem Town, indoors (8, 11)`; an outdoor tile the bot was heading for can read `the overworld (<x>, <y>)`. Where the bot can read no tile, the message has `the game shows <state>, with no tile to read` instead of where the player stands.
+
+**Resume** plans the walk again from where your character stands.
+
+**You see** `The player cannot walk yet: the player stands on <place>, unable to move. A menu or a message is probably open: close it, then press Resume.`
+**It means** the bot was about to walk, and for 10 s your character could not.
+**Do** close the menu or message until your character can walk, and press **Resume**.
+
+**You see** `Stuck walking to <place>: the player stands on <place>, unable to move, and has not got any further for 20 s. Walk the player on by hand, then press Resume.`, or the same with `free to move`.
+**It means** something is in the way: a trainer, a person or a message.
+**Do** finish what the game shows, walk your character past it, and press **Resume**.
+
+**You see** `Stuck walking to <place>: the player stands on <place>, free to move, and <place> was expected. Walk the player on by hand, then press Resume.`, or the same with `unable to move`.
+**It means** a door or stairs led somewhere else than the bot expected.
+**Do** walk your character on towards the spot by hand, and press **Resume**.
+
+**You see** `No way on foot from <place> to <place> is known. Walk the player to the hunting spot by hand, then press Resume.`
+**It means** the bot knows no way there without an HM.
+**Do** walk to the spot yourself, with HMs if you need them, and press **Resume**: the bot carries on from there. Or **Cancel**, and set the anchor somewhere else.
 
 ### The hunt stopped in a battle
 
@@ -151,7 +185,7 @@ If you press **Resume** before the battle is over, the bot can go back to waitin
 
 ## When does it end?
 
-When the milestone is complete. Discord gets `<milestone> is complete on <game file>.`, and your character stays where it stands. You can also press **Cancel** on the dashboard at any time.
+When the milestone is complete. Discord gets `<milestone> is complete on <game file>.`, then the bot walks back to the tile the hunt started on, or to the anchor, and the hunt ends. After Spin your character is already there. If [the walk back stops](#the-walk-stopped), the milestone is complete all the same: press **Resume** to finish the walk, or **Cancel**. You can also press **Cancel** on the dashboard at any time.
 
 ## If Run is refused
 
