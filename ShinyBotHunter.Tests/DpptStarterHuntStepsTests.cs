@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
@@ -624,6 +625,137 @@ namespace ShinyBotHunter.Tests
             Assert.Contains($"{SaveGame} ran but the game stayed", stop.Message);
             Assert.Contains("FieldTask", stop.Message);
             Assert.Equal(2, pressed.Count);
+        }
+
+        private const int DpBlockSize = 0xC100;
+        private static readonly GameSnapshot[] MenuToSave = [.. Enumerable.Range(0, 5).Select(CatchMenu)];
+
+        private static GameSnapshot CatchMenu(int cursor) => new(GameScreen.FieldTask, null, null, cursor,
+            DpptPointerService.Dp.StartMenuTask, StartMenuState: 1, MenuEntries: "0,1,2,3,4,5,6", Tile: DpAnchor.Tile);
+
+        private sealed class HeldReader(IGameStateReader inner, GameSnapshot held, TimeSpan length) : IGameStateReader
+        {
+            private Stopwatch? since;
+
+            public void Hold() => since = Stopwatch.StartNew();
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct) => since?.Elapsed < length ? Task.FromResult(held) : inner.ReadAsync(ct);
+        }
+
+        private (FakeBot Bot, List<string> Pressed, List<GameSnapshot> PressedAt) CatchSave(TimeSpan length, (uint Save, uint Block)[] rises,
+            params GameSnapshot[][] stages)
+        {
+            WriteSpikeSave(GameFlavor.DP);
+            var staged = new StagedReader([.. stages.Select(s => Stage(0, s))]);
+            staged.Advance();
+            var reader = new HeldReader(staged, CatchMenu(4), length);
+            var rising = new Queue<(uint Save, uint Block)>(rises);
+            var pressed = new List<string>();
+            var pressedAt = new List<GameSnapshot>();
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreateDp(Metadata))
+            {
+                Pressed = m =>
+                {
+                    pressed.Add(m);
+                    pressedAt.Add(staged.Last);
+                    staged.Advance();
+                    if (m == Macro(GameFlavor.DP, SaveGame))
+                    {
+                        WriteDpSave(rising.Dequeue());
+                        reader.Hold();
+                    }
+                },
+                State = reader,
+            };
+            return (bot, pressed, pressedAt);
+        }
+
+        private void WriteDpSave((uint Save, uint Block) rise)
+        {
+            byte[] save = File.ReadAllBytes(file);
+            save.AsSpan(0x40000, DpBlockSize).CopyTo(save);
+            BitConverter.GetBytes(BitConverter.ToUInt32(save, DpBlockSize - 20) + rise.Save).CopyTo(save, DpBlockSize - 20);
+            BitConverter.GetBytes(BitConverter.ToUInt32(save, DpBlockSize - 16) + rise.Block).CopyTo(save, DpBlockSize - 16);
+            File.WriteAllBytes(file, save);
+        }
+
+        private Task<string?> SaveAfterCatch(FakeBot bot, ILogger? logger = null) => DpptStarterHuntSteps.SaveAfterCatchAsync(bot, DpptPointerService.Dp,
+            file, DropWindow, Stale, DpptStarterHuntSteps.CatchSaveStale / 100, logger ?? NullLogger.Instance, CancellationToken.None);
+
+        [Theory]
+        [InlineData(10.8, 0, 1)]
+        [InlineData(19.1, 1, 1)]
+        public async Task SaveAfterCatch_BothSaveLengths_AreConfirmed(double seconds, uint save, uint block)
+        {
+            var (bot, pressed, _) = CatchSave(TimeSpan.FromSeconds(seconds) / 100, [(save, block)],
+                [[DpAnchor], .. MenuToSave.Select(m => new[] { m }), [DpAnchor]]);
+            var before = DpptSaveFile.ReadFromFile(file, GameFlavor.DP)!.Counters;
+            var log = new RecordingLogger<DpptStarterHuntSteps>();
+
+            string? stop = await SaveAfterCatch(bot, log);
+
+            Assert.Null(stop);
+            Assert.Equal(["H.X.4", "H.Down.4", "H.Down.4", "H.Down.4", "H.Down.4", Macro(GameFlavor.DP, SaveGame)], pressed);
+            var after = DpptSaveFile.ReadFromFile(file, GameFlavor.DP)!.Counters;
+            Assert.Equal((before.Save + save, before.Block + block), after);
+            Assert.Contains(log.Entries, e => e.Message == $"[WildSave] fake.nds: saved, save counters {before} -> {after}.");
+            Assert.DoesNotContain(log.Entries, e => e.Message.Contains("StarterHunt"));
+        }
+
+        [Fact]
+        public async Task SaveAfterCatch_FieldTaskThenFree_WaitsAndSaves()
+        {
+            var (bot, _, pressedAt) = CatchSave(TimeSpan.Zero, [(0, 1)], [Talking, DpAnchor], [CatchMenu(4)], [DpAnchor]);
+
+            Assert.Null(await SaveAfterCatch(bot));
+
+            Assert.Equal([DpAnchor, CatchMenu(4)], pressedAt);
+        }
+
+        [Fact]
+        public async Task SaveAfterCatch_FieldNeverFree_ReturnsTheStopWithoutPressing()
+        {
+            var (bot, pressed, _) = CatchSave(TimeSpan.Zero, [], [Talking]);
+
+            Assert.Equal($"Waited for a free field to save from; the game state stayed {Talking}", await SaveAfterCatch(bot));
+
+            Assert.Empty(pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterCatch_CursorPressNotConfirmed_ReturnsTheStop()
+        {
+            var (bot, pressed, _) = CatchSave(TimeSpan.Zero, [], [DpAnchor], [CatchMenu(0)], [CatchMenu(2)]);
+
+            string? stop = await SaveAfterCatch(bot);
+
+            Assert.Contains("start cursor 1", stop);
+            Assert.EndsWith(". Nothing was saved.", stop);
+            Assert.DoesNotContain("shiny", stop);
+            Assert.Equal(["H.X.4", "H.Down.4"], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterCatch_NoFreeFieldAfterSaveGame_ReturnsTheStop()
+        {
+            var (bot, pressed, _) = CatchSave(TimeSpan.Zero, [(0, 1)], [DpAnchor], [CatchMenu(4)], [CatchMenu(4)]);
+
+            Assert.Equal($"fake.nds: {SaveGame} ran but the game stayed {CatchMenu(4)}.", await SaveAfterCatch(bot));
+
+            Assert.Equal(["H.X.4", Macro(GameFlavor.DP, SaveGame)], pressed);
+        }
+
+        [Fact]
+        public async Task SaveAfterCatch_NotConfirmedThenCalledAgain_Saves()
+        {
+            var (bot, _, _) = CatchSave(TimeSpan.Zero, [(0, 0), (0, 1)], [DpAnchor], [CatchMenu(4)], [DpAnchor], [CatchMenu(4)], [DpAnchor]);
+            var before = DpptSaveFile.ReadFromFile(file, GameFlavor.DP)!.Counters;
+
+            string? stop = await SaveAfterCatch(bot);
+
+            Assert.Equal($"fake.nds: the save counters did not rise (before {before}, after {before}).", stop);
+            Assert.Null(await SaveAfterCatch(bot));
+            Assert.Equal((before.Save, before.Block + 1), DpptSaveFile.ReadFromFile(file, GameFlavor.DP)!.Counters);
         }
 
         // Each press moves to the next stage, the last repeating. A stage is the snapshot, the options app's work (null

@@ -22,10 +22,11 @@ namespace ShinyBotHunter.Games.Dppt
         private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
 
-        // X, Down and Up change the snapshot on their last held frame; the longest unchanged stretch is the write,
-        // 5.8 s (research doc, "The save after a shiny").
+        // X, Down and Up change the snapshot on their last held frame; an ordinary write then holds it 5.8 s. The save
+        // of a lot of data reaches the free field 19.1 s after the macro is sent (dp-wild-hunt.md, "The two saves").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan CatchSaveStale = TimeSpan.FromSeconds(30);
 
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
@@ -396,6 +397,28 @@ namespace ShinyBotHunter.Games.Dppt
 
             await SaveAsync(bot, addresses, config, saveRamFile, s, " The shiny is still parked; nothing was saved.",
                 " The shiny is still on the emulator; save it by hand before closing anything.", dropWindow, stale, stale, StarterLog, logger, cancellationToken);
+        }
+
+        public static Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, ILogger logger, CancellationToken cancellationToken)
+            => SaveAfterCatchAsync(bot, addresses, saveRamFile, DropWindow, SaveStale, CatchSaveStale, logger, cancellationToken);
+
+        internal static async Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, TimeSpan dropWindow,
+            TimeSpan stale, TimeSpan saveStale, ILogger logger, CancellationToken cancellationToken)
+        {
+            try
+            {
+                StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(bot.GameFlavor));
+                GameSnapshot free = await GameStateWait.UntilAsync(bot.State, "a free field to save from", s => s.Screen == GameScreen.FieldFree, stale,
+                    logger, cancellationToken);
+                await SaveAsync(bot, addresses, config, saveRamFile, free, " Nothing was saved.", "", dropWindow, stale, saveStale, "WildSave", logger,
+                    cancellationToken);
+                return null;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or GameStateTimeoutException)
+            {
+                logger.LogWarning(ex, "[WildSave] {Handle}: the save after the catch stopped.", bot.GameFileName);
+                return ex.Message;
+            }
         }
 
         private static async Task SaveAsync(IBot bot, DpptPointerService addresses, StarterHuntConfig config, string saveRamFile, GameSnapshot free,
