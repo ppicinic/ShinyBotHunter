@@ -232,7 +232,40 @@ How each is entered:
 
 **Walking ranges are in the event data.** A person's record carries an x and a y range (the eleventh and twelfth u16): Sandgem has (171, 854) with range 2 by 0 and (187, 855) with 1 by 1; standing people have 0 by 0. The ranges were read from the file and not checked against where the people walk.
 
-Not seen: the east-side escalator's landing, cave mouths and other outdoor warps that are not doors (`0x62` to `0x64`, `0x6C` to `0x6F`), gatehouses, warp panels (`0x67`), lifts.
+Not seen in this run: the east-side escalator's landing, cave mouths and other outdoor warps that are not doors (`0x62` to `0x64`, `0x6C` to `0x6F`), gatehouses, warp panels (`0x67`), lifts. Most were seen later: "The other warp kinds", below.
+
+## The other warp kinds
+
+Run on 2026-12-28 after the owner ruled that the kinds not seen above go into the graph (#1443), in a run granted by the Emulator gate: Diamond, one EmuHawk beside another session's, ports 20620 and 20621, the same ROM and a copy of the same save, about 20 minutes.
+
+**How the places were reached.** The player walked from Route 201 to the Sandgem Pokémon Center's door, and that door's entry in the game's own event list (`[FS + 0x14]`, a copy of the map's event file from `+0x20`) was pointed at another warp before he went in. The game then made the warp itself. Each set began with a soft reset to the real save. A first try with the position edited in the save gave a black Route 201 with every person there twice; nothing from it is used here.
+
+| Destination tile | Taken from | Seen | Lands | Facing |
+|---|---|---|---|---|
+| `0x6C` | `0x6D`, `0x63` | 3 | On the tile | The way he was going |
+| `0x6D` | `0x6C`, `0x62` | 3 | On the tile | The same |
+| `0x62` | `0x6D` | 1 | On the tile | The same |
+| `0x63` | `0x6C` | 1 | On the tile | The same |
+| `0x6F` | `0x6E` | 3 | On the tile | Up |
+| `0x6E` | `0x6F`, and a mat (`0x65`) | 5 | **One tile south of it**: the game walks him there. Also with Down released after 12 frames, so it is the game's own step (2 of the 5) | Down |
+| `0x5E`, `0x5F` in a cave | Each other | 2 | On the stair tile, as in the house | The way he was going |
+| `0x6B`, the department store's escalators | `0x6B` | 4 | One tile past it, on the side he was moving to: west of it going left, east of it going right | The way he was going |
+| `0x67`, a warp panel | `0x67` | 1 | On the panel | Down |
+
+Places: Oreburgh City and Oreburgh Gate, Route 203, Oreburgh Mine, Hearthome City with the gatehouses to Routes 208 and 212 and the Foreign Building, Ravaged Path and Route 204, the Veilstone department store, the Galactic headquarters. The gatehouse to Route 209 and Amity Square were not visited.
+
+How each is entered, with B held:
+
+- **`0x6E`, `0x67` and `0x6B`:** walk onto the tile. The warp starts by itself (`0x6E` going up, 3 of 3).
+- **`0x6C`, `0x6D`, `0x6F`, `0x62`, `0x63` and the stairs `0x5E`, `0x5F`:** walking onto the tile does nothing. From the tile, its direction held warps: right for `0x6C`, `0x62` and `0x5E`; left for `0x6D`, `0x63` and `0x5F`; down for `0x6F`. One `M` aimed one tile past, with the map check and B held, did it every time (13 of 13). From a standstill on `0x6F`, 12 frames of Down did it too.
+- The map check cannot be used on a warp to the map the player is already on: it fires at once. The warp panel (map 305 to itself) was taken without it.
+- From the step to the free field: 1.8 to 3.6 s.
+
+**A scene can take the player.** In Oreburgh City a man starts a scene near (266, 748) and walks the player to the Gym (`shots/09.png`). While it ran, a soft reset did nothing.
+
+Not seen: `0x60` (Pal Park) and warps to plain ground (`0x00`): the League's rooms, unused houses, upper floors of houses, Pal Park. None leads to a map with land encounters. Lifts have no destination in the data.
+
+With the kinds seen now, 132 of the 154 maps with wild encounters can be entered from the overworld, against 54 before. This counts warps alone; HMs, blocked ground and story roads are ignored.
 
 ## Game data
 
