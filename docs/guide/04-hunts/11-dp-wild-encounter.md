@@ -17,7 +17,7 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 2. **Your character standing on a grass tile,** unless the milestone has [an anchor](#hunt-from-an-anchor). The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
 3. **For Run: a clear, straight line of grass** on both sides of your character. The bot holds B, so with the Running Shoes your character runs.
 4. **No trainer who can still challenge you near the spot.** Beat them first. The bot does not fight trainers.
-5. **No Repel on a Run hunt.** When one runs out during a Run hunt or a walk, its message stops the bot. With Spin a Repel can help: see [The Repel trick](#the-repel-trick).
+5. **No Repel on a Run hunt.** The bot does not close the message that comes up when one runs out. With Spin a Repel can help: see [The Repel trick](#the-repel-trick).
 6. **Every menu and message closed.**
 7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt.
 8. **Poké Balls**, for you to catch with.
@@ -84,7 +84,7 @@ The entry shows the hunt as running.
 A Repel keeps away every wild Pokémon of a lower level than your first Pokémon that has not fainted and is not an egg. With the right Pokémon there, you meet only the higher levels of a place, and [the counts window](../03-dashboard.md#watch-the-counts) shows the new share of each Pokémon. Use it with **Spin** only: turning takes no steps, so the Repel does not run out.
 
 1. Put first in your party a Pokémon at the lowest level you want to meet. It must still be able to run away.
-2. Stand on the tile you want to hunt on. If the milestone has an anchor somewhere else, [set it here first](#hunt-from-an-anchor): the walk to the anchor uses the Repel up.
+2. Walk your character to the place you want to hunt. If the milestone has an anchor, the bot walks the last part, and each tile takes one step off the Repel. A Repel lasts 100 steps, so from the same patch of grass plenty is left. If it runs out on the way and the walk stops, close the message, use another Repel, and press **Resume**.
 3. Use a Repel from the bag, and close every menu and message.
 4. [Start the hunt](#start-the-hunt) with **Encounter Type** on **Spin**.
 
@@ -92,7 +92,7 @@ For example, Route 201 at night is 40 % Starly and 60 % Bidoof, at levels 2 and 
 
 If that Pokémon's level is above every level of the place, no battle starts, the bot turns for ever, and the counts window has no rows.
 
-On a **Run** hunt every tile uses up a step. When the Repel runs out, the hunt stops and Discord tells you, with the first message under [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). Close the game's message and press **Resume**.
+On a **Run** hunt every tile uses up a step. When the Repel runs out, the game shows a message, and the bot does not close it. What Run does then has not been seen. If the hunt stops, Discord tells you, with the first message under [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle): close the game's message and press **Resume**.
 
 ## What does not work yet?
 
