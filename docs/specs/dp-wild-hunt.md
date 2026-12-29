@@ -136,11 +136,16 @@ Owner, 2026-12-28, in his words where quoted:
 - People: "a NPC spot is blocked. A story flag have a epic to improve this and have pathfinding with different storyflags. A walking NPC has the possible tiles it can walk on as a high cost." FR-13.
 - Milestone resync is a follow-up epic, on hold (#1440).
 
-Chosen while finishing the spec, for the owner to overrule. He is asked before a task builds on one: people with an event flag before B2, unseen warp kinds before B3, swarms before C1.
+Asked on 2026-12-28 about the three choices below, the owner changed one: the **unseen warp kinds** go into the graph. The other two stay as written.
+
+- They are spiked first, on the running game, so FR-12's rule stays: a landing is one that was seen. The spike runs before B3 on copies of the QA save with the player placed beside each kind. A kind it still does not see is left out and listed, and named to the owner.
+- Why it matters, counted from the decompilation's event files on 2026-12-28, ignoring HMs and blocked ground: of the 154 maps with wild encounters, 54 can be entered through the kinds seen so far, and 132 with every kind.
+
+The three choices as they were put to him:
 
 - **Swarms are left out of the data**, as HGSS leaves them out. They unlock only after the Hall of Fame and the National Dex (read from the Platinum source's script for the house in Sandgem Town; not seen on Diamond). An earlier draft wrote them into the file under a new condition that nothing used; that is code for a case the bot cannot reach yet. When swarms are wanted the generator is run again and they arrive as locations of their own, which needs no resync.
 - **A flagged person is left out of the map** (FR-13), which is the HGSS rule. The spike saw both sides of it in Sandgem: the person on the lab's door tile (flag 437) was gone, so blocking flagged people would cut the lab off; the person in front of the Pokémon Center's right-hand escalator (flag 605) was there, so a route through that tile stops with "Stuck walking to …". Epic #28 is where that is solved.
-- **A warp kind the spike did not see is left out of the graph** (FR-12) and listed by the generator, so the walk never guesses a landing. Cave mouths, gatehouses, panels and lifts come in when a save reaches them (follow-up save 12).
+- **Changed, see above.** A warp kind the spike did not see is left out of the graph (FR-12) and listed by the generator, so the walk never guesses a landing. Cave mouths, gatehouses, panels and lifts come in when a save reaches them (follow-up save 12).
 
 ## Risks
 
