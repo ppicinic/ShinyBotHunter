@@ -558,8 +558,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-            bool spin = type == EncounterType.Spin;
-            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
+            bool still = type == EncounterType.Spin || FishingTypes.Contains(type);
+            var anchor = new MilestoneAnchor(new Anchor(map, x, y, still ? 0 : xRange, still ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
             return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
         }
 
@@ -604,7 +604,11 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 return $"{botGame} cannot walk to an anchor.";
             }
-            if (type == EncounterType.Spin)
+            if (caps.HasFishing && RodMilestoneRefusal(name, modality, type) is { } wrongType)
+            {
+                return wrongType;
+            }
+            if (type == EncounterType.Spin || (caps.HasFishing && FishingTypes.Contains(type)))
             {
                 return null;
             }

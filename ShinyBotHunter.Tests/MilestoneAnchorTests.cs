@@ -525,6 +525,25 @@ namespace ShinyBotHunter.Tests
             Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.RS, Rs.Capabilities, GameFlavor.RS, "m", Modality.Land, EncounterType.Run, 0, 1));
         }
 
+        [Fact]
+        public void AnchorRefusal_RodTakesOnlyItsType()
+        {
+            static string? Refusal(GameProfile game, Modality? modality, EncounterType type, int xRange = 0)
+                => WildStart.AnchorRefusal(0, game.Flavor, game.Capabilities, game.Flavor, "m", modality, type, xRange, 0);
+
+            Assert.Null(Refusal(Hgss, Modality.OldRod, EncounterType.FishOldRod));
+            Assert.Equal("m is not hunted with Fishing (Good Rod).", Refusal(Hgss, Modality.OldRod, EncounterType.FishGoodRod));
+            Assert.Equal("m is not hunted with Spin.", Refusal(Hgss, Modality.OldRod, EncounterType.Spin));
+            Assert.Equal("m is not hunted with Fishing (Old Rod).", Refusal(Hgss, Modality.Land, EncounterType.FishOldRod));
+            Assert.Null(Refusal(Rs, Modality.OldRod, EncounterType.Spin));
+        }
+
+        [Fact]
+        public void AnchorRefusal_NoLocation_TakesAnyFishingType()
+        {
+            Assert.All(WildStart.FishingTypes, type => Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.HGSS, Hgss.Capabilities, GameFlavor.HGSS, "m", null, type, 0, 0)));
+        }
+
         private static readonly HgssPointerService Table = new();
         private const uint FieldSystem = 0x02300000;
         private const uint SaveData = 0x0227C254;
