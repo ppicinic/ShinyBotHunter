@@ -142,7 +142,7 @@ After the lost battle, or the 30 s stop: finish the battle yourself, heal, walk 
 
 ### What is still off
 
-- Chained Encounter and Headbutt are not offered for Ruby and Sapphire.
+- Chained Encounter, Headbutt and the three fishing types are not offered for Ruby and Sapphire.
 - No HM is used, so a Pokémon Center that needs one is out of reach: the bot stops with `No route to a Pokémon Center on foot from <place>.`
 - Training on a ROM that is not the US Ruby or Sapphire is refused at **Run** with `Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).`
 
