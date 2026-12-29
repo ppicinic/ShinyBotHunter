@@ -313,7 +313,7 @@ Picking a milestone in Bot Control's Wild Encounter form, or in a Wild Encounter
 
 ## 2026-11-29: surf hunting spots generated; the surf hunt parked
 
-Status: Accepted; the surf hunt (S-3, #660) parked
+Status: Accepted; the surf hunt (S-3, #660) parked; partly superseded by [2026-12-28: rods are hunted on HGSS and have generated spots](#2026-12-28-rods-are-hunted-on-hgss-and-have-generated-spots) (2026-12-28): the rods are no longer unchanged on HGSS
 Date: 2026-11-29 (owner)
 
 ### Context
@@ -439,3 +439,28 @@ A Headbutt Start reads the trainer ID once and works out the kind of the tree it
 - A headbutt Run is refused when the trainer ID cannot be read or fails its cross-check, where before it read no ID.
 - The shares last until the backend restarts or another hunt runs on the file (any hunt elsewhere, a grass hunt included); the card then draws every row with no shares until the next headbutt hunt at the place.
 - A second headbutt milestone at another place on the same file gets no shares from this hunt.
+
+---
+
+## 2026-12-28: rods are hunted on HGSS and have generated spots
+
+Status: Accepted
+Date: 2026-12-28 (owner)
+
+### Context
+The [fishing hunt](../specs/fishing-encounter.md) (epic #1458) makes the Old, Good and Super Rod locations of HeartGold and SoulSilver huntable, so each needs a tile to stand on and a way to face. The owner, 2026-12-28: fishing anchors are generated, not set one by one, and a spot that fails the walk check still gets its anchor.
+
+### Decision
+`--generatemilestoneshgss` gives each HGSS rod location an anchor and a facing. A stand is a floor or grass tile of the location's own maps, outside trainer sight and sign tiles, with water beside it; the facing is toward that water. The pick, in order:
+
+1. Reached with no HM: the floor stand with the cheapest walk from a Pokémon Center and back, else the cheapest grass one.
+2. Reached with every HM: floor, then grass, the same way.
+3. Without the walk check: the first floor stand in reading order, else the first grass one.
+
+An anchor set by the operator still wins.
+
+### Consequences
+- For each rod, 38 locations have a stand reached with no HM, 12 one that needs HMs and 7 one without the walk check. Route 4 has none for any rod, and Mount Silver's upper mountainside none for the Good and Super Rod: neither has floor beside water.
+- The navigator walks with no HMs, so the 12 are hunted only when the bot already stands there. The pathfinder's gaps behind the 7 are on #28.
+- Only a rod location's entry has a facing in the game data; a generated land spot still keeps the facing the bot has at Start.
+- Ruby and Sapphire's rods, and Rock Smash, are unchanged.

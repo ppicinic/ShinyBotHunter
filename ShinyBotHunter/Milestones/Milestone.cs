@@ -49,7 +49,8 @@ namespace ShinyBotHunter.Milestones
 
     public record StaticLocation(string Name, string Choice, StaticKind Kind, int Species, Anchor Anchor, Direction Facing, bool Walkable);
 
-    public record Milestone(int[] Maps, Modality Modality, bool HasGrass, Slot[] Slots, HeadbuttTree[] Trees, Anchor? Anchor = null)
+    public record Milestone(int[] Maps, Modality Modality, bool HasGrass, Slot[] Slots, HeadbuttTree[] Trees, Anchor? Anchor = null,
+        [property: JsonProperty(NullValueHandling = NullValueHandling.Ignore)] Direction? Facing = null)
     {
         // Stable across name corrections and regenerations; never stored in the file.
         [JsonIgnore]
