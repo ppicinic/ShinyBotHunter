@@ -70,6 +70,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            await RefuseMissingRodAsync(bot, [asked.EncounterType]);
             EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
             if (typeSent)
             {
@@ -174,6 +175,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 wild.RefuseNoHuntYet(bot, leg.PhaseName);
             }
             await wild.RefuseFromFreshPartyAsync(bot, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
+            await wild.RefuseMissingRodAsync(bot, args.Legs.Select(l => l.EncounterType));
             var legs = args.Legs.Select(x => wild.ValidateAndBuildLeg(x, bot.GameFileName, bot.GameFlavor)).ToList();
 
             var chainedEvent = new ChainedOrchestratorEvent(start.Provider, legs);
@@ -270,6 +272,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
         internal const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
+        private const string NoFishing = "This game has no fishing hunt yet.";
+        private const string KeyItemsUnreadable = "The Key Items could not be read; try again once the game is in the field.";
+
+        internal static readonly EncounterType[] FishingTypes = [EncounterType.FishOldRod, EncounterType.FishGoodRod, EncounterType.FishSuperRod];
 
         internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameCapabilities c)
         {
@@ -277,6 +283,14 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             if (!c.HasHeadbuttTrees)
             {
                 disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = NoHeadbuttTrees };
+            }
+            if (!c.HasFishing)
+            {
+                disabled.TryAdd("EncounterType", new());
+                foreach (EncounterType type in FishingTypes)
+                {
+                    disabled["EncounterType"][type.ToString()] = NoFishing;
+                }
             }
             return disabled;
         }
@@ -295,6 +309,39 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             return party.PartySize == 0 ? null : party;
         }
+
+        internal async Task<Modality[]?> ReadRodsAsync(IBot bot)
+        {
+            try
+            {
+                return await bot.Profile.ReadRodsInBag!(bot, CancellationToken.None);
+            }
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex) || ex is ObjectDisposedException)
+            {
+                logger.LogWarning(ex, "[BotService] Could not read the Key Items for the rods: ");
+                return null;
+            }
+        }
+
+        internal static string? RodRefusal(EncounterType type, Modality[]? rods)
+        {
+            if (EncounterParams.RodOf(type) is not { } rod)
+            {
+                return null;
+            }
+            if (rods is null)
+            {
+                return KeyItemsUnreadable;
+            }
+            return rods.Contains(rod) ? null : $"The {RodName(rod)} is not in your Key Items.";
+        }
+
+        private static string RodName(Modality rod) => rod switch
+        {
+            Modality.OldRod => "Old Rod",
+            Modality.GoodRod => "Good Rod",
+            _ => "Super Rod",
+        };
 
         internal static string? HeadbuttRefusal(PokemonState? party)
         {
@@ -380,6 +427,20 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return party;
         }
 
+        private async Task RefuseMissingRodAsync(IBot bot, IEnumerable<EncounterType?> types)
+        {
+            List<EncounterType> fishing = types.OfType<EncounterType>().Where(FishingTypes.Contains).ToList();
+            if (fishing.Count == 0)
+            {
+                return;
+            }
+            Modality[]? rods = await ReadRodsAsync(bot);
+            if (fishing.Select(type => RodRefusal(type, rods)).FirstOrDefault(reason => reason is not null) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+        }
+
         private void RefuseNoHuntYet(IBot bot, string? phaseName)
         {
             if (Milestone.NoHuntYet(Located(bot, phaseName)) is { } refusal)
@@ -406,11 +467,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
         }
 
-        private static string HowHunted(EncounterParams encounter) => encounter switch
+        internal static string HowHunted(EncounterParams encounter) => encounter switch
         {
             { type: EncounterType.Run, xRange: > 0 } => $"run left-right ±{encounter.xRange}",
             { type: EncounterType.Run } => $"run up-down ±{encounter.yRange}",
             { type: EncounterType.Spin } => "spin",
+            _ when EncounterParams.RodOf(encounter.type) is { } rod => $"fish with the {RodName(rod)}",
             _ => "headbutt",
         };
 

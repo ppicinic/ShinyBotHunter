@@ -16,6 +16,7 @@ using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
@@ -62,6 +63,11 @@ namespace ShinyBotHunter.Tests
         private const string NoPickup = "No Pokémon in your party has the Pickup ability.";
         private const string NeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
 
+        private const string NoGoodRod = "The Good Rod is not in your Key Items.";
+        private const string BagReadFailed = "The Key Items could not be read; try again once the game is in the field.";
+
+        private static readonly Modality[] AllRods = [Modality.OldRod, Modality.GoodRod, Modality.SuperRod];
+
         private static readonly NewEventArguments LaunchBot = new() { EventName = "Launch Bot", GameName = "fake.nds" };
 
         private static byte[] Moves(ushort move1, ushort move2, ushort move3, ushort move4)
@@ -73,14 +79,14 @@ namespace ShinyBotHunter.Tests
         private static readonly byte[] PickupMember = [.. Moves(10, 0, 0, 0), 53];
         private static readonly byte[][] WithBoth = [.. WithHeadbutt, PickupMember];
 
-        private static async Task<(BotService Service, FakeBot Bot)> LaunchAsync(byte[][] party)
+        private static async Task<(BotService Service, FakeBot Bot)> LaunchAsync(byte[][] party, Func<Modality[]?>? rodsInBag = null)
         {
             var hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
             var profile = new GameProfile(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new MovesParser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
                 createNavigatorEvent: hgss.CreateNavigatorEvent, isPickupMember: hgss.IsPickupMember, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
                 createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
-                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: (_, _) => Task.FromResult(rodsInBag is null ? AllRods : rodsInBag()));
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             // A start moves the follows-the-hunt card, so the provider needs an AdminService; nothing here watches it.
@@ -408,6 +414,112 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(ReadFailed, ex.Message);
             Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Fact]
+        public async Task ARodNotInTheBag_GreysItsTypeOnly()
+        {
+            var (service, _) = await LaunchAsync(WithBoth, () => [Modality.OldRod, Modality.SuperRod]);
+
+            var actions = await service.GetBotActionsAsync(0);
+
+            foreach (var disabled in new[] { Wild(actions).DisabledChoices!, Chained(actions).LegParameters!.DisabledChoices! })
+            {
+                Assert.Equal(["EncounterType"], disabled.Keys);
+                Assert.Equal(new() { ["FishGoodRod"] = NoGoodRod }, disabled["EncounterType"]);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BagThatDoesNotRead_GreysTheThreeTypes(bool timesOut)
+        {
+            var (service, _) = await LaunchAsync(WithBoth, () => timesOut ? throw FakeBot.HttpClientTimeoutAfterRetries() : null);
+
+            var disabled = Wild(await service.GetBotActionsAsync(0)).DisabledChoices!["EncounterType"];
+
+            Assert.Equal(new() { ["FishOldRod"] = BagReadFailed, ["FishGoodRod"] = BagReadFailed, ["FishSuperRod"] = BagReadFailed }, disabled);
+        }
+
+        [Fact]
+        public async Task PartyThatDoesNotRead_MakesNoBagRead()
+        {
+            int bagReads = 0;
+            var (service, bot) = await LaunchAsync(WithBoth, () => { bagReads++; return AllRods; });
+            bot.PartyReadError = new PartyReadUnavailableException("No party passed validation.");
+
+            var disabled = Wild(await service.GetBotActionsAsync(0)).DisabledChoices!["EncounterType"];
+
+            Assert.Equal(new() { ["Headbutt"] = ReadFailed, ["FishOldRod"] = ReadFailed, ["FishGoodRod"] = ReadFailed, ["FishSuperRod"] = ReadFailed }, disabled);
+            Assert.Equal(0, bagReads);
+        }
+
+        [Fact]
+        public async Task ARodPickedUp_ShowsOnTheNextCall()
+        {
+            Modality[] rods = [Modality.OldRod, Modality.SuperRod];
+            var (service, bot) = await LaunchAsync(WithBoth, () => rods);
+            Assert.Equal(NoGoodRod, Wild(await service.GetBotActionsAsync(0)).DisabledChoices!["EncounterType"]["FishGoodRod"]);
+            rods = AllRods;
+
+            var actions = await service.GetBotActionsAsync(0);
+
+            Assert.Null(Wild(actions).DisabledChoices);
+            Assert.Equal(1, bot.PartyReads);
+        }
+
+        private static NewEventArguments Fishing(bool chained, EncounterType type) => chained
+            ? new()
+            {
+                EventName = "Chained Encounter",
+                Legs =
+                [
+                    new() { PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.FishOldRod },
+                    new() { PhaseName = "y", TargetType = "ShinyTarget", EncounterType = type },
+                ],
+            }
+            : new() { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = type };
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StartWithARodNotInTheBag_ReadsFreshAndIs400(bool chained)
+        {
+            int bagReads = 0;
+            Modality[] rods = AllRods;
+            var (service, _) = await LaunchAsync(WithBoth, () => { bagReads++; return rods; });
+            await service.GetBotActionsAsync(0);
+            rods = [Modality.OldRod];
+
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, Fishing(chained, EncounterType.FishGoodRod)));
+
+            Assert.Equal(NoGoodRod, Filtered(ex).Value);
+            Assert.Equal(2, bagReads);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StartWithFishingWhenTheBagCannotBeRead_Is400(bool timesOut)
+        {
+            var (service, _) = await LaunchAsync(WithBoth, () => timesOut ? throw FakeBot.HttpClientTimeoutAfterRetries() : null);
+
+            var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() => new BotController(service).StartAction(0, Fishing(false, EncounterType.FishOldRod)));
+
+            Assert.Equal(BagReadFailed, Filtered(ex).Value);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
+        }
+
+        [Theory]
+        [InlineData(EncounterType.FishOldRod, "fish with the Old Rod")]
+        [InlineData(EncounterType.FishGoodRod, "fish with the Good Rod")]
+        [InlineData(EncounterType.FishSuperRod, "fish with the Super Rod")]
+        [InlineData(EncounterType.Headbutt, "headbutt")]
+        public void HowHunted_NamesTheRod(EncounterType type, string words)
+        {
+            Assert.Equal(words, WildStart.HowHunted(new EncounterParams(type)));
         }
 
         private static BadRequestObjectResult Filtered(Exception ex)
