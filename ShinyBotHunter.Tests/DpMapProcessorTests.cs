@@ -1,12 +1,16 @@
+using Newtonsoft.Json.Linq;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Pathfinding;
 using System.Buffers.Binary;
 
 namespace ShinyBotHunter.Tests
 {
+    // In the collection because MapService opens maps.bin without read sharing, as StaticEncounterRunTests says.
+    [Collection("macro-registry")]
     public class DpMapProcessorTests
     {
         private const int Overworld = 0;
+        private const int Route201 = 342;
         private const int Sandgem = 418;
         private const int PokemonCenter = 420;
         private const int PokemonCenter2F = 421;
@@ -51,7 +55,7 @@ namespace ShinyBotHunter.Tests
 
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
 
-        private static DpMapProcessor Processor(string checkout) => new(checkout);
+        private static DpMapProcessor Processor(string checkout) => new(checkout, Path.Combine(Path.GetTempPath(), "unused"));
 
         [Theory]
         [InlineData(Door, Constant.MAP_Portal1)]
@@ -208,6 +212,49 @@ namespace ShinyBotHunter.Tests
             }
 
             Assert.Equal(CostAcross(Constant.MAP_Free), CostAcross(Constant.MAP_CaveFloor));
+        }
+
+        [Fact]
+        public void RouteAndTown_ShareBotMapZero()
+        {
+            WithGeneratedData((_, service) =>
+            {
+                Assert.Equal(Overworld, service.GetMapLookup(Route201).BotMapId);
+                Assert.Equal(Overworld, service.GetMapLookup(Sandgem).BotMapId);
+                Assert.Equal(PokemonCenter, service.GetMapLookup(PokemonCenter).BotMapId);
+                Map overworld = service.GetMap(Overworld, internalId: true);
+                Assert.Equal((960, 960), (overworld.Height, overworld.Width));
+            });
+        }
+
+        [Fact]
+        public void Generate_LoadsThroughMapService()
+        {
+            WithGeneratedData((directory, service) =>
+            {
+                foreach (var (id, map) in Processor(Fixture).Build())
+                {
+                    Assert.Equal(map.Tiles, service.GetMap(id, internalId: true).Tiles);
+                }
+                Assert.Equal("T02PC0101", service.GetMapLookup(PokemonCenter).InternalName);
+                JObject names = JObject.Parse(File.ReadAllText(Path.Combine(directory, "map-names.json")));
+                Assert.Equal("Route 201", (string)names["Maps"]![Route201.ToString()]!);
+                Assert.Empty(names["Groups"]!);
+            });
+        }
+
+        private static void WithGeneratedData(Action<string, MapService> check)
+        {
+            string output = Path.Combine(Path.GetTempPath(), "dpmaps-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                new DpMapProcessor(Fixture, output).Generate();
+                check(output, new MapService(output));
+            }
+            finally
+            {
+                Directory.Delete(output, recursive: true);
+            }
         }
     }
 }

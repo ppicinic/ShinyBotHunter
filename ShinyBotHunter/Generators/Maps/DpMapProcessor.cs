@@ -1,5 +1,7 @@
+using Newtonsoft.Json;
 using ShinyBotHunter.Pathfinding;
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -60,13 +62,15 @@ namespace ShinyBotHunter.Generators.Maps
         }
 
         private readonly string fieldDataDir;
+        private readonly string outputDir;
         private readonly List<Header> headers;
         private readonly List<(Person[] People, WarpEvent[] Warps)> events;
         private readonly Dictionary<int, int> botMapIds = new();
         private readonly SortedDictionary<int, ushort[][]> tilesByBotMap = new();
 
-        public DpMapProcessor(string pokediamondDir)
+        public DpMapProcessor(string pokediamondDir, string outputDir)
         {
+            this.outputDir = outputDir;
             fieldDataDir = Path.Combine(pokediamondDir, "files", "fielddata");
             headers = ReadHeaders(pokediamondDir);
             events = headers.Select(header => ReadEvents(header.Events)).ToList();
@@ -161,6 +165,50 @@ namespace ShinyBotHunter.Generators.Maps
             return warps;
         }
 
+        public string Generate()
+        {
+            var maps = Build();
+            Directory.CreateDirectory(outputDir);
+            using (var writer = new BinaryWriter(new GZipStream(File.Create(Path.Combine(outputDir, "maps.bin")), CompressionLevel.SmallestSize)))
+            {
+                writer.Write(maps.Count);
+                foreach (var (id, map) in maps)
+                {
+                    writer.Write(id);
+                    writer.Write(map.Height);
+                    writer.Write(map.Width);
+                    foreach (byte[] row in map.Tiles)
+                    {
+                        writer.Write(row);
+                    }
+                }
+            }
+            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup { BotMapId = botMapIds[header.Id], InternalName = header.InternalName });
+            File.WriteAllText(Path.Combine(outputDir, "mapreverselookup.json"), JsonConvert.SerializeObject(lookup));
+            File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
+            var names = new { Maps = LocationNames(), Groups = new Dictionary<string, string>() };
+            File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
+            return Report(maps, names.Maps.Count);
+        }
+
+        private string Report(Dictionary<int, Map> maps, int nameCount)
+        {
+            var people = events.SelectMany(file => file.People).ToList();
+            int obstacles = people.Count(person => person.IsObstacle);
+            int flagged = people.Count(person => person.IsFlagged);
+            int walking = people.Count(person => person.Walks);
+            var warps = Warps();
+            var report = new StringBuilder();
+            report.AppendLine($"Maps: {maps.Count} from {headers.Count} headers, {maps.Values.Sum(map => map.Height * map.Width)} tiles, {nameCount} location names");
+            report.AppendLine($"People: {people.Count}: {obstacles} trees, rocks and boulders blocked, {flagged} with an event flag left out, {walking} walking, {people.Count - obstacles - flagged - walking} standing");
+            report.AppendLine($"Warps: {warps.Count}, and {events.Sum(file => file.Warps.Length) - warps.Count} with no destination");
+            foreach (var kind in warps.GroupBy(warp => (warp.Behaviour, warp.ToBehaviour)).OrderBy(kind => kind.Key))
+            {
+                report.AppendLine($"  0x{kind.Key.Behaviour:X2} to 0x{kind.Key.ToBehaviour:X2}: {kind.Count()}");
+            }
+            return report.ToString();
+        }
+
         private static void Place(Map map, Person person)
         {
             map[person.Y, person.X] = Constant.MAP_Blocked;
@@ -179,6 +227,24 @@ namespace ShinyBotHunter.Generators.Maps
                 }
             }
         }
+
+        private SortedDictionary<int, string> LocationNames()
+        {
+            var names = new SortedDictionary<int, string>();
+            foreach (var area in headers.Where(header => header.Encounters is not null).GroupBy(header => header.Area))
+            {
+                var words = area.ToDictionary(header => header.Id, header => header.Name.Split('_'));
+                string[] first = words.Values.First();
+                int shared = Enumerable.Range(0, first.Length + 1).Last(count => words.Values.All(name => name.Take(count).SequenceEqual(first.Take(count))));
+                foreach (var (id, name) in words)
+                {
+                    names.Add(id, string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
+                }
+            }
+            return names;
+        }
+
+        private static string Word(string word) => word.Any(char.IsDigit) ? word : word[0] + word[1..].ToLowerInvariant();
 
         private byte BehaviourAt(int mapId, WarpEvent warp) => (byte)tilesByBotMap[botMapIds[mapId]][warp.Y][warp.X];
 
