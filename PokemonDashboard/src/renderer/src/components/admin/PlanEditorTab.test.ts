@@ -239,6 +239,27 @@ describe('the location fill', () => {
   it('an unedited stored step saves back with no encounter type or range', () => {
     expect(planBody(formOf(planOf(wildArgs({ phaseName: '1-4 Route 30' })), steps, milestones), 'HGSS', steps, milestones).default).toStrictEqual(unedited)
   })
+
+  describe('at a rod milestone', () => {
+    const rodSpot = { map: 36, x: 467, y: 392, xRange: 0, yRange: 0 }
+    const rods = editorMilestones([phase('2-1 Route 32', '36-oldrod')], [], [{ id: '36-oldrod', name: 'Route 32 - Old Rod', modality: 'OldRod', sound: null, anchor: rodSpot }])
+    const uneditedRod = { ...unedited, phaseName: '2-1 Route 32' }
+
+    it('an unedited fishing step stores no type', () => {
+      expect(planBody(formWith({ PhaseName: '2-1 Route 32', EncounterType: 'FishOldRod' }), 'HGSS', steps, rods).default).toStrictEqual(uneditedRod)
+    })
+
+    it("another rod's type is stored", () => {
+      expect(planBody(formWith({ PhaseName: '2-1 Route 32', EncounterType: 'FishGoodRod' }), 'HGSS', steps, rods).default)
+        .toStrictEqual({ ...uneditedRod, encounterType: 'FishGoodRod' })
+    })
+
+    it('a fishing step stored with no type loads with its type', () => {
+      const form = formOf(planOf(wildArgs({ phaseName: '2-1 Route 32' })), steps, rods)
+
+      expect([form.default.params['EncounterType'], form.default.params['xRange'], form.default.params['yRange']]).toEqual(['FishOldRod', '0', '0'])
+    })
+  })
 })
 
 describe('the Static Encounter step', () => {
