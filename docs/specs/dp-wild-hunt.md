@@ -145,6 +145,7 @@ Asked on 2026-12-28 about the three choices below, the owner changed one: the **
 
 - They were spiked the same evening (research, "The other warp kinds"), so FR-12's rule stays: a landing is one that was seen. Still not seen, and left out: `0x60` (Pal Park) and warps to plain ground (League rooms, unused houses). None leads to a map with land encounters.
 - Warps to the player's own map (22 Galactic panels, 8 in Mt. Coronet and Turnback Cave) are left out too, since the map check fires at once on them. On the places the walk cannot reach without HMs (73 of the 154 encounter maps have a way to a Pokémon Center and back, few of them from Sandgem) the owner said on 2026-12-28: "maybe thats fine. we'll add more later. and at some point ill probably invest heavily into fixing all pathfinding gaps for all 4 game flavors." The gaps are listed on epic #28.
+- Wayward Cave's mouth, Route 206 (299, 611), is left out as well: it lies under the Cycling Road bridge, and on a map with no levels its node joined the bridge to the ground. It costs no route today; when the ground around it is opened (#28) it has to come back, since it leads to an encounter map.
 - Why it matters, counted from the decompilation's event files on 2026-12-28, ignoring HMs and blocked ground: of the 154 maps with wild encounters, 54 can be entered through the kinds seen so far, and 132 with every kind.
 
 The three choices as they were put to him:
