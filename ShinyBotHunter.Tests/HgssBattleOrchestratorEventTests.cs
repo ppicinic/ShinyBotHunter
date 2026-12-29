@@ -33,7 +33,8 @@ namespace ShinyBotHunter.Tests
             GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new CorruptFlagParser(), hgss.BattleParser,
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
                 createNavigatorEvent: hgss.CreateNavigatorEvent, isPickupMember: hgss.IsPickupMember, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
-                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag);
             return new FakeBot(Task.CompletedTask, profile)
             {
                 ChainBlocks = _ => [new ChainBlockResult(ChainBlockStatus.Ok, 4, [1]), foe],

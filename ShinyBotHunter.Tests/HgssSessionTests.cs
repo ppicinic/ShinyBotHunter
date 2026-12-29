@@ -1,4 +1,5 @@
 using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
@@ -81,6 +82,24 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
+        [InlineData(new int[0], new int[0], new Modality[0])]
+        [InlineData(new[] { 446 }, new[] { 3 }, new[] { Modality.GoodRod })]
+        [InlineData(new[] { 447, 445, 446 }, new[] { 0, 1, 2 }, new[] { Modality.OldRod, Modality.GoodRod, Modality.SuperRod })]
+        [InlineData(new[] { 447 }, new[] { 49 }, new[] { Modality.SuperRod })]
+        [InlineData(new[] { 445 }, new[] { 50 }, new Modality[0])]
+        public async Task ReadRodsInBagAsync_FindsTheRods(int[] items, int[] slots, Modality[] expected)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            memory.Place(SaveData + 0x8E8, new byte[4 * 51]);
+            foreach ((int item, int slot) in items.Zip(slots))
+            {
+                memory.Place((uint)(SaveData + 0x8E8 + 4 * slot), BitConverter.GetBytes(item | 1 << 16));
+            }
+
+            Assert.Equal(expected, await HgssSession.ReadRodsInBagAsync(memory, CancellationToken.None));
+        }
+
+        [Theory]
         [InlineData(0x40, true)]
         [InlineData(0xBF, false)]
         public async Task ReadRadioTowerClearedAsync_ReadsItsBit(byte flags, bool cleared)
@@ -146,6 +165,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(await HgssSession.ReadRegisteredContactsAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadPhoneGiftAsync(noField, 49, CancellationToken.None));
             Assert.Null(await HgssSession.ReadItemsPocketCountAsync(noField, 82, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadRodsInBagAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadRadioTowerClearedAsync(noField, CancellationToken.None));
 
             FakeMemoryClient badManager = FieldMemory();
