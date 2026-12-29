@@ -96,6 +96,27 @@ Once, on the feature tip:
 - A forced shiny, to the Discord alert.
 - The walk to an anchor from another map, and each refusal.
 
+## As built
+
+Built on `feature/hgss-fishing` in eleven tasks (epic #1458), 2026-12-28 and 29. Emulator QA: see Evidence, once it has run.
+
+What diverged from the text above when it was first final:
+
+- **Three encounter types, no Rod choice** (owner, during the build; above). `EncounterType` has `FishOldRod`, `FishGoodRod`, `FishSuperRod`; `EncounterParams.RodOf` gives a type's rod. There is no `Rod` parameter and no "Fish with no rod" refusal.
+- **A refused cast takes two B presses**, each on its own value, read on both games after the plan review found none in the research doc ([research](../research/hgss-fishing.md#the-refused-cast-and-the-turn)). The park message says to stop the hunt, face the water and Start again: Resume would turn back to the facing captured at Start.
+- **The Start's path check counts no field move at all, Cut included**, as "Walks that need an HM are out of scope" says, although the navigator can cut since #1437. A walk that needs only Cut is refused at Start.
+- **A Start from a map with no path nodes** is refused with the "no path" sentence (`GraphService.HasNodes`); the navigator's own failure from such maps is on #28.
+- **"With no milestone"** means a milestone with no location and no anchor: Start has always needed a milestone name. Such a Start takes any type and keeps the facing it has.
+- **A greyed type behaves as Headbutt does**: its label carries the reason in brackets and a greyed selection clears, so after a rod milestone fills a type whose rod is not in the bag, the reason shows only when the list is opened.
+- **`HgssPointerService.cs` rose from 172 to 187 comment lines** in `Baselines/R17.txt`, one line for each new address (owner, 2026-12-28: "yes you may add").
+- **The generator prints its rod summary through the existing "Headbutt stands" print**, to keep its console-warning count at the baseline.
+- The anchors, the registration, the cast loop, the capability, the refusals and the dashboard are otherwise as the Code table says; `Milestone.Huntable` became `HuntableWith(fishing)`.
+
+Not part of this feature, found on the way:
+
+- When the emulator stops answering, or the A at "landed a Pokémon" drops three times, the hunt stops with a Pokémon hooked and no Discord notice, and a battle then played by hand is not recorded. Headbutt has the same gap before its battle starts.
+- The heal walk on Route 32 passes (468, 399), where an NPC stands on three weekdays once the player has the Plain Badge; the pathfinder does not know him (#28).
+
 ## Decided by the owner
 
 2026-12-28, listed in the [research doc](../research/hgss-fishing.md#decided-by-the-owner).
