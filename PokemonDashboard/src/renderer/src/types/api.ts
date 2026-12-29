@@ -306,8 +306,9 @@ export interface LocationOption {
   modality: Modality
   // Set on a land table's entry with that sound playing on the radio (HGSS); null on every other entry
   sound: 'HoennSound' | 'SinnohSound' | null
-  // The first version's generated spot, identical across versions today; null with none
+  // The first version's generated spot, identical across versions today, and at a rod place the way it faces; null with none
   anchor: Anchor | null
+  facing?: 'Up' | 'Down' | 'Left' | 'Right' | null
   // The entry at a static location; null or absent on every other
   static?: StaticLocation | null
 }
