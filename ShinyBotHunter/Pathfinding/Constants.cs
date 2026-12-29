@@ -22,6 +22,7 @@
         public const byte MAP_WalkingTrainer = 0x11;
         public const byte MAP_FlaggedNpc = 0x12;
         public const byte MAP_ScriptTrigger = 0x14;
+        public const byte MAP_CaveFloor = 0x15;
         public const byte MAP_Blocked = 0x80;
     }
 }
