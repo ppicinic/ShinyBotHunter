@@ -42,6 +42,9 @@ $Scenarios = [ordered]@{
     'hgss-phone-stones-alan'                     = @{ note = 'needs hgss/qa-phone-stones.SaveRAM' }
     'hgss-phone-stones-soulsilver'               = @{ note = 'needs hgss/qa-ss-phone-stones.SaveRAM' }
     'hgss-phone-stones-refused'                  = @{ note = 'needs hgss/qa-cut.SaveRAM' }
+    'hgss-fishing'                               = @{ note = 'needs hgss/qa-fishing-old.SaveRAM' }
+    'hgss-fishing:ss'                            = @{ env = @{ QA_HGSS_VARIANT = 'ss' }; note = 'needs hgss/qa-fishing-old.SaveRAM' }
+    'hgss-fishing-rods'                          = @{ note = 'needs hgss/qa-fishing-rods.SaveRAM; the lead must follow, so every Good and Super Rod cast bites' }
     'hgss-primo-egg-password'                    = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-hatch'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
     'hgss-primo-egg-shiny'                       = @{ note = 'needs hgss/qa-primo-outside.SaveRAM' }
@@ -114,6 +117,7 @@ $Areas = [ordered]@{
     'egg'         = @{ paths = 'ShinyBotHunter/Games/Hgss/*Egg*.cs', 'ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs', 'ShinyBotHunter/Games/Hgss/PrimoPassword.cs', 'ShinyBotHunter/Configs/Events/*Egg.json'; specs = 'hgss-primo-*', 'hgss-togepi-*' }
     'static'      = @{ paths = 'ShinyBotHunter/Games/Hgss/*Static*.cs', 'ShinyBotHunter/Configs/Events/StaticEncounter.json', 'ShinyBotHunter/Data/HGSS/static-encounters.json'; specs = 'hgss-static-*' }
     'headbutt'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssHeadbuttEncounterEvent.cs', 'ShinyBotHunter/Milestones/HeadbuttTrees.cs'; specs = 'hgss-headbutt*' }
+    'fishing'     = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssFishingEncounterEvent.cs', 'ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs'; specs = 'hgss-fishing*' }
     'pickup'      = @{ paths = 'ShinyBotHunter/Games/*/*Pickup*.cs', 'ShinyBotHunter/Configs/Events/Pickup.json', 'ShinyBotHunter/Dashboard/PickupTally.cs'; specs = 'hgss-pickup*', 'rs-pickup*', 'hgss-plan-pickup-switch' }
     'jirachi'     = @{ paths = 'ShinyBotHunter/Games/Rs/WishmakerJirachi*.cs', 'ShinyBotHunter/Configs/Events/WishmakerJirachi.json', 'ShinyBotHunter/Emulators/Dolphin/**'; specs = 'rs-jirachi-*' }
     'plan'        = @{ paths = 'ShinyBotHunter/BotEvents/Plans/**', 'ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs'; specs = 'hgss-plan-*' }
