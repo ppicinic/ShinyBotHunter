@@ -8,6 +8,9 @@ namespace ShinyBotHunter.Tests
     public class DpGraphProcessorTests
     {
         private const int Overworld = 0;
+        private const int CoronetMountainside = 211;
+        private const int Route201 = 342;
+        private const int Route206 = 350;
         private const int Sandgem = 418;
         private const int PokemonCenter = 420;
         private const int PokemonCenter2F = 421;
@@ -20,6 +23,7 @@ namespace ShinyBotHunter.Tests
         private const byte StoreEscalator = 0x6B;
 
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
+        private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
 
         [Fact]
         public void Door_NodeIsOneTileSouth_AndTheMatsIsOnTheMat()
@@ -119,6 +123,58 @@ namespace ShinyBotHunter.Tests
                 Assert.Contains(new MapWarp(9, 3, AssistantHouse2F, 6, 3, Direction.Left), maps.GetMap(AssistantHouse1F).Events.Warps);
                 Assert.Contains(new MapWarp(6, 3, AssistantHouse1F, 9, 3, Direction.Right), maps.GetMap(AssistantHouse2F).Events.Warps);
             });
+        }
+
+        [Fact]
+        public async Task CommittedData_JoinsRoute201ToTheSecondFloor()
+        {
+            var route = await Search(withMapsWithoutNodes: true).FindNodePath(Route201, 150, 844, PokemonCenter2F, 3, 10, new Capability(), 0);
+
+            Assert.Equal(
+                [(Overworld, 150, 844), (Overworld, 177, 843), (PokemonCenter, 8, 12), (PokemonCenter, 3, 10), (PokemonCenter2F, 3, 10)],
+                route!.Select(point => (point.Node.MapId, point.Node.X, point.Node.Y)));
+        }
+
+        [Fact]
+        public void CommittedData_HasOneWarpForEveryWarpEdge()
+        {
+            var maps = new MapService(Committed, withEvents: true);
+            var graph = new GraphService(Committed, withMapsWithoutNodes: true);
+            var botMapIds = Enumerable.Range(0, 559).Select(id => maps.GetMapLookup(id).BotMapId).Distinct();
+
+            var warpEdges = botMapIds.SelectMany(id => graph.GetNodesFromMap(id, isInternalId: true))
+                .SelectMany(node => node.Edges, (node, edge) => (From: node.MapId, To: edge.ToNode))
+                .Where(edge => edge.From != edge.To.MapId)
+                .ToList();
+
+            Assert.Equal(782, warpEdges.Count);
+            Assert.All(warpEdges, edge => Assert.Single(maps.GetMap(edge.From, internalId: true).Events.Warps,
+                warp => (warp.Map, warp.ToX, warp.ToY) == (edge.To.MapId, edge.To.X, edge.To.Y)));
+        }
+
+        [Fact]
+        public async Task CommittedData_MapWithoutANode_HasNoRoute()
+        {
+            Assert.Null(await Search(withMapsWithoutNodes: true).FindNodePath(CoronetMountainside, 12, 36, PokemonCenter, 8, 12, new Capability(), 0));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+                Search(withMapsWithoutNodes: false).FindNodePath(CoronetMountainside, 12, 36, PokemonCenter, 8, 12, new Capability(), 0));
+        }
+
+        [Theory]
+        [InlineData(302, 681)]
+        [InlineData(304, 577)]
+        public async Task CommittedData_CyclingRoadsGatehouses_HaveNoWayToTheGroundBelow(int x, int y)
+        {
+            GraphSearch search = Search(withMapsWithoutNodes: true);
+
+            Assert.Null(await search.FindNodePath(Route206, x, y, Route206, 310, 608, new Capability(), 0));
+            Assert.Null(await search.FindNodePath(Route206, 310, 608, Route206, x, y, new Capability(), 0));
+        }
+
+        private static GraphSearch Search(bool withMapsWithoutNodes)
+        {
+            var maps = new MapService(Committed);
+            return new GraphSearch(maps, new GraphService(Committed, withMapsWithoutNodes), new TileSearch(maps));
         }
 
         private static Node NodeAt(GraphService graph, int map, int x, int y) =>
