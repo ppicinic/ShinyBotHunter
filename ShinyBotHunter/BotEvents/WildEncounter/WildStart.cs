@@ -509,7 +509,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 return null;
             }
             Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
-            return await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, new Capability(), (byte)facing) is null
+            return !bot.Profile.Graph!.HasNodes(botMap)
+                || await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, new Capability(), (byte)facing) is null
                 ? $"{generated.Name}: no path without an HM from where the bot stands to the anchor ({x}, {y}). Standing on the anchor, the hunt can start."
                 : null;
         }

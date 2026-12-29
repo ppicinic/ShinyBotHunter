@@ -333,6 +333,13 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task FishingSpot_BotOnAMapWithNoNodes_Refused()
+        {
+            Assert.Equal("Route 32 - Old Rod: no path without an HM from where the bot stands to the anchor (467, 392). Standing on the anchor, the hunt can start.",
+                await WildStart.FishingSpotRefusalAsync(HgssBotAt(357, 10, 10, Direction.Down), Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+        }
+
+        [Fact]
         public async Task FishingSpot_OnTheAnchor_NeedsNoPath()
         {
             Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
