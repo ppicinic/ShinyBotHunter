@@ -172,6 +172,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((EncounterType.Headbutt, 0, 0), WildStart.LocationValues(headbutt, new MilestoneAnchor(new Anchor(34, 1, 2, 3, 0), Direction.Up)));
         }
 
+        [Theory]
+        [InlineData("36-oldrod", EncounterType.FishOldRod)]
+        [InlineData("36-goodrod", EncounterType.FishGoodRod)]
+        [InlineData("36-superrod", EncounterType.FishSuperRod)]
+        [InlineData("12-oldrod", EncounterType.FishOldRod)]
+        public void LocationValues_Rod_IsItsFishingType(string id, EncounterType type)
+        {
+            Assert.Equal((type, 0, 0), WildStart.LocationValues(SoulSilver.Single(m => m.Id == id), null));
+        }
+
         [Fact]
         public void LocationValues_NoSpot_Refused()
         {

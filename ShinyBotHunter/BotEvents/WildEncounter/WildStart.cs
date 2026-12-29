@@ -479,6 +479,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 return (EncounterType.Headbutt, 0, 0);
             }
+            if (generated is not null && Milestone.IsRod(generated.Modality))
+            {
+                return (FishingTypes.Single(type => EncounterParams.RodOf(type) == generated.Modality), 0, 0);
+            }
             Anchor anchor = MilestoneAnchor.For(set, null, generated)?.Anchor
                 ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
             return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
