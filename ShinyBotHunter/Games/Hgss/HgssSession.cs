@@ -1,5 +1,6 @@
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games.Hgss
@@ -76,6 +77,14 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<int?> ReadItemsPocketCountAsync(IMemoryClient memory, ushort item, CancellationToken ct)
             => (await TryReadBlockAsync(memory, 4 * Table.ItemsPocketSlots, ct, Table.SaveDataOffset, Table.ItemsPocketOffset))
                 ?.Chunk(4).Where(slot => BitConverter.ToUInt16(slot, 0) == item).Sum(slot => BitConverter.ToUInt16(slot, 2));
+
+        internal static async Task<Modality[]?> ReadRodsInBagAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ushort[]? items = (await TryReadBlockAsync(memory, 4 * Table.KeyItemsPocketSlots, ct, Table.SaveDataOffset, Table.KeyItemsPocketOffset))
+                ?.Chunk(4).Select(slot => BitConverter.ToUInt16(slot, 0)).ToArray();
+            return items is null ? null
+                : new[] { Modality.OldRod, Modality.GoodRod, Modality.SuperRod }.Where(rod => items.Contains(HgssFishingEncounterEvent.ItemOf(rod))).ToArray();
+        }
 
         internal static async Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
             => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (Table.RadioTowerFlag >> 3)) is { } flags
