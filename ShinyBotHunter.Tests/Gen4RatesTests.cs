@@ -1,10 +1,10 @@
 using PKHeX.Core;
-using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
-    public class HgssRatesTests
+    public class Gen4RatesTests
     {
         private const int Wooper = 194, Ekans = 23, Bellsprout = 69, Mareep = 179, Zubat = 41, Hoppip = 187, Rattata = 19;
         private const int Weedle = 13, Ledyba = 165, Kakuna = 14, Pidgey = 16, Magnemite = 81, Azurill = 298;
@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route32Night_Plain()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, null, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, null, 0, 20, false);
 
             AssertShares(Route32NightPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -70,7 +70,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route32Night_RepelLevel6()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, 6, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, 6, 0, 20, false);
 
             AssertShares(Route32NightRepel6, shares);
             Assert.Equal(0.65, survive, 6);
@@ -79,7 +79,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route32Day_Plain()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Day, null, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Day, null, 0, 20, false);
 
             AssertShares(Route32DayPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -88,7 +88,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route32Day_RepelLevel6()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Day, 6, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Day, 6, 0, 20, false);
 
             AssertShares(new()
             {
@@ -100,7 +100,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route30Morning_Plain()
         {
-            var (shares, survive) = HgssRates.Compute(Route30, SlotCondition.Morning, null, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route30, SlotCondition.Morning, null, 0, 20, false);
 
             AssertShares(new() { [Weedle] = 0.50, [Ledyba] = 0.30, [Kakuna] = 0.10, [Pidgey] = 0.10 }, shares);
             Assert.Equal(1, survive, 6);
@@ -109,7 +109,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Route30Morning_RepelLevel4()
         {
-            var (shares, survive) = HgssRates.Compute(Route30, SlotCondition.Morning, 4, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route30, SlotCondition.Morning, 4, 0, 20, false);
 
             AssertShares(new() { [Weedle] = 0.5, [Kakuna] = 0.25, [Pidgey] = 0.25, [Ledyba] = 0 }, shares);
             Assert.Equal(0.40, survive, 6);
@@ -118,7 +118,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Repel_EqualLevelIsNotCancelled()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, 4, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, 4, 0, 20, false);
 
             AssertShares(Route32NightPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -127,7 +127,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Repel_AboveEveryLevel_SurviveZeroAndSharesZero()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, 50, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, 50, 0, 20, false);
 
             Assert.Equal(0, survive);
             AssertShares(new() { [Wooper] = 0, [Ekans] = 0, [Bellsprout] = 0, [Mareep] = 0, [Zubat] = 0 }, shares);
@@ -147,7 +147,7 @@ namespace ShinyBotHunter.Tests
                    new(4, Goldeen, 10, 10, 5, SlotCondition.None)];
             var milestone = new Milestone([32], modality, false, slots, []);
 
-            var (shares, survive) = HgssRates.Compute(milestone, SlotCondition.Day, 100, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(milestone, SlotCondition.Day, 100, 0, 20, false);
 
             Assert.Equal(1, survive, 6);
             AssertShares(modality == Modality.RockSmash
@@ -160,7 +160,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Repel_LevelRange_CancelsTheFractionBelow()
         {
-            var (shares, survive) = HgssRates.Compute(Surf10To19, SlotCondition.Day, 15, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Surf10To19, SlotCondition.Day, 15, 0, 20, false);
 
             Assert.Equal(0.5, survive, 6);
             AssertShares(new() { [Tentacool] = 1 }, shares);
@@ -171,7 +171,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(Ability.Intimidate)]
         public void KeenEyeOrIntimidate_HalvesSlotsFiveBelowTheLead(Ability ability)
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, null, (byte)ability, 9, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, null, (byte)ability, 9, false);
 
             Assert.Equal(0.825, survive, 6);
             AssertShares(new()
@@ -184,7 +184,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void KeenEye_LeadLevel8_NoEffect()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, null, (byte)Ability.KeenEye, 8, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, null, (byte)Ability.KeenEye, 8, false);
 
             AssertShares(Route32NightPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -193,7 +193,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void KeenEye_WithRepel()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, 6, (byte)Ability.KeenEye, 11, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, 6, (byte)Ability.KeenEye, 11, false);
 
             Assert.Equal(0.325, survive, 6);
             AssertShares(Route32NightRepel6, shares);
@@ -205,7 +205,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(Ability.ArenaTrap)]
         public void RateOnlyAbilities_DoNotChangeShares(Ability ability)
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, null, (byte)ability, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, null, (byte)ability, 20, false);
 
             AssertShares(Route32NightPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -214,7 +214,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Static_PullsHalfTheRollsToElectricSlots()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Night, null, (byte)Ability.Static, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Night, null, (byte)Ability.Static, 20, false);
 
             Assert.Equal(1, survive, 6);
             AssertShares(new()
@@ -229,7 +229,7 @@ namespace ShinyBotHunter.Tests
             int[] species = [Wooper, Ekans, Wooper, Ekans, Bellsprout, Bellsprout, Mareep, Mareep, Wooper, Magnemite, Wooper, Magnemite];
             var milestone = LandMilestone(Land(SlotCondition.Night, species, Route32Levels));
 
-            var (shares, _) = HgssRates.Compute(milestone, SlotCondition.Night, null, (byte)Ability.MagnetPull, 20, false);
+            var (shares, _) = Gen4Rates.Compute(milestone, SlotCondition.Night, null, (byte)Ability.MagnetPull, 20, false);
 
             Assert.Equal(0.525, shares[Magnemite], 6);
             Assert.Equal(0.175, shares[Wooper], 6);
@@ -243,9 +243,9 @@ namespace ShinyBotHunter.Tests
             var (milestone, condition, ability) = everySlot
                 ? (LandMilestone(Land(SlotCondition.Day, Enumerable.Repeat(Magnemite, 12).ToArray(), Route32Levels)), SlotCondition.Day, Ability.MagnetPull)
                 : (Route30, SlotCondition.Morning, Ability.Static);
-            var plain = HgssRates.Compute(milestone, condition, null, 0, 20, false);
+            var plain = Gen4Rates.Compute(milestone, condition, null, 0, 20, false);
 
-            var (shares, survive) = HgssRates.Compute(milestone, condition, null, (byte)ability, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(milestone, condition, null, (byte)ability, 20, false);
 
             AssertShares(new(plain.Shares), shares);
             Assert.Equal(plain.Survive, survive, 6);
@@ -257,7 +257,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(Ability.Pressure)]
         public void HustleFamily_LandMovesToTheSpeciesHighestSlot(Ability ability)
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Day, 6, (byte)ability, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Day, 6, (byte)ability, 20, false);
 
             Assert.Equal(0.675, survive, 6);
             AssertShares(new()
@@ -269,7 +269,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void HustleFamily_NoRepel_SharesUnchanged()
         {
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Day, null, (byte)Ability.Hustle, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Day, null, (byte)Ability.Hustle, 20, false);
 
             AssertShares(Route32DayPlain, shares);
             Assert.Equal(1, survive, 6);
@@ -278,7 +278,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void HustleFamily_RangeTakesTheTopHalfTheTime()
         {
-            var (_, survive) = HgssRates.Compute(Surf10To19, SlotCondition.Day, 15, (byte)Ability.Hustle, 20, false);
+            var (_, survive) = Gen4Rates.Compute(Surf10To19, SlotCondition.Day, 15, (byte)Ability.Hustle, 20, false);
 
             Assert.Equal(0.75, survive, 6);
         }
@@ -289,9 +289,9 @@ namespace ShinyBotHunter.Tests
         [InlineData(Ability.Hustle, 20, 6)]
         public void EggLead_TurnsAbilitiesOff(Ability ability, int leadLevel, int? repelLevel)
         {
-            var off = HgssRates.Compute(Route32, SlotCondition.Day, repelLevel, 0, leadLevel, false);
+            var off = Gen4Rates.Compute(Route32, SlotCondition.Day, repelLevel, 0, leadLevel, false);
 
-            var (shares, survive) = HgssRates.Compute(Route32, SlotCondition.Day, repelLevel, (byte)ability, leadLevel, true);
+            var (shares, survive) = Gen4Rates.Compute(Route32, SlotCondition.Day, repelLevel, (byte)ability, leadLevel, true);
 
             AssertShares(new(off.Shares), shares);
             Assert.Equal(off.Survive, survive, 6);
@@ -303,7 +303,7 @@ namespace ShinyBotHunter.Tests
             Slot[] sounds = new[] { 2, 3, 4, 5 }.Select(i => new Slot(i, Azurill, 6, 6, LandWeights[i], SlotCondition.HoennSound)).ToArray();
             var milestone = Route32 with { Slots = [.. Route32.Slots, .. sounds] };
 
-            var (shares, survive) = HgssRates.Compute(milestone, SlotCondition.Night, null, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(milestone, SlotCondition.Night, null, 0, 20, false);
 
             Assert.False(shares.ContainsKey(Azurill));
             AssertShares(Route32NightPlain, shares);
@@ -318,8 +318,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void NightFishing_ReplacesItsIndexAtNight()
         {
-            var (night, _) = HgssRates.Compute(GoodRod, SlotCondition.Night, null, 0, 20, false);
-            var (day, _) = HgssRates.Compute(GoodRod, SlotCondition.Day, null, 0, 20, false);
+            var (night, _) = Gen4Rates.Compute(GoodRod, SlotCondition.Night, null, 0, 20, false);
+            var (day, _) = Gen4Rates.Compute(GoodRod, SlotCondition.Day, null, 0, 20, false);
 
             AssertShares(new() { [Magikarp] = 0.45, [Poliwag] = 0.45, [Goldeen] = 0.10 }, night);
             AssertShares(new() { [Magikarp] = 0.45, [Poliwag] = 0.45, [Tentacool] = 0.10 }, day);
@@ -335,7 +335,7 @@ namespace ShinyBotHunter.Tests
                 .Select((s, i) => new Slot(i, s, 10, 14, weights[i], SlotCondition.RareTree)).ToArray();
             var milestone = new Milestone([32], Modality.Headbutt, false, [.. common, .. rare], []);
 
-            var (shares, survive) = HgssRates.Compute(milestone, SlotCondition.RareTree, 20, 0, 20, false);
+            var (shares, survive) = Gen4Rates.Compute(milestone, SlotCondition.RareTree, 20, 0, 20, false);
 
             Assert.Equal(1, survive, 6);
             AssertShares(new() { [Pineco] = 0.65, [Heracross] = 0.25, [Aipom] = 0.10 }, shares);

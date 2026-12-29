@@ -2,7 +2,7 @@ using MongoDB.Bson.Serialization;
 using PKHeX.Core;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games.Hgss;
+using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence.MongoDb;
 using ShinyBotHunter.Pokedex;
@@ -244,7 +244,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(phase.Pokemon, counted);
             Assert.False(MilestoneRows.IsPhaseComplete(phase, counted, [Caught("Rattata", Rattata, File)], Metadata()));
-            Assert.DoesNotContain(Whismur, MilestoneRows.Shares(route32, HgssRates.Compute, Seen(12))!.Value.Species.Keys);
+            Assert.DoesNotContain(Whismur, MilestoneRows.Shares(route32, Gen4Rates.Compute, Seen(12))!.Value.Species.Keys);
             Assert.Empty(PhaseInfoService.Times([route32], Whismur));
             Assert.False(PhaseInfoService.HiddenNow(null, version, [], SlotCondition.Day));
         }
@@ -308,7 +308,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_SoulSilverRoute32NightRepel6()
         {
-            var shares = MilestoneRows.Shares(Route32SoulSilver, HgssRates.Compute, Seen(21, repelLevel: 6))!.Value;
+            var shares = MilestoneRows.Shares(Route32SoulSilver, Gen4Rates.Compute, Seen(21, repelLevel: 6))!.Value;
 
             Assert.Equal(0.65, shares.Survive, 6);
             Assert.Equal(35.0 / 65, shares.Species[Wooper].Share, 6);
@@ -323,7 +323,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_HeartGoldRoute30Morning_NightSpeciesSayNightOnly()
         {
-            var shares = MilestoneRows.Shares(Route30(RomVersion.HeartGold), HgssRates.Compute, Seen(6))!.Value;
+            var shares = MilestoneRows.Shares(Route30(RomVersion.HeartGold), Gen4Rates.Compute, Seen(6))!.Value;
 
             Assert.Equal(0.5, shares.Species[Caterpie].Share, 6);
             Assert.Equal(0.4, shares.Species[Pidgey].Share, 6);
@@ -335,9 +335,9 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_NotLive_LastSeenHourNoRepelNoLead()
         {
-            var shares = MilestoneRows.Shares(Route32SoulSilver, HgssRates.Compute, Seen(21, repelLevel: 6, lead: Ability.KeenEye, live: false))!.Value;
+            var shares = MilestoneRows.Shares(Route32SoulSilver, Gen4Rates.Compute, Seen(21, repelLevel: 6, lead: Ability.KeenEye, live: false))!.Value;
 
-            var (expected, survive) = HgssRates.Compute(Route32SoulSilver, SlotCondition.Night, null, 0, 1, false);
+            var (expected, survive) = Gen4Rates.Compute(Route32SoulSilver, SlotCondition.Night, null, 0, 1, false);
             Assert.Equal(survive, shares.Survive, 6);
             Assert.All(expected, e => Assert.Equal(e.Value, shares.Species[e.Key].Share, 6));
             Assert.Null(shares.Species[Ekans].Reason);
@@ -346,7 +346,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_NeverSeen_TimedSlots_Null()
         {
-            Assert.Null(MilestoneRows.Shares(Route32SoulSilver, HgssRates.Compute, null));
+            Assert.Null(MilestoneRows.Shares(Route32SoulSilver, Gen4Rates.Compute, null));
         }
 
         // A static location's one row is always the whole table, so its card shows no share.
@@ -355,8 +355,8 @@ namespace ShinyBotHunter.Tests
         {
             var slugma = Hgss[RomVersion.SoulSilver].Single(m => m.Id == "158-static-218");
 
-            Assert.Null(MilestoneRows.Shares(slugma, HgssRates.Compute, null));
-            Assert.Null(MilestoneRows.Shares(slugma, HgssRates.Compute, Seen(21)));
+            Assert.Null(MilestoneRows.Shares(slugma, Gen4Rates.Compute, null));
+            Assert.Null(MilestoneRows.Shares(slugma, Gen4Rates.Compute, Seen(21)));
         }
 
         private const int Wurmple = 265, Zigzagoon = 263, Poochyena = 261;
@@ -419,7 +419,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_Headbutt_Null()
         {
-            Assert.Null(MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "74-headbutt"), HgssRates.Compute, Seen(12)));
+            Assert.Null(MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "74-headbutt"), Gen4Rates.Compute, Seen(12)));
         }
 
         private const int Spearow = 21, Exeggcute = 102, Aipom = 190, Pineco = 204, Heracross = 214;
@@ -433,7 +433,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_AzaleaTownCommonTree()
         {
-            var shares = MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt"))!.Value;
+            var shares = MilestoneRows.Shares(AzaleaTown, Gen4Rates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt"))!.Value;
 
             Assert.Equal(0.5, shares.Species[Spearow].Share, 6);
             Assert.Equal(0.3, shares.Species[Heracross].Share, 6);
@@ -445,7 +445,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_AzaleaTownRareTree_HeracrossZero()
         {
-            var shares = MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(SlotCondition.RareTree, "74-headbutt"))!.Value;
+            var shares = MilestoneRows.Shares(AzaleaTown, Gen4Rates.Compute, TreeSeen(SlotCondition.RareTree, "74-headbutt"))!.Value;
 
             Assert.Equal(0.8, shares.Species[Spearow].Share, 6);
             Assert.Equal(0.2, shares.Species[Aipom].Share, 6);
@@ -456,8 +456,8 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_VioletCityCommonTree_KeenEyeLeadLive()
         {
-            var live = MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: true, Ability.KeenEye, 10))!.Value;
-            var notLive = MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: false, Ability.KeenEye, 10))!.Value;
+            var live = MilestoneRows.Shares(VioletCity, Gen4Rates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: true, Ability.KeenEye, 10))!.Value;
+            var notLive = MilestoneRows.Shares(VioletCity, Gen4Rates.Compute, TreeSeen(SlotCondition.CommonTree, "73-headbutt", live: false, Ability.KeenEye, 10))!.Value;
 
             Assert.Equal(25.0 / 75, live.Species[Hoothoot].Share, 6);
             Assert.Equal(30.0 / 75, live.Species[Pineco].Share, 6);
@@ -471,15 +471,15 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_Headbutt_NoKind_Null()
         {
-            Assert.Null(MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, null));
-            Assert.Null(MilestoneRows.Shares(AzaleaTown, HgssRates.Compute, TreeSeen(null, null, live: true)));
+            Assert.Null(MilestoneRows.Shares(AzaleaTown, Gen4Rates.Compute, null));
+            Assert.Null(MilestoneRows.Shares(AzaleaTown, Gen4Rates.Compute, TreeSeen(null, null, live: true)));
         }
 
         // The kind is of the location hunted, so another headbutt milestone on the file has none known.
         [Fact]
         public void Shares_KindSeenAtAzaleaTown_VioletCityNull()
         {
-            Assert.Null(MilestoneRows.Shares(VioletCity, HgssRates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt", live: true)));
+            Assert.Null(MilestoneRows.Shares(VioletCity, Gen4Rates.Compute, TreeSeen(SlotCondition.CommonTree, "74-headbutt", live: true)));
         }
 
         private const int Staryu = 120, Corsola = 222;
@@ -489,7 +489,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_SuperRodNight_ReplacedSpeciesSaysMorningAndDayOnly()
         {
-            var shares = MilestoneRows.Shares(SuperRod38HeartGold, HgssRates.Compute, Seen(21))!.Value;
+            var shares = MilestoneRows.Shares(SuperRod38HeartGold, Gen4Rates.Compute, Seen(21))!.Value;
 
             Assert.Equal((0.0, "morning and day only"), shares.Species[Corsola]);
             Assert.Equal((0.3, (string?)null), (Math.Round(shares.Species[Staryu].Share, 6), shares.Species[Staryu].Reason));
@@ -498,7 +498,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_RodWithRepel_NeverBlockedByRepel()
         {
-            var shares = MilestoneRows.Shares(SuperRod38HeartGold, HgssRates.Compute, Seen(21, repelLevel: 50))!.Value;
+            var shares = MilestoneRows.Shares(SuperRod38HeartGold, Gen4Rates.Compute, Seen(21, repelLevel: 50))!.Value;
 
             Assert.Equal((0.0, "morning and day only"), shares.Species[Corsola]);
             Assert.Equal(1, shares.Survive, 6);
@@ -507,7 +507,7 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void Shares_FormRowsShareTheSpecies()
         {
-            var shares = MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "315-land"), HgssRates.Compute, Seen(12))!.Value;
+            var shares = MilestoneRows.Shares(Hgss[RomVersion.SoulSilver].Single(m => m.Id == "315-land"), Gen4Rates.Compute, Seen(12))!.Value;
 
             Assert.Equal([Unown], shares.Species.Keys);
             Assert.Equal((1.0, (string?)null), shares.Species[Unown]);
@@ -533,7 +533,7 @@ namespace ShinyBotHunter.Tests
         {
             var metadata = Metadata(Zubat, Wooper);
             var route32 = Hgss[RomVersion.HeartGold].Single(m => m.Id == "36-land");
-            double share = MilestoneRows.Shares(route32, HgssRates.Compute, Seen(21))!.Value.Species[species].Share;
+            double share = MilestoneRows.Shares(route32, Gen4Rates.Compute, Seen(21))!.Value.Species[species].Share;
 
             var shown = GenderRows(metadata, species).Select(r => share * MilestoneRows.GenderFraction(r, metadata)).ToList();
 

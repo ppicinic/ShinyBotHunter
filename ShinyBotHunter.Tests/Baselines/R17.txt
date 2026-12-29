@@ -58,6 +58,7 @@ Gen3PokemonParserTests.cs 23
 Gen3SaveFile.cs 11
 Gen3SaveFileTests.cs 18
 Gen4PokemonParserTests.cs 19
+Gen4Rates.cs 12
 Goal.cs 3
 GoalPresets.cs 3
 GoalPresetsTests.cs 3
@@ -88,7 +89,6 @@ HgssPokemonCenter.cs 5
 HgssPrimoEggEvent.cs 23
 HgssPrimoEggEventTests.cs 17
 HgssProfile.cs 3
-HgssRates.cs 12
 HgssSegmentWalk.cs 8
 HgssStaticEncounterEvent.cs 30
 HgssStaticEncounterEventTests.cs 41
