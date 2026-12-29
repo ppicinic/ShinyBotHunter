@@ -20,7 +20,7 @@ import { hex8, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static
 export const START: Tile = { map: 342, x: 147, y: 844 }
 const SAVE = 'dppt.d-route201'
 const SAVE_SHA = 'e15452a03e7d5fe501f34c6c11970c00d391209b9af816c9d8203af17e7aa906'
-const MILESTONE = 'QA DP Wild'
+export const MILESTONE = 'QA DP Wild'
 const SPECIES: Record<string, number> = { Starly: 396, Bidoof: 399 }
 const BATTLES = 10
 
@@ -121,7 +121,7 @@ function toggleCheat(what: 'arm' | 'disarm'): void {
   expect(hotkey.sent, `EmuHawk was not the foreground window when the hotkey was sent to ${what} the cheat; the foreground was ${hotkey.foreground}`).toBe(true)
 }
 
-type Scene = { handle: string; frame: Frame; admin: Page; card: Locator; pages: Record<string, Page>; staged: Buffer }
+export type Scene = { handle: string; frame: Frame; admin: Page; card: Locator; pages: Record<string, Page>; staged: Buffer }
 type Options = {
   cheat?: boolean
   clock?: string
@@ -292,7 +292,7 @@ async function until(done: (b: Battle) => boolean, ms: number, what: string): Pr
 type Press = { name: string; macro: string; on: (b: Battle) => boolean; confirmed: (b: Battle) => boolean; resend?: boolean }
 
 async function press({ name, macro, on, confirmed, resend = false }: Press): Promise<void> {
-  expect((await dashboardState())?.eventState, `${name}: the bot is not parked`).toBe('Waiting')
+  expect(['Waiting', 'None'], `${name}: the bot is neither parked nor idle`).toContain((await dashboardState())?.eventState)
   step(`${name}: ${macro} on ${JSON.stringify(await until(on, 10_000, `${name}: the read it is sent on`))}`)
   await runMacro(macro)
   if (resend) {
@@ -332,7 +332,7 @@ async function catchIt(): Promise<void> {
   await untilFieldFree('the free field after the catch')
 }
 
-async function readSlot(i: number): Promise<Buffer> {
+export async function readSlot(i: number): Promise<Buffer> {
   const addr = (await readU32(ANCHOR)) + PARTY + i * MON_SIZE
   let raw: Buffer = Buffer.alloc(MON_SIZE)
   await expect.poll(async () => decodeMon((raw = await readMemory(addr, MON_SIZE))).checksumValid, { message: `party slot ${i + 1} passes its checksum`, timeout: 10_000, intervals: [100] })

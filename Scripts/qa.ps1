@@ -106,6 +106,10 @@ $Scenarios = [ordered]@{
     'dp-walk'                                    = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
     'dp-walk:gate'                               = @{ env = @{ QA_DPPT_VARIANT = 'gate' }; note = 'needs dppt/d-route201.SaveRAM' }
     'dp-wild-milestone'                          = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-wild-rates'                              = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:repel'                        = @{ env = @{ QA_DPPT_VARIANT = 'repel' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:ability'                      = @{ env = @{ QA_DPPT_VARIANT = 'ability' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:p'                            = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-route201.SaveRAM' }
 }
 
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
@@ -128,7 +132,7 @@ $Areas = [ordered]@{
     'pickup'      = @{ paths = 'ShinyBotHunter/Games/*/*Pickup*.cs', 'ShinyBotHunter/Configs/Events/Pickup.json', 'ShinyBotHunter/Dashboard/PickupTally.cs'; specs = 'hgss-pickup*', 'rs-pickup*', 'hgss-plan-pickup-switch' }
     'jirachi'     = @{ paths = 'ShinyBotHunter/Games/Rs/WishmakerJirachi*.cs', 'ShinyBotHunter/Configs/Events/WishmakerJirachi.json', 'ShinyBotHunter/Emulators/Dolphin/**'; specs = 'rs-jirachi-*' }
     'plan'        = @{ paths = 'ShinyBotHunter/BotEvents/Plans/**', 'ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs'; specs = 'hgss-plan-*' }
-    'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs', 'ShinyBotHunter/Games/Gen4Rates.cs'; specs = '*-milestone-*', '*-rates-*', 'dp-wild-milestone' }
+    'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs', 'ShinyBotHunter/Games/Gen4Rates.cs'; specs = '*-milestone-*', '*-rates-*', 'dp-wild-milestone', 'dp-wild-rates' }
     'resync'      = @{ paths = 'ShinyBotHunter/Milestones/CaughtResync.cs', 'ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs', 'ShinyBotHunter/Games/PokemonStateReader.cs', 'PokemonDashboard/src/renderer/src/components/admin/ResyncTab.tsx'; specs = 'caught-resync' }
     'dashboard'   = @{ paths = 'PokemonDashboard/src/**', 'ShinyBotHunter/Dashboard/**'; specs = 'dashboard-*' }
 }
