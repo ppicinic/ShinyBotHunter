@@ -46,13 +46,14 @@ Usable alone: started on a grass or cave tile, target Any Shiny, hunting where t
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| FR-1 | The DP profile declares `HasWildEncounters`; the Pt profile does not. The parts the profile's constructor requires: the existing `DpptStateReader`; a DP overworld reader (FR-2); a DP battle event (FR-5); `saveGame` as FR-8a; `rateInputs` returning no weekday, hour or Repel count; `closeRepelMessage` returning "not shown, no stop". `IsRepelMessage`, `IsTrainerChallenge` and `SeekLockHandOff` stay unset. | Profile test: DP lists Wild Encounter, Pt does not; HGSS and RS lists unchanged. |
+| FR-1 | The DP profile declares `HasWildEncounters`; the Pt profile does not. The parts the profile's constructor requires: the existing `DpptStateReader`; a DP overworld reader (FR-2); a DP battle event (FR-5); `saveGame` as FR-8a; `rateInputs` returning no weekday, hour or Repel count; `closeRepelMessage` returning "not shown, no stop". `IsRepelMessage`, `IsTrainerChallenge` and `SeekLockHandOff` stay unset. Added 2026-12-28, found while planning #1447: `isPickupMember` answers nobody (the card's action list needs an answer), and training is refused. | Profile test: DP lists Wild Encounter, Pt does not; HGSS and RS lists unchanged. |
 | FR-2 | Overworld reader: map and tile from the location block (`[0x02106FAC] + 0xE44C`: i32 map, warp, x, z; the same location as `[FS + 0x1C]`, read through the member the state reader already uses), facing from the player's map object (`[[FS + 0x38] + 0x2C] + 0x28`: 0 up, 1 down, 2 left, 3 right). New members on `DpptPointerService` in the table's comment format. | Unit tests on `FakeMemoryClient` with the research doc's bytes. |
 | FR-3 | Spin: the shared event with four DP registry macros, `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, each HGSS's text (a 3-frame tap, then 5 frames). After a battle the tile must be the start tile, or the bot stops. | Unit test: the four cached macros. QA: turns in order, tile unchanged. |
 | FR-4 | Run: the shared event with a DP `RunHold` macro (`H.B.1`), joined to the first move with `:` and never released inside the macro string (ApiHawk applies a release when it parses the string). The watched addresses are the two position statics the starter hunt uses. | Unit test: the Run macro string. QA: the player runs (8 frames a tile). |
 | FR-5 | The battle event, from the field leaving free to `BattleComplete` or Waiting. It sends nothing until the battle menu reads (battle application, state 9, command 5, menu 1): the opening needs no press, also when the Pokémon is shiny (116 frames longer). At the menu it reads the wild Pokémon from the battle's setup block (`[[APP + 0x18] + 8] + 8`, 236 bytes) with the Gen 4 parser, read again until its checksum passes or 2 s pass, then logs it and asks the target through the method HGSS and RS call. Read at the menu, not earlier (owner, 2026-12-28). | Unit tests with scripted snapshots. QA: one encounter row per battle. |
 | FR-6 | Fleeing: one touch on RUN (`S.128.170.3`), 20 frames after the menu was first read. The menu takes a touch from frame 18 on and a 1-frame touch is unreliable (single-frame sweep, 4 battles of 4). The touch is confirmed by the menu byte leaving 1. If it still reads 1 after 1 s the touch was dropped and is sent once more; a second failure stops the bot. The battle is over when the field is free (348 frames after the touch). | Unit tests: taken, dropped then taken, dropped twice. QA log names the byte each touch answered. |
 | FR-7 | Anything else stops the bot with what it read, and presses nothing: a battle whose setup flags are not 0 or whose wild party is not one Pokémon; a menu that comes back after the Run touch was taken (a failed escape); a field that is locked with no battle. The last is the shared loop's existing stop ("Something other than a wild battle started.", after 15 s). | Unit tests per stop. |
+| FR-7a | On Diamond and Pearl a hunt that parks outside a battle sends one Discord message that names the copy, what was seen and what to do (owner, 2026-12-28: "Send a message"). That is the four stops of the seek (moved while turning, off the run line, the field not ready, something other than a wild battle) and, in phase 2, the navigator's own. HGSS and RS send what they send today. | Unit tests: one message per stop; HGSS and RS unchanged. |
 | FR-8 | A target parks at the battle menu with the Discord alert and no input, as on HGSS. Resume records the catch (party and boxes) and saves through `saveGame`; a save that is not confirmed stays parked and can be resumed again. | Unit test on the seam. QA `dp-wild-shiny` with a cheat-made shiny. |
 | FR-8a | `saveGame` is the starter hunt's save step: X, the cursor to SAVE one checked press at a time (SAVE is found in the menu's item list; fifth of seven in mid-game), the shipped `SaveGame` macro, the free field, then the general block's (save, block) counters risen in the file. **Both saves must pass**: the ordinary one (about 10.8 s) and "Saving a lot of data" (about 19.1 s, after any box change, so after a catch with a full party). The wait for the free field after the macro gets a stale time of 30 s, since the big save holds one state for about 13.6 s and today's 10 s would fail it while the game is still writing. The starter hunt's own waits do not change. | Unit tests with scripted snapshots for both lengths. QA `dp-save-ordinary` (after a catch into the party) and `dp-save-big` (after a catch with a full party, or a PC deposit), each proving the counters in the file. |
 
@@ -78,7 +79,7 @@ Built on the HGSS pathfinding, with a generated graph and its weights (owner, 20
 | FR-17 | `--generatemilestonesdp <pokediamondDir> <outputDir>` writes `Data/DP/milestones.json.gz` for Diamond and for Pearl from the two sets of encounter files: land slots (12, with the two day and two night replacements as `Day` and `Night` conditions), surf, Old Rod, Good Rod and Super Rod. Swarm, Poké Radar and GBA-slot species are not written. Location names are the header's area name plus the floor or part, as on HGSS ("Mt. Coronet South 1F"); the area name alone would name 13 maps alike. | Generator tests: Route 201 is Starly and Bidoof at levels 2 to 3; the file count per kind matches the research doc (142 land, 53 surf, 53 rods). |
 | FR-18 | Each land location gets an anchor by the HGSS rules: a left-right run before an up-down one, the longest stretch, nearest a Pokémon Center, Spin when no run fits, and a route there and back by the graph. Trainer sight is not excluded (non-goal). `LandTileKind` gives grass or cave floor for the location. | Generator test on Route 201 and one cave. |
 | FR-19 | The DP profile loads these milestones and the three starters' static file, so the Milestone target and the walk to the anchor work on DP. | QA `dp-wild-milestone`: start away from the anchor, walk, hunt. |
-| FR-20 | Modes on a Diamond or Pearl milestone, and only there: **LivingDex (male sprites)** is the existing Living Dex preset under that name. **LivingDex (female sprites)** is a new preset, Living Dex with Female in place of Male: every species' any-form row at its Living Dex amount, and for a species with two looks its Female row at the amount the Male row has under Living Dex, Male at 0. **Version Exclusive** is the existing preset. Female Forms is not offered on DP. HGSS and RS keep their lists. | Unit tests per mode on Diamond and on Pearl; dashboard test on the list per game. |
+| FR-20 | Modes on a Diamond or Pearl milestone, and only there: **LivingDex (male sprites)** is the existing Living Dex preset under that name. **LivingDex (female sprites)** is a new preset, Living Dex with Female in place of Male: every species' any-form row at its Living Dex amount, and for a species with two looks its Female row at the amount the same rule gives a female (Combee 2, for herself and Vespiquen), Male at 0. In both modes an evolution only one gender reaches is required, also when that is not the mode's gender: the any-form row counts a catch only where its gender can go, so two male Combee are 1 of 2 and three female Kirlia 2 of 3. **Version Exclusive** is the existing preset. Female Forms is not offered on DP. HGSS and RS keep their lists. | Unit tests per mode on Diamond and on Pearl; dashboard test on the list per game. |
 | FR-21 | No mode adds a gender row to a one-look species (ruling of 2026-12-24, kept 2026-12-28). The `+ ♀` and `+ ♂` buttons work on a DP milestone: the row saves, counts a caught Pokémon of that gender, and shows its encounter counts. | Unit test on the count with a DP milestone; QA in the editor. |
 | FR-22 | Version Exclusive on DP comes out of the generated slots: 9 species for Diamond and 10 for Pearl by land, time of day and water. | Unit test on the two lists. |
 
@@ -95,19 +96,21 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | A1 #1444 | Addresses, overworld reader, macros | FR-2, macros of FR-3, FR-4, FR-6 | |
 | A2 #1445 | The battle event | FR-5, FR-6, FR-7, FR-8 (parking) | A1 |
 | A3 #1446 | Both saves | FR-8a, FR-8 (save) | |
-| A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3 |
+| A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3, A6 |
+| A5 #1468 | The card greys what Diamond and Pearl cannot do | FR-1 | A4 |
+| A6 #1469 | Discord on the seek's stops | FR-7a | |
 | B1 #1448 | The hold in the macro writer | FR-14 (shared) | |
 | B2 #1449 | The map generator | FR-9, FR-10, FR-11, FR-13 | |
 | B3 #1450 | The graph and its weights | FR-12 | B2 |
-| B4 #1451 | The navigator | FR-14, FR-15 | A2, B1 |
+| B4 #1451 | The navigator | FR-14, FR-15, FR-7a | A2, B1 |
 | B5 #1452 | The walk switched on, planning time | FR-14 (profile), FR-16 | A4, B3, B4 |
 | C1 #1453 | The milestone generator | FR-17, FR-22 | B2 |
 | C2 #1454 | Anchors, milestones switched on | FR-18, FR-19 | B5, C1 |
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
-| Q1 #1456 | QA scenarios: the hunt and the saves | | A4 |
+| Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
 | Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
 
-Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA saves are copies of the spike's: Route 201 with a level 6 Piplup and 15 Poké Balls, and the one it left with a Starly in box 1. The guide gets a Diamond and Pearl section on the Wild Encounter page and the milestone editor page in the same PRs.
+Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA saves are copies of the spike's: Route 201 with a level 6 Piplup and 15 Poké Balls, and the one it left with a Starly in box 1. The guide gets a Wild Encounter page for Diamond and Pearl, as Ruby and Sapphire have, and the milestone editor page is brought up to date, in the same PRs.
 
 ## What is added, and why
 
@@ -115,7 +118,7 @@ Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wi
 - **Data:** `Data/DP/maps.bin`, `graph.bin`, the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
 - **Macros:** `Macro/Configs/DP/` `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, the Run touch.
 - **Code under `Games/Dppt/`:** an overworld reader, a battle event, a navigator event; new `DpptPointerService` members.
-- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument.
+- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS; the seek's stops, which go to Discord on Diamond and Pearl only.
 - **A goal preset:** LivingDex (female sprites).
 - No package, project, config key, interface or new folder. No `SlotCondition` value.
 
@@ -134,11 +137,13 @@ Owner, 2026-12-28, in his words where quoted:
 - The warp landing rule: "This should be spiked". Spiked; FR-12.
 - Planning time "can be tested after pathfinding is done in unit tests. Pathfinding should cover the autogen weights of warps like in HGSS". FR-12, FR-16.
 - People: "a NPC spot is blocked. A story flag have a epic to improve this and have pathfinding with different storyflags. A walking NPC has the possible tiles it can walk on as a high cost." FR-13.
+- An evolution only one gender reaches, asked with Combee and Vespiquen as the example: "if there are female one or male only evolutions opposite the gender sprite yes. it should be a requirement to have." The evolution count already requires it (`milestone-evolution-coverage.md`), so no preset gains a gender row on a one-look species. FR-20.
 - Milestone resync is a follow-up epic, on hold (#1440).
 
 Asked on 2026-12-28 about the three choices below, the owner changed one: the **unseen warp kinds** go into the graph. The other two stay as written.
 
 - They were spiked the same evening (research, "The other warp kinds"), so FR-12's rule stays: a landing is one that was seen. Still not seen, and left out: `0x60` (Pal Park) and warps to plain ground (League rooms, unused houses). None leads to a map with land encounters.
+- Warps to the player's own map (22 Galactic panels, 8 in Mt. Coronet and Turnback Cave) are left out too, since the map check fires at once on them. On the places the walk cannot reach without HMs (73 of the 154 encounter maps have a way to a Pokémon Center and back, few of them from Sandgem) the owner said on 2026-12-28: "maybe thats fine. we'll add more later. and at some point ill probably invest heavily into fixing all pathfinding gaps for all 4 game flavors." The gaps are listed on epic #28.
 - Why it matters, counted from the decompilation's event files on 2026-12-28, ignoring HMs and blocked ground: of the 154 maps with wild encounters, 54 can be entered through the kinds seen so far, and 132 with every kind.
 
 The three choices as they were put to him:

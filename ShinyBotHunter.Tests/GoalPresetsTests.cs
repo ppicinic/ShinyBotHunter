@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Tests
         private const int Ralts = 280, Kirlia = 281, Nincada = 290, Ninjask = 291, Shedinja = 292, Roselia = 315, Snorunt = 361;
         private const int Shinx = 403, Luxio = 404, Burmy = 412, Combee = 415, Vespiquen = 416;
         private const int Voltorb = 100, Kangaskhan = 115, Giratina = 487;
+        private const int Geodude = 74, Graveler = 75, Golem = 76, Chansey = 113, Blissey = 242, Murkrow = 198, Misdreavus = 200, Chimchar = 390;
 
         // Production's PokemonMetadata HasFemaleForm, species 1 to 493 (read-only export, 2026-11-25).
         private static readonly HashSet<int> HasFemaleForm =
@@ -39,6 +40,14 @@ namespace ShinyBotHunter.Tests
             MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "DP"), [RomVersion.Diamond, RomVersion.Pearl]);
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Pt =
             MilestoneFile.LoadStatic(Path.Combine(RepoPaths.AppProject, "Data", "Pt"), [RomVersion.Platinum]);
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> DpLand = new Dictionary<RomVersion, IReadOnlyList<Milestone>>
+        {
+            [RomVersion.Diamond] = [Land(Zubat, Chansey, Geodude, Unown, Murkrow)],
+            [RomVersion.Pearl] = [Land(Zubat, Chansey, Geodude, Unown, Misdreavus)]
+        };
+
+        private static Milestone Land(params int[] species)
+            => new([1], Modality.Land, true, [.. species.Select((s, i) => new Slot(i, s, 5, 5, 20, SlotCondition.None))], []);
 
         private static PokemonMetadataService Metadata()
         {
@@ -237,6 +246,67 @@ namespace ShinyBotHunter.Tests
             Assert.DoesNotContain(entries, e => e.Species == Crobat);
         }
 
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        public void DpLivingDexFemale_FemaleInPlaceOfMale(RomVersion version)
+        {
+            var male = GoalPresets.Entries(GoalPreset.LivingDex, version, Dp, Metadata());
+            var female = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, Dp, Metadata());
+
+            Assert.Equal(male.Where(e => e.FormCode is null || e.Species == Unown), female.Where(e => e.FormCode is null || e.Species == Unown));
+            Assert.Equal([3, 2, 2], new[] { Zubat, Chansey, Combee }.Select(s => AnyForm(female, s)));
+            Assert.Equal([2, 0, 1], new[] { Zubat, Chansey, Combee }.Select(s => MaleForm(male, s)));
+            Assert.Equal([2, 2, 2], new[] { Zubat, Chansey, Combee }.Select(s => FemaleForm(female, s)));
+            Assert.All(female.Where(e => e.FormCode is not null && e.Species != Unown), e => Assert.EndsWith(";f", e.FormCode));
+            Assert.Equal(28, female.Count(e => e.Species == Unown && e.Amount == 1));
+        }
+
+        [Theory]
+        [InlineData(RomVersion.Diamond)]
+        [InlineData(RomVersion.Pearl)]
+        public void DpLivingDexFemale_OneLookSpecies_NoGenderRow(RomVersion version)
+        {
+            var entries = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, Dp, Metadata());
+
+            Assert.Equal(HasFemaleForm.Append(Unown).Order(), entries.Where(e => e.FormCode is not null).Select(e => e.Species).Distinct().Order());
+        }
+
+        [Theory]
+        [InlineData(RomVersion.Diamond, GoalPreset.LivingDex, 2, 0, 0, 0)]
+        [InlineData(RomVersion.Pearl, GoalPreset.LivingDex, 2, 0, 0, 0)]
+        [InlineData(RomVersion.Diamond, GoalPreset.LivingDexFemale, 0, 2, 0, 2)]
+        [InlineData(RomVersion.Pearl, GoalPreset.LivingDexFemale, 0, 2, 0, 2)]
+        public void DpSeed_LivingDex_MaleAndFemaleSprites(RomVersion version, GoalPreset preset, int zubatMale, int zubatFemale, int chanseyMale, int chanseyFemale)
+        {
+            var rows = PhaseInfoService.Seed(DpLand, "1-land", [version], preset, Metadata());
+
+            GoalEntry[] Of(int species) => rows.Where(r => r.Entry.Species == species && !r.Hidden).Select(r => r.Entry).ToArray();
+            Assert.Equal([new(Zubat, null, 3), new(Zubat, "zubat", zubatMale), new(Zubat, "zubat;f", zubatFemale)], Of(Zubat));
+            Assert.Equal([new(Chansey, null, 2), new(Chansey, "species-113", chanseyMale), new(Chansey, "species-113;f", chanseyFemale)], Of(Chansey));
+            Assert.Equal([new GoalEntry(Geodude, null, 3)], Of(Geodude));
+            Assert.Equal(28, Of(Unown).Count(e => e.FormCode is not null && e.Amount == 1));
+            var hidden = rows.Where(r => r.Hidden).Select(r => r.Entry).ToList();
+            Assert.All(new[] { Golbat, Crobat, Graveler, Golem, Blissey }, s => Assert.Contains(new GoalEntry(s, null, 0), hidden));
+            Assert.DoesNotContain(hidden, e => e.Species is Zubat or Chansey or Geodude or Unown);
+        }
+
+        [Fact]
+        public void DpSeed_Starter_LivingDexFemale_One()
+        {
+            var row = Assert.Single(PhaseInfoService.Seed(Dp, "334-static-390", [RomVersion.Diamond, RomVersion.Pearl], GoalPreset.LivingDexFemale, Metadata()));
+
+            Assert.Equal((new GoalEntry(Chimchar, null, 1), false), (row.Entry, row.Hidden));
+        }
+
+        [Theory]
+        [InlineData(RomVersion.Diamond, Murkrow)]
+        [InlineData(RomVersion.Pearl, Misdreavus)]
+        public void DpVersionExclusives_OneEach(RomVersion version, int species)
+        {
+            Assert.Equal([new GoalEntry(species, null, 1)], GoalPresets.Entries(GoalPreset.VersionExclusives, version, DpLand, Metadata()));
+        }
+
         // Both versions' data holds the same three starters, so nothing is exclusive yet.
         [Theory]
         [InlineData(RomVersion.Diamond)]
@@ -279,6 +349,14 @@ namespace ShinyBotHunter.Tests
             var keys = GoalPresets.Defaults(GameFlavor.HGSS, Metadata()).Keys;
 
             Assert.All(new[] { Voltorb, Unown, Shedinja, Giratina }, s => Assert.Equal([$"#{s}"], keys.Where(k => k.Split(';')[0] == $"#{s}")));
+        }
+
+        [Fact]
+        public void Defaults_Dp_HasTheGenderRowKeys()
+        {
+            var defaults = GoalPresets.Defaults(GameFlavor.DP, Metadata());
+
+            Assert.All(new[] { "#74;f", "#74;m", "zubat", "zubat;f" }, key => Assert.True(defaults[key].Amount > 0, key));
         }
 
         [Fact]

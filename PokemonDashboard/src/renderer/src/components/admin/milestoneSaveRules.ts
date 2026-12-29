@@ -67,7 +67,7 @@ export function resetAmount(row: PhasePokemonInfo, entry: RowDefault, isStatic: 
 }
 
 export function evolutionsCover(form: PhaseInfo, draft: Draft | null): boolean {
-  return draft ? draft.evolutionsCover ?? draft.preset === 'LivingDex' : form.evolutionsCover ?? false
+  return draft ? draft.evolutionsCover ?? (draft.preset === 'LivingDex' || draft.preset === 'LivingDexFemale') : form.evolutionsCover ?? false
 }
 
 export function savePayload(form: PhaseInfo, draft: Draft | null, gameName: string, name: string): PhaseInfo {

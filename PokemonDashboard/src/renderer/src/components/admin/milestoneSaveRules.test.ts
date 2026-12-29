@@ -205,9 +205,9 @@ describe('resetAmount', () => {
 })
 
 describe('evolutionsCover', () => {
-  it('on for a Living dex draft, off for each other preset', () => {
-    const presets: GoalPreset[] = ['LivingDex', 'None', 'FemaleForms', 'VersionExclusives']
-    expect(presets.map((preset) => evolutionsCover(phase(''), draft([], { preset })))).toEqual([true, false, false, false])
+  it('on for a draft of either Living dex, off for each other preset', () => {
+    const presets: GoalPreset[] = ['LivingDex', 'LivingDexFemale', 'None', 'FemaleForms', 'VersionExclusives']
+    expect(presets.map((preset) => evolutionsCover(phase(''), draft([], { preset })))).toEqual([true, true, false, false, false])
   })
 
   it('a switch clicked by hand survives a change of preset and of version', () => {
