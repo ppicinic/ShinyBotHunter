@@ -105,6 +105,7 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | B4 #1451 | The navigator | FR-14, FR-15, FR-7a | A2, B1 |
 | B5 #1452 | The walk switched on, planning time | FR-14 (profile), FR-16 | A4, B3, B4 |
 | B6 #1484 | Place names, one door, one cave's names | FR-7a, FR-14, FR-17 | B4 |
+| B7 #1491 | A plan on the overworld as fast as on HGSS | FR-16 | |
 | C1 #1453 | The milestone generator | FR-17 | B2 |
 | C2 #1454 | Anchors, milestones switched on | FR-18, FR-19, FR-22 | B5, B6, C1 |
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
@@ -159,7 +160,7 @@ The three choices as they were put to him:
 
 ## Risks
 
-- **The overworld is one map with every outdoor door as a node.** The generator runs the tile search between each pair, and a plan runs it from the start tile to the nodes of its map. HGSS avoids this with 22 hand-made zones. FR-16 measures it; splitting the overworld is the fallback and is not built ahead.
+- **The overworld is one map with every outdoor door as a node.** The generator runs the tile search between each pair, and a plan runs it from the start tile to the nodes of its map. HGSS avoids this with 22 hand-made zones. Measured on 2026-12-29: 640 ms from Route 201 to Sandgem against 6 ms on HGSS, because 200 of the 226 doors cannot be reached and each is searched for in full. #1491 leaves those searches out; splitting the overworld stays the fallback.
 - **The big save's wait**: measured on 2026-12-28 at about 16 s unchanged (research, "A forced shiny, the catch and both saves"). FR-8a's 30 s has room; an emulator at half speed would come close to it.
 - **Catching with a full party** was run on 2026-12-28: the Pokémon goes to box 1 and the big save follows.
 - **Tile behaviour names** are from the Platinum decompilation; only grass, open ground, a door and a ledge were stood on or beside.
