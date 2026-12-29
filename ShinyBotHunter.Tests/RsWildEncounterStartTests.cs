@@ -39,6 +39,7 @@ namespace ShinyBotHunter.Tests
         }
 
         private const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
+        private const string NoFishing = "This game has no fishing hunt yet.";
         private const string NoTrainingAddresses = "Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).";
         private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
@@ -47,6 +48,14 @@ namespace ShinyBotHunter.Tests
         private const string LeadFainted = "The first Pokémon in the party has fainted.";
 
         private static readonly NewEventArguments LaunchBot = new() { EventName = "Launch Bot", GameName = "fake.nds" };
+
+        private static readonly Dictionary<string, string> HeadbuttAndFishing = new()
+        {
+            ["Headbutt"] = NoHeadbuttTrees,
+            ["FishOldRod"] = NoFishing,
+            ["FishGoodRod"] = NoFishing,
+            ["FishSuperRod"] = NoFishing,
+        };
 
         // TID and SID are 0 in the stub, so a PID of 0 is shiny and 0x12345678 is not.
         private static byte[] Mon(ushort hp, byte level, uint pid = 0x12345678) => [.. BitConverter.GetBytes(hp), level, .. BitConverter.GetBytes(pid)];
@@ -108,8 +117,7 @@ namespace ShinyBotHunter.Tests
             var disabled = wild.DisabledChoices!;
             // No Headbutt known and no Pickup member: Headbutt's capability reason wins, and Pickup has the party's.
             Assert.Equal(["EncounterType", "Pickup"], disabled.Keys);
-            Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);
-            Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
+            Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
             Assert.Equal(["true"], disabled["Pickup"].Keys);
             Assert.Equal(NoPickupMember, disabled["Pickup"]["true"]);
         }
@@ -125,14 +133,14 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void DisabledByCapabilities_Rs_IsHeadbuttOnly()
+        public void DisabledByCapabilities_Rs_IsHeadbuttAndFishing()
         {
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
             var disabled = WildStart.DisabledByCapabilities(rs.Flavor, rs.Capabilities);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
-            Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
+            Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
         }
 
         [Fact]
@@ -144,7 +152,7 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void DisabledByCapabilities_NavigatingTrainingProfile_HeadbuttOnly()
+        public void DisabledByCapabilities_NavigatingTrainingProfile_HeadbuttAndFishing()
         {
             GameCapabilities caps = new(
                 HasOverworldNavigation: true,
@@ -160,8 +168,7 @@ namespace ShinyBotHunter.Tests
             var disabled = WildStart.DisabledByCapabilities(GameFlavor.RS, caps);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
-            Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);
-            Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
+            Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
         }
 
         [Fact]
@@ -171,6 +178,21 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(NoHeadbuttTrees, await RefusalAsync(service, Run(a => a.EncounterType = EncounterType.Headbutt)));
             Assert.Equal(0, bot.PartyReads);
+        }
+
+        [Theory]
+        [InlineData(EncounterType.FishOldRod)]
+        [InlineData(EncounterType.FishGoodRod)]
+        [InlineData(EncounterType.FishSuperRod)]
+        public async Task StartWithFishing_Rs_Is400WithoutARead(EncounterType type)
+        {
+            var (service, bot, _, _) = await LaunchAsync(OneHealthy);
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => new BotController(service).StartAction(0, Run(a => a.EncounterType = type)));
+
+            Assert.Equal(NoFishing, ex.Message);
+            Assert.Equal(0, bot.PartyReads);
+            Assert.Equal(EventState.None, service.GetBotDashboardState()[0].EventState);
         }
 
         [Fact]
