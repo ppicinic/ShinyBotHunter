@@ -111,9 +111,9 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
 | C4 #1487 | Live encounter rates | FR-23 | C2 |
 | Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
-| Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
+| Q2 #1457 | QA scenarios: the walk, the milestone, the rates | | Q1, C2, C3, C4 |
 
-Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA save is a copy of the one the spike left: Route 201's grass, a level 6 Piplup and a level 2 Starly in the party, 14 Poké Balls (`../shinybothunterqasaves/dppt/d-route201.SaveRAM`). The guide gets a Wild Encounter page for Diamond and Pearl, as Ruby and Sapphire have, and the milestone editor page is brought up to date, in the same PRs.
+Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, `dp-wild-rates`, on Diamond, and `dp-wild-spin` and the clock and Repel reads on Pearl. The QA save is a copy of the one the spike left: Route 201's grass, a level 6 Piplup and a level 2 Starly in the party, 14 Poké Balls (`../shinybothunterqasaves/dppt/d-route201.SaveRAM`). The guide gets a Wild Encounter page for Diamond and Pearl, as Ruby and Sapphire have, and the milestone editor page is brought up to date, in the same PRs.
 
 ## What is added, and why
 
