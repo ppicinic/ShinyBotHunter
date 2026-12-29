@@ -35,7 +35,6 @@ It is built by reuse, as the Ruby and Sapphire hunt was: the same orchestrator, 
 - HMs and story flags in routes: no Cut, Surf, Rock Smash, Strength or Rock Climb, and no knowledge of which roads the story has opened.
 - Routes that depend on story flags (epic #28), and avoiding a trainer's line of sight. The operator clears a route's trainers first.
 - Handling a trainer's challenge, a Repel running out, poison, a failed escape or a double battle. The bot stops on each (FR-7); they wait for the saves in the follow-up list.
-- The time of day and the Repel count as inputs to the rates (the clock and Repel addresses are not found yet).
 - Resyncing a saved milestone when the data is regenerated (#1440).
 
 ## Requirements
@@ -82,6 +81,7 @@ Built on the HGSS pathfinding, with a generated graph and its weights (owner, 20
 | FR-20 | Modes on a Diamond or Pearl milestone, and only there: **LivingDex (male sprites)** is the existing Living Dex preset under that name. **LivingDex (female sprites)** is a new preset, Living Dex with Female in place of Male: every species' any-form row at its Living Dex amount, and for a species with two looks its Female row at the amount the same rule gives a female (Combee 2, for herself and Vespiquen), Male at 0. In both modes an evolution only one gender reaches is required, also when that is not the mode's gender: the any-form row counts a catch only where its gender can go, so two male Combee are 1 of 2 and three female Kirlia 2 of 3. **Version Exclusive** is the existing preset. Female Forms is not offered on DP. HGSS and RS keep their lists. | Unit tests per mode on Diamond and on Pearl; dashboard test on the list per game. |
 | FR-21 | No mode adds a gender row to a one-look species (ruling of 2026-12-24, kept 2026-12-28). The `+ ♀` and `+ ♂` buttons work on a DP milestone: the row saves, counts a caught Pokémon of that gender, and shows its encounter counts. | Unit test on the count with a DP milestone; QA in the editor. |
 | FR-22 | Version Exclusive on DP comes out of the generated slots: 9 species for Diamond and 10 for Pearl by land, time of day and water. | Unit test on the two lists. |
+| FR-23 | Live encounter rates, as HGSS has them: a milestone's shares follow the time of day, a Repel with the level of the first party member that can battle (the Repel trick), and the lead's ability (Keen Eye, Intimidate and the others Diamond applies), read from the game before each encounter. Added by the owner on 2026-12-28: "make sure encounter rates are implemented and dynamic. they can be affected by time of day, repel trick, or keen eyes ability." It replaces `rateInputs` returning nothing in FR-1. | Unit tests per rule against Diamond's own code; the clock and the Repel byte read on the emulator; QA in the counts window. |
 
 ## Phases and tasks
 
@@ -108,6 +108,7 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | C1 #1453 | The milestone generator | FR-17 | B2 |
 | C2 #1454 | Anchors, milestones switched on | FR-18, FR-19, FR-22 | B5, B6, C1 |
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
+| C4 #1487 | Live encounter rates | FR-23 | C2 |
 | Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
 | Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
 
