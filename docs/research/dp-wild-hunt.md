@@ -26,7 +26,7 @@ Not run:
 - **A failed escape.** The Piplup outlevels everything on Route 201, so every Run worked.
 - **A trainer's challenge, a Repel running out, poison, a level-up, a full party's Pickup.** Route 201 and this save give none of them.
 - **Very tall grass, caves, water, fishing.** The save cannot reach them.
-- **Other text speeds.** The save is on FAST. No press in the cycle advances text, so text speed can only change the waits, which end on state and not on time.
+- **Other text speeds.** The save is on FAST. The waits end on state and not on time, so another text speed changes how long they take. (Corrected 2026-12-29: this said that no press in the cycle advances text. That was not measured, and it is wrong: B does, see "B through the opening and after Run".)
 - **A second cold boot.** The gate granted one run; a soft reset stood in for the second boot.
 
 ## Pearl
@@ -49,7 +49,7 @@ Not run on Pearl: the soft reset, the touch sweep, and anything a Pearl-only enc
 ## What was found
 
 1. **Run and Spin both work on Diamond with the macros HGSS and RS already use.** Run needs B held (`H.B.1` joined to the first move, as RS does it). Spin is a 3-frame tap of a direction. Neither needed a change to ApiHawk.
-2. **The whole cycle needs one press: the Run touch.** The battle opens to the menu with no input, and after Run the game returns to the field with no input. HGSS's B mash before the menu has no counterpart here.
+2. **The whole cycle needs one press: the Run touch.** The battle opens to the menu with no input, and after Run the game returns to the field with no input. HGSS's B mash before the menu has no counterpart here. (Corrected 2026-12-29: no press is needed, but B makes both parts shorter, see "B through the opening and after Run".)
 3. **A cycle takes about 23.5 s at normal speed**, of which 15.5 s is the battle's opening and 5.6 s the escape. The seek is 1 to 4 s on Route 201.
 4. **Every read the hunt needs hangs off the field system static the starter hunt already uses.** The wild Pokémon is in the battle's setup block, which is new. See "Memory".
 5. **The ROM holds everything the milestone builder and the pathfinder need**: 559 map headers, 245 matrices, 578 land chunks, 512 event files and the two versions' encounter tables (both in each ROM). What was decoded matched the running game on Route 201 and in Sandgem Town. See "Game data".
@@ -165,6 +165,27 @@ Run on 2026-12-28 at the owner's word ("if one touch checked then do a single fr
 - The bot's first read of the menu can only be on or after frame 0, so a touch 18 frames or more after that read is always inside the window.
 
 **The shiny.** Before battle 1 a state was saved; the battle gave personality value `65989001`. The state was loaded again, the secret ID in memory (`B + 0xD28A`) was changed from 16269 to 20493 so that this value is shiny for trainer ID 42388, and the same frames were replayed. The same 9 turns gave the same personality value. The opening took **1027 frames against 911: 116 frames (1.9 s) longer**, which is taken to be the sparkle. No press was needed, the menu read the same way, and Run worked. The Bidoof in the picture is a lighter gold than the brown one in `shots/03-stuck.png`. The trainer card, the save and the PC were not looked at with the changed ID, and nothing was saved.
+
+## B through the opening and after Run
+
+Run on 2026-12-29 on Diamond, from Lua, with no ApiHawk, unthrottled. The owner had asked for a faster cycle: "if i spam b until the menu i speed up the interaction until menu". For each of three encounters on Route 201 a state was saved when the battle started and one after a taken touch on RUN, and each was replayed with every pattern below.
+
+| B | Encounter to menu, 3 battles | From 5 frames after the touch on RUN to the free field |
+|---|---|---|
+| Not pressed | 913, 936, 913 frames | 343, 343, 343 |
+| 1 frame in 6 | 781, 936, 781 | 343, 343, 343 |
+| **2 frames in 4** | 775, 796, 775 | 205, 205, 205 |
+| Held | 913, 936, 913 | 343, 343, 343 |
+
+- **B for 2 frames in 4 passed the text every time**: 138 to 140 frames sooner at the menu, 138 sooner in the field. A 1-frame press can be missed, as the 1-frame touch was, and B held does nothing.
+- **B at the menu did nothing** for 90 frames with every pattern: the menu byte stayed 1.
+- **The touch on RUN** was taken from frame 18 after every pattern, as without B.
+- **Moving earlier gains nothing.** With the direction and B held from the touch on, the first step came on the same frame as with both held from the first free frame (10, 10 and 4 frames after it). Held 4 frames later, it came 4 frames later.
+- 276 to 278 frames is 4.6 s of a cycle. That is from these replays, not from a hunt.
+
+**The macro** is `H.B.3;W.1`, repeated. ApiHawk counts a hold down before it presses, so `H.B.3` is B down for 2 frames, and the frame that ends it and `W.1` are the 2 frames up. Read in `ApiHawk/CommandServer.cs`; the replays pressed from Lua.
+
+Not measured: a shiny's opening, a failed escape, a fainted Pokémon, Pearl, and a player on the Bicycle.
 
 ## Cycles
 
@@ -393,7 +414,7 @@ Read from the code on `93f155a7`; a survey agent's findings, the profile and the
 - `Data/DP/` holds only `static-encounters.json`. There are no DP maps, map names, graph or wild milestones, and no DP map or milestone generator.
 - `SlotCondition` has morning, day and night. It has no swarm, Poké Radar or GBA-slot value.
 - `RunEncounterEvent` looks up a `RunHold` macro by flavor, so a DP `run_hold.yaml` gives the Run hunt its B. The HGSS navigator's `MacroWriter` has no hold; the RS route search joins `RunHold` to every segment.
-- Flee on HGSS is one of the four declared "repeat until" sites. The DP touch has a byte that proves a drop, so it does not need to be a fifth.
+- Flee on HGSS is one of the four declared "repeat until" sites. The DP touch has a byte that proves a drop, so it does not need to be a fifth. (2026-12-29: two B sites in the Diamond and Pearl battle joined the list, the fifth and sixth, by the owner's ruling. The touch is still not on it.)
 
 ## Decided by the owner
 
@@ -413,7 +434,7 @@ Read from the code on `93f155a7`; a survey agent's findings, the profile and the
 
 ## Files
 
-In `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed):
+"B through the opening and after Run" is from `speed.lua` and `speed.log` in `ShinyBotHunter.Qa/dashboard/qa-runs/20261229-dp-speed-spike/` (not committed). The rest is in `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed):
 
 | File | What it did |
 |---|---|

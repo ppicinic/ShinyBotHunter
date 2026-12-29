@@ -140,6 +140,12 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("W.20;S.128.170.3", MacroRegistry.Instance.GetMacro(GameFlavor.DP, "BattleRun"));
         }
 
+        [Fact]
+        public void DpMashB_HoldsTwoFramesInFour()
+        {
+            Assert.Equal("H.B.3;W.1", MacroRegistry.Instance.GetMacro(GameFlavor.DP, "MashB"));
+        }
+
         [Theory]
         [InlineData(0, 3, "M.Right.147.35450736:H.B.1;M.Left.141.35450736")]
         [InlineData(3, 0, "M.Up.841.35450744:H.B.1;M.Down.847.35450744")]

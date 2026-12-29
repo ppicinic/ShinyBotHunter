@@ -11,7 +11,7 @@ namespace ShinyBotHunter.Games.Dppt
 {
     public class DpptBattleEvent : AbstractBotEvent<GameState>
     {
-        // The opening is one unchanged snapshot from state 9 to the menu: 12.9 s, and 1.9 s more for a shiny.
+        // With no B the opening is one unchanged snapshot from state 9 to the menu: 12.9 s, and 1.9 s more for a shiny.
         private static readonly TimeSpan Stale = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan ChecksumWindow = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan RunConfirm = TimeSpan.FromSeconds(1);
@@ -49,9 +49,12 @@ namespace ShinyBotHunter.Games.Dppt
             IBot bot = state.Bot;
             Stopwatch battleTime = Stopwatch.StartNew();
             bool logged = false;
+            string mashB = MacroRegistry.Instance.GetMacro(bot.GameFlavor, "MashB");
             try
             {
-                await GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, stale, logger, ct);
+                await GameStateWait.RepeatUntilAsync(bot, mashB,
+                    () => GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, stale, logger, ct));
+                await bot.WaitForMacroAsync(ct);
 
                 ChainBlockRequest[] setup =
                 [
@@ -97,8 +100,10 @@ namespace ShinyBotHunter.Games.Dppt
                 string answered = $"{(touches == 2 ? $"{MenuUp} -> {MenuUp}, then " : "")}{MenuUp} -> {menuByte.Bytes[0]}";
                 logger.LogInformation("[DpptBattle] BattleRun taken: the menu byte {Answered} (touches sent: {Touches})", answered, touches);
 
-                GameSnapshot end = await GameStateWait.UntilAsync(bot.State, "the free field after Run",
-                    s => s.Screen is GameScreen.FieldFree or GameScreen.BattleMenu, stale, logger, ct);
+                GameSnapshot end = await GameStateWait.RepeatUntilAsync(bot, mashB,
+                    () => GameStateWait.UntilAsync(bot.State, "the free field after Run",
+                        s => s.Screen is GameScreen.FieldFree or GameScreen.BattleMenu, stale, logger, ct));
+                await bot.WaitForMacroAsync(ct);
                 if (end.Screen == GameScreen.BattleMenu)
                 {
                     return await StopAsync(state, $"the escape failed: the battle menu came back after the touch on RUN was taken ({answered}).", notifyStop, logger);
