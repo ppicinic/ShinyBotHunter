@@ -1,16 +1,29 @@
+using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Games.Hgss
 {
-    internal static class HgssFishingEncounterEvent
+    public class HgssFishingEncounterEvent(IBot bot, Modality rod, ILogger<HgssFishingEncounterEvent> logger) : AbstractBotEvent<bool>
     {
         internal static readonly TimeSpan Stale = TimeSpan.FromSeconds(10);
+
+        private const string Refused = "The game refused the rod; the usual cause is not facing water. Stop the hunt, face the water and Start it again.";
+        private const string CloseBag = " If the bag or the start menu is open, close it before Resume.";
 
         private const int PressAttempts = 3;
         private const uint BagList = 1;
         private const uint BagContextMenu = 4;
         private const int KeyItemsPocket = 7;
         private const int ItemsPerPage = 6;
+        private const uint RodBite = 5;
+        private const uint RodLanded = 8;
+        private const uint RodClosing = 14;
+        private const uint ClosingCounterEnd = 16;
+        private const int RefusalWaiting = 1;
+        private const int PrinterArrow = 3;
+        private const int PrinterUnread = -1;
 
         // The bag's six item places in pocket order (docs/research/hgss-fishing.md, "Registering the rod").
         private static readonly string[] ItemTouches =
@@ -23,12 +36,126 @@ namespace ShinyBotHunter.Games.Hgss
             new(Table.Anchor, [Table.SaveDataOffset, Table.RegisteredItemsOffset], 4),
             new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, 0], Table.AppStateOffset + 4),
             new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.AppDataOffset, Table.BagViewOffset, 0], Table.BagItemOffset + 2),
+            new(Table.Anchor, [Table.TaskManagerOffset, Table.TaskFunctionOffset], 4),
+            new(Table.Anchor, [Table.TaskManagerOffset, Table.ScriptEnvironmentOffset, Table.FishingRodItemOffset], 4),
+            new(Table.Anchor, [Table.TaskManagerOffset, Table.ScriptEnvironmentOffset, Table.FishingRodTaskOffset, Table.TextPrinterTaskDataOffset, Table.FishingRodStateOffset], 8),
+            new(Table.Anchor, [Table.TaskManagerOffset, Table.ScriptEnvironmentOffset, Table.RefusedItemPrinterOffset], 4),
+            .. Enumerable.Range(0, Table.TextPrinterSlots).Select(slot => new ChainBlockRequest(
+                Table.TextPrinterTasks + 4 * (uint)slot, [Table.TextPrinterTaskDataOffset, Table.TextPrinterStateOffset], 1)),
         ];
 
         private readonly record struct Reading(
-            GameSnapshot Snapshot, ushort First, ushort Second, uint? BagState = null, int Scroll = 0, int Pocket = 0, int Item = 0)
+            GameSnapshot Snapshot, ushort First, ushort Second, uint? BagState = null, int Scroll = 0, int Pocket = 0, int Item = 0,
+            uint Task = 0, uint RodItem = 0, uint? RodState = null, bool CounterEnded = false, bool Printing = false,
+            int? RefusalState = null, int? RefusalPrinter = null)
         {
             public int? SlotOf(ushort item) => First == item ? 1 : Second == item ? 2 : null;
+        }
+
+        public override async Task<bool> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
+            => await RunCycleAsync(state, bot, rod, Stale, logger, cancellationToken) is null;
+
+        // One cast. Null when it ended in a battle or in the free field, otherwise the reason the event parked.
+        internal static async Task<string?> RunCycleAsync(
+            GameState state, IBot bot, Modality rod, TimeSpan stale, ILogger logger, CancellationToken ct)
+        {
+            ushort item = ItemOf(rod);
+            string advice = "";
+            List<string> sent = [];
+            bool bite = false;
+            try
+            {
+                await WaitAsync(bot, "the field to be free", FieldFree, stale, ct);
+                (short x, short y) = await bot.Overworld.GetPositionAsync(ct);
+                if (x != state.StartX || y != state.StartY)
+                {
+                    return Park(state, $"The player is at ({x}, {y}), not on the start tile ({state.StartX}, {state.StartY}).", logger);
+                }
+                await TurnAsync(bot, state.StartFacing, stale, ct, sent);
+
+                advice = CloseBag;
+                int slot = await RegisterRodAsync(bot, item, stale, logger, ct);
+                advice = "";
+
+                Reading cast = await StepAsync(bot, $"the cast of rod {item}", slot == 1 ? "H.Y.4" : "S.224.64.5",
+                    FieldFree, r => r.RodItem == item || RefusalAtArrow(r), stale, ct, sent);
+                if (RefusalAtArrow(cast))
+                {
+                    await StepAsync(bot, "the refusal's second page", "H.B.4", RefusalAtArrow, RefusalPrinted, stale, ct, sent);
+                    await StepAsync(bot, "the refusal to close", "H.B.4", RefusalPrinted, FieldFree, stale, ct, sent);
+                    LogCast("refused");
+                    return Park(state, Refused, logger);
+                }
+
+                Reading line = await WaitAsync(bot, "a bite or the end of the cast", r => Bite(r) || Ended(r), stale, ct);
+                bite = Bite(line);
+                if (bite)
+                {
+                    line = await StepAsync(bot, "the hook's result", "H.A.4", Bite, Ended, stale, ct, sent);
+                }
+                if (Landed(line))
+                {
+                    await StepAsync(bot, "the battle to start", "H.A.4", Landed,
+                        r => !FieldFree(r) && HgssHeadbuttEncounterEvent.LeftTheScript(r.Snapshot), stale, ct, sent);
+                    LogCast("battle");
+                    state.SwapState(EventState.BattleStart);
+                    return null;
+                }
+                if (Closing(line))
+                {
+                    await StepAsync(bot, "the message to close", "H.B.4", Closing, FieldFree, stale, ct, sent);
+                }
+                LogCast("nothing");
+                return null;
+
+                void LogCast(string end) => logger.LogInformation(
+                    "[Fishing] rod={Rod} slot={Slot} bite={Bite} presses={Presses} end={End}",
+                    rod, slot, bite, string.Join(", ", sent), end);
+            }
+            catch (GameStateTimeoutException ex)
+            {
+                return Park(state, ex.Message + advice, logger);
+            }
+        }
+
+        internal static ushort ItemOf(Modality rod) => rod switch { Modality.OldRod => 445, Modality.GoodRod => 446, _ => 447 };
+
+        private static bool Bite(Reading r) => r.RodState == RodBite;
+
+        private static bool Landed(Reading r) => r.RodState == RodLanded && !r.Printing;
+
+        private static bool Closing(Reading r) => r.RodState == RodClosing && r.CounterEnded && !r.Printing;
+
+        private static bool Ended(Reading r) => Landed(r) || Closing(r) || FieldFree(r);
+
+        private static bool RefusalAtArrow(Reading r) => r is { RefusalState: RefusalWaiting, RefusalPrinter: PrinterArrow };
+
+        private static bool RefusalPrinted(Reading r) => r is { RefusalState: RefusalWaiting, RefusalPrinter: null };
+
+        private static string Park(GameState state, string reason, ILogger logger)
+        {
+            logger.LogWarning("[Fishing] {Reason}", reason);
+            state.SwapState(EventState.Waiting);
+            return reason;
+        }
+
+        private static async Task TurnAsync(IBot bot, Direction wanted, TimeSpan stale, CancellationToken ct, List<string> sent)
+        {
+            Direction facing = await bot.Overworld.GetFacingAsync(ct);
+            if (facing == wanted)
+            {
+                return;
+            }
+            string macro = $"H.{wanted}.3";
+            var (turned, last, presses) = await GameStateWait.TryPressUntilAsync(bot, macro,
+                async () => (Reading: await ReadAsync(bot, ct), Facing: await bot.Overworld.GetFacingAsync(ct)),
+                r => r.Facing == wanted, TimeSpan.Zero, PressAttempts, ct, dropped: r => FieldFree(r.Reading) && r.Facing == facing);
+            sent.Add($"{macro} x{presses}");
+            if (!turned)
+            {
+                throw Missed($"the turn from {facing} ({macro} not taken after {presses} presses)", last.Reading);
+            }
+            await WaitAsync(bot, "the field to be free after the turn", FieldFree, stale, ct);
         }
 
         internal static async Task<int> RegisterRodAsync(IBot bot, ushort rod, TimeSpan stale, ILogger logger, CancellationToken ct)
@@ -84,10 +211,12 @@ namespace ShinyBotHunter.Games.Hgss
         }
 
         private static async Task<Reading> StepAsync(
-            IBot bot, string what, string macro, Func<Reading, bool> gate, Func<Reading, bool> then, TimeSpan stale, CancellationToken ct)
+            IBot bot, string what, string macro, Func<Reading, bool> gate, Func<Reading, bool> then, TimeSpan stale, CancellationToken ct,
+            List<string>? sent = null)
         {
             var (taken, last, presses) = await GameStateWait.TryPressUntilAsync(bot, macro, () => ReadAsync(bot, ct),
                 r => !gate(r), TimeSpan.Zero, PressAttempts, ct, dropped: gate);
+            sent?.Add($"{macro} x{presses}");
             return taken
                 ? await WaitAsync(bot, what, then, stale, ct)
                 : throw Missed($"{what} ({macro} not taken after {presses} presses)", last);
@@ -101,8 +230,11 @@ namespace ShinyBotHunter.Games.Hgss
 
         private static GameStateTimeoutException Missed(string what, Reading last)
         {
-            string bag = last.BagState is uint state ? $"bag state {state}, pocket {last.Pocket}, scroll {last.Scroll}, item {last.Item}" : "no bag";
-            return new($"{what}, with {bag} and items {last.First} and {last.Second} registered", last.Snapshot);
+            string seen = last.BagState is uint state ? $"bag state {state}, pocket {last.Pocket}, scroll {last.Scroll}, item {last.Item}"
+                : last.RodState is uint rod ? $"rod {last.RodItem} at state {rod}"
+                : last.Task != 0 ? $"task 0x{last.Task:X8}"
+                : "no bag";
+            return new($"{what}, with {seen} and items {last.First} and {last.Second} registered", last.Snapshot);
         }
 
         private static async Task<Reading> ReadAsync(IBot bot, CancellationToken ct)
@@ -110,7 +242,7 @@ namespace ShinyBotHunter.Games.Hgss
             GameSnapshot snapshot = await bot.State.ReadAsync(ct);
             ChainBlockResult[] read = await bot.ReadChainBlocksAsync(Blocks, ct: ct);
             (byte[] pair, ChainBlockResult app, ChainBlockResult view) = (Bytes("The registered items", read[0]), read[1], read[2]);
-            Reading reading = new(snapshot, BitConverter.ToUInt16(pair, 0), BitConverter.ToUInt16(pair, 2));
+            Reading reading = WithTask(new(snapshot, BitConverter.ToUInt16(pair, 0), BitConverter.ToUInt16(pair, 2)), read);
             if (app.Status != ChainBlockStatus.Ok || BitConverter.ToUInt32(app.Bytes, 0) != Table.BagInit || view.Status != ChainBlockStatus.Ok)
             {
                 return reading;
@@ -123,6 +255,43 @@ namespace ShinyBotHunter.Games.Hgss
                 Item = BitConverter.ToUInt16(view.Bytes, Table.BagItemOffset),
             };
         }
+
+        private static Reading WithTask(Reading reading, ChainBlockResult[] read)
+        {
+            (ChainBlockResult task, ChainBlockResult item, ChainBlockResult rod, ChainBlockResult refusal) = (read[3], read[4], read[5], read[6]);
+            int?[] printers = read[7..].Select(PrinterState).ToArray();
+            reading = reading with
+            {
+                Task = task.Status == ChainBlockStatus.Ok ? BitConverter.ToUInt32(task.Bytes, 0) : 0,
+                Printing = printers.Any(printer => printer is not null),
+            };
+            if (reading.Task == Table.FishingTask && item.Status == ChainBlockStatus.Ok && rod.Status == ChainBlockStatus.Ok)
+            {
+                return reading with
+                {
+                    RodItem = BitConverter.ToUInt32(item.Bytes, 0),
+                    RodState = BitConverter.ToUInt32(rod.Bytes, 0),
+                    CounterEnded = BitConverter.ToUInt32(rod.Bytes, 4) >= ClosingCounterEnd,
+                };
+            }
+            if (reading.Task == Table.RefusedItemTask && refusal.Status == ChainBlockStatus.Ok)
+            {
+                int state = BitConverter.ToUInt16(refusal.Bytes, 2);
+                return reading with
+                {
+                    RefusalState = state,
+                    RefusalPrinter = state == RefusalWaiting ? printers[BitConverter.ToUInt16(refusal.Bytes, 0)] : null,
+                };
+            }
+            return reading;
+        }
+
+        private static int? PrinterState(ChainBlockResult printer) => printer switch
+        {
+            { Status: ChainBlockStatus.Ok } => printer.Bytes[0],
+            { Status: ChainBlockStatus.NullPointer, Hop: 0 } => null,
+            _ => PrinterUnread,
+        };
 
         private static async Task<ushort[]> ReadKeyItemsAsync(IBot bot, CancellationToken ct)
         {
