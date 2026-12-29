@@ -717,7 +717,7 @@ namespace ShinyBotHunter.Tests
         {
             var (bot, pressed, _) = CatchSave(TimeSpan.Zero, [], [Talking]);
 
-            Assert.Equal($"Waited for a free field to save from; the game state stayed {Talking}", await SaveAfterCatch(bot));
+            Assert.Equal($"Waited for a free field to save from; the game state stayed {Talking}.", await SaveAfterCatch(bot));
 
             Assert.Empty(pressed);
         }

@@ -417,7 +417,7 @@ namespace ShinyBotHunter.Games.Dppt
             catch (Exception ex) when (ex is InvalidOperationException or GameStateTimeoutException)
             {
                 logger.LogWarning(ex, "[WildSave] {Handle}: the save after the catch stopped.", bot.GameFileName);
-                return ex.Message;
+                return ex is GameStateTimeoutException ? $"{ex.Message}." : ex.Message;
             }
         }
 
