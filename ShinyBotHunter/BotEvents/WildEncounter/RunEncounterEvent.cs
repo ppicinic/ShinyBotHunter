@@ -14,6 +14,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         // The profile's SeekLockHandOff, set where the orchestrator builds the encounter.
         internal TimeSpan? LockedHandOff { get; init; }
 
+        internal Func<string, Task> Tell { get; init; } = _ => Task.CompletedTask;
+
         internal TimeSpan RepelStale { get; init; } = TimeSpan.FromSeconds(20);
         internal TimeSpan RepelPressConfirm { get; init; } = TimeSpan.FromSeconds(1);
 
@@ -45,6 +47,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 {
                     logger.LogWarning(ex, "[Run] ");
                     state.SwapState(EventState.Waiting);
+                    await Tell(SpinEncounterEvent.CannotWalkYet);
                     return state;
                 }
                 if (ready.Screen == GameScreen.FieldFree)
@@ -72,6 +75,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 (string axis, int range) = param.yRange > 0 ? ("y", param.yRange) : ("x", param.xRange);
                 logger.LogWarning("[Run] {Stop} At ({X}, {Y}); the line is {Axis} +-{Range} from ({StartX}, {StartY}).", stop, tile.X, tile.Y, axis, range, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
+                if (bot.Profile.TellsSeekStops)
+                {
+                    await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
+                        ? $"The player is off the line the hunt runs on. The middle of the line is {SpinEncounterEvent.WayBack(state.StartX, state.StartY, tile)} from where the player stands: walk back to it, then press Resume."
+                        : SpinEncounterEvent.OnAnotherMap);
+                }
                 return state;
             }
             if (!state.EncounterMacros.ContainsKey("Run"))
@@ -104,6 +113,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 if (!battle)
                 {
                     state.SwapState(EventState.Waiting);
+                    await Tell(SpinEncounterEvent.CannotMove);
                     return state;
                 }
                 if (await CloseRepelMessageAsync(state, at, cancellationToken) is not bool shown)

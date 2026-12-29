@@ -188,7 +188,7 @@ namespace ShinyBotHunter.Generators.Maps
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
             var names = new { Maps = LocationNames(), Groups = new Dictionary<string, string>() };
             File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
-            return Report(maps, names.Maps.Count);
+            return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps());
         }
 
         private string Report(Dictionary<int, Map> maps, int nameCount)

@@ -69,9 +69,9 @@ namespace ShinyBotHunter.Pathfinding
     }
     public class MapService
     {
-        public MapService(string directory, bool withElevationAndEvents = false)
+        public MapService(string directory, bool withElevationAndEvents = false, bool withEvents = false)
         {
-            LoadMaps(directory, withElevationAndEvents);
+            LoadMaps(directory, withElevationAndEvents, withEvents);
         }
         internal MapService(Dictionary<int, Map> maps)
         {
@@ -81,7 +81,7 @@ namespace ShinyBotHunter.Pathfinding
         private Dictionary<int, List<MapLookup>> botMapLookup = new Dictionary<int, List<MapLookup>>();
         private Dictionary<int, List<int>> botMapGameIds = new Dictionary<int, List<int>>();
         private Dictionary<int, Map> Maps { get; set; } = new Dictionary<int, Map>();
-        public void LoadMaps(string directory, bool withElevationAndEvents)
+        public void LoadMaps(string directory, bool withElevationAndEvents, bool withEvents)
         {
             Console.WriteLine("Load maps");
             using (FileStream compressedFileStream = new FileStream(Path.Combine(directory, "maps.bin"), FileMode.Open))
@@ -132,7 +132,7 @@ namespace ShinyBotHunter.Pathfinding
             {
                 Maps[boulderKey].Boulders = boulderData;
             }
-            if (withElevationAndEvents)
+            if (withElevationAndEvents || withEvents)
             {
                 using FileStream eventsFile = new FileStream(Path.Combine(directory, "events.json.gz"), FileMode.Open, FileAccess.Read);
                 using GZipStream eventsStream = new GZipStream(eventsFile, CompressionMode.Decompress);

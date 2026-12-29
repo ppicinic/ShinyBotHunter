@@ -96,7 +96,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     }
                     else if(topState == EventState.Encountering)
                     {
-                        await BuildEncounter(state.Bot, encounterParams, provider.GetRequiredService<ILoggerFactory>()).ExecuteAsync(state, cancellationToken);
+                        await BuildEncounter(state.Bot, encounterParams, provider.GetRequiredService<ILoggerFactory>(),
+                            s => TellAsync(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, s, logger)).ExecuteAsync(state, cancellationToken);
                     }
                     else if(topState == EventState.BattleStart)
                     {
@@ -176,12 +177,18 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
         }
 
-        internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers) => encounterParams.type switch
+        internal static IBotEvent BuildEncounter(IBot bot, EncounterParams encounterParams, ILoggerFactory loggers, Func<string, Task> notifyStop)
         {
-            EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
-            EncounterType.Headbutt => bot.Profile.CreateHeadbuttEncounter!(bot, loggers),
-            _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff },
-        };
+            Func<string, Task> tell = bot.Profile.TellsSeekStops
+                ? seen => notifyStop($"{bot.GameFileName}: the hunt stopped. {seen}")
+                : _ => Task.CompletedTask;
+            return encounterParams.type switch
+            {
+                EncounterType.Spin => new SpinEncounterEvent(bot, loggers.CreateLogger<SpinEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff, Tell = tell },
+                EncounterType.Headbutt => bot.Profile.CreateHeadbuttEncounter!(bot, loggers),
+                _ => new RunEncounterEvent(bot, encounterParams, loggers.CreateLogger<RunEncounterEvent>()) { LockedHandOff = bot.Profile.SeekLockHandOff, Tell = tell },
+            };
+        }
 
         // The walk flees, as a heal trip does; DecideOverworldAction restores the battle mode.
         internal static bool UseAnchor(GameState state, MilestoneAnchor? anchor)

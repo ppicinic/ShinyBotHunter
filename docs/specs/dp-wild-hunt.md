@@ -115,7 +115,7 @@ Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wi
 ## What is added, and why
 
 - **Generators:** a DP map processor and a DP milestone processor with their two switches, because each game's files have their own layout (the HGSS and RS processors are the model).
-- **Data:** `Data/DP/maps.bin`, `graph.bin`, the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
+- **Data:** `Data/DP/maps.bin`, `graph.bin`, `events.json.gz` (the warp tile and the direction to hold for each graph node, in the RS format), the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
 - **Macros:** `Macro/Configs/DP/` `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, the Run touch.
 - **Code under `Games/Dppt/`:** an overworld reader, a battle event, a navigator event; new `DpptPointerService` members.
 - **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS; the seek's stops, which go to Discord on Diamond and Pearl only; an optional direction for the last step of a walk, which HGSS does not pass.
@@ -145,6 +145,7 @@ Asked on 2026-12-28 about the three choices below, the owner changed one: the **
 
 - They were spiked the same evening (research, "The other warp kinds"), so FR-12's rule stays: a landing is one that was seen. Still not seen, and left out: `0x60` (Pal Park) and warps to plain ground (League rooms, unused houses). None leads to a map with land encounters.
 - Warps to the player's own map (22 Galactic panels, 8 in Mt. Coronet and Turnback Cave) are left out too, since the map check fires at once on them. On the places the walk cannot reach without HMs (73 of the 154 encounter maps have a way to a Pokémon Center and back, few of them from Sandgem) the owner said on 2026-12-28: "maybe thats fine. we'll add more later. and at some point ill probably invest heavily into fixing all pathfinding gaps for all 4 game flavors." The gaps are listed on epic #28.
+- Wayward Cave's mouth, Route 206 (299, 611), is left out as well: it lies under the Cycling Road bridge, and on a map with no levels its node joined the bridge to the ground. It costs no route today; when the ground around it is opened (#28) it has to come back, since it leads to an encounter map.
 - Why it matters, counted from the decompilation's event files on 2026-12-28, ignoring HMs and blocked ground: of the 154 maps with wild encounters, 54 can be entered through the kinds seen so far, and 132 with every kind.
 
 The three choices as they were put to him:

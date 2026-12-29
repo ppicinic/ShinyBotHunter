@@ -26,9 +26,16 @@ namespace ShinyBotHunter.Pathfinding
         private Dictionary<int, List<Node>> maps = new Dictionary<int, List<Node>>(); 
         private Dictionary<int, MapLookup> mapLookup = new Dictionary<int, MapLookup>();
 
-        public GraphService(string directory)
+        public GraphService(string directory, bool withMapsWithoutNodes = false)
         {
             LoadGraph(directory);
+            if (withMapsWithoutNodes)
+            {
+                foreach (var lookup in mapLookup.Values)
+                {
+                    maps.TryAdd(lookup.BotMapId, new List<Node>());
+                }
+            }
         }
         internal GraphService() { }
         private void LoadGraph(string directory)
