@@ -1,3 +1,4 @@
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Pathfinding;
 using System.IO.Compression;
@@ -283,6 +284,31 @@ namespace ShinyBotHunter.Tests
             string? macro = s.Pathfind(73, 462, 256, 459, 254, new Capability(), (byte)Direction.Down, destBotMapId: 115, overshootFinalStep: true);
 
             Assert.Equal("M.Left.459.35497716;M.Up.253.35497724.35471704.142756.160", macro);
+        }
+
+        [Fact]
+        public void AHoldIsJoinedToEveryRunIncludingTheOneIntoAWarp()
+        {
+            string directory = Path.Combine(RepoPaths.AppProject, "Data", "HGSS");
+            var table = new HgssPointerService();
+            var s = new PathfindingService(new MapService(directory), new GraphService(directory), table.TrainerX, table.TrainerY, table.Anchor, table.MapIdOffset, hold: ":H.B.1");
+
+            string? macro = s.Pathfind(73, 462, 256, 459, 254, new Capability(), (byte)Direction.Down, destBotMapId: 115, overshootFinalStep: true);
+
+            Assert.Equal("M.Left.459.35497716:H.B.1;M.Up.253.35497724.35471704.142756.160:H.B.1", macro);
+        }
+
+        [Fact]
+        public void DiamondsMapCheckOffsetWraps()
+        {
+            DpptPointerService dp = DpptPointerService.Dp;
+            var writer = new MacroWriter(dp.RunWatchX, dp.RunWatchY, dp.Anchor, dp.MapAndTileOffset, hold: ":H.B.1");
+            var start = new MapPoint { X = 10, Y = 19 };
+            MapPoint[] path = [start, new MapPoint { X = 10, Y = 20, CameFrom = start }];
+
+            string? macro = writer.CreateMacro(path, destGameMapIds: [418]);
+
+            Assert.Equal("M.Down.20.35450744.34631596.4294908852.418:H.B.1", macro);
         }
 
         [Fact]

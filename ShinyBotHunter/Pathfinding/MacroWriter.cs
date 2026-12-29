@@ -8,19 +8,21 @@ namespace ShinyBotHunter.Pathfinding
         private readonly string YAddr;
         private readonly uint MapAnchorAddr;
         private readonly uint MapNegOffset;
-        public MacroWriter(uint trainerX, uint trainerY, uint fieldSystem, int mapIdOffset)
+        private readonly string Hold;
+        public MacroWriter(uint trainerX, uint trainerY, uint fieldSystem, int mapIdOffset, string hold = "")
         {
             XAddr = trainerX.ToString();
             YAddr = trainerY.ToString();
             MapAnchorAddr = fieldSystem;
             MapNegOffset = (uint)-mapIdOffset;
+            Hold = hold;
         }
 
         private string FormatMove(string direction, int val, string addr, IReadOnlyList<int>? destGameMapIds)
         {
             if (destGameMapIds is not null && destGameMapIds.Count > 0)
-                return $"M.{direction}.{val}.{addr}.{MapAnchorAddr}.{MapNegOffset}." + string.Join(".", destGameMapIds);
-            return $"M.{direction}.{val}.{addr}";
+                return $"M.{direction}.{val}.{addr}.{MapAnchorAddr}.{MapNegOffset}." + string.Join(".", destGameMapIds) + Hold;
+            return $"M.{direction}.{val}.{addr}{Hold}";
         }
 
         public string? CreateMacro(IEnumerable<MapPoint> mapPoints, IReadOnlyList<int>? destGameMapIds = null, Direction? overshoot = null)
