@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Persistence;
@@ -11,7 +12,7 @@ namespace ShinyBotHunter.Tests
     {
         private const byte Any = 0, Male = 1, Female = 2;
         private const int Poliwhirl = 61, Poliwrath = 62, Politoed = 186, Eevee = 133, Espeon = 196, Unown = 201;
-        private const int Weedle = 13, Kakuna = 14, Beedrill = 15, Zubat = 41, Golbat = 42, Crobat = 169;
+        private const int Weedle = 13, Kakuna = 14, Beedrill = 15, Zubat = 41, Golbat = 42, Crobat = 169, Geodude = 74, Bidoof = 399;
         private const int Wurmple = 265, Silcoon = 266, Beautifly = 267, Cascoon = 268, Dustox = 269;
         private const int Ralts = 280, Kirlia = 281, Gardevoir = 282, Gallade = 475, Nincada = 290, Ninjask = 291, Shedinja = 292;
         private const int Snorunt = 361, Glalie = 362, Froslass = 478, Burmy = 412, Wormadam = 413, Mothim = 414, Combee = 415, Vespiquen = 416;
@@ -144,6 +145,24 @@ namespace ShinyBotHunter.Tests
             phase.EvolutionsCover = false;
 
             Assert.Equal("3/3 2/2 1/0", Shown(phase, Catch(Weedle, Female, 2), Catch(Weedle, Male), Catch(Weedle, Female, shiny: false)));
+        }
+
+        [Theory]
+        [InlineData(Geodude, true)]
+        [InlineData(Geodude, false)]
+        [InlineData(Bidoof, true)]
+        [InlineData(Bidoof, false)]
+        public void DpGenderRows_CountTheirGenderAndItsEncounters(int species, bool evolutionsCover)
+        {
+            PhasePokemonInfo[] rows = [Row(species, 1, game: GameFlavor.DP), Row(species, 1, Female, game: GameFlavor.DP), Row(species, 1, Male, game: GameFlavor.DP)];
+            var phase = Milestone(rows);
+            (phase.GameName, phase.EvolutionsCover) = ("DP", evolutionsCover);
+            CountRow Encounters(byte gender, int count) => new("1", "D-1", Metadata.GetFormCode((ushort)species, gender, 0), species, gender, count, 0);
+
+            var cache = PokemonPersistenceService.BuildGameCache([Encounters(Male, 10), Encounters(Female, 20)], [], []);
+
+            Assert.Equal("1/1 1/1 0/1", Shown(phase, Catch(species, Female)));
+            Assert.Equal([30, 20, 10], rows.Select(r => cache.PhaseEncounterCache["1"].PokemonEncounterCache[NotificationService.RowKey(r)].Encounters));
         }
 
         [Fact]
