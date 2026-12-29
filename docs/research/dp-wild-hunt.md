@@ -267,6 +267,70 @@ Not seen: `0x60` (Pal Park) and warps to plain ground (`0x00`): the League's roo
 
 With the kinds seen now, 132 of the 154 maps with wild encounters can be entered from the overworld, against 54 before. This counts warps alone; HMs, blocked ground and story roads are ignored.
 
+## A forced shiny, the catch and both saves, for the QA scenarios
+
+Run on 2026-12-28 for #1456, in a run granted by the Emulator gate: Diamond, one EmuHawk, ports 20620 and 20621, a copy of the ROM and of `dppt/d-route201.SaveRAM`, about 16 minutes. Savestates were taken and loaded by a Lua script; loading one gives the frames before it back, so every sweep below started from the same frame.
+
+**The save boots** at (342, 147, 844) in the grass, with a level 6 Piplup, a level 2 Starly and 14 Poké Balls.
+
+**The bot's Run macro holds B.** With the exact string (`M.Right.148.…:H.B.1;M.Left.146.…`, repeated) the movement command was 90 or 91 on every read, never 12 to 15.
+
+**The shiny.** Six halfwords in overlay 6 send an ordinary grass encounter to the game's own shiny generator:
+
+| Address | Original | Patched |
+|---|---|---|
+| `0x0223CBB2` | `9600` | `9500` |
+| `0x0223CBB4` | `9001` | `9601` |
+| `0x0223CBC2` | `1C2B` | `682B` |
+| `0x0223CBC4` | `0400` | `9E0C` |
+| `0x0223CBC6` | `0C00` | `9602` |
+| `0x0223CBCA` | `FECE` | `FE44` |
+
+- They were written each frame, each only where its original was read, as a BizHawk cheat with `Equal` does. The `.cht` file and the hotkey themselves were not used.
+- Six encounters with it on: six shinies for trainer 42388 / 16269 (shiny values 5, 2, 2, 7, 7 and 5; two of them were the same encounter from the same savestate), Starly or Bidoof at level 2 or 3, setup flags 0, one wild Pokémon, the menu reached with no press. One was checked for its checksum: good.
+- In a battle the six addresses hold the battle's code (`F854 6128 1C38 1C31 F000 60A8`), the same with it on as with it off. Turned off during the battle, they read their originals on the next free field.
+- Encounter to menu: 17.4 to 17.8 s for the shinies, 15.8 s for a plain one.
+
+**A full party by RAM writes.** Slot 1's 236 bytes into slots 3 to 6, then the count at `B + 0xD2A8` to 6. All six slots read good.
+- **With six in the party the game unpacks one slot in place, over and over, on a free field:** half of 40 reads of slot 3 failed their checksum, and the slot was whole again on the next. Read again until the checksum passes, as the bot does; never write a slot back from a failed read. The spike did that once and broke the slot for good.
+- Write the slots first and the count last.
+
+**The Master Ball.** Item 4 to 1 at `B + 0xDEF4`, on the field: the battle's bag then shows "Master Ball x14" first. Written after the battle had begun it changed nothing, and an ordinary Poké Ball was thrown (the Bidoof broke free).
+
+**The bag**, with `BS = [APP + 0x1C]` and `BAG = [BS + 0x19C]`: u8 `BAG + 0x114A` is the state, u8 `BAG + 0x114C` the page. `BAG` is a pointer to other data before the bag opens, so the menu byte leaving 1 is read with them.
+
+| Touch | Confirmed by | Taken from |
+|---|---|---|
+| BAG `S.40.170.3` | menu byte 1 → 7, state 1, page 0 | the first menu read of this sweep was late; the 20 frames of the Run touch hold |
+| POKé BALLS `S.192.50.3` | state 2, page 1 | frame 0 after page 0 read, at every delay tried (0, 4, 8, 12, 16, 20, 30) |
+| The ball `S.64.30.3` | state 3, page 2 | the same |
+| USE `S.100.180.3` | the catch's state 1 | 20 frames after page 2, taken 4 times of 4 |
+
+**The catch**, with `T = [CTX + 0x178]` and the state i32 `T + 0x28`:
+
+| State | What | The press |
+|---|---|---|
+| 1 to 12 | the ball, about 17 s | none |
+| 13 | the Pokédex page, only for a species not yet owned | A: not taken at 0 to 45 frames after the state first reads, taken at 60 and 90 |
+| 19 | "Give a nickname to the caught …?", Yes and No on the lower screen | one touch on No, `S.128.155.3`: not taken at 20 frames, taken from 30 on |
+| 24 | the message that it went to the PC, with a full party | none |
+| 32 | done; then the result byte reads 4, and the field is free about 2.5 s later | none |
+
+- One B did not answer the nickname question; two did. The touch needs one.
+- A press that was dropped left the state as it was, so sending it again is safe.
+- With room, the Pokémon was in party slot 3, shiny and whole. With six it was in box 1, slot 1.
+
+**The saves**, by the bot's order:
+
+| After | Text | Macro sent to free field | Longest unchanged reading | Counters |
+|---|---|---|---|---|
+| A catch into the party | ordinary | 10.7 s | 10.2 s | general (1, 9) → (1, 10), boxes not written |
+| A catch with a full party | "Saving a lot of data..." | 19.0 s | 18.5 s | general (1, 9) → (2, 10), boxes (1, 1) → (2, 2), the shiny in the written box |
+
+The unchanged reading counts from the macro's start, about 2.3 s before the wait begins. So the bot's own wait sees about 16 s of the big save unchanged: over the 10 s of the starter hunt, well under the 30 s.
+
+Not run: the `.cht` file with the hotkey, Pearl on this save, a second Pokémon in the box.
+
 ## Game data
 
 All of this was decoded from the ROM copy by the spike's scripts. The header table itself was taken from the decompilation's `map_header.c`, since it lives in the game's code and not in a file.

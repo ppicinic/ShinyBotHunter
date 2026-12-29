@@ -157,6 +157,6 @@ The three choices as they were put to him:
 ## Risks
 
 - **The overworld is one map with every outdoor door as a node.** The generator runs the tile search between each pair, and a plan runs it from the start tile to the nodes of its map. HGSS avoids this with 22 hand-made zones. FR-16 measures it; splitting the overworld is the fallback and is not built ahead.
-- **The bot's own snapshot during the big save** was not read; the 13.6 s is worked out from the two saves' lengths. FR-8a's 30 s has room.
-- **Catching with a full party** was not run; the big save was reached by a PC deposit, which sets the same box change.
+- **The big save's wait**: measured on 2026-12-28 at about 16 s unchanged (research, "A forced shiny, the catch and both saves"). FR-8a's 30 s has room; an emulator at half speed would come close to it.
+- **Catching with a full party** was run on 2026-12-28: the Pokémon goes to box 1 and the big save follows.
 - **Tile behaviour names** are from the Platinum decompilation; only grass, open ground, a door and a ledge were stood on or beside.
