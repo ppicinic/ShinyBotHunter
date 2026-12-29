@@ -458,7 +458,7 @@ namespace ShinyBotHunter.BotControl
                 }
             }
             // A capability reason wins over the party's for the same choice.
-            var disabled = WildStart.DisabledByCapabilities(entry.Bot!.Profile.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(entry.Bot!.Profile.Flavor, entry.Bot!.Profile.Capabilities);
             if (WildStart.HeadbuttRefusal(party) is { } headbutt)
             {
                 disabled.TryAdd("EncounterType", new());
