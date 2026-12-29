@@ -48,6 +48,14 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void For_SetOnARodMilestone_WinsOverGenerated()
+        {
+            var set = new MilestoneAnchor(new Anchor(36, 460, 340, 0, 0), Direction.Left);
+
+            Assert.Equal(set, MilestoneAnchor.For(set, null, SoulSilver.Single(m => m.Id == "36-oldrod")));
+        }
+
+        [Fact]
         public void For_NoAnchor_IsNull()
         {
             var noGeneratedAnchor = SoulSilver.First(m => m.Modality == Modality.Land && m.Anchor is null);
