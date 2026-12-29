@@ -2,7 +2,7 @@
 // cheat's male Wurmple is run from while the male row is full, and stops the hunt once that row's amount is raised.
 import { expect, test, type Page } from '@playwright/test'
 import { backendLog, dashboardState, mongo, shotAll, step } from './driver'
-import { assertLocalStores, cardWindow, putMilestone, seedCaught, subscribe, teardown } from './milestones'
+import { assertLocalStores, cardWindow, clockConfig, putMilestone, seedCaught, subscribe, teardown } from './milestones'
 import {
   armCheat, assertUnarmed, cancelEventAndBot, disarmCheat, ENCOUNTER, flashUnchanged, installCheat, installPristine, launchRs, OVER, parseEncounter,
   removeCheats, SHINY_PV, startWild, TARGET, teardown as rsTeardown, waitForLine
@@ -45,13 +45,14 @@ test('rs-milestone-gender: a full male row is run from with the female row short
       const res = await putMilestone({ game: 'RS', name: NAME, location: null, gameFiles: [ROM], archived: false, pokemon })
       expect(res.status, `${NAME} saved with the male row at ${amount}: ${res.text}`).toBe(200)
     }
+    clockConfig(null, true)
     const admin = await startFrame(frame)
     await save(males)
     expect((await subscribe({ game: 'RS', phase: NAME, gameName: ROM })).status, `subscribe ${NAME} for ${ROM}`).toBe(200)
     const pages: Record<string, Page> = { admin, card: await cardWindow(frame.app!, `RS — ${NAME} (${ROM})`) }
     const progress = async (): Promise<Record<string, string>> =>
       Object.fromEntries(Object.entries(await readCard(pages.card)).map(([name, row]) => [name, row.progress]))
-    const card = await launchRs(admin, ROM, 'emulator')
+    const card = await launchRs(admin, ROM, 'emulator', true, true)
     await assertUnarmed()
     await expect.poll(progress, { message: 'the card before Run', timeout: MINUTE })
       .toEqual({ Wurmple: `${males + 1}tracked`, 'Wurmple♀': '1/2', 'Wurmple♂': males === 0 ? '0tracked' : `${males}/${males}` })
@@ -60,7 +61,7 @@ test('rs-milestone-gender: a full male row is run from with the female row short
 
     await startWild(card, { mode: 'Spin' }, undefined, { milestone: NAME, target: 'PhaseTarget' })
     await waitForLine(ENCOUNTER, 2, 4 * MINUTE, 'encounter 2, to arm at its action menu')
-    await armCheat()
+    await armCheat(true)
     const first = parseEncounter(await waitForLine(ENCOUNTER, 3, 3 * MINUTE, 'encounter 3, the shiny male'))
     expect([first.species, first.pid, first.shiny], 'encounter 3').toEqual([265, SHINY_PV, true])
     await waitForLine(OVER, 3, 3 * MINUTE, 'the shiny male run from with the male row full')
@@ -73,7 +74,7 @@ test('rs-milestone-gender: a full male row is run from with the female row short
     expect([stop.species, stop.pid, stop.shiny], 'the stop').toEqual([265, SHINY_PV, true])
     await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the event is not Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
     await expect(card.getByText('Resume', { exact: true }), 'no Resume on the card').toBeVisible({ timeout: MINUTE })
-    await disarmCheat()
+    await disarmCheat(true)
 
     await expect.poll(progress, { message: 'the card at the stop', timeout: 1.5 * MINUTE })
       .toEqual({ Wurmple: `${males + 1}tracked`, 'Wurmple♀': '1/2', 'Wurmple♂': `${males}/${males + 1}` })

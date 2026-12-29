@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { backendLog, dashboardState, discordGet, runMacro, settings, shotAll, sleep, step } from './driver'
+import { backendLog, dashboardState, discordGet, emuHawkRunning, runMacro, settings, shotAll, sleep, step } from './driver'
+import { assertLocalStores, clockConfig, removeClockConfig } from './milestones'
 import {
   armCheat, assertUnarmed, battles, BUTTON_WAITS, cancelEventAndBot, checkFlee, CONTROLLER, CURSOR, disarmCheat,
   ENCOUNTER, FOUND, flashUnchanged, installCheat, installPristine, launchRs, LOCK, MENU_FN, parseEncounter, pollWhileWaiting,
@@ -21,13 +22,15 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
   test.setTimeout(20 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   const { pg, channel } = settings()
+  assertLocalStores()
   removeCheats()
   installCheat(ROM)
   installPristine(ROM)
   try {
+    clockConfig(null, true)
     const admin = await startFrame(frame)
     const pages: Record<string, Page> = { admin }
-    const card = await launchRs(admin, ROM, 'emulator')
+    const card = await launchRs(admin, ROM, 'emulator', true, true)
     await assertUnarmed()
     await shotAll('01-launched', pages)
     const runStart = await startWild(card, { mode: 'Spin' })
@@ -40,7 +43,7 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
       await waitForLine(FOUND, 3, 5 * MINUTE, '"arm the cheat" (fallback): encounter 3\'s battle line')
       step('arming at encounter 3\'s battle line (the approved fallback)')
     }
-    await armCheat()
+    await armCheat(true)
 
     // 2. The next encounter is the shiny, and the bot parks at its action menu.
     const next = '"the next encounter is Wurmple with personality value CD631295, shiny"'
@@ -59,7 +62,7 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
     step(`at Waiting: controller 0x${hex8(controller)}, cursor ${cursor}`)
     expect(hex8(controller), `${waiting}: the controller is not HandleInputChooseAction`).toBe(hex8(MENU_FN))
     expect(cursor, `${waiting}: the cursor moved off FIGHT`).toBe(0)
-    await disarmCheat()
+    await disarmCheat(true)
 
     // 4. The scenario flees the shiny's battle itself, pressing only while the bot is Waiting.
     const fled = '"the battle fled by the scenario before shutdown"'
@@ -104,5 +107,6 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
     for (let k = 0; k < SHINY_AT - 1; k++) checkFlee(all[k], k + 1)
   } finally {
     await teardown(frame, ROM)
+    if (!emuHawkRunning()) removeClockConfig()
   }
 })

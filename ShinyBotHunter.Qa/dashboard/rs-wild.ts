@@ -9,7 +9,7 @@ import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
   backendLog, closeOwnEmuHawks, dashboardState, dropStaged, emuHawkRunning, killTree, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runDir, runMacro,
-  sendCheatHotkey, settings, sha256, shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
+  sendCheatHotkey, sendCheatKeyByPipe, settings, sha256, shotAll, settle, sleep, startEmulatorRecorder, step, stopRecorder, waitForLine as waitForLogLine, windowByTitle, writeU8
 } from './driver'
 import { GSAVEBLOCK2 } from './jirachi-seed'
 import { hex8, MINUTE, shutdown, startFrame, type Frame } from './static'
@@ -297,10 +297,15 @@ export async function assertUnarmed(): Promise<void> {
     `the cheat loaded armed (DisableOnLoad off?): gRngValue read ${values.map(hex).join(', ')}`).toBe(true)
 }
 
-/** The hotkey during a battle; then the battle bit (the hotkey's Select landed in the battle) and three frozen reads. */
-export async function armCheat(): Promise<void> {
+async function toggleCheat(what: 'arm' | 'disarm', byPipe: boolean): Promise<void> {
+  if (byPipe) return sendCheatKeyByPipe(`${what} the cheat`)
   const hotkey = sendCheatHotkey()
-  expect(hotkey.sent, `EmuHawk was not the foreground window when the arming hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
+  expect(hotkey.sent, `EmuHawk was not the foreground window when the hotkey was sent to ${what} the cheat; the foreground was ${hotkey.foreground}`).toBe(true)
+}
+
+/** The hotkey during a battle; then the battle bit (the hotkey's Select landed in the battle) and three frozen reads. */
+export async function armCheat(byPipe = false): Promise<void> {
+  await toggleCheat('arm', byPipe)
   expect(await readBattleBit(), 'the hotkey landed after the battle: the battle bit reads 0').toBe(1)
   const values = await rngReads(3)
   expect(values.every((v) => v === RNG_FROZEN), `the cheat is not armed: gRngValue read ${values.map(hex).join(', ')}`).toBe(true)
@@ -308,9 +313,8 @@ export async function armCheat(): Promise<void> {
 }
 
 /** The hotkey again, with the bot Waiting in the battle: gRngValue moves again, and the battle bit is still set. */
-export async function disarmCheat(): Promise<void> {
-  const hotkey = sendCheatHotkey()
-  expect(hotkey.sent, `EmuHawk was not the foreground window when the disarming hotkey was sent; the foreground was ${hotkey.foreground}`).toBe(true)
+export async function disarmCheat(byPipe = false): Promise<void> {
+  await toggleCheat('disarm', byPipe)
   const values = await rngReads(3)
   expect(values.every((v) => v === RNG_FROZEN), `the cheat is still armed: gRngValue read ${values.map(hex).join(', ')}`).toBe(false)
   expect(await readBattleBit(), '"the cheat disarmed during that battle": the battle bit reads 0').toBe(1)
@@ -331,9 +335,14 @@ export function offered(card: Locator): Locator {
  * Launch Bot + Continue on the ROM, recorded as `<recording>.mp4` unless `record` is false (rs-wild-speed: a timed run,
  * without the recorder's load); returns the card once the player is on the start tile.
  */
-export async function launchRs(admin: Page, rom: string, recording: string, record = true): Promise<Locator> {
+export async function launchRs(admin: Page, rom: string, recording: string, record = true, soundOn = false): Promise<Locator> {
   const launch = admin.getByTestId('top-level-action-Launch Bot + Continue')
   await launch.locator('select').selectOption(rom)
+  if (soundOn) {
+    const sound = launch.locator('input[type="checkbox"]')
+    await sound.click()
+    await expect(sound, 'Sound On, so the launch reads the config copy made for this run').toBeChecked()
+  }
   await launch.getByRole('button', { name: 'Start', exact: true }).click()
   const card = admin.getByTestId('emulator-card-0')
   await expect(offered(card)).toBeVisible({ timeout: 5 * MINUTE })
