@@ -331,6 +331,22 @@ The unchanged reading counts from the macro's start, about 2.3 s before the wait
 
 Not run: the `.cht` file with the hotkey, Pearl on this save, a second Pokémon in the box.
 
+## The clock and the Repel counter
+
+Run on 2026-12-29 for the live encounter rates (#1487), in a run granted by the Emulator gate: Diamond, one EmuHawk, the clock fixed at 2026-12-28 12:00, the same save, about 5 minutes.
+
+| What | Where | Seen |
+|---|---|---|
+| The clock (`sGFRTCWork`, `gf_rtc.c`) | static `0x021C4808`; the date at `+0x10` as four i32: year from 2000, month, day, weekday (0 Sunday); the time at `+0x20` as three i32: hour, minute, second | (26, 12, 28, 1) and (12, 0, 24), the second counting up. 2026-12-28 is a Monday. So weekday `0x021C4824`, hour `0x021C4828`. A second copy 0x1C further on is the game's own buffer |
+| Repel steps left | u8 `B + 0x145F4` (the general block's file offset `0x73E0`; save section `0x19`, `+0x110`) | Using a Repel from the bag changed this byte from 0 to 100, and nothing else in the general block but the play time's seconds |
+
+- **A Repel counts steps, not turns.** 25 s of the bot's Spin, about 190 turns on (147, 844), left it at 200. Standing still left it too. Running took it down one a tile.
+- **A tap towards the way the player already faces is a step.** A Spin that began with it stepped to and fro and used the Repel up. The bot's rotation begins with the direction after the one faced, so it does not.
+- **The Repel blocks:** with a level 6 Piplup leading and wild Pokémon of level 2 and 3, 25 s of Spin gave no battle; the same Spin without it gave one after 1.7 s. 11 s of running under it gave none either.
+- When it ran out during the run, the field was no longer free. The message was not looked at: the owner uses the Repel trick with Spin, where it does not run out ("you probably wont need to exit the text", 2026-12-29).
+
+Not run: these two reads on Pearl, a second boot, a lead whose level lets part of the wild Pokémon through, Keen Eye or Intimidate.
+
 ## Game data
 
 All of this was decoded from the ROM copy by the spike's scripts. The header table itself was taken from the decompilation's `map_header.c`, since it lives in the game's code and not in a file.
