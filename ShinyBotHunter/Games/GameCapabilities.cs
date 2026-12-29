@@ -1,7 +1,7 @@
 namespace ShinyBotHunter.Games
 {
     public sealed record GameCapabilities(
-        bool HasOverworldNavigation,   // map, position, facing, and a navigator that walks to a Pokémon Center and back
+        bool HasOverworldNavigation,   // map, position, facing, and a navigator that walks to the start tile
         bool HasWildEncounters,        // the spin and run loops and a battle that can be fled
         bool HasTraining,
         bool HasEggs,

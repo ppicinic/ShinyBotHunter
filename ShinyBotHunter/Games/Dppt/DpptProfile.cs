@@ -2,7 +2,9 @@ using Microsoft.Extensions.Options;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 
@@ -10,20 +12,31 @@ namespace ShinyBotHunter.Games.Dppt
 {
     public static class DpptProfile
     {
-        public static GameProfile CreateDp(PokemonMetadataService metadata) => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata,
-            MilestoneFile.LoadStatic(".\\data\\DP", [RomVersion.Diamond, RomVersion.Pearl]));
+        private const string DpDataDirectory = ".\\data\\DP";
+
+        public static GameProfile CreateDp(PokemonMetadataService metadata)
+        {
+            DpptPointerService table = DpptPointerService.Dp;
+            MapService maps = new(DpDataDirectory, withEvents: true);
+            GraphService graph = new(DpDataDirectory, withMapsWithoutNodes: true);
+            return CreateDp(metadata, maps, graph, new PathfindingService(maps, graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
+                ":" + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "RunHold")));
+        }
+
+        internal static GameProfile CreateDp(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null)
+            => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata, MilestoneFile.LoadStatic(DpDataDirectory, [RomVersion.Diamond, RomVersion.Pearl]), maps, graph, pathfinding);
 
         public static GameProfile CreatePt(PokemonMetadataService metadata) => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata,
             MilestoneFile.LoadStatic(".\\data\\Pt", [RomVersion.Platinum]));
 
         private static GameProfile Create(GameFlavor flavor, DpptPointerService table, int testedRevision, PokemonMetadataService metadata,
-            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones)
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, MapService? maps = null, GraphService? graph = null, PathfindingService? pathfinding = null)
         {
             bool wild = flavor == GameFlavor.DP;
             return new(
                 flavor,
                 new GameCapabilities(
-                    HasOverworldNavigation: false,
+                    HasOverworldNavigation: wild,
                     HasWildEncounters: wild,
                     HasTraining: false,
                     HasEggs: false,
@@ -38,6 +51,9 @@ namespace ShinyBotHunter.Games.Dppt
                 new Gen4PokemonParser(metadata),
                 battleParser: null,
                 createOverworldReader: wild ? (memory, table) => new DpptOverworldReader(memory, (DpptPointerService)table) : null,
+                maps,
+                graph,
+                pathfinding,
                 createStateReader: (memory, table) => new DpptStateReader(memory, (DpptPointerService)table),
                 createBattleEvent: wild
                     ? provider => new DpptBattleEvent(provider.GetRequiredService<PokemonPersistenceService>(), provider.GetRequiredService<ShinyAlertService>(),
@@ -47,6 +63,10 @@ namespace ShinyBotHunter.Games.Dppt
                     ? (provider, bot) => DpptStarterHuntSteps.SaveAfterCatchAsync(bot, table,
                         GameContext.SaveRamFile(provider.GetRequiredService<IOptions<ApplicationSettings>>().Value.BizHawkBaseDirectory, ConsoleType.DS, bot.GameFileName),
                         provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), CancellationToken.None)
+                    : null,
+                createNavigatorEvent: wild
+                    ? provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
+                        provider.GetRequiredService<ILogger<DpptNavigatorEvent>>())
                     : null,
                 trainingRefusal: wild ? _ => "Diamond and Pearl have no training yet." : null,
                 isPickupMember: wild ? _ => false : null,

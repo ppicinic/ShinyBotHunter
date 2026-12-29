@@ -87,10 +87,10 @@ namespace ShinyBotHunter.Tests
         {
             var metadata = new PokemonMetadataService(null!);
             metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
-            GameProfile dp = DpptProfile.CreateDp(metadata);
+            GameProfile dp = DpptProfile.CreateDp(metadata, new MapService(new Dictionary<int, Map>()));
             return new GameProfile(dp.Flavor, dp.Capabilities, [0], (_, _) => DpptPointerService.Dp, dp.Parser, dp.BattleParser,
-                createOverworldReader: dp.CreateOverworldReader, createStateReader: dp.CreateStateReader, createBattleEvent: dp.CreateBattleEvent,
-                saveGame: dp.SaveGame, trainingRefusal: dp.TrainingRefusal, isPickupMember: dp.IsPickupMember, milestones: dp.Milestones,
+                createOverworldReader: dp.CreateOverworldReader, maps: dp.Maps, createStateReader: dp.CreateStateReader, createBattleEvent: dp.CreateBattleEvent,
+                saveGame: dp.SaveGame, createNavigatorEvent: dp.CreateNavigatorEvent, trainingRefusal: dp.TrainingRefusal, isPickupMember: dp.IsPickupMember, milestones: dp.Milestones,
                 createStarterHuntSteps: dp.CreateStarterHuntSteps, rateInputs: dp.RateInputs, closeRepelMessage: dp.CloseRepelMessage);
         }
 
