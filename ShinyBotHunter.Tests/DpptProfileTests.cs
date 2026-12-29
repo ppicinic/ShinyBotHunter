@@ -5,6 +5,7 @@ using PKHeX.Core;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Discord;
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
@@ -79,17 +80,16 @@ namespace ShinyBotHunter.Tests
             Assert.IsType<DpptNavigatorEvent>(dp.CreateNavigatorEvent!(provider));
             Assert.Same(NoMaps, dp.Maps);
             Assert.NotNull(dp.SaveGame);
+            Assert.NotNull(dp.Rates);
             Assert.True(dp.TellsSeekStops);
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.False(dp.IsPickupMember!(new PokemonData()));
-            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit, dp.Rates }, Assert.Null);
-            Milestone route201 = dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land");
-            Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(route201));
+            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit }, Assert.Null);
+            Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land")));
             Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "198-land")));
-            Assert.Null(MilestoneRows.Shares(route201, dp.Rates, (new RateInputs(null, null, null, null, 0, 5, false), true)));
             Assert.False(pt.TellsSeekStops);
             Assert.All(new object?[] { pt.CreateOverworldReader, pt.CreateBattleEvent, pt.CreateNavigatorEvent, pt.Maps, pt.Graph, pt.Pathfinding,
-                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.RateInputs, pt.CloseRepelMessage, pt.LandTileKind }, Assert.Null);
+                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.Rates, pt.RateInputs, pt.CloseRepelMessage, pt.LandTileKind }, Assert.Null);
         }
 
         [Fact]
@@ -114,12 +114,97 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task Dp_RateInputsAndRepelClose_SayNothing()
+        public async Task Dp_RateInputs_ReadTheHourAndTheRepel()
+        {
+            GameProfile dp = Dp(Metadata);
+            List<IReadOnlyList<ChainBlockRequest>> requests = [];
+            var bot = new FakeBot(Task.CompletedTask, dp)
+            {
+                ChainBlocks = blocks =>
+                {
+                    requests.Add(blocks);
+                    return [new(ChainBlockStatus.Ok, 0, BitConverter.GetBytes(20)), new(ChainBlockStatus.Ok, 1, [100])];
+                },
+            };
+
+            Assert.Equal((null, 20, 100), await dp.RateInputs!(bot, CancellationToken.None));
+
+            IReadOnlyList<ChainBlockRequest> request = Assert.Single(requests);
+            Assert.Equal([(0x021C4828u, 4), (0x02106FACu, 1)], request.Select(b => (b.Anchor, b.Length)));
+            Assert.Empty(request[0].Hops);
+            Assert.Equal([0x145F4], request[1].Hops);
+        }
+
+        [Fact]
+        public async Task Dp_RateInputs_RepelPointerNull_NoRepel()
+        {
+            GameProfile dp = Dp(Metadata);
+            var bot = new FakeBot(Task.CompletedTask, dp)
+            {
+                ChainBlocks = _ => [new(ChainBlockStatus.Ok, 0, BitConverter.GetBytes(4)), new(ChainBlockStatus.NullPointer, 0, [])],
+            };
+
+            Assert.Equal((null, 4, null), await dp.RateInputs!(bot, CancellationToken.None));
+        }
+
+        private const int Zubat = 41, Geodude = 74, Onix = 95, Starly = 396, Bidoof = 399, Kricketot = 401, Shinx = 403, Budew = 406;
+
+        private static (IReadOnlyDictionary<int, (double Share, string? Reason)> Species, double Survive) DiamondShares(
+            string id, int hour, int? repelLevel = null, Ability lead = Ability.None, int leadLevel = 20)
+        {
+            GameProfile dp = Dp(Metadata);
+            RateInputs seen = new(null, hour, repelLevel is null ? 0 : 100, repelLevel, (byte)lead, leadLevel, false);
+            return MilestoneRows.Shares(dp.Milestones![RomVersion.Diamond].Single(m => m.Id == id), dp.Rates, (seen, true))!.Value;
+        }
+
+        private static void AssertShares((int Species, double Share)[] expected, IReadOnlyDictionary<int, (double Share, string? Reason)> actual)
+            => Assert.All(expected, e => Assert.Equal(e.Share, actual[e.Species].Share, 6));
+
+        [Fact]
+        public void Dp_Route204South_FollowsTheClock()
+        {
+            var day = DiamondShares("345-land", hour: 10).Species;
+            var night = DiamondShares("345-land", hour: 20).Species;
+
+            AssertShares([(Starly, 0.35), (Bidoof, 0.25), (Budew, 0.25), (Shinx, 0.15)], day);
+            Assert.Equal((0.0, "night only"), day[Zubat]);
+            Assert.Equal((0.0, "morning and night only"), day[Kricketot]);
+            AssertShares([(Starly, 0.25), (Bidoof, 0.25), (Budew, 0.15), (Shinx, 0.15), (Zubat, 0.10), (Kricketot, 0.10)], night);
+        }
+
+        [Fact]
+        public void Dp_Route204South_RepelTrick()
+        {
+            var (species, survive) = DiamondShares("345-land", hour: 20, repelLevel: 5);
+
+            AssertShares([(Starly, 0.25), (Bidoof, 0.25), (Budew, 0.25), (Shinx, 0.25)], species);
+            Assert.Equal((0.0, "blocked by Repel"), species[Zubat]);
+            Assert.Equal((0.0, "blocked by Repel"), species[Kricketot]);
+            Assert.Equal(0.20, survive, 6);
+        }
+
+        [Fact]
+        public void Dp_Route204South_KeenEye()
+        {
+            var (species, survive) = DiamondShares("345-land", hour: 10, lead: Ability.KeenEye, leadLevel: 9);
+
+            AssertShares([(Starly, 1 / 3.0), (Bidoof, 0.25), (Budew, 0.25), (Shinx, 1 / 6.0)], species);
+            Assert.Equal(0.60, survive, 6);
+        }
+
+        [Fact]
+        public void Dp_OreburghMine_SumsASpeciesSlots()
+        {
+            AssertShares([(Geodude, 0.70), (Zubat, 0.20), (Onix, 0.10)], DiamondShares("198-land", hour: 10).Species);
+            AssertShares([(Geodude, 28 / 58.0), (Zubat, 20 / 58.0), (Onix, 10 / 58.0)], DiamondShares("198-land", hour: 10, repelLevel: 7).Species);
+        }
+
+        [Fact]
+        public async Task Dp_RepelClose_SaysNothing()
         {
             GameProfile dp = Dp(Metadata);
             var bot = new FakeBot(Task.CompletedTask, dp);
 
-            Assert.Equal((null, null, null), await dp.RateInputs!(bot, CancellationToken.None));
             Assert.Equal((false, null), await dp.CloseRepelMessage!(bot, default, TimeSpan.Zero, TimeSpan.Zero, NullLogger.Instance, CancellationToken.None));
         }
 

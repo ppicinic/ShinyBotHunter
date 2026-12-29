@@ -75,7 +75,14 @@ namespace ShinyBotHunter.Games.Dppt
                 landTileKind: wild ? milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor : null,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), provider.GetRequiredService<ILogger<DpptNewGame>>()),
-                rateInputs: wild ? (_, _) => Task.FromResult<(int?, int?, int?)>((null, null, null)) : null,
+                rates: wild ? Gen4Rates.Compute : null,
+                rateInputs: wild
+                    ? async (bot, ct) =>
+                    {
+                        ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(table.ClockHour, [], 4), new(table.Anchor, [table.RepelSteps], 1)], ct: ct);
+                        return (null, BitConverter.ToInt32(read[0].Bytes, 0), read[1].Status == ChainBlockStatus.Ok ? read[1].Bytes[0] : null);
+                    }
+                    : null,
                 closeRepelMessage: wild ? (_, _, _, _, _, _) => Task.FromResult<(bool, string?)>((false, null)) : null)
             {
                 TellsSeekStops = wild,
