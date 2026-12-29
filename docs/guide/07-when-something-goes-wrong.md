@@ -147,13 +147,13 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 
 ### A rod milestone's fishing spot
 
-On HeartGold and SoulSilver, **Run** checks the fishing spot of a rod milestone before anything is pressed. On a plan's Run the sentence starts with the step, such as `Rule 2: `. The [wild encounter page](04-hunts/01-wild-encounter.md#fish-with-a-rod) describes the hunt.
+On HeartGold and SoulSilver, **Run** checks the fishing spot of a rod milestone before anything is pressed. A Chained Encounter leg is not checked: a chained hunt does not use anchors. On a plan's Run the sentence starts with the step, such as `Rule 2: `. The [wild encounter page](04-hunts/01-wild-encounter.md#fish-with-a-rod) describes the hunt.
 
 | You see | It means | Do |
 |---|---|---|
 | `<place>: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.` | The place has no generated fishing spot, and no anchor is set on the milestone. | Stand your character facing the place's water and click **Set anchor here** in the [Milestone Editor](03-dashboard.md#the-anchor). |
-| `<place>: the anchor (<x>, <y>) is on map <n>, which is not part of this location.` | The anchor set on the milestone is at another place. | Set it again facing the place's own water, or click **Clear** to use the generated spot. |
-| `<place>: the anchor (<x>, <y>) facing <way> does not face water.` | The tile in front of the anchor is not water. | Set it again while facing the water, or click **Clear** to use the generated spot. |
+| `<place>: the anchor (<x>, <y>) is on map <n>, which is not part of this location.` | The anchor set on the milestone is at another place. | Set it again facing the place's own water, or click **Clear** to use the generated spot, where the place has one. |
+| `<place>: the anchor (<x>, <y>) facing <way> does not face water.` | The tile in front of the anchor is not water. | Set it again while facing the water, or click **Clear** to use the generated spot, where the place has one. |
 | `<place>: no path without an HM from where the bot stands to the anchor (<x>, <y>). Standing on the anchor, the hunt can start.` | The bot found no way to the spot with no field move at all, Cut included. | Walk your character onto the anchor's tile, or somewhere it can walk there from, and start again. |
 
 ### The anchor in the Milestone Editor
