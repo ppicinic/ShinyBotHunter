@@ -211,7 +211,10 @@ namespace ShinyBotHunter.Generators.Maps
 
         private static void Place(Map map, Person person)
         {
-            map[person.Y, person.X] = Constant.MAP_Blocked;
+            if (map[person.Y, person.X] is not (Constant.MAP_Portal1 or Constant.MAP_Portal2))
+            {
+                map[person.Y, person.X] = Constant.MAP_Blocked;
+            }
             if (!person.Walks)
             {
                 return;

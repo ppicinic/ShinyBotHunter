@@ -17,6 +17,9 @@ namespace ShinyBotHunter.Tests
         private const int AssistantHouse1F = 423;
         private const int AssistantHouse2F = 424;
 
+        private const int FlagField = 4;
+        private const int ScriptField = 5;
+
         private const ushort Blocked = 0x8000;
         private const byte StairsEast = 0x5E;
         private const byte StairsWest = 0x5F;
@@ -174,30 +177,17 @@ namespace ShinyBotHunter.Tests
         [Fact]
         public void FlaggedRock_IsBlocked()
         {
-            string copy = Path.Combine(Path.GetTempPath(), "dpfixture-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                foreach (string file in Directory.GetFiles(Fixture, "*", SearchOption.AllDirectories))
-                {
-                    string target = Path.Combine(copy, Path.GetRelativePath(Fixture, file));
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(file, target);
-                }
-                string eventFile = Path.Combine(copy, "files", "fielddata", "eventdata", "zone_event_release", "narc_0396.bin");
-                byte[] events = File.ReadAllBytes(eventFile);
-                int fifthPersonsScript = 8 + 4 * 32 + 10;
-                Assert.Equal(10300, BinaryPrimitives.ReadUInt16LittleEndian(events.AsSpan(fifthPersonsScript)));
-                BinaryPrimitives.WriteUInt16LittleEndian(events.AsSpan(fifthPersonsScript), 10001);
-                File.WriteAllBytes(eventFile, events);
+            Map map = OverworldWithSandgemPerson(4, ScriptField, 10300, 10001);
 
-                Map map = Processor(copy).Build()[Overworld];
+            Assert.Equal(Constant.MAP_Blocked, map[845, 168]);
+        }
 
-                Assert.Equal(Constant.MAP_Blocked, map[845, 168]);
-            }
-            finally
-            {
-                Directory.Delete(copy, recursive: true);
-            }
+        [Fact]
+        public void StandingPerson_OnAWarp_LeavesTheWarp()
+        {
+            Map map = OverworldWithSandgemPerson(3, FlagField, 437, 0);
+
+            Assert.Equal(Constant.MAP_Portal1, map[842, 168]);
         }
 
         [Fact]
@@ -241,6 +231,32 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal("Route 201", (string)names["Maps"]![Route201.ToString()]!);
                 Assert.Empty(names["Groups"]!);
             });
+        }
+
+        private static Map OverworldWithSandgemPerson(int person, int field, ushort from, ushort to)
+        {
+            string copy = Path.Combine(Path.GetTempPath(), "dpfixture-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                foreach (string file in Directory.GetFiles(Fixture, "*", SearchOption.AllDirectories))
+                {
+                    string target = Path.Combine(copy, Path.GetRelativePath(Fixture, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target);
+                }
+                string eventFile = Path.Combine(copy, "files", "fielddata", "eventdata", "zone_event_release", "narc_0396.bin");
+                byte[] events = File.ReadAllBytes(eventFile);
+                Span<byte> value = events.AsSpan(8 + person * 32 + field * 2);
+                Assert.Equal(from, BinaryPrimitives.ReadUInt16LittleEndian(value));
+                BinaryPrimitives.WriteUInt16LittleEndian(value, to);
+                File.WriteAllBytes(eventFile, events);
+
+                return Processor(copy).Build()[Overworld];
+            }
+            finally
+            {
+                Directory.Delete(copy, recursive: true);
+            }
         }
 
         private static void WithGeneratedData(Action<string, MapService> check)
