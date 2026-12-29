@@ -7,7 +7,8 @@ namespace ShinyBotHunter.Tests
     [Collection("macro-registry")]
     public class DpGraphProcessorTests
     {
-        private const int Overworld = 0;
+        private const int Overworld = 342;
+        private const int JubilifeArea = 3;
         private const int CoronetMountainside = 211;
         private const int Route201 = 342;
         private const int Route206 = 350;
@@ -131,7 +132,7 @@ namespace ShinyBotHunter.Tests
             var route = await Search(withMapsWithoutNodes: true).FindNodePath(Route201, 150, 844, PokemonCenter2F, 3, 10, new Capability(), 0);
 
             Assert.Equal(
-                [(Overworld, 150, 844), (Overworld, 177, 843), (PokemonCenter, 8, 12), (PokemonCenter, 3, 10), (PokemonCenter2F, 3, 10)],
+                [(JubilifeArea, 150, 844), (JubilifeArea, 177, 843), (PokemonCenter, 8, 12), (PokemonCenter, 3, 10), (PokemonCenter2F, 3, 10)],
                 route!.Select(point => (point.Node.MapId, point.Node.X, point.Node.Y)));
         }
 

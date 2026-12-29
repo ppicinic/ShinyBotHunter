@@ -160,7 +160,7 @@ The three choices as they were put to him:
 
 ## Risks
 
-- **The overworld is one map with every outdoor door as a node.** The generator runs the tile search between each pair, and a plan runs it from the start tile to the nodes of its map. HGSS avoids this with 22 hand-made zones. Measured on 2026-12-29: 640 ms from Route 201 to Sandgem against 6 ms on HGSS, because 200 of the 226 doors cannot be reached and each is searched for in full. #1491 splits the overworld into continuous maps, as the owner did for HGSS.
+- **The overworld is one map with every outdoor door as a node.** The generator runs the tile search between each pair, and a plan runs it from the start tile to the nodes of its map. HGSS avoids this with 22 hand-made zones. Measured on 2026-12-29: 640 ms from Route 201 to Sandgem against 6 ms on HGSS, because 200 of the 226 doors cannot be reached and each is searched for in full. #1491 split the overworld into 16 continuous maps, as the owner did for HGSS: 17 ms for that plan, 13 ms for a middling one, 109 ms for the slowest of 1,500.
 - **The big save's wait**: measured on 2026-12-28 at about 16 s unchanged (research, "A forced shiny, the catch and both saves"). FR-8a's 30 s has room; an emulator at half speed would come close to it.
 - **Catching with a full party** was run on 2026-12-28: the Pokémon goes to box 1 and the big save follows.
 - **Tile behaviour names** are from the Platinum decompilation; only grass, open ground, a door and a ledge were stood on or beside.
