@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Pathfinding;
@@ -231,6 +232,29 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal("Route 201", (string)names["Maps"]![Route201.ToString()]!);
                 Assert.Empty(names["Groups"]!);
             });
+        }
+
+        [Theory]
+        [InlineData(Route201, "Route 201")]
+        [InlineData(Sandgem, "Sandgem Town")]
+        [InlineData(PokemonCenter, "Sandgem Town, indoors")]
+        [InlineData(PokemonCenter2F, "Sandgem Town, indoors")]
+        public void Places_AreTheNamesThePlayerKnows(int map, string place)
+        {
+            WithGeneratedData((_, service) =>
+            {
+                Assert.Equal(place, service.GetMapLookup(map).Place);
+                Assert.Equal("T02PC0101", service.GetMapLookup(PokemonCenter).InternalName);
+            });
+        }
+
+        [Fact]
+        public void Place_IsNotWritten_WhereAGameHasNone()
+        {
+            var lookup = new MapLookup { BotMapId = 30, InternalName = "T20" };
+
+            Assert.Equal("""{"BotMapId":30,"InternalName":"T20"}""", JsonConvert.SerializeObject(lookup));
+            Assert.Equal("""{"BotMapId":30,"InternalName":"T20"}""", System.Text.Json.JsonSerializer.Serialize(lookup));
         }
 
         private static Map OverworldWithSandgemPerson(int person, int field, ushort from, ushort to)

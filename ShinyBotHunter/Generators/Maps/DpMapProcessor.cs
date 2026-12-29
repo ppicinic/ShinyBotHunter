@@ -47,6 +47,7 @@ namespace ShinyBotHunter.Generators.Maps
         private const int ChunkSize = 32;
         private const int LandHeaderBytes = 16;
         private const int MapNameBytes = 16;
+        private const int Overworld = 0;
 
         internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area);
 
@@ -183,10 +184,16 @@ namespace ShinyBotHunter.Generators.Maps
                     }
                 }
             }
-            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup { BotMapId = botMapIds[header.Id], InternalName = header.InternalName });
+            var locationNames = LocationNames();
+            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup
+            {
+                BotMapId = botMapIds[header.Id],
+                InternalName = header.InternalName,
+                Place = locationNames.GetValueOrDefault(header.Id) ?? (botMapIds[header.Id] == Overworld ? header.Area : $"{header.Area}, indoors"),
+            });
             File.WriteAllText(Path.Combine(outputDir, "mapreverselookup.json"), JsonConvert.SerializeObject(lookup));
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
-            var names = new { Maps = LocationNames(), Groups = new Dictionary<string, string>() };
+            var names = new { Maps = locationNames, Groups = new Dictionary<string, string>() };
             File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
             return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps());
         }
