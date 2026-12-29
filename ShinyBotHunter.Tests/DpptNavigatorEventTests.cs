@@ -223,8 +223,9 @@ namespace ShinyBotHunter.Tests
             await walk.RunAsync();
 
             Assert.Equal([ToTheDoor, "clear"], walk.Bot.Macros);
-            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to T02PC0102 (3, 10): the player stands on T02PC0101 (8, 11), free to move, "
-                + "and T02PC0101 (8, 12) was expected. Walk the player on by hand, then press Resume.");
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to Sandgem Town, indoors (3, 10): the player stands on Sandgem Town, indoors (8, 11), free to move, "
+                + "and Sandgem Town, indoors (8, 12) was expected. Walk the player on by hand, then press Resume.");
+            Assert.Contains(walk.Logger.Entries, e => e.Message.Contains("stopped") && e.Message.Contains("T02PC0101"));
         }
 
         [Fact]
@@ -236,7 +237,7 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(2, walk.ReadsInStage[1]);
             Assert.Equal("clear", walk.Bot.Macros[1]);
-            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to R201 (150, 844): the player stands on T02R0201 (6, 10), free to move, "
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to Route 201 (150, 844): the player stands on Sandgem Town, indoors (6, 10), free to move, "
                 + "and the overworld (177, 843) was expected. Walk the player on by hand, then press Resume.");
         }
 
@@ -286,7 +287,7 @@ namespace ShinyBotHunter.Tests
             await walk.RunAsync();
 
             Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
-            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to R201 (150, 844): the player stands on R201 (155, 844), unable to move, "
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to Route 201 (150, 844): the player stands on Route 201 (155, 844), unable to move, "
                 + "and has not got any further for 0 s. Walk the player on by hand, then press Resume.");
         }
 
@@ -297,7 +298,7 @@ namespace ShinyBotHunter.Tests
 
             await walk.RunAsync();
 
-            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to T02PC0102 (3, 10): the player stands on T02PC0101 (8, 12), unable to move, "
+            walk.AssertStopped("fake.nds: the walk stopped. Stuck walking to Sandgem Town, indoors (3, 10): the player stands on Sandgem Town, indoors (8, 12), unable to move, "
                 + "and has not got any further for 0 s. Walk the player on by hand, then press Resume.");
             Assert.Contains(walk.Logger.Entries, e => e.Message.Contains("field task 0x02038D49"));
         }
@@ -322,7 +323,7 @@ namespace ShinyBotHunter.Tests
             await walk.RunAsync();
 
             Assert.Empty(walk.Bot.Macros);
-            walk.AssertStopped("fake.nds: the walk stopped. No way on foot from D05R0105 (12, 36) to R201 (150, 844) is known. "
+            walk.AssertStopped("fake.nds: the walk stopped. No way on foot from Mt. Coronet South Mountainside (12, 36) to Route 201 (150, 844) is known. "
                 + "Walk the player to the hunting spot by hand, then press Resume.");
         }
 

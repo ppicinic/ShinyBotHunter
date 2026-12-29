@@ -66,6 +66,9 @@ namespace ShinyBotHunter.Pathfinding
     {
         public int BotMapId { get; set; }
         public string InternalName { get; set; } = null!;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Place { get; set; }
     }
     public class MapService
     {
