@@ -473,6 +473,18 @@ namespace ShinyBotHunter.BotControl
                 disabled.TryAdd("Pickup", new());
                 disabled["Pickup"].TryAdd("true", pickup);
             }
+            if (entry.Bot!.Profile.Capabilities.HasFishing)
+            {
+                Modality[]? rods = party is null ? null : await wild.ReadRodsAsync(entry.Bot!);
+                foreach (EncounterType type in WildStart.FishingTypes)
+                {
+                    if ((party is null ? WildStart.PartyUnreadable : WildStart.RodRefusal(type, rods)) is { } fishing)
+                    {
+                        disabled.TryAdd("EncounterType", new());
+                        disabled["EncounterType"].TryAdd(type.ToString(), fishing);
+                    }
+                }
+            }
             if (disabled.Count == 0)
             {
                 return actions;
