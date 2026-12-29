@@ -169,7 +169,7 @@ namespace ShinyBotHunter.Pathfinding
                     return null;
                 }
             }
-            else if (tile == Constant.MAP_Free)
+            else if (tile == Constant.MAP_Free || tile == Constant.MAP_CaveFloor)
             {
                 if (top.ActionNeeded == MoveAction.Bridge && map[top.Y, top.X] != Constant.MAP_BridgeStart)
                 {
