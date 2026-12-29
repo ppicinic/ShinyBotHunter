@@ -2,8 +2,7 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    // US revision 5 for Diamond and Pearl, US revision 1 for Platinum (dppt-starter.md "Memory", "The pointer chain",
-    // "The name screen"). Pearl shares Diamond's statics; the shared battle and enemy members are unmapped, unread, throw.
+    // US revision 5 for Diamond and Pearl, 1 for Platinum (dppt-starter.md "Memory", "The pointer chain", "The name screen"). Pearl shares Diamond's statics; the shared battle and enemy members are unmapped, unread, throw.
     public class DpptPointerService : IPointerService
     {
         public static readonly DpptPointerService Dp = new()
@@ -29,6 +28,8 @@ namespace ShinyBotHunter.Games.Dppt
             BattleSetupFlagsHops = [0x00, 0x04, 0x18, 0x00],
             WildPartyHops = [0x00, 0x04, 0x18, 0x08, 0x04],
             BattleMenuHops = [0x00, 0x04, 0x1C, 0x30, 0x00],
+            ClockHour = 0x021C4828,
+            RepelSteps = 0x145F4,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -61,7 +62,6 @@ namespace ShinyBotHunter.Games.Dppt
         // The first party slot, from B; no symbol; offset; observed Diamond and Platinum
         public int PartySlots { get; private init; }
 
-        // Bytes in a party Pokemon, 0xEC on both, the HGSS format; no symbol
         public int PartyPokemonSize => 0xEC;
 
         // Position x and y as 16.16, for the M action; no symbol; roots; observed Diamond and Platinum
@@ -112,6 +112,12 @@ namespace ShinyBotHunter.Games.Dppt
 
         // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond and Pearl
         public int[] BattleMenuHops { get => field ?? throw NotMapped(nameof(BattleMenuHops)); private init; }
+
+        // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond
+        public uint ClockHour { get; private init; }
+
+        // Repel steps left (u8), 0 with no Repel, from B; no symbol; offset; observed Diamond
+        public int RepelSteps { get; private init; }
 
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
