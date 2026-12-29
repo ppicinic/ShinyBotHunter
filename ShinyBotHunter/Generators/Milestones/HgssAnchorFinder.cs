@@ -33,6 +33,60 @@ namespace ShinyBotHunter.Generators.Milestones
             return await FindAsync(tiles, first) ?? await FindAsync(tiles, new Capability { CapabilityMask = 0xFF });
         }
 
+        public async Task<(Anchor Anchor, Direction Facing, string Case)?> RodStandAsync(IReadOnlyList<(int Id, string Internal, bool Overworld)> milestoneMaps)
+        {
+            List<(int Map, int X, int Y, Direction Facing)> Stands(byte kind) => milestoneMaps
+                .SelectMany(m => Shores(maps.GetMap(m.Id), Tiles(m.Id, m.Internal, m.Overworld, kind)).Select(s => (m.Id, s.X, s.Y, s.Facing))).ToList();
+            return await BestShore(Stands(Constant.MAP_Free), Stands(Constant.MAP_Grass), CenterCost);
+        }
+
+        internal static List<(int X, int Y, Direction Facing)> Shores(Map map, IReadOnlySet<(int X, int Y)> tiles)
+        {
+            var shores = new List<(int X, int Y, Direction Facing)>();
+            foreach (var (x, y) in tiles.OrderBy(t => t.Y).ThenBy(t => t.X))
+            {
+                foreach (var facing in AllDirections)
+                {
+                    var (stepX, stepY) = facing switch { Direction.Up => (0, -1), Direction.Down => (0, 1), Direction.Left => (-1, 0), _ => (1, 0) };
+                    int waterX = x + stepX, waterY = y + stepY;
+                    if (waterX >= 0 && waterY >= 0 && waterX < map.Width && waterY < map.Height && map[waterY, waterX] == Constant.MAP_Surf)
+                    {
+                        shores.Add((x, y, facing));
+                        break;
+                    }
+                }
+            }
+            return shores;
+        }
+
+        internal static async Task<(Anchor Anchor, Direction Facing, string Case)?> BestShore(IReadOnlyList<(int Map, int X, int Y, Direction Facing)> floor,
+            IReadOnlyList<(int Map, int X, int Y, Direction Facing)> grass, Func<int, int, int, Capability, Task<int?>> cost)
+        {
+            foreach (var (capability, name) in new[] { (new Capability(), "no HM"), (new Capability { CapabilityMask = 0xFF }, "HMs") })
+            {
+                foreach (var stands in new[] { floor, grass })
+                {
+                    (Anchor Anchor, Direction Facing, string Case)? best = null;
+                    int bestCost = int.MaxValue;
+                    foreach (var (map, x, y, facing) in stands)
+                    {
+                        int? found = await cost(map, x, y, capability);
+                        if (found < bestCost)
+                        {
+                            best = (new Anchor(map, x, y, 0, 0), facing, name);
+                            bestCost = found.Value;
+                        }
+                    }
+                    if (best is not null)
+                    {
+                        return best;
+                    }
+                }
+            }
+            return floor.Concat(grass)
+                .Select(s => ((Anchor Anchor, Direction Facing, string Case)?)(new Anchor(s.Map, s.X, s.Y, 0, 0), s.Facing, "no walk check")).FirstOrDefault();
+        }
+
         // No HM fallback, and no stand on water, a Cut tile or a Rock Smash tile: headbutt while surfing is not run.
         public async Task<HeadbuttTree[]> StandAsync(HeadbuttTree[] trees, int id, string internalName, bool overworld)
         {
