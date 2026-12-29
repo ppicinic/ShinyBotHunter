@@ -3,14 +3,14 @@ import type { Dispatch } from 'react'
 import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PhoneStonesEstimate, PickerMilestone } from '../../types/api'
 import { useAppContext } from '../../context/AppContext'
 import { getPhoneStonesEstimate } from '../../services/apiClient'
-import { estimateText, requiredParamsFilled, stonesAsked } from './actionSchema'
+import { estimateText, requiredParamsFilled, ROD_ENCOUNTER_TYPES, stonesAsked } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
 import { anchorHunt, staticEncounterLine } from './MilestoneAnchorSection'
 
 // The Wild Encounter form's anchor line. At a headbutt location it names the file's tree chosen in the Milestone Editor, or
 // says the bot headbutts the tree it faces (E-13); a chosen tree with no stand any more has no anchor.
-function anchorLine(m: PickerMilestone): string {
+export function anchorLine(m: PickerMilestone): string {
   const tile = m.anchor && `map ${m.anchor.map} (${m.anchor.x}, ${m.anchor.y})`
   if (m.modality === 'Headbutt') {
     if (m.tree == null) return 'No tree chosen: headbutts the tree the bot is facing'
@@ -18,8 +18,10 @@ function anchorLine(m: PickerMilestone): string {
       ? `Anchor: ${tile}, headbutt, tree ${m.tree + 1}, chosen for this file`
       : `Tree ${m.tree + 1} chosen for this file has no stand; choose a tree again in the Milestone Editor.`
   }
+  const fishing = m.huntable && m.modality ? ROD_ENCOUNTER_TYPES[m.modality] : undefined
+  if (fishing && !tile) return 'No fishing spot: Run is refused until one is set in the Milestone Editor.'
   return m.anchor
-    ? `Anchor: ${tile}, ${anchorHunt(m.anchor, m.modality)}, ${m.anchorSet ? 'set on this milestone' : 'generated'}`
+    ? `Anchor: ${tile}, ${anchorHunt(m.anchor, m.modality, fishing)}, ${m.anchorSet ? 'set on this milestone' : 'generated'}`
     : 'No anchor: hunted where the bot stands'
 }
 

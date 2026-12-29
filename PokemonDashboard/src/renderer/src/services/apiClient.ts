@@ -1,5 +1,5 @@
 import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
-import type { GoalPreset, PhaseInfo, Plan, ResyncChange, RomVersion } from '../types/api'
+import type { EncounterType, GoalPreset, PhaseInfo, Plan, ResyncChange, RomVersion } from '../types/api'
 
 // Every request the dashboard makes to the backend, one function per endpoint. Each goes through
 // the main process and returns a Response; the call sites keep their own status and error handling.
@@ -137,9 +137,9 @@ export function detachLocation(apiUrl: string, game: string, name: string): Prom
   return request('DELETE', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/location`)
 }
 
-// The milestone's anchor becomes where the bot at pos stands and how it faces, hunted as type with this range (Spin: none);
+// The milestone's anchor becomes where the bot at pos stands and how it faces, hunted as type with this range (Spin and fishing: none);
 // nothing is pressed. 200 with the MilestoneAnchor, 400 with the reason, 404 for an unknown milestone.
-export function setAnchor(apiUrl: string, game: string, name: string, pos: number, type: 'Run' | 'Spin', xRange: number, yRange: number): Promise<Response> {
+export function setAnchor(apiUrl: string, game: string, name: string, pos: number, type: EncounterType, xRange: number, yRange: number): Promise<Response> {
   return request('PUT', `${apiUrl}/api/milestones/${encodeURIComponent(game)}/${encodeURIComponent(name)}/anchor?pos=${pos}&encounterType=${type}&xRange=${xRange}&yRange=${yRange}`)
 }
 
