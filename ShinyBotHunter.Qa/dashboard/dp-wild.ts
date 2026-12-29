@@ -5,7 +5,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  backendLines, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatHotkey, sha256, shotAll,
+  backendLines, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatKeyByPipe, sha256, shotAll,
   settle, startEmulatorRecorder, step, waitForLine
 } from './driver'
 import { dpptVariant, encountersSince, launchDppt, liveCopy, readScreen, readTile, recordsInSave, type Row, type Tile } from './dppt-starter'
@@ -117,9 +117,8 @@ async function expectOriginals(when: string): Promise<void> {
   expect(await readSites(), `the cheat's six addresses ${when}`).toEqual(SITES.map((s) => s.original))
 }
 
-function toggleCheat(what: 'arm' | 'disarm'): void {
-  const hotkey = sendCheatHotkey()
-  expect(hotkey.sent, `EmuHawk was not the foreground window when the hotkey was sent to ${what} the cheat; the foreground was ${hotkey.foreground}`).toBe(true)
+async function toggleCheat(what: 'arm' | 'disarm'): Promise<void> {
+  await sendCheatKeyByPipe(`${what} the cheat`)
 }
 
 export type Scene = { handle: string; frame: Frame; admin: Page; card: Locator; pages: Record<string, Page>; staged: Buffer }
@@ -164,14 +163,14 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
       fs.writeFileSync(target, CHEAT)
       step(`cheat installed as ${target}`)
     }
-    if (clock) clockConfig(clock)
+    if (cheat || clock) clockConfig(clock ?? null, cheat)
     const admin = await startFrame(frame)
     const pages = { admin, ...(open ? await open(admin, frame.app!) : await openWild(handle, location ?? null, frame.app!)) }
-    if (clock) {
+    if (cheat || clock) {
       await admin.getByRole('button', { name: 'Bot Control', exact: true }).click()
       const sound = admin.getByTestId('top-level-action-Launch Bot + Continue').locator('input[type="checkbox"]')
       await sound.click()
-      await expect(sound, 'Sound On, so the launch reads the config with the clock').toBeChecked()
+      await expect(sound, 'Sound On, so the launch reads the config copy made for this run').toBeChecked()
     }
     const card = await launchDppt(admin, 'DP', handle, START)
     startEmulatorRecorder('emulator')
@@ -387,7 +386,7 @@ export async function armAndPark(s: Scene, alert: boolean, started?: string): Pr
   const at = started ?? (await startWild(s.card, { mode: 'Spin' }, undefined, { milestone: MILESTONE }))
   await waitDp(OVER, 1, 3 * MINUTE, 'one plain battle before the cheat')
   checkBattle(battles(backendLog())[0], 1)
-  toggleCheat('arm')
+  await toggleCheat('arm')
   let line: string
   try {
     line = await waitDp(SHINY, 1, 5 * MINUTE, 'a shiny encounter with the cheat armed')
@@ -407,7 +406,7 @@ export async function armAndPark(s: Scene, alert: boolean, started?: string): Pr
       .toBe(1)
     await expectNothingPressed('after the Discord read')
   }
-  toggleCheat('disarm')
+  await toggleCheat('disarm')
   return { at, shiny }
 }
 

@@ -329,6 +329,36 @@ foreach ($vk in 0x7B,0x10,0x11) { [K]::keybd_event([byte]$vk, [byte][K]::MapVirt
   return { sent: out.startsWith('sent,'), foreground: out.replace(/^(not )?sent, foreground=/, '') }
 }
 
+const DISTINCT_KEY = { F24: 113, LeftShift: 116, RightShift: 117, LeftCtrl: 118, RightCtrl: 119, LeftAlt: 120, RightAlt: 121 }
+const PRESSED = 0x80000000
+
+export async function sendCheatKeyByPipe(what: string): Promise<void> {
+  const { own } = ownEmulators('EmuHawk.exe')
+  if (own.length !== 1) throw new Error(`this run started ${own.length} EmuHawks, not one; no key sent to ${what}`)
+  const name = `\\\\.\\pipe\\bizhawk-pid-${own[0].pid}-IPCKeyInput`
+  let pipe: number
+  try {
+    pipe = fs.openSync(name, fs.constants.O_WRONLY)
+  } catch (e) {
+    throw new Error(`the key pipe of EmuHawk ${own[0].pid} (${name}) did not open; no key sent to ${what}`, { cause: e })
+  }
+  const send = (event: number): void => {
+    const bytes = Buffer.alloc(4)
+    bytes.writeUInt32LE(event)
+    fs.writeSync(pipe, bytes)
+  }
+  try {
+    const { F24, ...modifiers } = DISTINCT_KEY
+    for (const key of Object.values(modifiers)) send(key)
+    send(F24 + PRESSED)
+    await sleep(120)
+    send(F24)
+  } finally {
+    fs.closeSync(pipe)
+  }
+  step(`F24 (Toggle All Cheats) sent through the key pipe of EmuHawk ${own[0].pid} to ${what}`)
+}
+
 // Not locked: one scenario runs per worker process. The test sets this once, and stopRecorder clears it
 // (called by the test and again by its finally block), never concurrently.
 let recorder: ChildProcess | null = null
