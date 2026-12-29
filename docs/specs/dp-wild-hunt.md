@@ -46,7 +46,7 @@ Usable alone: started on a grass or cave tile, target Any Shiny, hunting where t
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| FR-1 | The DP profile declares `HasWildEncounters`; the Pt profile does not. The parts the profile's constructor requires: the existing `DpptStateReader`; a DP overworld reader (FR-2); a DP battle event (FR-5); `saveGame` as FR-8a; `rateInputs` returning no weekday, hour or Repel count; `closeRepelMessage` returning "not shown, no stop". `IsRepelMessage`, `IsTrainerChallenge` and `SeekLockHandOff` stay unset. | Profile test: DP lists Wild Encounter, Pt does not; HGSS and RS lists unchanged. |
+| FR-1 | The DP profile declares `HasWildEncounters`; the Pt profile does not. The parts the profile's constructor requires: the existing `DpptStateReader`; a DP overworld reader (FR-2); a DP battle event (FR-5); `saveGame` as FR-8a; `rateInputs` returning no weekday, hour or Repel count; `closeRepelMessage` returning "not shown, no stop". `IsRepelMessage`, `IsTrainerChallenge` and `SeekLockHandOff` stay unset. Added 2026-12-28, found while planning #1447: `isPickupMember` answers nobody (the card's action list needs an answer), and training is refused. | Profile test: DP lists Wild Encounter, Pt does not; HGSS and RS lists unchanged. |
 | FR-2 | Overworld reader: map and tile from the location block (`[0x02106FAC] + 0xE44C`: i32 map, warp, x, z; the same location as `[FS + 0x1C]`, read through the member the state reader already uses), facing from the player's map object (`[[FS + 0x38] + 0x2C] + 0x28`: 0 up, 1 down, 2 left, 3 right). New members on `DpptPointerService` in the table's comment format. | Unit tests on `FakeMemoryClient` with the research doc's bytes. |
 | FR-3 | Spin: the shared event with four DP registry macros, `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, each HGSS's text (a 3-frame tap, then 5 frames). After a battle the tile must be the start tile, or the bot stops. | Unit test: the four cached macros. QA: turns in order, tile unchanged. |
 | FR-4 | Run: the shared event with a DP `RunHold` macro (`H.B.1`), joined to the first move with `:` and never released inside the macro string (ApiHawk applies a release when it parses the string). The watched addresses are the two position statics the starter hunt uses. | Unit test: the Run macro string. QA: the player runs (8 frames a tile). |
@@ -96,6 +96,7 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | A2 #1445 | The battle event | FR-5, FR-6, FR-7, FR-8 (parking) | A1 |
 | A3 #1446 | Both saves | FR-8a, FR-8 (save) | |
 | A4 #1447 | The hunt switched on | FR-1, FR-3, FR-4, FR-8 | A1, A2, A3 |
+| A5 #1468 | The card greys what Diamond and Pearl cannot do | FR-1 | A4 |
 | B1 #1448 | The hold in the macro writer | FR-14 (shared) | |
 | B2 #1449 | The map generator | FR-9, FR-10, FR-11, FR-13 | |
 | B3 #1450 | The graph and its weights | FR-12 | B2 |
@@ -104,10 +105,10 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | C1 #1453 | The milestone generator | FR-17, FR-22 | B2 |
 | C2 #1454 | Anchors, milestones switched on | FR-18, FR-19 | B5, C1 |
 | C3 #1455 | The modes and the gender rows | FR-20, FR-21 | |
-| Q1 #1456 | QA scenarios: the hunt and the saves | | A4 |
+| Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
 | Q2 #1457 | QA scenarios: the walk and the milestone | | Q1, C2, C3 |
 
-Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA saves are copies of the spike's: Route 201 with a level 6 Piplup and 15 Poké Balls, and the one it left with a Starly in box 1. The guide gets a Diamond and Pearl section on the Wild Encounter page and the milestone editor page in the same PRs.
+Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, on Diamond, and `dp-wild-spin` on Pearl. The QA saves are copies of the spike's: Route 201 with a level 6 Piplup and 15 Poké Balls, and the one it left with a Starly in box 1. The guide gets a Wild Encounter page for Diamond and Pearl, as Ruby and Sapphire have, and the milestone editor page is brought up to date, in the same PRs.
 
 ## What is added, and why
 
@@ -115,7 +116,7 @@ Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wi
 - **Data:** `Data/DP/maps.bin`, `graph.bin`, the game-id lookup, `map-names.json`, `milestones.json.gz`, and an empty `boulders.json`, which the map loader reads.
 - **Macros:** `Macro/Configs/DP/` `SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, the Run touch.
 - **Code under `Games/Dppt/`:** an overworld reader, a battle event, a navigator event; new `DpptPointerService` members.
-- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument.
+- **Shared code touched:** the macro writer's optional hold; the save step's stale time as an argument; the greyed choices of the Wild Encounter card, which show the same on HGSS and RS.
 - **A goal preset:** LivingDex (female sprites).
 - No package, project, config key, interface or new folder. No `SlotCondition` value.
 
