@@ -1,0 +1,232 @@
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
+using ShinyBotHunter.Pokedex;
+using ShinyBotHunter.Pokemon;
+
+namespace ShinyBotHunter.Tests
+{
+    [Collection("macro-registry")]
+    public class DpptBattleEventTests
+    {
+        private const uint FieldSystem = 0x021C5A08;
+        private const string FlagsHops = "0,4,24,0";
+        private const string WildPartyHops = "0,4,24,8,4";
+        private const ushort Bidoof = 399;
+
+        private static readonly TimeSpan Long = TimeSpan.FromSeconds(5);
+
+        private static readonly GameSnapshot Task1 = new(GameScreen.FieldTask, null, null, null, 0x0204AEA9);
+        private static readonly GameSnapshot Opening = new(GameScreen.BattleStarting, null, null, null, null, AppState: 9);
+        private static readonly GameSnapshot Menu = new(GameScreen.BattleMenu, null, null, null, null);
+
+        private static readonly byte[] Plain = Encode(0x30, 0);
+        private static readonly byte[] Shiny = Encode(0x30, 0x30);
+        private static readonly byte[] Corrupt = Encode(0x30, 0, corrupt: true);
+
+        private static readonly ChainBlockResult Null = new(ChainBlockStatus.NullPointer, 2, []);
+
+        public DpptBattleEventTests()
+        {
+            Directory.SetCurrentDirectory(RepoPaths.AppProject);
+        }
+
+        // A level 3 Bidoof. PID 0x30 keeps the four blocks in order; it is shiny for OT 0x30 and not for OT 0.
+        private static byte[] Encode(uint pid, uint otId, bool corrupt = false)
+        {
+            byte[] raw = new byte[0xEC];
+            BitConverter.GetBytes(pid).CopyTo(raw, 0x00);
+            BitConverter.GetBytes(Bidoof).CopyTo(raw, 0x08);
+            BitConverter.GetBytes(otId).CopyTo(raw, 0x0C);
+            raw[0x8C] = 3;
+            ushort checksum = 0;
+            for (int i = 0x08; i < 0x88; i += 2)
+            {
+                checksum += BitConverter.ToUInt16(raw, i);
+            }
+            BitConverter.GetBytes(checksum).CopyTo(raw, 0x06);
+            Encrypt(raw, 0x08, 0x88, checksum);
+            Encrypt(raw, 0x88, 0xEC, pid);
+            raw[0x20] ^= (byte)(corrupt ? 1 : 0);
+            return raw;
+        }
+
+        private static void Encrypt(byte[] raw, int from, int to, uint seed)
+        {
+            for (int i = from; i < to; i += 2)
+            {
+                seed = seed * 0x41C64E6D + 0x6073;
+                BitConverter.GetBytes((ushort)(BitConverter.ToUInt16(raw, i) ^ (seed >> 16))).CopyTo(raw, i);
+            }
+        }
+
+        private static ChainBlockResult Read(params byte[] bytes) => new(ChainBlockStatus.Ok, 0, bytes);
+
+        private static ChainBlockResult Party(byte[] pokemon, int count = 1) => Read([.. BitConverter.GetBytes(count), .. pokemon]);
+
+        // Each stage's snapshots in turn, the last repeating; a press moves to the next stage, and one press too many throws.
+        private sealed class StagedReader(GameSnapshot[][] stages) : IGameStateReader
+        {
+            private Queue<GameSnapshot> queue = new(stages[0]);
+
+            public int Stage { get; private set; }
+
+            public GameSnapshot Last { get; private set; }
+
+            public void Advance() => queue = new(stages[++Stage]);
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct)
+            {
+                Last = queue.Count > 1 ? queue.Dequeue() : queue.Peek();
+                return Task.FromResult(Last);
+            }
+        }
+
+        private sealed class Battle
+        {
+            public GameState State { get; }
+            public List<(string Macro, GameScreen At, int Logged)> Presses { get; } = [];
+            public List<PersistPokemonData> Logged { get; } = [];
+            public List<PersistPokemonData> Alerted { get; } = [];
+            public List<string> StopMessages { get; } = [];
+            public RecordingLogger<DpptBattleEvent> Logger { get; } = new();
+            public ChainBlockResult Flags { get; init; } = Read(0, 0, 0, 0);
+            public Queue<ChainBlockResult> Wild { get; init; } = new([Party(Plain)]);
+
+            public Battle(params GameSnapshot[][] stages)
+            {
+                PokemonMetadataService metadata = new(null!);
+                metadata.Seed(new PokemonMetadata { Id = Bidoof, PokemonName = "Bidoof", PokeApiName = "bidoof" });
+                StagedReader reader = new(stages);
+                FakeBot bot = new(Task.CompletedTask, DpptProfile.CreateDp(metadata))
+                {
+                    ChainBlocks = blocks => [.. blocks.Select(Answer)],
+                    Pressed = macro =>
+                    {
+                        Presses.Add((macro, reader.Last.Screen, Logged.Count));
+                        reader.Advance();
+                    },
+                    State = reader,
+                };
+                State = new() { Bot = bot, Profile = bot.Profile, Target = new ShinyTarget(), Milestone = "Route 201" };
+                State.State.Push(EventState.ReturnToStart);
+                State.State.Push(EventState.BattleStart);
+            }
+
+            private ChainBlockResult Answer(ChainBlockRequest block)
+            {
+                Assert.Equal(FieldSystem, block.Anchor);
+                return (string.Join(',', block.Hops), block.Length) switch
+                {
+                    (FlagsHops, 4) => Flags,
+                    (WildPartyHops, 240) => Wild.Count > 1 ? Wild.Dequeue() : Wild.Peek(),
+                    _ => throw new InvalidOperationException($"unexpected read {block}"),
+                };
+            }
+
+            public Task<string?> RunAsync(TimeSpan? stale = null, TimeSpan? checksum = null, CancellationToken ct = default)
+                => DpptBattleEvent.RunAsync(State, DpptPointerService.Dp,
+                    p => { Logged.Add(p); return Task.CompletedTask; },
+                    p => { Alerted.Add(p); return Task.CompletedTask; },
+                    s => { StopMessages.Add(s); return Task.CompletedTask; },
+                    stale ?? Long, checksum ?? Long, Logger, ct);
+
+            public void AssertStopped(string? sentence, int presses, int logged)
+            {
+                Assert.NotNull(sentence);
+                Assert.StartsWith("fake.nds: ", sentence);
+                Assert.Equal([sentence], StopMessages);
+                Assert.Equal([EventState.Waiting, EventState.ReturnToStart], State.State);
+                Assert.True(State.StoppedForTrainer);
+                Assert.Equal(presses, Presses.Count);
+                Assert.Equal(logged, Logged.Count);
+                Assert.Empty(Alerted);
+            }
+        }
+
+        [Fact]
+        public async Task ShinyTarget_LogsAlertsAndParks_NothingPressed()
+        {
+            Battle battle = new([Task1, Opening, Menu]) { Wild = new([Party(Shiny)]) };
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Null(stop);
+            PersistPokemonData logged = Assert.Single(battle.Logged);
+            Assert.True(logged.PokemonData.IsShiny);
+            Assert.Same(logged, Assert.Single(battle.Alerted));
+            Assert.Same(logged, battle.State.TargetPokemon);
+            Assert.Equal([EventState.Waiting, EventState.ReturnToStart], battle.State.State);
+            Assert.False(battle.State.StoppedForTrainer);
+            Assert.Empty(battle.Presses);
+            Assert.Empty(battle.StopMessages);
+        }
+
+        [Fact]
+        public async Task CorruptThenGood_IsReadAgainAndLoggedOnce()
+        {
+            Battle battle = new([Menu]) { Wild = new([Party(Corrupt), Party(Shiny)]) };
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Null(stop);
+            PokemonData logged = Assert.Single(battle.Logged).PokemonData;
+            Assert.Equal((0x30u, (ushort)399, (byte)3), (logged.PID, logged.Species, logged.Level));
+        }
+
+        [Theory]
+        [InlineData(true, "its record failed its checksum")]
+        [InlineData(false, "the wild party did not read (NullPointer at hop 2)")]
+        public async Task NotReadInTheWindow_StopsWithoutFleeing(bool corrupt, string cause)
+        {
+            Battle battle = new([Menu]) { Wild = new([corrupt ? Party(Corrupt) : Null]) };
+
+            string? stop = await battle.RunAsync(checksum: TimeSpan.Zero);
+
+            battle.AssertStopped(stop, presses: 0, logged: 0);
+            Assert.Contains(cause, stop);
+            Assert.Contains("It was not logged, and it may be shiny. Resume will neither record nor save a catch: "
+                + "if you catch it, save by hand before you press Resume.", stop);
+        }
+
+        [Theory]
+        [InlineData(1, 1)]
+        [InlineData(0, 2)]
+        [InlineData(0, 0)]
+        public async Task NotOneWildPokemon_StopsAtTheMenu(byte flags, int count)
+        {
+            Battle battle = new([Menu]) { Flags = Read(flags, 0, 0, 0), Wild = new([Party(Plain, count)]) };
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertStopped(stop, presses: 0, logged: 0);
+            Assert.Contains($"the setup flags read 0x{flags} and the wild party count reads {count}.", stop);
+        }
+
+        [Fact]
+        public async Task OpeningNeverReachesTheMenu_StopsNamingTheSnapshot()
+        {
+            Battle battle = new([Opening]);
+
+            string? stop = await battle.RunAsync(stale: TimeSpan.Zero);
+
+            battle.AssertStopped(stop, presses: 0, logged: 0);
+            Assert.Contains($"Waited for the battle menu; the game state stayed {Opening}", stop);
+        }
+
+        [Fact]
+        public async Task CancelledInTheOpening_SendsNothing()
+        {
+            Battle battle = new([Task1, Opening]);
+            using CancellationTokenSource cts = new();
+            await cts.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => battle.RunAsync(ct: cts.Token));
+
+            Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], battle.State.State);
+            Assert.Empty(battle.Presses);
+            Assert.Empty(battle.StopMessages);
+        }
+    }
+}
