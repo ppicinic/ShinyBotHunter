@@ -2,7 +2,7 @@ using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Milestones
 {
-    // Weekday (0 Sunday) and Hour are HGSS's live clock, null on RS. RepelLevel is the level of the first party member
+    // The live clock: Weekday (0 Sunday) on HGSS alone, Hour null on RS. RepelLevel is the level of the first party member
     // neither fainted nor an egg (script_pokemon_util.c:117), while RepelSteps > 0. TreeKind, TreeLocation: headbutt.
     public record RateInputs(int? Weekday, int? Hour, int? RepelSteps, int? RepelLevel, byte LeadAbility, int LeadLevel, bool LeadIsEgg,
         SlotCondition? TreeKind = null, string? TreeLocation = null)
