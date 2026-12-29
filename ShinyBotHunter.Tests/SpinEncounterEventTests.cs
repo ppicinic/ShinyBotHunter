@@ -42,19 +42,19 @@ namespace ShinyBotHunter.Tests
             return state;
         }
 
-        private static FakeBot HgssBot(int x, int y, Direction facing)
+        private static FakeBot HgssBot(int x, int y, Direction facing, GameProfile? profile = null)
         {
             FakeMemoryClient memory = new();
             memory.Place(Hgss.Anchor, BitConverter.GetBytes(AnchorTarget));
             memory.Place((uint)(AnchorTarget + Hgss.FacingOffset), [(byte)facing]);
             memory.Place(Hgss.TrainerX, BitConverter.GetBytes((uint)x << 16));
             memory.Place(Hgss.TrainerY, BitConverter.GetBytes((uint)y << 16));
-            return new FakeBot(Task.CompletedTask) { State = new ScriptedReader(Free, Battle), Overworld = new HgssOverworldReader(memory, Hgss) };
+            return new FakeBot(Task.CompletedTask, profile) { State = new ScriptedReader(Free, Battle), Overworld = new HgssOverworldReader(memory, Hgss) };
         }
 
-        private static FakeBot RsBot(short x, short y, byte facing, Action? chainRead = null)
+        internal static FakeBot RsBot(short x, short y, byte facing, Action? chainRead = null, FakeMemoryClient? memory = null)
         {
-            FakeMemoryClient memory = new();
+            memory ??= new();
             memory.Place(RsPosition, [.. BitConverter.GetBytes(x), .. BitConverter.GetBytes(y)]);
             memory.Place(RsFacing, [facing]);
             return new FakeBot(Task.CompletedTask, RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())))
@@ -261,9 +261,9 @@ namespace ShinyBotHunter.Tests
         public void BuildEncounter_HandOffIsTheProfiles()
         {
             Assert.Equal(TimeSpan.FromSeconds(4), RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())).SeekLockHandOff);
-            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
-            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance);
-            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance);
+            SpinEncounterEvent rsSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(RsBot(14, 4, 0x22), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, _ => Task.CompletedTask);
+            SpinEncounterEvent hgssSpin = (SpinEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, _ => Task.CompletedTask);
+            RunEncounterEvent hgssRun = (RunEncounterEvent)OrchestratorEvent.BuildEncounter(HgssBot(14, 4, Direction.Up), new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance, _ => Task.CompletedTask);
 
             Assert.Equal(TimeSpan.FromSeconds(4), rsSpin.LockedHandOff);
             Assert.Null(hgssSpin.LockedHandOff);
@@ -341,6 +341,103 @@ namespace ShinyBotHunter.Tests
             Assert.True(found);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
             Assert.Empty(bot.Macros);
+        }
+
+        private static GameProfile Telling => FakeBot.DefaultProfile() with { TellsSeekStops = true };
+
+        private static IGameStateReader StopsAfter(int freeReads)
+        {
+            int reads = 0;
+            return new RunEncounterEventTests.FuncReader(() => ++reads <= freeReads ? Free : throw new GameStateTimeoutException("a scripted stop", Free));
+        }
+
+        private static async Task<List<string>> SpinTold(FakeBot bot, IGameStateReader reader, GameState state, EventState endsOn)
+        {
+            List<string> told = [];
+            bot.State = reader;
+
+            await OrchestratorEvent.BuildEncounter(bot, new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, s =>
+            {
+                told.Add(s);
+                return Task.CompletedTask;
+            }).ExecuteAsync(state, CancellationToken.None);
+
+            Assert.Equal([endsOn], state.State);
+            return told;
+        }
+
+        [Theory]
+        [InlineData(11, 22, 0, 1, "fake.nds: the hunt stopped. The player is not on the tile the hunt turns on. That tile is 1 tile left and 2 tiles up from where the player stands: walk back to it, then press Resume.")]
+        [InlineData(11, 22, 74, 1, "fake.nds: the hunt stopped. The player is on another map than the hunting spot, perhaps after a blackout: walk back to the hunting spot, then press Resume.")]
+        [InlineData(10, 20, 0, 0, "fake.nds: the hunt stopped. The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume.")]
+        [InlineData(10, 20, 0, 1, "fake.nds: the hunt stopped. The player cannot move, and no wild battle has started. The bot cannot tell why: most likely a trainer, a Repel that ran out, poison or a sign. Finish it by hand, walk back to the hunting spot if the player has left it, then press Resume.")]
+        public async Task SpinStops_ToldOnce(int x, int y, int startMapId, int freeReads, string expected)
+        {
+            GameState state = Encountering(10, 20);
+            state.StartMapId = startMapId;
+
+            List<string> told = await SpinTold(HgssBot(x, y, Direction.Up, Telling), StopsAfter(freeReads), state, EventState.Waiting);
+
+            Assert.Equal([expected], told);
+        }
+
+        [Theory]
+        [InlineData(11, 22, 1)]
+        [InlineData(10, 20, 0)]
+        [InlineData(10, 20, 1)]
+        public async Task HgssSeekStops_SendNothing(int x, int y, int freeReads)
+        {
+            Assert.Empty(await SpinTold(HgssBot(x, y, Direction.Up), StopsAfter(freeReads), Encountering(10, 20), EventState.Waiting));
+        }
+
+        [Theory]
+        [InlineData(14, 5, 1)]
+        [InlineData(14, 4, 0)]
+        [InlineData(14, 4, 1)]
+        public async Task RsSeekStops_SendNothing(short x, short y, int freeReads)
+        {
+            FakeMemoryClient memory = new();
+
+            Assert.Empty(await SpinTold(RsBot(x, y, 0x22, memory: memory), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            Assert.DoesNotContain(memory.ByteReads, r => r.Address == new RsPointerService().PlayerLocation);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BattleFound_TellsNothing(bool trainer)
+        {
+            ScriptedReader reader = new(Free, Free, trainer ? TrainerChallenge : Battle);
+
+            Assert.Empty(await SpinTold(HgssBot(10, 20, Direction.Up, Telling), reader, Encountering(10, 20), EventState.BattleStart));
+        }
+
+        [Fact]
+        public async Task CancelledSeek_TellsNothing()
+        {
+            FakeBot bot = HgssBot(10, 20, Direction.Up, Telling);
+            bot.State = new ScriptedReader(Free);
+            List<string> told = [];
+            using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(100));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OrchestratorEvent.BuildEncounter(bot, new EncounterParams(EncounterType.Spin), NullLoggerFactory.Instance, s =>
+            {
+                told.Add(s);
+                return Task.CompletedTask;
+            }).ExecuteAsync(Encountering(10, 20), cts.Token));
+
+            Assert.Empty(told);
+        }
+
+        [Theory]
+        [InlineData(11, 20, "1 tile left")]
+        [InlineData(8, 20, "2 tiles right")]
+        [InlineData(10, 21, "1 tile up")]
+        [InlineData(10, 17, "3 tiles down")]
+        [InlineData(11, 22, "1 tile left and 2 tiles up")]
+        public void WayBack(short x, short y, string expected)
+        {
+            Assert.Equal(expected, SpinEncounterEvent.WayBack(10, 20, (x, y)));
         }
     }
 }

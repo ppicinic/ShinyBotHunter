@@ -34,17 +34,17 @@ namespace ShinyBotHunter.Tests
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(queue.Count > 1 ? queue.Dequeue() : queue.Peek());
         }
 
-        private sealed class FuncReader(Func<GameSnapshot> read) : IGameStateReader
+        internal sealed class FuncReader(Func<GameSnapshot> read) : IGameStateReader
         {
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(read());
         }
 
-        private static FakeBot HgssBot(int x, int y, Action<string>? pressed = null)
+        private static FakeBot HgssBot(int x, int y, Action<string>? pressed = null, GameProfile? profile = null)
         {
             FakeMemoryClient memory = new();
             memory.Place(Hgss.TrainerX, BitConverter.GetBytes((uint)x << 16));
             memory.Place(Hgss.TrainerY, BitConverter.GetBytes((uint)y << 16));
-            return new FakeBot(Task.CompletedTask)
+            return new FakeBot(Task.CompletedTask, profile)
             {
                 State = new ScriptedReader(Free, Battle),
                 Overworld = new HgssOverworldReader(memory, Hgss),
@@ -611,6 +611,92 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(events);
             Assert.Empty(bot.Macros);
             Assert.Equal(EventState.BattleStart, state.State.Peek());
+        }
+
+        private static GameProfile Telling => FakeBot.DefaultProfile() with { TellsSeekStops = true };
+
+        private static IGameStateReader StopsAfter(int freeReads)
+        {
+            int reads = 0;
+            return new FuncReader(() => ++reads <= freeReads ? Free : throw new GameStateTimeoutException("a scripted stop", Free));
+        }
+
+        private static async Task<List<string>> RunTold(FakeBot bot, IGameStateReader reader, GameState state, EventState endsOn)
+        {
+            List<string> told = [];
+            bot.State = reader;
+
+            await OrchestratorEvent.BuildEncounter(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance, s =>
+            {
+                told.Add(s);
+                return Task.CompletedTask;
+            }).ExecuteAsync(state, CancellationToken.None);
+
+            Assert.Equal([endsOn], state.State);
+            return told;
+        }
+
+        [Theory]
+        [InlineData(10, 23, 0, 1, "fake.nds: the hunt stopped. The player is off the line the hunt runs on. The middle of the line is 3 tiles up from where the player stands: walk back to it, then press Resume.")]
+        [InlineData(10, 23, 74, 1, "fake.nds: the hunt stopped. The player is on another map than the hunting spot, perhaps after a blackout: walk back to the hunting spot, then press Resume.")]
+        [InlineData(10, 20, 0, 0, "fake.nds: the hunt stopped. The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume.")]
+        [InlineData(10, 20, 0, 1, "fake.nds: the hunt stopped. The player cannot move, and no wild battle has started. The bot cannot tell why: most likely a trainer, a Repel that ran out, poison or a sign. Finish it by hand, walk back to the hunting spot if the player has left it, then press Resume.")]
+        public async Task RunStops_ToldOnce(int x, int y, int startMapId, int freeReads, string expected)
+        {
+            GameState state = Encountering(10, 20);
+            state.StartMapId = startMapId;
+
+            List<string> told = await RunTold(HgssBot(x, y, profile: Telling), StopsAfter(freeReads), state, EventState.Waiting);
+
+            Assert.Equal([expected], told);
+        }
+
+        [Theory]
+        [InlineData(10, 23, 1)]
+        [InlineData(10, 20, 0)]
+        [InlineData(10, 20, 1)]
+        public async Task HgssSeekStops_SendNothing(int x, int y, int freeReads)
+        {
+            Assert.Empty(await RunTold(HgssBot(x, y), StopsAfter(freeReads), Encountering(10, 20), EventState.Waiting));
+        }
+
+        [Theory]
+        [InlineData(14, 9, 1)]
+        [InlineData(14, 4, 0)]
+        [InlineData(14, 4, 1)]
+        public async Task RsSeekStops_SendNothing(short x, short y, int freeReads)
+        {
+            FakeMemoryClient memory = new();
+
+            Assert.Empty(await RunTold(SpinEncounterEventTests.RsBot(x, y, 0x22, memory: memory), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            Assert.DoesNotContain(memory.ByteReads, r => r.Address == new RsPointerService().PlayerLocation);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BattleFound_TellsNothing(bool trainer)
+        {
+            ScriptedReader reader = new(Free, Free, trainer ? TrainerChallenge : Battle);
+
+            Assert.Empty(await RunTold(HgssBot(10, 20, profile: Telling), reader, Encountering(10, 20), EventState.BattleStart));
+        }
+
+        [Fact]
+        public async Task CancelledSeek_TellsNothing()
+        {
+            FakeBot bot = HgssBot(10, 20, profile: Telling);
+            bot.State = new ScriptedReader(Free);
+            List<string> told = [];
+            using CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(100));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OrchestratorEvent.BuildEncounter(bot, new EncounterParams(EncounterType.Run, yRange: 2), NullLoggerFactory.Instance, s =>
+            {
+                told.Add(s);
+                return Task.CompletedTask;
+            }).ExecuteAsync(Encountering(10, 20), cts.Token));
+
+            Assert.Empty(told);
         }
     }
 }
