@@ -21,9 +21,9 @@ namespace ShinyBotHunter.Tests
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
 
         [Fact]
-        public void Route201_IsStarlyAndBidoof()
+        public async Task Route201_IsStarlyAndBidoof()
         {
-            var (milestones, _) = Generate(Fixture);
+            var (milestones, _) = await Generate(Fixture);
 
             Assert.Equal([RomVersion.Diamond, RomVersion.Pearl], milestones.Keys);
             Assert.All(milestones.Values, list =>
@@ -39,9 +39,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void Route201_AtNight_SlotTwoIsBidoof()
+        public async Task Route201_AtNight_SlotTwoIsBidoof()
         {
-            var (milestones, _) = Generate(Fixture);
+            var (milestones, _) = await Generate(Fixture);
 
             Assert.Equal(
                 [new Slot(2, Starly, 3, 3, 10, SlotCondition.Morning), new Slot(2, Starly, 3, 3, 10, SlotCondition.Day), new Slot(2, Bidoof, 3, 3, 10, SlotCondition.Night)],
@@ -49,9 +49,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void DayAndNight_ReplaceSlotsTwoAndThree()
+        public async Task Route201_AnchorIsALeftRightRun()
         {
-            var (milestones, _) = GenerateWithRoute209();
+            var (milestones, report) = await Generate(Fixture);
+
+            Assert.All(milestones.Values, list => Assert.Equal(new Anchor(342, 143, 844, 5, 0), list[0].Anchor));
+            Assert.Contains("Land anchors: run left-right 1, run up-down 0, spin 0, none 0", report);
+        }
+
+        [Fact]
+        public async Task DayAndNight_ReplaceSlotsTwoAndThree()
+        {
+            var (milestones, _) = await GenerateWithRoute209();
             var diamond = Find(milestones, RomVersion.Diamond, HouseLand).Slots.ToLookup(slot => slot.Condition);
             var pearl = Find(milestones, RomVersion.Pearl, HouseLand).Slots.ToLookup(slot => slot.Condition);
 
@@ -65,9 +74,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void SurfAndRods_LevelsAndWeights()
+        public async Task SurfAndRods_LevelsAndWeights()
         {
-            var (milestones, _) = GenerateWithRoute209();
+            var (milestones, _) = await GenerateWithRoute209();
             Slot SlotAt(string id, int index) => Find(milestones, RomVersion.Diamond, id).Slots[index];
 
             Assert.Equal(new Slot(0, Psyduck, 20, 30, 60, SlotCondition.None), SlotAt(HouseSurf, 0));
@@ -77,9 +86,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void EqualMaps_AreOneMilestone()
+        public async Task EqualMaps_AreOneMilestone()
         {
-            var (milestones, _) = GenerateWithRoute209();
+            var (milestones, _) = await GenerateWithRoute209();
 
             var house = Find(milestones, RomVersion.Diamond, HouseLand);
             Assert.Equal([423, 424], house.Maps);
@@ -89,17 +98,17 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void RateZero_GivesNoMilestone()
+        public async Task RateZero_GivesNoMilestone()
         {
-            var (milestones, _) = GenerateWithRoute209();
+            var (milestones, _) = await GenerateWithRoute209();
 
             Assert.Equal([PokemonCenterLand], milestones[RomVersion.Diamond].Where(milestone => milestone.Maps.Contains(420)).Select(milestone => milestone.Id));
         }
 
         [Fact]
-        public void VersionExclusives_ComeFromTheSlots()
+        public async Task VersionExclusives_ComeFromTheSlots()
         {
-            var (milestones, _) = GenerateWithRoute209();
+            var (milestones, _) = await GenerateWithRoute209();
             var metadata = new PokemonMetadataService(null!);
 
             Assert.Equal([MimeJr], GoalPresets.Entries(GoalPreset.VersionExclusives, RomVersion.Diamond, milestones, metadata).Select(entry => entry.Species));
@@ -107,9 +116,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void Report_CountsTheFilesOfEachKind()
+        public async Task Report_CountsTheFilesOfEachKind()
         {
-            var (_, report) = GenerateWithRoute209();
+            var (_, report) = await GenerateWithRoute209();
 
             Assert.Contains("Encounter files: Land 2, Surf 1, OldRod 1, GoodRod 1, SuperRod 1", report);
         }
@@ -117,13 +126,13 @@ namespace ShinyBotHunter.Tests
         private static Milestone Find(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, RomVersion version, string id)
             => milestones[version].Single(milestone => milestone.Id == id);
 
-        private static (IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report) Generate(string checkout)
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout)
         {
             string output = Path.Combine(Path.GetTempPath(), "dpmilestones-" + Guid.NewGuid().ToString("N"));
             try
             {
                 new DpMapProcessor(checkout, output).Generate();
-                string report = new DpMilestoneProcessor(checkout, output).Generate();
+                string report = await new DpMilestoneProcessor(checkout, output).Generate();
                 return (MilestoneFile.Load(output), report);
             }
             finally
@@ -132,7 +141,7 @@ namespace ShinyBotHunter.Tests
             }
         }
 
-        private static (IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report) GenerateWithRoute209()
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> GenerateWithRoute209()
         {
             string copy = Path.Combine(Path.GetTempPath(), "dpfixture-" + Guid.NewGuid().ToString("N"));
             try
@@ -151,7 +160,7 @@ namespace ShinyBotHunter.Tests
                 }
                 File.WriteAllText(headerFile, headers);
 
-                return Generate(copy);
+                return await Generate(copy);
             }
             finally
             {

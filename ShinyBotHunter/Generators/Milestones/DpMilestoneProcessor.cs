@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -47,17 +48,20 @@ namespace ShinyBotHunter.Generators.Milestones
             this.outputDir = outputDir;
         }
 
-        public string Generate()
+        public async Task<string> Generate()
         {
-            var entries = ReadEntries();
+            var maps = new MapService(outputDir);
+            var entries = ReadEntries(maps);
             var kept = entries.Where(entry => entry.Header.Area != LeftOutArea).ToList();
             var groups = kept
                 .GroupBy(entry => (entry.Header.Area, entry.Modality, Slots: string.Join(';', Versions.SelectMany(version => entry.Slots[version]))))
                 .Select(group => group.ToArray())
                 .OrderBy(group => group[0].Header.Id).ThenBy(group => group[0].Modality)
                 .ToList();
+            var anchors = await FindAnchors(maps, groups.Where(group => group[0].Modality == Modality.Land));
             var milestones = Versions.ToDictionary(version => version, version => groups.Select(group => new Milestone(
-                group.Select(entry => entry.Header.Id).ToArray(), group[0].Modality, group.Any(entry => entry.HasGrass), group[0].Slots[version], [])).ToList());
+                group.Select(entry => entry.Header.Id).ToArray(), group[0].Modality, group.Any(entry => entry.HasGrass), group[0].Slots[version], [],
+                anchors.GetValueOrDefault(group))).ToList());
             using (var gzip = new GZipStream(File.Create(Path.Combine(outputDir, "milestones.json.gz")), CompressionLevel.SmallestSize))
             {
                 gzip.Write(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(milestones, new StringEnumConverter())));
@@ -71,12 +75,44 @@ namespace ShinyBotHunter.Generators.Milestones
             names["Groups"] = JObject.FromObject(merged);
             File.WriteAllText(namesPath, names.ToString(Formatting.Indented));
 
-            return Report(entries, kept, milestones, merged);
+            var withoutAnchor = milestones[RomVersion.Diamond].Where(milestone => milestone is { Modality: Modality.Land, Anchor: null })
+                .Select(milestone => $"{milestone.Id} {merged.GetValueOrDefault(milestone.Id) ?? (string)names["Maps"]![milestone.Maps[0].ToString()]!}");
+            return Report(entries, kept, milestones, merged) + AnchorReport(anchors.Values, withoutAnchor);
         }
 
-        private List<Entry> ReadEntries()
+        private async Task<Dictionary<Entry[], Anchor?>> FindAnchors(MapService maps, IEnumerable<Entry[]> landGroups)
         {
-            var maps = new MapService(outputDir);
+            var table = DpptPointerService.Dp;
+            var pathfinding = new PathfindingService(maps, new GraphService(outputDir, withMapsWithoutNodes: true), table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset);
+            ushort[,] owners = HgssMilestoneProcessor.ReadOwners(Path.Combine(pokediamondDir, "files", "fielddata", "mapmatrix", "map_matrix", $"narc_{Overworld:D4}.bin"));
+            var anchors = new Dictionary<Entry[], Anchor?>();
+            foreach (var group in landGroups)
+            {
+                byte kind = group.Any(entry => entry.HasGrass) ? Constant.MAP_Grass : Constant.MAP_CaveFloor;
+                anchors[group] = await HgssAnchorFinder.FindAsync(pathfinding, group.Select(entry => (entry.Header.Id, Tiles(maps, owners, entry.Header, kind))).ToList(), new Capability());
+            }
+            return anchors;
+        }
+
+        private static HashSet<(int X, int Y)> Tiles(MapService maps, ushort[,] owners, DpMapProcessor.Header header, byte kind)
+        {
+            var map = maps.GetMap(header.Id);
+            var tiles = new HashSet<(int X, int Y)>();
+            for (int y = 0; y < map.Height; y++)
+            {
+                for (int x = 0; x < map.Width; x++)
+                {
+                    if (map[y, x] == kind && (header.Matrix != Overworld || owners[y / HgssMilestoneProcessor.CellSize, x / HgssMilestoneProcessor.CellSize] == header.Id))
+                    {
+                        tiles.Add((x, y));
+                    }
+                }
+            }
+            return tiles;
+        }
+
+        private List<Entry> ReadEntries(MapService maps)
+        {
             var entries = new List<Entry>();
             foreach (var header in DpMapProcessor.ReadHeaders(pokediamondDir))
             {
@@ -156,6 +192,18 @@ namespace ShinyBotHunter.Generators.Milestones
             var species = milestones.ToDictionary(version => version.Key, version => version.Value.SelectMany(milestone => milestone.Slots).Select(slot => slot.Species).ToHashSet());
             report.AppendLine($"Only in Diamond: {string.Join(", ", species[RomVersion.Diamond].Except(species[RomVersion.Pearl]).Order())}");
             report.AppendLine($"Only in Pearl: {string.Join(", ", species[RomVersion.Pearl].Except(species[RomVersion.Diamond]).Order())}");
+            return report.ToString();
+        }
+
+        private static string AnchorReport(IReadOnlyCollection<Anchor?> anchors, IEnumerable<string> without)
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"Land anchors: run left-right {anchors.Count(anchor => anchor?.XRange > 0)}, run up-down {anchors.Count(anchor => anchor?.YRange > 0)}, "
+                + $"spin {anchors.Count(anchor => anchor is { XRange: 0, YRange: 0 })}, none {anchors.Count(anchor => anchor is null)}");
+            foreach (string location in without)
+            {
+                report.AppendLine($"  none: {location}");
+            }
             return report.ToString();
         }
 
