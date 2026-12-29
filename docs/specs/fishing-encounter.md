@@ -6,19 +6,19 @@ Related: [headbutt spec](headbutt-encounter.md) (the same shape of hunt), [featu
 
 ## What the operator gets
 
-- **Fish** as a fourth Encounter Type on HeartGold and SoulSilver Wild Encounter, on a Chained Encounter leg and on a plan step.
-- A **Rod** choice beside it: Old, Good, Super. A rod that is not in the bag is greyed out with the reason, as Headbutt is.
-- Picking a fishing milestone (`… - Old Rod`) fills Fish and its rod. The fishing milestones, their shares and their counts are unchanged; "no hunt yet" goes for them on HGSS.
+- Three more Encounter Types on HeartGold and SoulSilver Wild Encounter, on a Chained Encounter leg and on a plan step: **Fishing (Old Rod)**, **Fishing (Good Rod)**, **Fishing (Super Rod)**. There is no separate Rod choice (owner, 2026-12-28, below).
+- A rod that is not in the bag has its type greyed out with the reason, as Headbutt is.
+- Picking a fishing milestone (`… - Old Rod`) fills its fishing type. The fishing milestones, their shares and their counts are unchanged; "no hunt yet" goes for them on HGSS.
 - With a milestone, the bot walks to its anchor first, from any map it can path from. With no milestone, the operator stands facing water and starts.
 
 ## Requirements
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| FR-1 | `EncounterType.Fish` with a rod (Old, Good, Super) on Wild Encounter, a chain leg and a plan step, HGSS only | Ruby and Sapphire show Fish greyed out with a reason; a Start with Fish and no rod is refused |
+| FR-1 | Three encounter types, one for each rod (`FishOldRod`, `FishGoodRod`, `FishSuperRod`), on Wild Encounter, a chain leg and a plan step, HGSS only | Ruby and Sapphire show the three greyed out with a reason |
 | FR-2 | A rod milestone is huntable on a game with fishing. `Milestone.Huntable` is by modality today, so the rods become huntable only through the profile's fishing capability | An HGSS rod milestone starts; an RS rod milestone still says "no hunt yet"; Surf and Rock Smash are unchanged |
-| FR-3 | Fish and the milestone must agree: Fish only on a rod milestone, the rod the milestone's own, Run, Spin and Headbutt never on a rod milestone | Each mismatch is refused at Start with the milestone's name |
-| FR-4 | The chosen rod is in Key Items, read from RAM at Start and for the greyed-out choices | A rod not in the bag is greyed out and refused |
+| FR-3 | The type and the milestone must agree: a fishing type only on a rod milestone and only the one for the milestone's own rod; Run, Spin and Headbutt never on a rod milestone | Each mismatch is refused at Start with the milestone's name |
+| FR-4 | The type's rod is in Key Items, read from RAM at Start and for the greyed-out types | A type whose rod is not in the bag is greyed out and refused |
 | FR-5 | With a milestone, the Start is refused when it has no anchor, when the anchor is not on one of the milestone's maps, when the tile it faces is not water in the bot's map, and when there is no path to it | Each refusal has its own message; standing on the anchor needs no path |
 | FR-6 | The walk to the anchor is the navigator's, as for other wild hunts | Start from another map ends on the anchor |
 | FR-7 | Before every cast the event reads the tile and the facing. On the start tile with another facing it turns with a held direction and confirms by the facing read. Off the start tile it parks with the position. The navigator's return does not restore a facing, so this is what makes a heal trip work | After a heal trip the next cast runs; a cast is never sent facing away |
@@ -43,13 +43,13 @@ Related: [headbutt spec](headbutt-encounter.md) (the same shape of hunt), [featu
 1. **Emulator readings**: done 2026-12-28, in the research doc.
 2. **Anchors**: the generator, the facing in the milestone file, the regenerated data, its tests.
 3. **The event**: addresses, the fishing event, the profile's capability and factory.
-4. **Start and dashboard**: refusals, the Rod parameter, greyed-out choices, the milestone fill, the set-anchor action for a rod milestone, the guide page.
+4. **Start and dashboard**: refusals, the three types, greyed-out choices, the milestone fill, the set-anchor action for a rod milestone, the guide page.
 
 ## Code
 
 | Where | What |
 |---|---|
-| `BotEvents/EncounterParams.cs` | `EncounterType.Fish`, and the rod on `EncounterParams` |
+| `BotEvents/EncounterParams.cs` | the three fishing values of `EncounterType`, and the rod each one means |
 | `Games/Hgss/HgssFishingEncounterEvent.cs` | new: face, register, cast, hook, close |
 | `Games/Hgss/HgssPointerService.cs` | the task, bag app and registered-pair addresses |
 | `Games/GameProfile.cs`, `GameCapabilities.cs`, `HgssProfile.cs` | the capability and the factory, as headbutt has |
@@ -58,12 +58,12 @@ Related: [headbutt spec](headbutt-encounter.md) (the same shape of hunt), [featu
 | `BotEvents/WildEncounter/WildStart.cs`, `OrchestratorEvent.cs` | refusals, milestone fill, the set-anchor action, dispatch |
 | `Generators/Milestones/HgssAnchorFinder.cs`, `HgssMilestoneProcessor.cs` | the rod stands |
 | `Data/HGSS/milestones.json.gz` | regenerated |
-| `BotControl/EventRegistry.cs`, `BotService.cs` | the Rod parameter and its greyed-out choices |
+| `BotControl/EventRegistry.cs`, `BotService.cs` | the three fishing types and their greyed-out reasons |
 | dashboard `ActionParamFields.tsx`, `types/api.ts` and their tests | the fill from a fishing milestone |
 | `docs/guide/04-hunts/01-wild-encounter.md` | how to fish |
 | `docs/decisions/hunt-plans-and-milestones.md` | a new section: rods are hunted on HGSS and have generated spots, which changes "the rods are unchanged" of 2026-11-29 |
 
-New names to list in the PR: the `Rod` parameter, the fishing capability and its profile factory. No new package or config key.
+New names to list in the PR: the three encounter types, the fishing capability and its profile factory. No new package or config key.
 
 ## Generated anchors
 
@@ -99,3 +99,5 @@ Once, on the feature tip:
 ## Decided by the owner
 
 2026-12-28, listed in the [research doc](../research/hgss-fishing.md#decided-by-the-owner).
+
+- 2026-12-28, during the build, on the Rod choice: "actually the encounter types should be Fishing (Old Rod), Fishing (Good Rod), Fishing (Super Rod). this removes another dropdown." This replaces the one Fish type with a Rod choice beside it that this spec first had; FR-1, FR-3 and FR-4 are reworded for it.
