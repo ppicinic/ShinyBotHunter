@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Controllers
                 return NotFound();
             }
             return Ok(milestones.Values.SelectMany(v => v).DistinctBy(m => m.Id).OrderBy(m => m.Sound).ThenBy(m => m.Modality).ThenBy(m => m.Static is null ? m.Name : "")
-                .Select(m => new { m.Id, m.Name, m.Modality, m.Sound, m.Anchor, m.Static }));
+                .Select(m => new { m.Id, m.Name, m.Modality, m.Sound, m.Anchor, m.Facing, m.Static }));
         }
 
         [HttpGet("milestones/{game}/locations/{locationId}/seed")]

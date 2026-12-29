@@ -225,6 +225,24 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void Locations_RodHasItsFacing()
+        {
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
+                MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS")));
+            var controller = new PhaseMetadataController(null!, null!, null!, null!, null!, null!, new GameProfiles(hgss), null!, null!);
+
+            var locations = Assert.IsAssignableFrom<IEnumerable<object>>(Assert.IsType<OkObjectResult>(controller.GetLocations("HGSS")).Value);
+
+            object? Facing(string id)
+            {
+                object location = locations.Single(l => (string)l.GetType().GetProperty("Id")!.GetValue(l)! == id);
+                return location.GetType().GetProperty("Facing")!.GetValue(location);
+            }
+            Assert.Equal(Direction.Up, Facing("36-oldrod"));
+            Assert.Null(Facing("36-land"));
+        }
+
+        [Fact]
         public void PlanError_StaticStep_NoChoice_Refused()
         {
             Assert.Equal("Rule 1: Static Encounter needs StaticEncounter.", RuleError(new NewEventArguments { EventName = "Static Encounter", PhaseName = "Slugma" }));
