@@ -315,7 +315,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok√
 
 **You see** Run refused with "Route 32 - Old Rod is not hunted with Fishing (Good Rod).", the same with Run, Spin or Headbutt, or "Route 30 - Grass is not hunted with Fishing (Old Rod).".
 **It means** the Encounter Type and the milestone do not agree. A rod milestone is hunted only with its own rod's type, and a fishing type only at a rod milestone. A milestone with no location takes any type.
-**Do** pick the milestone again, which fills its type at a rod place, or pick a milestone that fits the type you want.
+**Do** at a rod milestone, pick that rod's own type in **Encounter Type**, for example **Fishing (Old Rod)** at an Old Rod milestone. For any other type, pick a milestone that fits it.
 
 **You see** Run refused with "Route 4 - Old Rod: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.", with the place's name.
 **It means** the place has no generated fishing spot, and the milestone has no anchor set.
