@@ -104,7 +104,7 @@ namespace ShinyBotHunter.Milestones
             };
         }
 
-        // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates takes rod slots.
+        // At night a None slot whose index has a NightFishing slot is replaced by it, as Gen4Rates takes rod slots.
         private static string? Reason(List<Slot> slots, SlotCondition cond, int[] nightFishing)
         {
             bool present = slots.Any(s => s.Condition == cond

@@ -255,7 +255,7 @@ namespace ShinyBotHunter.Milestones
             return have.Count == 1 ? have[0] : null;
         }
 
-        // At night a None slot whose index has a NightFishing slot is replaced by it, as HgssRates and
+        // At night a None slot whose index has a NightFishing slot is replaced by it, as Gen4Rates and
         // MilestoneRows.Reason treat it; tree slots are all day.
         internal static SlotCondition[] Times(IEnumerable<Milestone> milestones, int species)
             => DayTimes.Where(t => milestones.Any(m => m.Slots.Any(s => s.Species == species && s.Condition switch
