@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, TellsSeekStops), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening") -->
 # Diamond and Pearl wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
@@ -29,24 +29,42 @@ The hunt needs a milestone, and the three `Lake Verity` ones that come with the 
 
 1. In the Admin window, click the **Milestone Editor** tab.
 2. In the first list, pick **DP**.
-3. Click **New empty**.
-4. Type a name, for example `Route 201`.
-5. Add at least one Pokémon with an **Amount** of 1 or more that you have not caught as a shiny on this game file yet.
-6. Click **Save Milestone**. Do not attach it to a location.
+3. Click **New from game data**.
+4. In **Location**, pick a place under **Land**, for example `Route 201 - Grass`. The bot cannot hunt the places under **Surf** and the three rods yet.
+5. In **Preset**, pick what you want to catch there. [From the game's data](../03-dashboard.md#from-the-games-data) explains each one.
+6. Click **Save Milestone**.
+
+At least one Pokémon must have an **Amount** of 1 or more that you have not caught as a shiny on this game file yet.
+
+The Great Marsh is not in the list. Swarms, the Poké Radar, honey trees and the Trophy Garden's daily Pokémon are in no place's rows.
 
 The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends without hunting and Discord says nothing. With an anchor, the bot walks there first. If a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
 
 ## Hunt from an anchor
 
-An anchor is a tile the hunt starts from. With one, **Run** first walks your character there, from wherever it stands, and then hunts. Without one, the bot hunts where your character stands.
+An anchor is a tile the hunt starts from. With one, **Run** first walks your character there, from wherever it stands, and then hunts.
 
-1. In the emulator, stand your character on the grass tile you want, with every menu and message closed. The bot does not check that the tile is grass.
+A milestone made from the game's data has its place's own anchor when the bot knows a way on foot from there to a Pokémon Center and back. The card reads `Anchor: map 342 (143, 844), run left-right ±5, generated` for Route 201, and picking the milestone fills in **Encounter Type** and the ranges.
+
+**41 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins each room has its own Unown letters, so walk to the room that has the ones you want.
+
+To hunt from another tile, or to give a place without an anchor one:
+
+1. In the emulator, stand your character on the grass or cave floor you want, with every menu and message closed.
 2. In the Milestone Editor, click **Set anchor here** on your saved milestone, as [The anchor](../03-dashboard.md#the-anchor) describes.
 3. Pick that milestone on **Wild Encounter**. **Encounter Type** and the ranges are filled in from the anchor.
+
+**Run** checks that the anchor is on the place's grass, or on its cave floor. It does not check the anchor of a milestone with no place.
 
 On the walk the bot holds B and goes through doors, stairs and gatehouses. It runs from every wild battle. Every Pokémon it meets is logged, and one you are hunting for still stops the bot.
 
 **Many places cannot be reached yet.** The bot uses no HM (no Cut, Surf, Rock Smash, Strength or Rock Climb), does not cross snow, and does not know which roads your story has opened. A trainer or a person in the way stops it.
+
+At three places the walk depends on the map or on your story. This comes from the games' data; none of it has been tried on the emulator.
+
+- **Victory Road.** `Victory Road 1F - Cave` has an anchor; the other floors have none. The bot's map of 1F is flat, and its way through to the other floors goes under a bridge and carries on along the top of it, which your character cannot do. If you set an anchor on another floor, walk to it yourself before you press **Run**: a walk through 1F stops with `Stuck walking to`.
+- **Ruin Maniac Cave.** The door on Route 214 leads to one stage only, the one your save has reached: Stage 1 until you have seen 10 forms of Unown, Stage 2 from 10 to 25, and Stage 3 (Maniac Tunnel) from 26. Use the milestone of that stage. A walk to one of the other two stops with `Stuck walking to`.
+- **Lake Verity, late in the story.** From one point in the story on, after you beat Saturn in Valor Cavern, the way to the lake leads to a second map of it, and the anchor that comes with the bot is on the first. The walk then stops with `Stuck walking to`. Stand your character in the lake's grass and click **Set anchor here** once.
 
 ## Start the hunt
 
@@ -63,7 +81,7 @@ The entry shows the hunt as running.
 
 ## What does not work yet?
 
-- The game's own wild places as milestones.
+- Hunting by surfing or fishing.
 - The chance of each Pokémon in the counts windows.
 - Training, Pickup and healing.
 - Headbutt, chained hunts and plans.
@@ -199,6 +217,8 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | `A x or y range must be supplied for Run Encounter Event` | Both ranges are 0. | Fill in **X Range** or **Y Range** with a number above 0. |
 | `Only x or y range must be supplied, not both.` | Both ranges are filled in. | Set one of them to 0. |
 | `X and Y range must be non-negative values` | A range is below 0. | Use a number above 0. |
+| `<place>: the anchor (<x>, <y>) is not Grass.`, or `is not Cave.` | The anchor set on the milestone is not on the place's grass or cave floor. | Stand on the grass or cave floor and click **Set anchor here** again, or click **Clear** in the Milestone Editor. |
+| `<place>: no hunt yet.` | The milestone's place is met by surfing or with a rod. | Pick one of a place under **Land**. |
 | `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` | The milestone is not offered on this game file. | Change it in the [Milestone Editor](../03-dashboard.md#game-files-archived-and-the-location), or pick another. |
 | `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place. | Pick one with no location. |
 | `DP:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |

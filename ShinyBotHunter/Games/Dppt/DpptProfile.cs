@@ -20,11 +20,12 @@ namespace ShinyBotHunter.Games.Dppt
             MapService maps = new(DpDataDirectory, withEvents: true);
             GraphService graph = new(DpDataDirectory, withMapsWithoutNodes: true);
             return CreateDp(metadata, maps, graph, new PathfindingService(maps, graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
-                ":" + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "RunHold")));
+                ":" + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "RunHold")), MilestoneFile.Load(DpDataDirectory));
         }
 
-        internal static GameProfile CreateDp(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null)
-            => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata, MilestoneFile.LoadStatic(DpDataDirectory, [RomVersion.Diamond, RomVersion.Pearl]), maps, graph, pathfinding);
+        internal static GameProfile CreateDp(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null,
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null)
+            => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata, milestones ?? MilestoneFile.LoadStatic(DpDataDirectory, [RomVersion.Diamond, RomVersion.Pearl]), maps, graph, pathfinding);
 
         public static GameProfile CreatePt(PokemonMetadataService metadata) => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata,
             MilestoneFile.LoadStatic(".\\data\\Pt", [RomVersion.Platinum]));
@@ -71,6 +72,7 @@ namespace ShinyBotHunter.Games.Dppt
                 trainingRefusal: wild ? _ => "Diamond and Pearl have no training yet." : null,
                 isPickupMember: wild ? _ => false : null,
                 milestones: milestones,
+                landTileKind: wild ? milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor : null,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), provider.GetRequiredService<ILogger<DpptNewGame>>()),
                 rateInputs: wild ? (_, _) => Task.FromResult<(int?, int?, int?)>((null, null, null)) : null,

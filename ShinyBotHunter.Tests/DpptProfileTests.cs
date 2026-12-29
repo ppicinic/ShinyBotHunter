@@ -21,8 +21,9 @@ namespace ShinyBotHunter.Tests
     {
         private static readonly PokemonMetadataService Metadata = new(null!);
         private static readonly MapService NoMaps = new(new Dictionary<int, Map>());
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Generated = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "DP"));
 
-        private static GameProfile Dp(PokemonMetadataService metadata) => DpptProfile.CreateDp(metadata, NoMaps);
+        private static GameProfile Dp(PokemonMetadataService metadata) => DpptProfile.CreateDp(metadata, NoMaps, milestones: Generated);
 
         [Fact]
         public void Addresses_TestedRevision_ReturnsTheTable()
@@ -81,11 +82,14 @@ namespace ShinyBotHunter.Tests
             Assert.True(dp.TellsSeekStops);
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.False(dp.IsPickupMember!(new PokemonData()));
-            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit,
-                dp.LandTileKind, dp.Rates }, Assert.Null);
+            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit, dp.Rates }, Assert.Null);
+            Milestone route201 = dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land");
+            Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(route201));
+            Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "198-land")));
+            Assert.Null(MilestoneRows.Shares(route201, dp.Rates, (new RateInputs(null, null, null, null, 0, 5, false), true)));
             Assert.False(pt.TellsSeekStops);
             Assert.All(new object?[] { pt.CreateOverworldReader, pt.CreateBattleEvent, pt.CreateNavigatorEvent, pt.Maps, pt.Graph, pt.Pathfinding,
-                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.RateInputs, pt.CloseRepelMessage }, Assert.Null);
+                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.RateInputs, pt.CloseRepelMessage, pt.LandTileKind }, Assert.Null);
         }
 
         [Fact]
@@ -158,7 +162,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([RomVersion.Diamond, RomVersion.Pearl], dp.Milestones!.Keys.Order());
             Assert.Equal([RomVersion.Platinum], pt.Milestones!.Keys);
             Assert.All(dp.Milestones.Values, m => Assert.Equal(
-                ["Lake Verity - Turtwig", "Lake Verity - Chimchar", "Lake Verity - Piplup"], m.Select(x => x.Name)));
+                ["Lake Verity - Turtwig", "Lake Verity - Chimchar", "Lake Verity - Piplup"], m.Where(x => x.Modality == Modality.Static).Select(x => x.Name)));
+            Assert.All(dp.Milestones.Values, m => Assert.Contains(m, x => x.Id == "342-land"));
             Assert.Equal(["Route 201 - Turtwig", "Route 201 - Chimchar", "Route 201 - Piplup"], pt.Milestones[RomVersion.Platinum].Select(x => x.Name));
 
             var metadata = new PokemonMetadataService(null!);

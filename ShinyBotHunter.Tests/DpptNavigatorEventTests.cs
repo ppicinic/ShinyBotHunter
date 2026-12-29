@@ -4,6 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using System.Diagnostics;
@@ -411,18 +412,18 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.ReturnToStart], walk.State.State);
         }
 
-        [Theory]
-        [InlineData(426, 181, 612, 120, 589, 845)]
-        [InlineData(3, 145, 752, 45, 312, 765)]
-        public async Task Plan_BetweenFarPoints_IsQuick(int map, int x, int y, int goalMap, int goalX, int goalY)
+        [Fact]
+        public async Task Plan_BetweenTheFarthestAnchors_IsQuick()
         {
-            PathfindingService pathfinding = DpptProfile.CreateDp(new PokemonMetadataService(null!)).Pathfinding!;
+            GameProfile dp = DpptProfile.CreateDp(new PokemonMetadataService(null!));
+            Anchor ravagedPath = dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "254-land").Anchor!;
+            Anchor route213 = dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "373-land").Anchor!;
 
             Stopwatch planning = Stopwatch.StartNew();
-            IEnumerable<NodePoint>? route = await pathfinding.FindNodePath(map, x, y, goalMap, goalX, goalY, new Capability(), (byte)Direction.None);
+            IEnumerable<NodePoint>? route = await dp.Pathfinding!.FindNodePath(ravagedPath.Map, ravagedPath.X, ravagedPath.Y, route213.Map, route213.X, route213.Y, new Capability(), (byte)Direction.None);
             planning.Stop();
 
-            string took = $"({x}, {y}) to ({goalX}, {goalY}) was planned in {planning.Elapsed.TotalMilliseconds:0} ms";
+            string took = $"{ravagedPath} to {route213} was planned in {planning.Elapsed.TotalMilliseconds:0} ms";
             output.WriteLine(took);
             Assert.NotNull(route);
             Assert.True(planning.Elapsed < TimeSpan.FromSeconds(2), took);

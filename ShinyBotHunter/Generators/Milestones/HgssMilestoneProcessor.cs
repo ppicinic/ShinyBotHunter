@@ -55,7 +55,7 @@ namespace ShinyBotHunter.Generators.Milestones
             var maps = new MapService(outputDir);
             var pointers = new HgssPointerService();
             var pathfinding = new PathfindingService(maps, new GraphService(outputDir), pointers.TrainerX, pointers.TrainerY, pointers.Anchor, pointers.MapIdOffset);
-            var owners = ReadOverworldOwners();
+            var owners = ReadOwners(Path.Combine(decompDir, "files", "fielddata", "mapmatrix", "map_matrix", "map_matrix_0000_EVERYWHERE.bin"));
 
             var entries = new List<Entry>();
             foreach (var header in ReadHeaders().Where(h => !Dropped.Contains(h.Id)))
@@ -211,9 +211,9 @@ namespace ShinyBotHunter.Generators.Milestones
 
         // The header layer of matrix 0: width, height, has-headers, has-altitudes, name length, name, then a u16 header
         // id per 32 x 32 cell, row by row. The bot's overworld tile grid uses the same coordinates.
-        private ushort[,] ReadOverworldOwners()
+        internal static ushort[,] ReadOwners(string matrixFile)
         {
-            using var reader = new BinaryReader(File.OpenRead(Path.Combine(decompDir, "files", "fielddata", "mapmatrix", "map_matrix", "map_matrix_0000_EVERYWHERE.bin")));
+            using var reader = new BinaryReader(File.OpenRead(matrixFile));
             int width = reader.ReadByte();
             int height = reader.ReadByte();
             reader.ReadBytes(2);
