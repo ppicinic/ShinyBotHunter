@@ -22,10 +22,11 @@ namespace ShinyBotHunter.Games.Dppt
         private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
 
-        // X, Down and Up change the snapshot on their last held frame; the longest unchanged stretch is the write,
-        // 5.8 s (research doc, "The save after a shiny").
+        // X, Down and Up change the snapshot on their last held frame; an ordinary write then holds it 5.8 s. The save
+        // of a lot of data reaches the free field 19.1 s after the macro is sent (dp-wild-hunt.md, "The two saves").
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan CatchSaveStale = TimeSpan.FromSeconds(30);
 
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
@@ -56,6 +57,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const int OptionsConfirmRow = 6;
         // The save data SD = [FS + 0x0C].
         private const int SaveDataAt = 0x0C;
+
+        private const string StarterLog = "StarterHunt";
 
         private const string X = "H.X.4";
         private const string Down = "H.Down.4";
@@ -128,9 +131,9 @@ namespace ShinyBotHunter.Games.Dppt
             string copy = bot.GameFileName;
             try
             {
-                GameSnapshot s = await StartMenuToAsync(OptionsMenuActionId, "OPTIONS", "", await bot.State.ReadAsync(cancellationToken), dropWindow, stale,
-                    cancellationToken);
-                await PressAsync(A, $"{copy}: A on OPTIONS", "the options app", s, x => x.Screen == GameScreen.OtherApp, dropWindow, stale, cancellationToken);
+                GameSnapshot s = await StartMenuToAsync(bot, addresses, OptionsMenuActionId, "OPTIONS", "", await bot.State.ReadAsync(cancellationToken), dropWindow, stale,
+                    StarterLog, logger, cancellationToken);
+                await PressAsync(bot, A, $"{copy}: A on OPTIONS", "the options app", s, x => x.Screen == GameScreen.OtherApp, dropWindow, stale, StarterLog, logger, cancellationToken);
 
                 await OptionsUntilAsync("the options taking input", o => o?.State == OptionsTakingInput, stale, cancellationToken);
                 await OptionsPressAsync(Right, "Right on TEXT SPEED", o => o?.TextSpeed == DpptSaveFile.FastTextSpeed, dropWindow, cancellationToken);
@@ -146,7 +149,7 @@ namespace ShinyBotHunter.Games.Dppt
                     await OptionsPressAsync(Up, "Up to CONFIRM", o => o?.Cursor == OptionsConfirmRow, dropWindow, cancellationToken);
                     await OptionsPressAsync(A, "A on CONFIRM", o => o?.State != OptionsTakingInput, dropWindow, cancellationToken);
                 }
-                s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", StartMenu, stale, logger, cancellationToken);
+                s = await GameStateWait.UntilAsync(bot.State, "the start menu after the options", x => StartMenu(x, addresses), stale, logger, cancellationToken);
 
                 // The proof: the options byte in the save data, which the save writes to the file.
                 ChainBlockResult options = (await bot.ReadChainBlocksAsync([new(addresses.FieldSystem, [SaveDataAt, addresses.OptionsOffset], 1)], ct: cancellationToken))[0];
@@ -156,7 +159,7 @@ namespace ShinyBotHunter.Games.Dppt
                     throw new InvalidOperationException($"{copy}: the options closed, but the save data's options read {read}, not fast ({DpptSaveFile.FastTextSpeed}).");
                 }
 
-                await PressAsync(B, $"{copy}: B on the start menu", "free to move", s, x => x.Screen == GameScreen.FieldFree, dropWindow, stale, cancellationToken);
+                await PressAsync(bot, B, $"{copy}: B on the start menu", "free to move", s, x => x.Screen == GameScreen.FieldFree, dropWindow, stale, StarterLog, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -196,7 +199,8 @@ namespace ShinyBotHunter.Games.Dppt
             string copy = bot.GameFileName;
             try
             {
-                await StartMenuToAsync(config.SaveMenuActionId, "SAVE", " Nothing was saved.", await bot.State.ReadAsync(cancellationToken), dropWindow, stale, cancellationToken);
+                await StartMenuToAsync(bot, addresses, config.SaveMenuActionId, "SAVE", " Nothing was saved.", await bot.State.ReadAsync(cancellationToken), dropWindow, stale,
+                    StarterLog, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
@@ -391,6 +395,37 @@ namespace ShinyBotHunter.Games.Dppt
                 throw new InvalidOperationException("Finish the battle and the scene after it, then press Resume.");
             }
 
+            await SaveAsync(bot, addresses, config, saveRamFile, s, " The shiny is still parked; nothing was saved.",
+                " The shiny is still on the emulator; save it by hand before closing anything.", dropWindow, stale, stale, StarterLog, logger, cancellationToken);
+        }
+
+        public static Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, ILogger logger, CancellationToken cancellationToken)
+            => SaveAfterCatchAsync(bot, addresses, saveRamFile, DropWindow, SaveStale, CatchSaveStale, logger, cancellationToken);
+
+        internal static async Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, TimeSpan dropWindow,
+            TimeSpan stale, TimeSpan saveStale, ILogger logger, CancellationToken cancellationToken)
+        {
+            try
+            {
+                StarterHuntConfig config = StarterHuntConfig.Load(StarterHuntConfig.PathFor(bot.GameFlavor));
+                GameSnapshot free = await GameStateWait.UntilAsync(bot.State, "a free field to save from", s => s.Screen == GameScreen.FieldFree, stale,
+                    logger, cancellationToken);
+                await SaveAsync(bot, addresses, config, saveRamFile, free, " Nothing was saved.", "", dropWindow, stale, saveStale, "WildSave", logger,
+                    cancellationToken);
+                return null;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or GameStateTimeoutException)
+            {
+                logger.LogWarning(ex, "[WildSave] {Handle}: the save after the catch stopped.", bot.GameFileName);
+                return ex is GameStateTimeoutException ? $"{ex.Message}." : ex.Message;
+            }
+        }
+
+        private static async Task SaveAsync(IBot bot, DpptPointerService addresses, StarterHuntConfig config, string saveRamFile, GameSnapshot free,
+            string notSaved, string notConfirmed, TimeSpan dropWindow, TimeSpan stale, TimeSpan saveStale, string log, ILogger logger,
+            CancellationToken cancellationToken)
+        {
+            string copy = bot.GameFileName;
             // Until a flush the file holds the launch save. Flushing first makes "before" the emulator's save now, a
             // hand save made while parked included, so the flush after the save cannot pass a hand save off as it.
             await bot.FlushSave(cancellationToken);
@@ -400,12 +435,12 @@ namespace ShinyBotHunter.Games.Dppt
 
             try
             {
-                await StartMenuToAsync(config.SaveMenuActionId, "SAVE", " The shiny is still parked; nothing was saved.", s, dropWindow, stale, cancellationToken);
+                await StartMenuToAsync(bot, addresses, config.SaveMenuActionId, "SAVE", notSaved, free, dropWindow, stale, log, logger, cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
                 throw new InvalidOperationException(
-                    $"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}. The shiny is still parked; nothing was saved.", timeout);
+                    $"{copy}: waited for {timeout.WaitingFor}; the game stayed {timeout.Last}.{notSaved}", timeout);
             }
 
             // The save is fixed waits; no state is read while it runs. Its check is the player free to move again.
@@ -413,13 +448,12 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, config.SaveConfirmMacro),
                     () => GameStateWait.UntilAsync(bot.State, $"free to move after {config.SaveConfirmMacro}",
-                        x => x.Screen == GameScreen.FieldFree, stale, logger, cancellationToken), cancellationToken);
+                        x => x.Screen == GameScreen.FieldFree, saveStale, logger, cancellationToken), cancellationToken);
             }
             catch (GameStateTimeoutException timeout)
             {
                 throw new InvalidOperationException(
-                    $"{copy}: {config.SaveConfirmMacro} ran but the game stayed {timeout.Last}. " +
-                    "The shiny is still on the emulator; save it by hand before closing anything.", timeout);
+                    $"{copy}: {config.SaveConfirmMacro} ran but the game stayed {timeout.Last}.{notConfirmed}", timeout);
             }
 
             // The proof is the file: the counters (save, block) rise only when the game wrote a save; an ordinary save
@@ -429,10 +463,9 @@ namespace ShinyBotHunter.Games.Dppt
             if (after is null || after.Value.CompareTo(before) <= 0)
             {
                 throw new InvalidOperationException(
-                    $"{copy}: the save counters did not rise (before {before}, after {after?.ToString() ?? "unreadable"}). " +
-                    "The shiny is still on the emulator; save it by hand before closing anything.");
+                    $"{copy}: the save counters did not rise (before {before}, after {after?.ToString() ?? "unreadable"}).{notConfirmed}");
             }
-            logger.LogInformation("[StarterHunt] {Handle}: saved, save counters {Before} -> {After}.", copy, before, after);
+            logger.LogInformation("[{Log}] {Handle}: saved, save counters {Before} -> {After}.", log, copy, before, after);
         }
 
         // This flavor's layout, then the other's: DP and Pt share the NDS SaveRAM folder, so a copy's trainer is
@@ -446,18 +479,19 @@ namespace ShinyBotHunter.Games.Dppt
                 ? DpptSaveFile.Difference(save, entry.TrainerName!, entry.TrainerGender == "Girl", entry.RivalName!)
                 : "the file holds no save";
 
-        private bool StartMenu(GameSnapshot x) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuTask
+        private static bool StartMenu(GameSnapshot x, DpptPointerService addresses) => x.Screen == GameScreen.FieldTask && x.TaskFunction == addresses.StartMenuTask
             && x.StartMenuState == StartMenuTakingInput;
 
-        private Task<(GameSnapshot Confirmed, int Presses)> PressAsync(string macro, string what, string by, GameSnapshot at,
-            Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, CancellationToken cancellationToken)
-            => GameStateWait.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, "StarterHunt");
+        private static Task<(GameSnapshot Confirmed, int Presses)> PressAsync(IBot bot, string macro, string what, string by, GameSnapshot at,
+            Func<GameSnapshot, bool> confirmed, TimeSpan dropWindow, TimeSpan stale, string log, ILogger logger, CancellationToken cancellationToken)
+            => GameStateWait.PressConfirmedAsync(bot, bot.State, macro, what, by, at, confirmed, dropWindow, stale, logger, cancellationToken, log);
 
-        private async Task<GameSnapshot> StartMenuToAsync(int id, string name, string stop, GameSnapshot s, TimeSpan dropWindow, TimeSpan stale,
-            CancellationToken cancellationToken)
+        private static async Task<GameSnapshot> StartMenuToAsync(IBot bot, DpptPointerService addresses, int id, string name, string stop, GameSnapshot s,
+            TimeSpan dropWindow, TimeSpan stale, string log, ILogger logger, CancellationToken cancellationToken)
         {
             string copy = bot.GameFileName;
-            (s, _) = await PressAsync(X, $"{copy}: X on the field", "the start menu taking input", s, StartMenu, dropWindow, stale, cancellationToken);
+            (s, _) = await PressAsync(bot, X, $"{copy}: X on the field", "the start menu taking input", s, x => StartMenu(x, addresses), dropWindow, stale,
+                log, logger, cancellationToken);
 
             // The game remembers the start cursor; it is walked to the entry one press at a time, never through a wrap.
             int row = Array.IndexOf(s.MenuEntries!.Split(','), id.ToString());
@@ -469,8 +503,8 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 int from = s.Prompt!.Value;
                 (string macro, string key, int next) = from > row ? (Up, "Up", from - 1) : (Down, "Down", from + 1);
-                (s, _) = await PressAsync(macro, $"{copy}: {key} on the start menu {from} -> {next}", $"start cursor {next}", s,
-                    x => StartMenu(x) && x.Prompt == next, dropWindow, stale, cancellationToken);
+                (s, _) = await PressAsync(bot, macro, $"{copy}: {key} on the start menu {from} -> {next}", $"start cursor {next}", s,
+                    x => StartMenu(x, addresses) && x.Prompt == next, dropWindow, stale, log, logger, cancellationToken);
             }
             return s;
         }
