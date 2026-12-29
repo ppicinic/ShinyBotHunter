@@ -666,7 +666,10 @@ namespace ShinyBotHunter.Tests
         [InlineData(14, 4, 1)]
         public async Task RsSeekStops_SendNothing(short x, short y, int freeReads)
         {
-            Assert.Empty(await RunTold(SpinEncounterEventTests.RsBot(x, y, 0x22), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            FakeMemoryClient memory = new();
+
+            Assert.Empty(await RunTold(SpinEncounterEventTests.RsBot(x, y, 0x22, memory: memory), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            Assert.DoesNotContain(memory.ByteReads, r => r.Address == new RsPointerService().PlayerLocation);
         }
 
         [Theory]

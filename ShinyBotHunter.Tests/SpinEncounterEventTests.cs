@@ -52,9 +52,9 @@ namespace ShinyBotHunter.Tests
             return new FakeBot(Task.CompletedTask, profile) { State = new ScriptedReader(Free, Battle), Overworld = new HgssOverworldReader(memory, Hgss) };
         }
 
-        internal static FakeBot RsBot(short x, short y, byte facing, Action? chainRead = null)
+        internal static FakeBot RsBot(short x, short y, byte facing, Action? chainRead = null, FakeMemoryClient? memory = null)
         {
-            FakeMemoryClient memory = new();
+            memory ??= new();
             memory.Place(RsPosition, [.. BitConverter.GetBytes(x), .. BitConverter.GetBytes(y)]);
             memory.Place(RsFacing, [facing]);
             return new FakeBot(Task.CompletedTask, RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())))
@@ -396,7 +396,10 @@ namespace ShinyBotHunter.Tests
         [InlineData(14, 4, 1)]
         public async Task RsSeekStops_SendNothing(short x, short y, int freeReads)
         {
-            Assert.Empty(await SpinTold(RsBot(x, y, 0x22), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            FakeMemoryClient memory = new();
+
+            Assert.Empty(await SpinTold(RsBot(x, y, 0x22, memory: memory), StopsAfter(freeReads), Encountering(14, 4), EventState.Waiting));
+            Assert.DoesNotContain(memory.ByteReads, r => r.Address == new RsPointerService().PlayerLocation);
         }
 
         [Theory]

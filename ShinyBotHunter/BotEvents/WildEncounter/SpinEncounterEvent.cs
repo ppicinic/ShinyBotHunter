@@ -68,9 +68,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 logger.LogWarning("[Spin] {MovedWhileTurning} At ({X}, {Y}), started on ({StartX}, {StartY}).", MovedWhileTurning, x, y, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
-                await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
-                    ? $"The player is not on the tile the hunt turns on. That tile is {WayBack(state.StartX, state.StartY, (x, y))} from where the player stands: walk back to it, then press Resume."
-                    : OnAnotherMap);
+                if (bot.Profile.TellsSeekStops)
+                {
+                    await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
+                        ? $"The player is not on the tile the hunt turns on. That tile is {WayBack(state.StartX, state.StartY, (x, y))} from where the player stands: walk back to it, then press Resume."
+                        : OnAnotherMap);
+                }
                 return false;
             }
 

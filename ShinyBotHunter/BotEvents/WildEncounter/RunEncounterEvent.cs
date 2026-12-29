@@ -75,9 +75,12 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 (string axis, int range) = param.yRange > 0 ? ("y", param.yRange) : ("x", param.xRange);
                 logger.LogWarning("[Run] {Stop} At ({X}, {Y}); the line is {Axis} +-{Range} from ({StartX}, {StartY}).", stop, tile.X, tile.Y, axis, range, state.StartX, state.StartY);
                 state.SwapState(EventState.Waiting);
-                await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
-                    ? $"The player is off the line the hunt runs on. The middle of the line is {SpinEncounterEvent.WayBack(state.StartX, state.StartY, tile)} from where the player stands: walk back to it, then press Resume."
-                    : SpinEncounterEvent.OnAnotherMap);
+                if (bot.Profile.TellsSeekStops)
+                {
+                    await Tell(await bot.Overworld.GetMapIdAsync(cancellationToken) == state.StartMapId
+                        ? $"The player is off the line the hunt runs on. The middle of the line is {SpinEncounterEvent.WayBack(state.StartX, state.StartY, tile)} from where the player stands: walk back to it, then press Resume."
+                        : SpinEncounterEvent.OnAnotherMap);
+                }
                 return state;
             }
             if (!state.EncounterMacros.ContainsKey("Run"))
