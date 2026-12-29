@@ -449,7 +449,7 @@ export type ConditionType = 'Eq' | 'Neq'
 export type TrainType = 'None' | 'Standard' | 'Switch'
 
 // Matches C# EncounterType enum
-export type EncounterType = 'Spin' | 'Run' | 'Headbutt'
+export type EncounterType = 'Spin' | 'Run' | 'Headbutt' | 'FishOldRod' | 'FishGoodRod' | 'FishSuperRod'
 
 export interface Condition {
   conditionType: ConditionType
