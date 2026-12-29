@@ -71,6 +71,7 @@ namespace ShinyBotHunter.Games.Dppt
                 trainingRefusal: wild ? _ => "Diamond and Pearl have no training yet." : null,
                 isPickupMember: wild ? _ => false : null,
                 milestones: milestones,
+                landTileKind: wild ? milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor : null,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), provider.GetRequiredService<ILogger<DpptNewGame>>()),
                 rateInputs: wild ? (_, _) => Task.FromResult<(int?, int?, int?)>((null, null, null)) : null,

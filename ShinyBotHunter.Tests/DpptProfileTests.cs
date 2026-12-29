@@ -81,11 +81,13 @@ namespace ShinyBotHunter.Tests
             Assert.True(dp.TellsSeekStops);
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.False(dp.IsPickupMember!(new PokemonData()));
-            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit,
-                dp.LandTileKind, dp.Rates }, Assert.Null);
+            Assert.All(new object?[] { dp.IsRepelMessage, dp.IsTrainerChallenge, dp.SeekLockHandOff, dp.WildStartRefusal, dp.CreatePickupVisit, dp.Rates }, Assert.Null);
+            var route201 = new Milestone([342], Modality.Land, true, [], []);
+            Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(route201));
+            Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(route201 with { HasGrass = false }));
             Assert.False(pt.TellsSeekStops);
             Assert.All(new object?[] { pt.CreateOverworldReader, pt.CreateBattleEvent, pt.CreateNavigatorEvent, pt.Maps, pt.Graph, pt.Pathfinding,
-                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.RateInputs, pt.CloseRepelMessage }, Assert.Null);
+                pt.SaveGame, pt.TrainingRefusal, pt.IsPickupMember, pt.RateInputs, pt.CloseRepelMessage, pt.LandTileKind }, Assert.Null);
         }
 
         [Fact]
