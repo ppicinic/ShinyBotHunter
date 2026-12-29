@@ -286,7 +286,7 @@ Run on 2026-12-28 for #1456, in a run granted by the Emulator gate: Diamond, one
 | `0x0223CBC6` | `0C00` | `9602` |
 | `0x0223CBCA` | `FECE` | `FE44` |
 
-- They were written each frame, each only where its original was read, as a BizHawk cheat with `Equal` does. The `.cht` file and the hotkey themselves were not used.
+- They were written each frame, each only where its original was read, as a BizHawk cheat with `Equal` does. The `.cht` file and the hotkey were not used in this run; on 2026-12-29 they gave a shiny in four QA scenarios of four (#1509).
 - Six encounters with it on: six shinies for trainer 42388 / 16269 (shiny values 5, 2, 2, 7, 7 and 5; two of them were the same encounter from the same savestate), Starly or Bidoof at level 2 or 3, setup flags 0, one wild Pokémon, the menu reached with no press. One was checked for its checksum: good.
 - In a battle the six addresses hold the battle's code (`F854 6128 1C38 1C31 F000 60A8`), the same with it on as with it off. Turned off during the battle, they read their originals on the next free field.
 - Encounter to menu: 17.4 to 17.8 s for the shinies, 15.8 s for a plain one.
@@ -329,7 +329,7 @@ Run on 2026-12-28 for #1456, in a run granted by the Emulator gate: Diamond, one
 
 The unchanged reading counts from the macro's start, about 2.3 s before the wait begins. So the bot's own wait sees about 16 s of the big save unchanged: over the 10 s of the starter hunt, well under the 30 s.
 
-Not run: the `.cht` file with the hotkey, Pearl on this save, a second Pokémon in the box.
+Not run: Pearl on this save, a second Pokémon in the box.
 
 ## The clock and the Repel counter
 

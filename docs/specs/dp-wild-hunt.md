@@ -1,7 +1,7 @@
 # Spec: wild shiny hunting in Diamond and Pearl
 
-Status: Approved by the owner on 2026-12-28 ("Go ahead: the spec is approved"). In progress: epic #1443, branch `feature/dp-wild-hunt`.
-Last updated: 2026-12-28
+Status: Approved by the owner on 2026-12-28 ("Go ahead: the spec is approved"). Implemented on `feature/dp-wild-hunt` on 2026-12-29 (epic #1443); not merged to `main` yet. See "Evidence", "What diverged" and "Not verified".
+Last updated: 2026-12-29
 Owner: Phil
 Related: [research: the spike](../research/dp-wild-hunt.md) (the source for every address, timing and count here), [research: the starter hunt](../research/dppt-starter.md), [RS wild encounter spec](rs-wild-encounter.md) (the model for opening the shared hunt to another game), [milestone evolution coverage](milestone-evolution-coverage.md) (gender rows), [game profile spec](game-profile.md), [game session spec](game-session.md) (the "repeat until" list), the decision [Hunts act as a human would](../decisions/global.md), AGENTS rule 16. Follow-up epics: #28 (pathfinder gaps; the Diamond and Pearl ones this spec leaves open are listed in its comment of 2026-12-28) and, on hold, #1440 (resync saved milestones with regenerated data).
 
@@ -112,6 +112,8 @@ Three phases, each merged to the feature branch and usable alone. The file lists
 | C4 #1487 | Live encounter rates | FR-23 | C2 |
 | Q1 #1456 | QA scenarios: the hunt and the saves | | A5 |
 | Q2 #1457 | QA scenarios: the walk, the milestone, the rates | | Q1, C2, C3, C4 |
+| Q4 #1507 | The Diamond cheat file under the name BizHawk looks for (added 2026-12-29) | FR-8 (QA) | Q1 |
+| Q5 #1509 | The cheat hotkey without keyboard focus (added 2026-12-29) | FR-8 (QA) | Q4 |
 
 Emulator QA runs once, on the feature tip: `dp-wild-spin`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary`, `dp-save-big`, `dp-walk`, `dp-wild-milestone`, `dp-wild-rates`, on Diamond, and `dp-wild-spin` and the clock and Repel reads on Pearl. The QA save is a copy of the one the spike left: Route 201's grass, a level 6 Piplup and a level 2 Starly in the party, 14 Poké Balls (`../shinybothunterqasaves/dppt/d-route201.SaveRAM`). The guide gets a Wild Encounter page for Diamond and Pearl, as Ruby and Sapphire have, and the milestone editor page is brought up to date, in the same PRs.
 
@@ -164,3 +166,41 @@ The three choices as they were put to him:
 - **The big save's wait**: measured on 2026-12-28 at about 16 s unchanged (research, "A forced shiny, the catch and both saves"). FR-8a's 30 s has room; an emulator at half speed would come close to it.
 - **Catching with a full party** was run on 2026-12-28: the Pokémon goes to box 1 and the big save follows.
 - **Tile behaviour names** are from the Platinum decompilation; only grass, open ground, a door and a ledge were stood on or beside.
+
+## Evidence
+
+Emulator QA on 2026-12-29, one run of `qa.ps1` for each grant of the Emulator gate. The bot's code is the same in both commits: only QA files and docs changed between them.
+
+| Scenario | Commit | Result | What it showed |
+|---|---|---|---|
+| `dp-wild-spin`, `:p` (Pearl), `dp-wild-run` | `4ad86638` | Passed | 30 battles fled, each with one Run touch; about 23 s an encounter |
+| `dp-wild-rates` | both | Passed | 50 % and 50 % by day, 40 % and 60 % after 20:00, in the endpoint and the counts window |
+| `dp-wild-rates:repel`, `:ability`, `:p` | `4ad86638` | Passed | The Repel trick, Keen Eye's shares, and the clock and Repel byte on Pearl |
+| `dp-walk`, `:gate` | `4ad86638` | Passed | The grass to the Pokémon Center's second floor and back; Hearthome's gatehouse both ways |
+| `dp-wild-shiny` | `71da4838` | Passed | A forced shiny parks the hunt with one Discord message and nothing pressed; fled, the hunt goes on without a save |
+| `dp-save-ordinary` | `71da4838` | Passed | Caught into the party, recorded, saved in 10.9 s, in the file |
+| `dp-save-big` | `71da4838` | Passed | Caught with six in the party, found in box 1, saved in 19.3 s, in the file |
+| `dp-wild-milestone` | `71da4838` | Passed | A milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and Complete with its Discord message |
+
+Ten HGSS, Ruby and Sapphire and starter scenarios on the shared code passed on `4ad86638`: `hgss-nav-heal-return`, `hgss-milestone-anchor`, `hgss-rates-repel:spin`, `hgss-rates-clock`, `hgss-milestone-editor`, `rs-wild-run`, `rs-nav-heal-return`, `rs-rates-repel`, `dppt-starter-shiny` on Platinum and on Diamond.
+
+`dp-save-ordinary` met a shiny by chance on its first try that day, before any cheat was on (Starly, PID `C332592C`): the hunt parked and pressed nothing. The scenario did not expect it and timed out.
+
+## What diverged
+
+- The overworld is split into 16 continuous maps, not one (FR-10, the owner, 2026-12-29).
+- Live encounter rates came in (FR-23, the owner, 2026-12-28).
+- The unseen warp kinds were spiked and went into the graph (the owner, 2026-12-28).
+- 45 of the 86 land locations have an anchor, not all (FR-18). The gaps are on #28.
+- A stuck walk is 20 s without progress, not a segment over 20 s (FR-15).
+- The shiny scenarios needed two fixes in the QA code: the cheat file's name (#1507) and the hotkey's need for keyboard focus (#1509). A third task was dropped before it was built (#1505).
+
+## Not verified
+
+- A failed escape, a trainer's challenge, a double battle and poison: never met. The hunt is built to stop on each (FR-7).
+- Caves, very tall grass and water: no scenario hunts there.
+- Pearl: Spin, the clock and the Repel byte only.
+- Keen Eye's halving is Diamond's code as read, not counted over real encounters. Nor were the shares: the tests check what the bot shows.
+- The routes of the 45 anchors, beyond Route 201's.
+- Ruin Maniac Cave's three stages and the lakes' story flag, which are from Platinum's source.
+- The HGSS and Ruby and Sapphire scenarios that arm a cheat with the old hotkey were not run on this branch (#1436).

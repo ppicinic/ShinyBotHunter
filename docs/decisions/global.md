@@ -487,7 +487,7 @@ Date: 2026-12-29 (the owner's suggestion; the mechanism is the orchestrator's, #
 The hotkey was a real key press, so EmuHawk had to be in front. In one run of the four Diamond cheat scenarios two failed because another window was in front, and one because the game paused while EmuHawk was. The owner, on 2026-12-29: "If a hotkey is needed for cheats you may use hotkey", and later that day: "find a way to hotkey where me using the PC doesn't block it would be my suggestion."
 
 ### Decision
-The cheat files and Toggle All Cheats stay, as the owner allowed. How the key gets there is the orchestrator's way of doing what he suggested, not his ruling:
+The cheat files and Toggle All Cheats stay, as the owner allowed. How the key gets there is the orchestrator's way of doing what the owner suggested, not the owner's ruling:
 - The harness writes the key into BizHawk's own key pipe, `bizhawk-pid-<pid>-IPCKeyInput`, of the one EmuHawk the run started: Shift, Ctrl and Alt released, then F24 down and up.
 - BizHawk drops such a key with no window in front unless background input is on for keys too (`AcceptBackgroundInputControllerOnly` false), and that lets the PC's own keys and clicks in. So the run launches with Sound On from a config copy, `config_sound_on.ini`, in which Toggle All Cheats is on F24 and every other hotkey and every NDS controller binding is empty. The install's `config.ini` is only read, and its sound stays off.
 
