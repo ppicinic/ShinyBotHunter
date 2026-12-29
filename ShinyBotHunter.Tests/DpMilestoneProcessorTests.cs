@@ -1,7 +1,9 @@
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Generators.Milestones;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using System.Text.RegularExpressions;
 
@@ -15,10 +17,11 @@ namespace ShinyBotHunter.Tests
         private const string PokemonCenterLand = "420-land";
         private const string HouseLand = "423-land";
         private const string HouseSurf = "423-surf";
-        private const int Zubat = 41, Psyduck = 54, Gastly = 92, Goldeen = 118, Magikarp = 129, Gyarados = 130;
+        private const int Pikachu = 25, Pichu = 172, Zubat = 41, Psyduck = 54, Gastly = 92, Goldeen = 118, Magikarp = 129, Gyarados = 130;
         private const int Starly = 396, Staravia = 397, Bidoof = 399, Bibarel = 400, Bonsly = 438, MimeJr = 439;
 
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
+        private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
 
         [Fact]
         public async Task Route201_IsStarlyAndBidoof()
@@ -121,6 +124,82 @@ namespace ShinyBotHunter.Tests
             var (_, report) = await GenerateWithRoute209();
 
             Assert.Contains("Encounter files: Land 2, Surf 1, OldRod 1, GoodRod 1, SuperRod 1", report);
+        }
+
+        [Fact]
+        public async Task Committed_OreburghMine_RunsOnItsCaveFloor()
+        {
+            var mine = Find(MilestoneFile.Load(Committed), RomVersion.Diamond, "198-land");
+            var maps = new MapService(Committed);
+
+            Assert.Equal(new Anchor(198, 14, 4, 6, 0), mine.Anchor);
+            Assert.Equal(Constant.MAP_CaveFloor, maps.GetMap(198)[4, 14]);
+            var (toCenter, back) = await ToACenterAndBack(maps, 198, 14, 4);
+            Assert.NotNull(toCenter);
+            Assert.NotNull(back);
+        }
+
+        [Fact]
+        public void Committed_EveryAnchorsRun_IsOnItsLocationsGround()
+        {
+            var maps = new MapService(Committed);
+            var landTileKind = DpptProfile.CreateDp(new PokemonMetadataService(null!), maps).LandTileKind!;
+
+            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+            {
+                var land = list.Where(milestone => milestone.Modality == Modality.Land).ToList();
+                var anchored = land.Where(milestone => milestone.Anchor is not null).ToList();
+                Assert.Equal((50, 36), (anchored.Count, land.Count - anchored.Count));
+                Assert.All(anchored, milestone =>
+                {
+                    var anchor = milestone.Anchor!;
+                    Assert.Contains(anchor.Map, milestone.Maps);
+                    Assert.True(anchor is { XRange: > 0, YRange: 0 });
+                    Assert.All(Enumerable.Range(anchor.X - anchor.XRange, 2 * anchor.XRange + 1),
+                        x => Assert.Null(MilestoneFile.AnchorTileStop(milestone, anchor with { X = x }, maps, landTileKind(milestone))));
+                });
+            });
+        }
+
+        [Fact]
+        public async Task Committed_NoRouteBack_NoAnchor()
+        {
+            var fuegoIronworks = Find(MilestoneFile.Load(Committed), RomVersion.Diamond, "204-land");
+            var maps = new MapService(Committed);
+            var (x, y) = (178, 594);
+
+            Assert.Null(fuegoIronworks.Anchor);
+            Assert.Equal(Constant.MAP_Grass, maps.GetMap(204)[y, x]);
+            var (toCenter, back) = await ToACenterAndBack(maps, 204, x, y);
+            Assert.NotNull(toCenter);
+            Assert.Null(back);
+        }
+
+        [Fact]
+        public void Committed_VersionExclusives()
+        {
+            var milestones = MilestoneFile.Load(Committed);
+            var metadata = new PokemonMetadataService(null!);
+
+            Assert.Equal([86, 87, 122, 123, 198, 266, 434, 435, 439],
+                GoalPresets.Entries(GoalPreset.VersionExclusives, RomVersion.Diamond, milestones, metadata).Select(entry => (int)entry.Species));
+            Assert.Equal([127, 185, 200, 268, 269, 363, 364, 431, 432, 438],
+                GoalPresets.Entries(GoalPreset.VersionExclusives, RomVersion.Pearl, milestones, metadata).Select(entry => (int)entry.Species));
+        }
+
+        [Fact]
+        public void Committed_TrophyGarden_HasPichuAndPikachu()
+        {
+            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+                Assert.Superset(new HashSet<int> { Pikachu, Pichu }, list.Single(milestone => milestone.Id == "287-land").Slots.Select(slot => slot.Species).ToHashSet()));
+        }
+
+        private static async Task<(IEnumerable<NodePoint>? ToCenter, IEnumerable<NodePoint>? Back)> ToACenterAndBack(MapService maps, int map, int x, int y)
+        {
+            var search = new GraphSearch(maps, new GraphService(Committed, withMapsWithoutNodes: true), new TileSearch(maps));
+            var toCenter = await search.FindNodePath(map, x, y, new Capability(), 0, point => point.Node.IsPokemonCenter);
+            var center = toCenter!.Last().Node;
+            return (toCenter, await search.FindNodePath(center.MapId, center.X, center.Y, map, x, y, new Capability(), 0, startInternalId: true));
         }
 
         private static Milestone Find(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, RomVersion version, string id)
