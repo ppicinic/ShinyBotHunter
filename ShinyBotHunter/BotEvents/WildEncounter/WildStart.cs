@@ -93,7 +93,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             RefuseNoHuntYet(bot, phaseName);
             Milestone? generated = Located(bot, phaseName);
-            if (EncounterTypeRefusal(generated, type) is { } wrongType)
+            if ((EncounterTypeRefusal(generated, type) ?? RodMilestoneRefusal(generated?.Name, generated?.Modality, type)) is { } wrongType)
             {
                 throw new ArgumentException(wrongType);
             }
@@ -173,6 +173,11 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             foreach (var leg in args.Legs)
             {
                 wild.RefuseNoHuntYet(bot, leg.PhaseName);
+                Milestone? located = wild.Located(bot, leg.PhaseName);
+                if (RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType) is { } wrongType)
+                {
+                    throw new ArgumentException(wrongType);
+                }
             }
             await wild.RefuseFromFreshPartyAsync(bot, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
             await wild.RefuseMissingRodAsync(bot, args.Legs.Select(l => l.EncounterType));
@@ -455,6 +460,18 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
             _ => null,
         };
+
+        internal static string? RodMilestoneRefusal(string? name, Modality? modality, EncounterType? type)
+        {
+            if (modality is null || type is not { } sent)
+            {
+                return null;
+            }
+            Modality? milestoneRod = Milestone.IsRod(modality) ? modality : null;
+            return EncounterParams.RodOf(sent) == milestoneRod ? null : $"{name} is not hunted with {TypeName(sent)}.";
+        }
+
+        private static string TypeName(EncounterType type) => EncounterParams.RodOf(type) is { } rod ? $"Fishing ({RodName(rod)})" : type.ToString();
 
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {

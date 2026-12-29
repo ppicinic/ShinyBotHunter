@@ -227,6 +227,39 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Milestone.NoHuntYet(dialga, fishing: false));
         }
 
+        [Theory]
+        [InlineData("36-oldrod", EncounterType.Run, "Run")]
+        [InlineData("36-oldrod", EncounterType.Spin, "Spin")]
+        [InlineData("36-oldrod", EncounterType.Headbutt, "Headbutt")]
+        [InlineData("36-oldrod", EncounterType.FishGoodRod, "Fishing (Good Rod)")]
+        [InlineData("36-goodrod", EncounterType.FishSuperRod, "Fishing (Super Rod)")]
+        [InlineData("36-superrod", EncounterType.FishOldRod, "Fishing (Old Rod)")]
+        [InlineData("36-land", EncounterType.FishOldRod, "Fishing (Old Rod)")]
+        [InlineData("34-headbutt", EncounterType.FishGoodRod, "Fishing (Good Rod)")]
+        public void RodMilestoneRefusal_EachMismatch(string id, EncounterType type, string named)
+        {
+            Milestone milestone = SoulSilver.Single(m => m.Id == id);
+
+            Assert.Equal($"{milestone.Name} is not hunted with {named}.", WildStart.RodMilestoneRefusal(milestone.Name, milestone.Modality, type));
+        }
+
+        [Fact]
+        public void RodMilestoneRefusal_OwnRodNoTypeOrNoRod_Null()
+        {
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.OldRod, EncounterType.FishOldRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.GoodRod, EncounterType.FishGoodRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.SuperRod, EncounterType.FishSuperRod));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.OldRod, null));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.Land, EncounterType.Run));
+            Assert.Null(WildStart.RodMilestoneRefusal("m", Modality.Headbutt, EncounterType.Headbutt));
+        }
+
+        [Fact]
+        public void RodMilestoneRefusal_NoGeneratedLocation_AnyTypeAccepted()
+        {
+            Assert.All(Enum.GetValues<EncounterType>(), type => Assert.Null(WildStart.RodMilestoneRefusal(null, null, type)));
+        }
+
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };
 
         [Fact]
