@@ -155,5 +155,28 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(expected, macro);
         }
+
+        [Theory]
+        [InlineData("SpinUp", "T.Up;W.5")]
+        [InlineData("SpinLeft", "T.Left;W.5")]
+        [InlineData("SpinDown", "T.Down;W.5")]
+        [InlineData("SpinRight", "T.Right;W.5")]
+        [InlineData("RunHold", "H.B.1")]
+        [InlineData("MashB", "H.B.3;W.1")]
+        [InlineData("BattleRun", "W.25;S.128.170.3")]
+        public void PtWildMacros_AreTheMeasuredStrings(string name, string expected)
+        {
+            Assert.Equal(expected, MacroRegistry.Instance.GetMacro(GameFlavor.Pt, name));
+        }
+
+        [Theory]
+        [InlineData(0, 3, "M.Right.147.35413220:H.B.1;M.Left.141.35413220")]
+        [InlineData(3, 0, "M.Up.841.35413228:H.B.1;M.Down.847.35413228")]
+        public void PtRunMacro_JoinsTheHoldToTheFirstMove(int yRange, int xRange, string expected)
+        {
+            string macro = RunEncounterEvent.RunMacro(DpptPointerService.Pt, GameFlavor.Pt, new EncounterParams(EncounterType.Run, yRange, xRange), 144, 844);
+
+            Assert.Equal(expected, macro);
+        }
     }
 }
