@@ -303,7 +303,7 @@ async function toggleCheat(what: 'arm' | 'disarm', byPipe: boolean): Promise<voi
   expect(hotkey.sent, `EmuHawk was not the foreground window when the hotkey was sent to ${what} the cheat; the foreground was ${hotkey.foreground}`).toBe(true)
 }
 
-/** The hotkey during a battle; then the battle bit (the hotkey's Select landed in the battle) and three frozen reads. */
+/** The hotkey during a battle; then the battle bit (the key landed in the battle) and three frozen reads. */
 export async function armCheat(byPipe = false): Promise<void> {
   await toggleCheat('arm', byPipe)
   expect(await readBattleBit(), 'the hotkey landed after the battle: the battle bit reads 0').toBe(1)
