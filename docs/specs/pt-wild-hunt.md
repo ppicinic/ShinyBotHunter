@@ -30,7 +30,7 @@ The spike found no difference in behaviour, only in numbers. So this spec is the
 | FR-13, people | The same rule, with the warp's own tile kept. Platinum's events name their hide flags, which the story-flag epic (#28) can use later. |
 | FR-14, the walk | The map check's anchor is `0x02101D2C` with offset 2^32 − `0xE274`. It stopped the macro on every warp kind (13 of 13 that need the direction held). |
 | FR-17, the milestone generator | `--generatemilestonespt`, from Platinum's own encounter data: 154 maps, with Route 201 as Starly, Bidoof and Kricketot. One version, so no second table. The Trophy Garden is in and the Great Marsh out, as on Diamond; their map ids are the same. |
-| FR-18, anchors | The places left out by hand are worked out again for Platinum. 125 of the 154 encounter maps have Diamond's tiles and warps, so Diamond's list carries over for those (Solaceon Ruins, three Victory Road floors, the Old Chateau's hall, Wayward Cave's mouth); the other 29, Victory Road 1F among them, are checked by the task (list in the research doc). |
+| FR-18, anchors | The places left out by hand are worked out again for Platinum. 125 of the 154 encounter maps have Diamond's tiles and warps, so Diamond's list carries over for those (Solaceon Ruins, three Victory Road floors, the Old Chateau's hall, Wayward Cave's mouth); the other 29, Victory Road 1F among them, are checked by the task (list in the research doc). By the plan's dry run 45 of the 90 land places have an anchor, 40 have no route to a Pokémon Center and back, and Diamond's five are left out by hand. |
 | FR-20, the modes | LivingDex (male sprites) and LivingDex (female sprites), with the rule for an evolution only one gender reaches. No Version Exclusive: Platinum has no other version, and the preset already refuses it. Female Forms, which the editor offers on Platinum today, goes, as on Diamond and Pearl (told to the owner on 2026-12-30 before the go-ahead). |
 | FR-22 | Does not apply. |
 | FR-23, live encounter rates | `Gen4Rates.Compute` as it is: Platinum's rules gave the same shares over all of Platinum's tables (1,969,920 cases, 0 different; from the source). The hour is the i32 at `0x021BF5E8` (weekday `0x021BF5E4`); the Repel steps are the u8 at `[0x02101D2C] + 0x15067`. Spin takes no step, so the Repel trick works as on Diamond; a tap towards the way the player faces is a step. The Repel's message is not handled, as there. |
@@ -49,7 +49,7 @@ Not seen on either game: a failed escape, a trainer's challenge, a double battle
 Specific to Platinum:
 
 - The Distortion World's maps (`fielddata/tornworld`) are not routed through.
-- Hearthome City's east exit to Route 209 could not be stepped onto in the spike; why was not found.
+- Hearthome City's east exit to Route 209 could not be stepped onto in the spike: two people stand on its two tiles, (505, 726) and (505, 727), until Fantina is beaten (`FLAG_HIDE_HEARTHOME_CITY_ROUTE_209_BLOCKADE`, from the source, 2026-12-30). The map leaves flagged people out, so before that badge a walk through there stops with "Stuck walking to ...". Diamond has two flagged people on the same tiles. A gap for #28.
 - A story scene took the player on a walk through Hearthome City. A walk that is taken parks through FR-15, as on Diamond.
 
 ## Phases and tasks
