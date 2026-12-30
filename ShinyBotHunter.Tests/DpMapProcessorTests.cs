@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Tests
         private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
 
-        private static DpMapProcessor Processor(string checkout) => new(checkout, Path.Combine(Path.GetTempPath(), "unused"));
+        private static DpMapProcessor Processor(string checkout) => new(PokediamondReader.Read(checkout), Path.Combine(Path.GetTempPath(), "unused"));
 
         [Theory]
         [InlineData(Door, Constant.MAP_Portal1)]
@@ -362,7 +362,7 @@ namespace ShinyBotHunter.Tests
             string output = Path.Combine(Path.GetTempPath(), "dpmaps-" + Guid.NewGuid().ToString("N"));
             try
             {
-                new DpMapProcessor(Fixture, output).Generate();
+                new DpMapProcessor(PokediamondReader.Read(Fixture), output).Generate();
                 check(output, new MapService(output));
             }
             finally

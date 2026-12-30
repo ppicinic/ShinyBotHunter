@@ -66,7 +66,7 @@ namespace ShinyBotHunter.Generators
                     {
                         return Usage("--generatemapdatadp <pokediamondDir> <outputDir>");
                     }
-                    return Print(new DpMapProcessor(args[1], args[2]).Generate());
+                    return Print(new DpMapProcessor(PokediamondReader.Read(args[1]), args[2]).Generate());
                 case "--generatemilestoneshgss":
                     if (args.Length < 3)
                     {

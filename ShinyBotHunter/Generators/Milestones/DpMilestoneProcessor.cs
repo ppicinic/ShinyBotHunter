@@ -95,7 +95,7 @@ namespace ShinyBotHunter.Generators.Milestones
             var table = DpptPointerService.Dp;
             var pathfinding = new PathfindingService(maps, new GraphService(outputDir, withMapsWithoutNodes: true), table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset);
             ushort[,] owners = HgssMilestoneProcessor.ReadOwners(Path.Combine(pokediamondDir, "files", "fielddata", "mapmatrix", "map_matrix", $"narc_{Overworld:D4}.bin"));
-            var events = new DpMapProcessor(pokediamondDir, outputDir);
+            var events = new DpMapProcessor(PokediamondReader.Read(pokediamondDir), outputDir);
             var anchors = new Dictionary<Entry[], Anchor?>();
             foreach (var group in landGroups)
             {
@@ -130,7 +130,7 @@ namespace ShinyBotHunter.Generators.Milestones
         private List<Entry> ReadEntries(MapService maps)
         {
             var entries = new List<Entry>();
-            foreach (var header in DpMapProcessor.ReadHeaders(pokediamondDir))
+            foreach (var header in PokediamondReader.Read(pokediamondDir).Headers)
             {
                 if (header.Encounters is not { } number)
                 {

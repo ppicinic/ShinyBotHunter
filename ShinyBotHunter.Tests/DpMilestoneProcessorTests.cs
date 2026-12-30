@@ -237,7 +237,7 @@ namespace ShinyBotHunter.Tests
             string output = Path.Combine(Path.GetTempPath(), "dpmilestones-" + Guid.NewGuid().ToString("N"));
             try
             {
-                new DpMapProcessor(checkout, output).Generate();
+                new DpMapProcessor(PokediamondReader.Read(checkout), output).Generate();
                 string report = await new DpMilestoneProcessor(checkout, output).Generate();
                 return (MilestoneFile.Load(output), report);
             }
