@@ -8,52 +8,39 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using System.Globalization;
 using System.IO.Compression;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ShinyBotHunter.Generators.Milestones
 {
-    // Reads pret/pokediamond b623abef; weights and slot rules: ov06_0223C5AC, _0223C648, _0223C694 and _0223B944.
+    // Weights and slot rules, in pret/pokediamond b623abef: ov06_0223C5AC, _0223C648, _0223C694 and _0223B944.
     public class DpMilestoneProcessor
     {
-        private const int LandRateWord = 0;
-        private const int DaySpeciesWord = 27;
-        private const int NightSpeciesWord = 29;
         private const int FirstReplacedSlot = 2;
         private const int LastReplacedSlot = 3;
         private const int Overworld = 0;
         private const string LeftOutArea = "Great Marsh";
 
-        private static readonly Dictionary<int, string> WithoutAnchor = new()
-        {
-            [225] = "each room has its own Unown, and the one the rule picks is behind the Maniac Tunnel",
-            [245] = "the way through 1F goes under a bridge and on along its top",
-            [246] = "the way through 1F goes under a bridge and on along its top",
-            [247] = "the way through 1F goes under a bridge and on along its top",
-            [248] = "the way through 1F goes under a bridge and on along its top",
-        };
-
         private static readonly int[] LandWeights = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
         private static readonly int[] SurfAndOldRodWeights = [60, 30, 5, 4, 1];
         private static readonly int[] GoodAndSuperRodWeights = [40, 40, 15, 4, 1];
-        private static readonly (Modality Modality, int RateWord, int[] Weights)[] RangeTables =
+        private static readonly (Modality Modality, int[] Weights)[] RangeTables =
         [
-            (Modality.Surf, 51, SurfAndOldRodWeights),
-            (Modality.OldRod, 73, SurfAndOldRodWeights),
-            (Modality.GoodRod, 84, GoodAndSuperRodWeights),
-            (Modality.SuperRod, 95, GoodAndSuperRodWeights),
+            (Modality.Surf, SurfAndOldRodWeights),
+            (Modality.OldRod, SurfAndOldRodWeights),
+            (Modality.GoodRod, GoodAndSuperRodWeights),
+            (Modality.SuperRod, GoodAndSuperRodWeights),
         ];
         private static readonly RomVersion[] Versions = [RomVersion.Diamond, RomVersion.Pearl];
         private static readonly StringComparer NaturalOrder = StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.NumericOrdering);
 
         private record Entry(DpMapProcessor.Header Header, Modality Modality, bool HasGrass, Dictionary<RomVersion, Slot[]> Slots);
 
-        private readonly string pokediamondDir;
+        private readonly DpMapProcessor.GameData data;
         private readonly string outputDir;
 
-        public DpMilestoneProcessor(string pokediamondDir, string outputDir)
+        internal DpMilestoneProcessor(DpMapProcessor.GameData data, string outputDir)
         {
-            this.pokediamondDir = pokediamondDir;
+            this.data = data;
             this.outputDir = outputDir;
         }
 
@@ -86,7 +73,7 @@ namespace ShinyBotHunter.Generators.Milestones
 
             var withoutAnchor = milestones[RomVersion.Diamond].Where(milestone => milestone is { Modality: Modality.Land, Anchor: null })
                 .Select(milestone => $"{milestone.Id} {merged.GetValueOrDefault(milestone.Id) ?? (string)names["Maps"]![milestone.Maps[0].ToString()]!}"
-                    + (WithoutAnchor.TryGetValue(milestone.Maps[0], out string? reason) ? $": {reason}" : ""));
+                    + (data.WithoutAnchor.TryGetValue(milestone.Maps[0], out string? reason) ? $": {reason}" : ""));
             return Report(entries, kept, milestones, merged) + AnchorReport(anchors.Values, withoutAnchor);
         }
 
@@ -94,23 +81,22 @@ namespace ShinyBotHunter.Generators.Milestones
         {
             var table = DpptPointerService.Dp;
             var pathfinding = new PathfindingService(maps, new GraphService(outputDir, withMapsWithoutNodes: true), table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset);
-            ushort[,] owners = HgssMilestoneProcessor.ReadOwners(Path.Combine(pokediamondDir, "files", "fielddata", "mapmatrix", "map_matrix", $"narc_{Overworld:D4}.bin"));
-            var events = new DpMapProcessor(PokediamondReader.Read(pokediamondDir), outputDir);
+            var owners = data.Grids[Overworld].Owners!;
             var anchors = new Dictionary<Entry[], Anchor?>();
             foreach (var group in landGroups)
             {
-                if (WithoutAnchor.ContainsKey(group[0].Header.Id))
+                if (data.WithoutAnchor.ContainsKey(group[0].Header.Id))
                 {
                     anchors[group] = null;
                     continue;
                 }
                 byte kind = group.Any(entry => entry.HasGrass) ? Constant.MAP_Grass : Constant.MAP_CaveFloor;
-                anchors[group] = await HgssAnchorFinder.FindAsync(pathfinding, group.Select(entry => (entry.Header.Id, Tiles(maps, owners, entry.Header, kind).Except(events.ObjectTiles(entry.Header.Id)).ToHashSet())).ToList(), new Capability());
+                anchors[group] = await HgssAnchorFinder.FindAsync(pathfinding, group.Select(entry => (entry.Header.Id, Tiles(maps, owners, entry.Header, kind).Except(data.Events[entry.Header.Id].People.Select(person => (person.X, person.Y))).ToHashSet())).ToList(), new Capability());
             }
             return anchors;
         }
 
-        private static HashSet<(int X, int Y)> Tiles(MapService maps, ushort[,] owners, DpMapProcessor.Header header, byte kind)
+        private static HashSet<(int X, int Y)> Tiles(MapService maps, ushort[][] owners, DpMapProcessor.Header header, byte kind)
         {
             var map = maps.GetMap(header.Id);
             var tiles = new HashSet<(int X, int Y)>();
@@ -118,7 +104,7 @@ namespace ShinyBotHunter.Generators.Milestones
             {
                 for (int x = 0; x < map.Width; x++)
                 {
-                    if (map[y, x] == kind && (header.Matrix != Overworld || owners[y / HgssMilestoneProcessor.CellSize, x / HgssMilestoneProcessor.CellSize] == header.Id))
+                    if (map[y, x] == kind && (header.Matrix != Overworld || owners[y / HgssMilestoneProcessor.CellSize][x / HgssMilestoneProcessor.CellSize] == header.Id))
                     {
                         tiles.Add((x, y));
                     }
@@ -130,55 +116,47 @@ namespace ShinyBotHunter.Generators.Milestones
         private List<Entry> ReadEntries(MapService maps)
         {
             var entries = new List<Entry>();
-            foreach (var header in PokediamondReader.Read(pokediamondDir).Headers)
+            foreach (var header in data.Headers)
             {
                 if (header.Encounters is not { } number)
                 {
                     continue;
                 }
-                var words = new Dictionary<RomVersion, int[]>
-                {
-                    [RomVersion.Diamond] = ReadWords("d_enc_data", number),
-                    [RomVersion.Pearl] = ReadWords("p_enc_data", number),
-                };
-                if (words[RomVersion.Diamond][LandRateWord] > 0)
+                var tables = data.Encounters[number];
+                var diamond = tables[RomVersion.Diamond];
+                if (diamond.LandRate > 0)
                 {
                     bool hasGrass = header.Matrix == Overworld || maps.GetMap(header.Id).Tiles.Any(row => row.Contains(Constant.MAP_Grass));
-                    entries.Add(new Entry(header, Modality.Land, hasGrass, words.ToDictionary(file => file.Key, file => LandSlots(file.Value))));
+                    entries.Add(new Entry(header, Modality.Land, hasGrass, tables.ToDictionary(table => table.Key, table => LandSlots(table.Value))));
                 }
-                foreach (var (modality, rateWord, weights) in RangeTables.Where(table => words[RomVersion.Diamond][table.RateWord] > 0))
+                foreach (var (modality, weights) in RangeTables.Where(range => diamond.Water[range.Modality].Rate > 0))
                 {
-                    entries.Add(new Entry(header, modality, false, words.ToDictionary(file => file.Key, file => RangeSlots(file.Value, rateWord, weights))));
+                    entries.Add(new Entry(header, modality, false, tables.ToDictionary(table => table.Key, table => RangeSlots(table.Value.Water[modality].Slots, weights))));
                 }
             }
             return entries;
         }
 
-        private int[] ReadWords(string archive, int number)
-            => MemoryMarshal.Cast<byte, int>(File.ReadAllBytes(Path.Combine(pokediamondDir, "files", "fielddata", "encountdata", archive, $"narc_{number:D4}.bin"))).ToArray();
-
-        private static Slot[] LandSlots(int[] words)
+        private static Slot[] LandSlots(DpMapProcessor.EncounterTable table)
         {
             var slots = new List<Slot>();
-            foreach (var (condition, replacements) in new[] { (SlotCondition.Morning, (int?)null), (SlotCondition.Day, DaySpeciesWord), (SlotCondition.Night, NightSpeciesWord) })
+            foreach (var (condition, replacements) in new[] { (SlotCondition.Morning, (int[]?)null), (SlotCondition.Day, table.Day), (SlotCondition.Night, table.Night) })
             {
                 for (int i = 0; i < LandWeights.Length; i++)
                 {
-                    int level = words[LandRateWord + 1 + i * 2];
-                    int species = replacements is { } first && i is >= FirstReplacedSlot and <= LastReplacedSlot
-                        ? words[first + i - FirstReplacedSlot]
-                        : words[LandRateWord + 2 + i * 2];
+                    var (species, level) = table.Land[i];
+                    if (replacements is not null && i is >= FirstReplacedSlot and <= LastReplacedSlot)
+                    {
+                        species = replacements[i - FirstReplacedSlot];
+                    }
                     slots.Add(new Slot(i, species, level, level, LandWeights[i], condition));
                 }
             }
             return slots.ToArray();
         }
 
-        private static Slot[] RangeSlots(int[] words, int rateWord, int[] weights) => weights.Select((weight, i) =>
-        {
-            int levels = words[rateWord + 1 + i * 2];
-            return new Slot(i, words[rateWord + 2 + i * 2], (levels >> 8) & 0xFF, levels & 0xFF, weight, SlotCondition.None);
-        }).ToArray();
+        private static Slot[] RangeSlots((int Species, int MinLevel, int MaxLevel)[] slots, int[] weights)
+            => slots.Select((slot, i) => new Slot(i, slot.Species, slot.MinLevel, slot.MaxLevel, weights[i], SlotCondition.None)).ToArray();
 
         private static string MergedName(Entry[] group, List<Entry> kept, JToken mapNames)
         {

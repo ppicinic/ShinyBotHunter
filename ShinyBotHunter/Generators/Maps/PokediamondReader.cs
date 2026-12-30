@@ -1,3 +1,6 @@
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Milestones;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -12,6 +15,20 @@ namespace ShinyBotHunter.Generators.Maps
         private const ushort NoChunk = 0xFFFF;
         private const int MapNameBytes = 16;
         private const int Route206 = 350;
+        private const int LandRateWord = 0;
+        private const int LandSlots = 12;
+        private const int DaySpeciesWord = 27;
+        private const int NightSpeciesWord = 29;
+        private const int ReplacedSlots = 2;
+        private const int WaterSlots = 5;
+
+        private static readonly Dictionary<Modality, int> WaterRateWords = new()
+        {
+            [Modality.Surf] = 51,
+            [Modality.OldRod] = 73,
+            [Modality.GoodRod] = 84,
+            [Modality.SuperRod] = 95,
+        };
 
         private static readonly (int Map, int X, int Y) GalleryOverTheDiningRoomDoor = (295, 9, 4);
 
@@ -25,6 +42,15 @@ namespace ShinyBotHunter.Generators.Maps
             [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
         };
 
+        private static readonly Dictionary<int, string> WithoutAnchor = new()
+        {
+            [225] = "each room has its own Unown, and the one the rule picks is behind the Maniac Tunnel",
+            [245] = "the way through 1F goes under a bridge and on along its top",
+            [246] = "the way through 1F goes under a bridge and on along its top",
+            [247] = "the way through 1F goes under a bridge and on along its top",
+            [248] = "the way through 1F goes under a bridge and on along its top",
+        };
+
         internal static GameData Read(string pokediamondDir)
         {
             string fieldDataDir = Path.Combine(pokediamondDir, "files", "fielddata");
@@ -36,7 +62,13 @@ namespace ShinyBotHunter.Generators.Maps
                 rows.Select(row => ReadEvents(fieldDataDir, row.Events)).ToList(),
                 [GalleryOverTheDiningRoomDoor],
                 RuinManiacCaveStages,
-                new() { [MouthUnderTheBridge] = "Wayward Cave's mouth, under the Cycling Road bridge" });
+                new() { [MouthUnderTheBridge] = "Wayward Cave's mouth, under the Cycling Road bridge" },
+                WithoutAnchor,
+                headers.Select(header => header.Encounters).OfType<int>().Distinct().ToDictionary(number => number, number => new Dictionary<RomVersion, EncounterTable>
+                {
+                    [RomVersion.Diamond] = ReadEncounters(fieldDataDir, "d_enc_data", number),
+                    [RomVersion.Pearl] = ReadEncounters(fieldDataDir, "p_enc_data", number),
+                }));
         }
 
         private static List<(Header Header, int Events)> ReadHeaders(string pokediamondDir)
@@ -97,6 +129,22 @@ namespace ShinyBotHunter.Generators.Maps
                 reader.ReadInt32();
             }
             return (people, warps);
+        }
+
+        private static EncounterTable ReadEncounters(string fieldDataDir, string archive, int number)
+        {
+            int[] words = MemoryMarshal.Cast<byte, int>(File.ReadAllBytes(NarcFile(fieldDataDir, "encountdata", archive, number))).ToArray();
+            (int Species, int MinLevel, int MaxLevel) WaterSlot(int rateWord, int slot)
+            {
+                int levels = words[rateWord + 1 + slot * 2];
+                return (words[rateWord + 2 + slot * 2], (levels >> 8) & 0xFF, levels & 0xFF);
+            }
+            return new EncounterTable(
+                words[LandRateWord],
+                Enumerable.Range(0, LandSlots).Select(slot => (words[LandRateWord + 2 + slot * 2], words[LandRateWord + 1 + slot * 2])).ToArray(),
+                words[DaySpeciesWord..(DaySpeciesWord + ReplacedSlots)],
+                words[NightSpeciesWord..(NightSpeciesWord + ReplacedSlots)],
+                WaterRateWords.ToDictionary(table => table.Key, table => (words[table.Value], Enumerable.Range(0, WaterSlots).Select(slot => WaterSlot(table.Value, slot)).ToArray())));
         }
 
         private static string NarcFile(string fieldDataDir, string folder, string archive, int number) => Path.Combine(fieldDataDir, folder, archive, $"narc_{number:D4}.bin");

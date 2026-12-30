@@ -234,11 +234,12 @@ namespace ShinyBotHunter.Tests
 
         private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout)
         {
+            var data = PokediamondReader.Read(checkout);
             string output = Path.Combine(Path.GetTempPath(), "dpmilestones-" + Guid.NewGuid().ToString("N"));
             try
             {
-                new DpMapProcessor(PokediamondReader.Read(checkout), output).Generate();
-                string report = await new DpMilestoneProcessor(checkout, output).Generate();
+                new DpMapProcessor(data, output).Generate();
+                string report = await new DpMilestoneProcessor(data, output).Generate();
                 return (MilestoneFile.Load(output), report);
             }
             finally

@@ -1,4 +1,6 @@
 using Newtonsoft.Json;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using System.Buffers.Binary;
 using System.IO.Compression;
@@ -75,13 +77,22 @@ namespace ShinyBotHunter.Generators.Maps
             }
         }
 
+        internal record EncounterTable(
+            int LandRate,
+            (int Species, int Level)[] Land,
+            int[] Day,
+            int[] Night,
+            Dictionary<Modality, (int Rate, (int Species, int MinLevel, int MaxLevel)[] Slots)> Water);
+
         internal record GameData(
             List<Header> Headers,
             Dictionary<int, Grid> Grids,
             List<(Person[] People, WarpEvent[] Warps)> Events,
             (int Map, int X, int Y)[] BlockedTiles,
             Dictionary<int, string> PlaceNamesByHand,
-            Dictionary<(int Map, int X, int Y), string> WarpsLeftOut);
+            Dictionary<(int Map, int X, int Y), string> WarpsLeftOut,
+            Dictionary<int, string> WithoutAnchor,
+            Dictionary<int, Dictionary<RomVersion, EncounterTable>> Encounters);
 
         private readonly GameData data;
         private readonly string outputDir;
@@ -213,8 +224,6 @@ namespace ShinyBotHunter.Generators.Maps
             }
             return maps;
         }
-
-        internal IEnumerable<(int X, int Y)> ObjectTiles(int mapId) => data.Events[mapId].People.Select(person => (person.X, person.Y));
 
         internal List<Warp> Warps()
         {
