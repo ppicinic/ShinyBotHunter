@@ -8,7 +8,7 @@ import {
   backendLines, backendLog, dashboardState, dropStaged, mongo, psql, readMemory, readU16, readU32, recordStaged, repoDir, runMacro, sendCheatKeyByPipe, sha256, shotAll,
   settle, startEmulatorRecorder, step, waitForLine
 } from './driver'
-import { dpptVariant, encountersSince, launchDppt, liveCopy, readScreen, readTile, recordsInSave, type Row, type Tile } from './dppt-starter'
+import { dpptVariant, encountersSince, launchDppt, liveCopy, readScreen, readTile, recordsInSave, type Flavor, type Row, type Tile } from './dppt-starter'
 import { crypt, decodeMon, MON_SIZE } from './egg-pid'
 import { alertTitles } from './hgss-starter'
 import {
@@ -18,28 +18,42 @@ import { battles, cancelEventAndBot, FOUND_POKEMON, readU8, SPIN_LINE, startWild
 import { hex8, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 export const START: Tile = { map: 342, x: 147, y: 844 }
-const SAVE = 'dppt.d-route201'
-const SAVE_SHA = 'e15452a03e7d5fe501f34c6c11970c00d391209b9af816c9d8203af17e7aa906'
-export const MILESTONE = 'QA DP Wild'
-const SPECIES: Record<string, number> = { Starly: 396, Bidoof: 399 }
-const BATTLES = 10
+const DIAMOND = {
+  flavor: 'DP' as Flavor,
+  rom: 'D-Starter.nds',
+  save: 'dppt.d-route201',
+  saveSha: 'e15452a03e7d5fe501f34c6c11970c00d391209b9af816c9d8203af17e7aa906',
+  species: { Starly: 396, Bidoof: 399 } as Record<string, number>,
+  pokeBalls: 14,
+  anchor: 0x02106fac,
+  partyCount: 0xd2a8,
+  party: 0xd2ac,
+  balls: 0xdef4,
+  boxes: 0x19318,
+  fieldSystem: 0x021c5a08,
+  avatar: 0x38,
+  mapObject: 0x2c,
+  battleOverlay: 11,
+  battleResult: 0x241c,
+  menuWait: 20,
+  pokedexWait: 60,
+  generalBlock: [0, 0xc100] as [number, number],
+  boxBlock: [0xc100, 0x121e0] as [number, number],
+  filePartyCount: 0x94,
+  fileParty: 0x98,
+  cheatFolder: 'diamond-usa-rev5',
+  cheatTitle: 'Pokemon - Diamond Version (USA) (Rev 5)'
+}
+const GAME = DIAMOND
 
-const ANCHOR = 0x02106fac
-const PARTY_COUNT = 0xd2a8
-const PARTY = 0xd2ac
+export const MILESTONE = `QA ${GAME.flavor} Wild`
+const BATTLES = 10
 const PARTY_PART = { at: 0x88, level: 4, speed: 14 }
 const REPEL = 0x145f4
 const CLOCK = 0x021c4808
-const BALLS = 0xdef4
-const BOXES = { at: 0x19318, count: 18, slots: 30, size: 136 }
-export const FIELD_SYSTEM = 0x021c5a08
-const BATTLE_OVERLAY = 11
+const BOXES = { count: 18, slots: 30, size: 136 }
+export const FIELD_SYSTEM = GAME.fieldSystem
 const NO_FACING = 5
-
-const GENERAL_BLOCK = [0, 0xc100] as const
-const BOX_BLOCK = [0xc100, 0x121e0] as const
-const FILE_PARTY_COUNT = 0x94
-const FILE_PARTY = 0x98
 
 export const ENCOUNTER = /\[DpptBattle\] (.+) Lv (\d+) PID ([0-9A-F]{8}) shiny (True|False)\s*$/
 const SHINY = /\[DpptBattle\] .+ PID [0-9A-F]{8} shiny True\s*$/
@@ -78,7 +92,7 @@ export function checkBattle(b: string[], n: number): void {
   const [encounter, taken, over] = found.map(([i]) => i)
   expect(encounter < taken && taken < over, `the encounter, the touch, the end, in that order: ${what}`).toBe(true)
   const e = parseEncounter(b[encounter])
-  expect([e.name in SPECIES, [2, 3].includes(e.level), e.shiny], `a plain Starly or Bidoof at level 2 or 3: ${what}`).toEqual([true, true, false])
+  expect([e.name in GAME.species, [2, 3].includes(e.level), e.shiny], `a plain Starly or Bidoof at level 2 or 3: ${what}`).toEqual([true, true, false])
   const [, dropped, left, sent] = RUN_TAKEN.exec(b[taken])!
   expect([left !== '1', sent, OVER.exec(b[over])![2]], `the menu byte left 1, a second touch only after a dropped one: ${what}`)
     .toEqual([true, dropped ? '2' : '1', dropped ? '2' : '1'])
@@ -89,7 +103,7 @@ export function checkRows(handle: string, at: string, milestone = MILESTONE, fro
   const rows = encountersSince(at)
   const logged = backendLines(ENCOUNTER, from).map(parseEncounter)
   expect(rows, 'one encounters row per encounter line, in order, on the copy and the milestone')
-    .toEqual(logged.map(({ name, pid, shiny }) => ({ pid, species: SPECIES[name], shiny, file: handle, milestone })))
+    .toEqual(logged.map(({ name, pid, shiny }) => ({ pid, species: GAME.species[name], shiny, file: handle, milestone })))
   return rows
 }
 
@@ -102,8 +116,7 @@ function deleteRecords(handle: string): void {
   step(`${handle}: ${docs} CaughtPokemon documents and its encounters and encounter_counts rows deleted`)
 }
 
-const CHEAT = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', 'diamond-usa-rev5', 'wild-shiny.cht'), 'utf8').replace(/\r\n/g, '\n')
-const DIAMOND_TITLE = 'Pokemon - Diamond Version (USA) (Rev 5)'
+const CHEAT = fs.readFileSync(path.join(repoDir, 'ShinyBotHunter.Qa', 'Cheats', GAME.cheatFolder, 'wild-shiny.cht'), 'utf8').replace(/\r\n/g, '\n')
 const SITES = CHEAT.trim().split('\n').map((line) => line.split('\t')).map(([addr, , original]) => ({ addr: parseInt(addr, 16), original }))
 
 async function readSites(): Promise<string[]> {
@@ -131,17 +144,17 @@ type Options = {
 }
 
 async function openWild(handle: string, location: string | null, app: ElectronApplication): Promise<Record<string, Page>> {
-  const pokemon = Object.entries(SPECIES).map(([name, speciesId]) => ({ name, speciesId, amount: 2, formCode: name.toLowerCase(), requireSpecificForm: false }))
-  const milestone = { game: 'DP' as const, name: MILESTONE, location, gameFiles: [handle], archived: false }
+  const pokemon = Object.entries(GAME.species).map(([name, speciesId]) => ({ name, speciesId, amount: 2, formCode: name.toLowerCase(), requireSpecificForm: false }))
+  const milestone = { game: GAME.flavor, name: MILESTONE, location, gameFiles: [handle], archived: false }
   expect((await putMilestone(location === null ? { ...milestone, pokemon } : milestone)).status, `${MILESTONE} saved`).toBe(200)
-  expect((await subscribe({ game: 'DP', phase: MILESTONE, gameName: handle, followsHunt: false })).status, `subscribe ${MILESTONE}`).toBe(200)
-  return { card: await cardWindow(app, `DP — ${MILESTONE} (${handle})`) }
+  expect((await subscribe({ game: GAME.flavor, phase: MILESTONE, gameName: handle, followsHunt: false })).status, `subscribe ${MILESTONE}`).toBe(200)
+  return { card: await cardWindow(app, `${GAME.flavor} — ${MILESTONE} (${handle})`) }
 }
 
 export async function withHunt(handle: string, rom: string, { cheat = false, clock, location, before, open }: Options, body: (s: Scene) => Promise<void>): Promise<void> {
   if (cheat) dpptVariant(['d'] as const)
   const frame: Frame = { backend: null, app: null }
-  const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${DIAMOND_TITLE}.cht`)
+  const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${GAME.cheatTitle}.cht`)
   const lines = [
     ['named', 'mongo', `CaughtPokemon ${caught(handle)}`],
     ['named', 'postgres', `${ownRows('encounters', handle)}; ${ownRows('encounter_counts', handle)}`],
@@ -155,8 +168,8 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
     for (const line of lines) recordStaged(...line)
     deleteRecords(handle)
     before?.()
-    stageCopy(handle, { rom, save: SAVE })
-    expect(sha256(saveOf(handle)), `${SAVE} is not the save docs/specs/qa-automation.md names`).toBe(SAVE_SHA)
+    stageCopy(handle, { rom, save: GAME.save })
+    expect(sha256(saveOf(handle)), `${GAME.save} is not the save docs/specs/qa-automation.md names`).toBe(GAME.saveSha)
     const staged = fs.readFileSync(saveOf(handle))
     if (cheat) {
       fs.mkdirSync(path.dirname(target), { recursive: true })
@@ -172,7 +185,7 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
       await sound.click()
       await expect(sound, 'Sound On, so the launch reads the config copy made for this run').toBeChecked()
     }
-    const card = await launchDppt(admin, 'DP', handle, START)
+    const card = await launchDppt(admin, GAME.flavor, handle, START)
     startEmulatorRecorder('emulator')
     await body({ handle, frame, admin, card, pages, staged })
   } finally {
@@ -192,7 +205,7 @@ export async function fleeTen(handle: string, rom: string, mode: Mode, meanwhile
     await waitDp(OVER, BATTLES, 8 * MINUTE, `${BATTLES} fled battles`, meanwhile)
     await shotAll('02-hunting', s.pages)
     await cancelEventAndBot(s.card, async () => {
-      tile = await readTile('DP')
+      tile = await readTile(GAME.flavor)
       step(`the tile between the cancels: ${JSON.stringify(tile)}`)
     })
     expect(fs.readFileSync(saveOf(handle)).equals(s.staged), 'the SaveRAM is byte for byte the staged one').toBe(true)
@@ -205,7 +218,7 @@ export async function fleeTen(handle: string, rom: string, mode: Mode, meanwhile
 
 export function anchoredMilestone(handle: string, name: string, tile: Tile): void {
   claimMilestone('DP', name)
-  const row = { Name: 'Starly', SpeciesId: SPECIES.Starly, Amount: 0, FormCode: 'starly', RequireSpecificForm: false }
+  const row = { Name: 'Starly', SpeciesId: GAME.species.Starly, Amount: 0, FormCode: 'starly', RequireSpecificForm: false }
   const anchor = { Anchor: { Map: tile.map, X: tile.x, Y: tile.y, XRange: 0, YRange: 0 }, Facing: NO_FACING }
   const fields = { GameName: 'DP', Name: name, Pokemon: [row], IsStatic: false, Location: null, GameFiles: [handle], Archived: false, Anchor: anchor }
   mongo(`db.PhaseInfos.insertOne({ _id: UUID(), ...${JSON.stringify(fields)} }).acknowledged`)
@@ -231,7 +244,7 @@ export async function readClock(): Promise<Clock> {
   return { year, month, day, weekday, hour, minute, second }
 }
 
-const repelAt = async (): Promise<number> => (await readU32(ANCHOR)) + REPEL
+const repelAt = async (): Promise<number> => (await readU32(DIAMOND.anchor)) + REPEL
 export const readRepel = async (): Promise<number> => readU8(await repelAt())
 export async function writeRepel(steps: number): Promise<void> {
   await writeBytes(await repelAt(), Buffer.from([steps]))
@@ -246,7 +259,7 @@ export async function writeLead(from: number, { level, speed }: { level: number;
   part[PARTY_PART.level] = level
   if (speed !== undefined) part.writeUInt16LE(speed, PARTY_PART.speed)
   crypt(part, pid).copy(record, PARTY_PART.at)
-  const addr = (await readU32(ANCHOR)) + PARTY
+  const addr = (await readU32(GAME.anchor)) + GAME.party
   await writeBytes(addr + 6, record.subarray(6))
   await writeBytes(addr, record.subarray(0, 4))
   await writeBytes(addr + 4, record.subarray(4, 6))
@@ -258,17 +271,17 @@ const inRam = (p: number): boolean => p >= 0x02000000 && p < 0x02400000
 const follow = async (p: number, offset: number): Promise<number> => (inRam(p) ? readU32(p + offset) : 0)
 
 export async function movementCommand(): Promise<number | null> {
-  if ((await readScreen('DP')).screen !== 'FieldFree') return null
-  const avatar = await follow(await follow(FIELD_SYSTEM, 0), 0x38)
-  const command = await follow(await follow(avatar, 0x2c), 0xa4)
-  return (await readScreen('DP')).screen === 'FieldFree' ? command : null
+  if ((await readScreen(GAME.flavor)).screen !== 'FieldFree') return null
+  const avatar = await follow(await follow(FIELD_SYSTEM, 0), GAME.avatar)
+  const command = await follow(await follow(avatar, GAME.mapObject), 0xa4)
+  return (await readScreen(GAME.flavor)).screen === 'FieldFree' ? command : null
 }
 
 type Battle = { menu?: number; bag?: number; page?: number; capture?: number; result?: number }
 
 async function readBattle(): Promise<Battle> {
   const app = await follow(await follow(await follow(FIELD_SYSTEM, 0), 0), 4)
-  if ((await follow(app, 0x0c)) !== BATTLE_OVERLAY) return {}
+  if ((await follow(app, 0x0c)) !== GAME.battleOverlay) return {}
   const work = await follow(app, 0x1c)
   const ctx = await follow(work, 0x30)
   if (!inRam(ctx)) return {}
@@ -278,7 +291,7 @@ async function readBattle(): Promise<Battle> {
     menu: await readU8(ctx),
     ...(inRam(bag) ? { bag: await readU8(bag + 0x114a), page: await readU8(bag + 0x114c) } : {}),
     ...(inRam(capture) ? { capture: await readU32(capture + 0x28) } : {}),
-    result: await readU8(work + 0x241c)
+    result: await readU8(work + GAME.battleResult)
   }
 }
 
@@ -309,24 +322,24 @@ async function press({ name, macro, on, confirmed, resend = false }: Press): Pro
 }
 
 async function untilFieldFree(what: string): Promise<void> {
-  await expect.poll(async () => (await readScreen('DP')).screen, { message: what, timeout: 30_000, intervals: [100] }).toBe('FieldFree')
+  await expect.poll(async () => (await readScreen(GAME.flavor)).screen, { message: what, timeout: 30_000, intervals: [100] }).toBe('FieldFree')
 }
 
 export async function flee(): Promise<void> {
-  await press({ name: 'RUN', macro: 'W.20;S.128.170.3', on: (b) => b.menu === 1, confirmed: (b) => b.menu !== undefined && b.menu !== 1, resend: true })
+  await press({ name: 'RUN', macro: `W.${GAME.menuWait};S.128.170.3`, on: (b) => b.menu === 1, confirmed: (b) => b.menu !== undefined && b.menu !== 1, resend: true })
   await untilFieldFree('the free field after the scenario fled')
 }
 
 async function catchIt(): Promise<void> {
   const bagAt = (state: number, page: number) => (b: Battle): boolean => b.menu !== undefined && b.menu !== 1 && b.bag === state && b.page === page
   const capture = (b: Battle): number => b.capture ?? 0
-  await press({ name: 'BAG', macro: 'W.20;S.40.170.3', on: (b) => b.menu === 1, confirmed: bagAt(1, 0), resend: true })
+  await press({ name: 'BAG', macro: `W.${GAME.menuWait};S.40.170.3`, on: (b) => b.menu === 1, confirmed: bagAt(1, 0), resend: true })
   await press({ name: 'the Poké Balls', macro: 'S.192.50.3', on: bagAt(1, 0), confirmed: bagAt(2, 1) })
   await press({ name: 'the Master Ball', macro: 'S.64.30.3', on: bagAt(2, 1), confirmed: bagAt(3, 2) })
   await press({ name: 'USE', macro: 'W.20;S.100.180.3', on: bagAt(3, 2), confirmed: (b) => capture(b) >= 1 && capture(b) <= 12 })
   const next = await until((b) => [13, 19].includes(capture(b)), MINUTE, 'the Pokédex page or the nickname question')
   if (capture(next) === 13) {
-    await press({ name: 'A on the Pokédex page', macro: 'W.60;H.A.4', on: (b) => capture(b) === 13, confirmed: (b) => capture(b) > 13, resend: true })
+    await press({ name: 'A on the Pokédex page', macro: `W.${GAME.pokedexWait};H.A.4`, on: (b) => capture(b) === 13, confirmed: (b) => capture(b) > 13, resend: true })
     await until((b) => capture(b) === 19, 30_000, 'the nickname question')
   }
   await press({ name: 'No to the nickname', macro: 'W.30;S.128.155.3', on: (b) => capture(b) === 19, confirmed: (b) => capture(b) > 19, resend: true })
@@ -336,32 +349,32 @@ async function catchIt(): Promise<void> {
 }
 
 export async function readSlot(i: number): Promise<Buffer> {
-  const addr = (await readU32(ANCHOR)) + PARTY + i * MON_SIZE
+  const addr = (await readU32(GAME.anchor)) + GAME.party + i * MON_SIZE
   let raw: Buffer = Buffer.alloc(MON_SIZE)
   await expect.poll(async () => decodeMon((raw = await readMemory(addr, MON_SIZE))).checksumValid, { message: `party slot ${i + 1} passes its checksum`, timeout: 10_000, intervals: [100] })
     .toBe(true)
   return raw
 }
 
-const readPartyCount = async (): Promise<number> => readU8((await readU32(ANCHOR)) + PARTY_COUNT)
+const readPartyCount = async (): Promise<number> => readU8((await readU32(GAME.anchor)) + GAME.partyCount)
 
 async function giveMasterBall(): Promise<void> {
-  const slot = (await readU32(ANCHOR)) + BALLS
-  expect([await readU16(slot), await readU16(slot + 2)], 'the first Balls slot holds 14 Poké Balls').toEqual([4, 14])
+  const slot = (await readU32(GAME.anchor)) + GAME.balls
+  expect([await readU16(slot), await readU16(slot + 2)], `the first Balls slot holds ${GAME.pokeBalls} Poké Balls`).toEqual([4, GAME.pokeBalls])
   await writeBytes(slot, Buffer.from([1, 0]))
 }
 
 async function fillParty(): Promise<void> {
-  const base = await readU32(ANCHOR)
+  const base = await readU32(GAME.anchor)
   const lead = await readSlot(0)
-  for (let i = 2; i < 6; i++) await writeBytes(base + PARTY + i * MON_SIZE, lead)
-  await writeBytes(base + PARTY_COUNT, Buffer.from([6]))
+  for (let i = 2; i < 6; i++) await writeBytes(base + GAME.party + i * MON_SIZE, lead)
+  await writeBytes(base + GAME.partyCount, Buffer.from([6]))
   for (let i = 0; i < 6; i++) await readSlot(i)
   step('six in the party, each passing its checksum')
 }
 
 async function findInBoxes(pid: string): Promise<void> {
-  const boxes = (await readU32(ANCHOR)) + BOXES.at
+  const boxes = (await readU32(GAME.anchor)) + GAME.boxes
   for (let box = 0; box < BOXES.count; box++) {
     const bytes = await readMemory(boxes + box * BOXES.slots * BOXES.size, BOXES.slots * BOXES.size)
     for (let slot = 0; slot < BOXES.slots; slot++) {
@@ -379,7 +392,7 @@ async function findInBoxes(pid: string): Promise<void> {
 async function expectNothingPressed(when: string): Promise<void> {
   const log = backendLog()
   expect(log.slice(log.findIndex((l) => TARGET.test(l)) + 1).filter((l) => l.includes('[DpptBattle]')), `${when}: a battle line after the target line`).toEqual([])
-  expect((await readScreen('DP')).screen, `${when}: the battle menu is still up`).toBe('BattleMenu')
+  expect((await readScreen(GAME.flavor)).screen, `${when}: the battle menu is still up`).toBe('BattleMenu')
 }
 
 export async function armAndPark(s: Scene, alert: boolean, started?: string): Promise<{ at: string; shiny: Encounter }> {
@@ -394,7 +407,7 @@ export async function armAndPark(s: Scene, alert: boolean, started?: string): Pr
     throw new Error(`${(e as Error).message}\nthe cheat's six addresses read ${(await readSites()).join(' ')}`, { cause: e })
   }
   const shiny = parseEncounter(line)
-  expect([shiny.name in SPECIES, [2, 3].includes(shiny.level)], `the shiny is a Starly or Bidoof at level 2 or 3: ${line}`).toEqual([true, true])
+  expect([shiny.name in GAME.species, [2, 3].includes(shiny.level)], `the shiny is a Starly or Bidoof at level 2 or 3: ${line}`).toEqual([true, true])
   await waitDp(TARGET, 1, MINUTE, 'the bot parks on the shiny')
   await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
   await expect(s.card.getByText('Resume', { exact: true }), 'the card offers Resume').toBeVisible({ timeout: MINUTE })
@@ -421,7 +434,7 @@ export async function resume(s: Scene, found: boolean): Promise<void> {
 const goesOn = (seeks: number): Promise<string> => waitDp(SPIN_LINE, seeks + 1, MINUTE, 'the hunt goes on after Resume: a new [Spin] line')
 
 export async function parkAndLeave(handle: string): Promise<void> {
-  await withHunt(handle, 'D-Starter.nds', { cheat: true }, async (s) => {
+  await withHunt(handle, GAME.rom, { cheat: true }, async (s) => {
     await expectOriginals('at launch, the cheat loaded disabled')
     await shotAll('01-launched', s.pages)
     const { at, shiny } = await armAndPark(s, true)
@@ -441,7 +454,7 @@ export async function parkAndLeave(handle: string): Promise<void> {
 
 export async function catchAndSave(handle: string, save: 'ordinary' | 'big'): Promise<void> {
   const big = save === 'big'
-  await withHunt(handle, 'D-Starter.nds', { cheat: true }, async (s) => {
+  await withHunt(handle, GAME.rom, { cheat: true }, async (s) => {
     await expectOriginals('at launch, the cheat loaded disabled')
     await giveMasterBall()
     if (big) await fillParty()
@@ -455,7 +468,7 @@ export async function catchAndSave(handle: string, save: 'ordinary' | 'big'): Pr
       await findInBoxes(shiny.pid)
     } else {
       const slot3 = decodeMon(await readSlot(2))
-      expect([hex8(slot3.pid), slot3.species, slot3.isShiny], 'party slot 3 is the shiny').toEqual([shiny.pid, SPECIES[shiny.name], true])
+      expect([hex8(slot3.pid), slot3.species, slot3.isShiny], 'party slot 3 is the shiny').toEqual([shiny.pid, GAME.species[shiny.name], true])
     }
     await shotAll('03-caught', s.pages)
 
@@ -480,13 +493,13 @@ export async function catchAndSave(handle: string, save: 'ordinary' | 'big'): Pr
 
 function checkFile({ handle, staged }: Scene, save: 'ordinary' | 'big', shiny: Encounter, logged: number[]): void {
   const file = fs.readFileSync(saveOf(handle))
-  const [general, generalBefore] = [file, staged].map((b) => liveCopy(b, ...GENERAL_BLOCK))
-  const [boxes, boxesBefore] = [file, staged].map((b) => liveCopy(b, ...BOX_BLOCK))
+  const [general, generalBefore] = [file, staged].map((b) => liveCopy(b, ...GAME.generalBlock))
+  const [boxes, boxesBefore] = [file, staged].map((b) => liveCopy(b, ...GAME.boxBlock))
   step(`the file: general block ${JSON.stringify([generalBefore, general])}, box block ${JSON.stringify([boxesBefore, boxes])}`)
   expect(logged, 'the saved line\'s counters are the staged file\'s, then the file\'s now').toEqual([...generalBefore.counters, ...general.counters])
-  expect(recordsInSave(saveOf(handle), shiny.pid, SPECIES[shiny.name]), `the file holds the shiny ${shiny.pid}`).toBeGreaterThan(0)
+  expect(recordsInSave(saveOf(handle), shiny.pid, GAME.species[shiny.name]), `the file holds the shiny ${shiny.pid}`).toBeGreaterThan(0)
   if (save === 'ordinary') {
-    const footers = (b: Buffer): string[] => [0, 0x40000].map((copy) => copy + BOX_BLOCK[0] + BOX_BLOCK[1]).map((end) => b.subarray(end - 20, end).toString('hex'))
+    const footers = (b: Buffer): string[] => [0, 0x40000].map((copy) => copy + GAME.boxBlock[0] + GAME.boxBlock[1]).map((end) => b.subarray(end - 20, end).toString('hex'))
     expect(general.counters[0], 'an ordinary save leaves the save counter').toBe(generalBefore.counters[0])
     expect(general.counters[1], 'an ordinary save raises the block counter').toBeGreaterThan(generalBefore.counters[1])
     expect(footers(file), 'an ordinary save writes neither box block').toEqual(footers(staged))
@@ -494,6 +507,6 @@ function checkFile({ handle, staged }: Scene, save: 'ordinary' | 'big', shiny: E
   }
   expect(general.counters[0], '"Saving a lot of data" raises the save counter').toBeGreaterThan(generalBefore.counters[0])
   expect(boxes.counters[0], '"Saving a lot of data" writes the boxes: the newest box footer rose').toBeGreaterThan(boxesBefore.counters[0])
-  const pids = [0, 1, 2, 3, 4, 5].map((i) => hex8(file.readUInt32LE(general.live + FILE_PARTY + i * MON_SIZE)))
-  expect([file[general.live + FILE_PARTY_COUNT], pids.includes(shiny.pid)], `the file's party is six others: ${pids.join(', ')}`).toEqual([6, false])
+  const pids = [0, 1, 2, 3, 4, 5].map((i) => hex8(file.readUInt32LE(general.live + GAME.fileParty + i * MON_SIZE)))
+  expect([file[general.live + GAME.filePartyCount], pids.includes(shiny.pid)], `the file's party is six others: ${pids.join(', ')}`).toEqual([6, false])
 }
