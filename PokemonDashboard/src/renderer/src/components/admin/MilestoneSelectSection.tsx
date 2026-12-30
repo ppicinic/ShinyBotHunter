@@ -2,11 +2,12 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { GameFlavor, GoalPreset, LocationOption, PhaseInfo, RomVersion } from '../../types/api'
 import type { Draft } from './milestoneSaveRules'
 
-// Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
+// Only HeartGold and SoulSilver offer female forms; Platinum, with no paired version, has no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
   if (game === 'DP') return ['None', 'LivingDex', 'LivingDexFemale', 'VersionExclusives']
-  const all: GoalPreset[] = ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives']
-  return all.filter((p) => !(game === 'RS' && p === 'FemaleForms') && !(game === 'Pt' && p === 'VersionExclusives'))
+  if (game === 'Pt') return ['None', 'LivingDex', 'LivingDexFemale']
+  if (game === 'RS') return ['None', 'LivingDex', 'VersionExclusives']
+  return ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives']
 }
 
 const VERSIONS: Record<GameFlavor, RomVersion[]> = {
@@ -38,7 +39,7 @@ const PRESET_LABELS: Record<GoalPreset, string> = {
 }
 
 export function presetLabel(game: string, preset: GoalPreset): string {
-  return game === 'DP' && preset === 'LivingDex' ? 'LivingDex (male sprites)' : PRESET_LABELS[preset]
+  return (game === 'DP' || game === 'Pt') && preset === 'LivingDex' ? 'LivingDex (male sprites)' : PRESET_LABELS[preset]
 }
 
 export const INPUT = 'bg-card-border text-white text-xs rounded px-2 py-1 border border-slate-600 focus:outline-none focus:border-indigo-500 placeholder-slate-500 disabled:opacity-50'

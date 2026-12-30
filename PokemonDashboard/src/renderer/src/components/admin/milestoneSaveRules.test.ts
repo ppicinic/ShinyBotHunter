@@ -253,6 +253,17 @@ describe('savePayload', () => {
     const form = { ...phase('1-4 Route 30'), pokemon: [pidgey], location: '34-land', gameFiles: ['HG-1'], archived: true }
     expect(savePayload(form, null, 'HGSS', '1-4 Route 30')).toEqual(form)
   })
+
+  it('a saved Platinum milestone made with Female forms keeps its rows', () => {
+    const zubatForm = { requireSpecificForm: true, hasFemaleForm: true }
+    const rows = [
+      saved('Zubat', 41, { amount: 0, hasFemaleForm: true, hidden: true }),
+      saved('Zubat', 41, { ...zubatForm, amount: 0 }),
+      saved('Zubat', 41, { ...zubatForm, amount: 2, formCode: 'zubat;f' })
+    ]
+    const form = { ...phase('Route 203'), gameName: 'Pt', pokemon: rows }
+    expect(savePayload(form, null, 'Pt', 'Route 203')).toEqual(form)
+  })
 })
 
 describe('renamed', () => {

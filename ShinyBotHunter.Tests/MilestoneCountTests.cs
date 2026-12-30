@@ -148,16 +148,20 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(Geodude, true)]
-        [InlineData(Geodude, false)]
-        [InlineData(Bidoof, true)]
-        [InlineData(Bidoof, false)]
-        public void DpGenderRows_CountTheirGenderAndItsEncounters(int species, bool evolutionsCover)
+        [InlineData(GameFlavor.DP, Geodude, true)]
+        [InlineData(GameFlavor.DP, Geodude, false)]
+        [InlineData(GameFlavor.DP, Bidoof, true)]
+        [InlineData(GameFlavor.DP, Bidoof, false)]
+        [InlineData(GameFlavor.Pt, Geodude, true)]
+        [InlineData(GameFlavor.Pt, Geodude, false)]
+        [InlineData(GameFlavor.Pt, Bidoof, true)]
+        [InlineData(GameFlavor.Pt, Bidoof, false)]
+        public void DpptGenderRows_CountTheirGenderAndItsEncounters(GameFlavor game, int species, bool evolutionsCover)
         {
-            PhasePokemonInfo[] rows = [Row(species, 1, game: GameFlavor.DP), Row(species, 1, Female, game: GameFlavor.DP), Row(species, 1, Male, game: GameFlavor.DP)];
+            PhasePokemonInfo[] rows = [Row(species, 1, game: game), Row(species, 1, Female, game: game), Row(species, 1, Male, game: game)];
             var phase = Milestone(rows);
-            (phase.GameName, phase.EvolutionsCover) = ("DP", evolutionsCover);
-            CountRow Encounters(byte gender, int count) => new("1", "D-1", Metadata.GetFormCode((ushort)species, gender, 0), species, gender, count, 0);
+            (phase.GameName, phase.EvolutionsCover) = (game.ToString(), evolutionsCover);
+            CountRow Encounters(byte gender, int count) => new("1", "File-1", Metadata.GetFormCode((ushort)species, gender, 0), species, gender, count, 0);
 
             var cache = PokemonPersistenceService.BuildGameCache([Encounters(Male, 10), Encounters(Female, 20)], [], []);
 
@@ -179,19 +183,22 @@ namespace ShinyBotHunter.Tests
         [InlineData(Burmy, 3, 1, "3/3", "3/3")]
         [InlineData(Burmy, 0, 3, "2/3", "2/3")]
         [InlineData(Burmy, 1, 3, "3/3", "3/3")]
-        public void DpLivingDex_RequiresWhatOnlyOneGenderBecomes(int species, int males, int females, string maleSprites, string femaleSprites)
+        public void DpptLivingDex_RequiresWhatOnlyOneGenderBecomes(int species, int males, int females, string maleSprites, string femaleSprites)
         {
             List<PokemonData> caught = [.. Catch(species, Male, males), .. Catch(species, Female, females)];
 
-            Assert.Equal(maleSprites, DpSeededShown(GoalPreset.LivingDex, species, caught));
-            Assert.Equal(femaleSprites, DpSeededShown(GoalPreset.LivingDexFemale, species, caught));
+            Assert.Equal(maleSprites, DpptSeededShown(GameFlavor.DP, GoalPreset.LivingDex, species, caught));
+            Assert.Equal(femaleSprites, DpptSeededShown(GameFlavor.DP, GoalPreset.LivingDexFemale, species, caught));
+            Assert.Equal(maleSprites, DpptSeededShown(GameFlavor.Pt, GoalPreset.LivingDex, species, caught));
+            Assert.Equal(femaleSprites, DpptSeededShown(GameFlavor.Pt, GoalPreset.LivingDexFemale, species, caught));
         }
 
-        private static string DpSeededShown(GoalPreset preset, int species, List<PokemonData> caught)
+        private static string DpptSeededShown(GameFlavor game, GoalPreset preset, int species, List<PokemonData> caught)
         {
             Milestone[] land = [new([1], Modality.Land, true, [new Slot(0, species, 5, 5, 100, SlotCondition.None)], [])];
-            var places = new Dictionary<RomVersion, IReadOnlyList<Milestone>> { [RomVersion.Diamond] = land, [RomVersion.Pearl] = land };
-            var phase = Milestone([.. PhaseInfoService.Seed(places, "1-land", [RomVersion.Diamond, RomVersion.Pearl], preset, Metadata)
+            RomVersion[] versions = game == GameFlavor.Pt ? [RomVersion.Platinum] : [RomVersion.Diamond, RomVersion.Pearl];
+            var places = versions.ToDictionary(v => v, _ => (IReadOnlyList<Milestone>)land);
+            var phase = Milestone([.. PhaseInfoService.Seed(places, "1-land", versions, preset, Metadata)
                 .Select(r => new PhasePokemonInfo
                 {
                     SpeciesId = r.Entry.Species,
@@ -200,7 +207,7 @@ namespace ShinyBotHunter.Tests
                     FormCode = r.Entry.FormCode ?? Metadata.GetPokemonMetadata(r.Entry.Species).PokeApiName,
                     RequireSpecificForm = r.Entry.FormCode is not null
                 })]);
-            phase.GameName = "DP";
+            phase.GameName = game.ToString();
             return string.Join(" ", Count(phase, caught).Zip(phase.Pokemon).Where(r => r.Second.Amount > 0).Select(r => $"{r.First.Count}/{r.Second.Amount}"));
         }
 
