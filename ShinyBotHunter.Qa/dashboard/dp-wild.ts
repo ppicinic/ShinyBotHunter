@@ -1,5 +1,5 @@
-// Shared by the dp- scenarios. The touches, bytes, waits and RAM offsets are in docs/research/dp-wild-hunt.md. writeLead writes the
-// flags word last: one byte is written a frame, and a read of the half-written record sets that word's bad egg bit.
+// Shared by the dp- scenarios. The touches, bytes, waits and RAM offsets are in docs/research/dp-wild-hunt.md and
+// pt-wild-hunt.md. writeLead writes the flags word last: one byte is written a frame, and a read of the half-written record sets that word's bad egg bit.
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -44,7 +44,34 @@ const DIAMOND = {
   cheatFolder: 'diamond-usa-rev5',
   cheatTitle: 'Pokemon - Diamond Version (USA) (Rev 5)'
 }
-const GAME = DIAMOND
+const PLATINUM: typeof DIAMOND = {
+  flavor: 'Pt',
+  rom: 'Pt-Starter.nds',
+  save: 'dppt.pt-route201',
+  saveSha: 'b8870bb74426cb08e97bdd7f3dfa3062106855d2d1e29f4e98cf9d50d111aa18',
+  species: { Starly: 396, Bidoof: 399, Kricketot: 401 },
+  pokeBalls: 12,
+  anchor: 0x02101d2c,
+  partyCount: 0xd090,
+  party: 0xd094,
+  balls: 0xdce0,
+  boxes: 0x19f24,
+  fieldSystem: 0x021c07dc,
+  avatar: 0x3c,
+  mapObject: 0x30,
+  battleOverlay: 16,
+  battleResult: 0x2420,
+  menuWait: 25,
+  pokedexWait: 90,
+  generalBlock: [0, 0xcf2c],
+  boxBlock: [0xcf2c, 0x121e4],
+  filePartyCount: 0x9c,
+  fileParty: 0xa0,
+  cheatFolder: 'platinum-usa-rev1',
+  cheatTitle: 'Pokemon - Platinum Version (USA) (Rev 1)'
+}
+const GAME = process.env.QA_DPPT_VARIANT === 'pt' ? PLATINUM : DIAMOND
+const NAMES = Object.keys(GAME.species).join(' or ')
 
 export const MILESTONE = `QA ${GAME.flavor} Wild`
 const BATTLES = 10
@@ -92,7 +119,7 @@ export function checkBattle(b: string[], n: number): void {
   const [encounter, taken, over] = found.map(([i]) => i)
   expect(encounter < taken && taken < over, `the encounter, the touch, the end, in that order: ${what}`).toBe(true)
   const e = parseEncounter(b[encounter])
-  expect([e.name in GAME.species, [2, 3].includes(e.level), e.shiny], `a plain Starly or Bidoof at level 2 or 3: ${what}`).toEqual([true, true, false])
+  expect([e.name in GAME.species, [2, 3].includes(e.level), e.shiny], `a plain ${NAMES} at level 2 or 3: ${what}`).toEqual([true, true, false])
   const [, dropped, left, sent] = RUN_TAKEN.exec(b[taken])!
   expect([left !== '1', sent, OVER.exec(b[over])![2]], `the menu byte left 1, a second touch only after a dropped one: ${what}`)
     .toEqual([true, dropped ? '2' : '1', dropped ? '2' : '1'])
@@ -152,7 +179,7 @@ async function openWild(handle: string, location: string | null, app: ElectronAp
 }
 
 export async function withHunt(handle: string, rom: string, { cheat = false, clock, location, before, open }: Options, body: (s: Scene) => Promise<void>): Promise<void> {
-  if (cheat) dpptVariant(['d'] as const)
+  if (cheat) dpptVariant(['d', 'pt'] as const)
   const frame: Frame = { backend: null, app: null }
   const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${GAME.cheatTitle}.cht`)
   const lines = [
@@ -162,7 +189,7 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
   ]
   assertLocalStores()
   if (cheat) {
-    expect(fs.existsSync(target), `${target} is already there and this scenario did not make it. BizHawk names a cheat after its game database's title, not the ROM file, so every Diamond copy shares this file; if a stopped run left it, its line is in qa-runs/qa-staged.txt`).toBe(false)
+    expect(fs.existsSync(target), `${target} is already there and this scenario did not make it. BizHawk names a cheat after its game database's title, not the ROM file, so every copy of the game shares this file; if a stopped run left it, its line is in qa-runs/qa-staged.txt`).toBe(false)
   }
   try {
     for (const line of lines) recordStaged(...line)
@@ -407,7 +434,7 @@ export async function armAndPark(s: Scene, alert: boolean, started?: string): Pr
     throw new Error(`${(e as Error).message}\nthe cheat's six addresses read ${(await readSites()).join(' ')}`, { cause: e })
   }
   const shiny = parseEncounter(line)
-  expect([shiny.name in GAME.species, [2, 3].includes(shiny.level)], `the shiny is a Starly or Bidoof at level 2 or 3: ${line}`).toEqual([true, true])
+  expect([shiny.name in GAME.species, [2, 3].includes(shiny.level)], `the shiny is a ${NAMES} at level 2 or 3: ${line}`).toEqual([true, true])
   await waitDp(TARGET, 1, MINUTE, 'the bot parks on the shiny')
   await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is Waiting', timeout: MINUTE, intervals: [1000] }).toBe('Waiting')
   await expect(s.card.getByText('Resume', { exact: true }), 'the card offers Resume').toBeVisible({ timeout: MINUTE })
