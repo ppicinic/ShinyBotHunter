@@ -1,14 +1,14 @@
 using Newtonsoft.Json;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 
 namespace ShinyBotHunter.Generators.Maps
 {
-    // Writes Data/DP from a pret/pokediamond checkout. Bot map id = the lowest game map id among those a player can cross between without a warp.
+    // Bot map id = the lowest game map id among those a player can cross between without a warp.
     public class DpMapProcessor
     {
         private const byte TALL_GRASS = 0x02;
@@ -41,54 +41,71 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte BIKE_SLOPE_BOTTOM = 0xDA;
         private const byte MART_SHELF = 0xE5;
 
-        private const int ScriptCutTree = 10000;
-        private const int ScriptStrengthBoulder = 10002;
         private const ushort BlockedBit = 0x8000;
-        private const ushort NoChunk = 0xFFFF;
         private const int LiftDestination = 4095;
         private const int ChunkSize = 32;
         private const int LandHeaderBytes = 16;
-        private const int MapNameBytes = 16;
         private const int Overworld = 0;
 
-        private static readonly (int Map, int X, int Y) GalleryOverTheDiningRoomDoor = (295, 9, 4);
-
-        private static readonly Dictionary<int, string> RuinManiacCaveStages = new()
-        {
-            [286] = "Ruin Maniac Cave Stage 1",
-            [512] = "Ruin Maniac Cave Stage 2",
-            [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
-        };
-
-        internal record Header(int Id, string Name, string InternalName, int Matrix, int Events, int? Encounters, string Area, bool CanFly);
+        internal record Header(int Id, string Name, string InternalName, int Matrix, int? Encounters, string Area, bool CanFly);
 
         internal record Warp(int Map, int X, int Y, byte Behaviour, int ToMap, int ToX, int ToY, byte ToBehaviour);
 
-        private record WarpEvent(int X, int Y, int ToMap, int ToWarp);
+        internal record WarpEvent(int X, int Y, int ToMap, int ToWarp);
 
-        private record Person(int Flag, int Script, int RangeX, int RangeY, int X, int Y)
+        internal record Person(int X, int Y, int RangeX, int RangeY, bool IsObstacle, bool MayBeHidden)
         {
-            public bool IsObstacle => Script is >= ScriptCutTree and <= ScriptStrengthBoulder;
-            public bool IsFlagged => !IsObstacle && Flag != 0;
-            public bool Walks => !IsObstacle && Flag == 0 && (RangeX != 0 || RangeY != 0);
+            public bool IsFlagged => !IsObstacle && MayBeHidden;
+            public bool Walks => !IsObstacle && !MayBeHidden && (RangeX != 0 || RangeY != 0);
         }
 
-        private readonly string fieldDataDir;
+        internal record Grid(ushort[][]? Owners, ushort[][] Tiles)
+        {
+            internal static Grid FromLand(ushort[][]? owners, byte[]?[][] land)
+            {
+                var tiles = Enumerable.Range(0, land.Length * ChunkSize).Select(_ => new ushort[land[0].Length * ChunkSize]).ToArray();
+                for (int y = 0; y < tiles.Length; y++)
+                {
+                    for (int x = 0; x < tiles[y].Length; x++)
+                    {
+                        byte[]? chunk = land[y / ChunkSize][x / ChunkSize];
+                        int tile = y % ChunkSize * ChunkSize + x % ChunkSize;
+                        tiles[y][x] = chunk is null ? BlockedBit : BinaryPrimitives.ReadUInt16LittleEndian(chunk.AsSpan(LandHeaderBytes + tile * 2));
+                    }
+                }
+                return new Grid(owners, tiles);
+            }
+        }
+
+        internal record EncounterTable(
+            int LandRate,
+            (int Species, int Level)[] Land,
+            int[] Day,
+            int[] Night,
+            Dictionary<Modality, (int Rate, (int Species, int MinLevel, int MaxLevel)[] Slots)> Water);
+
+        internal record GameData(
+            List<Header> Headers,
+            Dictionary<int, Grid> Grids,
+            List<(Person[] People, WarpEvent[] Warps)> Events,
+            (int Map, int X, int Y)[] BlockedTiles,
+            Dictionary<int, string> PlaceNamesByHand,
+            Dictionary<(int Map, int X, int Y), string> WarpsLeftOut,
+            Dictionary<int, string> WithoutAnchor,
+            Dictionary<int, Dictionary<RomVersion, EncounterTable>> Encounters);
+
+        private readonly GameData data;
         private readonly string outputDir;
-        private readonly List<Header> headers;
-        private readonly List<(Person[] People, WarpEvent[] Warps)> events;
         private readonly Dictionary<int, int> botMapIds = new();
         private readonly SortedDictionary<int, ushort[][]> tilesByBotMap = new();
 
-        public DpMapProcessor(string pokediamondDir, string outputDir)
+        internal DpMapProcessor(GameData data, string outputDir)
         {
+            this.data = data;
             this.outputDir = outputDir;
-            fieldDataDir = Path.Combine(pokediamondDir, "files", "fielddata");
-            headers = ReadHeaders(pokediamondDir);
-            events = headers.Select(header => ReadEvents(header.Events)).ToList();
-            foreach (var maps in headers.GroupBy(header => header.Matrix))
+            foreach (var maps in data.Headers.GroupBy(header => header.Matrix))
             {
-                var (chunkMaps, tiles) = ReadMatrix(maps.Key);
+                var (chunkMaps, tiles) = data.Grids[maps.Key];
                 if (chunkMaps is null)
                 {
                     foreach (var header in maps)
@@ -111,29 +128,6 @@ namespace ShinyBotHunter.Generators.Maps
                         .ToArray();
                 }
             }
-        }
-
-        internal static List<Header> ReadHeaders(string pokediamondDir)
-        {
-            var row = new Regex(@"NARC_map_matrix_narc_(\d+)_bin,.*? (?:0xFFFF|ENCDATA\(NARC_d_enc_data_narc_(\d+)_bin, \w+\)), NARC_zone_event_release_narc_(\d+)_bin, (MAPSEC_\w+),.*, (\w+) \}, // MAP_(\w+)");
-            byte[] internalNames = File.ReadAllBytes(Path.Combine(pokediamondDir, "files", "fielddata", "maptable", "mapname.bin"));
-            var sections = Regex.Matches(File.ReadAllText(Path.Combine(pokediamondDir, "include", "constants", "map_sections.h")), @"#define (MAPSEC_\w+)\s+(\d+)")
-                .ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value);
-            var areas = XDocument.Load(Path.Combine(pokediamondDir, "files", "msgdata", "msg", "narc_0382.gmm")).Descendants("row")
-                .ToDictionary(text => text.Attribute("index")!.Value, text => text.Elements("language").Single(language => language.Attribute("name")!.Value == "English").Value);
-            return File.ReadLines(Path.Combine(pokediamondDir, "arm9", "src", "map_header.c"))
-                .Select(line => row.Match(line))
-                .Where(match => match.Success)
-                .Select((match, id) => new Header(
-                    id,
-                    match.Groups[6].Value,
-                    Encoding.ASCII.GetString(internalNames, id * MapNameBytes, MapNameBytes).TrimEnd('\0'),
-                    int.Parse(match.Groups[1].Value),
-                    int.Parse(match.Groups[3].Value),
-                    match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : null,
-                    areas[sections[match.Groups[4].Value]],
-                    match.Groups[5].Value == "TRUE"))
-                .ToList();
         }
 
         internal static byte KindOf(ushort tile) => (byte)tile switch
@@ -217,28 +211,28 @@ namespace ShinyBotHunter.Generators.Maps
                 }
                 maps.Add(id, map);
             }
-            foreach (var header in headers)
+            foreach (var header in data.Headers)
             {
-                foreach (var person in events[header.Id].People.Where(person => !person.IsFlagged))
+                foreach (var person in data.Events[header.Id].People.Where(person => !person.IsFlagged))
                 {
                     Place(maps[botMapIds[header.Id]], person);
                 }
             }
-            var gallery = GalleryOverTheDiningRoomDoor;
-            maps[botMapIds[gallery.Map]][gallery.Y, gallery.X] = Constant.MAP_Blocked;
+            foreach (var (map, x, y) in data.BlockedTiles)
+            {
+                maps[botMapIds[map]][y, x] = Constant.MAP_Blocked;
+            }
             return maps;
         }
-
-        internal IEnumerable<(int X, int Y)> ObjectTiles(int mapId) => events[mapId].People.Select(person => (person.X, person.Y));
 
         internal List<Warp> Warps()
         {
             var warps = new List<Warp>();
-            foreach (var header in headers)
+            foreach (var header in data.Headers)
             {
-                foreach (var warp in events[header.Id].Warps.Where(warp => warp.ToMap != LiftDestination))
+                foreach (var warp in data.Events[header.Id].Warps.Where(warp => warp.ToMap != LiftDestination))
                 {
-                    var to = events[warp.ToMap].Warps[warp.ToWarp];
+                    var to = data.Events[warp.ToMap].Warps[warp.ToWarp];
                     warps.Add(new Warp(header.Id, warp.X, warp.Y, BehaviourAt(header.Id, warp), warp.ToMap, to.X, to.Y, BehaviourAt(warp.ToMap, to)));
                 }
             }
@@ -264,7 +258,7 @@ namespace ShinyBotHunter.Generators.Maps
                 }
             }
             var locationNames = LocationNames();
-            var lookup = headers.ToDictionary(header => header.Id, header => new MapLookup
+            var lookup = data.Headers.ToDictionary(header => header.Id, header => new MapLookup
             {
                 BotMapId = botMapIds[header.Id],
                 InternalName = header.InternalName,
@@ -274,20 +268,20 @@ namespace ShinyBotHunter.Generators.Maps
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
             var names = new { Maps = locationNames, Groups = new Dictionary<string, string>() };
             File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
-            return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps());
+            return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps(), data.WarpsLeftOut);
         }
 
         private string Report(Dictionary<int, Map> maps, int nameCount)
         {
-            var people = events.SelectMany(file => file.People).ToList();
+            var people = data.Events.SelectMany(file => file.People).ToList();
             int obstacles = people.Count(person => person.IsObstacle);
             int flagged = people.Count(person => person.IsFlagged);
             int walking = people.Count(person => person.Walks);
             var warps = Warps();
             var report = new StringBuilder();
-            report.AppendLine($"Maps: {maps.Count} from {headers.Count} headers, {maps.Values.Sum(map => map.Height * map.Width)} tiles, {nameCount} location names");
+            report.AppendLine($"Maps: {maps.Count} from {data.Headers.Count} headers, {maps.Values.Sum(map => map.Height * map.Width)} tiles, {nameCount} location names");
             report.AppendLine($"People: {people.Count}: {obstacles} trees, rocks and boulders blocked, {flagged} with an event flag left out, {walking} walking, {people.Count - obstacles - flagged - walking} standing");
-            report.AppendLine($"Warps: {warps.Count}, and {events.Sum(file => file.Warps.Length) - warps.Count} with no destination");
+            report.AppendLine($"Warps: {warps.Count}, and {data.Events.Sum(file => file.Warps.Length) - warps.Count} with no destination");
             foreach (var kind in warps.GroupBy(warp => (warp.Behaviour, warp.ToBehaviour)).OrderBy(kind => kind.Key))
             {
                 report.AppendLine($"  0x{kind.Key.Behaviour:X2} to 0x{kind.Key.ToBehaviour:X2}: {kind.Count()}");
@@ -320,14 +314,14 @@ namespace ShinyBotHunter.Generators.Maps
         private SortedDictionary<int, string> LocationNames()
         {
             var names = new SortedDictionary<int, string>();
-            foreach (var area in headers.Where(header => header.Encounters is not null).GroupBy(header => header.Area))
+            foreach (var area in data.Headers.Where(header => header.Encounters is not null).GroupBy(header => header.Area))
             {
                 var words = area.ToDictionary(header => header.Id, header => header.Name.Split('_'));
                 string[] first = words.Values.First();
                 int shared = Enumerable.Range(0, first.Length + 1).Last(count => words.Values.All(name => name.Take(count).SequenceEqual(first.Take(count))));
                 foreach (var (id, name) in words)
                 {
-                    names.Add(id, RuinManiacCaveStages.GetValueOrDefault(id) ?? string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
+                    names.Add(id, data.PlaceNamesByHand.GetValueOrDefault(id) ?? string.Join(' ', name.Skip(shared).Select(Word).Prepend(area.Key)));
                 }
             }
             return names;
@@ -336,53 +330,5 @@ namespace ShinyBotHunter.Generators.Maps
         private static string Word(string word) => word.Any(char.IsDigit) ? word : word[0] + word[1..].ToLowerInvariant();
 
         private byte BehaviourAt(int mapId, WarpEvent warp) => (byte)tilesByBotMap[botMapIds[mapId]][warp.Y][warp.X];
-
-        private (ushort[][]? ChunkMaps, ushort[][] Tiles) ReadMatrix(int number)
-        {
-            using var reader = new BinaryReader(File.OpenRead(NarcFile("mapmatrix", "map_matrix", number)));
-            int width = reader.ReadByte();
-            int height = reader.ReadByte();
-            bool hasMapIds = reader.ReadBoolean();
-            bool hasAltitudes = reader.ReadBoolean();
-            reader.ReadString();
-            var chunkMaps = hasMapIds
-                ? Enumerable.Range(0, height).Select(_ => Enumerable.Range(0, width).Select(_ => reader.ReadUInt16()).ToArray()).ToArray()
-                : null;
-            reader.ReadBytes(hasAltitudes ? width * height : 0);
-            var tiles = Enumerable.Range(0, height * ChunkSize).Select(_ => new ushort[width * ChunkSize]).ToArray();
-            for (int chunk = 0; chunk < width * height; chunk++)
-            {
-                ushort land = reader.ReadUInt16();
-                byte[]? bytes = land == NoChunk ? null : File.ReadAllBytes(NarcFile("land_data", "land_data_release", land));
-                for (int tile = 0; tile < ChunkSize * ChunkSize; tile++)
-                {
-                    tiles[chunk / width * ChunkSize + tile / ChunkSize][chunk % width * ChunkSize + tile % ChunkSize]
-                        = bytes is null ? BlockedBit : BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(LandHeaderBytes + tile * 2));
-                }
-            }
-            return (chunkMaps, tiles);
-        }
-
-        // Sections, each after its count: signs (20 bytes), people (32: id, sprite, movement, type, flag, script, facing, 3 values, ranges, x, y, height), warps (12).
-        private (Person[] People, WarpEvent[] Warps) ReadEvents(int number)
-        {
-            using var reader = new BinaryReader(File.OpenRead(NarcFile("eventdata", "zone_event_release", number)));
-            reader.ReadBytes(reader.ReadInt32() * 20);
-            var people = new Person[reader.ReadInt32()];
-            for (int i = 0; i < people.Length; i++)
-            {
-                ushort[] fields = Enumerable.Range(0, 16).Select(_ => reader.ReadUInt16()).ToArray();
-                people[i] = new Person(fields[4], fields[5], fields[10], fields[11], fields[12], fields[13]);
-            }
-            var warps = new WarpEvent[reader.ReadInt32()];
-            for (int i = 0; i < warps.Length; i++)
-            {
-                warps[i] = new WarpEvent(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
-                reader.ReadInt32();
-            }
-            return (people, warps);
-        }
-
-        private string NarcFile(string folder, string archive, int number) => Path.Combine(fieldDataDir, folder, archive, $"narc_{number:D4}.bin");
     }
 }

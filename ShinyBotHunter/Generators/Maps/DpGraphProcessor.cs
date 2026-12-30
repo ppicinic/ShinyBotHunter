@@ -22,11 +22,7 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte EXIT_NORTH = 0x6E;
         private const byte EXIT_SOUTH = 0x6F;
 
-        private const int Route206 = 350;
         private const int WarpCost = 60;
-
-        // Wayward Cave's mouth lies under the Cycling Road bridge; the map is flat, so its node would join the bridge to the ground.
-        private static readonly (int Map, int X, int Y) MouthUnderTheBridge = (Route206, 299, 611);
 
         // Where the player stands after a warp onto the tile, as seen in the game; null for a kind not seen.
         internal static (int X, int Y)? Landing(Map map, int x, int y, byte behaviour) => behaviour switch
@@ -47,11 +43,11 @@ namespace ShinyBotHunter.Generators.Maps
             _ => Direction.None,
         };
 
-        internal static string Write(string outputDir, IReadOnlyList<Warp> warps)
+        internal static string Write(string outputDir, IReadOnlyList<Warp> warps, Dictionary<(int Map, int X, int Y), string> warpsLeftOut)
         {
             var maps = new MapService(outputDir);
             var all = warps.ToHashSet();
-            var reasons = warps.ToLookup(warp => WhyLeftOut(maps, all, warp));
+            var reasons = warps.ToLookup(warp => WhyLeftOut(maps, all, warpsLeftOut, warp));
             var kept = reasons[null].ToList();
             var nodes = kept.Select((warp, id) =>
             {
@@ -108,7 +104,7 @@ namespace ShinyBotHunter.Generators.Maps
             return report.ToString();
         }
 
-        private static string? WhyLeftOut(MapService maps, HashSet<Warp> all, Warp warp)
+        private static string? WhyLeftOut(MapService maps, HashSet<Warp> all, Dictionary<(int Map, int X, int Y), string> warpsLeftOut, Warp warp)
         {
             Map from = maps.GetMap(warp.Map);
             Map to = maps.GetMap(warp.ToMap);
@@ -126,9 +122,9 @@ namespace ShinyBotHunter.Generators.Maps
             {
                 return "both ends on one map";
             }
-            if ((warp.Map, warp.X, warp.Y) == MouthUnderTheBridge || (warp.ToMap, warp.ToX, warp.ToY) == MouthUnderTheBridge)
+            if (warpsLeftOut.TryGetValue((warp.Map, warp.X, warp.Y), out string? reason) || warpsLeftOut.TryGetValue((warp.ToMap, warp.ToX, warp.ToY), out reason))
             {
-                return "Wayward Cave's mouth, under the Cycling Road bridge";
+                return reason;
             }
             bool blocked = from[warp.Y, warp.X] == Constant.MAP_Blocked || from[landing.Value.Y, landing.Value.X] == Constant.MAP_Blocked
                 || to[warp.ToY, warp.ToX] == Constant.MAP_Blocked || to[toLanding.Value.Y, toLanding.Value.X] == Constant.MAP_Blocked;

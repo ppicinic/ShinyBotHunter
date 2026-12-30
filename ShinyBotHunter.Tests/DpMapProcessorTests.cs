@@ -61,7 +61,7 @@ namespace ShinyBotHunter.Tests
         private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
 
-        private static DpMapProcessor Processor(string checkout) => new(checkout, Path.Combine(Path.GetTempPath(), "unused"));
+        private static DpMapProcessor Processor(string checkout) => new(PokediamondReader.Read(checkout), Path.Combine(Path.GetTempPath(), "unused"));
 
         [Theory]
         [InlineData(Door, Constant.MAP_Portal1)]
@@ -148,6 +148,16 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(Constant.MAP_Free, map[844, 149]);
             Assert.Equal(Constant.MAP_Free, map[844, 150]);
             Assert.All(Enumerable.Range(149, 5), x => Assert.Equal(Constant.MAP_DownLedge, map[848, x]));
+        }
+
+        [Fact]
+        public void BlockedTiles_AreTheGames()
+        {
+            var data = PokediamondReader.Read(Fixture);
+            static byte Tile(DpMapProcessor.GameData game) => new DpMapProcessor(game, "unused").Build()[Overworld][844, 150];
+
+            Assert.Equal(Constant.MAP_Free, Tile(data));
+            Assert.Equal(Constant.MAP_Blocked, Tile(data with { BlockedTiles = [(Route201, 150, 844)] }));
         }
 
         [Fact]
@@ -362,7 +372,7 @@ namespace ShinyBotHunter.Tests
             string output = Path.Combine(Path.GetTempPath(), "dpmaps-" + Guid.NewGuid().ToString("N"));
             try
             {
-                new DpMapProcessor(Fixture, output).Generate();
+                new DpMapProcessor(PokediamondReader.Read(Fixture), output).Generate();
                 check(output, new MapService(output));
             }
             finally
