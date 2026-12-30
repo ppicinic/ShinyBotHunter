@@ -497,49 +497,49 @@ namespace ShinyBotHunter.Games.Hgss
         // Call state.scriptID (u16) (context + 0xA6); observed; QA: hgss-phone-stones-call
         public int PhoneCallScriptOffset => 0xA6;
 
-        // Bag app's init (app + 0x00), HeartGold and SoulSilver; root, rev 0; observed; QA: none yet: fishing encounter
+        // Bag app's init (app + 0x00), HeartGold and SoulSilver; root, rev 0; observed; QA: hgss-fishing
         public uint BagInit => 0x021F9381;
 
-        // Bag app's view, pointer (data + 0x234); observed; QA: none yet: fishing encounter
+        // Bag app's view, pointer (data + 0x234); observed; QA: hgss-fishing
         public int BagViewOffset => 0x234;
 
-        // Bag view's scroll of the open pocket (u16), 6 per page (view + 0x5E); observed; QA: none yet: fishing encounter
+        // Bag view's scroll of the open pocket (u16), 6 per page (view + 0x5E); observed; QA: hgss-fishing
         public int BagScrollOffset => 0x5E;
 
-        // Bag view's open pocket (u8), 7 Key Items (view + 0x64); observed; QA: none yet: fishing encounter
+        // Bag view's open pocket (u8), 7 Key Items (view + 0x64); observed; QA: hgss-fishing
         public int BagPocketOffset => 0x64;
 
-        // Bag view's selected item (u16) (view + 0x66); observed; QA: none yet: fishing encounter
+        // Bag view's selected item (u16) (view + 0x66); observed; QA: hgss-fishing
         public int BagItemOffset => 0x66;
 
-        // Registered items, 2 u16, Y then the touch button (saveData + 0xDEC); observed; QA: none yet: fishing encounter
+        // Registered items, 2 u16, Y then the touch button (saveData + 0xDEC); observed; QA: hgss-fishing
         public int RegisteredItemsOffset => 0xDEC;
 
-        // Key Items pocket, u16 item then u16 count (saveData + 0x8E8); observed; QA: none yet: fishing encounter
+        // Key Items pocket, u16 item then u16 count (saveData + 0x8E8); observed; QA: hgss-fishing
         public int KeyItemsPocketOffset => 0x8E8;
 
-        // The slots in the Key Items pocket; constant; from the spike's probe; QA: none yet: fishing encounter
+        // The slots in the Key Items pocket; constant; from the spike's probe; QA: hgss-fishing
         public int KeyItemsPocketSlots => 50;
 
-        // Task_OverworldFish, task function of a cast; overlay 1 root, rev 0; observed; QA: none yet: fishing encounter
+        // Task_OverworldFish, task function of a cast; overlay 1 root, rev 0; observed; QA: hgss-fishing
         public uint FishingTask => 0x021FC699;
 
-        // The cast rod's item id (u32) in the fishing task's work (work + 0x04); observed; QA: none yet: fishing encounter
+        // The cast rod's item id (u32) in the fishing task's work (work + 0x04); observed; QA: hgss-fishing
         public int FishingRodItemOffset => 0x04;
 
-        // The rod's SysTask * in the fishing task's work (work + 0x14); observed; QA: none yet: fishing encounter
+        // The rod's SysTask * in the fishing task's work (work + 0x14); observed; QA: hgss-fishing
         public int FishingRodTaskOffset => 0x14;
 
-        // Rod's state (u32, + 0x0C), then counter (u32, + 0x10), in SysTask data; observed; QA: none yet: fishing encounter
+        // Rod's state (u32, + 0x0C), then counter (u32, + 0x10), in SysTask data; observed; QA: hgss-fishing
         public int FishingRodStateOffset => 0x0C;
 
-        // The entries in TextPrinterTasks; constant; observed; QA: none yet: fishing encounter
+        // The entries in TextPrinterTasks; constant; observed; QA: hgss-fishing
         public int TextPrinterSlots => 8;
 
-        // Task_PrintRegisteredKeyItemUseMessage, a refused rod; root, rev 0; observed; QA: none yet: fishing encounter
+        // Task_PrintRegisteredKeyItemUseMessage, a refused rod; root, rev 0; observed; QA: hgss-fishing
         public uint RefusedItemTask => 0x0206518D;
 
-        // Refusal's printer slot (u16, work + 0x14), then its state (u16, + 0x16); observed; QA: none yet: fishing encounter
+        // Refusal's printer slot (u16, work + 0x14), then its state (u16, + 0x16); observed; QA: hgss-fishing
         public int RefusedItemPrinterOffset => 0x14;
 
         // Layout flag, not an address.

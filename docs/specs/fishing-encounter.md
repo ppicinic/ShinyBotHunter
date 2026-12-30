@@ -119,7 +119,7 @@ Not part of this feature, found on the way:
 
 ## Evidence
 
-Emulator QA on the feature tip `fa41f7b7`, 2026-12-29, through `Scripts\qa.ps1 run`, three runs. Run folders (UTC names) are in the feature worktree's `qa-runs/` and are not committed.
+Emulator QA on the feature tip `fa41f7b7`, 2026-12-29, and after the rebase on `5e6eefd0`, 2026-12-30, through `Scripts\qa.ps1 run`, three runs and one. Run folders (UTC names) are in the feature worktree's `qa-runs/` and are not committed.
 
 Fishing, all passed:
 
@@ -137,13 +137,23 @@ Every logged cast sent its rod press once and one A at each gate. The save file 
 
 Regression, held to what the change can break (owner, 2026-12-29: "only doing what can regress is crucial"). Passed: `hgss-route33`, `hgss-wild-catch-resume` and `:ss`, `hgss-milestone-complete` and `:plan`, `hgss-milestone-line`, `hgss-milestone-anchor`, `hgss-milestone-editor`, `hgss-milestone-existing`, `hgss-milestone-refusals`, `hgss-plan-refusals`, `rs-wild-run`, `rs-wild-shiny:found`, `rs-milestone-anchor`, `rs-milestone-seed`, `dashboard-alive`.
 
-Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` and `rs-milestone-gender` (the cheat hotkey was not sent: Discord, then a RemoteRipple window, was in front) and `rs-wild-shiny` (armed and found its shiny; the disarming hotkey did not land).
+Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` and `rs-milestone-gender` (the cheat hotkey was not sent: Discord, then a RemoteRipple window, was in front) and `rs-wild-shiny` (armed and found its shiny; the disarming hotkey did not land). All three passed in the run below.
 
-The branch was rebased onto `main` after these runs, over the Diamond and Pearl hunt (#1512), which changed the same Wild Encounter start and `BuildEncounter`. Nothing has run on the emulator since; the owner put that QA off on 2026-12-29 to put other features first.
+**After the rebase.** The branch was rebased onto `main` over the Diamond, Pearl and Platinum hunts (#1512, #1538), which changed the same Wild Encounter start and `BuildEncounter`. One short run on `5e6eefd0`, 2026-12-30, all five passed:
+
+| Scenario | Seen |
+|---|---|
+| `hgss-fishing` | A cast refused away from water and closed with its two B presses, the walk to the anchor, five Old Rod battles logged, the save equal to its backup |
+| `hgss-wild-catch-resume:menu-open` | A normal hunt on HeartGold: the shiny caught, Resume, the save |
+| `rs-wild-shiny` | The shiny found on Sapphire, one Discord alert |
+| `rs-milestone-gender` | The shiny male run from with its row full, then stopped at once the row was raised |
+| `dp-wild-spin` | Ten battles by Spin on Diamond, each fled |
+
+The three cheat scenarios sent the cheat key through EmuHawk's key pipe ([decision](../decisions/global.md#three-hgss-and-rs-scenarios-send-the-cheat-key-through-the-pipe-too)). The other fishing scenarios and the fishing on SoulSilver were not run again after the rebase; since that run the branch took only the 0.2.2 version bump, comments and docs.
 
 Not run: the other scenarios `qa.ps1 select` names for this change (battles, catching, speed, trainers, walks, static hunts, phone stones, rates, Jirachi), whose code the feature did not change.
 
-Not covered by any scenario: a cast refused by the game during a hunt (the two B presses were read on both games, [research](../research/hgss-fishing.md#the-refused-cast-and-the-turn), but no scenario makes the bot send them), and a lead that follows with full friendship.
+Not covered by any scenario: a cast refused later in a hunt, after one that worked (the refusal itself is seen in `hgss-fishing`), and a lead that follows with full friendship.
 
 ## Decided by the owner
 
