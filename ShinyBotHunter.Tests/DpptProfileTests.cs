@@ -23,10 +23,11 @@ namespace ShinyBotHunter.Tests
         private static readonly PokemonMetadataService Metadata = new(null!);
         private static readonly MapService NoMaps = new(new Dictionary<int, Map>());
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Generated = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "DP"));
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> GeneratedPlatinum = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "Pt"));
 
         private static GameProfile Dp(PokemonMetadataService metadata) => DpptProfile.CreateDp(metadata, NoMaps, milestones: Generated);
 
-        private static GameProfile Pt(PokemonMetadataService metadata) => DpptProfile.CreatePt(metadata, NoMaps);
+        private static GameProfile Pt(PokemonMetadataService metadata) => DpptProfile.CreatePt(metadata, NoMaps, milestones: GeneratedPlatinum);
 
         [Fact]
         public void Addresses_TestedRevision_ReturnsTheTable()
@@ -93,6 +94,8 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Platinum has no training yet.", pt.TrainingRefusal!(DpptPointerService.Pt));
             Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land")));
             Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "198-land")));
+            Assert.Equal(Constant.MAP_Grass, pt.LandTileKind!(pt.Milestones![RomVersion.Platinum].Single(m => m.Id == "342-land")));
+            Assert.Equal(Constant.MAP_CaveFloor, pt.LandTileKind(pt.Milestones[RomVersion.Platinum].Single(m => m.Id == "198-land")));
         }
 
         [Theory]
@@ -209,6 +212,19 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void Pt_Route201_SharesFollowTheClockAndTheRepel()
+        {
+            GameProfile pt = Pt(Metadata);
+            var route = pt.Milestones![RomVersion.Platinum].Single(m => m.Id == "342-land");
+            IReadOnlyDictionary<int, (double Share, string? Reason)> Species(int hour, int? repelLevel = null)
+                => MilestoneRows.Shares(route, pt.Rates, (new RateInputs(null, hour, repelLevel is null ? 0 : 100, repelLevel, (byte)Ability.None, 20, false), true))!.Value.Species;
+
+            AssertShares([(Starly, 0.40), (Bidoof, 0.50), (Kricketot, 0.10)], Species(hour: 20));
+            AssertShares([(Starly, 0.50), (Bidoof, 0.50), (Kricketot, 0)], Species(hour: 10));
+            AssertShares([(Starly, 0.30), (Bidoof, 0.50), (Kricketot, 0.20)], Species(hour: 20, repelLevel: 3));
+        }
+
+        [Fact]
         public async Task Dp_RepelClose_SaysNothing()
         {
             GameProfile dp = Dp(Metadata);
@@ -260,7 +276,8 @@ namespace ShinyBotHunter.Tests
             Assert.All(dp.Milestones.Values, m => Assert.Equal(
                 ["Lake Verity - Turtwig", "Lake Verity - Chimchar", "Lake Verity - Piplup"], m.Where(x => x.Modality == Modality.Static).Select(x => x.Name)));
             Assert.All(dp.Milestones.Values, m => Assert.Contains(m, x => x.Id == "342-land"));
-            Assert.Equal(["Route 201 - Turtwig", "Route 201 - Chimchar", "Route 201 - Piplup"], pt.Milestones[RomVersion.Platinum].Select(x => x.Name));
+            Assert.Equal(["Route 201 - Turtwig", "Route 201 - Chimchar", "Route 201 - Piplup"], pt.Milestones[RomVersion.Platinum].Where(x => x.Modality == Modality.Static).Select(x => x.Name));
+            Assert.Contains(pt.Milestones[RomVersion.Platinum], x => x.Id == "342-land");
 
             var metadata = new PokemonMetadataService(null!);
             metadata.Seed(new PokemonMetadata { Id = 390, PokemonName = "Chimchar", PokeApiName = "chimchar", HasFemaleForm = false });
