@@ -20,6 +20,7 @@ import { hex8, MINUTE, saveOf, shutdown, startFrame, type Frame } from './static
 export const START: Tile = { map: 342, x: 147, y: 844 }
 const DIAMOND = {
   flavor: 'DP' as Flavor,
+  handle: 'D',
   rom: 'D-Starter.nds',
   save: 'dppt.d-route201',
   saveSha: 'e15452a03e7d5fe501f34c6c11970c00d391209b9af816c9d8203af17e7aa906',
@@ -33,6 +34,7 @@ const DIAMOND = {
   fieldSystem: 0x021c5a08,
   avatar: 0x38,
   mapObject: 0x2c,
+  xPosition: 35450736,
   battleOverlay: 11,
   battleResult: 0x241c,
   menuWait: 20,
@@ -46,6 +48,7 @@ const DIAMOND = {
 }
 const PLATINUM: typeof DIAMOND = {
   flavor: 'Pt',
+  handle: 'Pt',
   rom: 'Pt-Starter.nds',
   save: 'dppt.pt-route201',
   saveSha: 'b8870bb74426cb08e97bdd7f3dfa3062106855d2d1e29f4e98cf9d50d111aa18',
@@ -59,6 +62,7 @@ const PLATINUM: typeof DIAMOND = {
   fieldSystem: 0x021c07dc,
   avatar: 0x3c,
   mapObject: 0x30,
+  xPosition: 35413220,
   battleOverlay: 16,
   battleResult: 0x2420,
   menuWait: 25,
@@ -70,7 +74,7 @@ const PLATINUM: typeof DIAMOND = {
   cheatFolder: 'platinum-usa-rev1',
   cheatTitle: 'Pokemon - Platinum Version (USA) (Rev 1)'
 }
-const GAME = process.env.QA_DPPT_VARIANT === 'pt' ? PLATINUM : DIAMOND
+export const GAME = process.env.QA_DPPT_VARIANT === 'pt' ? PLATINUM : DIAMOND
 const NAMES = Object.keys(GAME.species).join(' or ')
 
 export const MILESTONE = `QA ${GAME.flavor} Wild`

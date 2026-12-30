@@ -5,8 +5,12 @@ import { SPIN_LINE } from './rs-wild'
 import { MINUTE } from './static'
 
 const TURNS = ['Up', 'Left', 'Down', 'Right']
-const GAMES = { d: { handle: 'D-WildSpin', rom: 'D-Starter.nds' }, p: { handle: 'P-WildSpin', rom: 'P-Starter.nds' } }
-const { handle, rom } = GAMES[dpptVariant(['d', 'p'] as const)]
+const GAMES = {
+  d: { handle: 'D-WildSpin', rom: 'D-Starter.nds' },
+  p: { handle: 'P-WildSpin', rom: 'P-Starter.nds' },
+  pt: { handle: 'Pt-WildSpin', rom: 'Pt-Starter.nds' }
+}
+const { handle, rom } = GAMES[dpptVariant(['d', 'p', 'pt'] as const)]
 
 test(`${handle}: ten battles by Spin on Route 201, each fled with one checked touch, the turns in order on one tile`, async () => {
   test.setTimeout(15 * MINUTE)

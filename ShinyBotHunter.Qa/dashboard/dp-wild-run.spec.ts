@@ -1,19 +1,20 @@
 import { expect, test } from '@playwright/test'
 import { step } from './driver'
-import { fleeTen, movementCommand, START } from './dp-wild'
+import { fleeTen, GAME, movementCommand, START } from './dp-wild'
 import { RUN_FROM } from './rs-wild'
 import { MINUTE } from './static'
 
+const HANDLE = `${GAME.handle}-WildRun`
 const COLUMNS = [146, 147, 148]
-const MACRO = 'M.Right.148.35450736:H.B.1;M.Left.146.35450736'
+const MACRO = `M.Right.148.${GAME.xPosition}:H.B.1;M.Left.146.${GAME.xPosition}`
 const RUNNING_LEFT = 90
 const RUNNING_RIGHT = 91
 const WALKING = [12, 13, 14, 15]
 
-test('D-WildRun: ten battles by Run on Route 201, x range 1, B held, the player running and never off the line', async () => {
+test(`${HANDLE}: ten battles by Run on Route 201, x range 1, B held, the player running and never off the line`, async () => {
   test.setTimeout(15 * MINUTE)
   const commands: number[] = []
-  const { log, tile } = await fleeTen('D-WildRun', 'D-Starter.nds', { mode: 'Run', xRange: 1 }, async () => {
+  const { log, tile } = await fleeTen(HANDLE, GAME.rom, { mode: 'Run', xRange: 1 }, async () => {
     const command = await movementCommand()
     if (command !== null) commands.push(command)
   })
