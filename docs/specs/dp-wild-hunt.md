@@ -170,7 +170,7 @@ The three choices as they were put to him:
 
 ## Evidence
 
-Emulator QA on 2026-12-29, one run of `qa.ps1` for each grant of the Emulator gate. The bot's code is the same in both commits: only QA files and docs changed between them.
+Emulator QA on 2026-12-29, one run of `qa.ps1` for each grant of the Emulator gate. The bot's code is the same in `4ad86638` and `71da4838`: only QA files and docs changed between them. The B presses (#1513) came after both.
 
 | Scenario | Commit | Result | What it showed |
 |---|---|---|---|
@@ -183,6 +183,10 @@ Emulator QA on 2026-12-29, one run of `qa.ps1` for each grant of the Emulator ga
 | `dp-save-big` | `71da4838` | Passed | Caught with six in the party, found in box 1, saved in 19.3 s, in the file |
 | `dp-wild-milestone` | `71da4838` | Passed | A milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and Complete with its Discord message |
 
+With the B presses, on `98ef3aad`: `dp-wild-spin`, `:p`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary` and `dp-walk` passed again. `dp-save-big`, `dp-wild-milestone`, `dp-wild-rates` and `dp-walk:gate` were not run again.
+
+One hour of Run on Route 201 with Battle Scene on, on the same commit: 191 encounters in 60.3 minutes, 190 an hour. Before the presses it was 154 (39 encounters in 14.8 minutes). A battle took 15.4 s on average and 18.3 s at most, and every one ended on its first Run touch. HGSS Run made 193 an hour.
+
 Ten HGSS, Ruby and Sapphire and starter scenarios on the shared code passed on `4ad86638`: `hgss-nav-heal-return`, `hgss-milestone-anchor`, `hgss-rates-repel:spin`, `hgss-rates-clock`, `hgss-milestone-editor`, `rs-wild-run`, `rs-nav-heal-return`, `rs-rates-repel`, `dppt-starter-shiny` on Platinum and on Diamond.
 
 `dp-save-ordinary` met a shiny by chance on its first try that day, before any cheat was on (Starly, PID `C332592C`): the hunt parked and pressed nothing. The scenario did not expect it and timed out.
@@ -194,12 +198,14 @@ Ten HGSS, Ruby and Sapphire and starter scenarios on the shared code passed on `
 - The unseen warp kinds were spiked and went into the graph (the owner, 2026-12-28).
 - 45 of the 86 land locations have an anchor, not all (FR-18). The gaps are on #28.
 - A stuck walk is 20 s without progress, not a segment over 20 s (FR-15).
+- B is pressed from the start of a battle to the menu, and after Run until the player can walk (#1513, the owner, 2026-12-29). Both are on the "repeat until" list.
 - The shiny scenarios needed two fixes in the QA code: the cheat file's name (#1507) and the hotkey's need for keyboard focus (#1509). A third task was dropped before it was built (#1505).
 
 ## Not verified
 
-- A failed escape, a trainer's challenge, a double battle and poison: never met. The hunt is built to stop on each (FR-7).
+- A failed escape, a trainer's challenge, a double battle and poison: never met. The hunt is built to stop on each (FR-7). Trying a failed escape again is #1514.
 - Caves, very tall grass and water: no scenario hunts there.
+- The Bicycle: a B press that lands after the battle could change its gear.
 - Pearl: Spin, the clock and the Repel byte only.
 - Keen Eye's halving is Diamond's code as read, not counted over real encounters. Nor were the shares: the tests check what the bot shows.
 - The routes of the 45 anchors, beyond Route 201's.

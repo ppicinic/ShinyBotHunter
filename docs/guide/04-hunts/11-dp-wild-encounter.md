@@ -5,7 +5,7 @@ Part of the [ShinyBotHunter guide](../README.md)
 
 ## What does this hunt do?
 
-The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. One encounter takes about 24 s. When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
+The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. One encounter takes about 19 s, or 190 an hour (measured with Run on Route 201, Battle Scene on). When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
 
 It works in Diamond and Pearl, not in Platinum, and only on revision 5 of the ROM.
 
