@@ -144,7 +144,7 @@ export function choiceOptions<T extends string>(
   return values.map((value) => {
     const reason = reasons[value]
     const name = ENCOUNTER_TYPE_NAMES[value] ?? value
-    return { value, label: reason ? `${name} (${reason})` : name, disabled: reason !== undefined }
+    return { value, label: reason ? `${name} - ${reason}` : name, disabled: reason !== undefined }
   })
 }
 

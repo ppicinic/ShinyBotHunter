@@ -521,7 +521,7 @@ async function checkGreyed(card: Locator): Promise<void> {
   await expect(headbutt, `${criterion}: no EncounterType option Headbutt`).toBeAttached({ timeout: 30_000 })
   const headbuttLabel = (await headbutt.textContent()) ?? ''
   step(`EncounterType Headbutt: "${headbuttLabel}", disabled ${await headbutt.isDisabled()}`)
-  expect(headbuttLabel, `${criterion}: the EncounterType Headbutt option's label`).toBe(`Headbutt (${HEADBUTT_SENTENCE})`)
+  expect(headbuttLabel, `${criterion}: the EncounterType Headbutt option's label`).toBe(`Headbutt - ${HEADBUTT_SENTENCE}`)
   expect(await headbutt.isDisabled(), `${criterion}: the EncounterType Headbutt option is enabled`).toBe(true)
   const offeredChoices: [string, string][] = [['TargetType', 'NoTarget'], ['TrainType', 'Standard'], ['TrainType', 'Switch']]
   for (const [param, value] of offeredChoices) {

@@ -22,8 +22,8 @@ const KEY_ITEMS_UNREADABLE = 'The Key Items could not be read; try again once th
 const NO_SPOT = 'No fishing spot: Run is refused until one is set'
 const TYPES = [
   ['FishOldRod', 'Fishing (Old Rod)', false],
-  ['FishGoodRod', `Fishing (Good Rod) (${NO_GOOD_ROD})`, true],
-  ['FishSuperRod', 'Fishing (Super Rod) (The Super Rod is not in your Key Items.)', true]
+  ['FishGoodRod', `Fishing (Good Rod) - ${NO_GOOD_ROD}`, true],
+  ['FishSuperRod', 'Fishing (Super Rod) - The Super Rod is not in your Key Items.', true]
 ]
 const RUN_CONTROLS = ['Run left-right', 'Run up-down', 'Spin', 'Range']
 

@@ -69,7 +69,7 @@ test('RS Wild Encounter refusals: a fainted lead, Headbutt, a field message, the
     const types = card.getByTestId('param-EncounterType').locator('option[value^="Fish"]')
     await expect.poll(() => types.evaluateAll((os) => os.map((o) => [o.textContent, (o as HTMLOptionElement).disabled])),
       { message: 'the three fishing types, greyed with their reason', timeout: 30_000 })
-      .toEqual(['Old', 'Good', 'Super'].map((rod) => [`Fishing (${rod} Rod) (${NO_FISHING})`, true]))
+      .toEqual(['Old', 'Good', 'Super'].map((rod) => [`Fishing (${rod} Rod) - ${NO_FISHING}`, true]))
     for (const type of ['FishOldRod', 'FishGoodRod', 'FishSuperRod']) await refused(card, `05-${type}`, type, NO_FISHING)
     const milestones = card.getByTestId('param-PhaseName').locator('select')
     await expect(milestones.locator(`option[value="${OLD_ROD}"]`), 'the rod milestone in the list').toHaveText(`${OLD_ROD} (no hunt yet)`, { timeout: 30_000 })

@@ -107,7 +107,7 @@ What diverged from the text above when it was first final:
 - **The Start's path check counts Cut as the walk does** (#1541; owner, 2026-12-30: "cut is supported. not sure why this is a limit"): with the move on a hatched party member and the Hive Badge, by the one rule in `HgssFieldMove.ReadCapabilityAsync`. A walk that needs any other HM is refused at Start.
 - **A Start from a map with no path nodes** is refused with the "no path" sentence (`GraphService.HasNodes`); the navigator's own failure from such maps is on #28.
 - **"With no milestone"** means a milestone with no location and no anchor: Start has always needed a milestone name. Such a Start takes any type and keeps the facing it has.
-- **A greyed type behaves as Headbutt does**: its label carries the reason in brackets and a greyed selection clears, so after a rod milestone fills a type whose rod is not in the bag, the reason shows only when the list is opened.
+- **A greyed type behaves as Headbutt does**: its label carries the reason after a dash (`Fishing (Good Rod) - The Good Rod is not in your Key Items.`, #1541) and a greyed selection clears, so after a rod milestone fills a type whose rod is not in the bag, the reason shows only when the list is opened.
 - **`HgssPointerService.cs` rose from 172 to 187 comment lines** in `Baselines/R17.txt`, one line for each new address (owner, 2026-12-28: "yes you may add").
 - **The generator prints its rod summary through the existing "Headbutt stands" print**, to keep its console-warning count at the baseline.
 - The anchors, the registration, the cast loop, the capability, the refusals and the dashboard are otherwise as the Code table says; `Milestone.Huntable` became `HuntableWith(fishing)`.
