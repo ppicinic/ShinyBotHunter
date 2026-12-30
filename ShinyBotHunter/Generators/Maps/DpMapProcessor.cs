@@ -24,6 +24,8 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte JUMP_SOUTH = 0x3B;
         private const byte ROCK_CLIMB_N_S = 0x4B;
         private const byte ROCK_CLIMB_E_W = 0x4C;
+        private const byte JUMP_NORTH_TWICE = 0x5A;
+        private const byte JUMP_EAST_TWICE = 0x5D;
         private const byte WARP_STAIRS_EAST = 0x5E;
         private const byte WARP_PANEL = 0x67;
         private const byte DOOR = 0x69;
@@ -36,7 +38,7 @@ namespace ShinyBotHunter.Generators.Maps
         private const byte BIKE_BRIDGE_N_S = 0x76;
         private const byte BIKE_BRIDGE_E_W_OVER_SAND = 0x7D;
         private const byte SNOW_DEEP = 0xA1;
-        private const byte SNOW_SHALLOW = 0xA8;
+        private const byte SNOW_WITH_SHADOWS = 0xA9;
         private const byte BIKE_SLOPE_TOP = 0xD9;
         private const byte BIKE_SLOPE_BOTTOM = 0xDA;
         private const byte MART_SHELF = 0xE5;
@@ -137,8 +139,8 @@ namespace ShinyBotHunter.Generators.Maps
             JUMP_WEST => Constant.MAP_LeftLedge,
             JUMP_SOUTH => Constant.MAP_DownLedge,
             _ when (tile & BlockedBit) != 0 => Constant.MAP_Blocked,
-            ICE or (>= BIKE_BRIDGE_N_S and <= BIKE_BRIDGE_E_W_OVER_SAND) or (>= SNOW_DEEP and <= SNOW_SHALLOW)
-                or BIKE_SLOPE_TOP or BIKE_SLOPE_BOTTOM or MART_SHELF => Constant.MAP_Blocked,
+            ICE or (>= JUMP_NORTH_TWICE and <= JUMP_EAST_TWICE) or (>= BIKE_BRIDGE_N_S and <= BIKE_BRIDGE_E_W_OVER_SAND)
+                or (>= SNOW_DEEP and <= SNOW_WITH_SHADOWS) or BIKE_SLOPE_TOP or BIKE_SLOPE_BOTTOM or MART_SHELF => Constant.MAP_Blocked,
             >= WARP_STAIRS_EAST and <= WARP_SOUTH => Constant.MAP_Portal2,
             TALL_GRASS or VERY_TALL_GRASS => Constant.MAP_Grass,
             CAVE_FLOOR or OLD_CHATEAU_FLOOR => Constant.MAP_CaveFloor,
