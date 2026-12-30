@@ -35,7 +35,7 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
     await shotAll('01-launched', pages)
     const runStart = await startWild(card, { mode: 'Spin' })
 
-    // 1. Arm during a battle: the hotkey's Shift is the GBA's Select, which in the field opens a message.
+    // 1. Arm during a battle.
     if (ARM_AT === 'menu') {
       await waitForLine(ENCOUNTER, 2, 4 * MINUTE, '"after the second encounter\'s action menu is logged, arm the cheat"')
       step('arming at encounter 2\'s action menu (the spec\'s moment)')
@@ -106,7 +106,10 @@ test('RS Wild Encounter shiny: the cheat armed in a battle, Wurmple CD631295 shi
     const all = battles(log)
     for (let k = 0; k < SHINY_AT - 1; k++) checkFlee(all[k], k + 1)
   } finally {
-    await teardown(frame, ROM)
-    if (!emuHawkRunning()) removeClockConfig()
+    try {
+      await teardown(frame, ROM)
+    } finally {
+      if (!emuHawkRunning()) removeClockConfig()
+    }
   }
 })
