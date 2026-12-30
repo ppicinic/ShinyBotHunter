@@ -14,6 +14,7 @@ namespace ShinyBotHunter.Games.Dppt
     {
         private const string DpDataDirectory = ".\\data\\DP";
         private const string PtDataDirectory = ".\\data\\Pt";
+        private static readonly TimeSpan JournalConfirm = TimeSpan.FromSeconds(1);
 
         public static GameProfile CreateDp(PokemonMetadataService metadata)
         {
@@ -90,7 +91,25 @@ namespace ShinyBotHunter.Games.Dppt
                 closeRepelMessage: (_, _, _, _, _, _) => Task.FromResult<(bool, string?)>((false, null)))
             {
                 TellsSeekStops = true,
+                CloseJournal = (bot, logger, ct) => CloseJournalAsync(bot, JournalConfirm, logger, ct),
             };
+        }
+
+        internal static async Task CloseJournalAsync(IBot bot, TimeSpan confirm, ILogger logger, CancellationToken ct)
+        {
+            // State 1 takes input and START takes it to 4: seen on Diamond and Pearl (docs/research/dp-wild-hunt.md,
+            // "The journal on Continue"); Platinum's is from the source.
+            static bool JournalOpen(GameSnapshot s) => s is { Screen: GameScreen.OtherApp, AppState: 1 };
+
+            GameSnapshot loaded = await GameStateWait.UntilAsync(bot.State, "the free field or the journal",
+                s => s.Screen == GameScreen.FieldFree || JournalOpen(s), TimeSpan.FromSeconds(10), logger, ct);
+            if (!JournalOpen(loaded))
+            {
+                return;
+            }
+            (_, int presses) = await GameStateWait.PressUntilAsync(bot, bot.State, "H.Start.4", "the journal to close",
+                s => !JournalOpen(s), confirm, attempts: 2, ct, dropped: JournalOpen);
+            logger.Log(presses == 1 ? LogLevel.Information : LogLevel.Warning, "[DpptLaunch] the journal closed (STARTs sent: {Presses})", presses);
         }
     }
 }

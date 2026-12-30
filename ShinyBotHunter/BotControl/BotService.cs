@@ -112,6 +112,10 @@ namespace ShinyBotHunter.BotControl
                         // No actions are offered until the save has loaded, so nothing reads the party at the title screen.
                         if (bot.Profile.CreateStateReader is not null)
                         {
+                            if (bot.Profile.CloseJournal is { } closeJournal)
+                            {
+                                await closeJournal(bot, logger, CancellationToken.None);
+                            }
                             await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
                         }
                     });
