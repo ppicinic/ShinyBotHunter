@@ -66,6 +66,7 @@ namespace ShinyBotHunter.Tests
             Assert.IsType<HgssHeadbuttEncounterEvent>(profile.CreateHeadbuttEncounter!(new FakeBot(Task.CompletedTask), NullLoggerFactory.Instance));
             Assert.IsType<HgssFishingEncounterEvent>(profile.CreateFishingEncounter!(new FakeBot(Task.CompletedTask), Modality.OldRod, NullLoggerFactory.Instance));
             Assert.NotNull(profile.ReadRodsInBag);
+            Assert.NotNull(profile.ReadWalkCapability);
         }
 
         [Fact]
@@ -210,6 +211,7 @@ namespace ShinyBotHunter.Tests
                 Assert.False(profile.Capabilities.HasFishing);
                 Assert.Null(profile.CreateFishingEncounter);
                 Assert.Null(profile.ReadRodsInBag);
+                Assert.Null(profile.ReadWalkCapability);
             });
         }
 
@@ -414,7 +416,7 @@ namespace ShinyBotHunter.Tests
         // Wild encounters with every part they need, and no navigation or battle parser.
         private static GameProfile RsShapedWildProfile(bool overworldReader = true, bool battleEvent = true, bool save = true, bool rateInputs = true,
             bool closeRepel = true, bool headbuttTrees = false, bool headbuttEncounter = true, bool trainerId = true,
-            bool fishing = false, bool fishingEncounter = true, bool rodRead = true) => new(
+            bool fishing = false, bool fishingEncounter = true, bool rodRead = true, bool walkCapability = true) => new(
             GameFlavor.RS,
             new GameCapabilities(
                 HasOverworldNavigation: false,
@@ -440,7 +442,8 @@ namespace ShinyBotHunter.Tests
             createHeadbuttEncounter: headbuttEncounter ? (_, _) => throw new NotImplementedException() : null,
             readTrainerId: trainerId ? (_, _) => throw new NotImplementedException() : null,
             createFishingEncounter: fishingEncounter ? (_, _, _) => throw new NotImplementedException() : null,
-            readRodsInBag: rodRead ? (_, _) => throw new NotImplementedException() : null);
+            readRodsInBag: rodRead ? (_, _) => throw new NotImplementedException() : null,
+            readWalkCapability: walkCapability ? (_, _, _, _, _) => throw new NotImplementedException() : null);
 
         [Fact]
         public void WildEncountersWithoutNavigationOrBattleParserIsAccepted()
@@ -476,11 +479,12 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(false, true, "no fishing encounter")]
-        [InlineData(true, false, "no rod read")]
-        public void FishingWithoutItsPartsThrows(bool fishingEncounter, bool rodRead, string missing)
+        [InlineData(false, true, true, "no fishing encounter")]
+        [InlineData(true, false, true, "no rod read")]
+        [InlineData(true, true, false, "no walk capability read")]
+        public void FishingWithoutItsPartsThrows(bool fishingEncounter, bool rodRead, bool walkCapability, string missing)
         {
-            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(fishing: true, fishingEncounter: fishingEncounter, rodRead: rodRead));
+            var error = Assert.Throws<ArgumentException>(() => RsShapedWildProfile(fishing: true, fishingEncounter: fishingEncounter, rodRead: rodRead, walkCapability: walkCapability));
 
             Assert.Contains($"declares HasFishing but has {missing}", error.Message);
         }

@@ -255,7 +255,7 @@ describe('encounterTypeChoices', () => {
     expect(options).toEqual([
       { value: 'Spin', label: 'Spin', disabled: false },
       { value: 'Run', label: 'Run', disabled: false },
-      { value: 'Headbutt', label: 'Headbutt (No Pokémon in your party knows Headbutt.)', disabled: true },
+      { value: 'Headbutt', label: 'Headbutt - No Pokémon in your party knows Headbutt.', disabled: true },
       { value: 'FishOldRod', label: 'Fishing (Old Rod)', disabled: false },
       { value: 'FishGoodRod', label: 'Fishing (Good Rod)', disabled: false },
       { value: 'FishSuperRod', label: 'Fishing (Super Rod)', disabled: false }
@@ -268,7 +268,7 @@ describe('encounterTypeChoices', () => {
     const { options } = encounterTypeChoices(schema, undefined)
 
     expect(options.filter((o) => o.disabled)).toEqual([
-      { value: 'FishGoodRod', label: 'Fishing (Good Rod) (The Good Rod is not in your Key Items.)', disabled: true }
+      { value: 'FishGoodRod', label: 'Fishing (Good Rod) - The Good Rod is not in your Key Items.', disabled: true }
     ])
   })
 
@@ -282,9 +282,9 @@ describe('encounterTypeChoices', () => {
     const { options } = encounterTypeChoices(schema, undefined)
 
     expect(options.filter((o) => o.disabled).map((o) => o.label)).toEqual([
-      'Fishing (Old Rod) (This game has no fishing hunt yet.)',
-      'Fishing (Good Rod) (This game has no fishing hunt yet.)',
-      'Fishing (Super Rod) (This game has no fishing hunt yet.)'
+      'Fishing (Old Rod) - This game has no fishing hunt yet.',
+      'Fishing (Good Rod) - This game has no fishing hunt yet.',
+      'Fishing (Super Rod) - This game has no fishing hunt yet.'
     ])
   })
 
@@ -327,15 +327,15 @@ describe('choiceOptions', () => {
     expect(choiceOptions(rs, 'TargetType', ['PhaseTarget', 'ShinyTarget', 'NoTarget'])).toEqual([
       { value: 'PhaseTarget', label: 'PhaseTarget', disabled: false },
       { value: 'ShinyTarget', label: 'ShinyTarget', disabled: false },
-      { value: 'NoTarget', label: `NoTarget (${noTarget})`, disabled: true }
+      { value: 'NoTarget', label: `NoTarget - ${noTarget}`, disabled: true }
     ])
   })
 
   it('greys TrainType Standard and Switch with their reason', () => {
     expect(choiceOptions(rs, 'TrainType', ['None', 'Standard', 'Switch'])).toEqual([
       { value: 'None', label: 'None', disabled: false },
-      { value: 'Standard', label: `Standard (${training})`, disabled: true },
-      { value: 'Switch', label: `Switch (${training})`, disabled: true }
+      { value: 'Standard', label: `Standard - ${training}`, disabled: true },
+      { value: 'Switch', label: `Switch - ${training}`, disabled: true }
     ])
   })
 

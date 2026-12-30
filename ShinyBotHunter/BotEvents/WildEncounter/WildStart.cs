@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
@@ -487,7 +488,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         private static string TypeName(EncounterType type) => EncounterParams.RodOf(type) is { } rod ? $"Fishing ({RodName(rod)})" : type.ToString();
 
-        internal static async Task<string?> FishingSpotRefusalAsync(IBot bot, Milestone generated, MilestoneAnchor? anchor)
+        internal async Task<string?> FishingSpotRefusalAsync(IBot bot, Milestone generated, MilestoneAnchor? anchor)
         {
             if (anchor is null)
             {
@@ -517,11 +518,18 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 return null;
             }
-            Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
-            return !bot.Profile.Graph!.HasNodes(botMap)
-                || await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, new Capability(), (byte)facing) is null
-                ? $"{generated.Name}: no path without an HM from where the bot stands to the anchor ({x}, {y}). Standing on the anchor, the hunt can start."
-                : null;
+            if (bot.Profile.Graph!.HasNodes(botMap))
+            {
+                Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
+                Stopwatch sinceStart = Stopwatch.StartNew();
+                PokemonState? party = await ReadPartyAsync(bot);
+                Capability capability = await bot.Profile.ReadWalkCapability!(bot, party, sinceStart, logger, CancellationToken.None);
+                if (await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, capability, (byte)facing) is not null)
+                {
+                    return null;
+                }
+            }
+            return $"{generated.Name}: no path from where the bot stands to the anchor ({x}, {y}). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.";
         }
 
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)

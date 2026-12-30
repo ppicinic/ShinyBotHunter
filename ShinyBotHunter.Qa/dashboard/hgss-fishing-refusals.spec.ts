@@ -22,8 +22,8 @@ const KEY_ITEMS_UNREADABLE = 'The Key Items could not be read; try again once th
 const NO_SPOT = 'No fishing spot: Run is refused until one is set'
 const TYPES = [
   ['FishOldRod', 'Fishing (Old Rod)', false],
-  ['FishGoodRod', `Fishing (Good Rod) (${NO_GOOD_ROD})`, true],
-  ['FishSuperRod', 'Fishing (Super Rod) (The Super Rod is not in your Key Items.)', true]
+  ['FishGoodRod', `Fishing (Good Rod) - ${NO_GOOD_ROD}`, true],
+  ['FishSuperRod', 'Fishing (Super Rod) - The Super Rod is not in your Key Items.', true]
 ]
 const RUN_CONTROLS = ['Run left-right', 'Run up-down', 'Spin', 'Range']
 
@@ -69,7 +69,7 @@ async function clearAnchor(section: Locator, name: string, message: string, line
 
 async function noEvent(what: string): Promise<void> {
   expect((await dashboardState())?.eventState, `${what}: an event started`).toBe('None')
-  expect(backendLines(/\[(Fishing|Orchestrator|Navigator)\]/), `${what}: the hunt logged a line`).toEqual([])
+  expect(backendLines(/\[(Fishing|Orchestrator|Navigator)\] (?!Cut is )/), `${what}: the hunt logged a line`).toEqual([])
 }
 
 async function refused(args: Record<string, unknown>, sentence: string): Promise<void> {
@@ -166,7 +166,7 @@ test('hgss-fishing-refusals: the fishing types and fills on the forms, the ancho
     await refusedOnCard(card, ROUTE4, 'FishOldRod', 'Route 4 - Old Rod: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.')
 
     await refusedOnCard(card, ROUTE47, 'FishOldRod',
-      'Route 47 - Old Rod: no path without an HM from where the bot stands to the anchor (131, 393). Standing on the anchor, the hunt can start.')
+      'Route 47 - Old Rod: no path from where the bot stands to the anchor (131, 393). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.')
     await shotAll('09-no-path', pages)
 
     await refusedOnCard(card, OLD, 'Run', 'Route 32 - Old Rod is not hunted with Run.')

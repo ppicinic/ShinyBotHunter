@@ -52,7 +52,7 @@ Every button press is checked against the game's memory before the next one.
 
 ### Greyed-out choices
 
-A choice Ruby and Sapphire cannot run is greyed out, with the reason in brackets after it, for example "Headbutt (Ruby and Sapphire have no Headbutt trees.)". The reasons are:
+A choice Ruby and Sapphire cannot run is greyed out, with the reason after it, for example "Headbutt - Ruby and Sapphire have no Headbutt trees.". The reasons are:
 
 | Choice | Reason |
 |---|---|

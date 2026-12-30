@@ -154,7 +154,7 @@ On HeartGold and SoulSilver, **Run** checks the fishing spot of a rod milestone 
 | `<place>: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.` | The place has no generated fishing spot, and no anchor is set on the milestone. | Stand your character facing the place's water and click **Set anchor here** in the [Milestone Editor](03-dashboard.md#the-anchor). |
 | `<place>: the anchor (<x>, <y>) is on map <n>, which is not part of this location.` | The anchor set on the milestone is at another place. | Set it again facing the place's own water, or click **Clear** to use the generated spot, where the place has one. |
 | `<place>: the anchor (<x>, <y>) facing <way> does not face water.` | The tile in front of the anchor is not water. | Set it again while facing the water, or click **Clear** to use the generated spot, where the place has one. |
-| `<place>: no path without an HM from where the bot stands to the anchor (<x>, <y>). Standing on the anchor, the hunt can start.` | The bot found no way to the spot with no field move at all, Cut included. | Walk your character onto the anchor's tile, or somewhere it can walk there from, and start again. |
+| `<place>: no path from where the bot stands to the anchor (<x>, <y>). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.` | The bot found no way to the spot. It uses Cut only when a party Pokémon knows it and you have the Hive Badge, and no other field move. | Walk your character onto the anchor's tile, or somewhere it can walk there from, and start again. |
 
 ### The anchor in the Milestone Editor
 

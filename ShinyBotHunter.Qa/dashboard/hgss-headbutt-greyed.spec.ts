@@ -66,7 +66,7 @@ test('HGSS Headbutt with no party member knowing it: the option is greyed with i
     await expect(headbutt).toBeAttached({ timeout: 30_000 })
     const label = (await headbutt.textContent()) ?? ''
     step(`Headbutt option: "${label}", disabled ${await headbutt.isDisabled()}`)
-    expect(label, `the Headbutt option does not carry the no-move sentence: "${label}"`).toBe(`Headbutt (${NO_HEADBUTT})`)
+    expect(label, `the Headbutt option does not carry the no-move sentence: "${label}"`).toBe(`Headbutt - ${NO_HEADBUTT}`)
     expect(await headbutt.isDisabled(), 'the Headbutt option is enabled').toBe(true)
     for (const other of ['Spin', 'Run']) {
       expect(await encounterType.locator(`option[value="${other}"]`).isDisabled(), `${other} is disabled`).toBe(false)

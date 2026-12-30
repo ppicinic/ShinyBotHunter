@@ -86,7 +86,8 @@ namespace ShinyBotHunter.Tests
                 hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
                 createNavigatorEvent: hgss.CreateNavigatorEvent, isPickupMember: hgss.IsPickupMember, rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage,
                 createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
-                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: (_, _) => Task.FromResult(rodsInBag is null ? AllRods : rodsInBag()));
+                createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: (_, _) => Task.FromResult(rodsInBag is null ? AllRods : rodsInBag()),
+                readWalkCapability: hgss.ReadWalkCapability);
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, profile);
             // A start moves the follows-the-hunt card, so the provider needs an AdminService; nothing here watches it.
